@@ -1,0 +1,91 @@
+// Type-unwrapping helpers for the Base/Nexus decorator rules. A decorator's
+// declared nullability or its resolved generic must be compared against the
+// *element* type, not the wrapper the method or property returns. These
+// consolidate the three drifting unwrap implementations across base-lint:
+//
+//   - GqlNullableParityRule.unwrapPromise       — single-level Promise strip
+//   - GqlOperationContextMatchesReturnRule.unwrapToElementType — recursive over
+//     Promise / Readonly / nullable-union / Array / ReadonlyArray
+//   - the ad-hoc unwraps in the brand-reading rules
+//
+// Both helpers require the type checker (for `getTypeArguments`), so the rule
+// passes the checker it already obtained from
+// `ESLintUtils.getParserServices(context).program.getTypeChecker()`.
+
+// Dependencies - Third-party
+import * as ts from 'typescript';
+
+// Constant — nullishUnionTypeFlags
+// The null | undefined mask used when collapsing a `T | null | undefined` union
+// down to its single non-nullish member during element-type unwrapping.
+const nullishUnionTypeFlags = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+
+// Function — unwrapPromise
+// Strip a single `Promise<T>` wrapper, returning `T`. Any non-Promise type is
+// returned unchanged. This is the minimal unwrap the GraphQL nullability-parity
+// rule needs for async method return types.
+export function unwrapPromise(type: ts.Type, checker: ts.TypeChecker): ts.Type {
+    const symbol = type.getSymbol();
+    if(symbol && symbol.getName() === 'Promise') {
+        const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+        if(typeArguments.length > 0) {
+            return typeArguments[0];
+        }
+    }
+    return type;
+}
+
+// Function — unwrapToElementType
+// Recursively strip the wrappers that do not change a value's GraphQL
+// selection-set element type, returning the bare element type:
+//   - `Promise<T>`                → T
+//   - `Readonly<T>`               → T   (mapped type, matched via aliasSymbol)
+//   - `T | null | undefined`      → T   (only when exactly one non-nullish member)
+//   - `T[]` / `ReadonlyArray<T>`  → T
+// Recurses through nested wrappers (e.g. `Promise<Readonly<T[]>>` → T). Any type
+// that matches none of these is returned unchanged. Used by
+// `gql-operation-context-matches-return` on both the parameter generic and the
+// method return type before comparing them.
+export function unwrapToElementType(type: ts.Type, checker: ts.TypeChecker): ts.Type {
+    const symbol = type.getSymbol();
+
+    // Promise<T>
+    if(symbol && symbol.getName() === 'Promise') {
+        const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+        if(typeArguments.length > 0) {
+            return unwrapToElementType(typeArguments[0], checker);
+        }
+    }
+
+    // Readonly<T> — a mapped type in lib.es5.d.ts, so it is represented via the
+    // alias symbol rather than a call-site symbol.
+    if(
+        type.aliasSymbol &&
+        type.aliasSymbol.getName() === 'Readonly' &&
+        type.aliasTypeArguments &&
+        type.aliasTypeArguments.length > 0
+    ) {
+        return unwrapToElementType(type.aliasTypeArguments[0], checker);
+    }
+
+    // T | null | undefined → T
+    if(type.isUnion()) {
+        const nonNullable = type.types.filter((member) => (member.flags & nullishUnionTypeFlags) === 0);
+        if(nonNullable.length === 1) {
+            return unwrapToElementType(nonNullable[0], checker);
+        }
+    }
+
+    // T[] / ReadonlyArray<T>
+    if(symbol) {
+        const name = symbol.getName();
+        if(name === 'Array' || name === 'ReadonlyArray') {
+            const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+            if(typeArguments.length > 0) {
+                return unwrapToElementType(typeArguments[0], checker);
+            }
+        }
+    }
+
+    return type;
+}
