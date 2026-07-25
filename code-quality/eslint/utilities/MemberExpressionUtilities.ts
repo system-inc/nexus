@@ -17,9 +17,15 @@ export interface MemberExpressionNamesInterface {
 // Function — getMemberExpressionNames
 // Extract the object and property names from a MemberExpression, when both
 // are simple Identifiers. Computed access and non-Identifier sides yield null.
-export function getMemberExpressionNames(node: TSESTree.MemberExpression): MemberExpressionNamesInterface {
-    const objectName = node.object.type === 'Identifier' ? node.object.name : null;
-    const propertyName = !node.computed && node.property.type === 'Identifier' ? node.property.name : null;
+export function getMemberExpressionNames(
+    node: TSESTree.MemberExpression,
+): MemberExpressionNamesInterface {
+    const objectName =
+        node.object.type === 'Identifier' ? node.object.name : null;
+    const propertyName =
+        !node.computed && node.property.type === 'Identifier'
+            ? node.property.name
+            : null;
 
     return { objectName, propertyName };
 }
@@ -32,7 +38,9 @@ export function isMemberExpressionOf(
     propertyName: string,
 ): boolean {
     const names = getMemberExpressionNames(node);
-    return names.objectName === objectName && names.propertyName === propertyName;
+    return (
+        names.objectName === objectName && names.propertyName === propertyName
+    );
 }
 
 // Function — isReactMethodCall
@@ -44,7 +52,7 @@ export function isReactMethodCall(
     propertyPredicate: (name: string) => boolean,
 ): boolean {
     const names = getMemberExpressionNames(node);
-    if(names.objectName !== 'React' || names.propertyName === null) {
+    if (names.objectName !== 'React' || names.propertyName === null) {
         return false;
     }
     return propertyPredicate(names.propertyName);

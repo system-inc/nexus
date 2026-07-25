@@ -1,10 +1,11 @@
 // Dependencies - Local Components
-import BoundaryNoInternalImportRule from './rules/BoundaryNoInternalImportRule.ts';
-import BoundaryNoNexusOutsideImportRule from './rules/BoundaryNoNexusOutsideImportRule.ts';
-import LocalizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
 
 // Dependencies - Types
 import type { TSESLint as TsEsLintType } from '@typescript-eslint/utils';
+
+import BoundaryNoInternalImportRule from './rules/BoundaryNoInternalImportRule.ts';
+import BoundaryNoNexusOutsideImportRule from './rules/BoundaryNoNexusOutsideImportRule.ts';
+import LocalizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
 
 // Nexus plugin rules map
 const nexusPluginRules: Record<string, TsEsLintType.RuleModule<string>> = {

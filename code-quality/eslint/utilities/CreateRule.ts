@@ -4,7 +4,6 @@
 
 // Dependencies - Third-party
 import { ESLintUtils } from '@typescript-eslint/utils';
-
 // Dependencies - Types
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 

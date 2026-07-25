@@ -5,10 +5,13 @@
 // Cache for Intl.DateTimeFormat instances to avoid creating new instances on every call
 const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
-function getDateTimeFormatter(localeCode: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+function getDateTimeFormatter(
+    localeCode: string,
+    options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
     const cacheKey = `${localeCode}:${JSON.stringify(options)}`;
     let formatter = dateTimeFormatterCache.get(cacheKey);
-    if(!formatter) {
+    if (!formatter) {
         formatter = new Intl.DateTimeFormat(localeCode, options);
         dateTimeFormatterCache.set(cacheKey, formatter);
     }
@@ -40,18 +43,21 @@ function getDateTimeFormatter(localeCode: string, options: Intl.DateTimeFormatOp
  * parseUtcTimestamp(1779454800000)
  * // → same instant (milliseconds)
  */
-export function parseUtcTimestamp(value: string | number | null | undefined): Date | null {
-    if(value === null || value === undefined || value === '') return null;
+export function parseUtcTimestamp(
+    value: string | number | null | undefined,
+): Date | null {
+    if (value === null || value === undefined || value === '') return null;
 
-    if(typeof value === 'number' || /^-?\d+$/.test(value)) {
+    if (typeof value === 'number' || /^-?\d+$/.test(value)) {
         const numeric = typeof value === 'number' ? value : Number(value);
-        if(!Number.isFinite(numeric)) return null;
+        if (!Number.isFinite(numeric)) return null;
         // `>= 1e12` → milliseconds, smaller → seconds. The crossover sits
         // between any plausible epoch-seconds value (10-digit ≈ today,
         // 11-digit ≈ year 5138) and any plausible epoch-milliseconds value
         // (13-digit ≈ today). Anything past it is too far in the future to
         // mistake for seconds in practice.
-        const milliseconds = Math.abs(numeric) >= 1e12 ? numeric : numeric * 1000;
+        const milliseconds =
+            Math.abs(numeric) >= 1e12 ? numeric : numeric * 1000;
         const date = new Date(milliseconds);
         return isNaN(date.getTime()) ? null : date;
     }
@@ -59,8 +65,11 @@ export function parseUtcTimestamp(value: string | number | null | undefined): Da
     // Space-separated SQL-style timestamps are assumed UTC — MySQL, Postgres,
     // SQLite, and PlanetScale all serialize `datetime`/`timestamp` columns
     // this way when the stored value is UTC.
-    const spaceSeparatedUtcPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
-    const normalized = spaceSeparatedUtcPattern.test(value) ? value.replace(' ', 'T') + 'Z' : value;
+    const spaceSeparatedUtcPattern =
+        /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
+    const normalized = spaceSeparatedUtcPattern.test(value)
+        ? value.replace(' ', 'T') + 'Z'
+        : value;
 
     const date = new Date(normalized);
     return isNaN(date.getTime()) ? null : date;
@@ -79,10 +88,13 @@ export function parseUtcTimestamp(value: string | number | null | undefined): Da
  * // Returns: "2025-01-15"
  */
 export function dateIso8601(date: Date, timeZone?: string): string {
-    if(timeZone) {
-        return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(
-            date,
-        );
+    if (timeZone) {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone,
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(date);
     }
     return date.toISOString().split('T')[0] || '';
 }
@@ -94,7 +106,11 @@ export function dateIso8601(date: Date, timeZone?: string): string {
  * dateFull(new Date('2025-01-15'))
  * // en: "January 15, 2025" | de: "15. Januar 2025" | ja: "2025年1月15日"
  */
-export function dateFull(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateFull(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
@@ -110,7 +126,11 @@ export function dateFull(date: Date, localeCode: string = 'en', timeZone?: strin
  * dateCompact(new Date('2025-01-15'))
  * // en: "Jan 15, 2025" | de: "15. Jan. 2025" | ja: "2025/01/15"
  */
-export function dateCompact(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateCompact(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'short',
@@ -126,7 +146,11 @@ export function dateCompact(date: Date, localeCode: string = 'en', timeZone?: st
  * dateWeekday(new Date('2025-01-15'))
  * // en: "Wednesday, January 15, 2025" | de: "Mittwoch, 15. Januar 2025"
  */
-export function dateWeekday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateWeekday(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         weekday: 'long',
         year: 'numeric',
@@ -143,7 +167,11 @@ export function dateWeekday(date: Date, localeCode: string = 'en', timeZone?: st
  * dateWeekdayCompact(new Date('2025-01-15'))
  * // en: "Wed, Jan 15, 2025" | de: "Mi., 15. Jan. 2025"
  */
-export function dateWeekdayCompact(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateWeekdayCompact(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         weekday: 'short',
         month: 'short',
@@ -160,7 +188,11 @@ export function dateWeekdayCompact(date: Date, localeCode: string = 'en', timeZo
  * dateMonthYear(new Date('2025-01-15'))
  * // en: "January 2025" | de: "Januar 2025" | ja: "2025年1月"
  */
-export function dateMonthYear(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateMonthYear(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
@@ -180,16 +212,18 @@ export function dateMonthYear(date: Date, localeCode: string = 'en', timeZone?: 
  * dateTodayYesterdayOrDate(yesterday)  // Returns: "Yesterday"
  * dateTodayYesterdayOrDate(oldDate)    // en: "Wednesday, March 26" | de: "Mittwoch, 26. März"
  */
-export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTodayYesterdayOrDate(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     const contextualDay = getContextualDay(date);
 
-    if(contextualDay === 'Today') {
+    if (contextualDay === 'Today') {
         return 'Today';
-    }
-    else if(contextualDay === 'Yesterday') {
+    } else if (contextualDay === 'Yesterday') {
         return 'Yesterday';
-    }
-    else {
+    } else {
         return getDateTimeFormatter(localeCode, {
             weekday: 'long',
             month: 'long',
@@ -206,15 +240,21 @@ export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', 
  * dateTimeIfTodayOrDate(new Date()) // en: "2:30 PM" (if today)
  * dateTimeIfTodayOrDate(oldDate)    // en: "Jan 15" | de: "15. Jan."
  */
-export function dateTimeIfTodayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeIfTodayOrDate(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     const contextualDay = getContextualDay(date);
 
-    if(contextualDay === 'Today') {
+    if (contextualDay === 'Today') {
         return formatTime(date, localeCode, timeZone);
     }
-    return getDateTimeFormatter(localeCode, { month: 'short', day: 'numeric', ...(timeZone && { timeZone }) }).format(
-        date,
-    );
+    return getDateTimeFormatter(localeCode, {
+        month: 'short',
+        day: 'numeric',
+        ...(timeZone && { timeZone }),
+    }).format(date);
 }
 
 // ================================================================================================
@@ -240,8 +280,8 @@ export function dateTimeIso8601(
 ): string {
     let isoDate: string;
 
-    if(useLocalTimezone || timeZone) {
-        if(timeZone) {
+    if (useLocalTimezone || timeZone) {
+        if (timeZone) {
             // Use Intl to get the date parts in the target timezone
             const parts = new Intl.DateTimeFormat('en-CA', {
                 timeZone,
@@ -250,15 +290,13 @@ export function dateTimeIso8601(
                 day: '2-digit',
             }).format(date);
             isoDate = parts;
-        }
-        else {
+        } else {
             const year = date.getFullYear();
             const month = String(date.getMonth() + 1).padStart(2, '0');
             const day = String(date.getDate()).padStart(2, '0');
             isoDate = `${year}-${month}-${day}`;
         }
-    }
-    else {
+    } else {
         isoDate = date.toISOString().split('T')[0] || '';
     }
 
@@ -274,7 +312,11 @@ export function dateTimeIso8601(
  * dateTimeWeekday(new Date('2026-03-19T21:20:00Z'))
  * // en: "Thursday, March 19, 2026 at 3:20 PM MDT"
  */
-export function dateTimeWeekday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeWeekday(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         weekday: 'long',
         year: 'numeric',
@@ -295,7 +337,11 @@ export function dateTimeWeekday(date: Date, localeCode: string = 'en', timeZone?
  * dateTimeFull(new Date('2025-01-15T14:30:00'))
  * // en: "January 15, 2025 at 2:30 PM" | de: "15. Januar 2025 um 14:30"
  */
-export function dateTimeFull(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeFull(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
@@ -314,7 +360,11 @@ export function dateTimeFull(date: Date, localeCode: string = 'en', timeZone?: s
  * dateTimeCompact(new Date('2025-01-15T14:30:00'))
  * // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
  */
-export function dateTimeCompact(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeCompact(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         month: 'short',
         day: 'numeric',
@@ -333,16 +383,18 @@ export function dateTimeCompact(date: Date, localeCode: string = 'en', timeZone?
  * dateTimeAtTime(yesterday)     // "Yesterday at 3:45 PM"
  * dateTimeAtTime(oldDate)       // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
  */
-export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeAtTime(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     const contextualDay = getContextualDay(date);
 
-    if(contextualDay === 'Today') {
+    if (contextualDay === 'Today') {
         return 'Today at ' + formatTime(date, localeCode, timeZone);
-    }
-    else if(contextualDay === 'Yesterday') {
+    } else if (contextualDay === 'Yesterday') {
         return 'Yesterday at ' + formatTime(date, localeCode, timeZone);
-    }
-    else {
+    } else {
         return dateTimeCompact(date, localeCode, timeZone);
     }
 }
@@ -357,7 +409,11 @@ export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?:
  * @example
  * timeOnly(new Date('2025-01-15T14:30:00')) // en: "2:30 PM" | de: "14:30"
  */
-export function timeOnly(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function timeOnly(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     return formatTime(date, localeCode, timeZone);
 }
 
@@ -369,7 +425,11 @@ export function timeOnly(date: Date, localeCode: string = 'en', timeZone?: strin
  * timeOnlyWithSecondsAndZone(new Date('2025-01-15T14:30:45'))
  * // en: "2:30:45 PM Mountain Time" | de: "14:30:45 Mountain-Zeit"
  */
-export function timeOnlyWithSecondsAndZone(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function timeOnlyWithSecondsAndZone(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     const formatter = getDateTimeFormatter(localeCode, {
         hour: 'numeric',
         minute: '2-digit',
@@ -389,17 +449,19 @@ export function timeOnlyWithSecondsAndZone(date: Date, localeCode: string = 'en'
  * dateTimeTodayOrYesterday(yesterday)   // "Yesterday, 3:45 PM"
  * dateTimeTodayOrYesterday(oldDate)     // en: "2:30 PM" | de: "14:30"
  */
-export function dateTimeTodayOrYesterday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeTodayOrYesterday(
+    date: Date,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
     const contextualDay = getContextualDay(date);
     const time = formatTime(date, localeCode, timeZone);
 
-    if(contextualDay === 'Today') {
+    if (contextualDay === 'Today') {
         return 'Today, ' + time;
-    }
-    else if(contextualDay === 'Yesterday') {
+    } else if (contextualDay === 'Yesterday') {
         return 'Yesterday, ' + time;
-    }
-    else {
+    } else {
         return time;
     }
 }
@@ -417,9 +479,9 @@ export function dateTimeTodayOrYesterday(date: Date, localeCode: string = 'en', 
  * timeHourCompact(15)  // Returns: "3pm"
  */
 export function timeHourCompact(hour: number): string {
-    if(hour === 0) return '12am';
-    if(hour < 12) return `${hour}am`;
-    if(hour === 12) return '12pm';
+    if (hour === 0) return '12am';
+    if (hour < 12) return `${hour}am`;
+    if (hour === 12) return '12pm';
     return `${hour - 12}pm`;
 }
 
@@ -430,11 +492,17 @@ export function timeHourCompact(hour: number): string {
 // Module-level cache for Intl.RelativeTimeFormat instances
 const relativeTimeFormatterCache = new Map<string, Intl.RelativeTimeFormat>();
 
-function getRelativeTimeFormatter(localeCode: string, numeric: 'always' | 'auto'): Intl.RelativeTimeFormat {
+function getRelativeTimeFormatter(
+    localeCode: string,
+    numeric: 'always' | 'auto',
+): Intl.RelativeTimeFormat {
     const cacheKey = `${localeCode}:${numeric}`;
     let formatter = relativeTimeFormatterCache.get(cacheKey);
-    if(!formatter) {
-        formatter = new Intl.RelativeTimeFormat(localeCode, { numeric, style: 'long' });
+    if (!formatter) {
+        formatter = new Intl.RelativeTimeFormat(localeCode, {
+            numeric,
+            style: 'long',
+        });
         relativeTimeFormatterCache.set(cacheKey, formatter);
     }
     return formatter;
@@ -447,27 +515,55 @@ function getRelativeTimeFormatter(localeCode: string, numeric: 'always' | 'auto'
 // before it can become "1 month", exactly matching the original timeFromNow chain. The last unit (year)
 // has no ceiling and catches everything larger. This is the ONE definition of "which unit fits this span"
 // — both the bare span label and the relative-to-now string pick from it, so they can never drift.
-const timeUnitLadder: { unit: Intl.RelativeTimeFormatUnit; milliseconds: number; maximumBeforeNext: number }[] = [
+const timeUnitLadder: {
+    unit: Intl.RelativeTimeFormatUnit;
+    milliseconds: number;
+    maximumBeforeNext: number;
+}[] = [
     { unit: 'second', milliseconds: 1000, maximumBeforeNext: 60 },
     { unit: 'minute', milliseconds: 1000 * 60, maximumBeforeNext: 60 },
     { unit: 'hour', milliseconds: 1000 * 60 * 60, maximumBeforeNext: 24 },
     { unit: 'day', milliseconds: 1000 * 60 * 60 * 24, maximumBeforeNext: 7 },
-    { unit: 'week', milliseconds: 1000 * 60 * 60 * 24 * 7, maximumBeforeNext: 5 },
-    { unit: 'month', milliseconds: 1000 * 60 * 60 * 24 * 30, maximumBeforeNext: 12 },
-    { unit: 'year', milliseconds: 1000 * 60 * 60 * 24 * 365, maximumBeforeNext: Infinity },
+    {
+        unit: 'week',
+        milliseconds: 1000 * 60 * 60 * 24 * 7,
+        maximumBeforeNext: 5,
+    },
+    {
+        unit: 'month',
+        milliseconds: 1000 * 60 * 60 * 24 * 30,
+        maximumBeforeNext: 12,
+    },
+    {
+        unit: 'year',
+        milliseconds: 1000 * 60 * 60 * 24 * 365,
+        maximumBeforeNext: Infinity,
+    },
 ];
 
 // Pick the unit for a span — the first (smallest) rung whose whole-count is under its own ceiling, read
 // bottom-up exactly like the original timeFromNow chain. Returns the unit and its RAW (fractional) value,
 // so a caller can render the integer (timeFromNow) or a decimal (millisecondsToScaledUnits).
-function scaleMillisecondsToUnit(absoluteMilliseconds: number): { unit: Intl.RelativeTimeFormatUnit; value: number } {
-    for(const rung of timeUnitLadder) {
-        if(Math.floor(absoluteMilliseconds / rung.milliseconds) < rung.maximumBeforeNext) {
-            return { unit: rung.unit, value: absoluteMilliseconds / rung.milliseconds };
+function scaleMillisecondsToUnit(absoluteMilliseconds: number): {
+    unit: Intl.RelativeTimeFormatUnit;
+    value: number;
+} {
+    for (const rung of timeUnitLadder) {
+        if (
+            Math.floor(absoluteMilliseconds / rung.milliseconds) <
+            rung.maximumBeforeNext
+        ) {
+            return {
+                unit: rung.unit,
+                value: absoluteMilliseconds / rung.milliseconds,
+            };
         }
     }
     // Beyond the ladder's top (year has an Infinity ceiling, so this is unreachable) — read as years.
-    return { unit: 'year', value: absoluteMilliseconds / (1000 * 60 * 60 * 24 * 365) };
+    return {
+        unit: 'year',
+        value: absoluteMilliseconds / (1000 * 60 * 60 * 24 * 365),
+    };
 }
 
 /**
@@ -498,7 +594,7 @@ export function millisecondsToScaledUnits(
     const { unit, value } = scaleMillisecondsToUnit(Math.abs(milliseconds));
 
     let formatted = value.toFixed(decimals);
-    if(trimZeros && formatted.includes('.')) {
+    if (trimZeros && formatted.includes('.')) {
         formatted = formatted.replace(/\.?0+$/, '');
     }
 
@@ -535,19 +631,28 @@ export function timeFromNow(
 
     // Abbreviated format: compact numeric notation (5s, 3m, 2h, 1d, 2w, 3mo, 1y)
     // Intentionally language-agnostic, like "5kg" or "10km"
-    if(abbreviated) {
+    if (abbreviated) {
         const seconds = Math.floor(abs / 1000);
-        if(seconds <= 5) return 'now';
+        if (seconds <= 5) return 'now';
         const { unit, value } = scaleMillisecondsToUnit(abs);
-        const abbreviation = { second: 's', minute: 'm', hour: 'h', day: 'd', week: 'w', month: 'mo', year: 'y' }[
-            unit as 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
+        const abbreviation = {
+            second: 's',
+            minute: 'm',
+            hour: 'h',
+            day: 'd',
+            week: 'w',
+            month: 'mo',
+            year: 'y',
+        }[
+            unit as
+                'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
         ];
         return `${Math.floor(value)}${abbreviation}`;
     }
 
     // "now" — use numeric: 'auto' which produces locale-native equivalents
     // (English: "now", Hebrew: "עכשיו", Arabic: "الآن")
-    if(abs / 1000 <= 5) {
+    if (abs / 1000 <= 5) {
         return getRelativeTimeFormatter(localeCode, 'auto').format(0, 'second');
     }
 
@@ -556,7 +661,10 @@ export function timeFromNow(
     const wholeValue = Math.floor(value);
 
     // Intl expects negative values for past, positive for future
-    return getRelativeTimeFormatter(localeCode, 'always').format(isPast ? -wholeValue : wholeValue, unit);
+    return getRelativeTimeFormatter(localeCode, 'always').format(
+        isPast ? -wholeValue : wholeValue,
+        unit,
+    );
 }
 
 /**
@@ -569,21 +677,23 @@ export function timeFromNowCasual(date: Date): string {
     now.setHours(0, 0, 0, 0);
     const target = new Date(date);
     target.setHours(0, 0, 0, 0);
-    const days = Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    const days = Math.round(
+        (target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+    );
 
-    if(days <= 0) return '';
-    if(days === 1) return 'tomorrow';
-    if(days === 2) return 'in a couple days';
-    if(days < 7) return `in ${days} days`;
-    if(days < 10) return 'next week';
-    if(days < 14) return `in ${days} days`;
+    if (days <= 0) return '';
+    if (days === 1) return 'tomorrow';
+    if (days === 2) return 'in a couple days';
+    if (days < 7) return `in ${days} days`;
+    if (days < 10) return 'next week';
+    if (days < 14) return `in ${days} days`;
 
     const weeks = Math.round(days / 7);
-    if(days < 30) return `in ${weeks} weeks`;
-    if(days < 45) return 'in about a month';
+    if (days < 30) return `in ${weeks} weeks`;
+    if (days < 45) return 'in about a month';
 
     const months = Math.round(days / 30);
-    if(months === 1) return 'in about a month';
+    if (months === 1) return 'in about a month';
     return `in ${months} months`;
 }
 
@@ -622,10 +732,10 @@ export function timeDuration(milliseconds: number): string {
 
     const parts = [];
 
-    if(years > 0) parts.push(`${years}`);
-    if(months > 0) parts.push(`${months}`);
-    if(days > 0) parts.push(`${days}`);
-    if(hours > 0) parts.push(`${hours}`);
+    if (years > 0) parts.push(`${years}`);
+    if (months > 0) parts.push(`${months}`);
+    if (days > 0) parts.push(`${days}`);
+    if (hours > 0) parts.push(`${hours}`);
 
     // Always show minutes and seconds
     parts.push(`${minutes}`);
@@ -645,8 +755,8 @@ export function timeDuration(milliseconds: number): string {
  * timeDurationCompact(72000)  // Returns: "1m 12s"
  */
 export function timeDurationCompact(milliseconds: number): string {
-    if(milliseconds < 1000) return `${milliseconds}ms`;
-    if(milliseconds < 60000) return `${(milliseconds / 1000).toFixed(1)}s`;
+    if (milliseconds < 1000) return `${milliseconds}ms`;
+    if (milliseconds < 60000) return `${(milliseconds / 1000).toFixed(1)}s`;
     const minutes = Math.floor(milliseconds / 60000);
     const seconds = Math.floor((milliseconds % 60000) / 1000);
     return `${minutes}m ${seconds}s`;
@@ -665,7 +775,10 @@ export function timeDurationCompact(milliseconds: number): string {
  * localizedMonthNames('en', 'short')  // ["Jan", "Feb", ..., "Dec"]
  * localizedMonthNames('de')           // ["Januar", "Februar", ..., "Dezember"]
  */
-export function localizedMonthNames(localeCode: string = 'en', style: 'long' | 'short' = 'long'): string[] {
+export function localizedMonthNames(
+    localeCode: string = 'en',
+    style: 'long' | 'short' = 'long',
+): string[] {
     const formatter = getDateTimeFormatter(localeCode, { month: style });
     return Array.from({ length: 12 }, function (_element, index) {
         return formatter.format(new Date(2026, index, 1));
@@ -681,7 +794,10 @@ export function localizedMonthNames(localeCode: string = 'en', style: 'long' | '
  * localizedDayNames('en', 'short')   // ["Sun", "Mon", ..., "Sat"]
  * localizedDayNames('en', 'narrow')  // ["S", "M", ..., "S"]
  */
-export function localizedDayNames(localeCode: string = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string[] {
+export function localizedDayNames(
+    localeCode: string = 'en',
+    style: 'long' | 'short' | 'narrow' = 'long',
+): string[] {
     const formatter = getDateTimeFormatter(localeCode, { weekday: style });
     // Jan 4, 2026 is a Sunday
     return Array.from({ length: 7 }, function (_element, index) {
@@ -697,7 +813,9 @@ export function localizedDayNames(localeCode: string = 'en', style: 'long' | 'sh
  * monthName(6, 'de')  // "Juni"
  */
 export function monthName(month: number, localeCode: string = 'en'): string {
-    return getDateTimeFormatter(localeCode, { month: 'long' }).format(new Date(2026, month - 1, 1));
+    return getDateTimeFormatter(localeCode, { month: 'long' }).format(
+        new Date(2026, month - 1, 1),
+    );
 }
 
 /**
@@ -707,8 +825,13 @@ export function monthName(month: number, localeCode: string = 'en'): string {
  * monthAbbreviation(1)        // "Jan"
  * monthAbbreviation(6, 'de')  // "Jun."
  */
-export function monthAbbreviation(month: number, localeCode: string = 'en'): string {
-    return getDateTimeFormatter(localeCode, { month: 'short' }).format(new Date(2026, month - 1, 1));
+export function monthAbbreviation(
+    month: number,
+    localeCode: string = 'en',
+): string {
+    return getDateTimeFormatter(localeCode, { month: 'short' }).format(
+        new Date(2026, month - 1, 1),
+    );
 }
 
 // ================================================================================================
@@ -728,14 +851,17 @@ export function monthAbbreviation(month: number, localeCode: string = 'en'): str
  * hour24To12(15)  // Returns: { hour: 3, period: 'PM' }
  * hour24To12(23)  // Returns: { hour: 11, period: 'PM' }
  */
-export function hour24To12(hour24: number): { hour: number; period: 'AM' | 'PM' } {
-    if(hour24 === 0) {
+export function hour24To12(hour24: number): {
+    hour: number;
+    period: 'AM' | 'PM';
+} {
+    if (hour24 === 0) {
         return { hour: 12, period: 'AM' };
     }
-    if(hour24 < 12) {
+    if (hour24 < 12) {
         return { hour: hour24, period: 'AM' };
     }
-    if(hour24 === 12) {
+    if (hour24 === 12) {
         return { hour: 12, period: 'PM' };
     }
     return { hour: hour24 - 12, period: 'PM' };
@@ -756,7 +882,7 @@ export function hour24To12(hour24: number): { hour: number; period: 'AM' | 'PM' 
  * hour12To24(11, 'PM') // Returns: 23
  */
 export function hour12To24(hour12: number, period: 'AM' | 'PM'): number {
-    if(period === 'AM') {
+    if (period === 'AM') {
         return hour12 === 12 ? 0 : hour12;
     }
     return hour12 === 12 ? 12 : hour12 + 12;
@@ -786,7 +912,10 @@ export function timeZoneLabel(timeZone: string): string {
  * @example
  * timeOnlyFromTimeZone("America/New_York")  // en: "2:30 PM" | de: "14:30"
  */
-export function timeOnlyFromTimeZone(timeZone: string, localeCode: string = 'en'): string {
+export function timeOnlyFromTimeZone(
+    timeZone: string,
+    localeCode: string = 'en',
+): string {
     return getDateTimeFormatter(localeCode, {
         timeZone: timeZone,
         hour: 'numeric',
@@ -815,7 +944,7 @@ export function timeZoneOffsetLabel(timeZone: string): string {
 
     // offsetPart.value is like "GMT+05:30" or "GMT-05:00" or "GMT"
     const raw = offsetPart?.value ?? 'GMT';
-    if(raw === 'GMT') return 'UTC+0';
+    if (raw === 'GMT') return 'UTC+0';
 
     // Replace GMT with UTC and strip trailing :00 for whole-hour offsets
     const utc = raw.replace('GMT', 'UTC');
@@ -832,7 +961,11 @@ export function timeZoneOffsetLabel(timeZone: string): string {
  * Formats a time using Intl.DateTimeFormat.
  * Shared by all functions that need to render a time string.
  */
-export function formatTime(date: Date, localeCode: string, timeZone?: string): string {
+export function formatTime(
+    date: Date,
+    localeCode: string,
+    timeZone?: string,
+): string {
     return getDateTimeFormatter(localeCode, {
         hour: 'numeric',
         minute: '2-digit',
@@ -850,12 +983,15 @@ export function getContextualDay(date: Date): 'Today' | 'Yesterday' | null {
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
 
-    const inputDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const inputDate = new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate(),
+    );
 
-    if(inputDate.getTime() === today.getTime()) {
+    if (inputDate.getTime() === today.getTime()) {
         return 'Today';
-    }
-    else if(inputDate.getTime() === yesterday.getTime()) {
+    } else if (inputDate.getTime() === yesterday.getTime()) {
         return 'Yesterday';
     }
     return null;

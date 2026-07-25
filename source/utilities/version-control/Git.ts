@@ -10,8 +10,15 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Run a command and return its trimmed stdout.
-function capture(command: string, commandArguments: string[], directory: string): string {
-    const result = NodeChildProcess.spawnSync(command, commandArguments, { cwd: directory, encoding: 'utf8' });
+function capture(
+    command: string,
+    commandArguments: string[],
+    directory: string,
+): string {
+    const result = NodeChildProcess.spawnSync(command, commandArguments, {
+        cwd: directory,
+        encoding: 'utf8',
+    });
     return (result.stdout ?? '').trim();
 }
 
@@ -23,9 +30,21 @@ export function getChangedFiles(root: string): string[] {
     const files = new Set<string>();
 
     function collectFrom(directory: string, prefix: string): void {
-        const changed = capture('git', ['diff', '--name-only', '--diff-filter=d', 'HEAD'], directory);
-        const staged = capture('git', ['diff', '--name-only', '--diff-filter=d', '--cached'], directory);
-        const untracked = capture('git', ['ls-files', '--others', '--exclude-standard'], directory);
+        const changed = capture(
+            'git',
+            ['diff', '--name-only', '--diff-filter=d', 'HEAD'],
+            directory,
+        );
+        const staged = capture(
+            'git',
+            ['diff', '--name-only', '--diff-filter=d', '--cached'],
+            directory,
+        );
+        const untracked = capture(
+            'git',
+            ['ls-files', '--others', '--exclude-standard'],
+            directory,
+        );
 
         [changed, staged, untracked].forEach(function (output) {
             output
@@ -40,14 +59,16 @@ export function getChangedFiles(root: string): string[] {
     collectFrom(root, '');
 
     const gitModulesPath = NodePath.join(root, '.gitmodules');
-    if(NodeFileSystem.existsSync(gitModulesPath)) {
+    if (NodeFileSystem.existsSync(gitModulesPath)) {
         const gitModules = NodeFileSystem.readFileSync(gitModulesPath, 'utf8');
-        const paths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(function (matchResult) {
-            return matchResult[1]!.trim();
-        });
-        for(const subPath of paths) {
+        const paths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(
+            function (matchResult) {
+                return matchResult[1]!.trim();
+            },
+        );
+        for (const subPath of paths) {
             const fullPath = NodePath.join(root, subPath);
-            if(NodeFileSystem.existsSync(fullPath)) {
+            if (NodeFileSystem.existsSync(fullPath)) {
                 collectFrom(fullPath, subPath);
             }
         }

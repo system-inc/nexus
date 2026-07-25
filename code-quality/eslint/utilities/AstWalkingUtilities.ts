@@ -25,10 +25,12 @@ const componentNameRegex = /^[A-Z]/;
 // Walk `node.parent` upward looking for the nearest enclosing function.
 // Returns null if no function ancestor exists (i.e., the node is at the
 // program top level).
-export function findContainingFunction(node: TSESTree.Node): FunctionLikeNodeType | null {
+export function findContainingFunction(
+    node: TSESTree.Node,
+): FunctionLikeNodeType | null {
     let ancestor: TSESTree.Node | undefined = node.parent;
-    while(ancestor) {
-        if(
+    while (ancestor) {
+        if (
             ancestor.type === 'FunctionDeclaration' ||
             ancestor.type === 'FunctionExpression' ||
             ancestor.type === 'ArrowFunctionExpression'
@@ -46,26 +48,33 @@ export function findContainingFunction(node: TSESTree.Node): FunctionLikeNodeTyp
 // name comes from the surrounding VariableDeclarator, Property, or
 // AssignmentExpression. Returns null if no name can be derived.
 export function getFunctionName(node: FunctionLikeNodeType): string | null {
-    if(node.type === 'FunctionDeclaration') {
+    if (node.type === 'FunctionDeclaration') {
         return node.id ? node.id.name : null;
     }
 
     // FunctionExpression / ArrowFunctionExpression — look at the parent.
-    if(!node.parent) return null;
+    if (!node.parent) return null;
 
-    if(node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier') {
+    if (
+        node.parent.type === 'VariableDeclarator' &&
+        node.parent.id.type === 'Identifier'
+    ) {
         return node.parent.id.name;
     }
 
-    if(node.parent.type === 'Property' && !node.parent.computed) {
-        if(node.parent.key.type === 'Identifier') return node.parent.key.name;
-        if(node.parent.key.type === 'Literal' && typeof node.parent.key.value === 'string')
+    if (node.parent.type === 'Property' && !node.parent.computed) {
+        if (node.parent.key.type === 'Identifier') return node.parent.key.name;
+        if (
+            node.parent.key.type === 'Literal' &&
+            typeof node.parent.key.value === 'string'
+        )
             return node.parent.key.value;
     }
 
-    if(node.parent.type === 'AssignmentExpression') {
-        if(node.parent.left.type === 'Identifier') return node.parent.left.name;
-        if(
+    if (node.parent.type === 'AssignmentExpression') {
+        if (node.parent.left.type === 'Identifier')
+            return node.parent.left.name;
+        if (
             node.parent.left.type === 'MemberExpression' &&
             !node.parent.left.computed &&
             node.parent.left.property.type === 'Identifier'
@@ -74,7 +83,7 @@ export function getFunctionName(node: FunctionLikeNodeType): string | null {
         }
     }
 
-    if(node.type === 'FunctionExpression' && node.id) {
+    if (node.type === 'FunctionExpression' && node.id) {
         return node.id.name;
     }
 
@@ -87,9 +96,9 @@ export function getFunctionName(node: FunctionLikeNodeType): string | null {
 export function isInsideCustomHook(node: TSESTree.Node): boolean {
     let current: TSESTree.Node = node;
     let containing = findContainingFunction(current);
-    while(containing) {
+    while (containing) {
         const name = getFunctionName(containing);
-        if(name && hookNameRegex.test(name)) {
+        if (name && hookNameRegex.test(name)) {
             return true;
         }
         current = containing;
@@ -104,9 +113,13 @@ export function isInsideCustomHook(node: TSESTree.Node): boolean {
 export function isInsideComponent(node: TSESTree.Node): boolean {
     let current: TSESTree.Node = node;
     let containing = findContainingFunction(current);
-    while(containing) {
+    while (containing) {
         const name = getFunctionName(containing);
-        if(name && componentNameRegex.test(name) && !hookNameRegex.test(name)) {
+        if (
+            name &&
+            componentNameRegex.test(name) &&
+            !hookNameRegex.test(name)
+        ) {
             return true;
         }
         current = containing;
@@ -129,35 +142,37 @@ type VisitorCallbackType = (node: TSESTree.Node) => void;
 // distinct keys from their entry counterparts — ESLint already routes them
 // independently — so ordering between entry and exit phases is preserved.
 // Within a single key, the merge order is left-to-right.
-export function mergeVisitors(...visitorMaps: TSESLint.RuleListener[]): TSESLint.RuleListener {
+export function mergeVisitors(
+    ...visitorMaps: TSESLint.RuleListener[]
+): TSESLint.RuleListener {
     const merged: Record<string, VisitorCallbackType> = {};
     const collected: Record<string, VisitorCallbackType[]> = {};
 
-    for(const map of visitorMaps) {
-        if(!map) continue;
+    for (const map of visitorMaps) {
+        if (!map) continue;
         const record = map as Record<string, VisitorCallbackType | undefined>;
-        for(const key of Object.keys(record)) {
+        for (const key of Object.keys(record)) {
             const callback = record[key];
-            if(typeof callback !== 'function') continue;
+            if (typeof callback !== 'function') continue;
             const list = collected[key] ?? [];
             list.push(callback);
             collected[key] = list;
         }
     }
 
-    for(const key of Object.keys(collected)) {
+    for (const key of Object.keys(collected)) {
         const callbacks = collected[key];
-        if(!callbacks || callbacks.length === 0) continue;
-        if(callbacks.length === 1) {
+        if (!callbacks || callbacks.length === 0) continue;
+        if (callbacks.length === 1) {
             const onlyCallback = callbacks[0];
-            if(onlyCallback) {
+            if (onlyCallback) {
                 merged[key] = onlyCallback;
             }
             continue;
         }
         const callbacksCopy = callbacks.slice();
         merged[key] = function (node: TSESTree.Node): void {
-            for(const callback of callbacksCopy) {
+            for (const callback of callbacksCopy) {
                 callback(node);
             }
         };

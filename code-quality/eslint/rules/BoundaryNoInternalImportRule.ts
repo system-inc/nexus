@@ -6,17 +6,20 @@
 // Dependencies - Node
 import NodePath from 'path';
 import NodeProcess from 'process';
-
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLintType } from '@typescript-eslint/utils';
 
 // Rule
-const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<'aliasedInternal' | 'outsideInternal'> = {
+const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<
+    'aliasedInternal' | 'outsideInternal'
+> = {
     meta: {
         type: 'problem',
         messages: {
-            aliasedInternal: "Aliased imports must not include 'internal': '{{importPath}}'",
-            outsideInternal: "Only files within '{{owningFolder}}' can import from its internal folder.",
+            aliasedInternal:
+                "Aliased imports must not include 'internal': '{{importPath}}'",
+            outsideInternal:
+                "Only files within '{{owningFolder}}' can import from its internal folder.",
         },
         schema: [],
     },
@@ -27,10 +30,14 @@ const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<'aliasedInte
                 const importPath = node.source.value;
                 const importingFile = context.filename;
 
-                if(typeof importPath !== 'string' || !importPath.includes('internal')) return;
+                if (
+                    typeof importPath !== 'string' ||
+                    !importPath.includes('internal')
+                )
+                    return;
 
                 // Aliased or absolute: block immediately
-                if(!importPath.startsWith('.')) {
+                if (!importPath.startsWith('.')) {
                     context.report({
                         node,
                         messageId: 'aliasedInternal',
@@ -40,17 +47,26 @@ const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<'aliasedInte
                 }
 
                 // Resolve the imported file path
-                const resolvedImport = NodePath.resolve(NodePath.dirname(importingFile), importPath);
+                const resolvedImport = NodePath.resolve(
+                    NodePath.dirname(importingFile),
+                    importPath,
+                );
 
-                const relativeImportPath = NodePath.relative(NodeProcess.cwd(), resolvedImport);
-                const relativeImporterPath = NodePath.relative(NodeProcess.cwd(), importingFile);
+                const relativeImportPath = NodePath.relative(
+                    NodeProcess.cwd(),
+                    resolvedImport,
+                );
+                const relativeImporterPath = NodePath.relative(
+                    NodeProcess.cwd(),
+                    importingFile,
+                );
 
                 const importParts = relativeImportPath.split(NodePath.sep);
                 const importerParts = relativeImporterPath.split(NodePath.sep);
 
                 // Find the LAST occurrence of "internal"
                 const internalIndex = importParts.lastIndexOf('internal');
-                if(internalIndex <= 0) {
+                if (internalIndex <= 0) {
                     return;
                 }
 
@@ -61,7 +77,11 @@ const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<'aliasedInte
                 const importingFilePath = importerParts.join(NodePath.sep);
 
                 // Check if importing file path starts with the owning folder
-                if(!importingFilePath.startsWith(owningFolderPath + NodePath.sep)) {
+                if (
+                    !importingFilePath.startsWith(
+                        owningFolderPath + NodePath.sep,
+                    )
+                ) {
                     context.report({
                         node,
                         messageId: 'outsideInternal',

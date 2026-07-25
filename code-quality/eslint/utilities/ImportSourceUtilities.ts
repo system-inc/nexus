@@ -16,8 +16,14 @@ import type { TSESLint, TSESTree } from './CreateRule.ts';
 // Extract the string source from a static `import` declaration. The grammar
 // guarantees the source is a string literal, but we still defensively check
 // the runtime shape so unusual parser output cannot crash the rule.
-export function getImportDeclarationSource(node: TSESTree.ImportDeclaration): string | null {
-    if(node.source && node.source.type === 'Literal' && typeof node.source.value === 'string') {
+export function getImportDeclarationSource(
+    node: TSESTree.ImportDeclaration,
+): string | null {
+    if (
+        node.source &&
+        node.source.type === 'Literal' &&
+        typeof node.source.value === 'string'
+    ) {
         return node.source.value;
     }
     return null;
@@ -27,12 +33,18 @@ export function getImportDeclarationSource(node: TSESTree.ImportDeclaration): st
 // Extract the string source from a `require('foo')` call expression. Returns
 // null if the callee is not a bare `require` identifier or if the first
 // argument is not a string literal.
-export function getRequireStringArgument(node: TSESTree.CallExpression): string | null {
-    if(node.callee.type !== 'Identifier' || node.callee.name !== 'require') {
+export function getRequireStringArgument(
+    node: TSESTree.CallExpression,
+): string | null {
+    if (node.callee.type !== 'Identifier' || node.callee.name !== 'require') {
         return null;
     }
     const argument = node.arguments[0];
-    if(argument && argument.type === 'Literal' && typeof argument.value === 'string') {
+    if (
+        argument &&
+        argument.type === 'Literal' &&
+        typeof argument.value === 'string'
+    ) {
         return argument.value;
     }
     return null;
@@ -42,8 +54,14 @@ export function getRequireStringArgument(node: TSESTree.CallExpression): string 
 // Extract the string source from a dynamic `import('foo')` expression.
 // Returns null if the source is not a string literal (e.g., a template
 // string or computed expression).
-export function getImportExpressionStringSource(node: TSESTree.ImportExpression): string | null {
-    if(node.source && node.source.type === 'Literal' && typeof node.source.value === 'string') {
+export function getImportExpressionStringSource(
+    node: TSESTree.ImportExpression,
+): string | null {
+    if (
+        node.source &&
+        node.source.type === 'Literal' &&
+        typeof node.source.value === 'string'
+    ) {
         return node.source.value;
     }
     return null;
@@ -66,25 +84,25 @@ export function createImportSourceVisitors<MessageIds extends string>(
     return {
         ImportDeclaration(node: TSESTree.ImportDeclaration) {
             const source = getImportDeclarationSource(node);
-            if(source === null) return;
+            if (source === null) return;
             const messageId = predicate(source, node);
-            if(messageId !== null) {
+            if (messageId !== null) {
                 context.report({ node, messageId });
             }
         },
         CallExpression(node: TSESTree.CallExpression) {
             const source = getRequireStringArgument(node);
-            if(source === null) return;
+            if (source === null) return;
             const messageId = predicate(source, node);
-            if(messageId !== null) {
+            if (messageId !== null) {
                 context.report({ node, messageId });
             }
         },
         ImportExpression(node: TSESTree.ImportExpression) {
             const source = getImportExpressionStringSource(node);
-            if(source === null) return;
+            if (source === null) return;
             const messageId = predicate(source, node);
-            if(messageId !== null) {
+            if (messageId !== null) {
                 context.report({ node, messageId });
             }
         },

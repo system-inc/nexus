@@ -49,17 +49,21 @@ export function readBrandType(
     options: ReadBrandTypeOptionsInterface = {},
 ): ts.Type | null {
     const symbol = decoratorType.getProperty(brandPropertyName);
-    if(!symbol) return null;
+    if (!symbol) return null;
 
     const brandType = checker.getTypeOfSymbol(symbol);
 
-    if((options.stripUndefined ?? false) && brandType.isUnion()) {
-        const nonUndefined = brandType.types.filter((member) => (member.flags & ts.TypeFlags.Undefined) === 0);
-        if(nonUndefined.length === 1) {
+    if ((options.stripUndefined ?? false) && brandType.isUnion()) {
+        const nonUndefined = brandType.types.filter(
+            (member) => (member.flags & ts.TypeFlags.Undefined) === 0,
+        );
+        if (nonUndefined.length === 1) {
             return nonUndefined[0];
         }
-        if(nonUndefined.length > 1) {
-            const getUnionType = (checker as { getUnionType?: (types: ts.Type[]) => ts.Type }).getUnionType;
+        if (nonUndefined.length > 1) {
+            const getUnionType = (
+                checker as { getUnionType?: (types: ts.Type[]) => ts.Type }
+            ).getUnionType;
             return getUnionType ? getUnionType(nonUndefined) : brandType;
         }
     }
