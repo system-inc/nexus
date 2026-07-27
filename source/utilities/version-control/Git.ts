@@ -1,9 +1,10 @@
 // ================================================================================================
-// Git — changed-file discovery
+// Git — changed-file discovery and commit identity
 // ================================================================================================
 // Shared by base's `b` CLI and structure's `s` CLI to answer "what has changed since HEAD?"
-// for the lint/format-on-changed-files commands. Pure git plumbing, no framework specifics —
-// which is why it lives on the nexus floor both frameworks stand on.
+// for the lint/format-on-changed-files commands, and "which commit is this?" for stamping a
+// deploy. Pure git plumbing, no framework specifics — which is why it lives on the nexus floor
+// both frameworks stand on.
 
 import * as NodeChildProcess from 'node:child_process';
 import * as NodeFileSystem from 'node:fs';
@@ -20,6 +21,39 @@ function capture(
         encoding: 'utf8',
     });
     return (result.stdout ?? '').trim();
+}
+
+// The commit this working tree is on, as a full 40-character sha, or undefined when it cannot be
+// determined (not a repository, git unavailable).
+//
+// `GITHUB_SHA` wins when set, because in CI the checkout is often detached or shallow and the
+// environment variable is the authoritative answer for what is being built. Falls back to asking
+// git directly, which is the local case.
+//
+// A DIRTY tree returns undefined rather than the sha: the sha would name a commit whose code is
+// not what is about to be deployed, and a confidently wrong answer is worse here than no answer.
+// Callers stamping a deploy should treat undefined as "cannot attribute this build".
+export function getCurrentGitCommitSha(directory: string): string | undefined {
+    const environmentSha = process.env.GITHUB_SHA;
+    if (environmentSha && environmentSha.length > 0) {
+        return environmentSha;
+    }
+
+    const sha = capture('git', ['rev-parse', 'HEAD'], directory);
+    if (!/^[0-9a-f]{40}$/.test(sha)) {
+        return undefined;
+    }
+
+    // `--quiet` exits non-zero when the tree differs from HEAD. `status --porcelain` would also
+    // report untracked files, which do not necessarily ship, so diff against HEAD is the tighter
+    // question: is the code different from the commit I am about to name?
+    const dirty =
+        NodeChildProcess.spawnSync('git', ['diff', '--quiet', 'HEAD'], {
+            cwd: directory,
+            encoding: 'utf8',
+        }).status !== 0;
+
+    return dirty ? undefined : sha;
 }
 
 // Every file changed since HEAD across the repo AND its submodules: unstaged, staged, and
