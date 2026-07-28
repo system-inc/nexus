@@ -63,15 +63,45 @@ export function getCurrentGitCommitSha(directory: string): string | undefined {
 export function getChangedFiles(root: string): string[] {
     const files = new Set<string>();
 
+    // RECURSES through nested submodules, and returns only FILES.
+    //
+    // Both properties were missing and both were silent. The walk used to read the root
+    // `.gitmodules` once and visit each submodule a single level deep, so a change inside a
+    // submodule OF a submodule was invisible: this repository nests `libraries/nexus` inside
+    // `libraries/base`, and a new file there produced ZERO changed files. That is not a
+    // theoretical gap — THIS FILE lives in that nested submodule, so editing it did not mark
+    // itself as changed, and every consumer of this function (lint-on-changed-files,
+    // format:verify) quietly skipped it.
+    //
+    // The second problem is subtler. Asked about a directory that is itself a submodule,
+    // `git diff --name-only` in the parent reports the submodule's PATH — a directory — rather
+    // than the files inside it. Prefixed, that yields entries like `libraries/base/libraries/nexus`
+    // in a list whose contract is files. Today the extension filters downstream drop it, but any
+    // caller that hashes these paths would try to hash a directory and either throw or silently
+    // hash nothing — a false "unchanged" verdict, which is the worst failure this function can
+    // produce. `--ignore-submodules=all` removes those entries, and the recursion below is what
+    // replaces them with the real files.
     function collectFrom(directory: string, prefix: string): void {
         const changed = capture(
             'git',
-            ['diff', '--name-only', '--diff-filter=d', 'HEAD'],
+            [
+                'diff',
+                '--name-only',
+                '--diff-filter=d',
+                '--ignore-submodules=all',
+                'HEAD',
+            ],
             directory,
         );
         const staged = capture(
             'git',
-            ['diff', '--name-only', '--diff-filter=d', '--cached'],
+            [
+                'diff',
+                '--name-only',
+                '--diff-filter=d',
+                '--ignore-submodules=all',
+                '--cached',
+            ],
             directory,
         );
         const untracked = capture(
@@ -88,25 +118,32 @@ export function getChangedFiles(root: string): string[] {
                     files.add(prefix ? `${prefix}/${file}` : file);
                 });
         });
-    }
 
-    collectFrom(root, '');
-
-    const gitModulesPath = NodePath.join(root, '.gitmodules');
-    if (NodeFileSystem.existsSync(gitModulesPath)) {
+        // Descend into this level's own submodules. Reading `.gitmodules` at every level rather
+        // than only at the root is the whole fix: each submodule declares its own children, and
+        // nothing but recursion finds a submodule two levels down.
+        const gitModulesPath = NodePath.join(directory, '.gitmodules');
+        if (!NodeFileSystem.existsSync(gitModulesPath)) {
+            return;
+        }
         const gitModules = NodeFileSystem.readFileSync(gitModulesPath, 'utf8');
-        const paths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(
+        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(
             function (matchResult) {
                 return matchResult[1]!.trim();
             },
         );
-        for (const subPath of paths) {
-            const fullPath = NodePath.join(root, subPath);
+        for (const submodulePath of submodulePaths) {
+            const fullPath = NodePath.join(directory, submodulePath);
             if (NodeFileSystem.existsSync(fullPath)) {
-                collectFrom(fullPath, subPath);
+                collectFrom(
+                    fullPath,
+                    prefix ? `${prefix}/${submodulePath}` : submodulePath,
+                );
             }
         }
     }
+
+    collectFrom(root, '');
 
     return [...files].sort();
 }
