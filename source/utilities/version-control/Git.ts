@@ -71,7 +71,7 @@ export function getChangedFiles(root: string): string[] {
     // `libraries/base`, and a new file there produced ZERO changed files. That is not a
     // theoretical gap — THIS FILE lives in that nested submodule, so editing it did not mark
     // itself as changed, and every consumer of this function (lint-on-changed-files,
-    // format:verify) quietly skipped it.
+    // format verify) quietly skipped it.
     //
     // The second problem is subtler. Asked about a directory that is itself a submodule,
     // `git diff --name-only` in the parent reports the submodule's PATH — a directory — rather
