@@ -31,7 +31,7 @@ function capture(
 // environment variable is the authoritative answer for what is being built. Falls back to asking
 // git directly, which is the local case.
 //
-// A DIRTY tree returns undefined rather than the sha: the sha would name a commit whose code is
+// A dirty tree returns undefined rather than the sha: the sha would name a commit whose code is
 // not what is about to be deployed, and a confidently wrong answer is worse here than no answer.
 // Callers stamping a deploy should treat undefined as "cannot attribute this build".
 export function getCurrentGitCommitSha(directory: string): string | undefined {
@@ -57,25 +57,26 @@ export function getCurrentGitCommitSha(directory: string): string | undefined {
     return dirty ? undefined : sha;
 }
 
-// Every file changed since HEAD across the repo AND its submodules: unstaged, staged, and
+// Every file changed since HEAD across the repo and its submodules: unstaged, staged, and
 // untracked (git-ignored files excluded via --exclude-standard, deletions excluded via
 // --diff-filter=d). Submodule paths come from .gitmodules and are prefixed so the returned
 // paths are relative to `root`. Sorted + de-duplicated.
 export function getChangedFiles(root: string): string[] {
     const files = new Set<string>();
 
-    // RECURSES through nested submodules, and returns only FILES.
+    // Two properties matter here: this recurses through nested submodules, and it returns
+    // files only, never directories.
     //
-    // Both properties were missing and both were silent. The walk used to read the root
+    // Both were missing and both were silent. The walk used to read the root
     // `.gitmodules` once and visit each submodule a single level deep, so a change inside a
-    // submodule OF a submodule was invisible: this repository nests `libraries/nexus` inside
-    // `libraries/base`, and a new file there produced ZERO changed files. That is not a
-    // theoretical gap — THIS FILE lives in that nested submodule, so editing it did not mark
+    // submodule of a submodule was invisible: this repository nests `libraries/nexus` inside
+    // `libraries/base`, and a new file there produced zero changed files. That is not a
+    // theoretical gap. This file lives in that nested submodule, so editing it did not mark
     // itself as changed, and every consumer of this function (lint-on-changed-files,
     // format verify) quietly skipped it.
     //
     // The second problem is subtler. Asked about a directory that is itself a submodule,
-    // `git diff --name-only` in the parent reports the submodule's PATH — a directory — rather
+    // `git diff --name-only` in the parent reports the submodule's path — a directory — rather
     // than the files inside it. Prefixed, that yields entries like `libraries/base/libraries/nexus`
     // in a list whose contract is files. Today the extension filters downstream drop it, but any
     // caller that hashes these paths would try to hash a directory and either throw or silently
@@ -151,7 +152,7 @@ export function getChangedFiles(root: string): string[] {
 
 // A file's contents as of HEAD, or undefined when HEAD has no such file.
 //
-// The point is to read the COMMITTED version of something the working tree may have since
+// The point is to read the committed version of something the working tree may have since
 // rewritten. A generated artifact is the motivating case: comparing a freshly generated file
 // against the copy on disk proves nothing, because the same run just wrote that copy. The
 // committed ancestor is the only version anyone else could have.
@@ -160,7 +161,7 @@ export function getChangedFiles(root: string): string[] {
 // path outside the repository, a detached or empty HEAD, git unavailable — because callers treat
 // them identically: there is no prior version, so there is nothing to compare against.
 //
-// The path is resolved RELATIVE TO ITS OWN REPOSITORY, so this works unchanged inside a submodule.
+// The path is resolved relative to its own repository, so this works unchanged inside a submodule.
 // `git show HEAD:<path>` takes a repository-relative path, and an absolute one from the caller
 // would silently miss.
 export function getFileAtHead(
