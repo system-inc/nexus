@@ -6,7 +6,7 @@
 // Supports arbitrarily nested translation objects (2-level, 3-level, etc.)
 //
 // Only applies to files inside _translations/ or translations/ directories
-// that are NOT en.ts, index.ts, locales.ts, or *Translations.ts files.
+// that are not en.ts, index.ts, locales.ts, or *Translations.ts files.
 // Reads the sibling en.ts file via the TypeScript AST parser to compare values.
 
 // Dependencies - Node
@@ -186,7 +186,7 @@ function getTranslationFileInfo(
     // Must be a .ts file
     if (!fileName.endsWith('.ts')) return null;
 
-    // Must NOT be en.ts, index.ts, locales.ts, or a type definition file
+    // Must not be en.ts, index.ts, locales.ts, or a type definition file
     if (
         fileName === 'en.ts' ||
         fileName === 'index.ts' ||

@@ -509,12 +509,12 @@ function getRelativeTimeFormatter(
 }
 
 // The unit ladder shared by millisecondsToScaledUnits and timeFromNow: each unit's length in
-// milliseconds, and the count of that unit at which we step UP to the next (seconds < 60 -> minute,
-// weeks < 5 -> month, months < 12 -> year). Ordered SMALLEST first and read bottom-up: the chosen unit
+// milliseconds, and the count of that unit at which we step up to the next (seconds < 60 -> minute,
+// weeks < 5 -> month, months < 12 -> year). Ordered smallest first and read bottom-up: the chosen unit
 // is the first one whose whole-count is under its own ceiling — so 30 days reads "4 weeks" (weeks=4 < 5)
 // before it can become "1 month", exactly matching the original timeFromNow chain. The last unit (year)
-// has no ceiling and catches everything larger. This is the ONE definition of "which unit fits this span"
-// — both the bare span label and the relative-to-now string pick from it, so they can never drift.
+// has no ceiling and catches everything larger. This is the single definition of "which unit fits this
+// span": both the bare span label and the relative-to-now string pick from it, so they can never drift.
 const timeUnitLadder: {
     unit: Intl.RelativeTimeFormatUnit;
     milliseconds: number;
@@ -542,7 +542,7 @@ const timeUnitLadder: {
 ];
 
 // Pick the unit for a span — the first (smallest) rung whose whole-count is under its own ceiling, read
-// bottom-up exactly like the original timeFromNow chain. Returns the unit and its RAW (fractional) value,
+// bottom-up exactly like the original timeFromNow chain. Returns the unit and its raw (fractional) value,
 // so a caller can render the integer (timeFromNow) or a decimal (millisecondsToScaledUnits).
 function scaleMillisecondsToUnit(absoluteMilliseconds: number): {
     unit: Intl.RelativeTimeFormatUnit;
@@ -567,7 +567,7 @@ function scaleMillisecondsToUnit(absoluteMilliseconds: number): {
 }
 
 /**
- * Formats a millisecond DURATION as a human-readable span label, scaled to the largest fitting unit.
+ * Formats a millisecond duration as a human-readable span label, scaled to the largest fitting unit.
  * The time-domain twin of File.ts's bytesToScaledUnits (raw magnitude -> scaled unit). Non-directional
  * (no "ago"/"in") and supports decimals, so it can say "4.2 years" where timeFromNow's Intl formatter
  * can only say "4 years ago". Use it for a range's span, an elapsed duration, an "over the last X" caption.
@@ -656,7 +656,7 @@ export function timeFromNow(
         return getRelativeTimeFormatter(localeCode, 'auto').format(0, 'second');
     }
 
-    // The unit + value come from the shared ladder; Intl wants an INTEGER value and a signed direction.
+    // The unit + value come from the shared ladder; Intl wants an integer value and a signed direction.
     const { unit, value } = scaleMillisecondsToUnit(abs);
     const wholeValue = Math.floor(value);
 

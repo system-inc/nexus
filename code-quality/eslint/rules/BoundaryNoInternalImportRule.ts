@@ -64,7 +64,7 @@ const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<
                 const importParts = relativeImportPath.split(NodePath.sep);
                 const importerParts = relativeImporterPath.split(NodePath.sep);
 
-                // Find the LAST occurrence of "internal"
+                // Find the last occurrence of "internal"
                 const internalIndex = importParts.lastIndexOf('internal');
                 if (internalIndex <= 0) {
                     return;

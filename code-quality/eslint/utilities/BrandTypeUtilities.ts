@@ -5,7 +5,7 @@
 //   - InjectTypeMatchesParameterRule.getResolvedType    reads `__resolvedType`,
 //     strips undefined introduced by the optional brand field
 //   - ProviderReturnMatchesTokenRule.getExpectedReturnType reads
-//     `__expectedReturnType`, does NOT strip undefined (Provider<T>'s brand
+//     `__expectedReturnType`, does not strip undefined (Provider<T>'s brand
 //     intrinsically includes undefined via its opt-out path)
 //
 // The brands are purely phantom (`readonly __resolvedType?: TResolved`), never
