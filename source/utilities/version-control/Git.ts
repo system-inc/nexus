@@ -1,10 +1,11 @@
 // ================================================================================================
-// Git — changed-file discovery and commit identity
+// Git — changed-file discovery, commit identity, and committed contents
 // ================================================================================================
-// Shared by base's `b` CLI and structure's `s` CLI to answer "what has changed since HEAD?"
-// for the lint/format-on-changed-files commands, and "which commit is this?" for stamping a
-// deploy. Pure git plumbing, no framework specifics — which is why it lives on the nexus floor
-// both frameworks stand on.
+// Shared by base's `b` CLI and structure's `s` CLI to answer "what has changed since HEAD?" for
+// the lint/format-on-changed-files commands, "which commit is this?" for stamping a deploy, and
+// "what did this file say before the working tree touched it?" for checking a generated artifact
+// against the version anyone else could have. Pure git plumbing, no framework specifics — which is
+// why it lives on the nexus floor both frameworks stand on.
 
 import * as NodeChildProcess from 'node:child_process';
 import * as NodeFileSystem from 'node:fs';
@@ -146,4 +147,51 @@ export function getChangedFiles(root: string): string[] {
     collectFrom(root, '');
 
     return [...files].sort();
+}
+
+// A file's contents as of HEAD, or undefined when HEAD has no such file.
+//
+// The point is to read the COMMITTED version of something the working tree may have since
+// rewritten. A generated artifact is the motivating case: comparing a freshly generated file
+// against the copy on disk proves nothing, because the same run just wrote that copy. The
+// committed ancestor is the only version anyone else could have.
+//
+// Undefined covers every "there is no committed ancestor" case together — a newly added file, a
+// path outside the repository, a detached or empty HEAD, git unavailable — because callers treat
+// them identically: there is no prior version, so there is nothing to compare against.
+//
+// The path is resolved RELATIVE TO ITS OWN REPOSITORY, so this works unchanged inside a submodule.
+// `git show HEAD:<path>` takes a repository-relative path, and an absolute one from the caller
+// would silently miss.
+export function getFileAtHead(
+    filePath: string,
+    directory: string,
+): string | undefined {
+    const repositoryRoot = capture(
+        'git',
+        ['rev-parse', '--show-toplevel'],
+        directory,
+    );
+    if (repositoryRoot.length === 0) {
+        return undefined;
+    }
+
+    const relativePath = NodePath.relative(
+        repositoryRoot,
+        NodePath.resolve(filePath),
+    );
+    // Outside this repository: `git show` would resolve it against the wrong tree.
+    if (relativePath.startsWith('..')) {
+        return undefined;
+    }
+
+    const result = NodeChildProcess.spawnSync(
+        'git',
+        ['show', `HEAD:${relativePath}`],
+        { cwd: directory, encoding: 'utf8' },
+    );
+    if (result.status !== 0) {
+        return undefined;
+    }
+    return result.stdout;
 }
