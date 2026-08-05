@@ -164,6 +164,117 @@ export function getChangedFiles(root: string): string[] {
 // The path is resolved relative to its own repository, so this works unchanged inside a submodule.
 // `git show HEAD:<path>` takes a repository-relative path, and an absolute one from the caller
 // would silently miss.
+// Every file that differs between `baseCommit` and HEAD, across the repository and its
+// submodules, or undefined when that question cannot be answered honestly.
+//
+// The sibling of `getChangedFiles`, for the other machine. `getChangedFiles` diffs the working
+// tree against HEAD, which answers "what have I not committed yet" — the right question on a
+// laptop and the wrong one on a runner, where a fresh checkout's tree matches HEAD exactly and
+// the answer is therefore always empty. Reading that emptiness as "nothing changed" would turn a
+// merge gate into a no-op that deploys unexamined code, which is why CI refuses to narrow at all
+// today. This function asks the question CI actually means: what did this push change, relative
+// to the commit already proven and deployed.
+//
+// `undefined` is a real answer and the important one. It means "cannot prove what changed", and
+// every caller must resolve it to running everything. Absence of evidence is never evidence of
+// absence here: the cost of a wrong skip is shipping unexamined code, while the cost of a wrong
+// run is a few minutes. Every failure below therefore returns undefined rather than an empty
+// array, because an empty array is a positive claim that nothing changed.
+//
+// The shallow-checkout problem, which is why the base commit is checked for presence rather than
+// assumed. `actions/checkout` fetches at `--depth=1` by default (verified in a live run's log:
+// `fetch --no-tags --prune --no-recurse-submodules --depth=1`), so a commit more than one step
+// back is simply not in the local object store and `git diff <base> HEAD` would fail outright.
+// This reports undefined in that case rather than reaching over the network for it; see the note
+// at the check itself for why fetching was tried and rejected.
+//
+// Submodules are deliberately not recursed. `getChangedFiles` walks them because a working-tree
+// change inside a submodule is invisible from the parent; here the parent's own diff reports the
+// submodule pointer moving, which is exactly the signal that matters — a pointer that moved means
+// the submodule's contents changed, and a pointer that did not move means they did not. So
+// `--ignore-submodules=all` is omitted on purpose, unlike its sibling: the gitlink entry is
+// information rather than noise on this side.
+export function getChangedFilesSinceCommit(
+    root: string,
+    baseCommit: string,
+): string[] | undefined {
+    if (!/^[0-9a-f]{40}$/.test(baseCommit)) {
+        return undefined;
+    }
+
+    const headSha = capture('git', ['rev-parse', 'HEAD'], root);
+    if (!/^[0-9a-f]{40}$/.test(headSha)) {
+        return undefined;
+    }
+
+    // Nothing to diff: this tree is already the base. A real, positive "nothing changed", and the
+    // one case where an empty array is the honest answer rather than a dangerous one.
+    if (headSha === baseCommit) {
+        return [];
+    }
+
+    // Absent from a shallow checkout means undefined, and deliberately not a fetch.
+    //
+    // Fetching the base commit here would work, and it was written that way first. The problem is
+    // when it runs: the changed set is computed once, up front, before any step starts, so the
+    // fetch would sit on the critical path of every CI run — paid unconditionally, including on
+    // the runs where nothing turns out to be skippable. Spending guaranteed seconds to maybe save
+    // some is the wrong trade, and it is the same shape as any other optimization that costs more
+    // than it returns on the common case.
+    //
+    // The caller has a better base commit available anyway. `readDeployedCommits` already asks
+    // Cloudflare what is live for every worker in one batch, and what comes back carries both the
+    // deployed commit and the deployed fingerprint, a content hash of what actually shipped.
+    // That is a stronger claim than any file diff can make, because it cannot be fooled by a
+    // commit that touches files without changing what ships.
+    if (!commitIsPresentLocally(root, baseCommit)) {
+        return undefined;
+    }
+
+    // Three dots, not two, and the difference is load-bearing on a branch. `a..b` reports
+    // everything that differs between the two commits, which after main has moved on includes
+    // other people's work that this push did not touch. `a...b` diffs from the merge base, so it
+    // reports only what this line of history introduced. Attributing someone else's change to
+    // this push would not cause a wrong skip, but it would cause a wrong narrow, which is the
+    // same failure wearing a smaller hat.
+    const result = NodeChildProcess.spawnSync(
+        'git',
+        [
+            'diff',
+            '--name-only',
+            '--diff-filter=d',
+            `${baseCommit}...${headSha}`,
+        ],
+        { cwd: root, encoding: 'utf8' },
+    );
+    if (result.status !== 0) {
+        return undefined;
+    }
+
+    return [
+        ...new Set(
+            (result.stdout ?? '')
+                .split('\n')
+                .map(function (line) {
+                    return line.trim();
+                })
+                .filter(Boolean),
+        ),
+    ].sort();
+}
+
+// Whether a commit's object is in the local store. `cat-file -e` is the cheap existence check;
+// `rev-parse` would succeed on a ref name that resolves to nothing fetched.
+function commitIsPresentLocally(root: string, commit: string): boolean {
+    return (
+        NodeChildProcess.spawnSync(
+            'git',
+            ['cat-file', '-e', `${commit}^{commit}`],
+            { cwd: root, encoding: 'utf8' },
+        ).status === 0
+    );
+}
+
 export function getFileAtHead(
     filePath: string,
     directory: string,
