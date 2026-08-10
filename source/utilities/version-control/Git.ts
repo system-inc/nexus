@@ -16,10 +16,8 @@ import * as NodePath from 'node:path';
 //
 // `ok` exists because stdout alone cannot answer the question. A git command that fails prints
 // nothing to stdout, and a git command that legitimately has nothing to report also prints
-// nothing to stdout — so a bare string return collapses "it broke" and "there is nothing" into
-// the same value. Every caller in this file that cares about the difference used to reach past
-// the shared runner and call spawnSync itself to read the status; carrying it here is what lets
-// them stop.
+// nothing to stdout, so a bare string return collapses "it broke" and "there is nothing" into
+// the same value.
 export interface GitCommandResultInterface {
     stdout: string;
     stderr: string;
@@ -36,6 +34,10 @@ export interface GitCommandResultInterface {
 // stderr is captured rather than inherited so a probing caller (asking a question that is
 // allowed to fail, like "is this a repository?") does not spray git's diagnostics across a
 // terminal that was in the middle of something else.
+//
+// The one way to run git here. A caller that does not care why a command failed reads `.stdout`,
+// which is the empty string on failure; a caller that needs to tell "it broke" from "there is
+// nothing" reads `.ok`.
 export function runGitCommand(commandArguments: string[], directory?: string): GitCommandResultInterface {
     const result = NodeChildProcess.spawnSync('git', commandArguments, {
         cwd: directory,
@@ -48,16 +50,6 @@ export function runGitCommand(commandArguments: string[], directory?: string): G
         // not a zero.
         ok: result.status === 0,
     };
-}
-
-// Trimmed stdout, or an empty string on any failure.
-//
-// The quiet form, for the callers whose question is allowed to have no answer: reading a commit
-// subject from a sha that may not exist here, asking for a toplevel outside a repository. Prefer
-// `runGitCommand` anywhere the difference between "empty" and "failed" changes what happens next.
-export function runGitCommandQuietly(commandArguments: string[], directory?: string): string {
-    const result = runGitCommand(commandArguments, directory);
-    return result.ok ? result.stdout : '';
 }
 
 // The commit this working tree is on, as a full 40-character sha, or undefined when it cannot be
@@ -76,7 +68,7 @@ export function getCurrentGitCommitSha(directory: string): string | undefined {
         return environmentSha;
     }
 
-    const sha = runGitCommandQuietly(['rev-parse', 'HEAD'], directory);
+    const sha = runGitCommand(['rev-parse', 'HEAD'], directory).stdout;
     if(!/^[0-9a-f]{40}$/.test(sha)) {
         return undefined;
     }
@@ -96,25 +88,20 @@ export function getCurrentGitCommitSha(directory: string): string | undefined {
 export function getChangedFiles(root: string): string[] {
     const files = new Set<string>();
 
-    // Two properties matter here: this recurses through nested submodules, and it returns
-    // files only, never directories.
+    // Two properties matter here, and both fail silently when they are missing.
     //
-    // Both were missing and both were silent. The walk used to read the root
-    // `.gitmodules` once and visit each submodule a single level deep, so a change inside a
-    // submodule of a submodule was invisible: this repository nests `libraries/nexus` inside
-    // `libraries/base`, and a new file there produced zero changed files. That is not a
-    // theoretical gap. This file lives in that nested submodule, so editing it did not mark
-    // itself as changed, and every consumer of this function (lint-on-changed-files,
-    // format verify) quietly skipped it.
+    // It recurses through nested submodules at every level rather than reading the root
+    // `.gitmodules` once. Submodules nest: a change inside a submodule of a submodule is
+    // invisible to a single-level walk, and this file lives in exactly that position, so a
+    // shallow walk cannot even report edits to itself. Every consumer of this function
+    // (lint-on-changed-files, format verify) would skip those files without saying so.
     //
-    // The second problem is subtler. Asked about a directory that is itself a submodule,
-    // `git diff --name-only` in the parent reports the submodule's path — a directory — rather
-    // than the files inside it. Prefixed, that yields entries like `libraries/base/libraries/nexus`
-    // in a list whose contract is files. Today the extension filters downstream drop it, but any
-    // caller that hashes these paths would try to hash a directory and either throw or silently
-    // hash nothing — a false "unchanged" verdict, which is the worst failure this function can
-    // produce. `--ignore-submodules=all` removes those entries, and the recursion below is what
-    // replaces them with the real files.
+    // It returns files only, never directories. Asked about a directory that is itself a
+    // submodule, `git diff --name-only` in the parent reports the submodule's path rather than
+    // the files inside it, which puts a directory into a list whose contract is files. A caller
+    // that hashes these paths would hash a directory and either throw or hash nothing, and
+    // hashing nothing reads as "unchanged" — the worst answer this function can give.
+    // `--ignore-submodules=all` drops those entries and the recursion supplies the real files.
     function collectFrom(directory: string, prefix: string): void {
         const changed = runGitCommand(
             ['diff', '--name-only', '--diff-filter=d', '--ignore-submodules=all', 'HEAD'],
@@ -226,7 +213,7 @@ export function getChangedFilesSinceCommit(root: string, baseCommit: string): st
         return undefined;
     }
 
-    const headSha = runGitCommandQuietly(['rev-parse', 'HEAD'], root);
+    const headSha = runGitCommand(['rev-parse', 'HEAD'], root).stdout;
     if(!/^[0-9a-f]{40}$/.test(headSha)) {
         return undefined;
     }
@@ -285,7 +272,7 @@ function commitIsPresentLocally(root: string, commit: string): boolean {
 }
 
 export function getFileAtHead(filePath: string, directory: string): string | undefined {
-    const repositoryRoot = runGitCommandQuietly(['rev-parse', '--show-toplevel'], directory);
+    const repositoryRoot = runGitCommand(['rev-parse', '--show-toplevel'], directory).stdout;
     if(repositoryRoot.length === 0) {
         return undefined;
     }
