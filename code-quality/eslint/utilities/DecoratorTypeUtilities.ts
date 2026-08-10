@@ -5,7 +5,7 @@
 //   - getDecoratorName          — 5 inline copies, 3 drifting variants
 //   - resolveDecoratedParameterNode — 4 inline copies with divergent
 //                                 defaulted-parameter handling
-//   - hasRelationDecorator / RELATION_DECORATORS
+//   - hasRelationDecorator / RelationDecorators
 //   - isNullableType / typeIncludesUndefined (TypeScript TypeFlags predicates)
 //   - getBooleanOption (tri-state boolean | null) / hasOption
 //
@@ -21,15 +21,11 @@ import * as ts from 'typescript';
 // Dependencies - Types
 import type { TSESTree } from './CreateRule.ts';
 
-// Constant — RELATION_DECORATORS
+// Constant — RelationDecorators
 // The ORM relation decorators whose presence marks a property as a hydrated
 // relation (undefined until loaded). Used by the nullability-parity rules to
 // skip properties that `relation-must-be-optional` governs instead.
-export const RELATION_DECORATORS = new Set<string>([
-    'OrmManyToOne',
-    'OrmOneToMany',
-    'OrmOneToOne',
-]);
+export const RelationDecorators = new Set<string>(['OrmManyToOne', 'OrmOneToMany', 'OrmOneToOne']);
 
 // Constant — nullableTypeFlags
 // A type is "nullable" (in the GraphQL / serialization parity sense) when it
@@ -37,11 +33,7 @@ export const RELATION_DECORATORS = new Set<string>([
 // (any/unknown) that erase the distinction, or void. Consolidates the inline
 // `NULLABLE_FLAGS` mask from `_decoratorHelpers.mjs`.
 const nullableTypeFlags =
-    ts.TypeFlags.Null |
-    ts.TypeFlags.Undefined |
-    ts.TypeFlags.Any |
-    ts.TypeFlags.Unknown |
-    ts.TypeFlags.Void;
+    ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void;
 
 // Constant — undefinedTypeFlags
 // The narrower "includes undefined" mask: undefined itself, or any/unknown.
@@ -50,8 +42,7 @@ const nullableTypeFlags =
 // `| null` alone does not satisfy). Consolidates `UNDEFINED_FLAGS`. Also names
 // the magic `32768` (Undefined) and `3` (Any | Unknown) used inline across the
 // brand-reading rules — see `anyOrUnknownTypeFlags` below.
-const undefinedTypeFlags =
-    ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown;
+const undefinedTypeFlags = ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown;
 
 // Constant — anyOrUnknownTypeFlags
 // `any` (1) | `unknown` (2) === 3. A brand-resolved type intersecting this mask
@@ -92,22 +83,21 @@ export function getDecoratorName(
     const resolveMemberExpression = options.resolveMemberExpression ?? false;
     const fallback = options.fallback ?? null;
 
-    const expression = decorator.expression;
-    if (expression.type === 'CallExpression') {
-        if (expression.callee.type === 'Identifier') {
-            return expression.callee.name;
+    if(decorator.expression.type === 'CallExpression') {
+        if(decorator.expression.callee.type === 'Identifier') {
+            return decorator.expression.callee.name;
         }
-        if (
+        if(
             resolveMemberExpression &&
-            expression.callee.type === 'MemberExpression' &&
-            !expression.callee.computed &&
-            expression.callee.property.type === 'Identifier'
+            decorator.expression.callee.type === 'MemberExpression' &&
+            !decorator.expression.callee.computed &&
+            decorator.expression.callee.property.type === 'Identifier'
         ) {
-            return expression.callee.property.name;
+            return decorator.expression.callee.property.name;
         }
     }
-    if (expression.type === 'Identifier') {
-        return expression.name;
+    if(decorator.expression.type === 'Identifier') {
+        return decorator.expression.name;
     }
     return fallback;
 }
@@ -126,13 +116,11 @@ export function getDecoratorName(
 // its `.left`, a divergence that read the wrong node's type for defaulted
 // parameters. This canonical version always returns the typed identifier.
 // Returns null when the decorator's owner is not a parameter shape.
-export function resolveDecoratedParameterNode(
-    decorator: TSESTree.Decorator,
-): TSESTree.Node | null {
+export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TSESTree.Node | null {
     const parent = decorator.parent as TSESTree.Node | undefined;
-    if (!parent) return null;
+    if(!parent) return null;
 
-    if (parent.type === 'TSParameterProperty') {
+    if(parent.type === 'TSParameterProperty') {
         return parent.parameter;
     }
 
@@ -140,22 +128,23 @@ export function resolveDecoratedParameterNode(
     // enclosing function's `params` array. Guard on that membership so we never
     // mistake an unrelated Identifier/AssignmentPattern (e.g. inside the
     // decorator's own arguments) for the decorated parameter.
-    const grandparent = parent.parent as
-        (TSESTree.Node & { params?: TSESTree.Parameter[] }) | undefined;
+    // `params` is TSESTree's own property name, so the cast has to spell it exactly the way the
+    // AST does. Renaming it to `parameters` would describe a property that does not exist and the
+    // membership check below would silently never match. This is the external-grammar case the
+    // abbreviation rule carves out, so it is disabled here rather than obeyed into a bug.
+    // eslint-disable-next-line structure/consistency-no-abbreviated-identifier
+    const grandparent = parent.parent as (TSESTree.Node & { params?: TSESTree.Parameter[] }) | undefined;
     const isParameterOfEnclosingFunction =
         grandparent !== undefined &&
         Array.isArray(grandparent.params) &&
         grandparent.params.includes(parent as TSESTree.Parameter);
 
-    if (!isParameterOfEnclosingFunction) return null;
+    if(!isParameterOfEnclosingFunction) return null;
 
-    if (parent.type === 'Identifier') {
+    if(parent.type === 'Identifier') {
         return parent;
     }
-    if (
-        parent.type === 'AssignmentPattern' &&
-        parent.left.type === 'Identifier'
-    ) {
+    if(parent.type === 'AssignmentPattern' && parent.left.type === 'Identifier') {
         return parent.left;
     }
     return null;
@@ -170,21 +159,19 @@ export function hasDecoratorInSet(
     node: { decorators?: TSESTree.Decorator[] } | null | undefined,
     names: ReadonlySet<string>,
 ): boolean {
-    if (!node || !node.decorators) return false;
-    return node.decorators.some((decorator) => {
-        if (decorator.expression.type !== 'CallExpression') return false;
-        if (decorator.expression.callee.type !== 'Identifier') return false;
+    if(!node || !node.decorators) return false;
+    return node.decorators.some(function (decorator) {
+        if(decorator.expression.type !== 'CallExpression') return false;
+        if(decorator.expression.callee.type !== 'Identifier') return false;
         return names.has(decorator.expression.callee.name);
     });
 }
 
 // Function — hasRelationDecorator
 // True when `node` carries one of the ORM relation decorators. Thin wrapper over
-// hasDecoratorInSet with RELATION_DECORATORS.
-export function hasRelationDecorator(
-    node: { decorators?: TSESTree.Decorator[] } | null | undefined,
-): boolean {
-    return hasDecoratorInSet(node, RELATION_DECORATORS);
+// hasDecoratorInSet with RelationDecorators.
+export function hasRelationDecorator(node: { decorators?: TSESTree.Decorator[] } | null | undefined): boolean {
+    return hasDecoratorInSet(node, RelationDecorators);
 }
 
 // Function — isNullableType
@@ -192,8 +179,8 @@ export function hasRelationDecorator(
 // checked recursively across union members. The parity rules use this to decide
 // whether a decorator's `nullable`/`optional` flag matches the actual type.
 export function isNullableType(type: ts.Type): boolean {
-    if ((type.flags & nullableTypeFlags) !== 0) return true;
-    if (type.isUnion()) {
+    if((type.flags & nullableTypeFlags) !== 0) return true;
+    if(type.isUnion()) {
         return type.types.some(isNullableType);
     }
     return false;
@@ -204,8 +191,8 @@ export function isNullableType(type: ts.Type): boolean {
 // across union members. Narrower than isNullableType — `| null` alone does not
 // satisfy. Used by `relation-must-be-optional`.
 export function typeIncludesUndefined(type: ts.Type): boolean {
-    if ((type.flags & undefinedTypeFlags) !== 0) return true;
-    if (type.isUnion()) {
+    if((type.flags & undefinedTypeFlags) !== 0) return true;
+    if(type.isUnion()) {
         return type.types.some(typeIncludesUndefined);
     }
     return false;
@@ -221,24 +208,14 @@ export function typeIncludesUndefined(type: ts.Type): boolean {
 //   - false        : the option is absent entirely (treated as "not nullable")
 // Because both "absent" and "present-and-false" return false, callers that must
 // distinguish those cases combine this with hasOption.
-export function getBooleanOption(
-    callExpression: TSESTree.CallExpression,
-    keyName: string,
-): boolean | null {
-    for (const argument of callExpression.arguments) {
-        if (argument.type !== 'ObjectExpression') continue;
-        for (const property of argument.properties) {
-            if (
-                property.type !== 'Property' ||
-                property.key.type !== 'Identifier' ||
-                property.key.name !== keyName
-            ) {
+export function getBooleanOption(callExpression: TSESTree.CallExpression, keyName: string): boolean | null {
+    for(const argument of callExpression.arguments) {
+        if(argument.type !== 'ObjectExpression') continue;
+        for(const property of argument.properties) {
+            if(property.type !== 'Property' || property.key.type !== 'Identifier' || property.key.name !== keyName) {
                 continue;
             }
-            if (
-                property.value.type === 'Literal' &&
-                typeof property.value.value === 'boolean'
-            ) {
+            if(property.value.type === 'Literal' && typeof property.value.value === 'boolean') {
                 return property.value.value;
             }
             // Present, but not a boolean literal — signal "skip" to the caller.
@@ -252,18 +229,11 @@ export function getBooleanOption(
 // True when any ObjectExpression argument of the decorator call carries a
 // property named `keyName`, regardless of its value. Used to detect a
 // `defaultValue` on `@SerializableField` (which suppresses the parity check).
-export function hasOption(
-    callExpression: TSESTree.CallExpression,
-    keyName: string,
-): boolean {
-    for (const argument of callExpression.arguments) {
-        if (argument.type !== 'ObjectExpression') continue;
-        for (const property of argument.properties) {
-            if (
-                property.type === 'Property' &&
-                property.key.type === 'Identifier' &&
-                property.key.name === keyName
-            ) {
+export function hasOption(callExpression: TSESTree.CallExpression, keyName: string): boolean {
+    for(const argument of callExpression.arguments) {
+        if(argument.type !== 'ObjectExpression') continue;
+        for(const property of argument.properties) {
+            if(property.type === 'Property' && property.key.type === 'Identifier' && property.key.name === keyName) {
                 return true;
             }
         }

@@ -31,20 +31,16 @@ interface BoundaryNoProjectImportOptionsInterface {
      */
     libraryDirectory: string;
 
-    /** Exact `@project/...` specifiers this library may import. */
+    // Exact `@project/...` specifiers this library may import.
     allowed?: readonly string[];
 }
 
-const BoundaryNoProjectImportRule = createRule<
-    [BoundaryNoProjectImportOptionsInterface],
-    MessageIdsType
->({
+const BoundaryNoProjectImportRule = createRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
     name: 'boundary-no-project-import',
     meta: {
         type: 'problem',
         docs: {
-            description:
-                "Block '@project/*' imports inside a framework library, except a named whitelist.",
+            description: "Block '@project/*' imports inside a framework library, except a named whitelist.",
         },
         messages: {
             // No placeholders: `createImportSourceVisitors` reports without
@@ -66,30 +62,20 @@ const BoundaryNoProjectImportRule = createRule<
     },
     defaultOptions: [{ libraryDirectory: '', allowed: [] }],
     create(context, [options]) {
-        const libraryDirectory = options.libraryDirectory;
         const allowed = options.allowed ?? [];
 
         // Forward slashes so a Windows path matches the same fragment.
         const normalizedPath = context.filename.replace(/\\/g, '/');
-        if (
-            libraryDirectory.length === 0 ||
-            !normalizedPath.includes(libraryDirectory)
-        ) {
+        if(options.libraryDirectory.length === 0 || !normalizedPath.includes(options.libraryDirectory)) {
             return {};
         }
 
-        return createImportSourceVisitors<MessageIdsType>(
-            context,
-            function (importSource: string) {
-                if (
-                    importSource.startsWith('@project') &&
-                    !allowed.includes(importSource)
-                ) {
-                    return 'forbiddenProjectImport';
-                }
-                return null;
-            },
-        );
+        return createImportSourceVisitors<MessageIdsType>(context, function (importSource: string) {
+            if(importSource.startsWith('@project') && !allowed.includes(importSource)) {
+                return 'forbiddenProjectImport';
+            }
+            return null;
+        });
     },
 });
 

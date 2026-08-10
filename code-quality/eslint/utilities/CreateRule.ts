@@ -4,6 +4,7 @@
 
 // Dependencies - Third-party
 import { ESLintUtils } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
@@ -22,8 +23,7 @@ export interface RuleDocsInterface {
 // The docs URL is required by RuleCreator but is not actually fetched at runtime.
 // We point it at the canonical location of the rule sources in the repository.
 export const createRule = ESLintUtils.RuleCreator<RuleDocsInterface>(
-    (name: string) =>
-        `https://github.com/system-inc/nexus/blob/main/code-quality/eslint/rules/${name}.ts`,
+    (name: string) => `https://github.com/system-inc/nexus/blob/main/code-quality/eslint/rules/${name}.ts`,
 );
 
 // Re-exports — convenience so rules can `import { createRule, ESLintUtils, TSESTree, TSESLint } from '../utilities/CreateRule.ts'`

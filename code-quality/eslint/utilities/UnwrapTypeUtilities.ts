@@ -26,12 +26,11 @@ const nullishUnionTypeFlags = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
 // rule needs for async method return types.
 export function unwrapPromise(type: ts.Type, checker: ts.TypeChecker): ts.Type {
     const symbol = type.getSymbol();
-    if (symbol && symbol.getName() === 'Promise') {
-        const typeArguments = checker.getTypeArguments(
-            type as ts.TypeReference,
-        );
-        if (typeArguments.length > 0) {
-            return typeArguments[0];
+    if(symbol && symbol.getName() === 'Promise') {
+        const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+        if(typeArguments.length > 0) {
+            // Guarded by the length check above; the index is in range.
+            return typeArguments[0]!;
         }
     }
     return type;
@@ -48,52 +47,43 @@ export function unwrapPromise(type: ts.Type, checker: ts.TypeChecker): ts.Type {
 // that matches none of these is returned unchanged. Used by
 // `gql-operation-context-matches-return` on both the parameter generic and the
 // method return type before comparing them.
-export function unwrapToElementType(
-    type: ts.Type,
-    checker: ts.TypeChecker,
-): ts.Type {
+export function unwrapToElementType(type: ts.Type, checker: ts.TypeChecker): ts.Type {
     const symbol = type.getSymbol();
 
     // Promise<T>
-    if (symbol && symbol.getName() === 'Promise') {
-        const typeArguments = checker.getTypeArguments(
-            type as ts.TypeReference,
-        );
-        if (typeArguments.length > 0) {
-            return unwrapToElementType(typeArguments[0], checker);
+    if(symbol && symbol.getName() === 'Promise') {
+        const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+        if(typeArguments.length > 0) {
+            return unwrapToElementType(typeArguments[0]!, checker);
         }
     }
 
     // Readonly<T> — a mapped type in lib.es5.d.ts, so it is represented via the
     // alias symbol rather than a call-site symbol.
-    if (
+    if(
         type.aliasSymbol &&
         type.aliasSymbol.getName() === 'Readonly' &&
         type.aliasTypeArguments &&
         type.aliasTypeArguments.length > 0
     ) {
-        return unwrapToElementType(type.aliasTypeArguments[0], checker);
+        return unwrapToElementType(type.aliasTypeArguments[0]!, checker);
     }
 
     // T | null | undefined → T
-    if (type.isUnion()) {
-        const nonNullable = type.types.filter(
-            (member) => (member.flags & nullishUnionTypeFlags) === 0,
-        );
-        if (nonNullable.length === 1) {
-            return unwrapToElementType(nonNullable[0], checker);
+    if(type.isUnion()) {
+        const nonNullable = type.types.filter((member) => (member.flags & nullishUnionTypeFlags) === 0);
+        if(nonNullable.length === 1) {
+            return unwrapToElementType(nonNullable[0]!, checker);
         }
     }
 
     // T[] / ReadonlyArray<T>
-    if (symbol) {
+    if(symbol) {
         const name = symbol.getName();
-        if (name === 'Array' || name === 'ReadonlyArray') {
-            const typeArguments = checker.getTypeArguments(
-                type as ts.TypeReference,
-            );
-            if (typeArguments.length > 0) {
-                return unwrapToElementType(typeArguments[0], checker);
+        if(name === 'Array' || name === 'ReadonlyArray') {
+            const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+            if(typeArguments.length > 0) {
+                return unwrapToElementType(typeArguments[0]!, checker);
             }
         }
     }

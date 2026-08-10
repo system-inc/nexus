@@ -49,22 +49,23 @@ export function readBrandType(
     options: ReadBrandTypeOptionsInterface = {},
 ): ts.Type | null {
     const symbol = decoratorType.getProperty(brandPropertyName);
-    if (!symbol) return null;
+    if(!symbol) return null;
 
     const brandType = checker.getTypeOfSymbol(symbol);
 
-    if ((options.stripUndefined ?? false) && brandType.isUnion()) {
-        const nonUndefined = brandType.types.filter(
-            (member) => (member.flags & ts.TypeFlags.Undefined) === 0,
-        );
-        if (nonUndefined.length === 1) {
-            return nonUndefined[0];
+    if((options.stripUndefined ?? false) && brandType.isUnion()) {
+        const nonUndefined = brandType.types.filter((member) => (member.flags & ts.TypeFlags.Undefined) === 0);
+        if(nonUndefined.length === 1) {
+            // Guarded by the length check above; the index is in range.
+            return nonUndefined[0]!;
         }
-        if (nonUndefined.length > 1) {
-            const getUnionType = (
-                checker as { getUnionType?: (types: ts.Type[]) => ts.Type }
-            ).getUnionType;
-            return getUnionType ? getUnionType(nonUndefined) : brandType;
+        if(nonUndefined.length > 1) {
+            // getUnionType is not on the public TypeChecker type, so the cast probes for it and
+            // the optional call handles a checker that does not expose it. Reaching through the
+            // cast directly rather than aliasing it keeps the provenance at the call site.
+            return (
+                (checker as { getUnionType?: (types: ts.Type[]) => ts.Type }).getUnionType?.(nonUndefined) ?? brandType
+            );
         }
     }
 

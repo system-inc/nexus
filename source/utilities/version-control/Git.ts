@@ -7,21 +7,57 @@
 // against the version anyone else could have. Pure git plumbing, no framework specifics — which is
 // why it lives on the nexus floor both frameworks stand on.
 
+// Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
 import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
-// Run a command and return its trimmed stdout.
-function capture(
-    command: string,
-    commandArguments: string[],
-    directory: string,
-): string {
-    const result = NodeChildProcess.spawnSync(command, commandArguments, {
+// The outcome of one git invocation: what it printed, and whether it worked.
+//
+// `ok` exists because stdout alone cannot answer the question. A git command that fails prints
+// nothing to stdout, and a git command that legitimately has nothing to report also prints
+// nothing to stdout — so a bare string return collapses "it broke" and "there is nothing" into
+// the same value. Every caller in this file that cares about the difference used to reach past
+// the shared runner and call spawnSync itself to read the status; carrying it here is what lets
+// them stop.
+export interface GitCommandResultInterface {
+    stdout: string;
+    stderr: string;
+    ok: boolean;
+}
+
+// Run a git command and report both what it said and whether it succeeded.
+//
+// An argv array, never a shell string. The arguments here routinely carry values from outside
+// this function — a commit sha, a path, a ref — and a shell string would let any of them break
+// out into the shell. spawnSync with an array passes them as literal arguments, so a path with
+// a space or a ref with a semicolon is data rather than syntax.
+//
+// stderr is captured rather than inherited so a probing caller (asking a question that is
+// allowed to fail, like "is this a repository?") does not spray git's diagnostics across a
+// terminal that was in the middle of something else.
+export function runGitCommand(commandArguments: string[], directory?: string): GitCommandResultInterface {
+    const result = NodeChildProcess.spawnSync('git', commandArguments, {
         cwd: directory,
         encoding: 'utf8',
     });
-    return (result.stdout ?? '').trim();
+    return {
+        stdout: (result.stdout ?? '').trim(),
+        stderr: (result.stderr ?? '').trim(),
+        // A spawn that never ran at all (git missing) has a null status, which is a failure and
+        // not a zero.
+        ok: result.status === 0,
+    };
+}
+
+// Trimmed stdout, or an empty string on any failure.
+//
+// The quiet form, for the callers whose question is allowed to have no answer: reading a commit
+// subject from a sha that may not exist here, asking for a toplevel outside a repository. Prefer
+// `runGitCommand` anywhere the difference between "empty" and "failed" changes what happens next.
+export function runGitCommandQuietly(commandArguments: string[], directory?: string): string {
+    const result = runGitCommand(commandArguments, directory);
+    return result.ok ? result.stdout : '';
 }
 
 // The commit this working tree is on, as a full 40-character sha, or undefined when it cannot be
@@ -36,23 +72,19 @@ function capture(
 // Callers stamping a deploy should treat undefined as "cannot attribute this build".
 export function getCurrentGitCommitSha(directory: string): string | undefined {
     const environmentSha = process.env.GITHUB_SHA;
-    if (environmentSha && environmentSha.length > 0) {
+    if(environmentSha && environmentSha.length > 0) {
         return environmentSha;
     }
 
-    const sha = capture('git', ['rev-parse', 'HEAD'], directory);
-    if (!/^[0-9a-f]{40}$/.test(sha)) {
+    const sha = runGitCommandQuietly(['rev-parse', 'HEAD'], directory);
+    if(!/^[0-9a-f]{40}$/.test(sha)) {
         return undefined;
     }
 
     // `--quiet` exits non-zero when the tree differs from HEAD. `status --porcelain` would also
     // report untracked files, which do not necessarily ship, so diff against HEAD is the tighter
     // question: is the code different from the commit I am about to name?
-    const dirty =
-        NodeChildProcess.spawnSync('git', ['diff', '--quiet', 'HEAD'], {
-            cwd: directory,
-            encoding: 'utf8',
-        }).status !== 0;
+    const dirty = !runGitCommand(['diff', '--quiet', 'HEAD'], directory).ok;
 
     return dirty ? undefined : sha;
 }
@@ -84,36 +116,36 @@ export function getChangedFiles(root: string): string[] {
     // produce. `--ignore-submodules=all` removes those entries, and the recursion below is what
     // replaces them with the real files.
     function collectFrom(directory: string, prefix: string): void {
-        const changed = capture(
-            'git',
-            [
-                'diff',
-                '--name-only',
-                '--diff-filter=d',
-                '--ignore-submodules=all',
-                'HEAD',
-            ],
+        const changed = runGitCommand(
+            ['diff', '--name-only', '--diff-filter=d', '--ignore-submodules=all', 'HEAD'],
             directory,
         );
-        const staged = capture(
-            'git',
-            [
-                'diff',
-                '--name-only',
-                '--diff-filter=d',
-                '--ignore-submodules=all',
-                '--cached',
-            ],
+        const staged = runGitCommand(
+            ['diff', '--name-only', '--diff-filter=d', '--ignore-submodules=all', '--cached'],
             directory,
         );
-        const untracked = capture(
-            'git',
-            ['ls-files', '--others', '--exclude-standard'],
-            directory,
-        );
+        const untracked = runGitCommand(['ls-files', '--others', '--exclude-standard'], directory);
 
-        [changed, staged, untracked].forEach(function (output) {
-            output
+        // A failed probe is not an empty one, and the two must not look alike. This function
+        // feeds lint-and-format-on-changed-files, so reading a git failure as "nothing changed"
+        // would skip the checks and report success — the most expensive way this function can
+        // be wrong.
+        //
+        // It warns rather than throws, because the caller is a lint run and the containing walk
+        // is best-effort across a tree of submodules: one unreadable submodule should narrow the
+        // answer, not abort checking the rest of the repository. The warning is the honest
+        // signal that the set below is incomplete; silence would have been the lie.
+        for(const failure of [changed, staged, untracked]) {
+            if(!failure.ok) {
+                console.warn(
+                    `getChangedFiles: git failed in ${directory}, results may be incomplete: ` +
+                        `${failure.stderr || 'no stderr'}`,
+                );
+            }
+        }
+
+        [changed, staged, untracked].forEach(function (result) {
+            result.stdout
                 .split('\n')
                 .filter(Boolean)
                 .forEach(function (file) {
@@ -125,22 +157,17 @@ export function getChangedFiles(root: string): string[] {
         // than only at the root is the whole fix: each submodule declares its own children, and
         // nothing but recursion finds a submodule two levels down.
         const gitModulesPath = NodePath.join(directory, '.gitmodules');
-        if (!NodeFileSystem.existsSync(gitModulesPath)) {
+        if(!NodeFileSystem.existsSync(gitModulesPath)) {
             return;
         }
         const gitModules = NodeFileSystem.readFileSync(gitModulesPath, 'utf8');
-        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(
-            function (matchResult) {
-                return matchResult[1]!.trim();
-            },
-        );
-        for (const submodulePath of submodulePaths) {
+        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(function (matchResult) {
+            return matchResult[1]!.trim();
+        });
+        for(const submodulePath of submodulePaths) {
             const fullPath = NodePath.join(directory, submodulePath);
-            if (NodeFileSystem.existsSync(fullPath)) {
-                collectFrom(
-                    fullPath,
-                    prefix ? `${prefix}/${submodulePath}` : submodulePath,
-                );
+            if(NodeFileSystem.existsSync(fullPath)) {
+                collectFrom(fullPath, prefix ? `${prefix}/${submodulePath}` : submodulePath);
             }
         }
     }
@@ -194,22 +221,19 @@ export function getChangedFiles(root: string): string[] {
 // the submodule's contents changed, and a pointer that did not move means they did not. So
 // `--ignore-submodules=all` is omitted on purpose, unlike its sibling: the gitlink entry is
 // information rather than noise on this side.
-export function getChangedFilesSinceCommit(
-    root: string,
-    baseCommit: string,
-): string[] | undefined {
-    if (!/^[0-9a-f]{40}$/.test(baseCommit)) {
+export function getChangedFilesSinceCommit(root: string, baseCommit: string): string[] | undefined {
+    if(!/^[0-9a-f]{40}$/.test(baseCommit)) {
         return undefined;
     }
 
-    const headSha = capture('git', ['rev-parse', 'HEAD'], root);
-    if (!/^[0-9a-f]{40}$/.test(headSha)) {
+    const headSha = runGitCommandQuietly(['rev-parse', 'HEAD'], root);
+    if(!/^[0-9a-f]{40}$/.test(headSha)) {
         return undefined;
     }
 
     // Nothing to diff: this tree is already the base. A real, positive "nothing changed", and the
     // one case where an empty array is the honest answer rather than a dangerous one.
-    if (headSha === baseCommit) {
+    if(headSha === baseCommit) {
         return [];
     }
 
@@ -227,7 +251,7 @@ export function getChangedFilesSinceCommit(
     // deployed commit and the deployed fingerprint, a content hash of what actually shipped.
     // That is a stronger claim than any file diff can make, because it cannot be fooled by a
     // commit that touches files without changing what ships.
-    if (!commitIsPresentLocally(root, baseCommit)) {
+    if(!commitIsPresentLocally(root, baseCommit)) {
         return undefined;
     }
 
@@ -237,23 +261,14 @@ export function getChangedFilesSinceCommit(
     // reports only what this line of history introduced. Attributing someone else's change to
     // this push would not cause a wrong skip, but it would cause a wrong narrow, which is the
     // same failure wearing a smaller hat.
-    const result = NodeChildProcess.spawnSync(
-        'git',
-        [
-            'diff',
-            '--name-only',
-            '--diff-filter=d',
-            `${baseCommit}...${headSha}`,
-        ],
-        { cwd: root, encoding: 'utf8' },
-    );
-    if (result.status !== 0) {
+    const result = runGitCommand(['diff', '--name-only', '--diff-filter=d', `${baseCommit}...${headSha}`], root);
+    if(!result.ok) {
         return undefined;
     }
 
     return [
         ...new Set(
-            (result.stdout ?? '')
+            result.stdout
                 .split('\n')
                 .map(function (line) {
                     return line.trim();
@@ -266,43 +281,23 @@ export function getChangedFilesSinceCommit(
 // Whether a commit's object is in the local store. `cat-file -e` is the cheap existence check;
 // `rev-parse` would succeed on a ref name that resolves to nothing fetched.
 function commitIsPresentLocally(root: string, commit: string): boolean {
-    return (
-        NodeChildProcess.spawnSync(
-            'git',
-            ['cat-file', '-e', `${commit}^{commit}`],
-            { cwd: root, encoding: 'utf8' },
-        ).status === 0
-    );
+    return runGitCommand(['cat-file', '-e', `${commit}^{commit}`], root).ok;
 }
 
-export function getFileAtHead(
-    filePath: string,
-    directory: string,
-): string | undefined {
-    const repositoryRoot = capture(
-        'git',
-        ['rev-parse', '--show-toplevel'],
-        directory,
-    );
-    if (repositoryRoot.length === 0) {
+export function getFileAtHead(filePath: string, directory: string): string | undefined {
+    const repositoryRoot = runGitCommandQuietly(['rev-parse', '--show-toplevel'], directory);
+    if(repositoryRoot.length === 0) {
         return undefined;
     }
 
-    const relativePath = NodePath.relative(
-        repositoryRoot,
-        NodePath.resolve(filePath),
-    );
+    const relativePath = NodePath.relative(repositoryRoot, NodePath.resolve(filePath));
     // Outside this repository: `git show` would resolve it against the wrong tree.
-    if (relativePath.startsWith('..')) {
+    if(relativePath.startsWith('..')) {
         return undefined;
     }
 
-    const result = NodeChildProcess.spawnSync(
-        'git',
-        ['show', `HEAD:${relativePath}`],
-        { cwd: directory, encoding: 'utf8' },
-    );
-    if (result.status !== 0) {
+    const result = runGitCommand(['show', `HEAD:${relativePath}`], directory);
+    if(!result.ok) {
         return undefined;
     }
     return result.stdout;
