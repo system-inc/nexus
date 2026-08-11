@@ -12,13 +12,13 @@
  */
 
 // Dependencies - Types
-import type { TSESLint, TSESTree } from './CreateRule.ts';
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Function — getImportDeclarationSource
 // Extract the string source from a static `import` declaration. The grammar
 // guarantees the source is a string literal, but we still defensively check
 // the runtime shape so unusual parser output cannot crash the rule.
-export function getImportDeclarationSource(node: TSESTree.ImportDeclaration): string | null {
+export function getImportDeclarationSource(node: TypeScriptEsTree.ImportDeclaration): string | null {
     if(node.source && node.source.type === 'Literal' && typeof node.source.value === 'string') {
         return node.source.value;
     }
@@ -29,7 +29,7 @@ export function getImportDeclarationSource(node: TSESTree.ImportDeclaration): st
 // Extract the string source from a `require('foo')` call expression. Returns
 // null if the callee is not a bare `require` identifier or if the first
 // argument is not a string literal.
-export function getRequireStringArgument(node: TSESTree.CallExpression): string | null {
+export function getRequireStringArgument(node: TypeScriptEsTree.CallExpression): string | null {
     if(node.callee.type !== 'Identifier' || node.callee.name !== 'require') {
         return null;
     }
@@ -44,7 +44,7 @@ export function getRequireStringArgument(node: TSESTree.CallExpression): string 
 // Extract the string source from a dynamic `import('foo')` expression.
 // Returns null if the source is not a string literal (e.g., a template
 // string or computed expression).
-export function getImportExpressionStringSource(node: TSESTree.ImportExpression): string | null {
+export function getImportExpressionStringSource(node: TypeScriptEsTree.ImportExpression): string | null {
     if(node.source && node.source.type === 'Literal' && typeof node.source.value === 'string') {
         return node.source.value;
     }
@@ -64,11 +64,11 @@ export function getImportExpressionStringSource(node: TSESTree.ImportExpression)
  * directly inside their own visitors.
  */
 export function createImportSourceVisitors<MessageIds extends string>(
-    context: TSESLint.RuleContext<MessageIds, readonly unknown[]>,
-    predicate: (source: string, node: TSESTree.Node) => MessageIds | null,
-): TSESLint.RuleListener {
+    context: TypeScriptEsLint.RuleContext<MessageIds, readonly unknown[]>,
+    predicate: (source: string, node: TypeScriptEsTree.Node) => MessageIds | null,
+): TypeScriptEsLint.RuleListener {
     return {
-        ImportDeclaration(node: TSESTree.ImportDeclaration) {
+        ImportDeclaration(node: TypeScriptEsTree.ImportDeclaration) {
             const source = getImportDeclarationSource(node);
             if(source === null) return;
             const messageId = predicate(source, node);
@@ -76,7 +76,7 @@ export function createImportSourceVisitors<MessageIds extends string>(
                 context.report({ node, messageId });
             }
         },
-        CallExpression(node: TSESTree.CallExpression) {
+        CallExpression(node: TypeScriptEsTree.CallExpression) {
             const source = getRequireStringArgument(node);
             if(source === null) return;
             const messageId = predicate(source, node);
@@ -84,7 +84,7 @@ export function createImportSourceVisitors<MessageIds extends string>(
                 context.report({ node, messageId });
             }
         },
-        ImportExpression(node: TSESTree.ImportExpression) {
+        ImportExpression(node: TypeScriptEsTree.ImportExpression) {
             const source = getImportExpressionStringSource(node);
             if(source === null) return;
             const messageId = predicate(source, node);

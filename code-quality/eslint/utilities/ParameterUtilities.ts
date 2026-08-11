@@ -7,7 +7,7 @@
  */
 
 // Dependencies - Types
-import type { TSESTree } from './CreateRule.ts';
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 /*
  * Function — getParameterName
@@ -19,7 +19,7 @@ import type { TSESTree } from './CreateRule.ts';
  *   - ObjectPattern / ArrayPattern — returns null (no single name)
  * Returns null when no single binding name is available.
  */
-export function getParameterName(parameter: TSESTree.Parameter): string | null {
+export function getParameterName(parameter: TypeScriptEsTree.Parameter): string | null {
     if(parameter.type === 'Identifier') {
         return parameter.name;
     }
@@ -42,7 +42,9 @@ export function getParameterName(parameter: TSESTree.Parameter): string | null {
  * record shape that mirrors what every concrete parameter node actually
  * carries at runtime. Returns null when there is no annotation.
  */
-export function getParameterTypeAnnotation(parameter: TSESTree.Parameter): TSESTree.TSTypeAnnotation | null {
-    const annotation = (parameter as { typeAnnotation?: TSESTree.TSTypeAnnotation | undefined }).typeAnnotation;
+export function getParameterTypeAnnotation(
+    parameter: TypeScriptEsTree.Parameter,
+): TypeScriptEsTree.TSTypeAnnotation | null {
+    const annotation = (parameter as { typeAnnotation?: TypeScriptEsTree.TSTypeAnnotation | undefined }).typeAnnotation;
     return annotation ?? null;
 }

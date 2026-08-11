@@ -3,7 +3,7 @@
 // for `React.<something>` calls where the property satisfies a predicate.
 
 // Dependencies - Types
-import type { TSESTree } from './CreateRule.ts';
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Type — MemberExpressionNames
 // Tuple of the simple Identifier names on each side of a MemberExpression.
@@ -17,7 +17,7 @@ export interface MemberExpressionNamesInterface {
 // Function — getMemberExpressionNames
 // Extract the object and property names from a MemberExpression, when both
 // are simple Identifiers. Computed access and non-Identifier sides yield null.
-export function getMemberExpressionNames(node: TSESTree.MemberExpression): MemberExpressionNamesInterface {
+export function getMemberExpressionNames(node: TypeScriptEsTree.MemberExpression): MemberExpressionNamesInterface {
     const objectName = node.object.type === 'Identifier' ? node.object.name : null;
     const propertyName = !node.computed && node.property.type === 'Identifier' ? node.property.name : null;
 
@@ -27,7 +27,7 @@ export function getMemberExpressionNames(node: TSESTree.MemberExpression): Membe
 // Function — isMemberExpressionOf
 // True if `node` is exactly `objectName.propertyName` (both sides simple Identifiers).
 export function isMemberExpressionOf(
-    node: TSESTree.MemberExpression,
+    node: TypeScriptEsTree.MemberExpression,
     objectName: string,
     propertyName: string,
 ): boolean {
@@ -40,7 +40,7 @@ export function isMemberExpressionOf(
 // satisfies the supplied predicate. Convenient for matching things like
 // `React.useState`, `React.useEffect`, `React.forwardRef`, etc.
 export function isReactMethodCall(
-    node: TSESTree.MemberExpression,
+    node: TypeScriptEsTree.MemberExpression,
     propertyPredicate: (name: string) => boolean,
 ): boolean {
     const names = getMemberExpressionNames(node);

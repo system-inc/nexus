@@ -11,7 +11,7 @@
  *   - getBooleanOption (tri-state boolean | null) / hasOption
  *
  * The AST-shape helpers (getDecoratorName, resolveDecoratedParameterNode,
- * hasRelationDecorator, getBooleanOption, hasOption) are pure TSESTree walks and
+ * hasRelationDecorator, getBooleanOption, hasOption) are pure TypeScriptEsTree walks and
  * need no parser services. The type predicates (isNullableType,
  * typeIncludesUndefined) operate on `ts.Type` values obtained from
  * `ESLintUtils.getParserServices(context)` at the rule call site.
@@ -21,7 +21,7 @@
 import * as ts from 'typescript';
 
 // Dependencies - Types
-import type { TSESTree } from './CreateRule.ts';
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Constant — RelationDecorators
 // The ORM relation decorators whose presence marks a property as a hydrated
@@ -89,7 +89,7 @@ export interface GetDecoratorNameOptionsInterface {
  * Returns the configured fallback (default null) when none of these match.
  */
 export function getDecoratorName(
-    decorator: TSESTree.Decorator,
+    decorator: TypeScriptEsTree.Decorator,
     options: GetDecoratorNameOptionsInterface = {},
 ): string | null {
     const resolveMemberExpression = options.resolveMemberExpression ?? false;
@@ -130,8 +130,8 @@ export function getDecoratorName(
  * parameters. This canonical version always returns the typed identifier.
  * Returns null when the decorator's owner is not a parameter shape.
  */
-export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TSESTree.Node | null {
-    const parent = decorator.parent as TSESTree.Node | undefined;
+export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decorator): TypeScriptEsTree.Node | null {
+    const parent = decorator.parent as TypeScriptEsTree.Node | undefined;
     if(!parent) return null;
 
     if(parent.type === 'TSParameterProperty') {
@@ -143,17 +143,21 @@ export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TS
      * enclosing function's `params` array. Guard on that membership so we never
      * mistake an unrelated Identifier/AssignmentPattern (e.g. inside the
      * decorator's own arguments) for the decorated parameter.
-     * `params` is TSESTree's own property name, so the cast has to spell it exactly the way the
+     * `params` is TypeScriptEsTree's own property name, so the cast has to spell it exactly the way the
      * AST does. Renaming it to `parameters` would describe a property that does not exist and the
      * membership check below would silently never match. This is the external-grammar case the
      * abbreviation rule carves out, so it is disabled here rather than obeyed into a bug.
      */
-    // eslint-disable-next-line structure/consistency-no-abbreviated-identifier
-    const grandparent = parent.parent as (TSESTree.Node & { params?: TSESTree.Parameter[] }) | undefined;
+    const grandparent = parent.parent as
+        | (TypeScriptEsTree.Node & {
+              // eslint-disable-next-line structure/consistency-no-abbreviated-identifier -- the AST's own property name
+              params?: TypeScriptEsTree.Parameter[];
+          })
+        | undefined;
     const isParameterOfEnclosingFunction =
         grandparent !== undefined &&
         Array.isArray(grandparent.params) &&
-        grandparent.params.includes(parent as TSESTree.Parameter);
+        grandparent.params.includes(parent as TypeScriptEsTree.Parameter);
 
     if(!isParameterOfEnclosingFunction) return null;
 
@@ -174,7 +178,7 @@ export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TS
  * were duplicated across the Gql rules.
  */
 export function hasDecoratorInSet(
-    node: { decorators?: TSESTree.Decorator[] } | null | undefined,
+    node: { decorators?: TypeScriptEsTree.Decorator[] } | null | undefined,
     names: ReadonlySet<string>,
 ): boolean {
     if(!node || !node.decorators) return false;
@@ -188,7 +192,7 @@ export function hasDecoratorInSet(
 // Function — hasRelationDecorator
 // True when `node` carries one of the ORM relation decorators. Thin wrapper over
 // hasDecoratorInSet with RelationDecorators.
-export function hasRelationDecorator(node: { decorators?: TSESTree.Decorator[] } | null | undefined): boolean {
+export function hasRelationDecorator(node: { decorators?: TypeScriptEsTree.Decorator[] } | null | undefined): boolean {
     return hasDecoratorInSet(node, RelationDecorators);
 }
 
@@ -228,7 +232,7 @@ export function typeIncludesUndefined(type: ts.Type): boolean {
  * Because both "absent" and "present-and-false" return false, callers that must
  * distinguish those cases combine this with hasOption.
  */
-export function getBooleanOption(callExpression: TSESTree.CallExpression, keyName: string): boolean | null {
+export function getBooleanOption(callExpression: TypeScriptEsTree.CallExpression, keyName: string): boolean | null {
     for(const argument of callExpression.arguments) {
         if(argument.type !== 'ObjectExpression') continue;
         for(const property of argument.properties) {
@@ -249,7 +253,7 @@ export function getBooleanOption(callExpression: TSESTree.CallExpression, keyNam
 // True when any ObjectExpression argument of the decorator call carries a
 // property named `keyName`, regardless of its value. Used to detect a
 // `defaultValue` on `@SerializableField` (which suppresses the parity check).
-export function hasOption(callExpression: TSESTree.CallExpression, keyName: string): boolean {
+export function hasOption(callExpression: TypeScriptEsTree.CallExpression, keyName: string): boolean {
     for(const argument of callExpression.arguments) {
         if(argument.type !== 'ObjectExpression') continue;
         for(const property of argument.properties) {

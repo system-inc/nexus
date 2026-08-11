@@ -10,14 +10,14 @@
  */
 
 // Dependencies - Types
-import type { TSESLint, TSESTree } from './CreateRule.ts';
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Type — FunctionLikeNode
 // The three function-ish AST node types ESLint rules typically care about.
 export type FunctionLikeNodeType =
-    | TSESTree.FunctionDeclaration
-    | TSESTree.FunctionExpression
-    | TSESTree.ArrowFunctionExpression;
+    | TypeScriptEsTree.FunctionDeclaration
+    | TypeScriptEsTree.FunctionExpression
+    | TypeScriptEsTree.ArrowFunctionExpression;
 
 // Precompiled regular expressions
 const hookNameRegex = /^use[A-Z]/;
@@ -27,8 +27,8 @@ const componentNameRegex = /^[A-Z]/;
 // Walk `node.parent` upward looking for the nearest enclosing function.
 // Returns null if no function ancestor exists (i.e., the node is at the
 // program top level).
-export function findContainingFunction(node: TSESTree.Node): FunctionLikeNodeType | null {
-    let ancestor: TSESTree.Node | undefined = node.parent;
+export function findContainingFunction(node: TypeScriptEsTree.Node): FunctionLikeNodeType | null {
+    let ancestor: TypeScriptEsTree.Node | undefined = node.parent;
     while(ancestor) {
         if(
             ancestor.type === 'FunctionDeclaration' ||
@@ -88,8 +88,8 @@ export function getFunctionName(node: FunctionLikeNodeType): string | null {
 // Function — isInsideCustomHook
 // Walk `node.parent` upward looking for an enclosing function whose name
 // starts with `use` followed by an uppercase letter. Returns true if found.
-export function isInsideCustomHook(node: TSESTree.Node): boolean {
-    let current: TSESTree.Node = node;
+export function isInsideCustomHook(node: TypeScriptEsTree.Node): boolean {
+    let current: TypeScriptEsTree.Node = node;
     let containing = findContainingFunction(current);
     while(containing) {
         const name = getFunctionName(containing);
@@ -105,8 +105,8 @@ export function isInsideCustomHook(node: TSESTree.Node): boolean {
 // Function — isInsideComponent
 // Walk `node.parent` upward looking for an enclosing function whose name
 // is PascalCase (treated as a React component). Returns true if found.
-export function isInsideComponent(node: TSESTree.Node): boolean {
-    let current: TSESTree.Node = node;
+export function isInsideComponent(node: TypeScriptEsTree.Node): boolean {
+    let current: TypeScriptEsTree.Node = node;
     let containing = findContainingFunction(current);
     while(containing) {
         const name = getFunctionName(containing);
@@ -122,7 +122,7 @@ export function isInsideComponent(node: TSESTree.Node): boolean {
 // Type — VisitorCallback
 // The shape of any single ESLint visitor callback. Kept as a permissive node
 // argument because RuleListener uses a string-keyed catch-all internally.
-type VisitorCallbackType = (node: TSESTree.Node) => void;
+type VisitorCallbackType = (node: TypeScriptEsTree.Node) => void;
 
 /*
  * Function — mergeVisitors
@@ -135,7 +135,7 @@ type VisitorCallbackType = (node: TSESTree.Node) => void;
  * independently — so ordering between entry and exit phases is preserved.
  * Within a single key, the merge order is left-to-right.
  */
-export function mergeVisitors(...visitorMaps: TSESLint.RuleListener[]): TSESLint.RuleListener {
+export function mergeVisitors(...visitorMaps: TypeScriptEsLint.RuleListener[]): TypeScriptEsLint.RuleListener {
     const merged: Record<string, VisitorCallbackType> = {};
     const collected: Record<string, VisitorCallbackType[]> = {};
 
@@ -162,12 +162,12 @@ export function mergeVisitors(...visitorMaps: TSESLint.RuleListener[]): TSESLint
             continue;
         }
         const callbacksCopy = callbacks.slice();
-        merged[key] = function (node: TSESTree.Node): void {
+        merged[key] = function (node: TypeScriptEsTree.Node): void {
             for(const callback of callbacksCopy) {
                 callback(node);
             }
         };
     }
 
-    return merged as TSESLint.RuleListener;
+    return merged as TypeScriptEsLint.RuleListener;
 }

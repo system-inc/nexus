@@ -14,8 +14,11 @@
  * would close the block early.
  */
 
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+
 // Dependencies - Utilities
-import { createRule, type TSESTree as TsEsTree } from '../utilities/CreateRule.ts';
+import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
 
 // Rule
 type MessageIdsType = 'longLineComment';
@@ -28,14 +31,14 @@ const defaultMaximumLineCount = 4;
 
 // A run is consecutive when each comment sits on the line directly below the previous one and starts
 // at the same column, so an inline trailing comment never joins the run above it.
-function isConsecutive(previous: TsEsTree.Comment, current: TsEsTree.Comment): boolean {
+function isConsecutive(previous: TypeScriptEsTree.Comment, current: TypeScriptEsTree.Comment): boolean {
     if(previous.loc.end.line + 1 !== current.loc.start.line) return false;
     return previous.loc.start.column === current.loc.start.column;
 }
 
 // Only a comment alone on its line can be folded. One trailing real code shares the line, so
 // replacing it with a block would swallow the code before it.
-function isOwnLineComment(comment: TsEsTree.Comment, sourceLines: string[]): boolean {
+function isOwnLineComment(comment: TypeScriptEsTree.Comment, sourceLines: string[]): boolean {
     const line = sourceLines[comment.loc.start.line - 1];
     if(line === undefined) return false;
     return line.slice(0, comment.loc.start.column).trim() === '';
@@ -49,11 +52,11 @@ function isOwnLineComment(comment: TsEsTree.Comment, sourceLines: string[]): boo
  */
 const directivePattern = /^\s*(eslint-|@ts-|prettier-ignore|istanbul |c8 |v8 |#__PURE__|global |globals |exported )/;
 
-function isDirective(comment: TsEsTree.Comment): boolean {
+function isDirective(comment: TypeScriptEsTree.Comment): boolean {
     return directivePattern.test(comment.value);
 }
 
-export default createRule<[OptionsInterface], MessageIdsType>({
+export default createEsLintRule<[OptionsInterface], MessageIdsType>({
     name: 'consistency-no-long-line-comment',
     meta: {
         type: 'suggestion',
@@ -91,7 +94,7 @@ export default createRule<[OptionsInterface], MessageIdsType>({
 
         // Rewrite a run as a block, keeping each line's text and the run's indentation. The `//` and
         // its single following space are stripped so the prose lands flush against the ` * ` prefix.
-        function blockCommentFromRun(run: TsEsTree.Comment[]): string {
+        function blockCommentFromRun(run: TypeScriptEsTree.Comment[]): string {
             const indent = ' '.repeat(run[0]!.loc.start.column);
             const body = run
                 .map(function (comment) {
@@ -102,7 +105,7 @@ export default createRule<[OptionsInterface], MessageIdsType>({
             return `/*\n${body}\n${indent} */`;
         }
 
-        function reportRun(run: TsEsTree.Comment[]) {
+        function reportRun(run: TypeScriptEsTree.Comment[]) {
             if(run.length <= maximumLineCount) return;
 
             const first = run[0]!;
@@ -128,7 +131,7 @@ export default createRule<[OptionsInterface], MessageIdsType>({
 
         return {
             'Program:exit'() {
-                let run: TsEsTree.Comment[] = [];
+                let run: TypeScriptEsTree.Comment[] = [];
 
                 context.sourceCode.getAllComments().forEach(function (comment) {
                     const isFoldable =

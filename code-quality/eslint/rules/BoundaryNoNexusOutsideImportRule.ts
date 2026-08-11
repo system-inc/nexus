@@ -3,10 +3,9 @@
 // from files within libraries/nexus. Nexus must remain self-contained.
 
 // Dependencies - Types
-import type { TSESLint as TypeScriptEsLintType } from '@typescript-eslint/utils';
 
 // Rule
-const BoundaryNoNexusOutsideImportRule: TypeScriptEsLintType.RuleModule<'forbiddenImport'> = {
+const BoundaryNoNexusOutsideImportRule: TypeScriptEsLint.RuleModule<'forbiddenImport'> = {
     meta: {
         type: 'problem',
         docs: {
@@ -85,3 +84,6 @@ const BoundaryNoNexusOutsideImportRule: TypeScriptEsLintType.RuleModule<'forbidd
 
 // Export - Default
 export default BoundaryNoNexusOutsideImportRule;
+
+// Dependencies - Types
+import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';

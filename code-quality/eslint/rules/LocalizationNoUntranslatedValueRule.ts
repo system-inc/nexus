@@ -19,7 +19,9 @@ import * as NodePath from 'node:path';
 import { parse as parseTypeScript } from '@typescript-eslint/parser';
 
 // Dependencies - Types
-import type { TSESLint as TypeScriptEsLintType, TSESTree as TypeScriptEsTreeType } from '@typescript-eslint/utils';
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+
+// Dependencies - Types
 
 // Types
 interface TranslationFileInterface {
@@ -35,7 +37,7 @@ const englishValuesCache = new Map<string, Map<string, string> | null>();
 const minimumLengthToFlag = 4;
 
 // Extract the key name from an AST property key node
-function getKeyName(keyNode: TypeScriptEsTreeType.Node): string | null {
+function getKeyName(keyNode: TypeScriptEsTree.Node): string | null {
     if(keyNode.type === 'Identifier') return keyNode.name;
     if(keyNode.type === 'Literal') return String(keyNode.value);
     return null;
@@ -43,10 +45,7 @@ function getKeyName(keyNode: TypeScriptEsTreeType.Node): string | null {
 
 // Recursively extract all string literal values from an ObjectExpression AST node.
 // Returns entries as [dotSeparatedKeyPath, stringValue] pairs.
-function extractStringValues(
-    objectExpression: TypeScriptEsTreeType.ObjectExpression,
-    prefix: string,
-): [string, string][] {
+function extractStringValues(objectExpression: TypeScriptEsTree.ObjectExpression, prefix: string): [string, string][] {
     const values: [string, string][] = [];
 
     for(const property of objectExpression.properties) {
@@ -87,10 +86,10 @@ function extractStringValues(
  * top-level statement list, used to follow identifier references.
  */
 function resolveExportedObjectExpression(
-    declaration: TypeScriptEsTreeType.Node,
-    programBody: TypeScriptEsTreeType.ProgramStatement[],
-): TypeScriptEsTreeType.ObjectExpression | null {
-    let current: TypeScriptEsTreeType.Node = declaration;
+    declaration: TypeScriptEsTree.Node,
+    programBody: TypeScriptEsTree.ProgramStatement[],
+): TypeScriptEsTree.ObjectExpression | null {
+    let current: TypeScriptEsTree.Node = declaration;
 
     // Unwrap `... satisfies Type` and `... as Type` — both are
     // type-only assertions that wrap an expression.
@@ -118,7 +117,7 @@ function resolveExportedObjectExpression(
                 ) {
                     continue;
                 }
-                let initializer: TypeScriptEsTreeType.Node = declarator.init;
+                let initializer: TypeScriptEsTree.Node = declarator.init;
                 if(initializer.type === 'TSSatisfiesExpression' || initializer.type === 'TSAsExpression') {
                     initializer = initializer.expression;
                 }
@@ -142,7 +141,7 @@ function parseTranslationFile(filePath: string): Map<string, string> | null {
         // Find the ExportDefaultDeclaration
         const exportDefault = ast.body.find(function (node) {
             return node.type === 'ExportDefaultDeclaration';
-        }) as TypeScriptEsTreeType.ExportDefaultDeclaration | undefined;
+        }) as TypeScriptEsTree.ExportDefaultDeclaration | undefined;
         if(!exportDefault) return null;
 
         const objectExpression = resolveExportedObjectExpression(exportDefault.declaration, ast.body);
@@ -211,9 +210,9 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
 // Recursively visit all string literal properties in an ObjectExpression,
 // building dot-separated key paths and reporting violations.
 function visitProperties(
-    objectExpression: TypeScriptEsTreeType.ObjectExpression,
+    objectExpression: TypeScriptEsTree.ObjectExpression,
     prefix: string,
-    context: TypeScriptEsLintType.RuleContext<'missingTranslation' | 'identicalToSource', []>,
+    context: TypeScriptEsLint.RuleContext<'missingTranslation' | 'identicalToSource', []>,
     englishValues: Map<string, string>,
     localeCode: string,
 ): void {
@@ -265,48 +264,47 @@ function visitProperties(
 }
 
 // Rule
-const LocalizationNoUntranslatedValueRule: TypeScriptEsLintType.RuleModule<'missingTranslation' | 'identicalToSource'> =
-    {
-        meta: {
-            type: 'problem',
-            docs: {
-                description:
-                    'Enforce that locale translation files contain actual translations, not empty or copy-pasted English strings.',
-            },
-            messages: {
-                missingTranslation: "Translation for '{{key}}' is empty. Provide a '{{locale}}' translation.",
-                identicalToSource:
-                    "Translation for '{{key}}' is identical to English (\"{{value}}\"). Translate it for the '{{locale}}' locale.",
-            },
-            schema: [],
+const LocalizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingTranslation' | 'identicalToSource'> = {
+    meta: {
+        type: 'problem',
+        docs: {
+            description:
+                'Enforce that locale translation files contain actual translations, not empty or copy-pasted English strings.',
         },
-        defaultOptions: [],
-        create(context) {
-            const filePath = context.filename;
-            const fileInfo = getTranslationFileInfo(filePath);
-
-            // Only apply to locale translation files
-            if(!fileInfo) return {};
-
-            // Load English values for comparison
-            const englishValues = getEnglishValues(fileInfo.translationsDirectory);
-            if(!englishValues) return {};
-
-            return {
-                ExportDefaultDeclaration(node) {
-                    // Resolve the export shape — supports inline objects,
-                    // `satisfies` / `as` assertions, and identifier
-                    // references back to a local `const Foo = { ... }`.
-                    const program = (node.parent ?? node) as TypeScriptEsTreeType.Program;
-                    const programBody = program.type === 'Program' ? program.body : [];
-                    const objectExpression = resolveExportedObjectExpression(node.declaration, programBody);
-                    if(!objectExpression) return;
-
-                    visitProperties(objectExpression, '', context, englishValues, fileInfo.localeCode);
-                },
-            };
+        messages: {
+            missingTranslation: "Translation for '{{key}}' is empty. Provide a '{{locale}}' translation.",
+            identicalToSource:
+                "Translation for '{{key}}' is identical to English (\"{{value}}\"). Translate it for the '{{locale}}' locale.",
         },
-    };
+        schema: [],
+    },
+    defaultOptions: [],
+    create(context) {
+        const filePath = context.filename;
+        const fileInfo = getTranslationFileInfo(filePath);
+
+        // Only apply to locale translation files
+        if(!fileInfo) return {};
+
+        // Load English values for comparison
+        const englishValues = getEnglishValues(fileInfo.translationsDirectory);
+        if(!englishValues) return {};
+
+        return {
+            ExportDefaultDeclaration(node) {
+                // Resolve the export shape — supports inline objects,
+                // `satisfies` / `as` assertions, and identifier
+                // references back to a local `const Foo = { ... }`.
+                const program = (node.parent ?? node) as TypeScriptEsTree.Program;
+                const programBody = program.type === 'Program' ? program.body : [];
+                const objectExpression = resolveExportedObjectExpression(node.declaration, programBody);
+                if(!objectExpression) return;
+
+                visitProperties(objectExpression, '', context, englishValues, fileInfo.localeCode);
+            },
+        };
+    },
+};
 
 // Export - Default
 export default LocalizationNoUntranslatedValueRule;

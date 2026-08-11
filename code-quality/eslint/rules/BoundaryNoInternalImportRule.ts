@@ -8,10 +8,12 @@ import * as NodePath from 'node:path';
 import * as NodeProcess from 'node:process';
 
 // Dependencies - Types
-import type { TSESLint as TypeScriptEsLintType } from '@typescript-eslint/utils';
+import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+
+// Dependencies - Types
 
 // Rule
-const BoundaryNoInternalImportRule: TypeScriptEsLintType.RuleModule<'aliasedInternal' | 'outsideInternal'> = {
+const BoundaryNoInternalImportRule: TypeScriptEsLint.RuleModule<'aliasedInternal' | 'outsideInternal'> = {
     meta: {
         type: 'problem',
         messages: {

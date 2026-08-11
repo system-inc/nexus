@@ -28,8 +28,11 @@
  * a rule cannot make it.
  */
 
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+
 // Dependencies - Utilities
-import { createRule, type TSESTree as TsEsTree } from '../utilities/CreateRule.ts';
+import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
 
 // Rule
 type MessageIdsType = 'booleanOutcome';
@@ -51,14 +54,16 @@ const thirdPartyRequestFieldNames = new Set(['isLoading', 'isPending', 'isFetchi
 
 // A literal `success: true` arm inside an already-discriminated union is fine, so only a bare
 // `boolean` counts.
-function isBooleanAnnotation(annotation: TsEsTree.TypeNode | undefined): boolean {
+function isBooleanAnnotation(annotation: TypeScriptEsTree.TypeNode | undefined): boolean {
     if(!annotation) return false;
     return annotation.type === 'TSBooleanKeyword';
 }
 
 // Plain identifier keys only, so a computed or string-literal key is skipped.
-function propertyNamesFromMembers(members: TsEsTree.TypeElement[]): Map<string, TsEsTree.TSPropertySignature> {
-    const names = new Map<string, TsEsTree.TSPropertySignature>();
+function propertyNamesFromMembers(
+    members: TypeScriptEsTree.TypeElement[],
+): Map<string, TypeScriptEsTree.TSPropertySignature> {
+    const names = new Map<string, TypeScriptEsTree.TSPropertySignature>();
     members.forEach(function (member) {
         if(member.type !== 'TSPropertySignature') return;
         if(member.computed) return;
@@ -70,10 +75,10 @@ function propertyNamesFromMembers(members: TsEsTree.TypeElement[]): Map<string, 
 
 // A member list is an envelope when it carries a boolean outcome flag plus a companion field.
 // Returns the flag property so the report can point at it.
-function findBooleanOutcomeFlag(members: TsEsTree.TypeElement[]): TsEsTree.TSPropertySignature | null {
+function findBooleanOutcomeFlag(members: TypeScriptEsTree.TypeElement[]): TypeScriptEsTree.TSPropertySignature | null {
     const properties = propertyNamesFromMembers(members);
 
-    let flagProperty: TsEsTree.TSPropertySignature | null = null;
+    let flagProperty: TypeScriptEsTree.TSPropertySignature | null = null;
     let flagName = '';
     for(const [name, property] of properties) {
         if(!outcomeFlagNames.has(name)) continue;
@@ -103,7 +108,7 @@ function findBooleanOutcomeFlag(members: TsEsTree.TypeElement[]): TsEsTree.TSPro
     return flagProperty;
 }
 
-export default createRule<[OptionsInterface], MessageIdsType>({
+export default createEsLintRule<[OptionsInterface], MessageIdsType>({
     name: 'consistency-no-boolean-outcome',
     meta: {
         type: 'suggestion',
@@ -144,7 +149,7 @@ export default createRule<[OptionsInterface], MessageIdsType>({
         }
 
         function reportWhenBooleanOutcome(
-            members: TsEsTree.TypeElement[],
+            members: TypeScriptEsTree.TypeElement[],
             declarationName: string,
             declarationKind: string,
         ) {
@@ -170,10 +175,10 @@ export default createRule<[OptionsInterface], MessageIdsType>({
         }
 
         return {
-            TSInterfaceDeclaration(node: TsEsTree.TSInterfaceDeclaration) {
+            TSInterfaceDeclaration(node: TypeScriptEsTree.TSInterfaceDeclaration) {
                 reportWhenBooleanOutcome(node.body.body, node.id.name, 'interface');
             },
-            TSTypeAliasDeclaration(node: TsEsTree.TSTypeAliasDeclaration) {
+            TSTypeAliasDeclaration(node: TypeScriptEsTree.TSTypeAliasDeclaration) {
                 // Only a bare type literal is a struct. A union alias is already
                 // discriminated and is the shape this rule steers toward.
                 if(node.typeAnnotation.type !== 'TSTypeLiteral') return;

@@ -16,7 +16,7 @@
  */
 
 // Dependencies - Utilities
-import { createRule } from '../utilities/CreateRule.ts';
+import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
 import { createImportSourceVisitors } from '../utilities/ImportSourceUtilities.ts';
 
 // Rule
@@ -34,7 +34,7 @@ interface BoundaryNoProjectImportOptionsInterface {
     allowed?: readonly string[];
 }
 
-const BoundaryNoProjectImportRule = createRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
+const BoundaryNoProjectImportRule = createEsLintRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
     name: 'boundary-no-project-import',
     meta: {
         type: 'problem',
