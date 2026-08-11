@@ -20,6 +20,20 @@ export interface CurrencyInterface {
     zeroDecimal: boolean; // Whether this currency has no decimal places (e.g., KRW, JPY)
 }
 
+/*
+ * A currency plus what a subscription costs in it. Lives here rather than beside a pricing
+ * component because it extends CurrencyInterface, and a type and the type it extends drifting into
+ * separate files is how one of them ends up with a field the other never hears about.
+ *
+ * `taxInclusive` is a display fact, not an arithmetic one: it says whether the number already has
+ * tax in it, so a surface knows whether to print "incl. tax" beside it. It never changes the amount.
+ */
+export interface CurrencyPriceInterface extends CurrencyInterface {
+    monthly: number; // Monthly price in local currency
+    yearly: number; // Yearly price in local currency
+    taxInclusive: boolean; // Whether the displayed price already includes tax
+}
+
 // Default currency metadata (ISO standard data)
 // Projects can inject full pricing via StructureSettings.localization.currencyPrices
 export const DefaultCurrencies: Record<string, CurrencyInterface> = {

@@ -299,6 +299,23 @@ export function moneyBare(amount: number | string | null | undefined, options?: 
     return `${sign}$${Math.abs(amountInMoney).toFixed(2)}`;
 }
 
+/**
+ * The monthly equivalent of a yearly price, rounded the way the currency actually divides.
+ *
+ * A zero-decimal currency has no minor unit, so a twelfth of it rounds to a whole number or it
+ * names an amount that cannot be charged. Everything else rounds to the minor unit. Dividing by 12
+ * and formatting later would show a Korean won price with cents that do not exist.
+ *
+ * Returns a number rather than a string so a caller can format it with whichever formatter fits the
+ * surface, or feed it to an animated counter that needs the value.
+ */
+export function moneyMonthlyFromYearly(yearlyAmount: number, options?: { zeroDecimal?: boolean }): number {
+    if(options?.zeroDecimal) {
+        return Math.round(yearlyAmount / 12);
+    }
+    return Math.round((yearlyAmount / 12) * CentsPerMoney) / CentsPerMoney;
+}
+
 // ================================================================================================
 // Money Parsing
 // ================================================================================================
