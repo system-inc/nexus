@@ -10,8 +10,6 @@ import * as NodeProcess from 'node:process';
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
-// Dependencies - Types
-
 // Rule
 const BoundaryNoInternalImportRule: TypeScriptEsLint.RuleModule<'aliasedInternal' | 'outsideInternal'> = {
     meta: {

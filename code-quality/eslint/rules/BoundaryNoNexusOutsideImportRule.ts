@@ -2,8 +2,6 @@
 // Disallows imports using project aliases (@project, @structure, @base)
 // from files within libraries/nexus. Nexus must remain self-contained.
 
-// Dependencies - Types
-
 // Rule
 const BoundaryNoNexusOutsideImportRule: TypeScriptEsLint.RuleModule<'forbiddenImport'> = {
     meta: {

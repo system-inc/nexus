@@ -21,8 +21,6 @@ import { parse as parseTypeScript } from '@typescript-eslint/parser';
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
-// Dependencies - Types
-
 // Types
 interface TranslationFileInterface {
     localeCode: string;
