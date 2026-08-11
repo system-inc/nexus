@@ -1,6 +1,3 @@
-// Copyright 2026 System, Inc.
-// SPDX-License-Identifier: Apache-2.0
-
 /*
  * Boundary — No Project Import
  * Blocks `@project/*` imports inside a framework library, with a whitelist for
