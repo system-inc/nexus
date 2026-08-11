@@ -106,3 +106,55 @@ export function scientificNotation(value: bigint): string {
     const mantissa = string[0] + '.' + string.slice(1, 3);
     return `${mantissa} \u00D7 10${superExponent}`;
 }
+
+/*
+ * What a formatter renders when handed nothing. A dash rather than "0", because an absent value and
+ * a zero value are different facts, and a table showing 0 for "we have no data" is lying about it.
+ */
+export const numberAbsentPlaceholder = '-';
+
+/**
+ * A number at reading size: `999`, `1.5K`, `3.4M`, `1.5B`.
+ *
+ * Differs from `formatLargeNumber` in what it does with the small and the missing: values under a
+ * thousand keep their exact value including decimals (`0.123` stays `0.123`, where formatLargeNumber
+ * rounds to an integer for chart ticks), and a null, undefined, or non-finite input renders the
+ * absent placeholder rather than throwing or printing NaN.
+ *
+ * @example
+ * numberCompact(1500) // "1.5K"
+ * numberCompact(0.123) // "0.123"
+ * numberCompact(null) // "-"
+ */
+export function numberCompact(value: number | null | undefined): string {
+    if(value === null || value === undefined || !Number.isFinite(value)) {
+        return numberAbsentPlaceholder;
+    }
+
+    const magnitude = Math.abs(value);
+    if(magnitude >= 1_000_000_000) {
+        return (value / 1_000_000_000).toFixed(1) + 'B';
+    }
+    if(magnitude >= 1_000_000) {
+        return (value / 1_000_000).toFixed(1) + 'M';
+    }
+    if(magnitude >= 1_000) {
+        return (value / 1_000).toFixed(1) + 'K';
+    }
+    return String(value);
+}
+
+/**
+ * A ratio as a percentage, without the trailing sign: `numberPercent(1, 4)` is `"25.00"`.
+ *
+ * Returns zero rather than throwing when the denominator is zero or either side is non-finite,
+ * because this renders analytics rows where a zero-impression day is ordinary and a division-by-zero
+ * crash in a display path is not. The sign is left off so a caller can place it, or use the value in
+ * a column header that carries the unit once.
+ */
+export function numberPercent(numerator: number, denominator: number, fractionDigits: number = 2): string {
+    if(!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+        return (0).toFixed(fractionDigits);
+    }
+    return ((numerator / denominator) * 100).toFixed(fractionDigits);
+}

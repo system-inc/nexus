@@ -538,20 +538,44 @@ export function millisecondsToScaledUnits(
  * Uses Intl.RelativeTimeFormat for locale-aware output that handles pluralization, word order, and all
  * supported locales automatically. The abbreviated form is language-agnostic instead, like "5kg".
  *
+ * `twoUnits` keeps the remainder instead of collapsing to one unit, which is what a tenure line
+ * wants: a customer of six years and seven months reads as "6y 7m" rather than "6 years ago", where
+ * the months are the part that changed since last quarter. It is non-directional (no "ago"), because
+ * it is meant to sit beside a date that already established the direction.
+ *
  * @example
  * timeFromNow(Date.now() - 3600000)             // Returns: "1 hour ago"
  * timeFromNow(Date.now() - 3600000, true)       // Returns: "1h"
  * timeFromNow(Date.now() + 86400000)            // Returns: "in 1 day"
  * timeFromNow(Date.now() - 300000, false, 'he') // Returns: "לפני 5 דקות"
+ * timeFromNow(memberSince, false, 'en', { twoUnits: true }) // Returns: "6y 7m"
  */
 export function timeFromNow(
     millisecondsSinceUnixEpoch: number,
     abbreviated: boolean = false,
     localeCode: string = 'en',
+    options?: { twoUnits?: boolean },
 ): string {
     const delta = new Date().getTime() - millisecondsSinceUnixEpoch;
     const isPast = delta > 0;
     const abs = Math.abs(delta);
+
+    /*
+     * Two-unit form, for spans where the remainder carries the information. Coarsens the way people
+     * actually speak about tenure: days below a month, months below a year, then years plus months.
+     * A month is approximated at 30 days and a year at 365, which is right for a label that says
+     * "about this long" and wrong only for arithmetic nobody is doing with this string.
+     */
+    if(options?.twoUnits) {
+        const days = Math.floor(abs / (1000 * 60 * 60 * 24));
+        if(days < 30) {
+            return `${days} days`;
+        }
+        if(days < 365) {
+            return `${Math.floor(days / 30)} months`;
+        }
+        return `${Math.floor(days / 365)}y ${Math.floor((days % 365) / 30)}m`;
+    }
 
     // Abbreviated format: compact numeric notation (5s, 3m, 2h, 1d, 2w, 3mo, 1y)
     // Intentionally language-agnostic, like "5kg" or "10km"
@@ -614,6 +638,67 @@ export function timeFromNowCasual(date: Date): string {
 }
 
 // ================================================================================================
+// Machine-Readable Formatting
+// ================================================================================================
+
+/*
+ * What a formatter renders when handed nothing. The other Time helpers take a Date and cannot be
+ * handed nothing; these accept raw wire values, so they need an answer for absent.
+ */
+export const timeAbsentPlaceholder = '-';
+
+/**
+ * A wire timestamp as sortable UTC text: `2026-04-23 08:10:32`.
+ *
+ * For logs, CLI tables, and anything compared or sorted as a string, where a localized month name
+ * would sort wrong and vary by machine. The locale-aware `dateTime*` family is for surfaces a person
+ * reads; this is for surfaces a machine also reads.
+ *
+ * Takes what APIs actually send: unix seconds (the Meta convention), unix milliseconds, or an ISO
+ * string (the Google convention). Parsing goes through `parseUtcTimestamp`, so a space-separated
+ * SQL-style string is read as UTC rather than shifted by the local offset, which is a real bug the
+ * previous hand-rolled version had: `2026-04-23 08:10:32` rendered six hours late in Utah.
+ *
+ * Unparseable input returns the original coerced to a string rather than a placeholder, because a
+ * malformed value a caller can see is more useful than a dash that hides it.
+ */
+export function dateTimeSortable(value: string | number | null | undefined): string {
+    if(value === null || value === undefined || value === '') {
+        return timeAbsentPlaceholder;
+    }
+
+    const parsed = parseUtcTimestamp(value);
+    if(!parsed) {
+        return String(value);
+    }
+    return parsed.toISOString().replace('T', ' ').substring(0, 19);
+}
+
+/**
+ * A wire date as sortable UTC text: `2026-01-17`.
+ *
+ * Accepts the compact form analytics APIs emit (`20260117`), an already-normalized `YYYY-MM-DD`, or
+ * any full ISO timestamp, of which it keeps the date half. Unparseable input is returned unchanged,
+ * on the same reasoning as `dateTimeSortable`.
+ */
+export function dateSortable(value: string | null | undefined): string {
+    if(value === null || value === undefined || value === '') {
+        return timeAbsentPlaceholder;
+    }
+
+    // The compact form analytics APIs emit, which Date.parse reads as a year alone.
+    if(/^\d{8}$/.test(value)) {
+        return `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6, 8)}`;
+    }
+    if(/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return value;
+    }
+
+    const parsed = parseUtcTimestamp(value);
+    return parsed ? parsed.toISOString().substring(0, 10) : value;
+}
+
+// ================================================================================================
 // Duration Formatting
 // ================================================================================================
 
@@ -658,20 +743,53 @@ export function timeDuration(milliseconds: number): string {
 }
 
 /**
- * Formats a millisecond duration with auto-scaled units.
- * Sub-second results stay in milliseconds, sub-minute results render as
- * decimal seconds, longer results split into minutes and seconds.
+ * Formats a duration with auto-scaled units. Sub-second results stay in milliseconds, sub-minute
+ * results render as decimal seconds, and longer results split into hours, minutes, and seconds.
+ *
+ * Takes a unit because the two sources of a duration disagree about it: a span measured in code is
+ * milliseconds, while a span reported by a service (video length, session time, job runtime) is
+ * almost always seconds. Naming the unit at the call site beats each caller multiplying by a
+ * thousand on the way in, which is the same reasoning the money helpers follow.
  *
  * @example
- * timeDurationCompact(52)     // Returns: "52ms"
- * timeDurationCompact(3200)   // Returns: "3.2s"
- * timeDurationCompact(72000)  // Returns: "1m 12s"
+ * timeDurationCompact(52)                            // Returns: "52ms"
+ * timeDurationCompact(3200)                          // Returns: "3.2s"
+ * timeDurationCompact(72000)                         // Returns: "1m 12s"
+ * timeDurationCompact(3725, { unit: 'Seconds' })     // Returns: "1h 2m 5s"
  */
-export function timeDurationCompact(milliseconds: number): string {
-    if(milliseconds < 1000) return `${milliseconds}ms`;
-    if(milliseconds < 60000) return `${(milliseconds / 1000).toFixed(1)}s`;
-    const minutes = Math.floor(milliseconds / 60000);
-    const seconds = Math.floor((milliseconds % 60000) / 1000);
+export function timeDurationCompact(
+    value: number | string | null | undefined,
+    options?: { unit?: 'Milliseconds' | 'Seconds' },
+): string {
+    const numeric = typeof value === 'string' ? Number(value) : value;
+    if(numeric === null || numeric === undefined || !Number.isFinite(numeric) || numeric <= 0) {
+        return options?.unit === 'Seconds' ? '0s' : '0ms';
+    }
+
+    const milliseconds = options?.unit === 'Seconds' ? numeric * 1000 : numeric;
+
+    if(milliseconds < 1000) {
+        return `${Math.round(milliseconds)}ms`;
+    }
+    if(milliseconds < 60000) {
+        /*
+         * A whole number of seconds prints without a decimal when the caller measured in seconds:
+         * a service reporting 45 means 45, and "45.0s" implies a precision the source never had.
+         */
+        const seconds = milliseconds / 1000;
+        const isWholeSeconds = options?.unit === 'Seconds' && Number.isInteger(seconds);
+        return isWholeSeconds ? `${seconds}s` : `${seconds.toFixed(1)}s`;
+    }
+
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    // The hour tier matters past sixty minutes, where "122m 5s" makes a reader do the division.
+    if(hours > 0) {
+        return `${hours}h ${minutes}m ${seconds}s`;
+    }
     return `${minutes}m ${seconds}s`;
 }
 
