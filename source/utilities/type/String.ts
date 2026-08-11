@@ -295,6 +295,28 @@ export function truncateByCodePoint(string: string, maximumLength: number): stri
 }
 
 /**
+ * Fits text into a fixed width for display: collapses runs of whitespace to single spaces, then
+ * truncates and appends an ellipsis when the text is too long.
+ *
+ * The sibling of `truncateByCodePoint` above, and the two divide cleanly. That one is mechanical
+ * safety, cutting without ever splitting a surrogate pair, and it says nothing about how the result
+ * looks. This one is for display: a terminal column, a table cell, a preview line. It leans on the
+ * safe cut rather than reimplementing it.
+ *
+ * The ellipsis is counted against the budget, so the result never exceeds `maximumLength`. A
+ * maximum below two therefore returns the ellipsis alone, since there is no room for text beside it.
+ *
+ * @example
+ * truncateToWidth('a very long sentence', 10) // Returns "a very lo…"
+ * truncateToWidth('spaced   out\n  text', 40) // Returns "spaced out text"
+ */
+export function truncateToWidth(text: string, maximumLength: number): string {
+    const collapsed = text.replace(/\s+/g, ' ').trim();
+    if(collapsed.length <= maximumLength) return collapsed;
+    return truncateByCodePoint(collapsed, maximumLength - 1).trimEnd() + '…';
+}
+
+/**
  * Removes lone surrogate code units from a string: a high surrogate not followed by a low one, or a
  * low surrogate not preceded by a high one.
  *
