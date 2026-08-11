@@ -22,10 +22,11 @@ export interface RuleDocsInterface {
     requiresTypeChecking?: boolean;
 }
 
-// The docs URL is required by RuleCreator but is not actually fetched at runtime.
-// We point it at the canonical location of the rule sources in the repository.
+// The docs URL is required by RuleCreator but is never fetched at runtime, so it points at where the
+// rule sources actually live: vendored inside structure, not the retired published package.
 export const createRule = ESLintUtils.RuleCreator<RuleDocsInterface>(
-    (name: string) => `https://github.com/system-inc/nexus/blob/main/code-quality/eslint/rules/${name}.ts`,
+    (name: string) =>
+        `https://github.com/ahra/structure/blob/main/libraries/nexus/code-quality/eslint/rules/${name}.ts`,
 );
 
 // Re-exports — convenience so rules can `import { createRule, ESLintUtils, TSESTree, TSESLint } from '../utilities/CreateRule.ts'`
