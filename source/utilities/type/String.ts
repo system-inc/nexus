@@ -310,7 +310,16 @@ export function truncateByCodePoint(string: string, maximumLength: number): stri
  * truncateToWidth('a very long sentence', 10) // Returns "a very lo…"
  * truncateToWidth('spaced   out\n  text', 40) // Returns "spaced out text"
  */
-export function truncateToWidth(text: string, maximumLength: number): string {
+export function truncateToWidth(text: string | null | undefined, maximumLength: number): string {
+    /*
+     * Absent input renders as empty rather than throwing. This sits in display paths where the text
+     * is a field off an API response that may simply not be there, and a missing caption should leave
+     * a gap in the row, not take down the command printing it.
+     */
+    if(text === null || text === undefined) {
+        return '';
+    }
+
     const collapsed = text.replace(/\s+/g, ' ').trim();
     if(collapsed.length <= maximumLength) return collapsed;
     return truncateByCodePoint(collapsed, maximumLength - 1).trimEnd() + '…';
