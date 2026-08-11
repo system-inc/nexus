@@ -52,51 +52,6 @@ export function parseInternationalNumber(internationalString: string): number {
 }
 
 /**
- * Format a number as currency. Accepts numeric strings too because GraphQL Decimal scalars come over
- * the wire as strings to preserve precision; `Number()` coerces them at the boundary so call sites
- * don't need to convert by hand.
- *
- * Defaults to USD in `en-US` with no fraction digits.
- */
-export function formatCurrency(
-    amount: number | string,
-    options?: {
-        currency?: string;
-        locale?: string;
-        minimumFractionDigits?: number;
-        maximumFractionDigits?: number;
-    },
-): string {
-    const numericAmount = typeof amount === 'string' ? Number(amount) : amount;
-    return new Intl.NumberFormat(options?.locale || 'en-US', {
-        style: 'currency',
-        currency: options?.currency || 'USD',
-        minimumFractionDigits: options?.minimumFractionDigits ?? 0,
-        maximumFractionDigits: options?.maximumFractionDigits ?? 0,
-    }).format(numericAmount);
-}
-
-/**
- * Convert a currency amount in major units (dollars) to minor units (cents).
- *
- * Payment SDKs price in the smallest currency unit, while our GraphQL `MonetaryDecimal` scalar
- * reads out in dollars as a string. Passing a dollar figure straight into a payment SDK therefore
- * undercharges by 100x, and passing cents where dollars are expected overcharges by 100x, so the
- * conversion is worth naming rather than repeating inline at every call site.
- *
- * Rounds rather than truncates: floating point turns 19.99 * 100 into 1998.9999999999998, which would
- * truncate to 1998 and quietly charge a cent short. Throws on a non-finite amount rather than
- * returning NaN cents.
- */
-export function minorCurrencyUnitsFromMajor(amountInMajorUnits: number | string): number {
-    const numericAmount = typeof amountInMajorUnits === 'string' ? Number(amountInMajorUnits) : amountInMajorUnits;
-    if(!Number.isFinite(numericAmount)) {
-        throw new Error(`Cannot convert a non-finite currency amount to minor units: ${amountInMajorUnits}`);
-    }
-    return Math.round(numericAmount * 100);
-}
-
-/**
  * Format large numbers with K/M/B/T abbreviations, to one decimal place by default.
  *
  * @example
@@ -118,28 +73,6 @@ export function formatLargeNumber(value: number, decimals: number = 1): string {
     }
     // Sub-1000: round to integer so chart axis ticks never show "6.875" etc.
     return Math.round(value).toLocaleString();
-}
-
-/**
- * Format large currency values with K/M/B/T abbreviations. Amounts under 1000 fall through to
- * `formatCurrency`. Only USD gets a symbol; any other currency abbreviates without one.
- *
- * @example
- * formatLargeCurrency(1500000) // Returns "$1.5M"
- * formatLargeCurrency(500) // Returns "$500"
- */
-export function formatLargeCurrency(
-    amount: number,
-    options?: {
-        decimals?: number;
-        currency?: string;
-    },
-): string {
-    const currencySymbol = options?.currency === 'USD' || !options?.currency ? '$' : '';
-    if(amount >= 1000) {
-        return `${currencySymbol}${formatLargeNumber(amount, options?.decimals ?? 1)}`;
-    }
-    return formatCurrency(amount, { currency: options?.currency });
 }
 
 /**
