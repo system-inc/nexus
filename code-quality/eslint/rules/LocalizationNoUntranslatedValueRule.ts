@@ -1,13 +1,15 @@
-// Localization — No Untranslated Value
-// Enforces that locale translation files contain actual translations:
-// 1. No empty string values when English has content
-// 2. No untranslated values (identical to English)
-//
-// Supports arbitrarily nested translation objects (2-level, 3-level, etc.)
-//
-// Only applies to files inside _translations/ or translations/ directories
-// that are not en.ts, index.ts, locales.ts, or *Translations.ts files.
-// Reads the sibling en.ts file via the TypeScript AST parser to compare values.
+/*
+ * Localization — No Untranslated Value
+ * Enforces that locale translation files contain actual translations:
+ * 1. No empty string values when English has content
+ * 2. No untranslated values (identical to English)
+ *
+ * Supports arbitrarily nested translation objects (2-level, 3-level, etc.)
+ *
+ * Only applies to files inside _translations/ or translations/ directories
+ * that are not en.ts, index.ts, locales.ts, or *Translations.ts files.
+ * Reads the sibling en.ts file via the TypeScript AST parser to compare values.
+ */
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
@@ -66,22 +68,24 @@ function extractStringValues(
     return values;
 }
 
-// Resolve an `export default ...` expression to its underlying
-// ObjectExpression, supporting four shapes:
-//   1. `export default { ... }`
-//   2. `export default { ... } satisfies Type`
-//   3. `export default { ... } as Type`
-//   4. `export default Identifier` / `export default Identifier as Type`
-//      where `Identifier` is a `const` declared earlier in the same
-//      file. Used by some translation files when the locale data needs
-//      its literal-string types preserved through an intermediate
-//      `as const` binding (so a slot-validator helper can compare
-//      placeholders against the contract) before the final widening
-//      assertion at export.
-//
-// Returns the resolved ObjectExpression, or null if the export shape
-// isn't one we recognize. The `programBody` argument is the AST's
-// top-level statement list, used to follow identifier references.
+/*
+ * Resolve an `export default ...` expression to its underlying
+ * ObjectExpression, supporting four shapes:
+ *   1. `export default { ... }`
+ *   2. `export default { ... } satisfies Type`
+ *   3. `export default { ... } as Type`
+ *   4. `export default Identifier` / `export default Identifier as Type`
+ *      where `Identifier` is a `const` declared earlier in the same
+ *      file. Used by some translation files when the locale data needs
+ *      its literal-string types preserved through an intermediate
+ *      `as const` binding (so a slot-validator helper can compare
+ *      placeholders against the contract) before the final widening
+ *      assertion at export.
+ *
+ * Returns the resolved ObjectExpression, or null if the export shape
+ * isn't one we recognize. The `programBody` argument is the AST's
+ * top-level statement list, used to follow identifier references.
+ */
 function resolveExportedObjectExpression(
     declaration: TypeScriptEsTreeType.Node,
     programBody: TypeScriptEsTreeType.ProgramStatement[],

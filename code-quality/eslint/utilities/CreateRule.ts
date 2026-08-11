@@ -8,13 +8,15 @@ import { ESLintUtils } from '@typescript-eslint/utils';
 // Dependencies - Types
 import type { TSESLint, TSESTree } from '@typescript-eslint/utils';
 
-// Interface — RuleDocsInterface
-// The plugin-specific `docs` metadata fields our rules carry beyond the base
-// `RuleMetaDataDocs` (description/url/frozen). `recommended` marks a rule as part
-// of the recommended config and `requiresTypeChecking` signals it needs type
-// information; both are informational metadata mirrored from the pre-typed .mjs
-// rules. Parameterizing RuleCreator with this keeps them type-valid at the call
-// site instead of forcing an `as` cast in every type-aware rule.
+/*
+ * Interface — RuleDocsInterface
+ * The plugin-specific `docs` metadata fields our rules carry beyond the base
+ * `RuleMetaDataDocs` (description/url/frozen). `recommended` marks a rule as part
+ * of the recommended config and `requiresTypeChecking` signals it needs type
+ * information; both are informational metadata mirrored from the pre-typed .mjs
+ * rules. Parameterizing RuleCreator with this keeps them type-valid at the call
+ * site instead of forcing an `as` cast in every type-aware rule.
+ */
 export interface RuleDocsInterface {
     recommended?: boolean;
     requiresTypeChecking?: boolean;

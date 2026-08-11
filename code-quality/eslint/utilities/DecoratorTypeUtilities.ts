@@ -1,19 +1,21 @@
-// Backend-specific (Base/Nexus) helpers for decorator-aware, type-aware ESLint
-// rules. These consolidate the hand-rolled `_decoratorHelpers.mjs` module and
-// the copies that drifted across base-lint's decorator rules:
-//
-//   - getDecoratorName          — 5 inline copies, 3 drifting variants
-//   - resolveDecoratedParameterNode — 4 inline copies with divergent
-//                                 defaulted-parameter handling
-//   - hasRelationDecorator / RelationDecorators
-//   - isNullableType / typeIncludesUndefined (TypeScript TypeFlags predicates)
-//   - getBooleanOption (tri-state boolean | null) / hasOption
-//
-// The AST-shape helpers (getDecoratorName, resolveDecoratedParameterNode,
-// hasRelationDecorator, getBooleanOption, hasOption) are pure TSESTree walks and
-// need no parser services. The type predicates (isNullableType,
-// typeIncludesUndefined) operate on `ts.Type` values obtained from
-// `ESLintUtils.getParserServices(context)` at the rule call site.
+/*
+ * Backend-specific (Base/Nexus) helpers for decorator-aware, type-aware ESLint
+ * rules. These consolidate the hand-rolled `_decoratorHelpers.mjs` module and
+ * the copies that drifted across base-lint's decorator rules:
+ *
+ *   - getDecoratorName          — 5 inline copies, 3 drifting variants
+ *   - resolveDecoratedParameterNode — 4 inline copies with divergent
+ *                                 defaulted-parameter handling
+ *   - hasRelationDecorator / RelationDecorators
+ *   - isNullableType / typeIncludesUndefined (TypeScript TypeFlags predicates)
+ *   - getBooleanOption (tri-state boolean | null) / hasOption
+ *
+ * The AST-shape helpers (getDecoratorName, resolveDecoratedParameterNode,
+ * hasRelationDecorator, getBooleanOption, hasOption) are pure TSESTree walks and
+ * need no parser services. The type predicates (isNullableType,
+ * typeIncludesUndefined) operate on `ts.Type` values obtained from
+ * `ESLintUtils.getParserServices(context)` at the rule call site.
+ */
 
 // Dependencies - Third-party
 import * as ts from 'typescript';
@@ -27,40 +29,48 @@ import type { TSESTree } from './CreateRule.ts';
 // skip properties that `relation-must-be-optional` governs instead.
 export const RelationDecorators = new Set<string>(['OrmManyToOne', 'OrmOneToMany', 'OrmOneToOne']);
 
-// Constant — nullableTypeFlags
-// A type is "nullable" (in the GraphQL / serialization parity sense) when it
-// admits any of these: an explicit null/undefined, or one of the top types
-// (any/unknown) that erase the distinction, or void. Consolidates the inline
-// `NULLABLE_FLAGS` mask from `_decoratorHelpers.mjs`.
+/*
+ * Constant — nullableTypeFlags
+ * A type is "nullable" (in the GraphQL / serialization parity sense) when it
+ * admits any of these: an explicit null/undefined, or one of the top types
+ * (any/unknown) that erase the distinction, or void. Consolidates the inline
+ * `NULLABLE_FLAGS` mask from `_decoratorHelpers.mjs`.
+ */
 const nullableTypeFlags =
     ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void;
 
-// Constant — undefinedTypeFlags
-// The narrower "includes undefined" mask: undefined itself, or any/unknown.
-// Deliberately excludes Null and Void — `relation-must-be-optional` requires
-// `| undefined` specifically (relations are undefined until hydrated, and
-// `| null` alone does not satisfy). Consolidates `UNDEFINED_FLAGS`. Also names
-// the magic `32768` (Undefined) and `3` (Any | Unknown) used inline across the
-// brand-reading rules — see `anyOrUnknownTypeFlags` below.
+/*
+ * Constant — undefinedTypeFlags
+ * The narrower "includes undefined" mask: undefined itself, or any/unknown.
+ * Deliberately excludes Null and Void — `relation-must-be-optional` requires
+ * `| undefined` specifically (relations are undefined until hydrated, and
+ * `| null` alone does not satisfy). Consolidates `UNDEFINED_FLAGS`. Also names
+ * the magic `32768` (Undefined) and `3` (Any | Unknown) used inline across the
+ * brand-reading rules — see `anyOrUnknownTypeFlags` below.
+ */
 const undefinedTypeFlags = ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown;
 
-// Constant — anyOrUnknownTypeFlags
-// `any` (1) | `unknown` (2) === 3. A brand-resolved type intersecting this mask
-// carried no concrete contract (an un-migrated legacy site) and the type-aware
-// rules skip it rather than noise on every such site. Names the magic `3` that
-// appeared inline in InjectTypeMatchesParameterRule and
-// ProviderReturnMatchesTokenRule.
+/*
+ * Constant — anyOrUnknownTypeFlags
+ * `any` (1) | `unknown` (2) === 3. A brand-resolved type intersecting this mask
+ * carried no concrete contract (an un-migrated legacy site) and the type-aware
+ * rules skip it rather than noise on every such site. Names the magic `3` that
+ * appeared inline in InjectTypeMatchesParameterRule and
+ * ProviderReturnMatchesTokenRule.
+ */
 export const anyOrUnknownTypeFlags = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
 
 // Interface — GetDecoratorNameOptionsInterface
 // Options controlling how a decorator's name is derived and what is returned
 // when no name can be extracted.
 export interface GetDecoratorNameOptionsInterface {
-    // When true, a `@Namespace.decorator(...)` member-expression callee resolves
-    // to its property name (`decorator`). When false (default), only bare
-    // Identifier callees resolve; a member-expression callee yields the fallback.
-    // The basic base-lint variant (ContextRequiresAccess, OrmColumnRequiresDeclare)
-    // used false; the extended variant (InjectType, ProviderReturn) used true.
+    /*
+     * When true, a `@Namespace.decorator(...)` member-expression callee resolves
+     * to its property name (`decorator`). When false (default), only bare
+     * Identifier callees resolve; a member-expression callee yields the fallback.
+     * The basic base-lint variant (ContextRequiresAccess, OrmColumnRequiresDeclare)
+     * used false; the extended variant (InjectType, ProviderReturn) used true.
+     */
     resolveMemberExpression?: boolean;
     // The value returned when no name can be derived. The AST-predicate rules
     // used `null`; the message-formatting rules used the sentinel `'<decorator>'`
@@ -68,14 +78,16 @@ export interface GetDecoratorNameOptionsInterface {
     fallback?: string | null;
 }
 
-// Function — getDecoratorName
-// Derive the callee name of a decorator, consolidating the five inline copies
-// across base-lint. Handles:
-//   - `@decorator(...)`            — CallExpression + Identifier callee
-//   - `@Namespace.decorator(...)`  — CallExpression + MemberExpression callee
-//                                    (only when resolveMemberExpression is true)
-//   - `@decorator`                 — bare Identifier expression
-// Returns the configured fallback (default null) when none of these match.
+/*
+ * Function — getDecoratorName
+ * Derive the callee name of a decorator, consolidating the five inline copies
+ * across base-lint. Handles:
+ *   - `@decorator(...)`            — CallExpression + Identifier callee
+ *   - `@Namespace.decorator(...)`  — CallExpression + MemberExpression callee
+ *                                    (only when resolveMemberExpression is true)
+ *   - `@decorator`                 — bare Identifier expression
+ * Returns the configured fallback (default null) when none of these match.
+ */
 export function getDecoratorName(
     decorator: TSESTree.Decorator,
     options: GetDecoratorNameOptionsInterface = {},
@@ -102,20 +114,22 @@ export function getDecoratorName(
     return fallback;
 }
 
-// Function — resolveDecoratedParameterNode
-// From a `Decorator` node applied to a function parameter, resolve the AST node
-// whose type should be read (via `services.getTypeAtLocation`). Consolidates the
-// four drifting copies (GqlNullableParity, InjectType, GqlOperationContext,
-// Pagination) and applies the defaulted-parameter fix uniformly:
-//
-//   - `@Dec() private x: T`         → TSParameterProperty  → its `.parameter`
-//   - `@Dec() x: T`                 → Identifier in params → the Identifier
-//   - `@Dec() x: T = default`       → AssignmentPattern    → its `.left` Identifier
-//
-// The GqlOperationContext copy returned the AssignmentPattern itself instead of
-// its `.left`, a divergence that read the wrong node's type for defaulted
-// parameters. This canonical version always returns the typed identifier.
-// Returns null when the decorator's owner is not a parameter shape.
+/*
+ * Function — resolveDecoratedParameterNode
+ * From a `Decorator` node applied to a function parameter, resolve the AST node
+ * whose type should be read (via `services.getTypeAtLocation`). Consolidates the
+ * four drifting copies (GqlNullableParity, InjectType, GqlOperationContext,
+ * Pagination) and applies the defaulted-parameter fix uniformly:
+ *
+ *   - `@Dec() private x: T`         → TSParameterProperty  → its `.parameter`
+ *   - `@Dec() x: T`                 → Identifier in params → the Identifier
+ *   - `@Dec() x: T = default`       → AssignmentPattern    → its `.left` Identifier
+ *
+ * The GqlOperationContext copy returned the AssignmentPattern itself instead of
+ * its `.left`, a divergence that read the wrong node's type for defaulted
+ * parameters. This canonical version always returns the typed identifier.
+ * Returns null when the decorator's owner is not a parameter shape.
+ */
 export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TSESTree.Node | null {
     const parent = decorator.parent as TSESTree.Node | undefined;
     if(!parent) return null;
@@ -124,14 +138,16 @@ export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TS
         return parent.parameter;
     }
 
-    // Both a plain Identifier and an AssignmentPattern sit directly in the
-    // enclosing function's `params` array. Guard on that membership so we never
-    // mistake an unrelated Identifier/AssignmentPattern (e.g. inside the
-    // decorator's own arguments) for the decorated parameter.
-    // `params` is TSESTree's own property name, so the cast has to spell it exactly the way the
-    // AST does. Renaming it to `parameters` would describe a property that does not exist and the
-    // membership check below would silently never match. This is the external-grammar case the
-    // abbreviation rule carves out, so it is disabled here rather than obeyed into a bug.
+    /*
+     * Both a plain Identifier and an AssignmentPattern sit directly in the
+     * enclosing function's `params` array. Guard on that membership so we never
+     * mistake an unrelated Identifier/AssignmentPattern (e.g. inside the
+     * decorator's own arguments) for the decorated parameter.
+     * `params` is TSESTree's own property name, so the cast has to spell it exactly the way the
+     * AST does. Renaming it to `parameters` would describe a property that does not exist and the
+     * membership check below would silently never match. This is the external-grammar case the
+     * abbreviation rule carves out, so it is disabled here rather than obeyed into a bug.
+     */
     // eslint-disable-next-line structure/consistency-no-abbreviated-identifier
     const grandparent = parent.parent as (TSESTree.Node & { params?: TSESTree.Parameter[] }) | undefined;
     const isParameterOfEnclosingFunction =
@@ -150,11 +166,13 @@ export function resolveDecoratedParameterNode(decorator: TSESTree.Decorator): TS
     return null;
 }
 
-// Function — hasDecoratorInSet
-// True when `node` carries any decorator whose bare-Identifier callee name is in
-// `names`. The shared primitive under hasRelationDecorator, and the
-// `methodHasOperationDecorator` / `methodIsDownstreamResolver` predicates that
-// were duplicated across the Gql rules.
+/*
+ * Function — hasDecoratorInSet
+ * True when `node` carries any decorator whose bare-Identifier callee name is in
+ * `names`. The shared primitive under hasRelationDecorator, and the
+ * `methodHasOperationDecorator` / `methodIsDownstreamResolver` predicates that
+ * were duplicated across the Gql rules.
+ */
 export function hasDecoratorInSet(
     node: { decorators?: TSESTree.Decorator[] } | null | undefined,
     names: ReadonlySet<string>,
@@ -198,16 +216,18 @@ export function typeIncludesUndefined(type: ts.Type): boolean {
     return false;
 }
 
-// Function — getBooleanOption
-// Scan the ObjectExpression arguments of a decorator call for a property named
-// `keyName` and read its boolean literal value. The tri-state return is
-// load-bearing and callers branch on it:
-//   - true / false : the option is present as a boolean literal
-//   - null         : the option is present but non-boolean (e.g. 'items') — the
-//                    caller should skip (list-nullability is out of scope)
-//   - false        : the option is absent entirely (treated as "not nullable")
-// Because both "absent" and "present-and-false" return false, callers that must
-// distinguish those cases combine this with hasOption.
+/*
+ * Function — getBooleanOption
+ * Scan the ObjectExpression arguments of a decorator call for a property named
+ * `keyName` and read its boolean literal value. The tri-state return is
+ * load-bearing and callers branch on it:
+ *   - true / false : the option is present as a boolean literal
+ *   - null         : the option is present but non-boolean (e.g. 'items') — the
+ *                    caller should skip (list-nullability is out of scope)
+ *   - false        : the option is absent entirely (treated as "not nullable")
+ * Because both "absent" and "present-and-false" return false, callers that must
+ * distinguish those cases combine this with hasOption.
+ */
 export function getBooleanOption(callExpression: TSESTree.CallExpression, keyName: string): boolean | null {
     for(const argument of callExpression.arguments) {
         if(argument.type !== 'ObjectExpression') continue;

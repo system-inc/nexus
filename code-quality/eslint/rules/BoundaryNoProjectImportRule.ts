@@ -1,20 +1,22 @@
 // Copyright 2026 System, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-// Boundary — No Project Import
-// Blocks `@project/*` imports inside a framework library, with a whitelist for
-// the project-level files that library is explicitly allowed to consume.
-// Covers static imports, dynamic imports, and CommonJS `require()`.
-//
-// A framework reaching into arbitrary project code is an inversion: it makes the
-// library depend on the thing depending on it. But a few project files exist for
-// the framework to read — `ProjectSettings` being the usual one, where the
-// project answers questions the framework's own interface asks. Those are named
-// in `allowed` rather than reached for through a runtime path read, which would
-// dodge this rule while giving up types, refactoring and go-to-definition.
-//
-// Both the library directory and the whitelist are options, so base and structure
-// configure their own and this rule knows about neither.
+/*
+ * Boundary — No Project Import
+ * Blocks `@project/*` imports inside a framework library, with a whitelist for
+ * the project-level files that library is explicitly allowed to consume.
+ * Covers static imports, dynamic imports, and CommonJS `require()`.
+ *
+ * A framework reaching into arbitrary project code is an inversion: it makes the
+ * library depend on the thing depending on it. But a few project files exist for
+ * the framework to read — `ProjectSettings` being the usual one, where the
+ * project answers questions the framework's own interface asks. Those are named
+ * in `allowed` rather than reached for through a runtime path read, which would
+ * dodge this rule while giving up types, refactoring and go-to-definition.
+ *
+ * Both the library directory and the whitelist are options, so base and structure
+ * configure their own and this rule knows about neither.
+ */
 
 // Dependencies - Utilities
 import { createRule } from '../utilities/CreateRule.ts';

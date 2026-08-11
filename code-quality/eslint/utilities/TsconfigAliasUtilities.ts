@@ -1,8 +1,10 @@
-// Reads first-party path aliases from the consuming project's `tsconfig.json`.
-// A "first-party" alias is one whose target is a path inside the project (e.g.
-// `"@foo/*": ["./*"]`). The rule that orders imports treats first-party aliases
-// the same way regardless of name, so the same lint rule works across every
-// project that uses Structure — no hardcoded list, no per-project config.
+/*
+ * Reads first-party path aliases from the consuming project's `tsconfig.json`.
+ * A "first-party" alias is one whose target is a path inside the project (e.g.
+ * `"@foo/*": ["./*"]`). The rule that orders imports treats first-party aliases
+ * the same way regardless of name, so the same lint rule works across every
+ * project that uses Structure — no hardcoded list, no per-project config.
+ */
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
@@ -12,10 +14,7 @@ import * as NodePath from 'node:path';
 // Structure projects linting correctly even from the very first commit, before
 // they have a tsconfig in place. `@nexus/` is intentionally excluded because it
 // has its own dedicated group ('Nexus') with separate ordering semantics.
-const defaultFirstPartyAliases: readonly string[] = [
-    '@structure/',
-    '@project/',
-];
+const defaultFirstPartyAliases: readonly string[] = ['@structure/', '@project/'];
 
 // Module-level cache. The list of aliases is stable for the lifetime of the
 // ESLint process — tsconfig doesn't change between rule invocations within a
@@ -31,25 +30,25 @@ function stripJsonComments(text: string): string {
     let index = 0;
     let inString = false;
     let stringQuote = '';
-    while (index < text.length) {
+    while(index < text.length) {
         const character = text[index]!;
         const nextCharacter = index + 1 < text.length ? text[index + 1] : '';
 
-        if (inString) {
+        if(inString) {
             output.push(character);
-            if (character === '\\' && index + 1 < text.length) {
+            if(character === '\\' && index + 1 < text.length) {
                 output.push(text[index + 1]!);
                 index += 2;
                 continue;
             }
-            if (character === stringQuote) {
+            if(character === stringQuote) {
                 inString = false;
             }
             index += 1;
             continue;
         }
 
-        if (character === '"' || character === "'") {
+        if(character === '"' || character === "'") {
             inString = true;
             stringQuote = character;
             output.push(character);
@@ -57,21 +56,17 @@ function stripJsonComments(text: string): string {
             continue;
         }
 
-        if (character === '/' && nextCharacter === '/') {
+        if(character === '/' && nextCharacter === '/') {
             // Line comment — skip to end of line
             index += 2;
-            while (index < text.length && text[index] !== '\n') index += 1;
+            while(index < text.length && text[index] !== '\n') index += 1;
             continue;
         }
 
-        if (character === '/' && nextCharacter === '*') {
+        if(character === '/' && nextCharacter === '*') {
             // Block comment — skip until */
             index += 2;
-            while (
-                index < text.length &&
-                !(text[index] === '*' && text[index + 1] === '/')
-            )
-                index += 1;
+            while(index < text.length && !(text[index] === '*' && text[index + 1] === '/')) index += 1;
             index += 2;
             continue;
         }
@@ -86,11 +81,11 @@ function stripJsonComments(text: string): string {
 // the absolute path or null. Stops at the filesystem root.
 function findNearestTsconfig(startDirectory: string): string | null {
     let currentDirectory = NodePath.resolve(startDirectory);
-    while (true) {
+    while(true) {
         const candidate = NodePath.join(currentDirectory, 'tsconfig.json');
-        if (NodeFileSystem.existsSync(candidate)) return candidate;
+        if(NodeFileSystem.existsSync(candidate)) return candidate;
         const parent = NodePath.dirname(currentDirectory);
-        if (parent === currentDirectory) return null;
+        if(parent === currentDirectory) return null;
         currentDirectory = parent;
     }
 }
@@ -109,14 +104,14 @@ function readFirstPartyAliasesFromTsconfig(tsconfigPath: string): string[] {
 
     const paths = parsed.compilerOptions?.paths ?? {};
     const aliases: string[] = [];
-    for (const [alias, targets] of Object.entries(paths)) {
-        if (!alias.endsWith('/*')) continue;
+    for(const [alias, targets] of Object.entries(paths)) {
+        if(!alias.endsWith('/*')) continue;
         // `@nexus/*` has its own dedicated group — never treat it as first-party
         // for ordering purposes.
-        if (alias === '@nexus/*') continue;
+        if(alias === '@nexus/*') continue;
         const target = Array.isArray(targets) ? targets[0] : undefined;
-        if (typeof target !== 'string') continue;
-        if (!target.startsWith('./')) continue;
+        if(typeof target !== 'string') continue;
+        if(!target.startsWith('./')) continue;
         aliases.push(alias.slice(0, -1)); // '@foo/*' → '@foo/'
     }
     return aliases;
@@ -126,17 +121,16 @@ function readFirstPartyAliasesFromTsconfig(tsconfigPath: string): string[] {
 // Cached for the lifetime of the process. Falls back to a conservative default
 // if discovery fails so the rule never crashes.
 export function getFirstPartyAliases(): readonly string[] {
-    if (cachedFirstPartyAliases !== null) return cachedFirstPartyAliases;
+    if(cachedFirstPartyAliases !== null) return cachedFirstPartyAliases;
 
     const tsconfigPath = findNearestTsconfig(process.cwd());
-    if (!tsconfigPath) {
+    if(!tsconfigPath) {
         cachedFirstPartyAliases = defaultFirstPartyAliases;
         return cachedFirstPartyAliases;
     }
 
     const discovered = readFirstPartyAliasesFromTsconfig(tsconfigPath);
-    cachedFirstPartyAliases =
-        discovered.length > 0 ? discovered : defaultFirstPartyAliases;
+    cachedFirstPartyAliases = discovered.length > 0 ? discovered : defaultFirstPartyAliases;
     return cachedFirstPartyAliases;
 }
 
