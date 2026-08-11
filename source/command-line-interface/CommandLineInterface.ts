@@ -1,16 +1,99 @@
-// One node in a command tree. A node with `run` is invocable; a node with only `subcommands` is a
-// namespace the user drills into; a node with both is invocable and has deeper verbs beneath it.
+// Dependencies - Node
+import * as NodePerfHooks from 'node:perf_hooks';
+
+/*
+ * One node in a command tree. A node with `run` is invocable; a node with only `subcommands` is a
+ * namespace the user drills into; a node with both is invocable and has deeper verbs beneath it.
+ *
+ * `run` may be synchronous or async. The dispatcher awaits whatever it returns, so a command that
+ * has nothing to await does not have to wear an `async` it does not need, and a caller can never
+ * forget to await one that does.
+ *
+ * The argument stays required in the type even though a command is free to declare `run()` and
+ * ignore it: TypeScript already allows a function of fewer parameters where more are expected, so
+ * `run() {}` satisfies this, while making the parameter optional would instead widen the type and
+ * reject the sixty-odd CLIs that declare `run(commandArguments: string[])`. A sibling invoking
+ * another command directly passes `[]` rather than nothing.
+ */
 export interface CommandLineInterfaceCommandInterface {
     description: string;
     usage?: string;
     subcommands?: Record<string, CommandLineInterfaceCommandInterface>;
-    run?: (commandArguments: string[]) => Promise<void>;
+    run?: (commandArguments: string[]) => void | Promise<void>;
+
+    /*
+     * Printed inside the exit footer's parentheses next to the elapsed time, when this command
+     * finishes successfully and the CLI declares a `successGlyph`. Lets a command surface its own
+     * breakdown (a per-step timing split, a count) without the exit handler needing to know which
+     * command ran.
+     */
+    formatSuccessFooterSuffix?: () => string;
+
+    /*
+     * The glyph printed on success. Its presence is what opts a command into the exit footer at
+     * all; a command without one runs silently. Failure is universally the skull, so only the
+     * success half is declared here.
+     */
+    successGlyph?: string;
+}
+
+/*
+ * How a command path is spelled by the user. A tree is addressed with spaces (`doctor checkup`),
+ * which is the shape the help, the usage lines, and per-command `--help` all speak.
+ */
+export const commandPathSeparator = ' ';
+
+// A resolved command plus the path taken to reach it, so callers can name what they found.
+interface ResolvedCommandInterface {
+    command: CommandLineInterfaceCommandInterface;
+    // The canonical path segments, after any alias expansion ('doctor', 'checkup')
+    pathSegments: string[];
+    // Arguments left over once the path was consumed
+    remainingArguments: string[];
 }
 
 export abstract class CommandLineInterface {
     // The human-facing title, shown as the help header ('AhraOS', 'Structure').
     abstract title: string;
     abstract commands: Record<string, CommandLineInterfaceCommandInterface>;
+
+    /*
+     * Short spellings of a command path: `{ c: 'compile', dc: 'doctor checkup' }`.
+     *
+     * An alias maps to a full space-separated path, so it can reach a nested verb, not just a
+     * top-level one. Aliases are resolved before the tree walk and are never themselves commands,
+     * which keeps the command tree the single description of what exists and leaves aliases as a
+     * pure typing convenience layered on top.
+     *
+     * Empty by default. A CLI with no shorthand overrides nothing.
+     */
+    aliases: Record<string, string> = {};
+
+    /*
+     * Printed above the command list in help. A CLI with a logo or a tagline overrides this
+     * instead of overriding showHelp() wholesale, so it keeps the shared command rendering.
+     */
+    helpHeader(): string {
+        return '';
+    }
+
+    /*
+     * Groups commands under labelled sections in help: `{ Compile: ['compile', 'compile no-cache'] }`.
+     *
+     * Keys are section titles, values are canonical command paths in the order they should print.
+     * A command absent from every category still prints, under `uncategorizedHelpSectionTitle`, so
+     * adding a command can never silently drop it from help. That last part is the whole reason the
+     * fallback exists: a hand-maintained category list and a command tree drift, and the drift is
+     * invisible precisely when it matters.
+     *
+     * Empty by default, which prints one flat list.
+     */
+    helpCategories(): Record<string, string[]> {
+        return {};
+    }
+
+    // The section uncategorized commands land in, when helpCategories() is non-empty.
+    uncategorizedHelpSectionTitle = 'Other';
 
     /*
      * The command a user actually types, used to build every usage line.
@@ -27,8 +110,91 @@ export abstract class CommandLineInterface {
         return process.env.CommandLineInterfaceIdentifier ?? this.title.toLowerCase();
     }
 
+    /*
+     * Expand a leading alias into its canonical path segments.
+     *
+     * Only the first argument is considered: an alias is a spelling of a command path, not a
+     * general text substitution, so a value that happens to match an alias name ('s lint c') is
+     * left alone as data.
+     */
+    protected expandAliases(commandLineArguments: string[]): string[] {
+        const firstArgument = commandLineArguments[0];
+        if(!firstArgument) {
+            return commandLineArguments;
+        }
+
+        const aliasTarget = this.aliases[firstArgument];
+        if(!aliasTarget) {
+            return commandLineArguments;
+        }
+
+        return [...aliasTarget.split(commandPathSeparator).filter(Boolean), ...commandLineArguments.slice(1)];
+    }
+
+    /*
+     * Walk the command tree as far as the arguments describe, returning the deepest command found.
+     *
+     * Walking greedily (rather than checking a fixed two levels) is what lets the tree nest to any
+     * depth without the dispatcher knowing how deep any particular CLI goes.
+     */
+    protected resolveCommand(commandLineArguments: string[]): ResolvedCommandInterface | null {
+        const firstSegment = commandLineArguments[0];
+        if(!firstSegment) {
+            return null;
+        }
+
+        const firstCommand = this.commands[firstSegment];
+        if(!firstCommand) {
+            return null;
+        }
+
+        let command: CommandLineInterfaceCommandInterface = firstCommand;
+        const pathSegments: string[] = [firstSegment];
+        let argumentIndex = 1;
+
+        while(argumentIndex < commandLineArguments.length) {
+            const nextSegment = commandLineArguments[argumentIndex];
+            const nextCommand = nextSegment ? command.subcommands?.[nextSegment] : undefined;
+            if(!nextSegment || !nextCommand) {
+                break;
+            }
+            command = nextCommand;
+            pathSegments.push(nextSegment);
+            argumentIndex = argumentIndex + 1;
+        }
+
+        return {
+            command: command,
+            pathSegments: pathSegments,
+            remainingArguments: commandLineArguments.slice(argumentIndex),
+        };
+    }
+
+    // Every canonical command path in the tree, depth-first, as space-separated strings.
+    protected allCommandPaths(): string[] {
+        const paths: string[] = [];
+
+        function walk(commands: Record<string, CommandLineInterfaceCommandInterface>, prefixSegments: string[]) {
+            for(const [name, command] of Object.entries(commands)) {
+                const pathSegments = [...prefixSegments, name];
+                paths.push(pathSegments.join(commandPathSeparator));
+                if(command.subcommands) {
+                    walk(command.subcommands, pathSegments);
+                }
+            }
+        }
+        walk(this.commands, []);
+
+        return paths;
+    }
+
+    // Look up a command by its canonical space-separated path, for help rendering.
+    protected commandAtPath(path: string): CommandLineInterfaceCommandInterface | undefined {
+        return this.resolveCommand(path.split(commandPathSeparator).filter(Boolean))?.command;
+    }
+
     async run(): Promise<void> {
-        const commandLineArguments = process.argv.slice(2);
+        const commandLineArguments = this.expandAliases(process.argv.slice(2));
         const commandIdentifier = commandLineArguments[0] || '';
 
         // Help
@@ -42,9 +208,8 @@ export abstract class CommandLineInterface {
             return;
         }
 
-        // Find the command
-        const command = this.commands[commandIdentifier];
-        if(!command) {
+        const resolved = this.resolveCommand(commandLineArguments);
+        if(!resolved) {
             console.error(`Unknown command: ${commandIdentifier}`);
             this.showHelp();
             process.exit(1);
@@ -52,95 +217,204 @@ export abstract class CommandLineInterface {
 
         /*
          * `--help` or `-h` anywhere in the remaining arguments prints usage instead of routing into
-         * run(), where the flag would be ignored at best and treated as data at worst. Detected
-         * before subcommand dispatch, so `<binary> <command> <subcommand> --help` prints the
-         * subcommand's usage rather than running it with --help as a positional.
+         * run(), where the flag would be ignored at best and treated as data at worst. Checked
+         * against what is left AFTER the path walk, so `<binary> a b --help` documents `a b`.
          */
-        const remainingArguments = commandLineArguments.slice(1);
-        const wantsHelp = remainingArguments.includes('--help') || remainingArguments.includes('-h');
-
-        const subcommandName = commandLineArguments[1];
-        const subcommand = subcommandName ? command.subcommands?.[subcommandName] : undefined;
-
-        if(wantsHelp) {
-            const target = subcommand ?? command;
-            const targetName = subcommand ? `${commandIdentifier} ${subcommandName}` : commandIdentifier;
-            console.log('');
-            console.log(`${targetName} — ${target.description}`);
-            if(target.usage) {
-                console.log(`Usage: ${this.identifier} ${targetName} ${target.usage}`);
-            }
-            if(!subcommand && command.subcommands) {
-                console.log('');
-                console.log('Subcommands:');
-                for(const [subName, subCommandEntry] of Object.entries(command.subcommands)) {
-                    const subUsage = subCommandEntry.usage ? ` ${subCommandEntry.usage}` : '';
-                    console.log(`  ${subName}${subUsage}`.padEnd(40) + subCommandEntry.description);
-                }
-            }
-            console.log('');
+        if(resolved.remainingArguments.includes('--help') || resolved.remainingArguments.includes('-h')) {
+            this.showCommandHelp(resolved.command, resolved.pathSegments);
             return;
         }
 
-        // Subcommand dispatch, only after we've confirmed the user isn't asking for help.
-        if(subcommand?.run) {
-            await subcommand.run(commandLineArguments.slice(2));
+        if(resolved.command.run) {
+            this.startExitFooter(resolved.command);
+            await resolved.command.run(resolved.remainingArguments);
             return;
         }
 
-        // Run the command
-        if(command.run) {
-            await command.run(remainingArguments);
+        /*
+         * A command with subcommands but no run of its own is a namespace. Show ITS subcommand list
+         * rather than the full parent help, which would list sibling commands the user was not
+         * asking about.
+         */
+        if(resolved.command.subcommands) {
+            this.showCommandHelp(resolved.command, resolved.pathSegments);
             return;
         }
 
-        // A command with subcommands but no default run is a namespace. Show ITS subcommand list
-        // rather than the full parent help, which would list sibling commands the user was not
-        // asking about.
-        if(command.subcommands) {
-            console.log('');
-            console.log(`${this.title} ${commandIdentifier} — ${command.description}`);
-            if(command.usage) {
-                console.log(`Usage: ${this.identifier} ${commandIdentifier} ${command.usage}`);
-            }
-            console.log('');
-            console.log('Subcommands:');
-            for(const [subName, subCommand] of Object.entries(command.subcommands)) {
-                const subUsage = subCommand.usage ? ` ${subCommand.usage}` : '';
-                console.log(`  ${subName}${subUsage}`.padEnd(40) + subCommand.description);
-            }
-            console.log('');
-            return;
-        }
-
-        console.error(`Usage: ${this.identifier} ${commandIdentifier} <subcommand>`);
+        console.error(`Usage: ${this.identifier} ${resolved.pathSegments.join(commandPathSeparator)} <subcommand>`);
         this.showHelp();
         process.exit(1);
     }
 
+    /*
+     * Arm the success/failure footer for a command that declares a glyph.
+     *
+     * This hangs on process 'exit' rather than wrapping the await, because a command that calls
+     * process.exit() itself (which several do, to propagate a child process's status) never returns
+     * to the dispatcher. The exit hook fires either way, so the footer cannot be skipped by the
+     * very failures it exists to report.
+     */
+    protected startExitFooter(command: CommandLineInterfaceCommandInterface): void {
+        if(!command.successGlyph) {
+            return;
+        }
+
+        const startedAtInMilliseconds = NodePerfHooks.performance.now();
+
+        // An arrow function so `this` stays the CLI instance, which owns the duration formatter.
+        process.on('exit', () => {
+            const elapsedInMilliseconds = Math.round(NodePerfHooks.performance.now() - startedAtInMilliseconds);
+            const passed = (process.exitCode ?? 0) === 0;
+            const symbol = passed ? `✓ ${command.successGlyph}` : '✗ ☠️';
+            const suffix = passed ? (command.formatSuccessFooterSuffix?.() ?? '') : '';
+            process.stderr.write(`${symbol} (${this.formatFooterDuration(elapsedInMilliseconds)}${suffix})\n`);
+        });
+    }
+
+    /*
+     * How the footer spells an elapsed duration. Overridable because a CLI that already has a house
+     * duration format should not grow a second one that disagrees with it.
+     */
+    protected formatFooterDuration(elapsedInMilliseconds: number): string {
+        if(elapsedInMilliseconds < 1000) {
+            return `${elapsedInMilliseconds}ms`;
+        }
+        return `${(elapsedInMilliseconds / 1000).toFixed(1)}s`;
+    }
+
+    // Usage for one command: its description, its usage line, and its subcommands.
+    showCommandHelp(command: CommandLineInterfaceCommandInterface, pathSegments: string[]): void {
+        const commandPath = pathSegments.join(commandPathSeparator);
+
+        console.log('');
+        console.log(`${commandPath}: ${command.description}`);
+        if(command.usage) {
+            console.log(`Usage: ${this.identifier} ${commandPath} ${command.usage}`);
+        }
+
+        if(command.subcommands) {
+            console.log('');
+            console.log('Subcommands:');
+            for(const [subcommandName, subcommand] of Object.entries(command.subcommands)) {
+                const subcommandUsage = subcommand.usage ? ` ${subcommand.usage}` : '';
+                console.log(`  ${subcommandName}${subcommandUsage}`.padEnd(40) + subcommand.description);
+            }
+        }
+        console.log('');
+    }
+
+    // Reverse the alias map: canonical path -> the short spellings that reach it.
+    protected aliasesByCommandPath(): Record<string, string[]> {
+        const aliasesByPath: Record<string, string[]> = {};
+        for(const [alias, commandPath] of Object.entries(this.aliases)) {
+            (aliasesByPath[commandPath] ??= []).push(alias);
+        }
+        return aliasesByPath;
+    }
+
+    // One help line for a command: its path, its aliases, its usage, and its description.
+    protected formatHelpLine(commandPath: string, command: CommandLineInterfaceCommandInterface): string {
+        const aliases = this.aliasesByCommandPath()[commandPath];
+        const aliasText = aliases?.length ? ` (${aliases.join(', ')})` : '';
+        const usageText = command.usage ? ` ${command.usage}` : '';
+        return `  ${commandPath}${aliasText}${usageText}`.padEnd(52) + command.description;
+    }
+
     showHelp(): void {
         const lines: string[] = [];
-        lines.push('');
-        lines.push(this.title);
-        lines.push('');
-        lines.push('Commands:');
 
-        for(const [name, command] of Object.entries(this.commands)) {
-            const usage = command.usage ? ` ${command.usage}` : '';
-            lines.push(`  ${name}${usage}`.padEnd(40) + command.description);
+        const header = this.helpHeader();
+        if(header) {
+            lines.push(header);
+        }
+        else {
+            lines.push('');
+            lines.push(this.title);
+        }
 
-            // Only inline subcommands when the parent also has its own run(). A pure-namespace
-            // command (subcommands but no run) is a category; the user drills into it to see the
-            // list, which keeps the parent help readable when categories are large.
-            if(command.subcommands && command.run) {
-                for(const [subName, subCommand] of Object.entries(command.subcommands)) {
-                    const subUsage = subCommand.usage ? ` ${subCommand.usage}` : '';
-                    lines.push(`  ${name} ${subName}${subUsage}`.padEnd(40) + subCommand.description);
+        lines.push('');
+        lines.push(`Usage: ${this.identifier} <command> [...arguments]`);
+        lines.push('');
+
+        const categories = this.helpCategories();
+
+        if(Object.keys(categories).length === 0) {
+            lines.push('Commands:');
+            for(const [name, command] of Object.entries(this.commands)) {
+                lines.push(this.formatHelpLine(name, command));
+
+                /*
+                 * Only inline subcommands when the parent also has its own run(). A pure-namespace
+                 * command (subcommands but no run) is a category; the user drills into it to see
+                 * the list, which keeps the parent help readable when categories are large.
+                 */
+                if(command.subcommands && command.run) {
+                    for(const [subcommandName, subcommand] of Object.entries(command.subcommands)) {
+                        lines.push(this.formatHelpLine(`${name} ${subcommandName}`, subcommand));
+                    }
+                }
+            }
+        }
+        else {
+            const categorizedPaths = new Set(Object.values(categories).flat());
+
+            for(const [categoryTitle, commandPaths] of Object.entries(categories)) {
+                const categoryLines: string[] = [];
+                for(const commandPath of commandPaths) {
+                    const command = this.commandAtPath(commandPath);
+                    if(command) {
+                        categoryLines.push(this.formatHelpLine(commandPath, command));
+                    }
+                }
+                // Skip a category whose commands have all been removed, rather than printing an
+                // empty heading.
+                if(categoryLines.length > 0) {
+                    lines.push(`  ${categoryTitle}:`);
+                    lines.push(...categoryLines);
+                    lines.push('');
+                }
+            }
+
+            /*
+             * Anything the categories missed. This is a correctness net, not a convenience: a
+             * command added to the tree but forgotten in helpCategories would otherwise be
+             * invisible in help while remaining perfectly runnable.
+             *
+             * A pure namespace is excluded: it is not invocable, and its children are what the
+             * categories list, so printing it here would repeat a heading the user cannot run. A
+             * namespace whose children are ALL uncategorized still surfaces, because each of those
+             * children lands here on its own.
+             */
+            const uncategorizedPaths = this.allCommandPaths().filter((commandPath) => {
+                if(categorizedPaths.has(commandPath)) {
+                    return false;
+                }
+                const command = this.commandAtPath(commandPath);
+                return Boolean(command?.run);
+            });
+            if(uncategorizedPaths.length > 0) {
+                // Reuse the section the categories already opened, rather than opening a second one.
+                const existingSectionIndex = lines.indexOf(`  ${this.uncategorizedHelpSectionTitle}:`);
+                const uncategorizedLines = uncategorizedPaths.map((commandPath) =>
+                    this.formatHelpLine(commandPath, this.commandAtPath(commandPath)!),
+                );
+
+                if(existingSectionIndex >= 0) {
+                    // Append to the existing section, which ends at its trailing blank line.
+                    let insertAtIndex = existingSectionIndex + 1;
+                    while(insertAtIndex < lines.length && lines[insertAtIndex] !== '') {
+                        insertAtIndex = insertAtIndex + 1;
+                    }
+                    lines.splice(insertAtIndex, 0, ...uncategorizedLines);
+                }
+                else {
+                    lines.push(`  ${this.uncategorizedHelpSectionTitle}:`);
+                    lines.push(...uncategorizedLines);
+                    lines.push('');
                 }
             }
         }
 
-        lines.push('');
         lines.push(`Per-command help: ${this.identifier} <command> --help`);
         lines.push('');
         console.log(lines.join('\n'));
