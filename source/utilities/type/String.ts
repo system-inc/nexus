@@ -138,52 +138,43 @@ export function isConstantCase(string: string): boolean {
 }
 
 /**
- * Creates a random lowercase hexadecimal identifier, 16 characters unless a length is given.
+ * Creates a random lowercase hexadecimal string, 16 characters unless a length is given.
  *
- * Built from `Math.random`, so this is for collision-unlikely local ids (a DOM key, a temporary
- * handle), never for anything security-bearing. Reach for `crypto.randomUUID` when the value must be
- * unguessable.
+ * Not a UUID and not related to `isUuid` below, which is why the name says hex rather than
+ * identifier: this is a short local handle for a DOM key or a filter row, and every caller asks for
+ * far fewer than 36 characters. Reach for `crypto.randomUUID` when you want a real UUID, which is
+ * what the rest of the codebase calls directly.
+ *
+ * Built from `Math.random`, so it is collision-unlikely rather than unguessable. Never use it for
+ * anything security-bearing.
  *
  * @example
- * uniqueIdentifier() // Returns "9f2c1a7b4e8d0356"
- * uniqueIdentifier(8) // Returns "3b7e91d0"
+ * randomHexIdentifier() // Returns "9f2c1a7b4e8d0356"
+ * randomHexIdentifier(8) // Returns "3b7e91d0"
  */
-export function uniqueIdentifier(length = 16) {
-    let uniqueIdentifier = '';
+export function randomHexIdentifier(length = 16) {
+    let identifier = '';
 
     const fourHexCharacters = function () {
         return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
     };
 
     for(let characterIndex = 0; characterIndex < length; characterIndex = characterIndex + 4) {
-        uniqueIdentifier += fourHexCharacters();
+        identifier += fourHexCharacters();
     }
 
-    uniqueIdentifier = uniqueIdentifier.substring(0, length);
-
-    return uniqueIdentifier;
+    return identifier.substring(0, length);
 }
 
 /**
- * Determines whether a string is a canonical 36-character UUID.
- *
- * Note that this tests the UUID format, not the output of `uniqueIdentifier` above, which produces an
- * undashed hex string of arbitrary length. The two are unrelated despite the paired names.
+ * Determines whether a string is a canonical lowercase UUID, the shape `crypto.randomUUID` returns.
  *
  * @example
- * isUniqueIdentifier('0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d') // Returns true
- * isUniqueIdentifier('9f2c1a7b4e8d0356') // Returns false
+ * isUuid('0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d') // Returns true
+ * isUuid('0B76AA3C-5271-441E-A5A1-5CD99B8A4F1D') // Returns false (uppercase)
  */
-export function isUniqueIdentifier(string: string): boolean {
-    let isUniqueIdentifier = false;
-
-    // First, check the length
-    if(string.length === 36) {
-        // Then, check the format
-        isUniqueIdentifier = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(string);
-    }
-
-    return isUniqueIdentifier;
+export function isUuid(string: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(string);
 }
 
 /**
@@ -192,9 +183,9 @@ export function isUniqueIdentifier(string: string): boolean {
  * The offsets assume a 36-character UUID. A shorter string yields an empty tail rather than throwing.
  *
  * @example
- * truncateUniqueIdentifier('0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d') // Returns "0b76...4f1d"
+ * truncateUuid('0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d') // Returns "0b76...4f1d"
  */
-export function truncateUniqueIdentifier(string: string): string {
+export function truncateUuid(string: string): string {
     return string.substring(0, 4) + '...' + string.substring(32);
 }
 
