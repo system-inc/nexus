@@ -5,17 +5,44 @@ import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 import BoundaryNoInternalImportRule from './rules/BoundaryNoInternalImportRule.ts';
 import BoundaryNoNexusOutsideImportRule from './rules/BoundaryNoNexusOutsideImportRule.ts';
 import BoundaryNoProjectImportRule from './rules/BoundaryNoProjectImportRule.ts';
+import ConsistencyNoAbbreviatedIdentifierRule from './rules/ConsistencyNoAbbreviatedIdentifierRule.ts';
+import ConsistencyNoAmbiguousIdentifierRule from './rules/ConsistencyNoAmbiguousIdentifierRule.ts';
 import ConsistencyNoBooleanOutcomeRule from './rules/ConsistencyNoBooleanOutcomeRule.ts';
+import ConsistencyNoEnumRule from './rules/ConsistencyNoEnumRule.ts';
 import ConsistencyNoLongLineCommentRule from './rules/ConsistencyNoLongLineCommentRule.ts';
+import ConsistencyNoMultilineArrowFunctionRule from './rules/ConsistencyNoMultilineArrowFunctionRule.ts';
+import ConsistencyNoScreamingSnakeCaseRule from './rules/ConsistencyNoScreamingSnakeCaseRule.ts';
+import ConsistencyNoSingleLineJsDocRule from './rules/ConsistencyNoSingleLineJsDocRule.ts';
+import ConsistencyNoUtilsFolderRule from './rules/ConsistencyNoUtilsFolderRule.ts';
+import ConsistencyRequireTypeSuffixRule from './rules/ConsistencyRequireTypeSuffixRule.ts';
+import ImportNoForbiddenSourceRule from './rules/ImportNoForbiddenSourceRule.ts';
+import ImportRequireNodeNamespaceRule from './rules/ImportRequireNodeNamespaceRule.ts';
 import LocalizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
 
 // Nexus plugin rules map
 const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]>> = {
+    // Boundary
     'boundary-no-internal-import': BoundaryNoInternalImportRule,
     'boundary-no-nexus-outside-import': BoundaryNoNexusOutsideImportRule,
     'boundary-no-project-import': BoundaryNoProjectImportRule,
+
+    // Consistency
+    'consistency-no-abbreviated-identifier': ConsistencyNoAbbreviatedIdentifierRule,
+    'consistency-no-ambiguous-identifier': ConsistencyNoAmbiguousIdentifierRule,
     'consistency-no-boolean-outcome': ConsistencyNoBooleanOutcomeRule,
+    'consistency-no-enum': ConsistencyNoEnumRule,
     'consistency-no-long-line-comment': ConsistencyNoLongLineCommentRule,
+    'consistency-no-multiline-arrow-function': ConsistencyNoMultilineArrowFunctionRule,
+    'consistency-no-screaming-snake-case': ConsistencyNoScreamingSnakeCaseRule,
+    'consistency-no-single-line-jsdoc': ConsistencyNoSingleLineJsDocRule,
+    'consistency-no-utils-folder': ConsistencyNoUtilsFolderRule,
+    'consistency-require-type-suffix': ConsistencyRequireTypeSuffixRule,
+
+    // Import
+    'import-no-forbidden-source': ImportNoForbiddenSourceRule,
+    'import-require-node-namespace': ImportRequireNodeNamespaceRule,
+
+    // Localization
     'localization-no-untranslated-value': LocalizationNoUntranslatedValueRule,
 };
 
@@ -27,16 +54,56 @@ export const nexusJavaScriptAndTypeScriptPlugins = {
 };
 
 /*
- * ESLint JavaScript and TypeScript rules
+ * ESLint JavaScript and TypeScript rules — the default floor
  *
- * A rule registered above but absent here is inert: the plugin knows the name, but nothing turns it
- * on. Only `boundary-no-project-import` is deliberately left out, because it takes the library
- * directory it guards as a required option and each consumer guards a different one.
+ * What every consumer of Nexus gets without asking. A rule registered above but absent from both
+ * this object and the opt-in menu below is inert: the plugin knows the name, but nothing turns it
+ * on.
+ *
+ * The floor is deliberately small, and the bar for adding to it is high: a rule belongs here only
+ * if a consumer would be wrong to turn it off. The two boundary rules qualify because they are what
+ * keeps Nexus self-contained — a consumer that disabled them could reach into Nexus internals or
+ * let Nexus reach back out into project code, which breaks the vendoring premise for everyone
+ * downstream, not just for that consumer. `localization-no-untranslated-value` qualifies because an
+ * untranslated string is a defect in any consumer that ships to a reader.
+ *
+ * Everything else is a house style call, and house style is the consumer's to make. Those live in
+ * `nexusOptionalJavaScriptAndTypeScriptRules` and are opted into by name.
+ *
+ * `boundary-no-project-import` appears in neither object. It takes the library directory it guards
+ * as a required option and each consumer guards a different one, so the consumer configures it
+ * directly rather than spreading it.
  */
 export const nexusJavaScriptAndTypeScriptRules: Record<string, string> = {
     'nexus/boundary-no-internal-import': 'error',
     'nexus/boundary-no-nexus-outside-import': 'error',
-    'nexus/consistency-no-boolean-outcome': 'error',
-    'nexus/consistency-no-long-line-comment': 'error',
     'nexus/localization-no-untranslated-value': 'warn',
+};
+
+/*
+ * ESLint JavaScript and TypeScript rules — the opt-in menu
+ *
+ * Registered and available, off unless a consumer names them. These encode a house style rather
+ * than a correctness boundary, so Nexus offers them and lets each consumer decide.
+ *
+ * Spread this whole object to take the menu as-is, or pick individual keys to take some of it.
+ * Structure currently takes all of it, at error, in `StructureEsLintConfiguration.ts`.
+ *
+ * The severities here are the recommended ones, not the enforced ones — a consumer that spreads
+ * this object and then re-states a key at a different severity wins, because the later key in an
+ * ESLint rules object overrides the earlier one.
+ */
+export const nexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> = {
+    'nexus/consistency-no-abbreviated-identifier': 'error',
+    'nexus/consistency-no-ambiguous-identifier': 'error',
+    'nexus/consistency-no-boolean-outcome': 'error',
+    'nexus/consistency-no-enum': 'error',
+    'nexus/consistency-no-long-line-comment': 'error',
+    'nexus/consistency-no-multiline-arrow-function': 'error',
+    'nexus/consistency-no-screaming-snake-case': 'error',
+    'nexus/consistency-no-single-line-jsdoc': 'error',
+    'nexus/consistency-no-utils-folder': 'error',
+    'nexus/consistency-require-type-suffix': 'error',
+    'nexus/import-no-forbidden-source': 'error',
+    'nexus/import-require-node-namespace': 'error',
 };

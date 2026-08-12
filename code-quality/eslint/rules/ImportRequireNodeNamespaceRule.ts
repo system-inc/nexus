@@ -1,0 +1,218 @@
+/*
+ * Import — Require Node Namespace
+ * Enforces namespace import style with a Node-prefixed PascalCase alias for all
+ * Node.js built-in modules. Covers both bare names ('fs') and the 'node:' prefix.
+ *
+ * Valid:   import * as NodeFileSystem from 'node:fs';
+ * Valid:   import * as NodePath from 'node:path';
+ * Invalid: import fs from 'node:fs';
+ * Invalid: import { readFileSync } from 'node:fs';
+ * Invalid: import * as fs from 'node:fs';
+ * Invalid: import * as NodeFileSystem from 'fs';
+ */
+
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+
+// Dependencies - Utilities
+import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
+import { getImportDeclarationSource } from '../utilities/ImportSourceUtilities.ts';
+
+// Types
+type MessageIdsType = 'requireNamespaceImport' | 'requireNodePrefix' | 'requireCorrectAlias';
+
+// Subpath exports that map to a specific alias (bare form → expected alias)
+const subpathAliasMap: Record<string, string> = {
+    'fs/promises': 'NodeFileSystemPromises',
+    'stream/promises': 'NodeStreamPromises',
+    'timers/promises': 'NodeTimersPromises',
+};
+
+// Node.js built-in module names (bare, without 'node:' prefix)
+const nodeBuiltins = new Set<string>([
+    'assert',
+    'async_hooks',
+    'buffer',
+    'child_process',
+    'cluster',
+    'console',
+    'constants',
+    'crypto',
+    'dgram',
+    'diagnostics_channel',
+    'dns',
+    'domain',
+    'events',
+    'fs',
+    'http',
+    'http2',
+    'https',
+    'inspector',
+    'module',
+    'net',
+    'os',
+    'path',
+    'perf_hooks',
+    'process',
+    'punycode',
+    'querystring',
+    'readline',
+    'repl',
+    'stream',
+    'string_decoder',
+    'sys',
+    'timers',
+    'tls',
+    'trace_events',
+    'tty',
+    'url',
+    'util',
+    'v8',
+    'vm',
+    'wasi',
+    'worker_threads',
+    'zlib',
+]);
+
+// Strip 'node:' prefix if present and check against the builtins set
+function isNodeBuiltin(source: string): boolean {
+    const bare = source.startsWith('node:') ? source.slice(5) : source;
+    return nodeBuiltins.has(bare) || bare in subpathAliasMap;
+}
+
+// Expanded names for abbreviated Node built-in modules
+const moduleNameMap: Record<string, string> = {
+    fs: 'FileSystem',
+    os: 'OperatingSystem',
+    vm: 'VirtualMachine',
+    tls: 'Tls',
+    tty: 'Tty',
+    net: 'Net',
+    dns: 'Dns',
+    dgram: 'Dgram',
+    url: 'Url',
+    sys: 'Sys',
+    v8: 'V8',
+};
+
+// Derive the expected alias: 'node:child_process' → 'NodeChildProcess', 'node:fs' → 'NodeFileSystem'
+function getExpectedAlias(source: string): string {
+    const bare = source.startsWith('node:') ? source.slice(5) : source;
+    // Subpath exports (e.g. 'fs/promises' → 'NodeFileSystemPromises')
+    if(subpathAliasMap[bare]) {
+        return subpathAliasMap[bare]!;
+    }
+    // Abbreviated module name overrides
+    if(moduleNameMap[bare]) {
+        return 'Node' + moduleNameMap[bare];
+    }
+    // General PascalCase conversion ('child_process' → 'NodeChildProcess')
+    const pascal = bare
+        .split('_')
+        .map(function (part) {
+            return part.charAt(0).toUpperCase() + part.slice(1);
+        })
+        .join('');
+    return 'Node' + pascal;
+}
+
+// Rule
+export default createEsLintRule<[], MessageIdsType>({
+    name: 'import-require-node-namespace',
+    meta: {
+        type: 'problem',
+        docs: {
+            description:
+                "Require namespace import style with a Node-prefixed alias for Node built-ins. Use: import * as NodeFileSystem from 'node:fs'",
+        },
+        fixable: 'code',
+        messages: {
+            requireNamespaceImport:
+                "Node built-in '{{source}}' must use a namespace import. Use: import * as {{expected}} from 'node:{{bare}}'",
+            requireNodePrefix:
+                "Node built-in '{{source}}' must use the 'node:' prefix. Use: import * as {{expected}} from 'node:{{bare}}'",
+            requireCorrectAlias:
+                "Node namespace alias must be '{{expected}}', got '{{actual}}'. Use: import * as {{expected}} from 'node:{{bare}}'",
+        },
+        schema: [],
+    },
+    defaultOptions: [],
+    create(context) {
+        return {
+            ImportDeclaration(node: TypeScriptEsTree.ImportDeclaration) {
+                const source = getImportDeclarationSource(node);
+                if(source === null || !isNodeBuiltin(source)) return;
+
+                const bare = source.startsWith('node:') ? source.slice(5) : source;
+                const expected = getExpectedAlias(source);
+                const namespaceSpecifier = node.specifiers.find(function (spec) {
+                    return spec.type === 'ImportNamespaceSpecifier';
+                });
+
+                // Must be a namespace import
+                if(!namespaceSpecifier) {
+                    context.report({
+                        node,
+                        messageId: 'requireNamespaceImport',
+                        data: { source, expected, bare },
+                        fix(fixer) {
+                            return fixer.replaceText(node, `import * as ${expected} from 'node:${bare}';`);
+                        },
+                    });
+                    return;
+                }
+
+                // Must use 'node:' prefix
+                if(!source.startsWith('node:')) {
+                    context.report({
+                        node,
+                        messageId: 'requireNodePrefix',
+                        data: { source, expected, bare },
+                        fix(fixer) {
+                            return fixer.replaceText(node.source, `'node:${bare}'`);
+                        },
+                    });
+                    // Don't return — also check alias below
+                }
+
+                // Alias must be Node-prefixed PascalCase — rename import AND all usages
+                const actual = namespaceSpecifier.local.name;
+                if(actual !== expected) {
+                    context.report({
+                        node: namespaceSpecifier,
+                        messageId: 'requireCorrectAlias',
+                        data: { expected, actual, bare },
+                        *fix(fixer) {
+                            // Rename the import specifier itself
+                            yield fixer.replaceText(namespaceSpecifier.local, expected);
+
+                            // Rename all references to the old alias throughout the file
+                            const moduleScope = context.sourceCode.getScope(node);
+
+                            function findVariable(
+                                scope: typeof moduleScope,
+                            ): (typeof moduleScope.variables)[number] | undefined {
+                                const found = scope.set.get(actual);
+                                if(found) return found;
+                                for(const child of scope.childScopes) {
+                                    const result = findVariable(child);
+                                    if(result) return result;
+                                }
+                                return undefined;
+                            }
+
+                            const variable = findVariable(moduleScope);
+                            if(variable) {
+                                for(const reference of variable.references) {
+                                    if(reference.identifier !== namespaceSpecifier.local) {
+                                        yield fixer.replaceText(reference.identifier, expected);
+                                    }
+                                }
+                            }
+                        },
+                    });
+                }
+            },
+        };
+    },
+});
