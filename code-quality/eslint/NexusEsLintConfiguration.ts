@@ -17,6 +17,7 @@ import ConsistencyNoUtilsFolderRule from './rules/ConsistencyNoUtilsFolderRule.t
 import ConsistencyRequireConstantCasingRule from './rules/ConsistencyRequireConstantCasingRule.ts';
 import ConsistencyRequireTypeSuffixRule from './rules/ConsistencyRequireTypeSuffixRule.ts';
 import ImportNoForbiddenSourceRule from './rules/ImportNoForbiddenSourceRule.ts';
+import ImportRequireModuleAliasRule from './rules/ImportRequireModuleAliasRule.ts';
 import ImportRequireNodeNamespaceRule from './rules/ImportRequireNodeNamespaceRule.ts';
 import localizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
 
@@ -42,6 +43,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
 
     // Import
     'import-no-forbidden-source': ImportNoForbiddenSourceRule,
+    'import-require-module-alias': ImportRequireModuleAliasRule,
     'import-require-node-namespace': ImportRequireNodeNamespaceRule,
 
     // Localization
@@ -108,5 +110,6 @@ export const NexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> =
     'nexus/consistency-require-constant-casing': 'error',
     'nexus/consistency-require-type-suffix': 'error',
     'nexus/import-no-forbidden-source': 'error',
+    'nexus/import-require-module-alias': 'error',
     'nexus/import-require-node-namespace': 'error',
 };
