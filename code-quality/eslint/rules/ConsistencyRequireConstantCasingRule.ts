@@ -652,6 +652,16 @@ function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null |
         expression = expression.expression;
     }
 
+    /*
+     * Optional access wraps the whole chain: `ProjectSettings.graphQl?.TypedDocumentString` parses
+     * as a ChainExpression around the member access, so unwrap it before reading the property.
+     * Missing this is how a constructor pulled off a settings object got told to be camelCase, which
+     * `instanceof` would then reject on the very next line.
+     */
+    if(expression.type === 'ChainExpression') {
+        expression = expression.expression;
+    }
+
     if(expression.type !== 'MemberExpression') return false;
     if(expression.computed) return false;
     if(expression.property.type !== 'Identifier') return false;
