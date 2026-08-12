@@ -111,7 +111,7 @@ export function scientificNotation(value: bigint): string {
  * What a formatter renders when handed nothing. A dash rather than "0", because an absent value and
  * a zero value are different facts, and a table showing 0 for "we have no data" is lying about it.
  */
-export const numberAbsentPlaceholder = '-';
+export const NumberAbsentPlaceholder = '-';
 
 /**
  * A number at reading size: `999`, `1.5K`, `3.4M`, `1.5B`.
@@ -128,7 +128,7 @@ export const numberAbsentPlaceholder = '-';
  */
 export function numberCompact(value: number | null | undefined): string {
     if(value === null || value === undefined || !Number.isFinite(value)) {
-        return numberAbsentPlaceholder;
+        return NumberAbsentPlaceholder;
     }
 
     const magnitude = Math.abs(value);

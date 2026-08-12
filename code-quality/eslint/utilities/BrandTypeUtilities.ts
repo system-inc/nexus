@@ -14,12 +14,12 @@
  */
 
 // Dependencies - Third-party
-import * as ts from 'typescript';
+import * as TypeScript from 'typescript';
 
 // Constant — brandPropertyNames
 // The known phantom-brand property names. Exported so rule authors reference the
 // brand by a named constant rather than a bare string literal.
-export const brandPropertyNames = {
+export const BrandPropertyNames = {
     resolvedType: '__resolvedType',
     expectedReturnType: '__expectedReturnType',
 } as const;
@@ -49,18 +49,18 @@ export interface ReadBrandTypeOptionsInterface {
  * (falling back to the original union if that API is unavailable).
  */
 export function readBrandType(
-    decoratorType: ts.Type,
-    checker: ts.TypeChecker,
+    decoratorType: TypeScript.Type,
+    checker: TypeScript.TypeChecker,
     brandPropertyName: string,
     options: ReadBrandTypeOptionsInterface = {},
-): ts.Type | null {
+): TypeScript.Type | null {
     const symbol = decoratorType.getProperty(brandPropertyName);
     if(!symbol) return null;
 
     const brandType = checker.getTypeOfSymbol(symbol);
 
     if((options.stripUndefined ?? false) && brandType.isUnion()) {
-        const nonUndefined = brandType.types.filter((member) => (member.flags & ts.TypeFlags.Undefined) === 0);
+        const nonUndefined = brandType.types.filter((member) => (member.flags & TypeScript.TypeFlags.Undefined) === 0);
         if(nonUndefined.length === 1) {
             // Guarded by the length check above; the index is in range.
             return nonUndefined[0]!;
@@ -70,7 +70,9 @@ export function readBrandType(
             // the optional call handles a checker that does not expose it. Reaching through the
             // cast directly rather than aliasing it keeps the provenance at the call site.
             return (
-                (checker as { getUnionType?: (types: ts.Type[]) => ts.Type }).getUnionType?.(nonUndefined) ?? brandType
+                (checker as { getUnionType?: (types: TypeScript.Type[]) => TypeScript.Type }).getUnionType?.(
+                    nonUndefined,
+                ) ?? brandType
             );
         }
     }

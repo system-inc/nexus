@@ -34,7 +34,7 @@ interface BoundaryNoProjectImportOptionsInterface {
     allowed?: readonly string[];
 }
 
-const BoundaryNoProjectImportRule = createEsLintRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
+const boundaryNoProjectImportRule = createEsLintRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
     name: 'boundary-no-project-import',
     meta: {
         type: 'problem',
@@ -78,4 +78,4 @@ const BoundaryNoProjectImportRule = createEsLintRule<[BoundaryNoProjectImportOpt
     },
 });
 
-export default BoundaryNoProjectImportRule;
+export default boundaryNoProjectImportRule;

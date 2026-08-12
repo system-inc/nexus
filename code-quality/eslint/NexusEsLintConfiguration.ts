@@ -2,9 +2,9 @@
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
 // Dependencies - Local Components
-import BoundaryNoInternalImportRule from './rules/BoundaryNoInternalImportRule.ts';
-import BoundaryNoNexusOutsideImportRule from './rules/BoundaryNoNexusOutsideImportRule.ts';
-import BoundaryNoProjectImportRule from './rules/BoundaryNoProjectImportRule.ts';
+import boundaryNoInternalImportRule from './rules/BoundaryNoInternalImportRule.ts';
+import boundaryNoNexusOutsideImportRule from './rules/BoundaryNoNexusOutsideImportRule.ts';
+import boundaryNoProjectImportRule from './rules/BoundaryNoProjectImportRule.ts';
 import ConsistencyNoAbbreviatedIdentifierRule from './rules/ConsistencyNoAbbreviatedIdentifierRule.ts';
 import ConsistencyNoAmbiguousIdentifierRule from './rules/ConsistencyNoAmbiguousIdentifierRule.ts';
 import ConsistencyNoBooleanOutcomeRule from './rules/ConsistencyNoBooleanOutcomeRule.ts';
@@ -14,17 +14,18 @@ import ConsistencyNoMultilineArrowFunctionRule from './rules/ConsistencyNoMultil
 import ConsistencyNoScreamingSnakeCaseRule from './rules/ConsistencyNoScreamingSnakeCaseRule.ts';
 import ConsistencyNoSingleLineJsDocRule from './rules/ConsistencyNoSingleLineJsDocRule.ts';
 import ConsistencyNoUtilsFolderRule from './rules/ConsistencyNoUtilsFolderRule.ts';
+import ConsistencyRequireConstantCasingRule from './rules/ConsistencyRequireConstantCasingRule.ts';
 import ConsistencyRequireTypeSuffixRule from './rules/ConsistencyRequireTypeSuffixRule.ts';
 import ImportNoForbiddenSourceRule from './rules/ImportNoForbiddenSourceRule.ts';
 import ImportRequireNodeNamespaceRule from './rules/ImportRequireNodeNamespaceRule.ts';
-import LocalizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
+import localizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
 
 // Nexus plugin rules map
 const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]>> = {
     // Boundary
-    'boundary-no-internal-import': BoundaryNoInternalImportRule,
-    'boundary-no-nexus-outside-import': BoundaryNoNexusOutsideImportRule,
-    'boundary-no-project-import': BoundaryNoProjectImportRule,
+    'boundary-no-internal-import': boundaryNoInternalImportRule,
+    'boundary-no-nexus-outside-import': boundaryNoNexusOutsideImportRule,
+    'boundary-no-project-import': boundaryNoProjectImportRule,
 
     // Consistency
     'consistency-no-abbreviated-identifier': ConsistencyNoAbbreviatedIdentifierRule,
@@ -36,6 +37,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'consistency-no-screaming-snake-case': ConsistencyNoScreamingSnakeCaseRule,
     'consistency-no-single-line-jsdoc': ConsistencyNoSingleLineJsDocRule,
     'consistency-no-utils-folder': ConsistencyNoUtilsFolderRule,
+    'consistency-require-constant-casing': ConsistencyRequireConstantCasingRule,
     'consistency-require-type-suffix': ConsistencyRequireTypeSuffixRule,
 
     // Import
@@ -43,11 +45,11 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'import-require-node-namespace': ImportRequireNodeNamespaceRule,
 
     // Localization
-    'localization-no-untranslated-value': LocalizationNoUntranslatedValueRule,
+    'localization-no-untranslated-value': localizationNoUntranslatedValueRule,
 };
 
 // ESLint JavaScript and TypeScript plugins
-export const nexusJavaScriptAndTypeScriptPlugins = {
+export const NexusJavaScriptAndTypeScriptPlugins = {
     nexus: {
         rules: nexusPluginRules,
     },
@@ -74,7 +76,7 @@ export const nexusJavaScriptAndTypeScriptPlugins = {
  * as a required option and each consumer guards a different one, so the consumer configures it
  * directly rather than spreading it.
  */
-export const nexusJavaScriptAndTypeScriptRules: Record<string, string> = {
+export const NexusJavaScriptAndTypeScriptRules: Record<string, string> = {
     'nexus/boundary-no-internal-import': 'error',
     'nexus/boundary-no-nexus-outside-import': 'error',
     'nexus/localization-no-untranslated-value': 'warn',
@@ -93,7 +95,7 @@ export const nexusJavaScriptAndTypeScriptRules: Record<string, string> = {
  * this object and then re-states a key at a different severity wins, because the later key in an
  * ESLint rules object overrides the earlier one.
  */
-export const nexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> = {
+export const NexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> = {
     'nexus/consistency-no-abbreviated-identifier': 'error',
     'nexus/consistency-no-ambiguous-identifier': 'error',
     'nexus/consistency-no-boolean-outcome': 'error',
@@ -103,6 +105,7 @@ export const nexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> =
     'nexus/consistency-no-screaming-snake-case': 'error',
     'nexus/consistency-no-single-line-jsdoc': 'error',
     'nexus/consistency-no-utils-folder': 'error',
+    'nexus/consistency-require-constant-casing': 'error',
     'nexus/consistency-require-type-suffix': 'error',
     'nexus/import-no-forbidden-source': 'error',
     'nexus/import-require-node-namespace': 'error',

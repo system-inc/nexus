@@ -1,0 +1,921 @@
+/*
+ * Consistency — Require Constant Casing
+ * Enforces the mapping between a constant's casing and what it is:
+ *   - `export const X` holding a value must be PascalCase
+ *   - a file-local `const x` must be camelCase
+ *   - a constant holding a class instance or a function is camelCase whatever its reach
+ *
+ * The third clause is where casing stops meaning reach and starts meaning kind. PascalCase is the
+ * older, louder signal for "this is a type," so a PascalCase name on an instance reads as its class
+ * and quietly lies: `IncantationsStore` looks like the class, while the class is actually
+ * `AhraOsIncantationsStore`. An instance is a thing that acts, and `incantationsStore.findById()`
+ * says so at the call site.
+ *
+ * Built-in containers are the exception, because they hold rather than act. `new Map()`, `new Set()`
+ * and friends are data structures with an access syntax, so an exported one is exported data:
+ * `Conversations.get(id)` is a lookup, not an object doing something. Those keep PascalCase.
+ *
+ * Why: `const` already tells the reader and TypeScript that the value is immutable, so casing is
+ * free to carry something else, and the most useful thing it can carry is scope. Read the Go trick:
+ * seeing `OrderColumns` at a call site tells you it came from somewhere else, `orderColumns` tells
+ * you this file made it. That is provenance without scrolling to the import block, and it is the
+ * same instinct as reaching over aliasing and importing from source — the identifier carries its own
+ * origin.
+ *
+ * It also keeps a value and its type spelled the same way. We write string-literal unions in
+ * PascalCase (`'Default' | 'Destructive'`), so an exported value that feeds one should not suddenly
+ * drop to camelCase across the colon.
+ *
+ * The failure this catches is a name that lies about its reach. `export const
+ * numberAbsentPlaceholder` is importable by anything in the tree while its name says "local, ignore
+ * me."
+ *
+ * SCREAMING_SNAKE_CASE is deliberately not flagged here. It is neither casing, so it would fire, but
+ * `consistency-no-screaming-snake-case` already owns that shape with a better message and with the
+ * exemptions it needs (`process.env` reads, an allowlist for constants that mirror an external
+ * system's grammar). Two rules, no overlap, each sharp at its own failure site.
+ *
+ * No autofix. The rule knows the casing a name should have, but renaming a binding means updating
+ * every reference, and an exported one crosses files the rule cannot see. It also cannot know
+ * whether the new name collides with something already in scope. Report, and let the author rename.
+ */
+
+// Dependencies - Types
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+
+// Dependencies - Utilities
+import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
+
+// Rule
+type MessageIdsType =
+    | 'requirePascalCaseExported'
+    | 'requireCamelCaseLocal'
+    | 'requireCamelCaseInstance'
+    | 'requireCamelCaseFunction';
+
+interface RuleOptionsInterface {
+    /*
+     * Exported names a framework or library reads verbatim, so the spelling is a contract rather
+     * than a choice. Next.js reads `runtime` and `dynamic` off a route module; graphql-codegen
+     * requires a plugin module to export `plugin`. The rule cannot know which of these apply, so the
+     * consumer names them.
+     */
+    frameworkConstantNames?: string[];
+}
+
+/*
+ * True when the binding is used as a JSX element name somewhere in its scope.
+ *
+ * JSX takes the casing slot for its own semantics: `<icon />` is the HTML tag, `<Icon />` is the
+ * component. So `const Icon = getColumnIcon(column.type)` must stay PascalCase even though it is
+ * file-local, and lowercasing it would not be a rename, it would silently start rendering an unknown
+ * HTML element.
+ *
+ * This resolves the actual binding rather than trusting the file extension, so a PascalCase local in
+ * a `.tsx` file that is never rendered is still reported.
+ */
+function isUsedAsJsxElementName(
+    node: TypeScriptEsTree.VariableDeclarator,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
+    if(node.id.type !== 'Identifier') return false;
+
+    const variable = scope.variables.find(function (scopeVariable) {
+        return scopeVariable.name === (node.id as TypeScriptEsTree.Identifier).name;
+    });
+    if(!variable) return false;
+
+    return variable.references.some(function (reference) {
+        if(!reference.identifier.parent) return false;
+
+        // Rendered directly: `<Icon />`.
+        if(
+            (reference.identifier.parent.type === 'JSXOpeningElement' ||
+                reference.identifier.parent.type === 'JSXClosingElement') &&
+            reference.identifier.parent.name === reference.identifier
+        ) {
+            return true;
+        }
+
+        /*
+         * Handed to something else to render: `icon={Icon}`. The binding holds a component rather
+         * than a value, and React's convention capitalizes a component wherever it travels, because
+         * the receiver will put it in element position where the casing becomes load-bearing again.
+         */
+        if(
+            reference.identifier.parent.type === 'JSXExpressionContainer' &&
+            reference.identifier.parent.parent?.type === 'JSXAttribute'
+        ) {
+            return true;
+        }
+
+        return false;
+    });
+}
+
+/*
+ * True when a PascalCase local shadows a camelCase binding it reads in its own initializer.
+ *
+ * `const ProcessingIcon = processingIcon ?? BrokenCircleIcon` is the standard way a component
+ * property becomes a renderable local. The two names differ only in the first letter, and the
+ * capital is load-bearing: rename it to camelCase and the declaration references itself.
+ */
+function shadowsCamelCaseSource(node: TypeScriptEsTree.VariableDeclarator): boolean {
+    if(node.id.type !== 'Identifier') return false;
+    if(!node.init) return false;
+
+    const camelCaseName = node.id.name.charAt(0).toLowerCase() + node.id.name.slice(1);
+    if(camelCaseName === node.id.name) return false;
+
+    let found = false;
+    (function walk(current: TypeScriptEsTree.Node | null | undefined): void {
+        if(!current || found) return;
+        if(current.type === 'Identifier' && current.name === camelCaseName) {
+            found = true;
+            return;
+        }
+        for(const key of Object.keys(current)) {
+            if(key === 'parent') continue;
+            const value = (current as unknown as Record<string, unknown>)[key];
+            if(Array.isArray(value)) {
+                for(const item of value) {
+                    if(item && typeof item === 'object' && 'type' in item) {
+                        walk(item as TypeScriptEsTree.Node);
+                    }
+                }
+            }
+            else if(value && typeof value === 'object' && 'type' in value) {
+                walk(value as TypeScriptEsTree.Node);
+            }
+        }
+    })(node.init);
+
+    return found;
+}
+
+/*
+ * True when the initializer produces a React component rather than a plain function.
+ *
+ * A component is a function, so the function clause would demand camelCase and be wrong: JSX needs
+ * the capital, and `React.memo(...)` is how a component is wrapped for identity stability. The tell
+ * is the wrapped function's own name — `React.memo(function MenuSearch(...))` names its component in
+ * PascalCase, which is the convention asserting what it is.
+ *
+ * Checked before the function clause, since every component is also function-valued.
+ */
+function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+    if(initializer.type !== 'CallExpression') return false;
+
+    const calleeName =
+        initializer.callee.type === 'Identifier'
+            ? initializer.callee.name
+            : initializer.callee.type === 'MemberExpression' &&
+                initializer.callee.property.type === 'Identifier'
+              ? initializer.callee.property.name
+              : '';
+
+    if(calleeName !== 'memo' && calleeName !== 'forwardRef' && calleeName !== 'useMemo') return false;
+
+    const firstArgument = initializer.arguments[0];
+    if(!firstArgument) return false;
+
+    // `memo(function MenuSearch(...))` — the wrapped function names the component.
+    if(firstArgument.type === 'FunctionExpression' && firstArgument.id) {
+        return /^[A-Z]/.test(firstArgument.id.name);
+    }
+
+    /*
+     * `useMemo(function () { return function FormNotice(...) {...} }, [])` — the component is what
+     * the factory returns, so read one level deeper.
+     */
+    if(calleeName === 'useMemo' && firstArgument.type === 'FunctionExpression') {
+        if(firstArgument.body.type !== 'BlockStatement') return false;
+
+        return firstArgument.body.body.some(function (statement) {
+            if(statement.type !== 'ReturnStatement') return false;
+            if(statement.argument?.type !== 'FunctionExpression') return false;
+            if(!statement.argument.id) return false;
+            return /^[A-Z]/.test(statement.argument.id.name);
+        });
+    }
+
+    return false;
+}
+
+/*
+ * True when the initializer calls a factory whose name says it returns a function.
+ *
+ * `export const createEsLintRule = EsLintUtilities.RuleCreator(...)` holds a function, but nothing
+ * local proves it: the calls all live in other modules, so reading references in this file finds
+ * none. Without type information the only remaining evidence is the factory's own name, and a
+ * `create*` / `*Creator` / `*Factory` / `make*` name is a strong claim about what comes back.
+ *
+ * This is a naming heuristic rather than a fact, which is why it is last and narrow. A factory that
+ * returns a value rather than a function is still judged on its casing, and the author can say so
+ * with a disable comment.
+ */
+function isFactoryProducedFunction(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+    if(initializer.type !== 'CallExpression') return false;
+
+    const calleeName =
+        initializer.callee.type === 'Identifier'
+            ? initializer.callee.name
+            : initializer.callee.type === 'MemberExpression' &&
+                initializer.callee.property.type === 'Identifier'
+              ? initializer.callee.property.name
+              : '';
+
+    if(calleeName === '') return false;
+
+    /*
+     * `Creator` / `Factory` only. The `create*` / `build*` prefixes were too eager: `buildRegistry()`
+     * returns a class instance and `createLocaleMiddleware()` returns a function, and the name alone
+     * cannot tell those apart. What can tell them apart is the declared return type, which
+     * `isLocallyDeclaredFunctionReturn` reads when the factory lives in the same file.
+     */
+    return /(Creator|Factory)$/.test(calleeName);
+}
+
+/*
+ * True when the initializer calls a locally-declared function whose declared return type is itself a
+ * function type.
+ *
+ * This is the evidence-based version of the naming heuristic above. `createLocaleMiddleware(): (request)
+ * => Response` returns a function and its constant takes camelCase; `buildRegistry():
+ * EventSourceChannelRegistry` returns an instance and belongs to the instance clause. Both are
+ * ordinary calls, and only the return type separates them.
+ *
+ * Resolved within the file, since following an imported factory needs type information this rule does
+ * not have.
+ */
+function isLocallyDeclaredFunctionReturn(
+    initializer: TypeScriptEsTree.Expression | null | undefined,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
+    if(!initializer) return false;
+    if(initializer.type !== 'CallExpression') return false;
+    if(initializer.callee.type !== 'Identifier') return false;
+
+    const factoryName = initializer.callee.name;
+    let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
+
+    while(currentScope) {
+        const variable = currentScope.variables.find(function (scopeVariable) {
+            return scopeVariable.name === factoryName;
+        });
+
+        if(variable) {
+            return variable.defs.some(function (definition) {
+                if(definition.type !== 'FunctionName') return false;
+
+                // An explicit function return type: `(): (request: Request) => Response`.
+                if(definition.node.returnType?.typeAnnotation.type === 'TSFunctionType') return true;
+
+                /*
+                 * No annotation, so read what the body returns. A factory that returns a function
+                 * expression is returning a function whatever its inferred type says.
+                 */
+                if(definition.node.returnType) return false;
+                if(definition.node.body?.type !== 'BlockStatement') return false;
+
+                return definition.node.body.body.some(function (statement) {
+                    if(statement.type !== 'ReturnStatement') return false;
+                    return (
+                        statement.argument?.type === 'ArrowFunctionExpression' ||
+                        statement.argument?.type === 'FunctionExpression'
+                    );
+                });
+            });
+        }
+
+        currentScope = currentScope.upper;
+    }
+
+    return false;
+}
+
+/*
+ * True when the binding is called as a function somewhere in its scope.
+ *
+ * This is the shape no initializer check can see: `const createEsLintRule = RuleCreator(...)` has an
+ * ordinary call expression on the right, and only the fact that the result is later *invoked* proves
+ * it holds a function. Usage is the evidence, so read the usage.
+ *
+ * Limited to the declaring scope's references, so a value that is merely passed around stays subject
+ * to the casing rule. Only being invoked exempts it.
+ */
+function isCalledLikeAFunction(
+    node: TypeScriptEsTree.VariableDeclarator,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
+    if(node.id.type !== 'Identifier') return false;
+
+    const declaredName = node.id.name;
+    let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
+
+    while(currentScope) {
+        const variable = currentScope.variables.find(function (scopeVariable) {
+            return scopeVariable.name === declaredName;
+        });
+
+        if(variable) {
+            return variable.references.some(function (reference) {
+                if(!reference.identifier.parent) return false;
+                return (
+                    reference.identifier.parent.type === 'CallExpression' &&
+                    reference.identifier.parent.callee === reference.identifier
+                );
+            });
+        }
+
+        currentScope = currentScope.upper;
+    }
+
+    return false;
+}
+
+/*
+ * True when the constant is a singleton whose PascalCase name is already taken by the class it
+ * instantiates, as in `export const networkService = new NetworkService()`.
+ *
+ * The rule's own suggestion is unusable here: renaming to `NetworkService` shadows the class on the
+ * very line that calls it, so the code stops compiling. The camelCase name is not a lapse, it is the
+ * only spelling available, and the convention it breaks was never reachable.
+ *
+ * Matched by comparing the declared name against the constructor being called, so this only fires on
+ * the exact collision. A singleton named for something other than its class is still judged
+ * normally.
+ */
+/*
+ * Built-in constructors whose instances are containers of data rather than objects with behavior.
+ *
+ * `new Map()` and `new Set()` produce a data structure that happens to be read through methods, so
+ * an exported one is exported data and keeps PascalCase. Everything else built with `new` is a class
+ * someone here wrote, which is the case that actually acts.
+ */
+const dataStructureConstructors = new Set([
+    'Map',
+    'Set',
+    'WeakMap',
+    'WeakSet',
+    'Date',
+    'RegExp',
+    'Array',
+    'Int8Array',
+    'Uint8Array',
+    'Uint8ClampedArray',
+    'Int16Array',
+    'Uint16Array',
+    'Int32Array',
+    'Uint32Array',
+    'Float32Array',
+    'Float64Array',
+    'BigInt64Array',
+    'BigUint64Array',
+    'ArrayBuffer',
+    'SharedArrayBuffer',
+    'DataView',
+    'URL',
+    'URLSearchParams',
+    'Headers',
+    'TextEncoder',
+    'TextDecoder',
+]);
+
+/*
+ * True when the constant holds an instance of a class written here.
+ *
+ * This is the "kind beats reach" case: the value is a thing that acts, so it takes camelCase no
+ * matter how far it travels. Two shapes reach it, the direct `new NetworkService()` and the resolver
+ * `resolveAgentManagerSingleton()` whose declared return type is the class, because a singleton
+ * routed through a function to survive module re-evaluation is still a singleton.
+ *
+ * Built-in data structures are excluded by `dataStructureConstructors` above.
+ */
+function isClassInstance(
+    node: TypeScriptEsTree.VariableDeclarator,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
+    if(!node.init) return false;
+
+    // The direct form: `new NetworkService()`.
+    if(node.init.type === 'NewExpression') {
+        if(node.init.callee.type !== 'Identifier') return false;
+        return !dataStructureConstructors.has(node.init.callee.name);
+    }
+
+    /*
+     * The resolver form: `resolveAgentManagerSingleton()`, whose declared return type names a class.
+     * A singleton routed through a function to survive module re-evaluation is still a singleton, so
+     * the same reasoning has to reach it. Resolved only within this file, since following an
+     * imported factory needs type information this rule does not have.
+     */
+    if(node.init.type === 'CallExpression' && node.init.callee.type === 'Identifier') {
+        const factoryName = node.init.callee.name;
+
+        let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
+        while(currentScope) {
+            const variable = currentScope.variables.find(function (scopeVariable) {
+                return scopeVariable.name === factoryName;
+            });
+
+            if(variable) {
+                return variable.defs.some(function (definition) {
+                    if(definition.type !== 'FunctionName') return false;
+
+                    const returnType = definition.node.returnType?.typeAnnotation;
+                    if(returnType?.type !== 'TSTypeReference') return false;
+                    if(returnType.typeName.type !== 'Identifier') return false;
+
+                    // A class-shaped return type, excluding the built-in containers.
+                    return (
+                        /^[A-Z]/.test(returnType.typeName.name) &&
+                        !dataStructureConstructors.has(returnType.typeName.name)
+                    );
+                });
+            }
+
+            currentScope = currentScope.upper;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * True when the initializer is a dynamic import, as in `const NodeFileSystem = await
+ * import('node:fs')`.
+ *
+ * That is an import wearing a `const`, and `import-require-node-namespace` mandates exactly this
+ * PascalCase namespace spelling. Without this check the two rules contradict each other on the same
+ * line, which is a defect rather than a preference.
+ */
+function isDynamicImportBinding(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+
+    let expression: TypeScriptEsTree.Node = initializer;
+    if(expression.type === 'AwaitExpression') {
+        expression = expression.argument;
+    }
+
+    return expression.type === 'ImportExpression';
+}
+
+/*
+ * True when the constant holds a function rather than a value.
+ *
+ * The whole convention rests on casing signalling *reach*, which only reads cleanly on values. A
+ * function is named for what it does, and it is called: `formatNumber()` says it formats a number,
+ * `FormatNumber()` reads like a constructor. React hooks are stricter still — the `use` prefix is
+ * how React's own linting recognizes a hook, so capitalizing one breaks that detection.
+ *
+ * This is a syntactic check on the initializer, not a guess from the name, so a value that merely
+ * starts with `get` is still judged on its casing. A function declared with the `function` keyword
+ * never reaches this rule at all, since it is not a `VariableDeclarator`.
+ */
+function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+
+    let expression: TypeScriptEsTree.Node = initializer;
+
+    // Unwrap `as const`, `satisfies`, and parenthesized or type-asserted forms.
+    while(
+        expression.type === 'TSAsExpression' ||
+        expression.type === 'TSSatisfiesExpression' ||
+        expression.type === 'TSNonNullExpression'
+    ) {
+        expression = expression.expression;
+    }
+
+    if(expression.type === 'ArrowFunctionExpression' || expression.type === 'FunctionExpression') {
+        return true;
+    }
+
+    /*
+     * A memoized function, as in `const FormNotice = React.useMemo(function () { return function
+     * FormNotice(...) {...} }, [])`. The value is whatever the callback returns, so look through the
+     * memo to the callback's own return.
+     */
+    if(expression.type === 'CallExpression') {
+        const calleeName =
+            expression.callee.type === 'Identifier'
+                ? expression.callee.name
+                : expression.callee.type === 'MemberExpression' &&
+                    expression.callee.property.type === 'Identifier'
+                  ? expression.callee.property.name
+                  : '';
+
+        if(calleeName === 'useMemo' || calleeName === 'useCallback' || calleeName === 'memo') {
+            const firstArgument = expression.arguments[0];
+            if(!firstArgument) return false;
+
+            // `useCallback` and `memo` take the function directly.
+            if(calleeName !== 'useMemo') {
+                return (
+                    firstArgument.type === 'ArrowFunctionExpression' ||
+                    firstArgument.type === 'FunctionExpression'
+                );
+            }
+
+            // `useMemo` takes a factory, so the function is what that factory returns.
+            if(
+                firstArgument.type !== 'ArrowFunctionExpression' &&
+                firstArgument.type !== 'FunctionExpression'
+            ) {
+                return false;
+            }
+
+            // Concise arrow body: `() => function Foo() {}`
+            if(
+                firstArgument.body.type === 'ArrowFunctionExpression' ||
+                firstArgument.body.type === 'FunctionExpression'
+            ) {
+                return true;
+            }
+
+            // Block body: find a `return` whose argument is a function.
+            if(firstArgument.body.type === 'BlockStatement') {
+                return firstArgument.body.body.some(function (statement) {
+                    if(statement.type !== 'ReturnStatement') return false;
+                    return (
+                        statement.argument?.type === 'ArrowFunctionExpression' ||
+                        statement.argument?.type === 'FunctionExpression'
+                    );
+                });
+            }
+        }
+    }
+
+    /*
+     * An alias for a function declared elsewhere, as in `export const parseArguments =
+     * sharedParseArguments`. The value is still a function and still called, so the same reasoning
+     * applies, but the syntax alone cannot tell this from an alias for a value. Resolving the name
+     * requires scope analysis, which the caller supplies.
+     */
+    return false;
+}
+
+/*
+ * True when an identifier initializer resolves to a function.
+ *
+ * Split from the syntactic check above because it needs the scope chain: `export const formatNumber
+ * = numberCompact` is only a function alias if `numberCompact` is itself a function, and that is a
+ * question about a binding somewhere else in the file or its imports.
+ *
+ * An imported binding cannot be followed to its source without type information, so this only
+ * resolves what is visible in the file. An alias for an imported value keeps being judged on its
+ * casing, which is the safer default: a false report is a rename the author can decline, while a
+ * false exemption silently lets a mis-cased export through.
+ */
+function isFunctionValuedIdentifier(
+    initializer: TypeScriptEsTree.Expression | null | undefined,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
+    if(!initializer) return false;
+
+    /*
+     * Unwrap casts before looking for the name. `export const gql = gqlImplementation as unknown as
+     * UnifiedGqlType` is a function reached through a double cast, and the identifier underneath is
+     * what says so.
+     */
+    let expression: TypeScriptEsTree.Node = initializer;
+    while(
+        expression.type === 'TSAsExpression' ||
+        expression.type === 'TSSatisfiesExpression' ||
+        expression.type === 'TSNonNullExpression'
+    ) {
+        expression = expression.expression;
+    }
+
+    if(expression.type !== 'Identifier') return false;
+    const identifierName = expression.name;
+
+    let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
+    while(currentScope) {
+        const variable = currentScope.variables.find(function (scopeVariable) {
+            return scopeVariable.name === identifierName;
+        });
+
+        if(variable) {
+            return variable.defs.some(function (definition) {
+                // `function foo() {}`
+                if(definition.type === 'FunctionName') return true;
+
+                // `const foo = () => {}` or `const foo = function () {}`
+                if(definition.type === 'Variable') {
+                    return (
+                        definition.node.init?.type === 'ArrowFunctionExpression' ||
+                        definition.node.init?.type === 'FunctionExpression'
+                    );
+                }
+
+                /*
+                 * An imported binding re-exported under a local name, as in `export const
+                 * formatNumber = numberCompact`. Whether it holds a function lives in another
+                 * module, and this rule has no type information to ask.
+                 *
+                 * Treated as a function only when the imported name is itself camelCase, which is
+                 * this codebase's own signal for a function. `export const AhraProjectRoot =
+                 * ProjectRoot` aliases a PascalCase path string and is not a function, so the casing
+                 * of the thing being aliased is the available evidence.
+                 */
+                if(definition.type === 'ImportBinding') {
+                    return /^[a-z]/.test(identifierName);
+                }
+
+                return false;
+            });
+        }
+
+        currentScope = currentScope.upper;
+    }
+
+    return false;
+}
+
+/*
+ * True when the constant re-binds a PascalCase constructor or namespace from somewhere else, as in
+ * `const NativeMap = globalThis.Map` or `const Buffer = NodeBuffer.Buffer`.
+ *
+ * The name is mirroring an upstream spelling rather than choosing one, and the value is a
+ * constructor, so it is `new NativeMap()` at the call site where the capital is conventional. This
+ * only fires when the source property is itself PascalCase, so `const total = counts.Sum` is
+ * unaffected.
+ */
+function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+
+    let expression: TypeScriptEsTree.Node = initializer;
+    while(expression.type === 'TSAsExpression' || expression.type === 'TSNonNullExpression') {
+        expression = expression.expression;
+    }
+
+    if(expression.type !== 'MemberExpression') return false;
+    if(expression.computed) return false;
+    if(expression.property.type !== 'Identifier') return false;
+
+    return /^[A-Z]/.test(expression.property.name);
+}
+
+/*
+ * True when the initializer creates a React context, as in `const ThemeContext =
+ * React.createContext(...)`.
+ *
+ * A context object is a component-adjacent value: it is read as `ThemeContext.Provider` in element
+ * position, and React's own convention capitalizes it. This checks the call shape rather than the
+ * `Context` name suffix, so a value merely named `*Context` is still judged on its casing.
+ */
+function isReactContextBinding(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+    if(initializer.type !== 'CallExpression') return false;
+
+    // `createContext(...)`
+    if(initializer.callee.type === 'Identifier') {
+        return initializer.callee.name === 'createContext';
+    }
+
+    // `React.createContext(...)`
+    if(
+        initializer.callee.type === 'MemberExpression' &&
+        !initializer.callee.computed &&
+        initializer.callee.property.type === 'Identifier'
+    ) {
+        return initializer.callee.property.name === 'createContext';
+    }
+
+    return false;
+}
+
+/*
+ * True for the const-enum shape `{ Member: 'Member' } as const`, matched the same way
+ * `consistency-require-type-suffix` matches it.
+ *
+ * That rule *requires* these to end in `Kind`, which forces PascalCase, so flagging a local one here
+ * would put two rules in direct contradiction. The value is also a type as much as a value, and we
+ * spell string-literal unions in PascalCase, so the capital is carrying real meaning.
+ */
+function isConstEnumShape(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+    if(initializer.type !== 'TSAsExpression') return false;
+
+    const annotation = initializer.typeAnnotation;
+    if(annotation.type !== 'TSTypeReference') return false;
+    if(annotation.typeName.type !== 'Identifier') return false;
+    if(annotation.typeName.name !== 'const') return false;
+
+    if(initializer.expression.type !== 'ObjectExpression') return false;
+    if(initializer.expression.properties.length === 0) return false;
+
+    return initializer.expression.properties.every(function (property) {
+        if(property.type !== 'Property') return false;
+        if(property.computed) return false;
+
+        // PascalCase member names are what make this a discriminated value set rather than a lookup
+        // table. A table's keys are labels (`small: '...'`), an enum's are members (`Positive: 1`).
+        if(property.key.type !== 'Identifier') return false;
+        if(!/^[A-Z]/.test(property.key.name)) return false;
+
+        /*
+         * The member's value is a literal it is keyed by, either the matching string (the string
+         * enum form, `Positive: 'Positive'`) or a number (the numeric form, `Positive: 1`). A
+         * unary minus wraps a negative number, which the parser reports as an expression rather
+         * than a literal.
+         */
+        if(property.value.type === 'UnaryExpression' && property.value.operator === '-') {
+            return property.value.argument.type === 'Literal' && typeof property.value.argument.value === 'number';
+        }
+        if(property.value.type !== 'Literal') return false;
+        if(typeof property.value.value === 'number') return true;
+        if(typeof property.value.value !== 'string') return false;
+        return property.key.name === property.value.value;
+    });
+}
+
+/*
+ * SCREAMING_SNAKE_CASE, matched exactly as `consistency-no-screaming-snake-case` matches it so the
+ * two rules agree on the boundary between them. A single-word `RED` is not this shape and stays this
+ * rule's business.
+ */
+function isScreamingSnakeCase(name: string): boolean {
+    if(!/^[A-Z][A-Z0-9_]*[A-Z0-9]$/.test(name)) return false;
+    return name.includes('_');
+}
+
+// PascalCase: an uppercase first letter and no underscores.
+function isPascalCase(name: string): boolean {
+    return /^[A-Z][A-Za-z0-9]*$/.test(name);
+}
+
+// camelCase: a lowercase first letter and no underscores.
+function isCamelCase(name: string): boolean {
+    return /^[a-z][A-Za-z0-9]*$/.test(name);
+}
+
+// Uppercase the first character, leaving the rest alone so `numberAbsentPlaceholder` suggests
+// `NumberAbsentPlaceholder` rather than being re-split into words.
+function toPascalCase(name: string): string {
+    return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+// The mirror of the above.
+function toCamelCase(name: string): string {
+    /*
+     * An all-uppercase name has no word boundaries to preserve, so lowercasing only the first
+     * character produces `tHRESHOLDS`, which is neither casing and reads as a typo. Lowercase the
+     * whole word instead.
+     */
+    if(/^[A-Z0-9]+$/.test(name)) return name.toLowerCase();
+    return name.charAt(0).toLowerCase() + name.slice(1);
+}
+
+export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
+    name: 'consistency-require-constant-casing',
+    meta: {
+        type: 'suggestion',
+        docs: {
+            description:
+                'Require PascalCase for exported constants and camelCase for file-local constants, so a name states its own reach. SCREAMING_SNAKE_CASE is left to consistency-no-screaming-snake-case.',
+        },
+        messages: {
+            requirePascalCaseExported:
+                'Constant "{{name}}" is exported and should be PascalCase ("{{suggestion}}"). `const` already signals immutability, so casing signals scope instead: PascalCase means the value crosses files, camelCase means this file made it. A camelCase export reads local at every call site while being importable from anywhere.',
+            requireCamelCaseFunction:
+                'Constant "{{name}}" holds a function and should be camelCase ("{{suggestion}}"), even though it is exported. A function is named for what it does and it is called, so "{{suggestion}}(...)" reads as an action while "{{name}}(...)" reads as a constructor. PascalCase is reserved for exported data and for components, which JSX needs capitalized.',
+            requireCamelCaseInstance:
+                'Constant "{{name}}" holds an instance and should be camelCase ("{{suggestion}}"), even though it is exported. Casing carries two signals and they collide here: PascalCase is the older, louder claim that a name is a type, so a PascalCase instance reads as its own class. An instance is a thing that acts, and "{{suggestion}}.method()" says so at the call site. Exported data structures like Map and Set keep PascalCase, because they hold rather than act.',
+            requireCamelCaseLocal:
+                'Constant "{{name}}" is file-local and should be camelCase ("{{suggestion}}"). `const` already signals immutability, so casing signals scope instead: camelCase means this file made it, PascalCase means the value crosses files. A PascalCase local sends the reader looking for an import that is not there.',
+        },
+        schema: [
+            {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                    frameworkConstantNames: {
+                        type: 'array',
+                        items: { type: 'string' },
+                        description:
+                            'Exported constant names a framework or library reads verbatim, so the spelling is a contract rather than a choice (e.g. `runtime` and `dynamic` on a Next.js route, `plugin` on a graphql-codegen plugin module).',
+                    },
+                },
+            },
+        ],
+    },
+    defaultOptions: [{ frameworkConstantNames: [] }],
+    create(context, [options]) {
+        const frameworkConstantNames = new Set(options.frameworkConstantNames ?? []);
+        return {
+            VariableDeclarator(node: TypeScriptEsTree.VariableDeclarator) {
+                // Destructuring binds several names at once and takes most of them from the shape of
+                // the value rather than from a choice the author made, so only a plain identifier is
+                // this rule's business.
+                if(node.id.type !== 'Identifier') return;
+
+                // `let` and `var` are rebindable, which is the premise the whole convention rests
+                // on. Only `const` carries the immutability that frees its casing to mean scope.
+                if(node.parent.type !== 'VariableDeclaration') return;
+                if(node.parent.kind !== 'const') return;
+
+
+
+                // Owned by consistency-no-screaming-snake-case, which knows about `process.env` and
+                // carries an allowlist for constants mirroring an external system's grammar.
+                if(isScreamingSnakeCase(node.id.name)) return;
+
+                // A React context is read in element position as `X.Provider`.
+                if(isReactContextBinding(node.init)) return;
+
+                // A component wrapped in memo or forwardRef; JSX needs its capital.
+                if(isReactComponentFactory(node.init)) return;
+
+                // Mirrors an upstream constructor's own spelling.
+                if(isPascalCaseReBinding(node.init)) return;
+
+                // `consistency-require-type-suffix` requires these to end in `Kind`.
+                if(isConstEnumShape(node.init)) return;
+
+                /*
+                 * A function is named for what it does, not for how far it reaches, so like an
+                 * instance it takes camelCase whatever its reach. Four shapes reach this: an inline
+                 * function, an alias for one, a name the file itself calls, and a factory call whose
+                 * name says a function comes back. The last two exist because a function exported for
+                 * other modules to call has no local evidence at all — every call site is elsewhere.
+                 *
+                 * Requiring the casing rather than merely permitting it is what makes this useful. An
+                 * exemption only means "do not flag," which leaves a PascalCase function sitting wrong
+                 * and unreported: `LocaleMiddleware` was exactly that, a function whose consumer calls
+                 * `localeMiddleware(request)` in another repository.
+                 */
+                if(
+                    isFunctionValued(node.init) ||
+                    isFunctionValuedIdentifier(node.init, context.sourceCode.getScope(node)) ||
+                    isCalledLikeAFunction(node, context.sourceCode.getScope(node)) ||
+                    isFactoryProducedFunction(node.init) ||
+                    isLocallyDeclaredFunctionReturn(node.init, context.sourceCode.getScope(node))
+                ) {
+                    if(isCamelCase(node.id.name)) return;
+
+                    // A component is a function too, and JSX needs its capital.
+                    if(isUsedAsJsxElementName(node, context.sourceCode.getScope(node))) return;
+                    if(shadowsCamelCaseSource(node)) return;
+
+                    context.report({
+                        node: node.id,
+                        messageId: 'requireCamelCaseFunction',
+                        data: { name: node.id.name, suggestion: toCamelCase(node.id.name) },
+                    });
+                    return;
+                }
+
+                // An import wearing a `const`. The namespace rule owns this spelling.
+                if(isDynamicImportBinding(node.init)) return;
+
+                /*
+                 * An instance takes camelCase whatever its reach, so it is judged here rather than
+                 * falling through to the exported/local split below. This is the clause where kind
+                 * outranks scope: PascalCase would read as the class rather than the object.
+                 */
+                if(isClassInstance(node, context.sourceCode.getScope(node))) {
+                    if(isCamelCase(node.id.name)) return;
+
+                    context.report({
+                        node: node.id,
+                        messageId: 'requireCamelCaseInstance',
+                        data: { name: node.id.name, suggestion: toCamelCase(node.id.name) },
+                    });
+                    return;
+                }
+
+                const isExported = node.parent.parent?.type === 'ExportNamedDeclaration';
+
+                if(isExported) {
+                    if(isPascalCase(node.id.name)) return;
+                    if(frameworkConstantNames.has(node.id.name)) return;
+
+                    context.report({
+                        node: node.id,
+                        messageId: 'requirePascalCaseExported',
+                        data: { name: node.id.name, suggestion: toPascalCase(node.id.name) },
+                    });
+                    return;
+                }
+
+                if(isCamelCase(node.id.name)) return;
+
+                // JSX owns the capital letter: `<Icon />` is a component, `<icon />` is an HTML tag.
+                if(isUsedAsJsxElementName(node, context.sourceCode.getScope(node))) return;
+
+                // The capital is what keeps the declaration from referencing itself.
+                if(shadowsCamelCaseSource(node)) return;
+
+                context.report({
+                    node: node.id,
+                    messageId: 'requireCamelCaseLocal',
+                    data: { name: node.id.name, suggestion: toCamelCase(node.id.name) },
+                });
+            },
+        };
+    },
+});

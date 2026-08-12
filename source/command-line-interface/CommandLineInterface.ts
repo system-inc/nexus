@@ -41,7 +41,7 @@ export interface CommandLineInterfaceCommandInterface {
  * How a command path is spelled by the user. A tree is addressed with spaces (`doctor checkup`),
  * which is the shape the help, the usage lines, and per-command `--help` all speak.
  */
-export const commandPathSeparator = ' ';
+export const CommandPathSeparator = ' ';
 
 // A resolved command plus the path taken to reach it, so callers can name what they found.
 interface ResolvedCommandInterface {
@@ -128,7 +128,7 @@ export abstract class CommandLineInterface {
             return commandLineArguments;
         }
 
-        return [...aliasTarget.split(commandPathSeparator).filter(Boolean), ...commandLineArguments.slice(1)];
+        return [...aliasTarget.split(CommandPathSeparator).filter(Boolean), ...commandLineArguments.slice(1)];
     }
 
     /*
@@ -177,7 +177,7 @@ export abstract class CommandLineInterface {
         function walk(commands: Record<string, CommandLineInterfaceCommandInterface>, prefixSegments: string[]) {
             for(const [name, command] of Object.entries(commands)) {
                 const pathSegments = [...prefixSegments, name];
-                paths.push(pathSegments.join(commandPathSeparator));
+                paths.push(pathSegments.join(CommandPathSeparator));
                 if(command.subcommands) {
                     walk(command.subcommands, pathSegments);
                 }
@@ -190,7 +190,7 @@ export abstract class CommandLineInterface {
 
     // Look up a command by its canonical space-separated path, for help rendering.
     protected commandAtPath(path: string): CommandLineInterfaceCommandInterface | undefined {
-        return this.resolveCommand(path.split(commandPathSeparator).filter(Boolean))?.command;
+        return this.resolveCommand(path.split(CommandPathSeparator).filter(Boolean))?.command;
     }
 
     async run(): Promise<void> {
@@ -241,7 +241,7 @@ export abstract class CommandLineInterface {
             return;
         }
 
-        console.error(`Usage: ${this.identifier} ${resolved.pathSegments.join(commandPathSeparator)} <subcommand>`);
+        console.error(`Usage: ${this.identifier} ${resolved.pathSegments.join(CommandPathSeparator)} <subcommand>`);
         this.showHelp();
         process.exit(1);
     }
@@ -284,7 +284,7 @@ export abstract class CommandLineInterface {
 
     // Usage for one command: its description, its usage line, and its subcommands.
     showCommandHelp(command: CommandLineInterfaceCommandInterface, pathSegments: string[]): void {
-        const commandPath = pathSegments.join(commandPathSeparator);
+        const commandPath = pathSegments.join(CommandPathSeparator);
 
         console.log('');
         console.log(`${commandPath}: ${command.description}`);

@@ -287,7 +287,7 @@ export const CountryCodeToCurrencyCode: Record<string, string> = {
  * here (BIF, DJF, GNF, KMF, RWF, VUV, XPF) have no DefaultCurrencies entry at all, which is exactly
  * why the two lists cannot be the same list.
  */
-export const zeroDecimalCurrencyCodes = new Set([
+export const ZeroDecimalCurrencyCodes = new Set([
     'BIF', // Burundian franc
     'CLP', // Chilean peso
     'DJF', // Djiboutian franc
@@ -313,5 +313,5 @@ export const zeroDecimalCurrencyCodes = new Set([
  * our own tables spell them uppercase.
  */
 export function isZeroDecimalCurrency(currencyCode: string): boolean {
-    return zeroDecimalCurrencyCodes.has(currencyCode.toUpperCase());
+    return ZeroDecimalCurrencyCodes.has(currencyCode.toUpperCase());
 }

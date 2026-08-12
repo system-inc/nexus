@@ -15,21 +15,21 @@
  */
 
 // Dependencies - Third-party
-import * as ts from 'typescript';
+import * as TypeScript from 'typescript';
 
 // Constant — nullishUnionTypeFlags
 // The null | undefined mask used when collapsing a `T | null | undefined` union
 // down to its single non-nullish member during element-type unwrapping.
-const nullishUnionTypeFlags = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+const nullishUnionTypeFlags = TypeScript.TypeFlags.Null | TypeScript.TypeFlags.Undefined;
 
 // Function — unwrapPromise
 // Strip a single `Promise<T>` wrapper, returning `T`. Any non-Promise type is
 // returned unchanged. This is the minimal unwrap the GraphQL nullability-parity
 // rule needs for async method return types.
-export function unwrapPromise(type: ts.Type, checker: ts.TypeChecker): ts.Type {
+export function unwrapPromise(type: TypeScript.Type, checker: TypeScript.TypeChecker): TypeScript.Type {
     const symbol = type.getSymbol();
     if(symbol && symbol.getName() === 'Promise') {
-        const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+        const typeArguments = checker.getTypeArguments(type as TypeScript.TypeReference);
         if(typeArguments.length > 0) {
             // Guarded by the length check above; the index is in range.
             return typeArguments[0]!;
@@ -51,12 +51,12 @@ export function unwrapPromise(type: ts.Type, checker: ts.TypeChecker): ts.Type {
  * `gql-operation-context-matches-return` on both the parameter generic and the
  * method return type before comparing them.
  */
-export function unwrapToElementType(type: ts.Type, checker: ts.TypeChecker): ts.Type {
+export function unwrapToElementType(type: TypeScript.Type, checker: TypeScript.TypeChecker): TypeScript.Type {
     const symbol = type.getSymbol();
 
     // Promise<T>
     if(symbol && symbol.getName() === 'Promise') {
-        const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+        const typeArguments = checker.getTypeArguments(type as TypeScript.TypeReference);
         if(typeArguments.length > 0) {
             return unwrapToElementType(typeArguments[0]!, checker);
         }
@@ -85,7 +85,7 @@ export function unwrapToElementType(type: ts.Type, checker: ts.TypeChecker): ts.
     if(symbol) {
         const name = symbol.getName();
         if(name === 'Array' || name === 'ReadonlyArray') {
-            const typeArguments = checker.getTypeArguments(type as ts.TypeReference);
+            const typeArguments = checker.getTypeArguments(type as TypeScript.TypeReference);
             if(typeArguments.length > 0) {
                 return unwrapToElementType(typeArguments[0]!, checker);
             }

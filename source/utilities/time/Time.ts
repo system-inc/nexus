@@ -645,7 +645,7 @@ export function timeFromNowCasual(date: Date): string {
  * What a formatter renders when handed nothing. The other Time helpers take a Date and cannot be
  * handed nothing; these accept raw wire values, so they need an answer for absent.
  */
-export const timeAbsentPlaceholder = '-';
+export const TimeAbsentPlaceholder = '-';
 
 /**
  * A wire timestamp as sortable UTC text: `2026-04-23 08:10:32`.
@@ -664,7 +664,7 @@ export const timeAbsentPlaceholder = '-';
  */
 export function dateTimeSortable(value: string | number | null | undefined): string {
     if(value === null || value === undefined || value === '') {
-        return timeAbsentPlaceholder;
+        return TimeAbsentPlaceholder;
     }
 
     const parsed = parseUtcTimestamp(value);
@@ -683,7 +683,7 @@ export function dateTimeSortable(value: string | number | null | undefined): str
  */
 export function dateSortable(value: string | null | undefined): string {
     if(value === null || value === undefined || value === '') {
-        return timeAbsentPlaceholder;
+        return TimeAbsentPlaceholder;
     }
 
     // The compact form analytics APIs emit, which Date.parse reads as a year alone.

@@ -262,7 +262,7 @@ function visitProperties(
 }
 
 // Rule
-const LocalizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingTranslation' | 'identicalToSource'> = {
+const localizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingTranslation' | 'identicalToSource'> = {
     meta: {
         type: 'problem',
         docs: {
@@ -305,4 +305,4 @@ const LocalizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingT
 };
 
 // Export - Default
-export default LocalizationNoUntranslatedValueRule;
+export default localizationNoUntranslatedValueRule;

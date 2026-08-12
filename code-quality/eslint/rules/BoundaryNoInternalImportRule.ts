@@ -11,7 +11,7 @@ import * as NodeProcess from 'node:process';
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
 // Rule
-const BoundaryNoInternalImportRule: TypeScriptEsLint.RuleModule<'aliasedInternal' | 'outsideInternal'> = {
+const boundaryNoInternalImportRule: TypeScriptEsLint.RuleModule<'aliasedInternal' | 'outsideInternal'> = {
     meta: {
         type: 'problem',
         messages: {
@@ -74,4 +74,4 @@ const BoundaryNoInternalImportRule: TypeScriptEsLint.RuleModule<'aliasedInternal
 };
 
 // Export - Default
-export default BoundaryNoInternalImportRule;
+export default boundaryNoInternalImportRule;

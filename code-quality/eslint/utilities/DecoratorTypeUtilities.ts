@@ -18,7 +18,7 @@
  */
 
 // Dependencies - Third-party
-import * as ts from 'typescript';
+import * as TypeScript from 'typescript';
 
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
@@ -37,7 +37,11 @@ export const RelationDecorators = new Set<string>(['OrmManyToOne', 'OrmOneToMany
  * `NULLABLE_FLAGS` mask from `_decoratorHelpers.mjs`.
  */
 const nullableTypeFlags =
-    ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void;
+    TypeScript.TypeFlags.Null |
+    TypeScript.TypeFlags.Undefined |
+    TypeScript.TypeFlags.Any |
+    TypeScript.TypeFlags.Unknown |
+    TypeScript.TypeFlags.Void;
 
 /*
  * Constant — undefinedTypeFlags
@@ -48,7 +52,7 @@ const nullableTypeFlags =
  * the magic `32768` (Undefined) and `3` (Any | Unknown) used inline across the
  * brand-reading rules — see `anyOrUnknownTypeFlags` below.
  */
-const undefinedTypeFlags = ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFlags.Unknown;
+const undefinedTypeFlags = TypeScript.TypeFlags.Undefined | TypeScript.TypeFlags.Any | TypeScript.TypeFlags.Unknown;
 
 /*
  * Constant — anyOrUnknownTypeFlags
@@ -58,7 +62,7 @@ const undefinedTypeFlags = ts.TypeFlags.Undefined | ts.TypeFlags.Any | ts.TypeFl
  * appeared inline in InjectTypeMatchesParameterRule and
  * ProviderReturnMatchesTokenRule.
  */
-export const anyOrUnknownTypeFlags = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
+export const AnyOrUnknownTypeFlags = TypeScript.TypeFlags.Any | TypeScript.TypeFlags.Unknown;
 
 // Interface — GetDecoratorNameOptionsInterface
 // Options controlling how a decorator's name is derived and what is returned
@@ -200,7 +204,7 @@ export function hasRelationDecorator(node: { decorators?: TypeScriptEsTree.Decor
 // True when the TypeScript type admits null, undefined, any, unknown, or void,
 // checked recursively across union members. The parity rules use this to decide
 // whether a decorator's `nullable`/`optional` flag matches the actual type.
-export function isNullableType(type: ts.Type): boolean {
+export function isNullableType(type: TypeScript.Type): boolean {
     if((type.flags & nullableTypeFlags) !== 0) return true;
     if(type.isUnion()) {
         return type.types.some(isNullableType);
@@ -212,7 +216,7 @@ export function isNullableType(type: ts.Type): boolean {
 // True when the type admits undefined (or any/unknown), checked recursively
 // across union members. Narrower than isNullableType — `| null` alone does not
 // satisfy. Used by `relation-must-be-optional`.
-export function typeIncludesUndefined(type: ts.Type): boolean {
+export function typeIncludesUndefined(type: TypeScript.Type): boolean {
     if((type.flags & undefinedTypeFlags) !== 0) return true;
     if(type.isUnion()) {
         return type.types.some(typeIncludesUndefined);

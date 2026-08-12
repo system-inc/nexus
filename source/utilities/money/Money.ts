@@ -120,7 +120,7 @@ export function centsFromMicros(micros: number): number {
  * amount and a zero amount are different facts and a table that shows $0.00 for "we have no data"
  * is lying about the data.
  */
-export const moneyAbsentPlaceholder = '-';
+export const MoneyAbsentPlaceholder = '-';
 
 // Options every formatter shares.
 interface MoneyFormatOptionsInterface {
@@ -181,7 +181,7 @@ function moneyFromInput(amount: number | string | null | undefined, unit: MoneyU
 export function moneyFull(amount: number | string | null | undefined, options?: MoneyFormatOptionsInterface): string {
     const amountInMoney = moneyFromInput(amount, options?.unit);
     if(amountInMoney === null) {
-        return moneyAbsentPlaceholder;
+        return MoneyAbsentPlaceholder;
     }
     return renderThroughIntl(amountInMoney, options, { minimum: 2, maximum: 2 });
 }
@@ -193,7 +193,7 @@ export function moneyFull(amount: number | string | null | undefined, options?: 
 export function moneyWhole(amount: number | string | null | undefined, options?: MoneyFormatOptionsInterface): string {
     const amountInMoney = moneyFromInput(amount, options?.unit);
     if(amountInMoney === null) {
-        return moneyAbsentPlaceholder;
+        return MoneyAbsentPlaceholder;
     }
     return renderThroughIntl(amountInMoney, options, { minimum: 0, maximum: 0 });
 }
@@ -211,7 +211,7 @@ export function moneyCompact(
 ): string {
     const amountInMoney = moneyFromInput(amount, options?.unit);
     if(amountInMoney === null) {
-        return moneyAbsentPlaceholder;
+        return MoneyAbsentPlaceholder;
     }
 
     /*
@@ -254,7 +254,7 @@ export function moneyAtPrecision(
 ): string {
     const amountInMoney = moneyFromInput(amount, options?.unit);
     if(amountInMoney === null) {
-        return moneyAbsentPlaceholder;
+        return MoneyAbsentPlaceholder;
     }
     return renderThroughIntl(amountInMoney, options, fractionDigits);
 }
@@ -272,7 +272,7 @@ export function moneyPrecise(
 ): string {
     const amountInMoney = moneyFromInput(amount, options?.unit);
     if(amountInMoney === null) {
-        return moneyAbsentPlaceholder;
+        return MoneyAbsentPlaceholder;
     }
     if(amountInMoney === 0) {
         return renderThroughIntl(0, options, { minimum: 0, maximum: 0 });
@@ -293,7 +293,7 @@ export function moneyPrecise(
 export function moneyBare(amount: number | string | null | undefined, options?: MoneyFormatOptionsInterface): string {
     const amountInMoney = moneyFromInput(amount, options?.unit);
     if(amountInMoney === null) {
-        return moneyAbsentPlaceholder;
+        return MoneyAbsentPlaceholder;
     }
     const sign = amountInMoney < 0 ? '-' : '';
     return `${sign}$${Math.abs(amountInMoney).toFixed(2)}`;
