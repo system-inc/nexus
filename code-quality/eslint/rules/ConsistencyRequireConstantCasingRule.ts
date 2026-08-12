@@ -295,6 +295,52 @@ function isLocallyDeclaredFunctionReturn(
 }
 
 /*
+ * True when the binding has a declared type that names a class-shaped type.
+ *
+ * `export const discordClient: Client = ...` and `export const tasksDatabase: TasksSqliteDatabase =
+ * ...` both say what they hold right on the declaration, and the annotation is more reliable than
+ * anything the initializer can show — the initializer may be a global lookup, a cache read, or a
+ * factory imported from another module.
+ *
+ * A type is read as class-shaped when it is PascalCase and is not one of the built-in containers or
+ * a type-suffixed name (`*Type`, `*Interface`, `*Properties`, `*Options`), since our own convention
+ * gives those suffixes to shapes rather than to classes.
+ */
+function hasClassTypeAnnotation(node: TypeScriptEsTree.VariableDeclarator): boolean {
+    if(node.id.type !== 'Identifier') return false;
+
+    const annotation = node.id.typeAnnotation?.typeAnnotation;
+    if(!annotation) return false;
+    if(annotation.type !== 'TSTypeReference') return false;
+    if(annotation.typeName.type !== 'Identifier') return false;
+
+    /*
+     * The annotation only proves a class when it names one that exists in this program. A generic
+     * container like `Record<K, V>` is PascalCase too, and reading that as a class turned every
+     * exported lookup table into a false report — 129 of them, all correct as PascalCase data.
+     *
+     * So require a bare type reference with no type arguments, which is what an instance annotation
+     * looks like (`: Client`, `: TasksSqliteDatabase`), and exclude the suffixes our conventions give
+     * to shapes rather than to classes.
+     */
+    if(annotation.typeArguments !== undefined) return false;
+
+    /*
+     * The annotation alone still cannot tell a class from a type alias for a plain object —
+     * `const CollapsibleTransition: Transition = { type: 'spring' }` names a Framer Motion shape, not
+     * an instance. An object or array literal on the right is data whatever its annotation says, so
+     * the initializer gets the final word.
+     */
+    if(node.init?.type === 'ObjectExpression' || node.init?.type === 'ArrayExpression') return false;
+
+    const typeName = annotation.typeName.name;
+    if(!/^[A-Z]/.test(typeName)) return false;
+    if(dataStructureConstructors.has(typeName)) return false;
+
+    return !/(Type|Interface|Properties|Options|Kind|Record)$/.test(typeName);
+}
+
+/*
  * True when the binding is called as a function somewhere in its scope.
  *
  * This is the shape no initializer check can see: `const createEsLintRule = RuleCreator(...)` has an
@@ -860,6 +906,16 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 if(node.parent.type !== 'VariableDeclaration') return;
                 if(node.parent.kind !== 'const') return;
 
+                /*
+                 * `declare const X` names something that already exists somewhere this file does not
+                 * control — a runtime global, a script host's API, a value injected by a bundler.
+                 * The declaration is a description, not a naming decision, so the upstream spelling
+                 * is the contract. `declare const DocumentApp` describes Google Apps Script's own
+                 * global, and lowercasing it would make the script throw at runtime while the
+                 * type-checker stayed happy, because the declaration is all TypeScript ever sees.
+                 */
+                if(node.parent.declare === true) return;
+
                 // Owned by consistency-no-screaming-snake-case, which knows about `process.env` and
                 // carries an allowlist for constants mirroring an external system's grammar.
                 if(isScreamingSnakeCase(node.id.name)) return;
@@ -917,7 +973,7 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                  * falling through to the exported/local split below. This is the clause where kind
                  * outranks scope: PascalCase would read as the class rather than the object.
                  */
-                if(isClassInstance(node, context.sourceCode.getScope(node))) {
+                if(isClassInstance(node, context.sourceCode.getScope(node)) || hasClassTypeAnnotation(node)) {
                     if(isCamelCase(node.id.name)) return;
 
                     context.report({
