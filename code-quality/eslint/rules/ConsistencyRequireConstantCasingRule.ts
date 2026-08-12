@@ -170,8 +170,7 @@ function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null
     const calleeName =
         initializer.callee.type === 'Identifier'
             ? initializer.callee.name
-            : initializer.callee.type === 'MemberExpression' &&
-                initializer.callee.property.type === 'Identifier'
+            : initializer.callee.type === 'MemberExpression' && initializer.callee.property.type === 'Identifier'
               ? initializer.callee.property.name
               : '';
 
@@ -222,8 +221,7 @@ function isFactoryProducedFunction(initializer: TypeScriptEsTree.Expression | nu
     const calleeName =
         initializer.callee.type === 'Identifier'
             ? initializer.callee.name
-            : initializer.callee.type === 'MemberExpression' &&
-                initializer.callee.property.type === 'Identifier'
+            : initializer.callee.type === 'MemberExpression' && initializer.callee.property.type === 'Identifier'
               ? initializer.callee.property.name
               : '';
 
@@ -394,10 +392,7 @@ const dataStructureConstructors = new Set([
  *
  * Built-in data structures are excluded by `dataStructureConstructors` above.
  */
-function isClassInstance(
-    node: TypeScriptEsTree.VariableDeclarator,
-    scope: TypeScriptEsLint.Scope.Scope,
-): boolean {
+function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeScriptEsLint.Scope.Scope): boolean {
     if(!node.init) return false;
 
     // The direct form: `new NetworkService()`.
@@ -456,8 +451,26 @@ function isDynamicImportBinding(initializer: TypeScriptEsTree.Expression | null 
     if(!initializer) return false;
 
     let expression: TypeScriptEsTree.Node = initializer;
-    if(expression.type === 'AwaitExpression') {
-        expression = expression.argument;
+
+    /*
+     * Peel the wrappers a dynamic import arrives in. The bare form is `await import('node:fs')`, but
+     * a default export is reached as `(await import('better-sqlite3')).default`, which puts a member
+     * access outside the await. Both are imports wearing a `const`, and the second one usually holds
+     * a constructor — missing it told `Database` to be lowercase while the next line reads `new
+     * Database(...)`.
+     */
+    while(
+        expression.type === 'MemberExpression' ||
+        expression.type === 'AwaitExpression' ||
+        expression.type === 'ChainExpression' ||
+        expression.type === 'TSNonNullExpression'
+    ) {
+        expression =
+            expression.type === 'MemberExpression'
+                ? expression.object
+                : expression.type === 'AwaitExpression'
+                  ? expression.argument
+                  : expression.expression;
     }
 
     return expression.type === 'ImportExpression';
@@ -502,8 +515,7 @@ function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | unde
         const calleeName =
             expression.callee.type === 'Identifier'
                 ? expression.callee.name
-                : expression.callee.type === 'MemberExpression' &&
-                    expression.callee.property.type === 'Identifier'
+                : expression.callee.type === 'MemberExpression' && expression.callee.property.type === 'Identifier'
                   ? expression.callee.property.name
                   : '';
 
@@ -513,17 +525,11 @@ function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | unde
 
             // `useCallback` and `memo` take the function directly.
             if(calleeName !== 'useMemo') {
-                return (
-                    firstArgument.type === 'ArrowFunctionExpression' ||
-                    firstArgument.type === 'FunctionExpression'
-                );
+                return firstArgument.type === 'ArrowFunctionExpression' || firstArgument.type === 'FunctionExpression';
             }
 
             // `useMemo` takes a factory, so the function is what that factory returns.
-            if(
-                firstArgument.type !== 'ArrowFunctionExpression' &&
-                firstArgument.type !== 'FunctionExpression'
-            ) {
+            if(firstArgument.type !== 'ArrowFunctionExpression' && firstArgument.type !== 'FunctionExpression') {
                 return false;
             }
 
@@ -652,21 +658,47 @@ function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null |
         expression = expression.expression;
     }
 
-    /*
-     * Optional access wraps the whole chain: `ProjectSettings.graphQl?.TypedDocumentString` parses
-     * as a ChainExpression around the member access, so unwrap it before reading the property.
-     * Missing this is how a constructor pulled off a settings object got told to be camelCase, which
-     * `instanceof` would then reject on the very next line.
-     */
-    if(expression.type === 'ChainExpression') {
-        expression = expression.expression;
+    return anyBranchReadsPascalCaseProperty(expression);
+}
+
+/*
+ * True when any branch of the expression reads a PascalCase property.
+ *
+ * A constructor is rarely reached by a single clean member access. It is picked out of a fallback
+ * chain — `polyfill ?? (typeof window !== 'undefined' ? window.ResizeObserver : undefined)` — where
+ * the constructor sits two levels down inside a conditional inside a nullish coalesce. Reading only
+ * the outermost node misses it entirely, and the constant then gets told to be camelCase while the
+ * next line does `new ResizeObserverConstructor(handler)`.
+ *
+ * So walk the shapes a fallback is built from and ask whether any arm lands on a PascalCase
+ * property. One arm is enough, since a fallback chain is picking between spellings of the same
+ * thing.
+ */
+function anyBranchReadsPascalCaseProperty(node: TypeScriptEsTree.Node): boolean {
+    // Optional access wraps the member expression: `settings.graphQl?.TypedDocumentString`.
+    if(node.type === 'ChainExpression') {
+        return anyBranchReadsPascalCaseProperty(node.expression);
     }
 
-    if(expression.type !== 'MemberExpression') return false;
-    if(expression.computed) return false;
-    if(expression.property.type !== 'Identifier') return false;
+    // `a ?? b` and `a || b` — either side may hold the constructor.
+    if(node.type === 'LogicalExpression') {
+        return anyBranchReadsPascalCaseProperty(node.left) || anyBranchReadsPascalCaseProperty(node.right);
+    }
 
-    return /^[A-Z]/.test(expression.property.name);
+    // `condition ? a : b` — the condition is a guard, so only the arms matter.
+    if(node.type === 'ConditionalExpression') {
+        return anyBranchReadsPascalCaseProperty(node.consequent) || anyBranchReadsPascalCaseProperty(node.alternate);
+    }
+
+    if(node.type === 'TSAsExpression' || node.type === 'TSNonNullExpression') {
+        return anyBranchReadsPascalCaseProperty(node.expression);
+    }
+
+    if(node.type !== 'MemberExpression') return false;
+    if(node.computed) return false;
+    if(node.property.type !== 'Identifier') return false;
+
+    return /^[A-Z]/.test(node.property.name);
 }
 
 /*
@@ -827,8 +859,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // on. Only `const` carries the immutability that frees its casing to mean scope.
                 if(node.parent.type !== 'VariableDeclaration') return;
                 if(node.parent.kind !== 'const') return;
-
-
 
                 // Owned by consistency-no-screaming-snake-case, which knows about `process.env` and
                 // carries an allowlist for constants mirroring an external system's grammar.
