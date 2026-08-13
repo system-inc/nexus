@@ -98,7 +98,7 @@ export abstract class CommandLineInterface {
     /*
      * The command a user actually types, used to build every usage line.
      *
-     * Three sources, in order: a subclass override, then the CommandLineInterfaceIdentifier
+     * Three sources, in order: a subclass override, then the COMMAND_LINE_INTERFACE_IDENTIFIER
      * environment variable a launcher sets (which is how a sub-CLI learns it is reached as `a b`
      * rather than as `ab`), then the lowercased title for a CLI invoked directly.
      *
@@ -107,7 +107,7 @@ export abstract class CommandLineInterface {
      * that does not exist.
      */
     get identifier(): string {
-        return process.env.CommandLineInterfaceIdentifier ?? this.title.toLowerCase();
+        return process.env.COMMAND_LINE_INTERFACE_IDENTIFIER ?? this.title.toLowerCase();
     }
 
     /*
