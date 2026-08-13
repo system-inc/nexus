@@ -504,9 +504,29 @@ export function findShoutedPassages(body: string): ShoutedPassageInterface[] {
  * inside its sentence, except at a sentence start where it keeps its capital.
  */
 export function quietToken(token: string, isBanner: boolean, atSentenceStart: boolean): string {
+    /*
+     * A token carrying a digit or an internal hyphen is a compound or an identifier, not a word:
+     * `BEN-UNG-00-001` is a product code and `LOAD-BEARING` is one hyphenated adjective. Lowering
+     * either by word produces `Ben-UNG-00-001` and `Load-BEARING`, which corrupt a real value and
+     * mangle a real word. Leave them for a reader to backtick or rewrite.
+     */
+    if(/[0-9]/.test(token)) return token;
+    if(token.includes('-')) return token;
+
     const lowered = token.toLowerCase();
-    if(isBanner || atSentenceStart) {
+
+    /*
+     * Only the token that opens a sentence keeps its capital, which is what makes a banner read as
+     * sentence case rather than Title Case. Capitalizing every token of a banner was the bug that
+     * turned `PDFS EXPORTED FOR KIRK IN FIGMA` into `PDFS Exported For Kirk In Figma`, a different
+     * kind of shouting rather than a repair.
+     *
+     * `isBanner` no longer changes the casing and is kept because a caller may still want to know
+     * which kind of passage it is holding.
+     */
+    if(atSentenceStart) {
         return lowered.charAt(0).toUpperCase() + lowered.slice(1);
     }
+
     return lowered;
 }
