@@ -12,6 +12,7 @@ import ConsistencyNoEnumRule from './rules/ConsistencyNoEnumRule.ts';
 import ConsistencyNoLongLineCommentRule from './rules/ConsistencyNoLongLineCommentRule.ts';
 import ConsistencyNoMultilineArrowFunctionRule from './rules/ConsistencyNoMultilineArrowFunctionRule.ts';
 import ConsistencyNoScreamingSnakeCaseRule from './rules/ConsistencyNoScreamingSnakeCaseRule.ts';
+import ConsistencyNoShoutingRule from './rules/ConsistencyNoShoutingRule.ts';
 import ConsistencyNoSingleLineJsDocRule from './rules/ConsistencyNoSingleLineJsDocRule.ts';
 import ConsistencyNoStutteringNameRule from './rules/ConsistencyNoStutteringNameRule.ts';
 import ConsistencyNoUtilsFolderRule from './rules/ConsistencyNoUtilsFolderRule.ts';
@@ -37,6 +38,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'consistency-no-long-line-comment': ConsistencyNoLongLineCommentRule,
     'consistency-no-multiline-arrow-function': ConsistencyNoMultilineArrowFunctionRule,
     'consistency-no-screaming-snake-case': ConsistencyNoScreamingSnakeCaseRule,
+    'consistency-no-shouting': ConsistencyNoShoutingRule,
     'consistency-no-single-line-jsdoc': ConsistencyNoSingleLineJsDocRule,
     'consistency-no-stuttering-name': ConsistencyNoStutteringNameRule,
     'consistency-no-utils-folder': ConsistencyNoUtilsFolderRule,
@@ -107,6 +109,7 @@ export const NexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> =
     'nexus/consistency-no-long-line-comment': 'error',
     'nexus/consistency-no-multiline-arrow-function': 'error',
     'nexus/consistency-no-screaming-snake-case': 'error',
+    'nexus/consistency-no-shouting': 'error',
     'nexus/consistency-no-single-line-jsdoc': 'error',
     'nexus/consistency-no-stuttering-name': 'error',
     'nexus/consistency-no-utils-folder': 'error',
