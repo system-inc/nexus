@@ -13,6 +13,7 @@ import ConsistencyNoLongLineCommentRule from './rules/ConsistencyNoLongLineComme
 import ConsistencyNoMultilineArrowFunctionRule from './rules/ConsistencyNoMultilineArrowFunctionRule.ts';
 import ConsistencyNoScreamingSnakeCaseRule from './rules/ConsistencyNoScreamingSnakeCaseRule.ts';
 import ConsistencyNoSingleLineJsDocRule from './rules/ConsistencyNoSingleLineJsDocRule.ts';
+import ConsistencyNoStutteringNameRule from './rules/ConsistencyNoStutteringNameRule.ts';
 import ConsistencyNoUtilsFolderRule from './rules/ConsistencyNoUtilsFolderRule.ts';
 import ConsistencyRequireConstantCasingRule from './rules/ConsistencyRequireConstantCasingRule.ts';
 import ConsistencyRequireTypeSuffixRule from './rules/ConsistencyRequireTypeSuffixRule.ts';
@@ -37,6 +38,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'consistency-no-multiline-arrow-function': ConsistencyNoMultilineArrowFunctionRule,
     'consistency-no-screaming-snake-case': ConsistencyNoScreamingSnakeCaseRule,
     'consistency-no-single-line-jsdoc': ConsistencyNoSingleLineJsDocRule,
+    'consistency-no-stuttering-name': ConsistencyNoStutteringNameRule,
     'consistency-no-utils-folder': ConsistencyNoUtilsFolderRule,
     'consistency-require-constant-casing': ConsistencyRequireConstantCasingRule,
     'consistency-require-type-suffix': ConsistencyRequireTypeSuffixRule,
@@ -72,7 +74,7 @@ export const NexusJavaScriptAndTypeScriptPlugins = {
  * untranslated string is a defect in any consumer that ships to a reader.
  *
  * Everything else is a house style call, and house style is the consumer's to make. Those live in
- * `nexusOptionalJavaScriptAndTypeScriptRules` and are opted into by name.
+ * `NexusOptionalJavaScriptAndTypeScriptRules` and are opted into by name.
  *
  * `boundary-no-project-import` appears in neither object. It takes the library directory it guards
  * as a required option and each consumer guards a different one, so the consumer configures it
@@ -106,6 +108,7 @@ export const NexusOptionalJavaScriptAndTypeScriptRules: Record<string, string> =
     'nexus/consistency-no-multiline-arrow-function': 'error',
     'nexus/consistency-no-screaming-snake-case': 'error',
     'nexus/consistency-no-single-line-jsdoc': 'error',
+    'nexus/consistency-no-stuttering-name': 'error',
     'nexus/consistency-no-utils-folder': 'error',
     'nexus/consistency-require-constant-casing': 'error',
     'nexus/consistency-require-type-suffix': 'error',
