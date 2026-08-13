@@ -24,9 +24,24 @@
  * voice. Fenced blocks and plain command lines are masked for the same reason.
  */
 
+/*
+ * Currency codes come from the ISO 4217 table rather than being retyped here.
+ *
+ * They are the clearest case of vocabulary a sentence names: "amounts in KRW have no minor unit" is
+ * prose about a currency, not a raised voice. Two lists of the same facts drift, and this one drifted
+ * within a single sentence during the de-shouting sweep, where a parenthetical read
+ * "(`BIF`, DJF, GNF, KMF, RWF, `VUV`, XPF)" because only the vowel-bearing codes tripped the shape
+ * heuristic. Reading the real table means a currency added there is never mistaken for shouting here.
+ */
+// Dependencies - Local Components
+import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '../money/Currencies.ts';
+
+const currencyCodes = new Set([...Object.keys(DefaultCurrencies), ...ZeroDecimalCurrencyCodes]);
+
 // Known acronyms, identifiers, and protocol names that are legitimately uppercase and must never
 // read as shouting. Drawn from a live corpus survey plus the vocabulary this codebase speaks. A
-// token here is always allowed, whatever its shape.
+// token here is always allowed, whatever its shape. Currency codes are not listed: they arrive from
+// the ISO 4217 table above.
 const allowedUppercaseTokens = new Set([
     // Web, protocol, and format
     'API',
@@ -54,6 +69,84 @@ const allowedUppercaseTokens = new Set([
     'OAUTH',
     'PKCE',
 
+    // Standards and formats read as nouns in prose, the way SQL and JSON already are. A file
+    // format, a spec, or a query language is something a sentence can be about; a literal constant
+    // is not, so an errno code or an enum member wears backticks instead.
+    'JSONC',
+    'JSONL',
+    'GAQL',
+    'EXIF',
+    'OKLCH',
+    'RGBA',
+    'HSLA',
+    'CMYK',
+    'HEX',
+    'ANSI',
+    'SGR',
+    'UTM',
+    'HEIC',
+    'HEIF',
+    'JPEG',
+    'MPEG',
+    'TIFF',
+    'ICO',
+    'IFD',
+    'IANA',
+    'IEC',
+    'BEM',
+    'FBAN',
+    'ICU',
+    'UGC',
+    'MDAST',
+    'HAST',
+    'ECMA',
+    'URN',
+    'OTP',
+    'OCR',
+
+    // Payment rails and financial vocabulary, named the way a sentence names a road.
+    'ACH',
+    'IRA',
+    'CAPI',
+    'CFA',
+    'COA',
+    'COGS',
+    'SAFE',
+    'SSN',
+    'EIN',
+    'NAICS',
+    'FICA',
+    'CUSIP',
+    'ISIN',
+    'CFO',
+    'YTD',
+    'QTD',
+    'MTD',
+
+    // Accessibility standards, cited by name in prose about meeting them.
+    'WCAG',
+    'ARIA',
+
+    // Cloud vendors and their services, named the way a sentence names a company.
+    'AWS',
+    'IAM',
+    'SES',
+    'SNS',
+    'STS',
+    'CGI',
+    'BOM',
+
+    // Cryptography and authentication vocabulary. These name algorithms and encodings rather than
+    // constants, so they read as words: "an RSA key in PEM form", "the OIDC exchange".
+    'RSA',
+    'ECDSA',
+    'SHA',
+    'HMAC',
+    'AES',
+    'PEM',
+    'DER',
+    'OIDC',
+
     // Operating system and process vocabulary that reads as a noun in prose. A signal name or an
     // errno code is a literal constant and wears backticks instead, since the reader is meant to
     // match it against the one the system emits.
@@ -79,8 +172,24 @@ const allowedUppercaseTokens = new Set([
     'MIME',
     'UTF',
     'ASCII',
+    'ASIN',
+    'UPC',
+    'OFX',
+    'LUFS',
+    'EBU',
+    'WEBVTT',
+    'AVIF',
+    'HEVC',
     'ISO',
     'UTC',
+    'EST',
+    'EDT',
+    'MST',
+    'MDT',
+    'PST',
+    'PDT',
+    'CST',
+    'CDT',
     'SPA',
     // Runtime, storage, and systems
     'OS',
@@ -92,6 +201,8 @@ const allowedUppercaseTokens = new Set([
     'FIFO',
     'LIFO',
     'UUID',
+    'GUID',
+    'IPC',
     'FK',
     'PK',
     'ORM',
@@ -137,8 +248,13 @@ const allowedUppercaseTokens = new Set([
     'MVP',
     'IDE',
     'AST',
+    'ONNX',
+    'ANN',
     'JIT',
     'REPL',
+    'ESM',
+    'CJS',
+    'MIT',
     // Domain vocabulary this kingdom speaks
     'AI',
     'ML',
@@ -161,8 +277,9 @@ const allowedUppercaseTokens = new Set([
     'SKU',
     'ECE',
     'PI',
+    // Crypto tickers, which are not in the ISO 4217 table the currency codes come from.
     'BTC',
-    'USD',
+    'ETH',
     'MRR',
     'ARR',
     'KPI',
@@ -176,6 +293,8 @@ const allowedUppercaseTokens = new Set([
     'CTR',
     'FAQ',
     'GA4',
+    'GCLID',
+    'IDFA',
     'R2',
     'S3',
     'DNA',
@@ -244,6 +363,7 @@ export interface ShoutedPassageInterface {
 // Is this uppercase token shouting, or a legitimate acronym or identifier?
 export function isShoutedToken(token: string): boolean {
     if(allowedUppercaseTokens.has(token)) return false;
+    if(currencyCodes.has(token)) return false;
     // Digits or underscores mean an identifier, never a shout: C1, H3, DATABASE_URL.
     if(/[0-9_]/.test(token)) return false;
     if(token.length < 2) return false;
@@ -273,6 +393,71 @@ export function maskCodeAndCommands(text: string): string {
     masked = masked.replace(/`[^`]*`/g, function (match) {
         return match.replace(/[^\n]/g, ' ');
     });
+
+    /*
+     * Quoted strings, for the same reason backticks are masked: a quote marks the text inside it as
+     * a literal rather than as the writer's voice.
+     *
+     * Prose about strings needs to show them, and a sentence like `"ORDER STATUS" is not
+     * CONSTANT_CASE` is discussing a value, not shouting it. Without this the multi-word case splits
+     * into bare tokens the rule reads as raised voice, while the single-word case slips through only
+     * because it happens to carry a digit or an underscore, which is an accident rather than a rule.
+     *
+     * Single-line only, and apostrophes are left alone: a possessive or a contraction in ordinary
+     * prose would otherwise open a quote that never closes and swallow the rest of the sentence.
+     */
+    masked = masked.replace(/"[^"\n]*"/g, function (match) {
+        return ' '.repeat(match.length);
+    });
+
+    /*
+     * Single-quoted tokens, which are how this codebase writes a string literal.
+     *
+     * Deliberately narrower than the double-quote rule above, because an apostrophe is the same
+     * character as an opening single quote and prose is full of them: this repo has over ten
+     * thousand comment lines carrying a possessive or a contraction, and a naive pair-match would
+     * start at one of those and swallow the rest of the sentence, blinding the rule to whatever
+     * followed.
+     *
+     * So only a pair that looks like a token is masked: letters, digits, underscores, dots, and
+     * dashes, with no spaces. `'US'` and `'YYYY-MM-DD'` qualify; "the caller's job and you must NOT"
+     * does not, because the run after the apostrophe contains spaces.
+     */
+    masked = masked.replace(/'[A-Za-z0-9_.\-/]+'/g, function (match) {
+        return ' '.repeat(match.length);
+    });
+    /*
+     * A JSDoc `@example` block is code, whatever it looks like.
+     *
+     * The lines under it are a call and its result, written the way a reader would type them, so
+     * `hour24To12(0) // Returns: { hour: 12, period: 'AM' }` is a snippet rather than someone
+     * shouting `AM`. Backticking inside an example is the wrong repair too: the whole block is
+     * already code by context, so quoting one token inside it adds noise and invites the
+     * inconsistency of quoting the call on one line and the result on the next.
+     *
+     * The block runs from the `@example` tag to the next tag or the end of the comment, which is how
+     * JSDoc itself delimits it.
+     */
+    const lines = masked.split('\n');
+    let insideExample = false;
+    masked = lines
+        .map(function (line) {
+            const withoutGutter = line.replace(/^\s*\*?\s?/, '');
+
+            if(/^@example\b/.test(withoutGutter)) {
+                insideExample = true;
+                return ' '.repeat(line.length);
+            }
+
+            // Any other JSDoc tag closes the example.
+            if(insideExample && /^@\w+/.test(withoutGutter)) {
+                insideExample = false;
+            }
+
+            return insideExample ? ' '.repeat(line.length) : line;
+        })
+        .join('\n');
+
     masked = masked
         .split('\n')
         .map(function (line) {

@@ -340,8 +340,8 @@ export function truncateToWidth(text: string | null | undefined, maximumLength: 
  * stripLoneSurrogates('ab\uD83D') // Returns "ab" (an orphaned high surrogate is dropped)
  */
 export function stripLoneSurrogates(string: string): string {
-    // High surrogate (D800-DBFF) NOT followed by a low surrogate (DC00-DFFF), OR a
-    // low surrogate NOT preceded by a high one. Both forms of orphan, removed.
+    // A high surrogate (D800-DBFF) not followed by a low surrogate (DC00-DFFF), or a
+    // low surrogate not preceded by a high one. Both forms of orphan, removed.
     return string.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
 }
 

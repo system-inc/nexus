@@ -175,7 +175,7 @@ export default createEsLintRule<[], MessageIdsType>({
                     // Don't return — also check alias below
                 }
 
-                // Alias must be Node-prefixed PascalCase — rename import AND all usages
+                // Alias must be Node-prefixed PascalCase — rename import and all usages
                 const actual = namespaceSpecifier.local.name;
                 if(actual !== expected) {
                     context.report({

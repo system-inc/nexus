@@ -274,11 +274,11 @@ export const CountryCodeToCurrencyCode: Record<string, string> = {
 
 /*
  * Every ISO 4217 code with no minor unit, per Stripe's zero-decimal currency list
- * (https://docs.stripe.com/currencies#zero-decimal). Kept SEPARATE from DefaultCurrencies on
+ * (https://docs.stripe.com/currencies#zero-decimal). Kept separate from DefaultCurrencies on
  * purpose, because the two lists answer different questions and forcing them into one breaks both.
  *
- * DefaultCurrencies is a DISPLAY list: it drives the currency picker, so every entry needs a symbol
- * and every addition changes what a user can select. This is a CORRECTNESS list: it decides whether
+ * DefaultCurrencies is a display list: it drives the currency picker, so every entry needs a symbol
+ * and every addition changes what a user can select. This is a correctness list: it decides whether
  * an amount gets multiplied by 100 on the way to a payment processor, and being absent from it is a
  * 100x overcharge. A currency belongs here whether or not we would ever show it in a dropdown.
  *

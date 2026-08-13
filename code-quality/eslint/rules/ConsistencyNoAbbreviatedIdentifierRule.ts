@@ -880,7 +880,7 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 // Prefix checks — camelCase continuation e.g. paramsText, configValue, idxStart
-                // Guard: must start with abbrev + uppercase, but NOT already the full word
+                // Guard: must start with abbrev + uppercase, but not already the full word
                 if(/^idx[A-Z]/.test(node.name)) {
                     const suggestedName = node.name.replace(/^idx/, 'index');
                     report({

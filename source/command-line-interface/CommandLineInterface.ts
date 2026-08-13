@@ -218,7 +218,7 @@ export abstract class CommandLineInterface {
         /*
          * `--help` or `-h` anywhere in the remaining arguments prints usage instead of routing into
          * run(), where the flag would be ignored at best and treated as data at worst. Checked
-         * against what is left AFTER the path walk, so `<binary> a b --help` documents `a b`.
+         * against what is left after the path walk, so `<binary> a b --help` documents `a b`.
          */
         if(resolved.remainingArguments.includes('--help') || resolved.remainingArguments.includes('-h')) {
             this.showCommandHelp(resolved.command, resolved.pathSegments);
@@ -232,7 +232,7 @@ export abstract class CommandLineInterface {
         }
 
         /*
-         * A command with subcommands but no run of its own is a namespace. Show ITS subcommand list
+         * A command with subcommands but no run of its own is a namespace. Show its own subcommand list
          * rather than the full parent help, which would list sibling commands the user was not
          * asking about.
          */
@@ -382,7 +382,7 @@ export abstract class CommandLineInterface {
              *
              * A pure namespace is excluded: it is not invocable, and its children are what the
              * categories list, so printing it here would repeat a heading the user cannot run. A
-             * namespace whose children are ALL uncategorized still surfaces, because each of those
+             * namespace whose children are all uncategorized still surfaces, because each of those
              * children lands here on its own.
              */
             const uncategorizedPaths = this.allCommandPaths().filter((commandPath) => {

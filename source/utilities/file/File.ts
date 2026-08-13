@@ -1,13 +1,13 @@
 /*
  * Map of lowercased file extensions (without the leading dot) to their canonical
- * IANA MIME types. The set is curated, not exhaustive — we cover the formats the
+ * IANA MIME types. The set is curated, not exhaustive: we cover the formats the
  * kingdom actually encounters (images, audio, video, documents, archives, source
  * code) without pulling in a 600-row mime database that nobody can audit.
  *
  * Source-of-truth note: when an extension has multiple registered MIME types
  * (e.g. .ts is both `application/typescript` and `video/mp2t`), we pick the one
  * that matches what our codebase actually means by that extension. `.ts` is a
- * TypeScript file for us, always — never an MPEG-2 transport stream.
+ * TypeScript file for us, always. It is never an MPEG-2 transport stream.
  */
 const fileExtensionToMimeType: Record<string, string> = {
     // Images

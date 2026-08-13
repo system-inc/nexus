@@ -22,9 +22,9 @@ type MessageIdsType = 'noTypeAliasSuffix' | 'noInterfaceSuffix' | 'noConstEnumSu
 
 /*
  * Detect const-enum shape: object literal wrapped in `as const` whose every
- * property is `KeyName: 'KeyName'` — the key name and the string value match
+ * property is `KeyName: 'KeyName'`, with the key name and the string value matching
  * exactly. This is the structural signature of a discriminated value set
- * where the runtime form IS the type form, which is what the Kind/KindType
+ * where the runtime form is the type form, which is what the Kind/KindType
  * convention applies to.
  *
  * Lookup tables (CSS class maps, ID-by-name dictionaries, frontend-to-wire

@@ -4,7 +4,7 @@
  *   - `camelCase` for file-local constants (no `export`)
  *   - `PascalCase` for exported constants
  *
- * Why: `const` already tells the reader and TypeScript that the value is
+ * Why this exists: `const` already tells the reader and TypeScript that the value is
  * immutable, so shouting with `SCREAMING_SNAKE_CASE` adds no information.
  * It also clashes with how we name string-literal union types
  * (`'Default' | 'Destructive'`) — the casing convention should be the same
@@ -19,7 +19,7 @@
  * control, and matching the upstream spelling keeps it greppable across
  * that boundary." The rule allows those by default in two situations:
  *
- *   1. The initializer reads `process.env.X` directly (the value IS the
+ *   1. The initializer reads `process.env.X` directly (the value is the
  *      external env var by definition).
  *   2. The name appears in the rule option `allow` (an opt-in list of
  *      external-grammar constants the project legitimately mirrors, e.g.
@@ -49,7 +49,7 @@ interface RuleOptionsInterface {
  * Detect the SCREAMING_SNAKE_CASE shape:
  *   - Starts with an uppercase ASCII letter
  *   - Contains only uppercase letters, digits, and underscores
- *   - Contains at least one underscore (single-word ALL-CAPS like `RED` is
+ *   - Contains at least one underscore (a single all-caps word like `RED` is
  *     a different naming choice — handled by other rules if at all)
  */
 function isScreamingSnakeCase(name: string): boolean {
@@ -66,8 +66,8 @@ function isProcessEnvAccess(initializer: TypeScriptEsTree.Expression | null | un
     if(!initializer) return false;
     let current: TypeScriptEsTree.Node = initializer;
     // Unwrap one level of nullish coalescing or logical-or fallback:
-    //   process.env.FOO ?? 'default'
-    //   process.env.FOO || 'default'
+    //   `process.env.FOO ?? 'default'`
+    //   `process.env.FOO || 'default'`
     if(current.type === 'LogicalExpression' && (current.operator === '??' || current.operator === '||')) {
         current = current.left;
     }

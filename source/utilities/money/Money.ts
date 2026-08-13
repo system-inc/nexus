@@ -9,7 +9,7 @@
  * Money earns one because its hard problem is not formatting, it is the unit. An amount is
  * meaningless without knowing whether it is dollars, cents, or micros, and mixing them up is a
  * silent 100x error rather than a crash. Before this file existed the codebase held two exported
- * functions both named `formatCurrency` whose SECOND parameter meant different things (fraction
+ * functions both named `formatCurrency` whose second parameter meant different things (fraction
  * digits in one, the scale of the input in the other), plus five separate cents-to-dollars
  * conversions. The naming here is the fix: the unit is in the function name, so
  * `moneyFromCents(x)` and `centsFromMoney(x)` cannot be confused at a call site the way two
@@ -126,7 +126,7 @@ export const MoneyAbsentPlaceholder = '-';
 interface MoneyFormatOptionsInterface {
     // ISO-4217 code. Defaults to USD.
     currency?: string;
-    // BCP-47 locale. Defaults to en-US.
+    // BCP-47 locale. Defaults to `en-US`.
     locale?: string;
     // The scale the incoming amount is carried in. Defaults to 'Money' (major units).
     unit?: MoneyUnitType;
@@ -245,7 +245,7 @@ export function moneyCompact(
  *
  * The escape hatch for a figure whose precision is a real decision rather than a house style, such
  * as a per-token rate that is meaningless at two decimals but absurd at six. Prefer the named
- * formatters when one fits, so a call site says what a number IS rather than how it is rounded.
+ * formatters when one fits, so a call site says what a number is rather than how it is rounded.
  */
 export function moneyAtPrecision(
     amount: number | string | null | undefined,

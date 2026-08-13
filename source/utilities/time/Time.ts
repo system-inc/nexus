@@ -73,7 +73,7 @@ export function parseUtcTimestamp(value: string | number | null | undefined): Da
 // ================================================================================================
 
 /**
- * Formats a date as ISO 8601 format (YYYY-MM-DD).
+ * Formats a date as ISO 8601 format (`YYYY-MM-DD`).
  * This is a machine format and is intentionally locale-independent.
  *
  * @example

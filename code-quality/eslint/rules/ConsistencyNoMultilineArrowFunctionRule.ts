@@ -197,7 +197,7 @@ export default createEsLintRule<[], MessageIdsType>({
                 }
 
                 // Check if it's a single-line implicit return (allowed)
-                // Implicit return = body is NOT a BlockStatement
+                // Implicit return = body is not a BlockStatement
                 if(node.body.type !== 'BlockStatement') {
                     return;
                 }
