@@ -380,7 +380,14 @@ export function isShoutedToken(token: string): boolean {
  * stay true for a caller that reports positions.
  */
 export function maskCodeAndCommands(text: string): string {
-    let masked = text.replace(/```[\s\S]*?```/g, (match) => ' '.repeat(match.length));
+    /*
+     * A fence spans lines, so its newlines are preserved exactly like the inline case below.
+     * Collapsing them to spaces keeps the character offsets right but destroys the line count, and
+     * every line after the fence then reports against the wrong source line.
+     */
+    let masked = text.replace(/```[\s\S]*?```/g, function (match) {
+        return match.replace(/[^\n]/g, ' ');
+    });
 
     /*
      * Inline backticks, including a pair that wraps across a line.
