@@ -123,6 +123,41 @@ const allowedUppercaseTokens = new Set([
     'QTD',
     'MTD',
 
+    /*
+     * Marketing and advertising vocabulary, the same shape as the financial terms above: a
+     * sentence names a cost-per-acquisition target the way it names a payment rail. Each carries
+     * a vowel, so the pronounceable-word heuristic reads them as shouting unless they are named
+     * here, exactly as `IPA` and `IAP` needed naming for the mobile vocabulary.
+     *
+     * Measured before adding: across the kingdom's member bios these appeared eleven times and
+     * every one had to be backticked to pass the guard, which is the tell the allowlist was
+     * missing a word the corpus actually speaks. Backticking a metric a sentence is *about*
+     * marks it as code when it is prose, which is the failure the shouting guard's own advice
+     * warns against, so the repair belongs here rather than at each call site.
+     */
+    'CAC',
+    'ROAS',
+    'CPA',
+    'CPM',
+    'CTR',
+    'LTV',
+    'AOV',
+    'MRR',
+    'ARR',
+    'SKU',
+
+    /*
+     * Regulators and the statutes they enforce, named the way a sentence names an institution.
+     * A compliance member writes "the `FDA` line" and "the `DSHEA` structure-function claim" as
+     * plain prose about the body it answers to, never as an identifier to match.
+     */
+    'FDA',
+    'FTC',
+    'DSHEA',
+    'HIPAA',
+    'GDPR',
+    'CCPA',
+
     // Accessibility standards, cited by name in prose about meeting them.
     'WCAG',
     'ARIA',
