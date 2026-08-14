@@ -34,8 +34,8 @@
  *   - Strict TypeScript. Narrow return types so CLI handlers stay tiny.
  */
 
-// Dependencies - Utilities
-import { exitProcessWithError } from '../../utilities/process/Process';
+// Dependencies - Local Components
+import { exitProcessWithError } from '../../process/Process';
 
 /**
  * The canonical shape of a parsed flag bag.

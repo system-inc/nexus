@@ -1,7 +1,7 @@
 /*
  * Money — amounts, the units they are carried in, and how they are displayed.
  *
- * Separate from Number.ts because money is not a JavaScript primitive: `utilities/type/` is the
+ * Separate from Number.ts because money is not a JavaScript primitive: `type/` is the
  * shelf for the built-ins (Array, Function, Object, String, Number), while a concept that merely
  * operates on numbers gets its own domain folder, the way time, geo, math, and statistics already
  * do.
