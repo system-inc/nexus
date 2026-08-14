@@ -1,9 +1,9 @@
 /*
- * CommandLineInterfaceOutput — what a command prints, as opposed to what it parses.
+ * CommandOutput — what a command prints, as opposed to what it parses.
  *
- * Sibling to CommandLineInterfaceUtilities, which handles the input half. Splitting them keeps each
- * file about one direction of the same boundary: arguments come in through that one, rendered text
- * goes out through this one.
+ * Sibling to CommandArguments, which handles the input half. Splitting them keeps each file about
+ * one direction of the same boundary: arguments come in through that one, rendered text goes out
+ * through this one.
  *
  * Everything here writes to or renders for a terminal, which is why it lives under
  * command-line-interface rather than in utilities/. A browser never draws a box divider, so a
