@@ -4,9 +4,9 @@
  * *element* type, not the wrapper the method or property returns. These
  * consolidate the three drifting unwrap implementations across base-lint:
  *
- *   - GqlNullableParityRule.unwrapPromise       — single-level Promise strip
- *   - GqlOperationContextMatchesReturnRule.unwrapToElementType — recursive over
- *     Promise / Readonly / nullable-union / Array / ReadonlyArray
+ *   - GraphQlNullableParityRule.unwrapPromise — single-level Promise strip
+ *   - GraphQlOperationContextMatchesReturnRule.unwrapToElementType — recursive
+ *     over Promise / Readonly / nullable-union / Array / ReadonlyArray
  *   - the ad-hoc unwraps in the brand-reading rules
  *
  * Both helpers require the type checker (for `getTypeArguments`), so the rule
@@ -48,8 +48,8 @@ export function unwrapPromise(type: TypeScript.Type, checker: TypeScript.TypeChe
  *   - `T[]` / `ReadonlyArray<T>`  → T
  * Recurses through nested wrappers (e.g. `Promise<Readonly<T[]>>` → T). Any type
  * that matches none of these is returned unchanged. Used by
- * `gql-operation-context-matches-return` on both the parameter generic and the
- * method return type before comparing them.
+ * `graphql-operation-context-matches-return` on both the parameter generic and
+ * the method return type before comparing them.
  */
 export function unwrapToElementType(type: TypeScript.Type, checker: TypeScript.TypeChecker): TypeScript.Type {
     const symbol = type.getSymbol();

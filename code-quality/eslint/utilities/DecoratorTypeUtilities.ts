@@ -122,16 +122,18 @@ export function getDecoratorName(
  * Function — resolveDecoratedParameterNode
  * From a `Decorator` node applied to a function parameter, resolve the AST node
  * whose type should be read (via `services.getTypeAtLocation`). Consolidates the
- * four drifting copies (GqlNullableParity, InjectType, GqlOperationContext,
- * Pagination) and applies the defaulted-parameter fix uniformly:
+ * four drifting copies (GraphQlNullableParity, InjectType,
+ * GraphQlOperationContext, Pagination) and applies the defaulted-parameter fix
+ * uniformly:
  *
  *   - `@Dec() private x: T`         → TSParameterProperty  → its `.parameter`
  *   - `@Dec() x: T`                 → Identifier in params → the Identifier
  *   - `@Dec() x: T = default`       → AssignmentPattern    → its `.left` Identifier
  *
- * The GqlOperationContext copy returned the AssignmentPattern itself instead of
- * its `.left`, a divergence that read the wrong node's type for defaulted
- * parameters. This canonical version always returns the typed identifier.
+ * The GraphQlOperationContext copy returned the AssignmentPattern itself
+ * instead of its `.left`, a divergence that read the wrong node's type for
+ * defaulted parameters. This canonical version always returns the typed
+ * identifier.
  * Returns null when the decorator's owner is not a parameter shape.
  */
 export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decorator): TypeScriptEsTree.Node | null {
@@ -179,7 +181,7 @@ export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decora
  * True when `node` carries any decorator whose bare-Identifier callee name is in
  * `names`. The shared primitive under hasRelationDecorator, and the
  * `methodHasOperationDecorator` / `methodIsDownstreamResolver` predicates that
- * were duplicated across the Gql rules.
+ * were duplicated across the GraphQL rules.
  */
 export function hasDecoratorInSet(
     node: { decorators?: TypeScriptEsTree.Decorator[] } | null | undefined,
