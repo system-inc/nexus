@@ -70,15 +70,15 @@ export function getCurrentGitCommitSha(directory: string): string | undefined {
         return undefined;
     }
 
-    // `--quiet` exits non-zero when the tree differs from HEAD. `status --porcelain` would also
-    // report untracked files, which do not necessarily ship, so diff against HEAD is the tighter
+    // `--quiet` exits non-zero when the tree differs from `HEAD`. `status --porcelain` would also
+    // report untracked files, which do not necessarily ship, so diff against `HEAD` is the tighter
     // question: is the code different from the commit I am about to name?
     const dirty = !runGitCommand(['diff', '--quiet', 'HEAD'], directory).ok;
 
     return dirty ? undefined : sha;
 }
 
-// Every file changed since HEAD across the repo and its submodules: unstaged, staged, and
+// Every file changed since `HEAD` across the repo and its submodules: unstaged, staged, and
 // untracked (git-ignored files excluded via --exclude-standard, deletions excluded via
 // --diff-filter=d). Submodule paths come from .gitmodules and are prefixed so the returned
 // paths are relative to `root`. Sorted + de-duplicated.
@@ -166,7 +166,7 @@ export function getChangedFiles(root: string): string[] {
 }
 
 /*
- * A file's contents as of HEAD, or undefined when HEAD has no such file.
+ * A file's contents as of `HEAD`, or undefined when `HEAD` has no such file.
  *
  * The point is to read the committed version of something the working tree may have since
  * rewritten. A generated artifact is the motivating case: comparing a freshly generated file
@@ -174,18 +174,18 @@ export function getChangedFiles(root: string): string[] {
  * committed ancestor is the only version anyone else could have.
  *
  * Undefined covers every "there is no committed ancestor" case together — a newly added file, a
- * path outside the repository, a detached or empty HEAD, git unavailable — because callers treat
+ * path outside the repository, a detached or empty `HEAD`, git unavailable — because callers treat
  * them identically: there is no prior version, so there is nothing to compare against.
  *
  * The path is resolved relative to its own repository, so this works unchanged inside a submodule.
  * `git show HEAD:<path>` takes a repository-relative path, and an absolute one from the caller
  * would silently miss.
- * Every file that differs between `baseCommit` and HEAD, across the repository and its
+ * Every file that differs between `baseCommit` and `HEAD`, across the repository and its
  * submodules, or undefined when that question cannot be answered honestly.
  *
  * The sibling of `getChangedFiles`, for the other machine. `getChangedFiles` diffs the working
- * tree against HEAD, which answers "what have I not committed yet" — the right question on a
- * laptop and the wrong one on a runner, where a fresh checkout's tree matches HEAD exactly and
+ * tree against `HEAD`, which answers "what have I not committed yet" — the right question on a
+ * laptop and the wrong one on a runner, where a fresh checkout's tree matches `HEAD` exactly and
  * the answer is therefore always empty. Reading that emptiness as "nothing changed" would turn a
  * merge gate into a no-op that deploys unexamined code, which is why CI refuses to narrow at all
  * today. This function asks the question CI actually means: what did this push change, relative
