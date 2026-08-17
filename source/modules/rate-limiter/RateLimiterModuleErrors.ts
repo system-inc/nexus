@@ -1,7 +1,7 @@
 import type { BaseErrorDataInterface } from '../../api/errors/BaseError';
 import { isBaseErrorData } from '../../api/errors/BaseError';
-import { BaseErrorIdentifierKeys } from '../../api/errors/BaseErrorIdentifier';
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorIdentifier';
+import { BaseErrorIdentifierKeys } from '../../api/errors/BaseErrorIdentifiers';
+import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
 import { typeOnly } from '../../utilities/type/Types';
 
 /**
@@ -23,6 +23,33 @@ export const RateLimiterModuleErrors = {
         statusCode: 429,
         data: typeOnly<{ limit: number; remaining: number; resetAt: number; resetAfter: number }>(),
     },
+
+    /*
+     * Log-only failures below: reported, never raised. No `statusCode`, because
+     * nothing refused and there is no caller to answer, so
+     * `rateLimiterModuleLog.error` will not accept them.
+     *
+     * These were `RateLimiterModuleLogEventsType` in `RateLimiterModuleLog.ts`
+     * until this merge, a second vocabulary naming the rate limiter module's
+     * failures for the board while the list above named them for the wire.
+     */
+
+    /**
+     * The rate-limit check itself threw, and the request was let through.
+     *
+     * Deliberately fail-open, which is the right call for availability and
+     * exactly why it needs a row: while this fires, nothing is being limited,
+     * and every protected endpoint is open at full rate with no other symptom.
+     */
+    RateLimitCheckFailed: {},
+
+    /**
+     * Constructing a named rate limiter failed.
+     *
+     * Rethrown, unlike the check above, so the caller sees it. `limiterName`
+     * is what varies and points straight at the misconfigured entry.
+     */
+    RateLimiterCreateFailed: { data: typeOnly<{ limiterName: string }>() },
 } as const satisfies BaseErrorDeclarationsType;
 
 // Information about rate limiting, as it crosses the wire.

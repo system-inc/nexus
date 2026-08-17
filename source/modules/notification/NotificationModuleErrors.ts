@@ -1,5 +1,5 @@
 import { typeOnly } from '../../utilities/type/Types';
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorIdentifier';
+import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
 
 /**
  * The failures the notification module can report.
@@ -38,7 +38,7 @@ export const NotificationModuleErrors = {
     },
 
     // No notification binding matches the identifier given, or it is not the caller's.
-    NotificationBindingAccessDenied: { statusCode: 403, data: null },
+    NotificationBindingAccessDenied: { statusCode: 403 },
 
     /**
      * A verification code was requested to be checked and none had been sent.
@@ -46,7 +46,7 @@ export const NotificationModuleErrors = {
      * Distinct from a wrong code: there is nothing to compare against, so the
      * remedy is to request one rather than to retype.
      */
-    VerificationCodeNotSent: { statusCode: 400, data: null },
+    VerificationCodeNotSent: { statusCode: 400 },
 
     /**
      * A verification code was expired or did not match.
@@ -54,7 +54,7 @@ export const NotificationModuleErrors = {
      * Deliberately merged. Splitting them would tell a caller guessing codes
      * whether they had found a live one, which is the whole value of guessing.
      */
-    VerificationCodeInvalid: { statusCode: 400, data: null },
+    VerificationCodeInvalid: { statusCode: 400 },
 
     /**
      * A verification SMS could not be delivered.
@@ -62,7 +62,7 @@ export const NotificationModuleErrors = {
      * The carrier's own message is attached as the cause rather than formatted
      * into prose, so one outage does not become one identity per failure text.
      */
-    VerificationSmsSendFailed: { statusCode: 503, data: null },
+    VerificationSmsSendFailed: { statusCode: 503 },
 
     /**
      * A webhook URL was malformed, insecure, or not the provider's.
@@ -86,7 +86,7 @@ export const NotificationModuleErrors = {
      * Deliberately merged. Splitting them would tell a caller guessing tokens
      * whether they had found a real one, which is the whole value of guessing.
      */
-    UnsubscribeTokenInvalid: { statusCode: 403, data: null },
+    UnsubscribeTokenInvalid: { statusCode: 403 },
 
     /**
      * A phone number was not in E.164 form.
@@ -95,5 +95,24 @@ export const NotificationModuleErrors = {
      * accepts arbitrary input, and the shape of the failure is the whole
      * message.
      */
-    PhoneNumberFormatInvalid: { statusCode: 400, data: null },
+    PhoneNumberFormatInvalid: { statusCode: 400 },
+
+    /*
+     * Log-only failures below: reported, never raised. No `statusCode`, because
+     * nothing refused and there is no caller to answer, so
+     * `notificationModuleLog.error` will not accept them.
+     *
+     * These were `NotificationModuleLogEventsType` in `NotificationModuleLog.ts`
+     * until this merge, a second vocabulary naming the notification module's
+     * failures for the board while the list above named them for the wire.
+     */
+
+    /**
+     * A notification did not reach one of its destinations.
+     *
+     * Caught per binding so the other destinations still get theirs, which
+     * means the caller sees a successful send while one recipient heard
+     * nothing. This row is the only record of that.
+     */
+    NotificationDeliveryFailed: { data: typeOnly<{ bindingId: string }>() },
 } as const satisfies BaseErrorDeclarationsType;

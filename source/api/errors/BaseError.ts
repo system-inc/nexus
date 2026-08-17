@@ -1,13 +1,11 @@
 // Runtime-neutral error types for Base API errors. No DOM, no framework, no transport assumptions.
 
 import type { GraphQlErrorInterface } from '../graphql/GraphQlError';
-import { BaseErrorIdentifierKeys } from './BaseErrorIdentifier';
-import type { BaseErrorIdentifierType } from './BaseErrorIdentifier';
+import { BaseErrorIdentifierKeys } from './BaseErrorIdentifiers';
+import type { BaseErrorIdentifierType } from './BaseErrorIdentifiers';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
-// live in BaseErrorIdentifier beside this file. They were declared here as well,
-// as a second list of SCREAMING_SNAKE constants that had already drifted from the
-// copies in base and in the web app.
+// live in BaseErrorIdentifiers beside this file.
 
 // Interface - BaseErrorData
 // A JSON-serializable representation of a Base error returned from the API
@@ -20,10 +18,8 @@ export interface BaseErrorDataInterface {
      * carrying across the wire: a `TypeError` reads apart from a
      * `DatabaseError` on a row.
      *
-     * It is not what a caller branches on. {@link identifier} is. Two type
-     * guards here used to check `name === 'RateLimitError'` alongside the
-     * identifier, which was a second vocabulary naming the same failures in
-     * string literals nothing declared.
+     * It is not what a caller branches on. {@link identifier} is: a guard that
+     * matched on `name` would be a second vocabulary naming the same failures.
      */
     readonly name: string;
 

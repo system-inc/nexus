@@ -1,5 +1,5 @@
 import { typeOnly } from '../../utilities/type/Types';
-import type { BaseErrorDeclarationsType } from './BaseErrorIdentifier';
+import type { BaseErrorDeclarationsType } from './BaseErrorDeclaration';
 
 /**
  * The failures the framework itself can report.
@@ -16,8 +16,6 @@ import type { BaseErrorDeclarationsType } from './BaseErrorIdentifier';
  * shape, all declared once. See `errors/BaseErrorIdentifier` for why.
  */
 export const BaseErrors = {
-    // Authorization
-
     // Request validation
 
     /**
@@ -32,7 +30,7 @@ export const BaseErrors = {
     },
 
     // A value could not be deserialized into the shape the handler declared.
-    RequestDeserializationFailed: { statusCode: 400, data: null },
+    RequestDeserializationFailed: { statusCode: 400 },
 
     /**
      * A value was the wrong type for the parameter it was passed to.
@@ -73,7 +71,7 @@ export const BaseErrors = {
     },
 
     // An expiry was given a time that has already passed.
-    ExpirationDateNotInFuture: { statusCode: 422, data: null },
+    ExpirationDateNotInFuture: { statusCode: 422 },
 
     /**
      * A time range started at or after it ended.
@@ -82,7 +80,7 @@ export const BaseErrors = {
      * against now: here the two bounds are only wrong relative to each other,
      * and either one alone would have been fine.
      */
-    TimeRangeInvalid: { statusCode: 400, data: null },
+    TimeRangeInvalid: { statusCode: 400 },
 
     // Routing
 
@@ -94,7 +92,7 @@ export const BaseErrors = {
      * purpose: those mean the route ran and found nothing, this means there was
      * no route.
      */
-    RouteNotFound: { statusCode: 404, data: null },
+    RouteNotFound: { statusCode: 404 },
 
     // Web sockets
 
@@ -104,16 +102,16 @@ export const BaseErrors = {
      * A deployment or wiring fault seen as a 404 by the caller: the path looks
      * like a socket endpoint and nothing is listening on it.
      */
-    WebSocketDelegateNotFound: { statusCode: 404, data: null },
+    WebSocketDelegateNotFound: { statusCode: 404 },
 
     // A request reached a web socket route without an `Upgrade: websocket` header.
-    WebSocketUpgradeRequired: { statusCode: 426, data: null },
+    WebSocketUpgradeRequired: { statusCode: 426 },
 
     // A socket upgrade was not authorized by the delegate.
-    WebSocketUpgradeUnauthorized: { statusCode: 401, data: null },
+    WebSocketUpgradeUnauthorized: { statusCode: 401 },
 
     // A web socket operation this service does not implement was requested.
-    WebSocketOperationNotImplemented: { statusCode: 501, data: null },
+    WebSocketOperationNotImplemented: { statusCode: 501 },
 
     /**
      * A socket identifier header was absent or named a different path than the
@@ -123,7 +121,7 @@ export const BaseErrors = {
      * this connection, and neither tells the caller anything they can act on
      * beyond reconnecting.
      */
-    WebSocketIdentifierInvalid: { statusCode: 400, data: null },
+    WebSocketIdentifierInvalid: { statusCode: 400 },
 
     /**
      * The durable object backing a socket could not be found.
@@ -132,7 +130,7 @@ export const BaseErrors = {
      * failure from {@link WebSocketDelegateNotFound} and worth its own name:
      * one is wiring, this one is state that went missing.
      */
-    WebSocketDurableObjectNotFound: { statusCode: 404, data: null },
+    WebSocketDurableObjectNotFound: { statusCode: 404, data: typeOnly<{ socketId: string }>() },
 
     // Querying and sorting
 
@@ -194,7 +192,7 @@ export const BaseErrors = {
      * shape failure would say which half of the envelope we got far enough to
      * read.
      */
-    RequestBodyMalformed: { statusCode: 400, data: null },
+    RequestBodyMalformed: { statusCode: 400 },
 
     /**
      * A required argument was absent.
@@ -219,7 +217,7 @@ export const BaseErrors = {
      * Deliberately merged: splitting them would let a caller walk the
      * identifier space to learn which databases exist behind the allowlist.
      */
-    DatabaseNotFound: { statusCode: 404, data: null },
+    DatabaseNotFound: { statusCode: 404 },
 
     /**
      * No table matches the name given within the database.
@@ -228,17 +226,16 @@ export const BaseErrors = {
      * well formed, so the caller named something that is not there rather than
      * reaching a route that does not exist.
      */
-    DatabaseTableNotFound: { statusCode: 422, data: null },
+    DatabaseTableNotFound: { statusCode: 422 },
 
     /**
      * A column named in a filter, an ordering, or a metric is not on the
      * table.
      *
-     * One identifier for all three because the fact is identical and prose was
-     * the only thing separating five spellings of it. The submitted name is
-     * not carried: the caller sent it and it is what a probe would vary.
+     * One identifier for all three because the fact is identical. The submitted
+     * name is not carried: the caller sent it and it is what a probe would vary.
      */
-    DatabaseColumnNotFound: { statusCode: 422, data: null },
+    DatabaseColumnNotFound: { statusCode: 422 },
 
     // Durable objects and namespaces
 
@@ -250,7 +247,7 @@ export const BaseErrors = {
      * outside the allowlist. Merged so a caller cannot use the difference to
      * discover which namespaces a deployment runs.
      */
-    DurableObjectNamespaceUnavailable: { statusCode: 400, data: null },
+    DurableObjectNamespaceUnavailable: { statusCode: 400 },
 
     /**
      * A lookup was given more than one of the alternative arguments it
@@ -267,4 +264,347 @@ export const BaseErrors = {
     },
 
     // System log issues
+
+    /*
+     * Log-only failures below: reported, never raised. No `statusCode`, because
+     * nothing refused and there is no caller to answer, so `base.error()` will
+     * not accept them.
+     *
+     * These were `BaseLogEventsType` until this merge, a second vocabulary
+     * naming the framework's failures for the board while the list above named
+     * them for the wire. `WebSocketDurableObjectNotFound` was in both.
+     */
+
+    // Request surfaces
+
+    /**
+     * A request failed before any handler could answer it.
+     *
+     * Only pre-dispatch failures reach this: the router and the RPC
+     * dispatcher both catch and return a response, so anything here broke
+     * while building the container, rewriting the URL, or resolving the
+     * surface. No operation name exists yet, which is why none is carried.
+     */
+    RequestHandlingFailed: {},
+
+    /**
+     * A handler threw something that is not a client error.
+     *
+     * The route is data because it is the only thing that separates two
+     * occurrences; the error carries the rest. Kept distinct from
+     * {@link RequestHandlingFailed}, which fires before a handler was ever
+     * chosen.
+     */
+    RouteHandlerFailed: { data: typeOnly<{ route: string }>() },
+
+    // Applying the collected response headers threw.
+    ResponseHeadersFailed: {},
+
+    // A deferred action queued during a request did not complete.
+    DeferredActionFailed: {},
+
+    // The request container did not dispose cleanly after its deferred work.
+    RequestContainerDisposeFailed: {},
+
+    // Router
+
+    /**
+     * A worker came up with a router that creates no routes.
+     *
+     * Not warned under the CLI, where a dummy router is the intended state.
+     * Anywhere else it means the worker is running and cannot answer
+     * anything.
+     */
+    RouterUnavailable: {},
+
+    // `bindRoutes` ran a second time; the second call was ignored.
+    RouterAlreadyInitialized: {},
+
+    /**
+     * A registered service declared no routes, so it answers nothing.
+     *
+     * The service name is data: it is what varies, and it is the whole
+     * diagnosis.
+     */
+    RouterServiceRoutesNotFound: { data: typeOnly<{ serviceName: string }>() },
+
+    /**
+     * A route parameter's decorator metadata is unusable.
+     *
+     * `Invalid` rather than `Failed`: nothing broke, the declaration was
+     * checked against what a parameter needs and declined. `reason`
+     * separates the two shapes this takes (a parameter with neither name
+     * nor type, a header parameter with no name) without splitting the
+     * identity.
+     */
+    RouterParameterInvalid: { data: typeOnly<{ reason: string }>() },
+
+    /**
+     * A path parameter could not be percent-decoded, so the raw value was
+     * kept.
+     */
+    RouterParameterDecodeFailed: { data: typeOnly<{ parameterName: string }>() },
+
+    // RPC
+
+    /**
+     * An RPC call named a procedure this worker will not run.
+     *
+     * One identifier for every route to not-found — unknown in the metadata
+     * registry, service not registered on this worker, procedure missing
+     * from the service — because the caller sees one outcome and the
+     * operator asks one question. `reason` says which of the three it was,
+     * and `procedure` is what varies.
+     */
+    RpcProcedureNotFound: {
+        data: typeOnly<{
+            procedure: string;
+            reason: string;
+            serviceName?: string;
+        }>(),
+    },
+
+    // The request body was not a well-formed remote procedure call.
+    RpcRequestInvalid: {},
+
+    /**
+     * An internal-only procedure was called by something not allowed to
+     * call it.
+     *
+     * `Rejected`, not `Failed`: the guard worked and said no. `reason`
+     * carries which check refused (not an internal request, no origin
+     * server, origin not in `allowedWorkers`) and `origin` carries the
+     * caller, so a misconfigured service binding reads as one identity with
+     * a varying origin rather than one identity per worker name.
+     */
+    RpcRequestRejected: {
+        data: typeOnly<{
+            procedure: string;
+            reason: string;
+            origin: string | null;
+        }>(),
+    },
+
+    // The container could not build the service that owns this procedure.
+    RpcServiceUnavailable: { data: typeOnly<{ procedure: string }>() },
+
+    // A procedure threw something that is not a client error.
+    RpcProcedureFailed: { data: typeOnly<{ procedure: string }>() },
+
+    /**
+     * An RPC call did not satisfy the procedure's signature.
+     *
+     * One identifier for a value that failed validation and for a required
+     * argument that was never sent: both mean the caller and the server
+     * disagree about the signature, which is one question to answer.
+     * `reason` separates them, and the argument index is data rather than
+     * message text because it is what varies between two occurrences of the
+     * same procedure being called wrong.
+     */
+    RpcArgumentInvalid: {
+        data: typeOnly<{
+            procedure: string;
+            argumentIndex: number;
+            reason: string;
+        }>(),
+    },
+
+    // Deserializing an RPC argument threw.
+    RpcArgumentDeserializeFailed: {
+        data: typeOnly<{
+            procedure: string;
+            argumentIndex: number;
+        }>(),
+    },
+
+    // GraphQL
+
+    /**
+     * Yoga reported a fault through its own logging hook.
+     *
+     * Yoga hands us a variadic argument list rather than an error, so what
+     * it said is flattened into `detail`. This is the one identifier here
+     * whose data is prose, and it is prose we did not write: the alternative
+     * is dropping what the GraphQL server was trying to tell us.
+     */
+    GraphQlServerFailed: { data: typeOnly<{ detail: string }>() },
+
+    // A GraphQL argument did not satisfy its validation constraints.
+    GraphQlArgumentInvalid: {},
+
+    // A GraphQL resolver threw something that is not a client error.
+    GraphQlResolverFailed: {},
+
+    // Events
+
+    /**
+     * A deferred event could not be emitted after the response was sent.
+     *
+     * There is no caller left to receive this, which is the reason it is a
+     * row rather than a rethrow.
+     */
+    EventDeferredEmitFailed: { data: typeOnly<{ eventName: string }>() },
+
+    /**
+     * One listener threw while handling an event.
+     *
+     * Per listener rather than per event: the other listeners still ran, so
+     * the failing listener is the diagnosis and the event name alone would
+     * hide which one it was.
+     */
+    EventListenerFailed: {
+        data: typeOnly<{
+            eventName: string;
+            listener: string;
+        }>(),
+    },
+
+    // Reporting an unhandled error to the event bus itself threw.
+    UnhandledErrorReportFailed: {},
+
+    // Queue
+
+    /**
+     * A batch of queue messages did not process; the platform will retry.
+     *
+     * The message type is data because one delivery carries several types
+     * and only one of them broke. Reported from the consumer, which is the
+     * only place that knows which type it was.
+     */
+    QueueMessageBatchFailed: { data: typeOnly<{ messageType: string }>() },
+
+    /**
+     * A queue delivery failed before any type could be attributed.
+     *
+     * Distinct from {@link QueueMessageBatchFailed}: that one names the
+     * type that broke, this one fires at the surface where the consumer
+     * itself, or the container it needed, is what failed.
+     */
+    QueueDeliveryFailed: {},
+
+    // Scheduled
+
+    // A scheduled run did not complete.
+    ScheduledEventFailed: {},
+
+    /**
+     * A cron fired with no executable registered to answer it.
+     *
+     * The worker is deployed with a schedule nothing listens to, which is a
+     * configuration fault that is otherwise completely silent.
+     */
+    ScheduledExecutableNotFound: { data: typeOnly<{ cron: string | null }>() },
+
+    // A scheduled executable threw.
+    ScheduledExecutableFailed: { data: typeOnly<{ executableName: string }>() },
+
+    // Web sockets
+
+    /**
+     * A socket event arrived on a socket carrying no attached info.
+     *
+     * There is no way to tell which delegate owns the socket, so the event
+     * cannot be routed anywhere. One identifier for the message path and
+     * the error path, with `event` saying which, because the cause is the
+     * same missing attachment.
+     */
+    WebSocketInfoNotFound: { data: typeOnly<{ event: string }>() },
+
+    // The transport under a socket raised an error.
+    WebSocketFailed: {},
+
+    /**
+     * An error event was routed to a socket's delegate.
+     *
+     * Distinct from {@link WebSocketFailed}, which is the transport
+     * breaking. This one covers the protocol layer, including the events
+     * this service synthesizes for a message it refused (a binary frame, a
+     * payload that is not a `WebSocketEvent`), so `errorType` is what
+     * separates two occurrences and belongs in data.
+     */
+    WebSocketEventRejected: { data: typeOnly<{ errorType: string }>() },
+
+    /**
+     * A socket id already had live connections when a new one arrived; the
+     * old ones were closed.
+     */
+    WebSocketConnectionReplaced: {
+        data: typeOnly<{
+            socketId: string;
+            existingCount: number;
+        }>(),
+    },
+
+    // A socket id resolved to more than one live socket; the first was used.
+    WebSocketAmbiguous: { data: typeOnly<{ socketId: string }>() },
+
+    // The durable object provider a delegate needs could not be built.
+    WebSocketDurableObjectProviderUnavailable: {},
+
+    // Authorizing a socket upgrade did not succeed.
+    WebSocketUpgradeRejected: {
+        data: typeOnly<{
+            url: string;
+            status: number | null;
+        }>(),
+    },
+
+    // A base socket lifecycle hook rejected after the socket was accepted.
+    WebSocketLifecycleHookFailed: { data: typeOnly<{ operation: string }>() },
+
+    // Node runtime
+
+    // A request exceeded the node server's timeout and its socket was destroyed.
+    NodeRequestExpired: { data: typeOnly<{ requestTimeout: number }>() },
+
+    // The shutdown handler threw while the process was already exiting.
+    NodeShutdownFailed: { data: typeOnly<{ signal: string }>() },
+
+    // A promise passed to a detached execution context rejected.
+    DetachedWaitUntilFailed: {},
+
+    // Configuration
+
+    /**
+     * A key-value store was requested with no binding configured for it.
+     *
+     * `Unavailable` rather than `Invalid`: the name is fine, the dependency
+     * it names is not there.
+     */
+    KeyValueStorageUnavailable: { data: typeOnly<{ storageName: string }>() },
+
+    /**
+     * An entity reached the ORM with no table metadata on it or any
+     * ancestor.
+     *
+     * Almost always a missing decorator, and almost always fatal further
+     * down, so it is worth a row rather than a debug line.
+     */
+    OrmMetadataNotFound: { data: typeOnly<{ entityName: string }>() },
+
+    /**
+     * A Durable Object's SQLite migration did not apply.
+     *
+     * The runner fails fast and rethrows, so the request that triggered it
+     * fails and the next access retries from the same migration. That makes
+     * a stuck object look like an intermittently failing endpoint rather
+     * than a migration problem, which is why the migration itself needs to
+     * be on the board by name.
+     */
+    OrmDurableMigrationFailed: { data: typeOnly<{ migrationTag: string }>() },
+
+    /**
+     * A Durable Object holds two migration ledgers and the runner declined
+     * to choose between them.
+     *
+     * Deliberate: resolving which is authoritative is not a decision a
+     * migration runner should make silently, so it leaves both and says so.
+     * A warning rather than an error because nothing broke - but the object
+     * will not migrate again until a human looks.
+     */
+    OrmDurableMigrationLedgerAmbiguous: {
+        data: typeOnly<{
+            migrationsTable: string;
+        }>(),
+    },
 } as const satisfies BaseErrorDeclarationsType;

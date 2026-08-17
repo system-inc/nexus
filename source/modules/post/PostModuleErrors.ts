@@ -1,5 +1,5 @@
 import { typeOnly } from '../../utilities/type/Types';
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorIdentifier';
+import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
 
 /**
  * The failures the post module can report.
@@ -21,7 +21,7 @@ export const PostModuleErrors = {
      * Raised by post reads, votes, reactions, reports, comments and replies
      * alike, which are the same lookup reached from several mutations.
      */
-    PostNotFound: { statusCode: 404, data: null },
+    PostNotFound: { statusCode: 404 },
 
     /**
      * A post refuses the interaction its own flags disable.
@@ -38,7 +38,7 @@ export const PostModuleErrors = {
     },
 
     // A mutation that only accepts comments and replies was aimed at a root post.
-    PostIsNotAComment: { statusCode: 400, data: null },
+    PostIsNotAComment: { statusCode: 400 },
 
     /**
      * A caller tried to change a post they did not write.
@@ -47,22 +47,22 @@ export const PostModuleErrors = {
      * here authorship is the check, so no role an administrator could grant
      * would satisfy it.
      */
-    PostAuthorshipRequired: { statusCode: 403, data: null },
+    PostAuthorshipRequired: { statusCode: 403 },
 
     // A vote or reaction the caller is trying to change or remove is not there.
-    PostVoteNotFound: { statusCode: 404, data: null },
-    PostReactionNotFound: { statusCode: 404, data: null },
+    PostVoteNotFound: { statusCode: 404 },
+    PostReactionNotFound: { statusCode: 404 },
 
     // The caller already left this reaction on this post.
-    PostReactionAlreadyExists: { statusCode: 409, data: null },
+    PostReactionAlreadyExists: { statusCode: 409 },
 
     // Post topics
 
     // No post topic matches the path, identifier, or parent given.
-    PostTopicNotFound: { statusCode: 404, data: null },
+    PostTopicNotFound: { statusCode: 404 },
 
     // A topic already exists at the path and locale being created.
-    PostTopicAlreadyExists: { statusCode: 409, data: null },
+    PostTopicAlreadyExists: { statusCode: 409 },
 
     /**
      * The post is not assigned to the topic the operation names.
@@ -71,7 +71,7 @@ export const PostModuleErrors = {
      * 400 would be wrong, so it is one status here and the throw sites that
      * used both now agree.
      */
-    PostTopicAssignmentNotFound: { statusCode: 404, data: null },
+    PostTopicAssignmentNotFound: { statusCode: 404 },
 
     /**
      * A per-topic post identifier is already taken within that topic.
@@ -79,18 +79,17 @@ export const PostModuleErrors = {
      * The submitted identifier is not carried: it is the caller's own string
      * and putting it on the row costs one identity per slug.
      */
-    PostTopicPostIdentifierAlreadyExists: { statusCode: 409, data: null },
+    PostTopicPostIdentifierAlreadyExists: { statusCode: 409 },
 
     /**
      * A reorder named an anchor that is not in the collection being ordered.
      *
      * Raised for an after or before post missing from the topic and for an
      * after or before topic that is not a sibling under the target parent.
-     * One identifier because the fact is identical, the anchor is not where
-     * the reorder needs it to be, and prose was the only thing separating
-     * four spellings of it.
+     * One identifier because the fact is identical: the anchor is not where the
+     * reorder needs it to be.
      */
-    ReorderAnchorNotFound: { statusCode: 400, data: null },
+    ReorderAnchorNotFound: { statusCode: 400 },
 
     /**
      * A generated post identifier could not be made unique.
@@ -98,7 +97,7 @@ export const PostModuleErrors = {
      * A fault rather than a refusal: the generator exhausted its attempts, so
      * nothing the caller changes about the request would help.
      */
-    PostTopicIdentifierGenerationFailed: { statusCode: 500, data: null },
+    PostTopicIdentifierGenerationFailed: { statusCode: 500 },
 
     /**
      * A post came back from a topic query with no assignment row behind it.
@@ -106,16 +105,16 @@ export const PostModuleErrors = {
      * A data inconsistency: the query joined through the assignment, so
      * reaching this means the two halves of the result disagree.
      */
-    PostTopicAssignmentOrphaned: { statusCode: 500, data: null },
+    PostTopicAssignmentOrphaned: { statusCode: 500 },
 
     // Post attachments
 
     // No post revision matches the identifier given.
-    PostRevisionNotFound: { statusCode: 404, data: null },
+    PostRevisionNotFound: { statusCode: 404 },
 
     // No post attachment matches the identifier given.
-    PostAttachmentNotFound: { statusCode: 404, data: null },
+    PostAttachmentNotFound: { statusCode: 404 },
 
     // A comment body was required and arrived empty.
-    CommentContentMissing: { statusCode: 400, data: null },
+    CommentContentMissing: { statusCode: 400 },
 } as const satisfies BaseErrorDeclarationsType;

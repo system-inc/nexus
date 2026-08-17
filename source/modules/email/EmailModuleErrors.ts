@@ -1,5 +1,5 @@
 import { typeOnly } from '../../utilities/type/Types';
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorIdentifier';
+import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
 
 /**
  * The failures the email modules can report.
@@ -41,7 +41,7 @@ export const EmailModuleErrors = {
      * One identifier for both lookups because they have the same cause from the
      * caller's side: the verification they are trying to complete is not there.
      */
-    EmailVerificationNotFound: { statusCode: 404, data: null },
+    EmailVerificationNotFound: { statusCode: 404 },
 
     /**
      * An email verification exists but has not been completed.
@@ -49,7 +49,7 @@ export const EmailModuleErrors = {
      * 403 rather than 404: the verification is real, the caller simply has not
      * finished it, and a client that retries the lookup on this one loops.
      */
-    EmailVerificationIncomplete: { statusCode: 403, data: null },
+    EmailVerificationIncomplete: { statusCode: 403 },
 
     /**
      * An email verification exists but is no longer pending, so it cannot be
@@ -58,10 +58,10 @@ export const EmailModuleErrors = {
      * Distinct from {@link EmailVerificationIncomplete}, which is the opposite
      * direction: that one has not been finished, this one already has.
      */
-    EmailVerificationNotPending: { statusCode: 403, data: null },
+    EmailVerificationNotPending: { statusCode: 403 },
 
     // A tracked email link carried no destination to redirect to.
-    EmailEngagementLinkUrlMissing: { statusCode: 400, data: null },
+    EmailEngagementLinkUrlMissing: { statusCode: 400 },
 
     /**
      * A submitted email address was not a valid address.
@@ -70,7 +70,7 @@ export const EmailModuleErrors = {
      * is attacker-controlled and it is the submission rather than something we
      * need in order to know what refused.
      */
-    EmailAddressInvalid: { statusCode: 400, data: null },
+    EmailAddressInvalid: { statusCode: 400 },
 
     /**
      * Suppressing an address was refused because it belongs to an account.
@@ -80,7 +80,7 @@ export const EmailModuleErrors = {
      * address is not carried: this is a privileged route, but the value is
      * still the caller's submission and it is what would fragment the row.
      */
-    EmailAddressBelongsToAccount: { statusCode: 409, data: null },
+    EmailAddressBelongsToAccount: { statusCode: 409 },
 
     // Email engagement and examples
 
@@ -92,13 +92,13 @@ export const EmailModuleErrors = {
      * attacker-supplied and putting it on a row is how a probe gets its payload
      * logged verbatim.
      */
-    EmailEngagementRedirectTargetNotAllowed: { statusCode: 403, data: null },
+    EmailEngagementRedirectTargetNotAllowed: { statusCode: 403 },
 
     // No example email matches the identifier given.
-    ExampleEmailNotFound: { statusCode: 404, data: null },
+    ExampleEmailNotFound: { statusCode: 404 },
 
     // Feedback
 
     // No feedback record matches the identifier given.
-    FeedbackNotFound: { statusCode: 404, data: null },
+    FeedbackNotFound: { statusCode: 404 },
 } as const satisfies BaseErrorDeclarationsType;

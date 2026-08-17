@@ -1,5 +1,5 @@
 import { typeOnly } from '../../utilities/type/Types';
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorIdentifier';
+import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
 
 /**
  * The failures shared between the ApiWorker and ChatWorker.
@@ -18,17 +18,14 @@ export const ChatModuleErrors = {
      * No conversation matches the request, or one does and this caller is not a
      * participant.
      *
-     * One identifier for both. The participant check used to answer 400 while
-     * the miss answered 404, so a caller could tell an existing conversation
+     * One identifier for both, so a caller cannot tell an existing conversation
      * apart from an absent one and enumerate them.
      *
      * Declared here rather than in either worker because both raise it and it
      * crosses the RPC boundary between them. Two name-identical declarations
-     * kept in step by convention is exactly the drift this file exists to
-     * remove: it is how the same failure came to be spelled five ways across
-     * five packages.
+     * kept in step by convention is the drift this vocabulary exists to remove.
      */
-    ConversationNotFound: { statusCode: 404, data: null },
+    ConversationNotFound: { statusCode: 404 },
 
     /**
      * A companion reserved for an internal purpose is missing from the
