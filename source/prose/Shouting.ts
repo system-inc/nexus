@@ -68,13 +68,23 @@ const allowedUppercaseTokens = new Set([
     'SSO',
     'OAUTH',
     'PKCE',
+    'CHIPS',
+    'PII',
+    'SID',
+    'DTO',
+    'NET',
 
     // Standards and formats read as nouns in prose, the way SQL and JSON already are. A file
     // format, a spec, or a query language is something a sentence can be about; a literal constant
     // is not, so an errno code or an enum member wears backticks instead.
     'JSONC',
     'JSONL',
+    'NDJSON',
     'GAQL',
+    'TOML',
+    'WASM',
+    'CTE',
+    'MOV',
     'EXIF',
     'OKLCH',
     'RGBA',
@@ -92,7 +102,16 @@ const allowedUppercaseTokens = new Set([
     'ICO',
     'IFD',
     'IANA',
+    'IETF',
+    'BCP',
+    // A date format pattern is a thing a sentence names, the way PEM names an encoding. Only YYYY
+    // needs listing: MM, DD, HH, and SS are two letters, which the shape heuristic already passes.
+    'YYYY',
     'IEC',
+    'IEEE',
+    'ASN',
+    'ARN',
+    'NANP',
     'BEM',
     'FBAN',
     'ICU',
@@ -107,6 +126,8 @@ const allowedUppercaseTokens = new Set([
     // Payment rails and financial vocabulary, named the way a sentence names a road.
     'ACH',
     'IRA',
+    'HSA',
+    'FSA',
     'CAPI',
     'CFA',
     'COA',
@@ -162,6 +183,16 @@ const allowedUppercaseTokens = new Set([
     'WCAG',
     'ARIA',
 
+    /*
+     * Countries and carriers, named the way a sentence names a place or a company. A shipping
+     * integration writes "the UPS and USPS webhooks" and a timezone comment writes "US
+     * spring-forward" as plain prose about the thing, never as a token to match.
+     */
+    'US',
+    'UPS',
+    'USPS',
+    'FFE',
+
     // Cloud vendors and their services, named the way a sentence names a company.
     'AWS',
     'IAM',
@@ -175,18 +206,51 @@ const allowedUppercaseTokens = new Set([
     // constants, so they read as words: "an RSA key in PEM form", "the OIDC exchange".
     'RSA',
     'ECDSA',
+    'ECDH',
     'SHA',
     'HMAC',
     'AES',
     'PEM',
     'DER',
+    'SPKI',
+    'DKIM',
+    'OCSP',
     'OIDC',
+
+    /*
+     * Text encoding vocabulary: the Unicode bidirectional controls and the ASCII control names.
+     * These sit on the allowlist rather than in backticks because prose about sanitizing user text
+     * is about the category, not about a literal to match: "strip the bidi overrides" and "a
+     * trailing NUL" name a kind of character the way PEM names an encoding.
+     *
+     * Measured before adding: the de-shouting sweep of one string sanitizer turned a single
+     * parenthetical into `LRE`/`RLE`/`PDF`/`LRO`/`RLO`, five backtick pairs in a row for what is
+     * one idea. That is the failure the guard's own advice warns about, marking prose as code.
+     */
+    'LRE',
+    'RLE',
+    'LRO',
+    'RLO',
+    'LRI',
+    'RLI',
+    'FSI',
+    'PDI',
+    'LRM',
+    'RLM',
+    'NUL',
+    'DEL',
+    'BEL',
 
     // Operating system and process vocabulary that reads as a noun in prose. A signal name or an
     // errno code is a literal constant and wears backticks instead, since the reader is meant to
     // match it against the one the system emits.
     'PTY',
     'POSIX',
+    'OOM',
+    'SRE',
+    'DOS',
+    'ESC',
+    'GUI',
 
     // Domain vocabulary this codebase speaks
     'EKG',
@@ -213,8 +277,19 @@ const allowedUppercaseTokens = new Set([
     'LUFS',
     'EBU',
     'WEBVTT',
+    'WEBM',
     'AVIF',
     'HEVC',
+    'AAC',
+    'RIFF',
+    'OGG',
+    'YUV',
+    'VINT',
+    'SOI',
+    'AVI',
+    'MKV',
+    'EBML',
+    'JFIF',
     'ISO',
     'UTC',
     'EST',
@@ -246,31 +321,14 @@ const allowedUppercaseTokens = new Set([
     'PID',
     'ENV',
     'TTY',
-    'STDIN',
-    'STDOUT',
-    'STDERR',
     'EOF',
     'EOL',
-    'HEAD',
-    'GET',
-    'POST',
-    'PUT',
-    'PATCH',
-    'DELETE',
-    'OPTIONS',
-    'SELECT',
-    'FROM',
-    'WHERE',
-    'INSERT',
-    'UPDATE',
-    'JOIN',
-    'NULL',
-    'TRUE',
-    'FALSE',
     // Languages and tooling
     'TS',
     'JS',
     'TSX',
+    'IIFE',
+    'DRY',
     'JSX',
     'PHP',
     'CSS',
