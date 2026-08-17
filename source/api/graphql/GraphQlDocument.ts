@@ -2,8 +2,8 @@
  * What a caller sends to a GraphQL endpoint.
  *
  * Runtime-neutral: no client, no framework, no fetch. Both repositories build
- * these, so the definition lives on the floor they share rather than being
- * declared once on each side and drifting.
+ * these, so the definition is shared rather than declared once on each side and
+ * drifting.
  */
 
 /**

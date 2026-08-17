@@ -13,7 +13,7 @@
  *
  * Nexus's own JWT module had written private copies of the base64url encoder and
  * decoder for want of these, which is the usual shape of a helper that belongs a
- * layer down: the floor cannot reach up, so it rewrites.
+ * layer down: nexus cannot import from a package above it, so it rewrites.
  */
 
 function toUint8Array(input: ArrayBuffer | ArrayBufferView): Uint8Array {

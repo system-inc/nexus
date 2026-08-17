@@ -36,8 +36,8 @@ import type { ArgumentsWhenData } from '../../utilities/type/Types';
  *
  * ## What belongs in nexus
  *
- * Only failures a client outside this repository can act on, since nexus is the
- * floor both repositories stand on. A worker or a module declares its own beside
+ * Only failures a client outside this repository can act on, since nexus is
+ * shared by both repositories. A worker or a module declares its own beside
  * its own code, in this same shape. Consistency is the shape being identical,
  * not the file being the same one.
  */

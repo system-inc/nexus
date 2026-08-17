@@ -4,8 +4,8 @@ import type { GraphQlErrorInterface } from './GraphQlError';
  * What a GraphQL endpoint answers with, and how to read an error out of it.
  *
  * Runtime-neutral: no client, no framework, no fetch. Both repositories parse
- * these, so the definition lives on the floor they share rather than being
- * declared once on each side and drifting.
+ * these, so the definition is shared rather than declared once on each side and
+ * drifting.
  */
 
 /**

@@ -13,7 +13,7 @@
  * `RSASSA-PKCS1-v1_5` is exactly what JWS expects, again with no extra conversion.
  *
  * This file deliberately uses the WebCrypto API (`crypto.subtle`) instead of
- * `node:crypto`. Nexus is the shared floor imported by both the Node tooling in
+ * `node:crypto`. Nexus is shared by both the Node tooling in
  * this repo and by Base, which runs on Cloudflare Workers and Edge runtimes
  * where `node:crypto` is absent. A `node:crypto` import here would compile fine
  * and then fail at runtime the first time a Worker touched it. WebCrypto is
