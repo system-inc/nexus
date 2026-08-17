@@ -20,6 +20,18 @@
  * available in Node 16+, browsers, Workers, Deno, and Bun.
  */
 
+// Dependencies - Local Components
+import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+
+/*
+ * Base64 alphabets differ between PEM (standard, RFC 4648 section 4) and JWS
+ * (URL-safe and unpadded, RFC 4648 section 5), which is why the two directions
+ * reach for different helpers rather than one leaky shared one.
+ */
+function base64UrlFromText(text: string): string {
+    return bytesToBase64Url(utf8ToBytes(text));
+}
+
 export type JsonWebTokenAlgorithmType = 'ES256' | 'RS256';
 
 export interface JsonWebTokenHeaderInterface {
@@ -60,31 +72,6 @@ const algorithmSignParameters: Record<JsonWebTokenAlgorithmType, EcdsaParams | A
     RS256: { name: 'RSASSA-PKCS1-v1_5' },
 };
 
-// Base64 alphabets differ between PEM (standard, RFC 4648 section 4) and JWS
-// (URL-safe and unpadded, RFC 4648 section 5), so the two directions are kept
-// as separate helpers rather than one leaky shared one.
-function base64UrlEncodeBytes(bytes: Uint8Array): string {
-    let binary = '';
-    for(let index = 0; index < bytes.length; index++) {
-        binary += String.fromCharCode(bytes[index]!);
-    }
-    // `btoa` is the runtime-neutral encoder, present in Node 16+, browsers, and Workers.
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function base64UrlEncodeText(text: string): string {
-    return base64UrlEncodeBytes(new TextEncoder().encode(text));
-}
-
-function bytesFromBase64(base64: string): Uint8Array {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for(let index = 0; index < binary.length; index++) {
-        bytes[index] = binary.charCodeAt(index);
-    }
-    return bytes;
-}
-
 /*
  * Matches the PKCS#8 armor. Only `PRIVATE KEY` is accepted: `RSA PRIVATE KEY`
  * is PKCS#1 and `EC PRIVATE KEY` is SEC1, and WebCrypto's `importKey` has no
@@ -110,7 +97,7 @@ function pkcs8DerBytesFromPrivateKey(privateKey: string | ArrayBuffer | Uint8Arr
     if(pkcs8Match) {
         // Strip all whitespace: PEM bodies are hard-wrapped at 64 columns, and
         // keys that have traveled through JSON often carry literal newlines.
-        return bytesFromBase64(pkcs8Match[1]!.replace(/\s+/g, ''));
+        return base64ToBytes(pkcs8Match[1]!.replace(/\s+/g, ''));
     }
 
     const unsupportedMatch = privateKey.match(unsupportedPemPattern);
@@ -143,8 +130,8 @@ export async function signJsonWebToken(
         ...options.header,
     };
 
-    const encodedHeader = base64UrlEncodeText(JSON.stringify(header));
-    const encodedPayload = base64UrlEncodeText(JSON.stringify(payload));
+    const encodedHeader = base64UrlFromText(JSON.stringify(header));
+    const encodedPayload = base64UrlFromText(JSON.stringify(payload));
     const signingInput = `${encodedHeader}.${encodedPayload}`;
 
     const cryptoKey = await crypto.subtle.importKey(
@@ -167,5 +154,5 @@ export async function signJsonWebToken(
         ),
     );
 
-    return `${signingInput}.${base64UrlEncodeBytes(signature)}`;
+    return `${signingInput}.${bytesToBase64Url(signature)}`;
 }
