@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
+import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/utilities/time/TimeInterval';
 import {
     startOfMinute,
     startOfHour,
@@ -30,7 +30,7 @@ import {
     differenceInMonths,
     differenceInQuarters,
     differenceInYears,
-} from '@nexus/source/time/TimeMath';
+} from '@nexus/source/utilities/time/TimeMath';
 
 // Type - TimeSeriesRawDataPoint
 export interface TimeSeriesRawDataPointInterface {

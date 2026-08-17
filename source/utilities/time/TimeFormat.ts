@@ -20,7 +20,7 @@ import {
     timeFromNow,
     timeFromNowCasual,
     timeDuration,
-} from '@nexus/source/time/Time';
+} from '@nexus/source/utilities/time/Time';
 
 // Type - TimeFormat
 export type TimeFormatType =

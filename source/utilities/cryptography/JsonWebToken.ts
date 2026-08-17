@@ -21,7 +21,7 @@
  */
 
 // Dependencies - Local Components
-import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/utilities/encoding/ByteEncoding';
 
 /*
  * Base64 alphabets differ between PEM (standard, RFC 4648 section 4) and JWS

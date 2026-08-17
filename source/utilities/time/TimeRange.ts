@@ -18,7 +18,7 @@ import {
     subtractQuarters,
     subtractYears,
     isSameDay,
-} from '@nexus/source/time/TimeMath';
+} from '@nexus/source/utilities/time/TimeMath';
 
 // Type - TimeRangeType
 export type TimeRangeType = { startTime: Date | undefined; endTime: Date | undefined };

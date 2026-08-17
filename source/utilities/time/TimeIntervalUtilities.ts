@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
+import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/utilities/time/TimeInterval';
 
 // Helper function to check if an interval is a specialized interval
 // Specialized intervals represent aggregate data across a date range (e.g., all Mondays, all 3PM hours)

@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { TranslationTemplateType } from '@nexus/source/localization/TranslationTemplate';
+import type { TranslationTemplateType } from '@nexus/source/utilities/localization/TranslationTemplate';
 
 // Dependencies - Types
 import type { BaseSchema } from './schemas/BaseSchema';
