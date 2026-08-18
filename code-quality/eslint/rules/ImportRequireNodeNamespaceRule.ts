@@ -149,14 +149,51 @@ export default createEsLintRule<[], MessageIdsType>({
                     return spec.type === 'ImportNamespaceSpecifier';
                 });
 
-                // Must be a namespace import
+                /*
+                 * Must be a namespace import.
+                 *
+                 * Rewriting the import line is only half of it: a default or named import also
+                 * binds names the body goes on using, and those bindings do not survive the
+                 * change. `import fs from 'node:fs'` leaves every `fs.existsSync` unresolved, and
+                 * `import { readFile } from 'node:fs/promises'` leaves a bare `readFile` call with
+                 * nothing declaring it. Both typecheck green before the fix and fail to compile
+                 * after it, which is the worst shape a fixer can have. So each binding is followed
+                 * through the scope and re-rooted at the namespace: a default or namespace binding
+                 * becomes the alias itself, and a named one becomes a member read off it.
+                 */
                 if(!namespaceSpecifier) {
                     context.report({
                         node,
                         messageId: 'requireNamespaceImport',
                         data: { source, expected, bare },
-                        fix(fixer) {
-                            return fixer.replaceText(node, `import * as ${expected} from 'node:${bare}';`);
+                        *fix(fixer) {
+                            yield fixer.replaceText(node, `import * as ${expected} from 'node:${bare}';`);
+
+                            const moduleScope = context.sourceCode.getScope(node);
+
+                            for(const specifier of node.specifiers) {
+                                // What each reference to this binding should read after the rewrite.
+                                const replacement =
+                                    specifier.type === 'ImportSpecifier' &&
+                                    specifier.imported.type === 'Identifier'
+                                        ? `${expected}.${specifier.imported.name}`
+                                        : expected;
+
+                                const variable = moduleScope.set.get(specifier.local.name);
+                                if(!variable) continue;
+
+                                for(const reference of variable.references) {
+                                    /*
+                                     * The specifier itself is inside the range already replaced
+                                     * above, and ESLint refuses overlapping fixes, so skip it.
+                                     */
+                                    if(reference.identifier.range[0] >= node.range[0]) {
+                                        if(reference.identifier.range[1] <= node.range[1]) continue;
+                                    }
+
+                                    yield fixer.replaceText(reference.identifier, replacement);
+                                }
+                            }
                         },
                     });
                     return;
