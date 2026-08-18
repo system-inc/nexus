@@ -163,6 +163,35 @@ function shadowsCamelCaseSource(node: TypeScriptEsTree.VariableDeclarator): bool
  *
  * Checked before the function clause, since every component is also function-valued.
  */
+/*
+ * True when the declaration is annotated as a React component.
+ *
+ * JSX decides between a component and an intrinsic element by the tag's first letter, so a
+ * lowercase name stops being a reference and becomes a literal `<shareblock>` tag. The factory
+ * check below catches `memo(...)` and `forwardRef(...)`, but a component can just as well say what
+ * it is in its type: `export const ShareBlock: React.FC<Properties> = ...`. Recasing that one
+ * produced `<shareBlock />`, which TypeScript then reported as an unknown HTML element.
+ *
+ * Matched on the annotation's own spelling rather than through the type checker, since the rule
+ * runs without type information and every one of these names is written by hand.
+ */
+function isReactComponentAnnotation(node: TypeScriptEsTree.VariableDeclarator): boolean {
+    const annotation = node.id.type === 'Identifier' ? node.id.typeAnnotation?.typeAnnotation : undefined;
+    if(!annotation) return false;
+    if(annotation.type !== 'TSTypeReference') return false;
+
+    const componentTypeNames = new Set(['FC', 'FunctionComponent', 'ComponentType', 'VoidFunctionComponent']);
+
+    // `FC<P>` on its own, or `React.FC<P>` reached through the namespace.
+    if(annotation.typeName.type === 'Identifier') return componentTypeNames.has(annotation.typeName.name);
+
+    if(annotation.typeName.type === 'TSQualifiedName' && annotation.typeName.right.type === 'Identifier') {
+        return componentTypeNames.has(annotation.typeName.right.name);
+    }
+
+    return false;
+}
+
 function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
     if(!initializer) return false;
     if(initializer.type !== 'CallExpression') return false;
@@ -831,31 +860,116 @@ function isScreamingSnakeCase(name: string): boolean {
     return name.includes('_');
 }
 
-// PascalCase: an uppercase first letter and no underscores.
+/*
+ * PascalCase, and camelCase below it, each allowing a leading underscore.
+ *
+ * A leading underscore marks a binding that is declared and knowingly unused, which every linter
+ * in this stack reads that way, so it is orthogonal to casing rather than a violation of it.
+ * Rejecting it made `_results` report as not-camelCase while the converter handed back `_results`,
+ * an error with no edit that satisfies it. The underscore is skipped and the rest is judged.
+ */
 function isPascalCase(name: string): boolean {
-    return /^[A-Z][A-Za-z0-9]*$/.test(name);
+    return /^_*[A-Z][A-Za-z0-9]*$/.test(name);
 }
 
-// camelCase: a lowercase first letter and no underscores.
 function isCamelCase(name: string): boolean {
-    return /^[a-z][A-Za-z0-9]*$/.test(name);
+    return /^_*[a-z][A-Za-z0-9]*$/.test(name);
 }
 
-// Uppercase the first character, leaving the rest alone so `numberAbsentPlaceholder` suggests
-// `NumberAbsentPlaceholder` rather than being re-split into words.
+/*
+ * The words a program cannot use as a binding name.
+ *
+ * A trailing underscore is the usual escape when a keyword is the name the domain wants, and
+ * `ChatUsageReportService` used exactly that for a Durable Object handle: `do_`. Folding the
+ * separator away produced `do`, which parses as the loop keyword and took the file with it. A
+ * suggestion that cannot be typed is worse than no suggestion, so a name whose escape is load
+ * bearing is left alone.
+ */
+const reservedWords = new Set([
+    'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do',
+    'else', 'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import',
+    'in', 'instanceof', 'new', 'null', 'return', 'super', 'switch', 'this', 'throw', 'true', 'try',
+    'typeof', 'var', 'void', 'while', 'with', 'yield', 'let', 'static', 'implements', 'interface',
+    'package', 'private', 'protected', 'public', 'await', 'arguments', 'eval',
+]);
+
+// True when a name only escapes a keyword, so recasing it would produce something unusable.
+function escapesAReservedWord(name: string): boolean {
+    return reservedWords.has(name.replace(/_+$/, '').toLowerCase());
+}
+
+/*
+ * Fold the separators a name carries into word boundaries, so a suggestion is a name the checks
+ * above would actually accept.
+ *
+ * Both predicates reject an underscore anywhere in the name, and neither converter used to remove
+ * one, so a snake_case or underscore-prefixed constant was reported and then handed back its own
+ * spelling: `Constant "user_id" should be camelCase ("user_id")`. That is an error no edit can
+ * satisfy, and a reader who tries the suggestion gets the same report again.
+ *
+ * A leading underscore is deliberately kept, because it is the convention for a binding that is
+ * declared and knowingly unused, which is a different claim from casing and not this rule's to
+ * overrule.
+ */
+function splitIntoWords(name: string): { leadingUnderscores: string; words: string[] } {
+    const leadingUnderscores = /^_*/.exec(name)?.[0] ?? '';
+    const body = name.slice(leadingUnderscores.length);
+
+    const words = body
+        .split('_')
+        .filter(function (part) {
+            return part.length > 0;
+        })
+        .map(function (part) {
+            /*
+             * An all-uppercase part has no internal boundaries to preserve, so lowercase it whole:
+             * leaving it produces `utmSOURCE` from `utm_SOURCE`, which is neither casing.
+             */
+            if(/^[A-Z0-9]+$/.test(part)) return part.toLowerCase();
+            return part;
+        });
+
+    return { leadingUnderscores, words };
+}
+
+// Uppercase the first character of each word, so `numberAbsentPlaceholder` suggests
+// `NumberAbsentPlaceholder` and `apple_root_ca` suggests `AppleRootCa`.
 function toPascalCase(name: string): string {
-    return name.charAt(0).toUpperCase() + name.slice(1);
+    const { leadingUnderscores, words } = splitIntoWords(name);
+    if(words.length === 0) return name;
+
+    return (
+        leadingUnderscores +
+        words
+            .map(function (word) {
+                return word.charAt(0).toUpperCase() + word.slice(1);
+            })
+            .join('')
+    );
 }
 
-// The mirror of the above.
+// The mirror of the above: the first word stays lowercase, every later one is capitalized.
 function toCamelCase(name: string): string {
+    const { leadingUnderscores, words } = splitIntoWords(name);
+    if(words.length === 0) return name;
+
     /*
-     * An all-uppercase name has no word boundaries to preserve, so lowercasing only the first
-     * character produces `tHRESHOLDS`, which is neither casing and reads as a typo. Lowercase the
-     * whole word instead.
+     * An all-uppercase single word has no word boundaries to preserve, so lowercasing only the
+     * first character produces `tHRESHOLDS`, which reads as a typo. `splitIntoWords` has already
+     * lowercased it whole, so the first character work below is a no-op for that shape.
      */
-    if(/^[A-Z0-9]+$/.test(name)) return name.toLowerCase();
-    return name.charAt(0).toLowerCase() + name.slice(1);
+    const [first, ...rest] = words;
+
+    return (
+        leadingUnderscores +
+        first!.charAt(0).toLowerCase() +
+        first!.slice(1) +
+        rest
+            .map(function (word) {
+                return word.charAt(0).toUpperCase() + word.slice(1);
+            })
+            .join('')
+    );
 }
 
 export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
@@ -920,11 +1034,18 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // carries an allowlist for constants mirroring an external system's grammar.
                 if(isScreamingSnakeCase(node.id.name)) return;
 
+                // The trailing underscore is escaping a keyword, so recasing it produces a name
+                // the parser rejects. `do_` is a Durable Object handle, and `do` is a loop.
+                if(escapesAReservedWord(node.id.name)) return;
+
                 // A React context is read in element position as `X.Provider`.
                 if(isReactContextBinding(node.init)) return;
 
                 // A component wrapped in memo or forwardRef; JSX needs its capital.
                 if(isReactComponentFactory(node.init)) return;
+
+                // A component that says so in its annotation; JSX needs its capital just as much.
+                if(isReactComponentAnnotation(node)) return;
 
                 // Mirrors an upstream constructor's own spelling.
                 if(isPascalCaseReBinding(node.init)) return;
