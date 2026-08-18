@@ -42,12 +42,20 @@ export default createEsLintRule<[], MessageIdsType>({
                     return;
                 }
 
-                // Don't traverse into nested function declarations or expressions
-                // (they have their own 'this' binding)
+                /*
+                 * Don't traverse into nested function declarations or expressions, which bind their
+                 * own `this` and so say nothing about this arrow's.
+                 *
+                 * A nested arrow is the opposite case and must be traversed: it has no `this` of its
+                 * own and inherits this one's, so a `this` inside it is this arrow's `this`. Stopping
+                 * here read a nested arrow as its own scope and let the outer arrow convert, which
+                 * rebinds `this` for every nested arrow at once — `SchemaGenerator.buildObjectTypeBindings`
+                 * lost the class off `this.interfaceTypeBindings` that way, from a `map` callback
+                 * whose own body never writes `this`.
+                 */
                 if(
                     currentNode.type === 'FunctionDeclaration' ||
-                    currentNode.type === 'FunctionExpression' ||
-                    (currentNode.type === 'ArrowFunctionExpression' && currentNode !== node)
+                    currentNode.type === 'FunctionExpression'
                 ) {
                     return;
                 }
@@ -74,54 +82,55 @@ export default createEsLintRule<[], MessageIdsType>({
             return found;
         }
 
-        // Helper function to generate autofix for arrow function to regular function
+        /*
+         * Helper function to generate autofix for arrow function to regular function
+         *
+         * The signature — type parameters, parameter list, and return type — is read from the
+         * source between the node's start and the arrow token, and the arrow token is located
+         * through the token stream rather than by searching the text for the first `=>`. A
+         * parameter whose own type is a function carries an arrow inside the signature
+         * (`(build: (batch: Batch) => void) => { … }`), so the first `=>` in the text belongs to
+         * the annotation, and slicing there truncates the parameter list mid-type and emits code
+         * that does not parse.
+         */
         function getArrowFunctionFix(
             fixer: TypeScriptEsLint.RuleFixer,
             node: TypeScriptEsTree.ArrowFunctionExpression,
         ): TypeScriptEsLint.RuleFix | null {
-            const functionText = context.sourceCode.getText(node);
+            // The arrow separating the signature from the body: the last `=>` token before the
+            // body, which is the arrow's own however many arrows the signature contains.
+            const arrowToken = context.sourceCode.getTokenBefore(node.body, function (token) {
+                return token.type === 'Punctuator' && token.value === '=>';
+            });
+            if(!arrowToken) return null;
 
             // Check if function is async
             const asyncKeyword = node.async ? 'async ' : '';
 
-            // Get the full text from start to the arrow (=>)
-            // This includes parameters and potential TypeScript return type
-            const arrowIndex = functionText.indexOf('=>');
-            if(arrowIndex === -1) {
-                // Fallback if we can't find the arrow
-                return null;
-            }
-
-            // Get everything before the arrow (params and return type)
-            let beforeArrow = functionText.substring(0, arrowIndex).trim();
+            /*
+             * Everything before the arrow: type parameters, the parameter list, and the return
+             * type. Taken as a range on the source rather than a slice of the node's own text, so
+             * comments and formatting inside the signature survive the rewrite intact.
+             */
+            let beforeArrow = context.sourceCode.text.slice(node.range[0], arrowToken.range[0]).trim();
 
             // If it starts with 'async', remove it since we'll add it back later
             if(beforeArrow.startsWith('async ')) {
                 beforeArrow = beforeArrow.substring(6).trim();
             }
 
-            // Extract TypeScript generic type parameters if present
-            // Example: <T>(params) or <T, U>(params)
+            /*
+             * Split the type parameters off the front, so they can be re-attached after the
+             * `function` keyword where a declaration wants them. The node knows its own span, so
+             * the boundary comes from the AST instead of counting angle brackets — a default like
+             * `<T extends Record<string, () => void>>` nests both brackets and arrows, and the
+             * depth scan that used to do this walked straight past the `>` of an `=>` inside it.
+             */
             let generics = '';
-            if(beforeArrow.startsWith('<')) {
-                // Find the matching closing >
-                let depth = 0;
-                let endIndex = -1;
-                for(let characterIndex = 0; characterIndex < beforeArrow.length; characterIndex++) {
-                    if(beforeArrow[characterIndex] === '<') depth++;
-                    if(beforeArrow[characterIndex] === '>') {
-                        depth--;
-                        if(depth === 0) {
-                            endIndex = characterIndex;
-                            break;
-                        }
-                    }
-                }
-
-                if(endIndex !== -1) {
-                    generics = beforeArrow.substring(0, endIndex + 1);
-                    beforeArrow = beforeArrow.substring(endIndex + 1).trim();
-                }
+            if(node.typeParameters) {
+                const typeParametersEnd = node.typeParameters.range[1] - node.range[0];
+                generics = beforeArrow.slice(0, typeParametersEnd).trim();
+                beforeArrow = beforeArrow.slice(typeParametersEnd).trim();
             }
 
             // Ensure parameters are wrapped in parentheses
@@ -199,6 +208,19 @@ export default createEsLintRule<[], MessageIdsType>({
                 // Check if it's a single-line implicit return (allowed)
                 // Implicit return = body is not a BlockStatement
                 if(node.body.type !== 'BlockStatement') {
+                    return;
+                }
+
+                /*
+                 * An arrow that occupies one line is not a multi-line arrow, whatever shape its
+                 * body has. A block body was standing in for "spans lines" here, and the two part
+                 * company at `() => {}`: a no-op callback on a single line, rewritten to
+                 * `function() {}` for no reading gain. In `isConstructor`'s own tests it cost more
+                 * than noise, because an arrow has no `prototype` and a function expression does,
+                 * so the fixture that exists to be non-constructible became constructible and the
+                 * assertion flipped. The rule's name is the honest test, so measure the span.
+                 */
+                if(node.loc.start.line === node.loc.end.line) {
                     return;
                 }
 
