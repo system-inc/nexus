@@ -12,7 +12,7 @@
  */
 
 // Dependencies - Types
-import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Function — isMemberExpressionPropertyIdentifier
 // True if `node` is the property side of a non-computed MemberExpression
@@ -21,7 +21,48 @@ import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 export function isMemberExpressionPropertyIdentifier(node: TypeScriptEsTree.Identifier): boolean {
     if(!node.parent || node.parent.type !== 'MemberExpression') return false;
     if(node.parent.computed) return false;
-    return node.parent.property === node;
+    if(node.parent.property !== node) return false;
+
+    /*
+     * `this.foo` is the exception: the property belongs to the class being read, which is ours,
+     * and its declaration is a `PropertyDefinition` that no member check protects. Treating it
+     * like any other property read renames the declaration and leaves every `this.` read pointing
+     * at the old name, which is how `BackoffTask` ended up declaring `maximumBackoff` while
+     * reading `this.maximumBackoff`.
+     */
+    if(node.parent.object.type === 'ThisExpression') return false;
+
+    return true;
+}
+
+/*
+ * Function — resolvesToImportedBinding
+ * True if `node` refers to a binding this file imported, wherever it appears: the specifier
+ * itself, or any later reference to it.
+ *
+ * `isImportSpecifierIdentifier` only recognises the specifier, which left every *use* of an
+ * imported name fair game. Renaming those is worse than renaming the specifier, because the
+ * import organiser then drops the now-unreferenced specifier and the file is left with a name
+ * nothing declares: `loadConfig` from `tsconfig-paths` lost its import that way and took two call
+ * sites with it.
+ *
+ * The scope chain is walked rather than the text, so a local that merely shares a spelling with
+ * an import is still judged on its own merits.
+ */
+export function resolvesToImportedBinding(node: TypeScriptEsTree.Identifier, scope: TypeScriptEsLint.Scope.Scope): boolean {
+    for(const reference of scope.references) {
+        if(reference.identifier !== node) continue;
+        if(!reference.resolved) return false;
+        return reference.resolved.defs.some(function (definition) {
+            return definition.type === 'ImportBinding';
+        });
+    }
+
+    for(const child of scope.childScopes) {
+        if(resolvesToImportedBinding(node, child)) return true;
+    }
+
+    return false;
 }
 
 // Function — isObjectLiteralKeyIdentifier
@@ -82,6 +123,24 @@ export function isReactMemberExpressionIdentifier(node: TypeScriptEsTree.Identif
 export function isReactQualifiedNameIdentifier(node: TypeScriptEsTree.Identifier): boolean {
     if(!node.parent || node.parent.type !== 'TSQualifiedName') return false;
     return node.parent.left.type === 'Identifier' && node.parent.left.name === 'React';
+}
+
+/*
+ * Function — isQualifiedNameMemberIdentifier
+ * True if `node` is the right-hand member of a TSQualifiedName — the `Config` in
+ * `TSESLint.FlatConfig.Config`, at any depth. The name belongs to whatever declared
+ * the namespace, so it is no more ours to rename than a property read off an
+ * imported object, which `isMemberExpressionPropertyIdentifier` already skips for
+ * the same reason. Without this a third-party type surface reads as our own naming:
+ * typescript-eslint spells its own config type `Config`, and no rename here can
+ * change that.
+ *
+ * The left-hand root is deliberately still judged, since a locally declared
+ * namespace is ours and its name should read like it.
+ */
+export function isQualifiedNameMemberIdentifier(node: TypeScriptEsTree.Identifier): boolean {
+    if(!node.parent || node.parent.type !== 'TSQualifiedName') return false;
+    return node.parent.right === node;
 }
 
 /*

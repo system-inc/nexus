@@ -7,6 +7,8 @@ import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsL
 import {
     isImportSpecifierIdentifier,
     isMemberExpressionPropertyIdentifier,
+    isQualifiedNameMemberIdentifier,
+    resolvesToImportedBinding,
     isObjectLiteralKeyIdentifier,
     isReactMemberExpressionIdentifier,
     isReactQualifiedNameIdentifier,
@@ -294,6 +296,36 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // Skip imported identifiers (we can't control external library names)
                 if(isImportSpecifierIdentifier(node)) return;
 
+                /*
+                 * And skip every reference to one. The specifier check above only recognises the
+                 * import line, so a use of the imported name was still rewritten, and the import
+                 * organiser then dropped the specifier nothing appeared to reference any more.
+                 * `loadConfig` from `tsconfig-paths` lost its import that way.
+                 */
+                if(resolvesToImportedBinding(node, context.sourceCode.getScope(node))) return;
+
+                /*
+                 * A property read off another object, and a key in an object literal, are both
+                 * somebody else's spelling: the first belongs to whatever declared the object, the
+                 * second to the type the literal satisfies. Renaming either changes what the code
+                 * reaches for rather than what it calls something.
+                 *
+                 * Both checks sit here rather than inside each branch. They were per-branch before
+                 * and the branches drifted: fourteen of them had no member guard, twenty-two had no
+                 * object-key guard, and a `--fix` pass rewrote `tsconfigPaths.loadConfig`,
+                 * `prettier.resolveConfig`, a GraphQL schema's `toConfig`, and every `idx:` key in a
+                 * literal whose type still said `idx`. One guard cannot drift from itself.
+                 */
+                if(isMemberExpressionPropertyIdentifier(node)) return;
+                if(isObjectLiteralKeyIdentifier(node)) return;
+
+                /*
+                 * Skip a member of a qualified type name for the same reason: `Config` in
+                 * `TSESLint.FlatConfig.Config` is typescript-eslint's spelling, reachable here only
+                 * because we import the namespace, and renaming it is not on offer.
+                 */
+                if(isQualifiedNameMemberIdentifier(node)) return;
+
                 const isTypePropertyKey = isTypePropertySignatureKeyIdentifier(node);
                 const report = (descriptor: Parameters<typeof context.report>[0]) =>
                     reportWithTypeKeyGuard(isTypePropertyKey, descriptor);
@@ -326,8 +358,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(node.name === 'props') {
                     // Allow accessing .props on React elements (e.g., element.props.id)
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     report({
                         node,
                         messageId: 'noProps',
@@ -340,8 +370,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(node.name === 'param') {
                     // Allow .param member expression access (AST node property)
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     report({
                         node,
                         messageId: 'noParam',
@@ -354,7 +382,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(node.name === 'params') {
                     // Allow .params member expression access (AST node property)
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
                     // Next.js framework API — `params` is required by Next.js in
                     // page.tsx / layout.tsx route handlers and prop types.
                     if(isFrameworkParameterFile) return;
@@ -380,7 +407,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(node.name === 'ref') {
                     // Skip if accessing .ref property on an object (like element.ref)
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
                     /*
                      * React 19 made `ref` a regular property on function components.
                      * The canonical name is now load-bearing — interface keys,
@@ -403,9 +429,7 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(node.name === 'config') {
                     // Skip if this is a property key in an object literal
-                    if(isObjectLiteralKeyIdentifier(node)) return;
                     // Skip if accessing .config property on an object
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
                     // Next.js middleware requires `export const config` as a convention
                     if(isFrameworkConstantFile) return;
 
@@ -448,17 +472,13 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name === 'acc') {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     report({ node, messageId: 'noAcc' });
                     return;
                 }
 
                 if(node.name === 'char') {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
                     // Skip object literal keys like `char:` (e.g. Prism syntax theme token names)
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     report({
                         node,
@@ -471,16 +491,12 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name === 'fn') {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     report({ node, messageId: 'noFn' });
                     return;
                 }
 
                 if(node.name === 'str') {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     report({
                         node,
@@ -494,8 +510,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `ctx` / `ctxX` — autofix to `context` / `contextX`.
                 if(node.name === 'ctx' || (/^ctx[A-Z]/.test(node.name) && !node.name.startsWith('context'))) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     const suggestedName = node.name === 'ctx' ? 'context' : node.name.replace(/^ctx/, 'context');
                     report({
@@ -511,8 +525,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `opts` / `optsX` — autofix to `options` / `optionsX`.
                 if(node.name === 'opts' || (/^opts[A-Z]/.test(node.name) && !node.name.startsWith('options'))) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     const suggestedName = node.name === 'opts' ? 'options' : node.name.replace(/^opts/, 'options');
                     report({
@@ -530,8 +542,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // Guard: `current` already starts with `cur`, so the `!startsWith('current')` check
                 // prevents re-firing on already-fixed names.
                 if(node.name === 'cur' || (/^cur[A-Z]/.test(node.name) && !node.name.startsWith('current'))) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     const suggestedName = node.name === 'cur' ? 'current' : node.name.replace(/^cur/, 'current');
                     report({
@@ -547,9 +557,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `pct` — exact and `pctX` camelCase prefix. Autofix to `percent` / `percentX`.
                 if(node.name === 'pct' || (/^pct[A-Z]/.test(node.name) && !node.name.startsWith('percent'))) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
-
                     const suggestedName = node.name === 'pct' ? 'percent' : node.name.replace(/^pct/, 'percent');
                     report({
                         node,
@@ -564,8 +571,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `prev` — exact and `prevX` camelCase prefix. Autofix to `previous` / `previousX`.
                 if(node.name === 'prev' || (/^prev[A-Z]/.test(node.name) && !node.name.startsWith('previous'))) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     const suggestedName = node.name === 'prev' ? 'previous' : node.name.replace(/^prev/, 'previous');
                     report({
@@ -596,8 +601,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 ]);
                 const exactAbbreviation = exactAbbreviations.get(node.name);
                 if(exactAbbreviation !== undefined) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-                    if(isObjectLiteralKeyIdentifier(node)) return;
 
                     const { full, messageId: exactMessageId } = exactAbbreviation;
                     report({
@@ -651,7 +654,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(node.name.endsWith('Params')) {
                     // Allow dot-notation access e.g. parsedUrl.searchParams
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
                     // Next.js framework API — `searchParams` is required verbatim
                     // in page.tsx / layout.tsx files. Skip the suffix rewrite.
                     if(isFrameworkParameterFile) return;
@@ -732,13 +734,21 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                         node,
                         messageId: 'noArgsSuffix',
                         data: { name: node.name, suggestedName },
+                        /*
+                         * Safe to write, unlike the bare `args` above it. `arguments` is a reserved
+                         * binding, which is why a lone `args` only reports and leaves the new name
+                         * to a human, but `esBuildArgs` already carries the word that says what the
+                         * arguments are for and only needs the abbreviation spelled out. Its
+                         * neighbour `Char` has had a fixer all along for the same reason.
+                         */
+                        fix(fixer) {
+                            return renameIdentifier(fixer, node, suggestedName);
+                        },
                     });
                     return;
                 }
 
                 if(node.name.endsWith('Char') && !node.name.endsWith('character') && !node.name.endsWith('Character')) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     const suggestedName = node.name.replace(/Char$/, 'Character');
                     report({
                         node,
@@ -752,8 +762,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name.endsWith('Fn') && !node.name.endsWith('function') && !node.name.endsWith('Function')) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     const suggestedName = node.name.replace(/Fn$/, '');
                     report({
                         node,
@@ -764,8 +772,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name.endsWith('Str') && !node.name.endsWith('string') && !node.name.endsWith('String')) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     const suggestedName = node.name.replace(/Str$/, 'String');
                     report({
                         node,
@@ -863,8 +869,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                         !node.name.endsWith(entry.lowerWord) &&
                         !node.name.endsWith(entry.upperWord)
                     ) {
-                        if(isMemberExpressionPropertyIdentifier(node)) return;
-                        if(isObjectLiteralKeyIdentifier(node)) return;
 
                         const suggestedName = node.name.replace(new RegExp(`${entry.suffix}$`), entry.replacement);
                         report({
@@ -977,8 +981,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 if(/^char[A-Z]/.test(node.name) && !node.name.startsWith('character')) {
                     // Skip String methods like .charCodeAt, .charAt — these are built-ins we can't rename
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     const suggestedName = node.name.replace(/^char/, 'character');
                     report({
                         node,
@@ -991,15 +993,11 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(/^fn[A-Z]/.test(node.name) && !node.name.startsWith('function')) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     report({ node, messageId: 'noFn' });
                     return;
                 }
 
                 if(/^str[A-Z]/.test(node.name) && !node.name.startsWith('string')) {
-                    if(isMemberExpressionPropertyIdentifier(node)) return;
-
                     const suggestedName = node.name.replace(/^str/, 'string');
                     report({
                         node,
@@ -1032,8 +1030,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 for(const entry of prefixAbbreviations) {
                     const prefixRegex = new RegExp(`^${entry.prefix}[A-Z]`);
                     if(prefixRegex.test(node.name) && !node.name.startsWith(entry.fullWord)) {
-                        if(isMemberExpressionPropertyIdentifier(node)) return;
-                        if(isObjectLiteralKeyIdentifier(node)) return;
 
                         const suggestedName = node.name.replace(new RegExp(`^${entry.prefix}`), entry.replacement);
                         report({
