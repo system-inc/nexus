@@ -8,5 +8,5 @@ import { ESLintUtils as EsLintUtilities } from '@typescript-eslint/utils';
 // than any consumer, since both structure and base declare their rules through this one creator and
 // naming either would be a dependency nexus does not have.
 export const createEsLintRule = EsLintUtilities.RuleCreator(
-    (name: string) => `https://github.com/system-inc/nexus/blob/main/code-quality/eslint/rules/${name}.ts`,
+    (name: string) => `https://github.com/ahraia/nexus/blob/main/code-quality/eslint/rules/${name}.ts`,
 );
