@@ -1,3 +1,4 @@
+import { typeOnly } from '@nexus/source/utilities/type/Types';
 import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
 
 // The failures the EmailPreferences module can report.
@@ -11,4 +12,18 @@ export const EmailPreferencesModuleErrors = {
      * still the caller's submission and it is what would fragment the row.
      */
     EmailAddressBelongsToAccount: { statusCode: 409 },
+
+    /**
+     * A preference update named topics that are not registered.
+     *
+     * 400: the registered set is fixed at boot and published, so a caller can
+     * send a different list and succeed. The submitted names are not carried,
+     * because they are arbitrary caller strings and would fragment one refusal
+     * into one identity per typo; `invalidCount` is bounded and enough for a
+     * form to say how many entries to fix.
+     */
+    EmailTopicsInvalid: {
+        statusCode: 400,
+        data: typeOnly<{ invalidCount: number }>(),
+    },
 } as const satisfies BaseErrorDeclarationsType;

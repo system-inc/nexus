@@ -24,6 +24,20 @@ export const RateLimiterModuleErrors = {
         data: typeOnly<{ limit: number; remaining: number; resetAt: number; resetAfter: number }>(),
     },
 
+    /**
+     * A rate limiter was asked for that the settings do not configure.
+     *
+     * One identifier for the missing named limiter and the missing entry for
+     * the running environment, with `missing` saying which: both are the same
+     * deployment gap seen at two depths of the same lookup, and neither is
+     * anything the caller sent. 500 for that reason. The limiter name is not
+     * carried on the wire; the log row beside this one already has it.
+     */
+    RateLimiterNotConfigured: {
+        statusCode: 500,
+        data: typeOnly<{ missing: 'Limiter' | 'Environment' }>(),
+    },
+
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so

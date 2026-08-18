@@ -6,6 +6,18 @@ export const SystemLogModuleErrors = {
     // No system log issue matches the identifier given.
     SystemLogIssueNotFound: { statusCode: 404 },
 
+    /**
+     * A fingerprint is claimed by a hash row whose issue does not resolve.
+     *
+     * A replica that has the hash row and not yet the issue row looks exactly
+     * like a genuinely broken mapping from here. Either way the unique index
+     * has already refused a second issue for this fingerprint, so the write
+     * cannot proceed. Kept a throw deliberately: swallowing it would record
+     * the occurrence nowhere while reporting success. The fingerprint is not
+     * carried, since it is a hash of caller-influenced content.
+     */
+    SystemLogFingerprintIssueUnresolvable: { statusCode: 500 },
+
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
@@ -71,4 +83,18 @@ export const SystemLogModuleErrors = {
      * arriving.
      */
     SystemLogReportFailed: {},
+
+    /**
+     * The report schedule named a cron the parser rejects.
+     *
+     * 500 and boot-time: `onCreate` throws before the worker serves anything and
+     * nothing catches it, so a bad expression takes the whole worker down rather
+     * than one call. Declared rather than bare because that failure still runs
+     * on Cloudflare and reaches the trace stream, where the expression belongs in
+     * data instead of minting one identity per typo.
+     */
+    SystemLogReportScheduleCronInvalid: {
+        statusCode: 500,
+        data: typeOnly<{ cronExpression: string }>(),
+    },
 } as const satisfies BaseErrorDeclarationsType;

@@ -117,4 +117,54 @@ export const PostModuleErrors = {
 
     // A comment body was required and arrived empty.
     CommentContentMissing: { statusCode: 400 },
+
+    /**
+     * A post resolved from a query row could not then be loaded.
+     *
+     * Not a miss: the row came back, so the post existed a statement ago and
+     * its id is in hand. Reaching here means it vanished between two queries
+     * or the join dropped it, which is our fault and never the caller's, so
+     * 500 rather than the 404 this would otherwise be mistaken for. The id is
+     * not carried, because a post we just failed to load is not one we should
+     * be describing on the wire.
+     */
+    PostResolvedButNotLoaded: { statusCode: 500 },
+
+    /**
+     * A field was read off a post whose relation the query did not load.
+     *
+     * A programming fault in the resolver, not anything the caller sent: the
+     * selection set reached a getter whose backing relation was never joined,
+     * so no different request would avoid it. `relation` names which one, and
+     * the set is closed because it is our own field names, not caller input.
+     */
+    PostRelationNotLoaded: {
+        statusCode: 500,
+        data: typeOnly<{ relation: 'Topic' }>(),
+    },
+
+    /**
+     * A database row arrived without the identifier every entity needs.
+     *
+     * `fromRow` builds an entity from a row we selected, so a missing id is our
+     * query or our mapping having gone wrong rather than anything a caller sent.
+     * `entity` says which of the three hydrators refused, which is the only part
+     * that varies between them.
+     */
+    PostRowIdentifierMissing: {
+        statusCode: 500,
+        data: typeOnly<{ entity: 'Post' | 'PostAttachment' | 'PostTopic' }>(),
+    },
+
+    /**
+     * A post was moved between two statuses the lifecycle does not connect.
+     *
+     * 409 rather than 400: the request named a real status and the post is in a
+     * real state, and what refused is the pair. A caller that reloads the post
+     * sees why. Both statuses are our own enum, so they travel.
+     */
+    PostStatusTransitionInvalid: {
+        statusCode: 409,
+        data: typeOnly<{ from: string; to: string }>(),
+    },
 } as const satisfies BaseErrorDeclarationsType;

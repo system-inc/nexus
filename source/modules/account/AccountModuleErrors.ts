@@ -115,6 +115,26 @@ export const AccountModuleErrors = {
         data: typeOnly<{ expectedScope: string }>(),
     },
 
+    /**
+     * An attempt was aimed at a challenge that is not the session's current
+     * one.
+     *
+     * 409 rather than 404: the challenge may well exist, it is simply not the
+     * one being asked for now, so the state of the session is what refuses.
+     * Answering 404 would let a caller walk challenge ids to learn which are
+     * real.
+     */
+    AuthenticationChallengeNotCurrent: { statusCode: 409 },
+
+    /**
+     * A challenge was set on a session that already carries one.
+     *
+     * Overwriting would abandon a live challenge and its attempt count, which
+     * is how a rate limit gets reset by asking twice, so the second request is
+     * refused rather than served.
+     */
+    AuthenticationChallengeAlreadySet: { statusCode: 409 },
+
     // An operation requiring the administrator role was attempted without it.
     AdministratorRoleRequired: { statusCode: 403 },
 
@@ -129,6 +149,60 @@ export const AccountModuleErrors = {
      * indistinguishable to a caller probing for valid accounts.
      */
     AccountPasswordIncorrect: { statusCode: 401 },
+
+    /**
+     * A password path reached the encrypted-authentication branch, which has no
+     * implementation behind it.
+     *
+     * 501 rather than 500: nothing broke, the feature flag is simply on and the
+     * code behind it was never written. Raised by both the verify and the create
+     * path, because they are one gap seen twice and the remedy is the same;
+     * `operation` says which door was tried so a run of these reads as
+     * sign-in-is-down rather than password-changes-are-down.
+     *
+     * On the authentication path, so an account with the flag set cannot sign in
+     * at all.
+     */
+    AccountEncryptedAuthenticationNotImplemented: {
+        statusCode: 501,
+        data: typeOnly<{ operation: 'VerifyPassword' | 'CreatePassword' }>(),
+    },
+
+    /**
+     * An active password row carries no hash to verify against.
+     *
+     * 500 rather than {@link AccountPasswordNotFound}: the row was found and is
+     * Active, so an empty hash is our write having gone wrong rather than the
+     * caller having no password. Verification falls through to here after every
+     * other branch, so this must stay a throw: returning instead would report a
+     * password as verified that was never checked.
+     */
+    AccountPasswordHashMissing: { statusCode: 500 },
+
+    /**
+     * A registration completion carried no email address in its session scope
+     * data.
+     *
+     * 500 because the address is written into the session when registration
+     * starts rather than sent with the completing request: a caller cannot
+     * supply it and cannot fix its absence.
+     */
+    AccountRegistrationEmailAddressMissing: { statusCode: 500 },
+
+    /**
+     * Encrypted account provisioning was asked for without the material it
+     * needs.
+     *
+     * One identifier for the missing encryption configuration and the missing
+     * password, with `missing` saying which: both are the client having started
+     * an encrypted registration and not finished describing it, and both are
+     * fixed the same way, by sending the field. 400 because the caller can send
+     * something different and succeed.
+     */
+    AccountEncryptedRegistrationInputMissing: {
+        statusCode: 400,
+        data: typeOnly<{ missing: 'EncryptionConfiguration' | 'Password' }>(),
+    },
 
     /**
      * A session tried to delete itself.
@@ -427,4 +501,148 @@ export const AccountModuleErrors = {
      * direction: that one has not been finished, this one already has.
      */
     EmailVerificationNotPending: { statusCode: 403 },
+
+    /*
+     * Entity guards, below.
+     *
+     * These fire on the row itself rather than at a resolver, after whatever
+     * checks the caller passed. They are 409 rather than 400 for that reason:
+     * the request was well formed and the gates above accepted it, so what
+     * refused is the record's own state, which either moved underneath the
+     * caller or was never in the shape the operation assumes.
+     */
+
+    /**
+     * A session status change was asked for on a session that is not active.
+     *
+     * An expired or revoked session is terminal: nothing moves it back, so a
+     * caller retrying the transition loops.
+     */
+    AccountSessionNotActive: { statusCode: 409 },
+
+    /**
+     * An access check ran before the roles it reads were loaded.
+     *
+     * 500 rather than a refusal, and the only one in this block that is ours:
+     * the caller asked a legitimate question and the code answering it forgot
+     * its `with`. Answering anyway would deny access on missing data, which
+     * reads as a permission bug rather than a loading one.
+     */
+    AccountSessionAccessRolesNotLoaded: { statusCode: 500 },
+
+    /**
+     * An entity method read a relation the query never loaded.
+     *
+     * The same fault as {@link AccountSessionAccessRolesNotLoaded} seen on the
+     * other entities, and kept apart from it only because that one names the
+     * session's roles specifically and is already thrown by name. `relation`
+     * says which `with` was forgotten. 500 for the same reason: the caller
+     * asked a legitimate question and answering it on absent data would deny
+     * access or report an empty list as fact.
+     */
+    AccountRelationNotLoaded: {
+        statusCode: 500,
+        data: typeOnly<{ relation: 'Entitlements' | 'Profile' }>(),
+    },
+
+    /**
+     * A status change was asked for that the entity's own state machine
+     * refuses.
+     *
+     * One identifier for the password and authentication-session guards, with
+     * `entity` saying which: both are a terminal or disallowed transition
+     * reached after the resolver's checks passed, so the record's own state is
+     * what refused. 409 for the reason the block above gives. The from and to
+     * values are not carried, because they are our own enum members and the
+     * fact that the move is disallowed is the whole message.
+     */
+    AccountStatusTransitionDenied: {
+        statusCode: 409,
+        data: typeOnly<{ entity: 'AccountPassword' | 'AuthenticationSession' }>(),
+    },
+
+    /**
+     * An unlock was asked for on an account that is not locked.
+     *
+     * Usually a second unlock arriving after the first succeeded, which is a
+     * conflict rather than a fault: the account is already in the state the
+     * caller wanted.
+     */
+    AccountLockNotLocked: { statusCode: 409 },
+
+    /**
+     * An unlock or a revocation carried no actor.
+     *
+     * The account and profile of whoever acted are written onto the row as the
+     * audit trail, so an operation without them would leave a record nobody can
+     * be held to. 500 because the actor comes from the session rather than the
+     * request body: a caller cannot supply it and cannot fix its absence.
+     */
+    AccountActorMissing: {
+        statusCode: 500,
+        data: typeOnly<{
+            operation: 'Unlock' | 'RevokeRole';
+            missing: 'AccountIdentifier' | 'ProfileIdentifier';
+        }>(),
+    },
+
+    /**
+     * A role assignment was modified after it had been revoked.
+     *
+     * Revocation is terminal, so this is a write racing one that already
+     * landed rather than a caller asking for something impossible.
+     */
+    AccessRoleAssignmentRevoked: { statusCode: 409 },
+
+    /**
+     * A session context arrived as something other than an account session.
+     *
+     * The account-policy check only knows how to reason about
+     * `SessionAccountContext`; anything else is a wiring fault in whatever
+     * produced the context, not a value the caller chose, so 500. The actual
+     * type is not carried, because it is an internal class name.
+     */
+    AccountSessionContextUnexpectedType: { statusCode: 500 },
+
+    /**
+     * An authentication challenge type has no service or no trust score behind
+     * it.
+     *
+     * Challenge types are registered at import by the module's own decorators,
+     * so a type with nothing behind it is a build that registered the enum and
+     * not the implementation. `missing` separates the two lookups, which fail
+     * in different places for the same underlying gap. 500 because no request
+     * the caller could send would find the missing registration. The type
+     * string is not carried, since it reaches these lookups from stored session
+     * state.
+     */
+    AuthenticationChallengeNotRegistered: {
+        statusCode: 500,
+        data: typeOnly<{ missing: 'Service' | 'TrustScore' }>(),
+    },
+
+    /**
+     * An authentication session reached challenge selection with no challenge
+     * data.
+     *
+     * Covers the session whose `challenges` relation is absent and the email
+     * challenge carrying no `challengeData`. One identifier because both are
+     * the same fact to the caller, the flow cannot pick or send a challenge,
+     * and `missing` says which half is gone. 500: the data is written by our
+     * own flow when the session starts.
+     */
+    AuthenticationChallengeDataMissing: {
+        statusCode: 500,
+        data: typeOnly<{ missing: 'SessionChallenges' | 'EmailChallengeData' }>(),
+    },
+
+    /**
+     * Encrypted session provisioning ran against an account with no active
+     * credential.
+     *
+     * Separate from {@link AccountPasswordNotFound}, which answers a caller who
+     * asked about a password: this fires mid-provisioning on an account that
+     * already authenticated, so it is our state being wrong rather than theirs.
+     */
+    AccountActiveCredentialMissing: { statusCode: 500 },
 } as const satisfies BaseErrorDeclarationsType;
