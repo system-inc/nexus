@@ -3,7 +3,7 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
+import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
 import {
     isImportSpecifierIdentifier,
     isMemberExpressionPropertyIdentifier,
@@ -14,7 +14,7 @@ import {
     isTypePropertySignatureKeyIdentifier,
     getEnclosingFunctionName,
     getEnclosingTypeDeclarationName,
-} from '../utilities/IdentifierContextUtilities.ts';
+} from '@nexus/code-quality/eslint/utilities/IdentifierContextUtilities.ts';
 
 /*
  * Options — which files may keep a framework's mandated spellings.

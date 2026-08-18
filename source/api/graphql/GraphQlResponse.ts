@@ -1,4 +1,4 @@
-import type { GraphQlErrorInterface } from './GraphQlError';
+import type { GraphQlErrorInterface } from '@nexus/source/api/graphql/GraphQlError';
 
 /**
  * What a GraphQL endpoint answers with, and how to read an error out of it.

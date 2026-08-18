@@ -25,7 +25,7 @@
  */
 
 // Dependencies - Local Components
-import { formatLargeNumber } from '../type/Number';
+import { formatLargeNumber } from '@nexus/source/utilities/type/Number';
 
 // ================================================================================================
 // Units

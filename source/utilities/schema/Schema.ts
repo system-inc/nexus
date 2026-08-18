@@ -2,16 +2,16 @@
 import type { TranslationTemplateType } from '@nexus/source/utilities/localization/TranslationTemplate';
 
 // Dependencies - Types
-import type { BaseSchema } from './schemas/BaseSchema';
+import type { BaseSchema } from '@nexus/source/utilities/schema/schemas/BaseSchema';
 
 // Dependencies - Local Components
-import { ArraySchema } from './schemas/ArraySchema';
-import { BooleanSchema } from './schemas/BooleanSchema';
-import { DateSchema } from './schemas/DateSchema';
-import { FileSchema } from './schemas/FileSchema';
-import { NumberSchema } from './schemas/NumberSchema';
-import { ObjectSchema, type ObjectShapeType } from './schemas/ObjectSchema';
-import { StringSchema } from './schemas/StringSchema';
+import { ArraySchema } from '@nexus/source/utilities/schema/schemas/ArraySchema';
+import { BooleanSchema } from '@nexus/source/utilities/schema/schemas/BooleanSchema';
+import { DateSchema } from '@nexus/source/utilities/schema/schemas/DateSchema';
+import { FileSchema } from '@nexus/source/utilities/schema/schemas/FileSchema';
+import { NumberSchema } from '@nexus/source/utilities/schema/schemas/NumberSchema';
+import { ObjectSchema, type ObjectShapeType } from '@nexus/source/utilities/schema/schemas/ObjectSchema';
+import { StringSchema } from '@nexus/source/utilities/schema/schemas/StringSchema';
 
 /*
  * Type - SchemaValidationMessageIdentifier

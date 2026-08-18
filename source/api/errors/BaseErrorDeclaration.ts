@@ -1,4 +1,4 @@
-import type { ArgumentsWhenData } from '../../utilities/type/Types';
+import type { ArgumentsWhenData } from '@nexus/source/utilities/type/Types';
 
 /**
  * What a failure is, and how one is declared.

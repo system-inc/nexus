@@ -2,8 +2,8 @@
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
-import { getMemberExpressionNames } from '../utilities/MemberExpressionUtilities.ts';
+import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { getMemberExpressionNames } from '@nexus/code-quality/eslint/utilities/MemberExpressionUtilities.ts';
 
 // Rule
 type MessageIdsType = 'reactHookArrow' | 'addEventListenerArrow' | 'multilineArrow';

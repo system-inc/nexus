@@ -35,7 +35,7 @@
  */
 
 // Dependencies - Local Components
-import { exitProcessWithError } from '../../process/Process';
+import { exitProcessWithError } from '@nexus/source/utilities/process/Process';
 
 /**
  * The canonical shape of a parsed flag bag.

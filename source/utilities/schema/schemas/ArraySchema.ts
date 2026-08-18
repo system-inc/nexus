@@ -1,9 +1,12 @@
 // Dependencies - Types
-import type { SchemaValidationResultInterface, ValidatorMessageOverridesArgumentType } from '../Schema';
+import type {
+    SchemaValidationResultInterface,
+    ValidatorMessageOverridesArgumentType,
+} from '@nexus/source/utilities/schema/Schema';
 
 // Dependencies - Local Components
-import { normalizeValidatorMessageOverrides } from '../Schema';
-import { BaseSchema } from './BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/utilities/schema/Schema';
+import { BaseSchema } from '@nexus/source/utilities/schema/schemas/BaseSchema';
 
 // Class - ArraySchema
 // Schema for validating arrays with item-level validation

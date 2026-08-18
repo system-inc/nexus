@@ -1,4 +1,4 @@
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
+import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
 
 // The failures the Feedback module can report.
 export const FeedbackModuleErrors = {

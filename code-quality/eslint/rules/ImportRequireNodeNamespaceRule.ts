@@ -15,8 +15,8 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
-import { getImportDeclarationSource } from '../utilities/ImportSourceUtilities.ts';
+import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { getImportDeclarationSource } from '@nexus/code-quality/eslint/utilities/ImportSourceUtilities.ts';
 
 // Types
 type MessageIdsType = 'requireNamespaceImport' | 'requireNodePrefix' | 'requireCorrectAlias';

@@ -16,8 +16,8 @@
  */
 
 // Dependencies - Utilities
-import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
-import { createImportSourceVisitors } from '../utilities/ImportSourceUtilities.ts';
+import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createImportSourceVisitors } from '@nexus/code-quality/eslint/utilities/ImportSourceUtilities.ts';
 
 // Rule
 type MessageIdsType = 'forbiddenProjectImport';

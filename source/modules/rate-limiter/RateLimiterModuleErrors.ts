@@ -1,8 +1,8 @@
-import type { BaseErrorDataInterface } from '../../api/errors/BaseError';
-import { isBaseErrorData } from '../../api/errors/BaseError';
-import { BaseErrorIdentifierKeys } from '../../api/errors/BaseErrorIdentifiers';
-import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
-import { typeOnly } from '../../utilities/type/Types';
+import type { BaseErrorDataInterface } from '@nexus/source/api/errors/BaseError';
+import { isBaseErrorData } from '@nexus/source/api/errors/BaseError';
+import { BaseErrorIdentifierKeys } from '@nexus/source/api/errors/BaseErrorIdentifiers';
+import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
+import { typeOnly } from '@nexus/source/utilities/type/Types';
 
 /**
  * The failures the rate limiter module can report.

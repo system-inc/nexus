@@ -3,7 +3,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Local Components
-import { parseJson } from './Json';
+import { parseJson } from '@nexus/source/utilities/structured-text/Json';
 
 /**
  * How an attempt to read and parse a JSON file turned out.

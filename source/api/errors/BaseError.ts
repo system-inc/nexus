@@ -1,8 +1,8 @@
 // Runtime-neutral error types for Base API errors. No DOM, no framework, no transport assumptions.
 
-import type { GraphQlErrorInterface } from '../graphql/GraphQlError';
-import { BaseErrorIdentifierKeys } from './BaseErrorIdentifiers';
-import type { BaseErrorIdentifierType } from './BaseErrorIdentifiers';
+import type { GraphQlErrorInterface } from '@nexus/source/api/graphql/GraphQlError';
+import { BaseErrorIdentifierKeys } from '@nexus/source/api/errors/BaseErrorIdentifiers';
+import type { BaseErrorIdentifierType } from '@nexus/source/api/errors/BaseErrorIdentifiers';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
 // live in BaseErrorIdentifiers beside this file.

@@ -2,31 +2,33 @@
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
 // Dependencies - Local Components
-import boundaryNoInternalImportRule from './rules/BoundaryNoInternalImportRule.ts';
-import boundaryNoNexusOutsideImportRule from './rules/BoundaryNoNexusOutsideImportRule.ts';
-import boundaryNoProjectImportRule from './rules/BoundaryNoProjectImportRule.ts';
-import ConsistencyNoAbbreviatedIdentifierRule from './rules/ConsistencyNoAbbreviatedIdentifierRule.ts';
-import ConsistencyNoAmbiguousIdentifierRule from './rules/ConsistencyNoAmbiguousIdentifierRule.ts';
-import ConsistencyNoBooleanOutcomeRule from './rules/ConsistencyNoBooleanOutcomeRule.ts';
-import ConsistencyNoEnumRule from './rules/ConsistencyNoEnumRule.ts';
-import ConsistencyNoLongLineCommentRule from './rules/ConsistencyNoLongLineCommentRule.ts';
-import ConsistencyNoMultilineArrowFunctionRule from './rules/ConsistencyNoMultilineArrowFunctionRule.ts';
-import ConsistencyNoScreamingSnakeCaseRule from './rules/ConsistencyNoScreamingSnakeCaseRule.ts';
-import ConsistencyNoShoutingRule from './rules/ConsistencyNoShoutingRule.ts';
-import ConsistencyNoSingleLineJsDocRule from './rules/ConsistencyNoSingleLineJsDocRule.ts';
-import ConsistencyNoStutteringNameRule from './rules/ConsistencyNoStutteringNameRule.ts';
-import ConsistencyNoUtilsFolderRule from './rules/ConsistencyNoUtilsFolderRule.ts';
-import ConsistencyRequireConstantCasingRule from './rules/ConsistencyRequireConstantCasingRule.ts';
-import ConsistencyRequireTypeSuffixRule from './rules/ConsistencyRequireTypeSuffixRule.ts';
-import ImportNoForbiddenSourceRule from './rules/ImportNoForbiddenSourceRule.ts';
-import ImportRequireModuleAliasRule from './rules/ImportRequireModuleAliasRule.ts';
-import ImportRequireNodeNamespaceRule from './rules/ImportRequireNodeNamespaceRule.ts';
-import localizationNoUntranslatedValueRule from './rules/LocalizationNoUntranslatedValueRule.ts';
+import boundaryNoInternalImportRule from '@nexus/code-quality/eslint/rules/BoundaryNoInternalImportRule.ts';
+import importRequirePathAliasRule from '@nexus/code-quality/eslint/rules/ImportRequirePathAliasRule.ts';
+import boundaryNoNexusOutsideImportRule from '@nexus/code-quality/eslint/rules/BoundaryNoNexusOutsideImportRule.ts';
+import boundaryNoProjectImportRule from '@nexus/code-quality/eslint/rules/BoundaryNoProjectImportRule.ts';
+import ConsistencyNoAbbreviatedIdentifierRule from '@nexus/code-quality/eslint/rules/ConsistencyNoAbbreviatedIdentifierRule.ts';
+import ConsistencyNoAmbiguousIdentifierRule from '@nexus/code-quality/eslint/rules/ConsistencyNoAmbiguousIdentifierRule.ts';
+import ConsistencyNoBooleanOutcomeRule from '@nexus/code-quality/eslint/rules/ConsistencyNoBooleanOutcomeRule.ts';
+import ConsistencyNoEnumRule from '@nexus/code-quality/eslint/rules/ConsistencyNoEnumRule.ts';
+import ConsistencyNoLongLineCommentRule from '@nexus/code-quality/eslint/rules/ConsistencyNoLongLineCommentRule.ts';
+import ConsistencyNoMultilineArrowFunctionRule from '@nexus/code-quality/eslint/rules/ConsistencyNoMultilineArrowFunctionRule.ts';
+import ConsistencyNoScreamingSnakeCaseRule from '@nexus/code-quality/eslint/rules/ConsistencyNoScreamingSnakeCaseRule.ts';
+import ConsistencyNoShoutingRule from '@nexus/code-quality/eslint/rules/ConsistencyNoShoutingRule.ts';
+import ConsistencyNoSingleLineJsDocRule from '@nexus/code-quality/eslint/rules/ConsistencyNoSingleLineJsDocRule.ts';
+import ConsistencyNoStutteringNameRule from '@nexus/code-quality/eslint/rules/ConsistencyNoStutteringNameRule.ts';
+import ConsistencyNoUtilsFolderRule from '@nexus/code-quality/eslint/rules/ConsistencyNoUtilsFolderRule.ts';
+import ConsistencyRequireConstantCasingRule from '@nexus/code-quality/eslint/rules/ConsistencyRequireConstantCasingRule.ts';
+import ConsistencyRequireTypeSuffixRule from '@nexus/code-quality/eslint/rules/ConsistencyRequireTypeSuffixRule.ts';
+import ImportNoForbiddenSourceRule from '@nexus/code-quality/eslint/rules/ImportNoForbiddenSourceRule.ts';
+import ImportRequireModuleAliasRule from '@nexus/code-quality/eslint/rules/ImportRequireModuleAliasRule.ts';
+import ImportRequireNodeNamespaceRule from '@nexus/code-quality/eslint/rules/ImportRequireNodeNamespaceRule.ts';
+import localizationNoUntranslatedValueRule from '@nexus/code-quality/eslint/rules/LocalizationNoUntranslatedValueRule.ts';
 
 // Nexus plugin rules map
 const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]>> = {
     // Boundary
     'boundary-no-internal-import': boundaryNoInternalImportRule,
+    'import-require-path-alias': importRequirePathAliasRule,
     'boundary-no-nexus-outside-import': boundaryNoNexusOutsideImportRule,
     'boundary-no-project-import': boundaryNoProjectImportRule,
 

@@ -1,9 +1,9 @@
 // Dependencies - Types
-import type { ValidatorMessageOverridesArgumentType } from '../Schema';
+import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/utilities/schema/Schema';
 
 // Dependencies - Local Components
-import { normalizeValidatorMessageOverrides } from '../Schema';
-import { BaseSchema } from './BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/utilities/schema/Schema';
+import { BaseSchema } from '@nexus/source/utilities/schema/schemas/BaseSchema';
 
 // Class - DateSchema
 // Schema for validating Date values with date-specific validators

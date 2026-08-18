@@ -1,20 +1,20 @@
-import { BaseErrors } from './BaseErrors';
-import { AccountModuleErrors } from '../../modules/account/AccountModuleErrors';
-import { ChatModuleErrors } from '../../modules/chat/ChatModuleErrors';
-import { ContactModuleErrors } from '../../modules/contact/ContactModuleErrors';
-import { EmailEngagementClientModuleErrors } from '../../modules/email-engagement-client/EmailEngagementClientModuleErrors';
-import { EmailPreferencesModuleErrors } from '../../modules/email-preferences/EmailPreferencesModuleErrors';
-import { EmailSendingModuleErrors } from '../../modules/email-sending/EmailSendingModuleErrors';
-import { EmailWorkerModuleErrors } from '../../modules/email-worker/EmailWorkerModuleErrors';
-import { FeedbackModuleErrors } from '../../modules/feedback/FeedbackModuleErrors';
-import { FileStorageModuleErrors } from '../../modules/file-storage/FileStorageModuleErrors';
-import { FileStorageUploadModuleErrors } from '../../modules/file-storage-upload/FileStorageUploadModuleErrors';
-import { NotificationModuleErrors } from '../../modules/notification/NotificationModuleErrors';
-import { PostModuleErrors } from '../../modules/post/PostModuleErrors';
-import { RateLimiterModuleErrors } from '../../modules/rate-limiter/RateLimiterModuleErrors';
-import { SupportModuleErrors } from '../../modules/support/SupportModuleErrors';
-import { SystemLogModuleErrors } from '../../modules/system-log/SystemLogModuleErrors';
-import type { BaseErrorDeclarationsType } from './BaseErrorDeclaration';
+import { BaseErrors } from '@nexus/source/api/errors/BaseErrors';
+import { AccountModuleErrors } from '@nexus/source/modules/account/AccountModuleErrors';
+import { ChatModuleErrors } from '@nexus/source/modules/chat/ChatModuleErrors';
+import { ContactModuleErrors } from '@nexus/source/modules/contact/ContactModuleErrors';
+import { EmailEngagementClientModuleErrors } from '@nexus/source/modules/email-engagement-client/EmailEngagementClientModuleErrors';
+import { EmailPreferencesModuleErrors } from '@nexus/source/modules/email-preferences/EmailPreferencesModuleErrors';
+import { EmailSendingModuleErrors } from '@nexus/source/modules/email-sending/EmailSendingModuleErrors';
+import { EmailWorkerModuleErrors } from '@nexus/source/modules/email-worker/EmailWorkerModuleErrors';
+import { FeedbackModuleErrors } from '@nexus/source/modules/feedback/FeedbackModuleErrors';
+import { FileStorageModuleErrors } from '@nexus/source/modules/file-storage/FileStorageModuleErrors';
+import { FileStorageUploadModuleErrors } from '@nexus/source/modules/file-storage-upload/FileStorageUploadModuleErrors';
+import { NotificationModuleErrors } from '@nexus/source/modules/notification/NotificationModuleErrors';
+import { PostModuleErrors } from '@nexus/source/modules/post/PostModuleErrors';
+import { RateLimiterModuleErrors } from '@nexus/source/modules/rate-limiter/RateLimiterModuleErrors';
+import { SupportModuleErrors } from '@nexus/source/modules/support/SupportModuleErrors';
+import { SystemLogModuleErrors } from '@nexus/source/modules/system-log/SystemLogModuleErrors';
+import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
 
 /**
  * Every identifier base and its stock modules can report, from one object.

@@ -2,12 +2,12 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
+import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
 import {
     isImportSpecifierIdentifier,
     isMemberExpressionPropertyIdentifier,
     isObjectLiteralKeyIdentifier,
-} from '../utilities/IdentifierContextUtilities.ts';
+} from '@nexus/code-quality/eslint/utilities/IdentifierContextUtilities.ts';
 
 // Rule
 type MessageIdsType = 'noAmbiguousE' | 'noSingleLetter' | 'noUnderscore';

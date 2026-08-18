@@ -31,10 +31,10 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Local Components
-import { isShoutedToken, maskCodeAndCommands } from '../../../source/utilities/prose/Shouting.ts';
+import { isShoutedToken, maskCodeAndCommands } from '@nexus/source/utilities/prose/Shouting.ts';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '../utilities/CreateEsLintRule.ts';
+import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
 
 // Rule
 type MessageIdsType = 'shoutingInComment';

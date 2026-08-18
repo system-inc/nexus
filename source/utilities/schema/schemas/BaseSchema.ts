@@ -1,8 +1,12 @@
 // Dependencies - Types
-import type { ValidatorType, SchemaValidationResultInterface, ValidatorMessageOverridesArgumentType } from '../Schema';
+import type {
+    ValidatorType,
+    SchemaValidationResultInterface,
+    ValidatorMessageOverridesArgumentType,
+} from '@nexus/source/utilities/schema/Schema';
 
 // Dependencies - Local Components
-import { normalizeValidatorMessageOverrides } from '../Schema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/utilities/schema/Schema';
 
 // Class - BaseSchema
 // Abstract base class for all schema types providing validation orchestration and common modifiers

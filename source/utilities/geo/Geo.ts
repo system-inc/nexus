@@ -1,9 +1,9 @@
 // Dependencies - Types
-import type { CountryInterface, Countries } from './Countries';
+import type { CountryInterface, Countries } from '@nexus/source/utilities/geo/Countries';
 
 // Dependencies - Local Components
-import { degreesToRadians } from '../math/Math';
-import { getCountryByCode } from './Countries';
+import { degreesToRadians } from '@nexus/source/utilities/math/Math';
+import { getCountryByCode } from '@nexus/source/utilities/geo/Countries';
 
 // Function to calculate the Haversine distance between two geographical points
 export function haversineDistanceInKilometers(

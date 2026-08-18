@@ -1,5 +1,5 @@
-import { typeOnly } from '../../utilities/type/Types';
-import type { BaseErrorDeclarationsType } from './BaseErrorDeclaration';
+import { typeOnly } from '@nexus/source/utilities/type/Types';
+import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
 
 /**
  * The failures the framework itself can report.

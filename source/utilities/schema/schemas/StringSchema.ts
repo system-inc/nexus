@@ -1,10 +1,10 @@
 // Dependencies - Types
-import type { ValidatorMessageOverridesArgumentType } from '../Schema';
+import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/utilities/schema/Schema';
 
 // Dependencies - Local Components
-import { normalizeValidatorMessageOverrides } from '../Schema';
-import { isValidEmailAddress, isValidUsername } from '../validators/StringValidators';
-import { BaseSchema } from './BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/utilities/schema/Schema';
+import { isValidEmailAddress, isValidUsername } from '@nexus/source/utilities/schema/validators/StringValidators';
+import { BaseSchema } from '@nexus/source/utilities/schema/schemas/BaseSchema';
 
 /*
  * Type - UniquenessOutcome

@@ -34,7 +34,7 @@
  * heuristic. Reading the real table means a currency added there is never mistaken for shouting here.
  */
 // Dependencies - Local Components
-import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '../money/Currencies.ts';
+import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '@nexus/source/utilities/money/Currencies.ts';
 
 const currencyCodes = new Set([...Object.keys(DefaultCurrencies), ...ZeroDecimalCurrencyCodes]);
 
