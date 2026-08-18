@@ -10,14 +10,14 @@
 import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
-// Fallback used when discovery fails (no tsconfig, parse error, etc.). Keeps
+// Fallback used when discovery fails (no configuration, parse error, etc.). Keeps
 // Structure projects linting correctly even from the very first commit, before
-// they have a tsconfig in place. `@nexus/` is intentionally excluded because it
+// they have a configuration in place. `@nexus/` is intentionally excluded because it
 // has its own dedicated group ('Nexus') with separate ordering semantics.
 const defaultFirstPartyAliases: readonly string[] = ['@structure/', '@project/'];
 
 // Module-level cache. The list of aliases is stable for the lifetime of the
-// ESLint process — tsconfig doesn't change between rule invocations within a
+// ESLint process — the configuration doesn't change between rule invocations within a
 // single run, and ESLint spins up a fresh process per CLI invocation anyway.
 let cachedFirstPartyAliases: readonly string[] | null = null;
 
@@ -79,7 +79,7 @@ function stripJsonComments(text: string): string {
 
 // Walks upward from `startDirectory` until it finds a `tsconfig.json`. Returns
 // the absolute path or null. Stops at the filesystem root.
-function findNearestTsconfig(startDirectory: string): string | null {
+function findNearestTypeScriptConfiguration(startDirectory: string): string | null {
     let currentDirectory = NodePath.resolve(startDirectory);
     while(true) {
         const candidate = NodePath.join(currentDirectory, 'tsconfig.json');
@@ -93,10 +93,10 @@ function findNearestTsconfig(startDirectory: string): string | null {
 // Parses a tsconfig.json and extracts the list of alias prefixes whose targets
 // point at a local path (anything starting with `./`). Returns an empty array
 // on any failure so the caller can fall back to defaults.
-function readFirstPartyAliasesFromTsconfig(tsconfigPath: string): string[] {
+function readFirstPartyAliasesFromTypeScriptConfiguration(typeScriptConfigurationFile: string): string[] {
     let parsed: { compilerOptions?: { paths?: Record<string, string[]> } };
     try {
-        const content = NodeFileSystem.readFileSync(tsconfigPath, 'utf-8');
+        const content = NodeFileSystem.readFileSync(typeScriptConfigurationFile, 'utf-8');
         parsed = JSON.parse(stripJsonComments(content));
     } catch {
         return [];
@@ -123,13 +123,13 @@ function readFirstPartyAliasesFromTsconfig(tsconfigPath: string): string[] {
 export function getFirstPartyAliases(): readonly string[] {
     if(cachedFirstPartyAliases !== null) return cachedFirstPartyAliases;
 
-    const tsconfigPath = findNearestTsconfig(process.cwd());
-    if(!tsconfigPath) {
+    const typeScriptConfigurationFile = findNearestTypeScriptConfiguration(process.cwd());
+    if(!typeScriptConfigurationFile) {
         cachedFirstPartyAliases = defaultFirstPartyAliases;
         return cachedFirstPartyAliases;
     }
 
-    const discovered = readFirstPartyAliasesFromTsconfig(tsconfigPath);
+    const discovered = readFirstPartyAliasesFromTypeScriptConfiguration(typeScriptConfigurationFile);
     cachedFirstPartyAliases = discovered.length > 0 ? discovered : defaultFirstPartyAliases;
     return cachedFirstPartyAliases;
 }

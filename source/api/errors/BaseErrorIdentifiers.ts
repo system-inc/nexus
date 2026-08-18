@@ -2,7 +2,11 @@ import { BaseErrors } from './BaseErrors';
 import { AccountModuleErrors } from '../../modules/account/AccountModuleErrors';
 import { ChatModuleErrors } from '../../modules/chat/ChatModuleErrors';
 import { ContactModuleErrors } from '../../modules/contact/ContactModuleErrors';
-import { EmailModuleErrors } from '../../modules/email/EmailModuleErrors';
+import { EmailEngagementClientModuleErrors } from '../../modules/email-engagement-client/EmailEngagementClientModuleErrors';
+import { EmailPreferencesModuleErrors } from '../../modules/email-preferences/EmailPreferencesModuleErrors';
+import { EmailSendingModuleErrors } from '../../modules/email-sending/EmailSendingModuleErrors';
+import { EmailWorkerModuleErrors } from '../../modules/email-worker/EmailWorkerModuleErrors';
+import { FeedbackModuleErrors } from '../../modules/feedback/FeedbackModuleErrors';
 import { FileStorageModuleErrors } from '../../modules/file-storage/FileStorageModuleErrors';
 import { NotificationModuleErrors } from '../../modules/notification/NotificationModuleErrors';
 import { PostModuleErrors } from '../../modules/post/PostModuleErrors';
@@ -17,9 +21,9 @@ import type { BaseErrorDeclarationsType } from './BaseErrorDeclaration';
  * Authored per subject, the framework's own in {@link BaseErrors} and a
  * module's beside that module under `modules/`, which is what keeps each file
  * describable. Composed here because a call site should not have to know which
- * file declared what it is raising: `base.error('ProfileNotFound')` reads the
- * same whether the identifier came from the account module or the router, and
- * moving a declaration between files touches no caller.
+ * file declared what it is raising. It is also what a client branches on, so
+ * the full union has to exist in one place even though the framework itself is
+ * narrowed to its own declarations.
  *
  * Many files to author in, one object to use.
  */
@@ -28,7 +32,11 @@ export const BaseErrorIdentifiers = {
     ...AccountModuleErrors,
     ...ChatModuleErrors,
     ...ContactModuleErrors,
-    ...EmailModuleErrors,
+    ...EmailEngagementClientModuleErrors,
+    ...EmailPreferencesModuleErrors,
+    ...EmailSendingModuleErrors,
+    ...EmailWorkerModuleErrors,
+    ...FeedbackModuleErrors,
     ...FileStorageModuleErrors,
     ...NotificationModuleErrors,
     ...PostModuleErrors,

@@ -97,8 +97,8 @@ export type ErrorDataType<
 /**
  * What a tier reports its failures through.
  *
- * One per tier: the framework, each module, each worker. `base.error(...)` and
- * `base.log.error(...)` are the same vocabulary reaching two places.
+ * One per tier: the framework, each module, each worker. `Base.error(...)` and
+ * `Base.log.error(...)` are the same vocabulary reaching two places.
  */
 export interface BaseErrorsInstance<Declarations extends BaseErrorDeclarationsType, RaisedError = Error> {
     /**

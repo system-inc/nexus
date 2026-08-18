@@ -100,7 +100,7 @@ export const NotificationModuleErrors = {
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
-     * `notificationModuleLog.error` will not accept them.
+     * `NotificationModule.error` will not accept them.
      *
      * These were `NotificationModuleLogEventsType` in `NotificationModuleLog.ts`
      * until this merge, a second vocabulary naming the notification module's

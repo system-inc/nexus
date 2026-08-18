@@ -19,7 +19,7 @@ export const ContactModuleErrors = {
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
-     * `contactModuleLog.error` will not accept them.
+     * `Contact.error` will not accept them.
      *
      * These were `ContactModuleLogEventsType` in `ContactModuleLog.ts` until
      * this merge, a second vocabulary naming the contact module's failures for

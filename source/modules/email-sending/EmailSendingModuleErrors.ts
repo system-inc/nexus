@@ -1,0 +1,17 @@
+import { typeOnly } from '../../utilities/type/Types';
+import type { BaseErrorDeclarationsType } from '../../api/errors/BaseErrorDeclaration';
+
+// The failures the EmailSending module can report.
+export const EmailSendingModuleErrors = {
+    /**
+     * An email could not be sent because the address is suppressed.
+     *
+     * Previously thrown as a bare `'EMAIL_SUPPRESSION_ERROR'` string literal
+     * that belonged to no union at all, which typechecked only because the
+     * field was typed `string`.
+     */
+    EmailAddressSuppressed: {
+        statusCode: 422,
+        data: typeOnly<{ toAddress: string; blockReason: string }>(),
+    },
+} as const satisfies BaseErrorDeclarationsType;

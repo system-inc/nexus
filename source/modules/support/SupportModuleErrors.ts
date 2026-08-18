@@ -116,7 +116,7 @@ export const SupportModuleErrors = {
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
-     * `supportModuleLog.error` will not accept them.
+     * `SupportModule.error` will not accept them.
      *
      * These were `SupportModuleLogEventsType` in `SupportModuleLog.ts` until
      * this merge, a second vocabulary naming the support module's failures for
@@ -226,4 +226,13 @@ export const SupportModuleErrors = {
      * real customer is caught by one.
      */
     SupportTicketFraudRejected: { data: typeOnly<{ fraudSignal: string }>() },
+
+    /**
+     * A submitted email address was not a valid address.
+     *
+     * The address itself is not carried. These routes are public, so the value
+     * is attacker-controlled and it is the submission rather than something we
+     * need in order to know what refused.
+     */
+    EmailAddressInvalid: { statusCode: 400 },
 } as const satisfies BaseErrorDeclarationsType;

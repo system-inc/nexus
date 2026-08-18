@@ -267,7 +267,7 @@ export const BaseErrors = {
 
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
-     * nothing refused and there is no caller to answer, so `base.error()` will
+     * nothing refused and there is no caller to answer, so `Base.error()` will
      * not accept them.
      *
      * These were `BaseLogEventsType` until this merge, a second vocabulary

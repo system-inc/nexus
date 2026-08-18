@@ -9,7 +9,7 @@ export const SystemLogModuleErrors = {
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
-     * `systemLogModuleLog.error` will not accept them.
+     * `SystemLogModule.error` will not accept them.
      *
      * These were `SystemLogModuleLogEventsType` in `SystemLogModuleLog.ts`
      * until this merge, a second vocabulary naming the system-log module's

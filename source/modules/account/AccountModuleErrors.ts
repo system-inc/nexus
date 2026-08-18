@@ -347,7 +347,7 @@ export const AccountModuleErrors = {
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
-     * `accountModuleLog.error` will not accept them.
+     * `AccountModule.error` will not accept them.
      *
      * These were `AccountModuleLogEventsType` in `AccountModuleLog.ts` until
      * this merge, a second vocabulary naming the account module's failures for
@@ -400,4 +400,31 @@ export const AccountModuleErrors = {
      * challenge-bank fallback.
      */
     AuthenticationChallengeSelectionFailed: { data: typeOnly<{ pickerStage: string }>() },
+
+    // Email verification
+
+    /**
+     * No email verification exists for the session, or for the code presented.
+     *
+     * One identifier for both lookups because they have the same cause from the
+     * caller's side: the verification they are trying to complete is not there.
+     */
+    EmailVerificationNotFound: { statusCode: 404 },
+
+    /**
+     * An email verification exists but has not been completed.
+     *
+     * 403 rather than 404: the verification is real, the caller simply has not
+     * finished it, and a client that retries the lookup on this one loops.
+     */
+    EmailVerificationIncomplete: { statusCode: 403 },
+
+    /**
+     * An email verification exists but is no longer pending, so it cannot be
+     * attempted again.
+     *
+     * Distinct from {@link EmailVerificationIncomplete}, which is the opposite
+     * direction: that one has not been finished, this one already has.
+     */
+    EmailVerificationNotPending: { statusCode: 403 },
 } as const satisfies BaseErrorDeclarationsType;
