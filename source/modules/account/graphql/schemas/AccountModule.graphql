@@ -1,0 +1,684 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+type AccessRole {
+    assignments: AccessRoleAssignment!
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    description: String
+    id: String!
+    type: String!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfileId: String
+}
+
+type AccessRoleAssignment {
+    accessRole: AccessRole
+    accessRoleId: String!
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    emailAddress: String
+    expiresAt: DateTimeISO
+    id: String!
+    profile: Profile!
+    status: AccessRoleStatus!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfileId: String
+}
+
+input AccessRoleAssignmentCreateInput {
+    accessRole: String!
+    emailAddress: String!
+    expiresAt: DateTimeISO
+    username: String!
+}
+
+"""
+Columns AccessRoleAssignmentPaginationInput permits filtering on.
+"""
+enum AccessRoleAssignmentFilterColumn {
+    accessRoleId
+    accountId
+    createdAt
+    id
+    profileId
+}
+
+input AccessRoleAssignmentFilterInput {
+    column: AccessRoleAssignmentFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input AccessRoleAssignmentOrderByInput {
+    direction: OrderByDirection
+    key: AccessRoleAssignmentOrderColumn!
+}
+
+"""
+Columns AccessRoleAssignmentPaginationInput permits ordering by.
+"""
+enum AccessRoleAssignmentOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, accessRoleId, accountId, profileId. Orderable columns: createdAt.
+"""
+input AccessRoleAssignmentPaginationInput {
+    filters: [AccessRoleAssignmentFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [AccessRoleAssignmentOrderByInput!]
+}
+
+input AccessRoleAssignmentRevokeInput {
+    accessRole: String!
+    emailAddress: String!
+    username: String!
+}
+
+input AccessRoleCreateInput {
+    description: String!
+    type: String!
+}
+
+input AccessRoleInput {
+    id: String
+    type: String
+}
+
+input AccessRoleListInput {
+    type: String
+}
+
+"""
+The status of an access role for an account/profile
+"""
+enum AccessRoleStatus {
+    Active
+    Expired
+    Revoked
+}
+
+input AccessRoleUpdateInput {
+    description: String
+    id: String!
+    type: String
+}
+
+type Account {
+    accessRoles: [String!]!
+    createdAt: DateTimeISO!
+    defaultProfile: Profile!
+    defaultProfileId: String!
+    emailAddress: String!
+    emails: [AccountEmail!]!
+    enrolledChallenges: [String!]!
+    entitlements: [String!]!
+    id: String!
+    personalProfile: Profile
+    personalProfileId: String!
+    profile: Profile!
+    profiles: [Profile!]
+    session: AccountSession
+    status: AccountStatus!
+    updatedAt: DateTimeISO!
+}
+
+input AccountDeleteInput {
+    emailAddress: String!
+    reason: String
+}
+
+type AccountEmail {
+    createdAt: DateTimeISO!
+    emailAddress: String!
+    id: String!
+    isVerified: Boolean!
+    source: String!
+    type: AccountEmailType!
+    updatedAt: DateTimeISO!
+}
+
+type AccountEmailAddressesResult {
+    count: Float!
+    emailAddresses: [AccountEmail!]!
+}
+
+"""
+The type of an account email
+"""
+enum AccountEmailType {
+    Primary
+    Secondary
+}
+
+input AccountEmailVerificationCompleteInput {
+    code: String!
+    makePrimary: Boolean
+}
+
+input AccountEmailVerificationSendInput {
+    emailAddress: String!
+}
+
+input AccountEmailVerificationVerifyInput {
+    code: String!
+}
+
+input AccountEncryptionConfiguration {
+    publicKey: String!
+    transitKeyId: String!
+}
+
+input AccountInput {
+    emailAddress: String!
+}
+
+input AccountPasswordUpdateInput {
+    newPassword: String!
+}
+
+input AccountPasswordVerifyInput {
+    password: String!
+}
+
+input AccountProfileUpdateInput {
+    birthday: DateTimeISO
+    displayName: String
+    familyName: String
+    gender: String
+    givenName: String
+    middleName: String
+    phoneNumber: String
+    preferredName: String
+    username: String
+}
+
+input AccountRegistrationCompleteInput {
+    displayName: String
+    encryptionConfiguration: AccountEncryptionConfiguration
+    familyName: String
+    givenName: String
+    password: String
+    phoneNumber: String
+    socialMediaProfiles: [SocialMediaProfileInput!]
+    username: String
+}
+
+input AccountRegistrationOrSignInCreateInput {
+    emailAddress: String!
+}
+
+type AccountSession {
+    accessRoles: [AccessRoleAssignment!]
+    createdAt: DateTimeISO!
+    id: String!
+    lastUsed: DateTimeISO
+    profile: Profile
+    profileId: String!
+    status: AccountSessionStatus!
+    statusChangedAt: DateTimeISO
+    updatedAt: DateTimeISO!
+}
+
+input AccountSessionDeleteInput {
+    sessionIds: [String!]!
+}
+
+"""
+The status of an account session
+"""
+enum AccountSessionStatus {
+    Active
+    Expired
+    Revoked
+}
+
+"""
+The status of an account
+"""
+enum AccountStatus {
+    Active
+    Archived
+    Locked
+}
+
+"""
+Columns AccountsPrivilegedPaginationInput permits filtering on.
+"""
+enum AccountsPrivilegedFilterColumn {
+    createdAt
+    id
+    status
+}
+
+input AccountsPrivilegedFilterInput {
+    column: AccountsPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input AccountsPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: AccountsPrivilegedOrderColumn!
+}
+
+"""
+Columns AccountsPrivilegedPaginationInput permits ordering by.
+"""
+enum AccountsPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, status. Orderable columns: createdAt.
+"""
+input AccountsPrivilegedPaginationInput {
+    filters: [AccountsPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [AccountsPrivilegedOrderByInput!]
+}
+
+type AuthenticationChallenge {
+    challengeType: String!
+    status: AuthenticationChallengeStatus!
+}
+
+"""
+The status of an authentication challenge.
+"""
+enum AuthenticationChallengeStatus {
+    Failed
+    Open
+    Success
+}
+
+type AuthenticationEmailVerification {
+    authentication: AuthenticationSession!
+    verification: EmailVerification!
+}
+
+type AuthenticationOperationResult {
+    authentication: AuthenticationSession!
+    success: Boolean!
+}
+
+type AuthenticationRegistrationOrSignIn {
+    authentication: AuthenticationSession!
+    emailAddress: String!
+}
+
+type AuthenticationSession {
+    createdAt: DateTimeISO!
+    currentChallenge: AuthenticationChallenge
+    scopeType: String!
+    status: AuthenticationSessionStatus!
+    updatedAt: DateTimeISO!
+}
+
+"""
+The status of the authentication session.
+"""
+enum AuthenticationSessionStatus {
+    Authenticated
+    AuthenticationExpired
+    AuthenticationUsed
+    ChallengeExpired
+    ChallengeFailed
+    Challenged
+    canTransition
+    isChallengeFailure
+    isOpen
+    openStatuses
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+type EmailVerification {
+    emailAddress: String!
+    lastEmailSentAt: DateTimeISO
+    status: EmailVerificationStatus!
+}
+
+"""
+The verification status of an email address.
+"""
+enum EmailVerificationStatus {
+    Failed
+    Pending
+    Verified
+}
+
+type Entitlement {
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    description: String!
+    featureKey: String!
+    id: String!
+    profiles: [ProfileEntitlement!]!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfileId: String
+}
+
+input EntitlementCreateInput {
+    description: String!
+    featureKey: String!
+}
+
+input EntitlementInput {
+    featureKey: String
+    id: String
+}
+
+input EntitlementListInput {
+    featureKey: String
+}
+
+input EntitlementUpdateInput {
+    description: String
+    featureKey: String
+    id: String!
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type MediaObject {
+    type: MediaObjectType!
+    url: String!
+    variant: String
+}
+
+enum MediaObjectType {
+    File
+    Image
+    Video
+}
+
+type Mutation {
+    """
+    Grant an access role to an account.
+    """
+    accountAccessRoleAssignmentCreatePrivileged(input: AccessRoleAssignmentCreateInput!): AccessRoleAssignment!
+    """
+    Revoke an access role from an account.
+    """
+    accountAccessRoleAssignmentRevokePrivileged(input: AccessRoleAssignmentRevokeInput!): OperationResult!
+    """
+    Create a new access role.
+    """
+    accountAccessRoleCreatePrivileged(input: AccessRoleCreateInput!): AccessRole!
+    """
+    Delete an access role.
+    """
+    accountAccessRoleDeletePrivileged(input: AccessRoleInput!): OperationResult!
+    """
+    Update an access role.
+    """
+    accountAccessRoleUpdatePrivileged(input: AccessRoleUpdateInput!): AccessRole!
+    accountAdministratorSessionCreate: AuthenticationSession!
+    accountAuthenticationEmailVerificationSend: AuthenticationEmailVerification!
+    accountAuthenticationEmailVerificationVerify(
+        input: AccountEmailVerificationVerifyInput!
+    ): AuthenticationEmailVerification!
+    accountAuthenticationPasswordVerify(input: AccountPasswordVerifyInput!): AuthenticationOperationResult!
+    accountAuthenticationRegistrationComplete(input: AccountRegistrationCompleteInput!): AuthenticationOperationResult!
+    accountAuthenticationRegistrationOrSignInCreate(
+        input: AccountRegistrationOrSignInCreateInput!
+    ): AuthenticationRegistrationOrSignIn!
+    accountAuthenticationSignInComplete: AuthenticationOperationResult!
+    accountDelete(reason: String): OperationResult!
+    accountDeletePrivileged(input: AccountDeleteInput!): OperationResult!
+    accountEmailDelete(accountEmailId: String!): OperationResult!
+    accountEmailMakePrimary(accountEmailId: String!): AccountEmail!
+    accountEmailVerificationComplete(input: AccountEmailVerificationCompleteInput!): AccountEmail!
+    accountEmailVerificationSend(input: AccountEmailVerificationSendInput!): EmailVerification!
+    """
+    Create a new entitlement.
+    """
+    accountEntitlementCreatePrivileged(input: EntitlementCreateInput!): Entitlement!
+    """
+    Delete an entitlement.
+    """
+    accountEntitlementDeletePrivileged(input: EntitlementInput!): OperationResult!
+    """
+    Update an entitlement.
+    """
+    accountEntitlementUpdatePrivileged(input: EntitlementUpdateInput!): Entitlement!
+    accountMaintenanceSessionCreate: AuthenticationSession!
+    accountPasswordUpdate(input: AccountPasswordUpdateInput!): OperationResult!
+    """
+    Manually grant an entitlement to a profile.
+    """
+    accountProfileEntitlementCreatePrivileged(input: ProfileEntitlementCreateInput!): ProfileEntitlement!
+    """
+    Revoke a profile entitlement.
+    """
+    accountProfileEntitlementRevokePrivileged(input: ProfileEntitlementInput!): OperationResult!
+    accountProfileImageRemove: Profile!
+    accountProfileUpdate(input: AccountProfileUpdateInput!): Profile!
+    accountSessionDelete(input: AccountSessionDeleteInput!): OperationResult!
+    """
+    Switch the active profile for the current session
+    """
+    accountSessionSwitchProfile(input: SwitchActiveProfileInput!): AccountSession!
+    accountSignOut: OperationResult!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type PagedAccessRoleAssignments {
+    items: [AccessRoleAssignment!]!
+    pagination: Pagination!
+}
+
+type PagedAccounts {
+    items: [Account!]!
+    pagination: Pagination!
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+type Profile {
+    birthday: DateTimeISO
+    countryCode: String
+    createdAt: DateTimeISO!
+    description: String
+    displayName: String
+    entitlements: [ProfileEntitlement!]
+    familyName: String
+    gender: String
+    givenName: String
+    id: String!
+    """
+    Profile image URLs
+    """
+    images: [MediaObject!]
+    languageCode: String
+    middleName: String
+    preferredName: String
+    socialMediaProfiles: [SocialMediaProfile!]
+    timezone: String
+    type: ProfileType!
+    updatedAt: DateTimeISO!
+    username: String!
+    website: String
+}
+
+type ProfileEntitlement {
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    entitlement: Entitlement!
+    entitlementId: String!
+    expiresAt: DateTimeISO
+    id: String!
+    profile: Profile!
+    profileId: String!
+    status: ProfileEntitlementStatus!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfileId: String
+}
+
+input ProfileEntitlementCreateInput {
+    entitlementId: String!
+    expiresAt: DateTimeISO
+    profileId: String!
+}
+
+input ProfileEntitlementInput {
+    id: String!
+}
+
+input ProfileEntitlementListInput {
+    entitlementId: String
+    profileId: String
+}
+
+"""
+The status of a ProfileEntitlement feature key for an account/profile
+"""
+enum ProfileEntitlementStatus {
+    Active
+    Expired
+    Revoked
+}
+
+"""
+The type of profile - personal user or organization
+"""
+enum ProfileType {
+    Organization
+    Personal
+}
+
+type PublicProfile {
+    createdAt: DateTimeISO
+    description: String
+    displayName: String
+    images: [MediaObject!]
+    type: ProfileType!
+    username: String!
+    website: String
+}
+
+type Query {
+    account: Account!
+    """
+    Get all access roles assigned to an account.
+    """
+    accountAccessRoleAssignmentsPrivileged(
+        pagination: AccessRoleAssignmentPaginationInput!
+        statuses: [AccessRoleStatus!]
+    ): PagedAccessRoleAssignments!
+    """
+    Get a single access role by ID or type.
+    """
+    accountAccessRolePrivileged(input: AccessRoleInput!): AccessRole
+    """
+    Get all access roles.
+    """
+    accountAccessRolesPrivileged(input: AccessRoleListInput): [AccessRole!]!
+    accountAuthentication: AuthenticationSession
+    accountAuthenticationEmailVerification: AuthenticationEmailVerification
+    accountEmailAddresses: AccountEmailAddressesResult!
+    accountEmailVerification: EmailVerification!
+    """
+    Get a single entitlement by ID or featureKey.
+    """
+    accountEntitlementPrivileged(input: EntitlementInput!): Entitlement
+    """
+    Get all entitlements.
+    """
+    accountEntitlementsPrivileged(input: EntitlementListInput): [Entitlement!]!
+    accountPrivileged(input: AccountInput!): Account
+    """
+    Get a single profile entitlement by ID.
+    """
+    accountProfileEntitlementPrivileged(input: ProfileEntitlementInput!): ProfileEntitlement
+    """
+    Get all profile entitlements.
+    """
+    accountProfileEntitlementsPrivileged(input: ProfileEntitlementListInput): [ProfileEntitlement!]!
+    accountProfilePublic(username: String!): PublicProfile
+    accountProfileUsernameValidate(username: String!): UniqueFieldValidationResult!
+    accountSessions: [AccountSession!]!
+    accountsPrivileged(pagination: AccountsPrivilegedPaginationInput!): PagedAccounts!
+}
+
+type SocialMediaProfile {
+    handlerUrl: String!
+    platform: String!
+    username: String
+}
+
+input SocialMediaProfileInput {
+    handlerUrl: String!
+    platform: String!
+    username: String
+}
+
+input SwitchActiveProfileInput {
+    profileId: String!
+}
+
+enum UniqueFieldValidationResult {
+    Available
+    Forbidden
+    Invalid
+    Taken
+}

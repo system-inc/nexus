@@ -1,0 +1,1174 @@
+{
+    "types": {
+        "input": {
+            "DateTimeISO": {
+                "kind": "scalar",
+                "type": "DateTimeISO",
+                "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
+            },
+            "AuthenticationSessionStatus": {
+                "kind": "enum",
+                "type": "AuthenticationSessionStatus",
+                "description": "The status of the authentication session.",
+                "values": [
+                    "Challenged",
+                    "ChallengeFailed",
+                    "ChallengeExpired",
+                    "Authenticated",
+                    "AuthenticationExpired",
+                    "AuthenticationUsed",
+                    "canTransition",
+                    "isOpen",
+                    "isChallengeFailure",
+                    "openStatuses"
+                ]
+            },
+            "String": {
+                "kind": "scalar",
+                "type": "String",
+                "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
+            },
+            "AuthenticationChallengeStatus": {
+                "kind": "enum",
+                "type": "AuthenticationChallengeStatus",
+                "description": "The status of an authentication challenge.",
+                "values": ["Open", "Success", "Failed"]
+            },
+            "UniqueFieldValidationResult": {
+                "kind": "enum",
+                "type": "UniqueFieldValidationResult",
+                "values": ["Available", "Taken", "Invalid", "Forbidden"]
+            },
+            "ProfileType": {
+                "kind": "enum",
+                "type": "ProfileType",
+                "description": "The type of profile - personal user or organization",
+                "values": ["Personal", "Organization"]
+            },
+            "MediaObjectType": {
+                "kind": "enum",
+                "type": "MediaObjectType",
+                "values": ["Image", "Video", "File"]
+            },
+            "Int": {
+                "kind": "scalar",
+                "type": "Int",
+                "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
+            },
+            "AccessRoleStatus": {
+                "kind": "enum",
+                "type": "AccessRoleStatus",
+                "description": "The status of an access role for an account/profile",
+                "values": ["Active", "Expired", "Revoked"]
+            },
+            "ProfileEntitlementStatus": {
+                "kind": "enum",
+                "type": "ProfileEntitlementStatus",
+                "description": "The status of a ProfileEntitlement feature key for an account/profile",
+                "values": ["Active", "Expired", "Revoked"]
+            },
+            "AccessRoleAssignmentPaginationInput": {
+                "kind": "object",
+                "type": "AccessRoleAssignmentPaginationInput",
+                "description": "Filterable columns: id, createdAt, accessRoleId, accountId, profileId. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AccessRoleAssignmentFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AccessRoleAssignmentOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "AccessRoleAssignmentFilterInput": {
+                "kind": "object",
+                "type": "AccessRoleAssignmentFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "AccessRoleAssignmentFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "ColumnFilterConditionOperator": {
+                "kind": "enum",
+                "type": "ColumnFilterConditionOperator",
+                "description": "The operator of a field filter",
+                "values": [
+                    "Equal",
+                    "NotEqual",
+                    "GreaterThan",
+                    "GreaterThanOrEqual",
+                    "LessThan",
+                    "LessThanOrEqual",
+                    "Like",
+                    "NotLike",
+                    "In",
+                    "NotIn",
+                    "IsNull",
+                    "IsNotNull"
+                ]
+            },
+            "AccessRoleAssignmentFilterColumn": {
+                "kind": "enum",
+                "type": "AccessRoleAssignmentFilterColumn",
+                "description": "Columns AccessRoleAssignmentPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "accessRoleId", "accountId", "profileId"]
+            },
+            "JSON": {
+                "kind": "scalar",
+                "type": "JSON",
+                "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "AccessRoleAssignmentOrderByInput": {
+                "kind": "object",
+                "type": "AccessRoleAssignmentOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "AccessRoleAssignmentOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "AccessRoleAssignmentOrderColumn": {
+                "kind": "enum",
+                "type": "AccessRoleAssignmentOrderColumn",
+                "description": "Columns AccessRoleAssignmentPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "OrderByDirection": {
+                "kind": "enum",
+                "type": "OrderByDirection",
+                "description": "The order direction of a query",
+                "values": ["Ascending", "Descending"]
+            },
+            "AccessRoleListInput": {
+                "kind": "object",
+                "type": "AccessRoleListInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "type"
+                    }
+                ]
+            },
+            "AccessRoleInput": {
+                "kind": "object",
+                "type": "AccessRoleInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "id"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "type"
+                    }
+                ]
+            },
+            "EmailVerificationStatus": {
+                "kind": "enum",
+                "type": "EmailVerificationStatus",
+                "description": "The verification status of an email address.",
+                "values": ["Pending", "Verified", "Failed"]
+            },
+            "AccountEmailType": {
+                "kind": "enum",
+                "type": "AccountEmailType",
+                "description": "The type of an account email",
+                "values": ["Primary", "Secondary"]
+            },
+            "Boolean": {
+                "kind": "scalar",
+                "type": "Boolean",
+                "description": "The `Boolean` scalar type represents `true` or `false`."
+            },
+            "Float": {
+                "kind": "scalar",
+                "type": "Float",
+                "description": "The `Float` scalar type represents signed double-precision fractional values as specified by [IEEE 754](https://en.wikipedia.org/wiki/IEEE_floating_point)."
+            },
+            "AccountStatus": {
+                "kind": "enum",
+                "type": "AccountStatus",
+                "description": "The status of an account",
+                "values": ["Active", "Locked", "Archived"]
+            },
+            "AccountSessionStatus": {
+                "kind": "enum",
+                "type": "AccountSessionStatus",
+                "description": "The status of an account session",
+                "values": ["Active", "Revoked", "Expired"]
+            },
+            "AccountInput": {
+                "kind": "object",
+                "type": "AccountInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountsPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "AccountsPrivilegedPaginationInput",
+                "description": "Filterable columns: id, createdAt, status. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AccountsPrivilegedFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AccountsPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "AccountsPrivilegedFilterInput": {
+                "kind": "object",
+                "type": "AccountsPrivilegedFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "AccountsPrivilegedFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "AccountsPrivilegedFilterColumn": {
+                "kind": "enum",
+                "type": "AccountsPrivilegedFilterColumn",
+                "description": "Columns AccountsPrivilegedPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "status"]
+            },
+            "AccountsPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "AccountsPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "AccountsPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "AccountsPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "AccountsPrivilegedOrderColumn",
+                "description": "Columns AccountsPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "EntitlementListInput": {
+                "kind": "object",
+                "type": "EntitlementListInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "featureKey"
+                    }
+                ]
+            },
+            "EntitlementInput": {
+                "kind": "object",
+                "type": "EntitlementInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "id"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "featureKey"
+                    }
+                ]
+            },
+            "ProfileEntitlementListInput": {
+                "kind": "object",
+                "type": "ProfileEntitlementListInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "profileId"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "entitlementId"
+                    }
+                ]
+            },
+            "ProfileEntitlementInput": {
+                "kind": "object",
+                "type": "ProfileEntitlementInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "id",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountProfileUpdateInput": {
+                "kind": "object",
+                "type": "AccountProfileUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "username",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "Length",
+                                "options": {
+                                    "min": 3,
+                                    "max": 32
+                                },
+                                "constraints": [
+                                    {
+                                        "min": 3,
+                                        "max": 32
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "displayName",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "givenName",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "familyName",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "middleName",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "preferredName",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "phoneNumber",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsPhoneNumber"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "birthday",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsDate"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "gender",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 32,
+                                "constraints": [32]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccessRoleAssignmentCreateInput": {
+                "kind": "object",
+                "type": "AccessRoleAssignmentCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "expiresAt"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "accessRole"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "username"
+                    }
+                ]
+            },
+            "AccessRoleAssignmentRevokeInput": {
+                "kind": "object",
+                "type": "AccessRoleAssignmentRevokeInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "accessRole"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "username"
+                    }
+                ]
+            },
+            "AccessRoleCreateInput": {
+                "kind": "object",
+                "type": "AccessRoleCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "type",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccessRoleUpdateInput": {
+                "kind": "object",
+                "type": "AccessRoleUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "id",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "type"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description"
+                    }
+                ]
+            },
+            "AccountEmailVerificationVerifyInput": {
+                "kind": "object",
+                "type": "AccountEmailVerificationVerifyInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "code",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountEmailVerificationSendInput": {
+                "kind": "object",
+                "type": "AccountEmailVerificationSendInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountEmailVerificationCompleteInput": {
+                "kind": "object",
+                "type": "AccountEmailVerificationCompleteInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "code",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "makePrimary",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountRegistrationOrSignInCreateInput": {
+                "kind": "object",
+                "type": "AccountRegistrationOrSignInCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountRegistrationCompleteInput": {
+                "kind": "object",
+                "type": "AccountRegistrationCompleteInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "password",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MinLength",
+                                "options": 8,
+                                "constraints": [8]
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 90,
+                                "constraints": [90]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "username",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "Length",
+                                "options": {
+                                    "min": 3,
+                                    "max": 32
+                                },
+                                "constraints": [
+                                    {
+                                        "min": 3,
+                                        "max": 32
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "displayName",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "Length",
+                                "options": {
+                                    "min": 3,
+                                    "max": 32
+                                },
+                                "constraints": [
+                                    {
+                                        "min": 3,
+                                        "max": 32
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "givenName"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "familyName"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "phoneNumber",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsPhoneNumber"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SocialMediaProfileInput",
+                        "required": true,
+                        "name": "socialMediaProfiles",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AccountEncryptionConfiguration",
+                        "required": false,
+                        "name": "encryptionConfiguration"
+                    }
+                ]
+            },
+            "SocialMediaProfileInput": {
+                "kind": "object",
+                "type": "SocialMediaProfileInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "platform"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "handlerUrl"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "username"
+                    }
+                ]
+            },
+            "AccountEncryptionConfiguration": {
+                "kind": "object",
+                "type": "AccountEncryptionConfiguration",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "transitKeyId"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "publicKey"
+                    }
+                ]
+            },
+            "AccountDeleteInput": {
+                "kind": "object",
+                "type": "AccountDeleteInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "reason",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountPasswordVerifyInput": {
+                "kind": "object",
+                "type": "AccountPasswordVerifyInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "password",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AccountPasswordUpdateInput": {
+                "kind": "object",
+                "type": "AccountPasswordUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "newPassword",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "EntitlementCreateInput": {
+                "kind": "object",
+                "type": "EntitlementCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "featureKey",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "EntitlementUpdateInput": {
+                "kind": "object",
+                "type": "EntitlementUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "id",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "featureKey"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description"
+                    }
+                ]
+            },
+            "ProfileEntitlementCreateInput": {
+                "kind": "object",
+                "type": "ProfileEntitlementCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "profileId",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "entitlementId",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "expiresAt"
+                    }
+                ]
+            },
+            "AccountSessionDeleteInput": {
+                "kind": "object",
+                "type": "AccountSessionDeleteInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "sessionIds",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "IsArray"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "SwitchActiveProfileInput": {
+                "kind": "object",
+                "type": "SwitchActiveProfileInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "profileId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "__TypeKind": {
+                "kind": "enum",
+                "type": "__TypeKind",
+                "description": "An enum describing what kind of type a given `__Type` is.",
+                "values": ["SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"]
+            },
+            "__DirectiveLocation": {
+                "kind": "enum",
+                "type": "__DirectiveLocation",
+                "description": "A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+                "values": [
+                    "QUERY",
+                    "MUTATION",
+                    "SUBSCRIPTION",
+                    "FIELD",
+                    "FRAGMENT_DEFINITION",
+                    "FRAGMENT_SPREAD",
+                    "INLINE_FRAGMENT",
+                    "VARIABLE_DEFINITION",
+                    "FRAGMENT_VARIABLE_DEFINITION",
+                    "SCHEMA",
+                    "SCALAR",
+                    "OBJECT",
+                    "FIELD_DEFINITION",
+                    "ARGUMENT_DEFINITION",
+                    "INTERFACE",
+                    "UNION",
+                    "ENUM",
+                    "ENUM_VALUE",
+                    "INPUT_OBJECT",
+                    "INPUT_FIELD_DEFINITION",
+                    "DIRECTIVE_DEFINITION"
+                ]
+            }
+        }
+    }
+}

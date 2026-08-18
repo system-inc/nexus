@@ -1,0 +1,374 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+type Asset {
+    groupPath: String!
+    id: String!
+    metadata: AssetMetadata!
+    variants: [AssetVariant!]!
+}
+
+input AssetBulkDeleteInput {
+    assetIds: [String!]!
+}
+
+type AssetBulkUploadFinalizeFailure {
+    assetId: String!
+    reason: String!
+}
+
+input AssetBulkUploadFinalizeInput {
+    items: [AssetBulkUploadFinalizeItemInput!]!
+}
+
+input AssetBulkUploadFinalizeItemInput {
+    assetId: String!
+    fileHash: String
+    processing: JSONObject
+}
+
+type AssetBulkUploadFinalizeResult {
+    failures: [AssetBulkUploadFinalizeFailure!]!
+    successes: [Asset!]!
+}
+
+input AssetBulkUploadInitInput {
+    bucket: String
+    items: [AssetBulkUploadInitItemInput!]!
+}
+
+type AssetBulkUploadInitItem {
+    assetId: String!
+    duplicate: Boolean!
+    existingAsset: Asset
+    expiresAt: DateTimeISO!
+    key: String!
+    presignedPutUrl: String
+}
+
+input AssetBulkUploadInitItemInput {
+    altText: String
+    contentLength: Float!
+    contentType: String!
+    description: String
+    fileHash: String
+    name: String!
+    path: String
+    tags: [String!]
+}
+
+type AssetBulkUploadInitResult {
+    items: [AssetBulkUploadInitItem!]!
+}
+
+type AssetDownloadUrlResult {
+    expiresAt: DateTimeISO!
+    url: String!
+}
+
+input AssetFilterInput {
+    assetType: String
+    bucket: String
+    createdByAccountId: String
+    dateFrom: DateTimeISO
+    dateTo: DateTimeISO
+    path: String
+    pathPrefix: String
+    search: String
+    tags: [String!]
+}
+
+type AssetFolder {
+    assetCount: Int!
+    name: String!
+    path: String!
+}
+
+input AssetFolderRenameInput {
+    bucket: String
+    newPath: String!
+    oldPath: String!
+}
+
+input AssetFoldersInput {
+    bucket: String
+    parentPath: String
+}
+
+input AssetIdInput {
+    assetId: String!
+}
+
+type AssetMetadata {
+    altText: String
+    assetType: String
+    createdAt: DateTimeISO!
+    createdByAccountId: String
+    description: String
+    fileHash: String
+    name: String
+    path: String
+    tags: [String!]
+    updatedAt: DateTimeISO!
+}
+
+input AssetMoveInput {
+    assetId: String!
+    newPath: String!
+}
+
+input AssetMultipartCompletePartInput {
+    etag: String!
+    partNumber: Int!
+}
+
+type AssetMultipartPartUrl {
+    partNumber: Int!
+    url: String!
+}
+
+input AssetMultipartUploadAbortInput {
+    assetId: String
+    key: String
+}
+
+type AssetMultipartUploadAbortResult {
+    aborted: Boolean!
+    key: String!
+}
+
+input AssetMultipartUploadCompleteInput {
+    assetId: String!
+    parts: [AssetMultipartCompletePartInput!]!
+    processing: JSONObject
+}
+
+input AssetMultipartUploadInitInput {
+    altText: String
+    bucket: String
+    contentType: String!
+    description: String
+    fileHash: String
+    name: String!
+    partSize: Int
+    path: String
+    tags: [String!]
+    totalSize: Float!
+}
+
+type AssetMultipartUploadInitResult {
+    assetId: String!
+    duplicate: Boolean!
+    existingAsset: Asset
+    expiresAt: DateTimeISO!
+    key: String!
+    partSize: Int!
+    partUrls: [AssetMultipartPartUrl!]!
+    resumed: Boolean
+    uploadId: String!
+    uploadedParts: [AssetMultipartUploadedPart!]
+}
+
+input AssetMultipartUploadPartUrlInput {
+    assetId: String!
+    partNumber: Int!
+}
+
+type AssetMultipartUploadPartUrlResult {
+    expiresAt: DateTimeISO!
+    url: String!
+}
+
+type AssetMultipartUploadedPart {
+    etag: String!
+    partNumber: Int!
+}
+
+type AssetTag {
+    count: Int!
+    tag: String!
+}
+
+input AssetTagsInput {
+    bucket: String
+}
+
+type AssetVariant {
+    extension: String!
+    name: String!
+    size: Float
+    uploadedAt: DateTimeISO
+    url: String
+}
+
+type AssetVariantPreset {
+    name: String!
+    variants: [String!]!
+}
+
+input AssetVariantRemoveInput {
+    assetId: String!
+    variantName: String!
+}
+
+"""
+Columns AssetsPaginationInput permits filtering on.
+"""
+enum AssetsFilterColumn {
+    contentType
+    createdAt
+    extension
+    fileHash
+    id
+    key
+    name
+    size
+    source
+    uploadedAt
+}
+
+input AssetsFilterInput {
+    column: AssetsFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input AssetsOrderByInput {
+    direction: OrderByDirection
+    key: AssetsOrderColumn!
+}
+
+"""
+Columns AssetsPaginationInput permits ordering by.
+"""
+enum AssetsOrderColumn {
+    contentType
+    createdAt
+    extension
+    name
+    size
+    source
+    uploadedAt
+}
+
+"""
+Filterable columns: id, createdAt, key, name, extension, contentType, fileHash, source, size, uploadedAt. Orderable columns: createdAt, name, extension, contentType, source, size, uploadedAt.
+"""
+input AssetsPaginationInput {
+    filters: [AssetsFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [AssetsOrderByInput!]
+}
+
+type BulkOperationResult {
+    failedAssetIds: [String!]!
+    failureCount: Float!
+    message: String
+    successCount: Float!
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+"""
+The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSONObject @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type Mutation {
+    assetBulkDelete(input: AssetBulkDeleteInput!): BulkOperationResult!
+    assetBulkUploadFinalize(input: AssetBulkUploadFinalizeInput!): AssetBulkUploadFinalizeResult!
+    assetBulkUploadInit(input: AssetBulkUploadInitInput!): AssetBulkUploadInitResult!
+    assetDelete(input: AssetIdInput!): OperationResult!
+    assetFolderRename(input: AssetFolderRenameInput!): OperationResult!
+    assetMove(input: AssetMoveInput!): Asset!
+    assetMultipartUploadAbort(input: AssetMultipartUploadAbortInput!): AssetMultipartUploadAbortResult!
+    assetMultipartUploadComplete(input: AssetMultipartUploadCompleteInput!): Asset!
+    assetMultipartUploadInit(input: AssetMultipartUploadInitInput!): AssetMultipartUploadInitResult!
+    assetMultipartUploadPartUrl(input: AssetMultipartUploadPartUrlInput!): AssetMultipartUploadPartUrlResult!
+    assetUpdate(input: UpdateAssetMetadataInput!): Asset!
+    assetVariantRemove(input: AssetVariantRemoveInput!): OperationResult!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type PagedAssetFolders {
+    items: [AssetFolder!]!
+    pagination: Pagination!
+}
+
+type PagedAssets {
+    items: [Asset!]!
+    pagination: Pagination!
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+input PaginationInput {
+    itemIndex: Int
+    itemsPerPage: Int!
+}
+
+type Query {
+    asset(input: AssetIdInput!): Asset!
+    assetDownloadUrl(input: AssetIdInput!): AssetDownloadUrlResult!
+    assetFolders(input: AssetFoldersInput, pagination: PaginationInput!): PagedAssetFolders!
+    assetTags(input: AssetTagsInput): [AssetTag!]!
+    assetVariantPresets: [AssetVariantPreset!]!
+    assets(filter: AssetFilterInput, pagination: AssetsPaginationInput!): PagedAssets!
+}
+
+input UpdateAssetMetadataInput {
+    altText: String
+    assetId: String!
+    description: String
+    name: String
+    tags: [String!]
+}

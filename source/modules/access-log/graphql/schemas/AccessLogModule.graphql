@@ -1,0 +1,12 @@
+schema {
+    query: Query
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+type Query {
+    deviceId: OperationResult!
+}

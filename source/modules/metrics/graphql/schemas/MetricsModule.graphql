@@ -1,0 +1,226 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+input ClientPropertiesInput {
+    identifier: String!
+}
+
+input CreateEngagementEventInput {
+    category: String
+    clientProperties: ClientPropertiesInput!
+    deviceProperties: DevicePropertiesInput
+    eventContext: EngagementEventContextInput
+    name: String!
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+enum DeviceOrientation {
+    Landscape
+    NotAvailable
+    Portrait
+}
+
+input DevicePropertiesInput {
+    orientation: DeviceOrientation
+}
+
+type EngagementEvent {
+    accountId: String
+    category: String
+    client: String!
+    createdAt: DateTimeISO!
+    data: JSON
+    deviceId: String!
+    deviceOrientation: DeviceOrientation
+    id: String!
+    ipAddress: String
+    loggedAt: DateTimeISO!
+    name: String!
+    profileId: String
+    referrer: String
+    requestId: String
+    sessionId: String
+    traceId: String
+    traceSequence: Int
+    viewIdentifier: String
+    viewTitle: String
+    visitId: String
+    visitStartAt: DateTimeISO
+}
+
+input EngagementEventContextInput {
+    additionalData: JSON
+    loggedAt: DateTimeISO
+    referrer: String
+    traceId: String
+    traceSequenceNumber: Int
+    viewIdentifier: String
+    viewTitle: String
+    visitId: String
+    visitStartAt: DateTimeISO
+}
+
+input EngagementEventPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: EngagementEventPrivilegedOrderColumn!
+}
+
+"""
+Columns EngagementEventPrivilegedPaginationInput permits ordering by.
+"""
+enum EngagementEventPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+This operation does not accept filters. Orderable columns: createdAt.
+"""
+input EngagementEventPrivilegedPaginationInput {
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [EngagementEventPrivilegedOrderByInput!]
+}
+
+input EngagementEventsPrivilegedInput {
+    deviceId: String
+    excludeViewContent: Boolean
+}
+
+type EngagementLocationOverview {
+    countryCode: String
+    latitude: String
+    longitude: String
+    uniqueDeviceCount: Int!
+}
+
+type EngagementOverview {
+    deviceCategoryPercentages: JSON
+    locations: [EngagementLocationOverview!]!
+    referrers: [EngagementReferrerOverview!]
+    uniqueDeviceIds: Int!
+    views: [EngagementViewOverview!]
+}
+
+input EngagementOverviewInput {
+    client: String
+    endTime: DateTimeISO
+    startTime: DateTimeISO
+}
+
+type EngagementReferrerOverview {
+    referrer: String
+    uniqueDeviceCount: Int!
+}
+
+type EngagementViewOverview {
+    uniqueDeviceCount: Int!
+    viewIdentifier: String
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type Mutation {
+    engagementEventCreate(input: CreateEngagementEventInput!): OperationResult!
+    engagementEventsCreate(inputs: [CreateEngagementEventInput!]!): OperationResult!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type PaginatedEngagementEvents {
+    items: [EngagementEvent!]!
+    pagination: Pagination!
+}
+
+type PaginatedUserDevices {
+    items: [UserDeviceView!]!
+    pagination: Pagination!
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+type Query {
+    engagementEventsPrivileged(
+        input: EngagementEventsPrivilegedInput!
+        pagination: EngagementEventPrivilegedPaginationInput!
+    ): PaginatedEngagementEvents!
+    engagementOverview(input: EngagementOverviewInput): EngagementOverview!
+    userDevicePrivileged(input: UserDevicePrivilegedInput!): UserDeviceView
+    userDevicesPrivileged(
+        input: UserDevicesPrivilegedInput!
+        pagination: UserDevicePrivilegedPaginationInput!
+    ): PaginatedUserDevices!
+}
+
+input UserDevicePrivilegedInput {
+    deviceId: String!
+}
+
+input UserDevicePrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: UserDevicePrivilegedOrderColumn!
+}
+
+"""
+Columns UserDevicePrivilegedPaginationInput permits ordering by.
+"""
+enum UserDevicePrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+This operation does not accept filters. Orderable columns: createdAt.
+"""
+input UserDevicePrivilegedPaginationInput {
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [UserDevicePrivilegedOrderByInput!]
+}
+
+type UserDeviceView {
+    client: String
+    clientCategory: String
+    clientVersion: String
+    createdAt: DateTimeISO!
+    deviceCategory: String
+    id: String!
+    lastIpAddress: String
+    locale: String
+    manufacturer: String
+    model: String
+    operatingSystem: String
+    operatingSystemVersion: String
+    updatedAt: DateTimeISO!
+    userAgent: String
+}
+
+input UserDevicesPrivilegedInput {
+    deviceIds: [String!]!
+}

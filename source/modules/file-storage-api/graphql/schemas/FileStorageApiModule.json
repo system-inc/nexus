@@ -1,0 +1,1314 @@
+{
+    "types": {
+        "input": {
+            "Int": {
+                "kind": "scalar",
+                "type": "Int",
+                "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
+            },
+            "String": {
+                "kind": "scalar",
+                "type": "String",
+                "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
+            },
+            "DateTimeISO": {
+                "kind": "scalar",
+                "type": "DateTimeISO",
+                "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
+            },
+            "Float": {
+                "kind": "scalar",
+                "type": "Float",
+                "description": "The `Float` scalar type represents signed double-precision fractional values as specified by [IEEE 754](https://en.wikipedia.org/wiki/IEEE_floating_point)."
+            },
+            "AssetFilterInput": {
+                "kind": "object",
+                "type": "AssetFilterInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "bucket",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "pathPrefix",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "tags",
+                        "validation": [
+                            {
+                                "type": "MinLength",
+                                "options": 1,
+                                "constraints": [1]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 20,
+                                "constraints": [20]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "assetType",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "search",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "createdByAccountId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "dateFrom",
+                        "validation": [
+                            {
+                                "type": "IsDate"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "dateTo",
+                        "validation": [
+                            {
+                                "type": "IsDate"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetsPaginationInput": {
+                "kind": "object",
+                "type": "AssetsPaginationInput",
+                "description": "Filterable columns: id, createdAt, key, name, extension, contentType, fileHash, source, size, uploadedAt. Orderable columns: createdAt, name, extension, contentType, source, size, uploadedAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AssetsFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AssetsOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "AssetsFilterInput": {
+                "kind": "object",
+                "type": "AssetsFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "AssetsFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "ColumnFilterConditionOperator": {
+                "kind": "enum",
+                "type": "ColumnFilterConditionOperator",
+                "description": "The operator of a field filter",
+                "values": [
+                    "Equal",
+                    "NotEqual",
+                    "GreaterThan",
+                    "GreaterThanOrEqual",
+                    "LessThan",
+                    "LessThanOrEqual",
+                    "Like",
+                    "NotLike",
+                    "In",
+                    "NotIn",
+                    "IsNull",
+                    "IsNotNull"
+                ]
+            },
+            "AssetsFilterColumn": {
+                "kind": "enum",
+                "type": "AssetsFilterColumn",
+                "description": "Columns AssetsPaginationInput permits filtering on.",
+                "values": [
+                    "id",
+                    "createdAt",
+                    "key",
+                    "name",
+                    "extension",
+                    "contentType",
+                    "fileHash",
+                    "source",
+                    "size",
+                    "uploadedAt"
+                ]
+            },
+            "JSON": {
+                "kind": "scalar",
+                "type": "JSON",
+                "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "AssetsOrderByInput": {
+                "kind": "object",
+                "type": "AssetsOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "AssetsOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "AssetsOrderColumn": {
+                "kind": "enum",
+                "type": "AssetsOrderColumn",
+                "description": "Columns AssetsPaginationInput permits ordering by.",
+                "values": ["createdAt", "name", "extension", "contentType", "source", "size", "uploadedAt"]
+            },
+            "OrderByDirection": {
+                "kind": "enum",
+                "type": "OrderByDirection",
+                "description": "The order direction of a query",
+                "values": ["Ascending", "Descending"]
+            },
+            "AssetIdInput": {
+                "kind": "object",
+                "type": "AssetIdInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetFoldersInput": {
+                "kind": "object",
+                "type": "AssetFoldersInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "bucket",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "parentPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PaginationInput": {
+                "kind": "object",
+                "type": "PaginationInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    }
+                ]
+            },
+            "AssetTagsInput": {
+                "kind": "object",
+                "type": "AssetTagsInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "bucket",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "UpdateAssetMetadataInput": {
+                "kind": "object",
+                "type": "UpdateAssetMetadataInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "name",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "altText",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "tags",
+                        "validation": [
+                            {
+                                "type": "MinLength",
+                                "options": 1,
+                                "constraints": [1]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 20,
+                                "constraints": [20]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 5000,
+                                "constraints": [5000]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "Boolean": {
+                "kind": "scalar",
+                "type": "Boolean",
+                "description": "The `Boolean` scalar type represents `true` or `false`."
+            },
+            "AssetMoveInput": {
+                "kind": "object",
+                "type": "AssetMoveInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "newPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetVariantRemoveInput": {
+                "kind": "object",
+                "type": "AssetVariantRemoveInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "variantName",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetFolderRenameInput": {
+                "kind": "object",
+                "type": "AssetFolderRenameInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "bucket",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "oldPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "newPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetBulkDeleteInput": {
+                "kind": "object",
+                "type": "AssetBulkDeleteInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetIds",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 100,
+                                "constraints": [100]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetBulkUploadInitInput": {
+                "kind": "object",
+                "type": "AssetBulkUploadInitInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "bucket",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AssetBulkUploadInitItemInput",
+                        "required": true,
+                        "name": "items",
+                        "validation": [
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 50,
+                                "constraints": [50]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetBulkUploadInitItemInput": {
+                "kind": "object",
+                "type": "AssetBulkUploadInitItemInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "name",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "contentType",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Float",
+                        "required": true,
+                        "name": "contentLength"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "fileHash",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "altText",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 5000,
+                                "constraints": [5000]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "tags",
+                        "validation": [
+                            {
+                                "type": "MinLength",
+                                "options": 1,
+                                "constraints": [1]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 20,
+                                "constraints": [20]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetBulkUploadFinalizeInput": {
+                "kind": "object",
+                "type": "AssetBulkUploadFinalizeInput",
+                "fields": [
+                    {
+                        "kind": "object",
+                        "type": "AssetBulkUploadFinalizeItemInput",
+                        "required": true,
+                        "name": "items",
+                        "validation": [
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 50,
+                                "constraints": [50]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetBulkUploadFinalizeItemInput": {
+                "kind": "object",
+                "type": "AssetBulkUploadFinalizeItemInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "fileHash",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "processing",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "JSONObject": {
+                "kind": "scalar",
+                "type": "JSONObject",
+                "description": "The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "AssetMultipartUploadInitInput": {
+                "kind": "object",
+                "type": "AssetMultipartUploadInitInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "bucket",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "name",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "contentType",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 255,
+                                "constraints": [255]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Float",
+                        "required": true,
+                        "name": "totalSize"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "partSize",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "fileHash",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "tags",
+                        "validation": [
+                            {
+                                "type": "MinLength",
+                                "options": 1,
+                                "constraints": [1]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 20,
+                                "constraints": [20]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "altText",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 5000,
+                                "constraints": [5000]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetMultipartUploadPartUrlInput": {
+                "kind": "object",
+                "type": "AssetMultipartUploadPartUrlInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "partNumber"
+                    }
+                ]
+            },
+            "AssetMultipartUploadCompleteInput": {
+                "kind": "object",
+                "type": "AssetMultipartUploadCompleteInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "AssetMultipartCompletePartInput",
+                        "required": true,
+                        "name": "parts",
+                        "validation": [
+                            {
+                                "type": "ArrayMaxSize",
+                                "options": 10000,
+                                "constraints": [10000]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "processing",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetMultipartCompletePartInput": {
+                "kind": "object",
+                "type": "AssetMultipartCompletePartInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "partNumber"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "etag",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "AssetMultipartUploadAbortInput": {
+                "kind": "object",
+                "type": "AssetMultipartUploadAbortInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "assetId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "key",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 1024,
+                                "constraints": [1024]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "__TypeKind": {
+                "kind": "enum",
+                "type": "__TypeKind",
+                "description": "An enum describing what kind of type a given `__Type` is.",
+                "values": ["SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"]
+            },
+            "__DirectiveLocation": {
+                "kind": "enum",
+                "type": "__DirectiveLocation",
+                "description": "A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+                "values": [
+                    "QUERY",
+                    "MUTATION",
+                    "SUBSCRIPTION",
+                    "FIELD",
+                    "FRAGMENT_DEFINITION",
+                    "FRAGMENT_SPREAD",
+                    "INLINE_FRAGMENT",
+                    "VARIABLE_DEFINITION",
+                    "FRAGMENT_VARIABLE_DEFINITION",
+                    "SCHEMA",
+                    "SCALAR",
+                    "OBJECT",
+                    "FIELD_DEFINITION",
+                    "ARGUMENT_DEFINITION",
+                    "INTERFACE",
+                    "UNION",
+                    "ENUM",
+                    "ENUM_VALUE",
+                    "INPUT_OBJECT",
+                    "INPUT_FIELD_DEFINITION",
+                    "DIRECTIVE_DEFINITION"
+                ]
+            }
+        }
+    }
+}

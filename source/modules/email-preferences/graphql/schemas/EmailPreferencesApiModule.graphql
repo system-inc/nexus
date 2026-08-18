@@ -1,0 +1,191 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+type EmailPreference {
+    accountId: String
+    createdAt: DateTimeISO!
+    createdByAccountId: String
+    createdByProfileId: String
+    emailAddress: String!
+    id: String!
+    suppressed: Boolean!
+    suppressionNotes: String
+    suppressionReason: String
+    topicPreferences: JSON
+    unsubscribeAll: Boolean!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfileId: String
+}
+
+input EmailPreferenceInput {
+    token: String
+    topicPreferences: JSON
+    unsubscribeAll: Boolean
+}
+
+"""
+Columns EmailPreferencePrivilegedPaginationInput permits filtering on.
+"""
+enum EmailPreferencePrivilegedFilterColumn {
+    accountId
+    createdAt
+    emailAddress
+    id
+    suppressionReason
+}
+
+input EmailPreferencePrivilegedFilterInput {
+    column: EmailPreferencePrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input EmailPreferencePrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: EmailPreferencePrivilegedOrderColumn!
+}
+
+"""
+Columns EmailPreferencePrivilegedPaginationInput permits ordering by.
+"""
+enum EmailPreferencePrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, emailAddress, suppressionReason, accountId. Orderable columns: createdAt.
+"""
+input EmailPreferencePrivilegedPaginationInput {
+    filters: [EmailPreferencePrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [EmailPreferencePrivilegedOrderByInput!]
+}
+
+input EmailPreferenceQueryInput {
+    token: String
+}
+
+type EmailPreferenceResult {
+    topics: [EmailTopic!]!
+    unsubscribeAll: Boolean!
+}
+
+input EmailPreferenceSuppressInput {
+    emailAddress: String!
+    notes: String
+    reason: EmailSuppressionReason!
+}
+
+type EmailPreferenceSuppressedCheckResult {
+    isSuppressed: Boolean!
+    suppressionNotes: String
+    suppressionReason: EmailSuppressionReason
+}
+
+type EmailPreferenceSuppressedItem {
+    createdAt: DateTimeISO!
+    emailAddress: String!
+    id: String!
+    suppressionNotes: String
+    suppressionReason: EmailSuppressionReason!
+}
+
+type EmailPreferenceSuppressedListResult {
+    items: [EmailPreferenceSuppressedItem!]!
+    pagination: Pagination!
+}
+
+input EmailPreferenceSuppressedQueryInput {
+    emailAddress: String!
+}
+
+input EmailPreferenceUnsuppressInput {
+    emailAddress: String!
+}
+
+"""
+The reason an email address was added to the suppression list
+"""
+enum EmailSuppressionReason {
+    Abuse
+    Bounce
+    Complaint
+    UserRequest
+}
+
+type EmailTopic {
+    enabled: Boolean!
+    isProtected: Boolean!
+    name: String!
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type Mutation {
+    emailPreferenceSuppressPrivileged(input: EmailPreferenceSuppressInput!): EmailPreference!
+    emailPreferenceUnsuppressPrivileged(input: EmailPreferenceUnsuppressInput!): OperationResult!
+    emailPreferenceUpdate(preferences: EmailPreferenceInput!): OperationResult!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+type Query {
+    emailPreference(input: EmailPreferenceQueryInput): EmailPreferenceResult!
+    emailPreferenceSuppressedListPrivileged(
+        pagination: EmailPreferencePrivilegedPaginationInput
+    ): EmailPreferenceSuppressedListResult!
+    emailPreferenceSuppressedPrivileged(
+        input: EmailPreferenceSuppressedQueryInput!
+    ): EmailPreferenceSuppressedCheckResult!
+}

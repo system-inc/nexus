@@ -1,0 +1,534 @@
+{
+    "types": {
+        "input": {
+            "Int": {
+                "kind": "scalar",
+                "type": "Int",
+                "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
+            },
+            "String": {
+                "kind": "scalar",
+                "type": "String",
+                "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
+            },
+            "DateTimeISO": {
+                "kind": "scalar",
+                "type": "DateTimeISO",
+                "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
+            },
+            "JSON": {
+                "kind": "scalar",
+                "type": "JSON",
+                "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "DeviceOrientation": {
+                "kind": "enum",
+                "type": "DeviceOrientation",
+                "values": ["Portrait", "Landscape", "NotAvailable"]
+            },
+            "EngagementEventPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "EngagementEventPrivilegedPaginationInput",
+                "description": "This operation does not accept filters. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "EngagementEventPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "EngagementEventPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "EngagementEventPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "EngagementEventPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "EngagementEventPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "EngagementEventPrivilegedOrderColumn",
+                "description": "Columns EngagementEventPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "OrderByDirection": {
+                "kind": "enum",
+                "type": "OrderByDirection",
+                "description": "The order direction of a query",
+                "values": ["Ascending", "Descending"]
+            },
+            "EngagementEventsPrivilegedInput": {
+                "kind": "object",
+                "type": "EngagementEventsPrivilegedInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "deviceId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "excludeViewContent",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "Boolean": {
+                "kind": "scalar",
+                "type": "Boolean",
+                "description": "The `Boolean` scalar type represents `true` or `false`."
+            },
+            "EngagementOverviewInput": {
+                "kind": "object",
+                "type": "EngagementOverviewInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "startTime"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "endTime"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "client"
+                    }
+                ]
+            },
+            "UserDevicePrivilegedInput": {
+                "kind": "object",
+                "type": "UserDevicePrivilegedInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "deviceId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "UserDevicePrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "UserDevicePrivilegedPaginationInput",
+                "description": "This operation does not accept filters. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "UserDevicePrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "UserDevicePrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "UserDevicePrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "UserDevicePrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "UserDevicePrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "UserDevicePrivilegedOrderColumn",
+                "description": "Columns UserDevicePrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "UserDevicesPrivilegedInput": {
+                "kind": "object",
+                "type": "UserDevicesPrivilegedInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "deviceIds",
+                        "validation": [
+                            {
+                                "type": "ArrayUnique"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsArray"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "CreateEngagementEventInput": {
+                "kind": "object",
+                "type": "CreateEngagementEventInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "name",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "category",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "DevicePropertiesInput",
+                        "required": false,
+                        "name": "deviceProperties",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "ClientPropertiesInput",
+                        "required": true,
+                        "name": "clientProperties"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "EngagementEventContextInput",
+                        "required": false,
+                        "name": "eventContext",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "DevicePropertiesInput": {
+                "kind": "object",
+                "type": "DevicePropertiesInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "DeviceOrientation",
+                        "required": false,
+                        "name": "orientation",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Portrait": "Portrait",
+                                    "Landscape": "Landscape",
+                                    "NotAvailable": "NotAvailable"
+                                },
+                                "constraints": [
+                                    {
+                                        "Portrait": "Portrait",
+                                        "Landscape": "Landscape",
+                                        "NotAvailable": "NotAvailable"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "ClientPropertiesInput": {
+                "kind": "object",
+                "type": "ClientPropertiesInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "identifier",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "EngagementEventContextInput": {
+                "kind": "object",
+                "type": "EngagementEventContextInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "viewIdentifier",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "traceId",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "traceSequenceNumber",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsInt"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "referrer",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "viewTitle",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 512,
+                                "constraints": [512]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "visitStartAt",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsDate"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "visitId",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "loggedAt",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsDate"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "additionalData"
+                    }
+                ]
+            },
+            "__TypeKind": {
+                "kind": "enum",
+                "type": "__TypeKind",
+                "description": "An enum describing what kind of type a given `__Type` is.",
+                "values": ["SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"]
+            },
+            "__DirectiveLocation": {
+                "kind": "enum",
+                "type": "__DirectiveLocation",
+                "description": "A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+                "values": [
+                    "QUERY",
+                    "MUTATION",
+                    "SUBSCRIPTION",
+                    "FIELD",
+                    "FRAGMENT_DEFINITION",
+                    "FRAGMENT_SPREAD",
+                    "INLINE_FRAGMENT",
+                    "VARIABLE_DEFINITION",
+                    "FRAGMENT_VARIABLE_DEFINITION",
+                    "SCHEMA",
+                    "SCALAR",
+                    "OBJECT",
+                    "FIELD_DEFINITION",
+                    "ARGUMENT_DEFINITION",
+                    "INTERFACE",
+                    "UNION",
+                    "ENUM",
+                    "ENUM_VALUE",
+                    "INPUT_OBJECT",
+                    "INPUT_FIELD_DEFINITION",
+                    "DIRECTIVE_DEFINITION"
+                ]
+            }
+        }
+    }
+}

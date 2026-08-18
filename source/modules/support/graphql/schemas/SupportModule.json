@@ -1,0 +1,607 @@
+{
+    "types": {
+        "input": {
+            "Int": {
+                "kind": "scalar",
+                "type": "Int",
+                "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
+            },
+            "String": {
+                "kind": "scalar",
+                "type": "String",
+                "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
+            },
+            "DateTimeISO": {
+                "kind": "scalar",
+                "type": "DateTimeISO",
+                "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
+            },
+            "SupportTicketStatus": {
+                "kind": "enum",
+                "type": "SupportTicketStatus",
+                "description": "The status of a support ticket",
+                "values": ["Open", "Closed", "Deleted"]
+            },
+            "RichContentFormat": {
+                "kind": "enum",
+                "type": "RichContentFormat",
+                "description": "The format of rich content, e.g. markdown, html, etc.",
+                "values": ["Markdown", "Html", "PlainText", "Json"]
+            },
+            "SupportTicketCommentSource": {
+                "kind": "enum",
+                "type": "SupportTicketCommentSource",
+                "values": ["User", "Agent"]
+            },
+            "SupportTicketCommentVisibility": {
+                "kind": "enum",
+                "type": "SupportTicketCommentVisibility",
+                "values": ["Public", "Internal"]
+            },
+            "SupportTicketCommentReviewStatus": {
+                "kind": "enum",
+                "type": "SupportTicketCommentReviewStatus",
+                "values": ["Pending", "Approved", "Rejected"]
+            },
+            "MediaObjectType": {
+                "kind": "enum",
+                "type": "MediaObjectType",
+                "values": ["Image", "Video", "File"]
+            },
+            "ProfileType": {
+                "kind": "enum",
+                "type": "ProfileType",
+                "description": "The type of profile - personal user or organization",
+                "values": ["Personal", "Organization"]
+            },
+            "Boolean": {
+                "kind": "scalar",
+                "type": "Boolean",
+                "description": "The `Boolean` scalar type represents `true` or `false`."
+            },
+            "SupportTicketPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "SupportTicketPrivilegedPaginationInput",
+                "description": "Filterable columns: id, createdAt, identifier, title, type, status, userEmailAddress, assignedToProfileId, answered. Orderable columns: createdAt, updatedAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SupportTicketPrivilegedFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SupportTicketPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "SupportTicketPrivilegedFilterInput": {
+                "kind": "object",
+                "type": "SupportTicketPrivilegedFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SupportTicketPrivilegedFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "ColumnFilterConditionOperator": {
+                "kind": "enum",
+                "type": "ColumnFilterConditionOperator",
+                "description": "The operator of a field filter",
+                "values": [
+                    "Equal",
+                    "NotEqual",
+                    "GreaterThan",
+                    "GreaterThanOrEqual",
+                    "LessThan",
+                    "LessThanOrEqual",
+                    "Like",
+                    "NotLike",
+                    "In",
+                    "NotIn",
+                    "IsNull",
+                    "IsNotNull"
+                ]
+            },
+            "SupportTicketPrivilegedFilterColumn": {
+                "kind": "enum",
+                "type": "SupportTicketPrivilegedFilterColumn",
+                "description": "Columns SupportTicketPrivilegedPaginationInput permits filtering on.",
+                "values": [
+                    "id",
+                    "createdAt",
+                    "identifier",
+                    "title",
+                    "type",
+                    "status",
+                    "userEmailAddress",
+                    "assignedToProfileId",
+                    "answered"
+                ]
+            },
+            "JSON": {
+                "kind": "scalar",
+                "type": "JSON",
+                "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "SupportTicketPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "SupportTicketPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "SupportTicketPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "SupportTicketPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "SupportTicketPrivilegedOrderColumn",
+                "description": "Columns SupportTicketPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt", "updatedAt"]
+            },
+            "OrderByDirection": {
+                "kind": "enum",
+                "type": "OrderByDirection",
+                "description": "The order direction of a query",
+                "values": ["Ascending", "Descending"]
+            },
+            "SupportTicketPaginationInput": {
+                "kind": "object",
+                "type": "SupportTicketPaginationInput",
+                "description": "Filterable columns: status. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SupportTicketFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SupportTicketOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "SupportTicketFilterInput": {
+                "kind": "object",
+                "type": "SupportTicketFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SupportTicketFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "SupportTicketFilterColumn": {
+                "kind": "enum",
+                "type": "SupportTicketFilterColumn",
+                "description": "Columns SupportTicketPaginationInput permits filtering on.",
+                "values": ["status"]
+            },
+            "SupportTicketOrderByInput": {
+                "kind": "object",
+                "type": "SupportTicketOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "SupportTicketOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "SupportTicketOrderColumn": {
+                "kind": "enum",
+                "type": "SupportTicketOrderColumn",
+                "description": "Columns SupportTicketPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "SupportTicketUpdateInput": {
+                "kind": "object",
+                "type": "SupportTicketUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "id",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "title",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 256,
+                                "constraints": [256]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description"
+                    }
+                ]
+            },
+            "SupportTicketCommentCreateInput": {
+                "kind": "object",
+                "type": "SupportTicketCommentCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "ticketIdentifier",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "content"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "RichContentFormat",
+                        "required": false,
+                        "name": "contentType",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Markdown": "Markdown",
+                                    "Html": "Html",
+                                    "PlainText": "PlainText",
+                                    "Json": "Json"
+                                },
+                                "constraints": [
+                                    {
+                                        "Markdown": "Markdown",
+                                        "Html": "Html",
+                                        "PlainText": "PlainText",
+                                        "Json": "Json"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "replyToCommentId",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            },
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SupportTicketCommentVisibility",
+                        "required": false,
+                        "name": "visibility",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Public": "Public",
+                                    "Internal": "Internal"
+                                },
+                                "constraints": [
+                                    {
+                                        "Public": "Public",
+                                        "Internal": "Internal"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "requireReview",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "SupportTicketCommentReviewInput": {
+                "kind": "object",
+                "type": "SupportTicketCommentReviewInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "commentId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "note",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 256,
+                                "constraints": [256]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": true,
+                        "name": "approval",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "newContent",
+                        "validation": [
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "SupportTicketCommentUpdateInput": {
+                "kind": "object",
+                "type": "SupportTicketCommentUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "commentId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "content"
+                    }
+                ]
+            },
+            "SupportTicketCreateInput": {
+                "kind": "object",
+                "type": "SupportTicketCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "title",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 256,
+                                "constraints": [256]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "type",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsEnum",
+                                "options": ["Contact", "SupportArticleFeedback"],
+                                "constraints": [["Contact", "SupportArticleFeedback"]]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "emailAddress",
+                        "validation": [
+                            {
+                                "type": "IsEmail"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SupportTicketCommentCreateInput",
+                        "required": false,
+                        "name": "initialComment"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "notifyUser"
+                    }
+                ]
+            },
+            "__TypeKind": {
+                "kind": "enum",
+                "type": "__TypeKind",
+                "description": "An enum describing what kind of type a given `__Type` is.",
+                "values": ["SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"]
+            },
+            "__DirectiveLocation": {
+                "kind": "enum",
+                "type": "__DirectiveLocation",
+                "description": "A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+                "values": [
+                    "QUERY",
+                    "MUTATION",
+                    "SUBSCRIPTION",
+                    "FIELD",
+                    "FRAGMENT_DEFINITION",
+                    "FRAGMENT_SPREAD",
+                    "INLINE_FRAGMENT",
+                    "VARIABLE_DEFINITION",
+                    "FRAGMENT_VARIABLE_DEFINITION",
+                    "SCHEMA",
+                    "SCALAR",
+                    "OBJECT",
+                    "FIELD_DEFINITION",
+                    "ARGUMENT_DEFINITION",
+                    "INTERFACE",
+                    "UNION",
+                    "ENUM",
+                    "ENUM_VALUE",
+                    "INPUT_OBJECT",
+                    "INPUT_FIELD_DEFINITION",
+                    "DIRECTIVE_DEFINITION"
+                ]
+            }
+        }
+    }
+}

@@ -1,0 +1,765 @@
+{
+    "types": {
+        "input": {
+            "Int": {
+                "kind": "scalar",
+                "type": "Int",
+                "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
+            },
+            "String": {
+                "kind": "scalar",
+                "type": "String",
+                "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
+            },
+            "DateTimeISO": {
+                "kind": "scalar",
+                "type": "DateTimeISO",
+                "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
+            },
+            "SystemLogLevelKind": {
+                "kind": "enum",
+                "type": "SystemLogLevelKind",
+                "values": ["Information", "Debug", "Warning", "Error", "Critical"]
+            },
+            "SystemLogIssueStatusKind": {
+                "kind": "enum",
+                "type": "SystemLogIssueStatusKind",
+                "description": "The triage lifecycle status of a system-log issue",
+                "values": ["Active", "Resolved", "Ignored"]
+            },
+            "Float": {
+                "kind": "scalar",
+                "type": "Float",
+                "description": "The `Float` scalar type represents signed double-precision fractional values as specified by [IEEE 754](https://en.wikipedia.org/wiki/IEEE_floating_point)."
+            },
+            "JSONObject": {
+                "kind": "scalar",
+                "type": "JSONObject",
+                "description": "The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "SystemLogIssueOccurrencePaginationInput": {
+                "kind": "object",
+                "type": "SystemLogIssueOccurrencePaginationInput",
+                "description": "Filterable columns: id, createdAt, levelKind, requestId. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SystemLogIssueOccurrenceFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SystemLogIssueOccurrenceOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "SystemLogIssueOccurrenceFilterInput": {
+                "kind": "object",
+                "type": "SystemLogIssueOccurrenceFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogIssueOccurrenceFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "ColumnFilterConditionOperator": {
+                "kind": "enum",
+                "type": "ColumnFilterConditionOperator",
+                "description": "The operator of a field filter",
+                "values": [
+                    "Equal",
+                    "NotEqual",
+                    "GreaterThan",
+                    "GreaterThanOrEqual",
+                    "LessThan",
+                    "LessThanOrEqual",
+                    "Like",
+                    "NotLike",
+                    "In",
+                    "NotIn",
+                    "IsNull",
+                    "IsNotNull"
+                ]
+            },
+            "SystemLogIssueOccurrenceFilterColumn": {
+                "kind": "enum",
+                "type": "SystemLogIssueOccurrenceFilterColumn",
+                "description": "Columns SystemLogIssueOccurrencePaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "levelKind", "requestId"]
+            },
+            "JSON": {
+                "kind": "scalar",
+                "type": "JSON",
+                "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "SystemLogIssueOccurrenceOrderByInput": {
+                "kind": "object",
+                "type": "SystemLogIssueOccurrenceOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogIssueOccurrenceOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "SystemLogIssueOccurrenceOrderColumn": {
+                "kind": "enum",
+                "type": "SystemLogIssueOccurrenceOrderColumn",
+                "description": "Columns SystemLogIssueOccurrencePaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "OrderByDirection": {
+                "kind": "enum",
+                "type": "OrderByDirection",
+                "description": "The order direction of a query",
+                "values": ["Ascending", "Descending"]
+            },
+            "SystemLogIssuesPaginationInput": {
+                "kind": "object",
+                "type": "SystemLogIssuesPaginationInput",
+                "description": "Filterable columns: id, createdAt, event, occurrenceCount, firstSeenAt, lastSeenAt. Orderable columns: createdAt, occurrenceCount, firstSeenAt, lastSeenAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SystemLogIssuesFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SystemLogIssuesOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "SystemLogIssuesFilterInput": {
+                "kind": "object",
+                "type": "SystemLogIssuesFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogIssuesFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "SystemLogIssuesFilterColumn": {
+                "kind": "enum",
+                "type": "SystemLogIssuesFilterColumn",
+                "description": "Columns SystemLogIssuesPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "event", "occurrenceCount", "firstSeenAt", "lastSeenAt"]
+            },
+            "SystemLogIssuesOrderByInput": {
+                "kind": "object",
+                "type": "SystemLogIssuesOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogIssuesOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "SystemLogIssuesOrderColumn": {
+                "kind": "enum",
+                "type": "SystemLogIssuesOrderColumn",
+                "description": "Columns SystemLogIssuesPaginationInput permits ordering by.",
+                "values": ["createdAt", "occurrenceCount", "firstSeenAt", "lastSeenAt"]
+            },
+            "SystemLogIssueFilterInput": {
+                "kind": "object",
+                "type": "SystemLogIssueFilterInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "environment",
+                        "validation": [
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogLevelKind",
+                        "required": false,
+                        "name": "levelKind",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Information": "Information",
+                                    "Debug": "Debug",
+                                    "Warning": "Warning",
+                                    "Error": "Error",
+                                    "Critical": "Critical"
+                                },
+                                "constraints": [
+                                    {
+                                        "Information": "Information",
+                                        "Debug": "Debug",
+                                        "Warning": "Warning",
+                                        "Error": "Error",
+                                        "Critical": "Critical"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogIssueStatusKind",
+                        "required": false,
+                        "name": "statusKind",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Active": "Active",
+                                    "Resolved": "Resolved",
+                                    "Ignored": "Ignored"
+                                },
+                                "constraints": [
+                                    {
+                                        "Active": "Active",
+                                        "Resolved": "Resolved",
+                                        "Ignored": "Ignored"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "source",
+                        "validation": [
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 128,
+                                "constraints": [128]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "SystemLogFilterInput": {
+                "kind": "object",
+                "type": "SystemLogFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogLevelKind",
+                        "required": false,
+                        "name": "levelKind",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Information": "Information",
+                                    "Debug": "Debug",
+                                    "Warning": "Warning",
+                                    "Error": "Error",
+                                    "Critical": "Critical"
+                                },
+                                "constraints": [
+                                    {
+                                        "Information": "Information",
+                                        "Debug": "Debug",
+                                        "Warning": "Warning",
+                                        "Error": "Error",
+                                        "Critical": "Critical"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "event",
+                        "validation": [
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "source",
+                        "validation": [
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "SystemLogPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "SystemLogPrivilegedPaginationInput",
+                "description": "Filterable columns: id, createdAt, requestId, fingerprint. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SystemLogPrivilegedFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "SystemLogPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "SystemLogPrivilegedFilterInput": {
+                "kind": "object",
+                "type": "SystemLogPrivilegedFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogPrivilegedFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "SystemLogPrivilegedFilterColumn": {
+                "kind": "enum",
+                "type": "SystemLogPrivilegedFilterColumn",
+                "description": "Columns SystemLogPrivilegedPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "requestId", "fingerprint"]
+            },
+            "SystemLogPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "SystemLogPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "SystemLogPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "SystemLogPrivilegedOrderColumn",
+                "description": "Columns SystemLogPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "SystemLogStatisticsInput": {
+                "kind": "object",
+                "type": "SystemLogStatisticsInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "hours",
+                        "validation": [
+                            {
+                                "type": "Max",
+                                "options": 720,
+                                "constraints": [720]
+                            },
+                            {
+                                "type": "Min",
+                                "options": 1,
+                                "constraints": [1]
+                            },
+                            {
+                                "type": "IsInt"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "environment",
+                        "validation": [
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogLevelKind",
+                        "required": false,
+                        "name": "levelKind",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Information": "Information",
+                                    "Debug": "Debug",
+                                    "Warning": "Warning",
+                                    "Error": "Error",
+                                    "Critical": "Critical"
+                                },
+                                "constraints": [
+                                    {
+                                        "Information": "Information",
+                                        "Debug": "Debug",
+                                        "Warning": "Warning",
+                                        "Error": "Error",
+                                        "Critical": "Critical"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PaginationInput",
+                        "required": false,
+                        "name": "sourcePagination",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PaginationInput": {
+                "kind": "object",
+                "type": "PaginationInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    }
+                ]
+            },
+            "SystemLogIssueSetStatusInput": {
+                "kind": "object",
+                "type": "SystemLogIssueSetStatusInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "systemLogIssueId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "SystemLogIssueStatusKind",
+                        "required": true,
+                        "name": "statusKind",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Active": "Active",
+                                    "Resolved": "Resolved",
+                                    "Ignored": "Ignored"
+                                },
+                                "constraints": [
+                                    {
+                                        "Active": "Active",
+                                        "Resolved": "Resolved",
+                                        "Ignored": "Ignored"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "Boolean": {
+                "kind": "scalar",
+                "type": "Boolean",
+                "description": "The `Boolean` scalar type represents `true` or `false`."
+            },
+            "SystemLogCreateInput": {
+                "kind": "object",
+                "type": "SystemLogCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "levelKind",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Information": "Information",
+                                    "Debug": "Debug",
+                                    "Warning": "Warning",
+                                    "Error": "Error",
+                                    "Critical": "Critical"
+                                },
+                                "constraints": [
+                                    {
+                                        "Information": "Information",
+                                        "Debug": "Debug",
+                                        "Warning": "Warning",
+                                        "Error": "Error",
+                                        "Critical": "Critical"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "event",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 100,
+                                "constraints": [100]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "source"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "message"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "stackTrace"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "data"
+                    }
+                ]
+            },
+            "__TypeKind": {
+                "kind": "enum",
+                "type": "__TypeKind",
+                "description": "An enum describing what kind of type a given `__Type` is.",
+                "values": ["SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"]
+            },
+            "__DirectiveLocation": {
+                "kind": "enum",
+                "type": "__DirectiveLocation",
+                "description": "A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+                "values": [
+                    "QUERY",
+                    "MUTATION",
+                    "SUBSCRIPTION",
+                    "FIELD",
+                    "FRAGMENT_DEFINITION",
+                    "FRAGMENT_SPREAD",
+                    "INLINE_FRAGMENT",
+                    "VARIABLE_DEFINITION",
+                    "FRAGMENT_VARIABLE_DEFINITION",
+                    "SCHEMA",
+                    "SCALAR",
+                    "OBJECT",
+                    "FIELD_DEFINITION",
+                    "ARGUMENT_DEFINITION",
+                    "INTERFACE",
+                    "UNION",
+                    "ENUM",
+                    "ENUM_VALUE",
+                    "INPUT_OBJECT",
+                    "INPUT_FIELD_DEFINITION",
+                    "DIRECTIVE_DEFINITION"
+                ]
+            }
+        }
+    }
+}

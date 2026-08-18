@@ -1,0 +1,2389 @@
+{
+    "types": {
+        "input": {
+            "Int": {
+                "kind": "scalar",
+                "type": "Int",
+                "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
+            },
+            "String": {
+                "kind": "scalar",
+                "type": "String",
+                "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
+            },
+            "PostReactionPaginationInput": {
+                "kind": "object",
+                "type": "PostReactionPaginationInput",
+                "description": "Filterable columns: id, createdAt. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostReactionFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostReactionOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostReactionFilterInput": {
+                "kind": "object",
+                "type": "PostReactionFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostReactionFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "ColumnFilterConditionOperator": {
+                "kind": "enum",
+                "type": "ColumnFilterConditionOperator",
+                "description": "The operator of a field filter",
+                "values": [
+                    "Equal",
+                    "NotEqual",
+                    "GreaterThan",
+                    "GreaterThanOrEqual",
+                    "LessThan",
+                    "LessThanOrEqual",
+                    "Like",
+                    "NotLike",
+                    "In",
+                    "NotIn",
+                    "IsNull",
+                    "IsNotNull"
+                ]
+            },
+            "PostReactionFilterColumn": {
+                "kind": "enum",
+                "type": "PostReactionFilterColumn",
+                "description": "Columns PostReactionPaginationInput permits filtering on.",
+                "values": ["id", "createdAt"]
+            },
+            "JSON": {
+                "kind": "scalar",
+                "type": "JSON",
+                "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "PostReactionOrderByInput": {
+                "kind": "object",
+                "type": "PostReactionOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostReactionOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostReactionOrderColumn": {
+                "kind": "enum",
+                "type": "PostReactionOrderColumn",
+                "description": "Columns PostReactionPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "OrderByDirection": {
+                "kind": "enum",
+                "type": "OrderByDirection",
+                "description": "The order direction of a query",
+                "values": ["Ascending", "Descending"]
+            },
+            "PostReactionInput": {
+                "kind": "object",
+                "type": "PostReactionInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "content",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "DateTimeISO": {
+                "kind": "scalar",
+                "type": "DateTimeISO",
+                "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
+            },
+            "PostReportPaginationInput": {
+                "kind": "object",
+                "type": "PostReportPaginationInput",
+                "description": "Filterable columns: id, createdAt, reason. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostReportFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostReportOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostReportFilterInput": {
+                "kind": "object",
+                "type": "PostReportFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostReportFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "PostReportFilterColumn": {
+                "kind": "enum",
+                "type": "PostReportFilterColumn",
+                "description": "Columns PostReportPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "reason"]
+            },
+            "PostReportOrderByInput": {
+                "kind": "object",
+                "type": "PostReportOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostReportOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostReportOrderColumn": {
+                "kind": "enum",
+                "type": "PostReportOrderColumn",
+                "description": "Columns PostReportPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "PostReportInput": {
+                "kind": "object",
+                "type": "PostReportInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostOutcomeKind": {
+                "kind": "enum",
+                "type": "PostOutcomeKind",
+                "description": "How a lookup for a post at an identifier turned out",
+                "values": ["Found", "NotFound"]
+            },
+            "RichContentFormat": {
+                "kind": "enum",
+                "type": "RichContentFormat",
+                "description": "The format of rich content, e.g. markdown, html, etc.",
+                "values": ["Markdown", "Html", "PlainText", "Json"]
+            },
+            "PostStatus": {
+                "kind": "enum",
+                "type": "PostStatus",
+                "values": ["Draft", "Published", "NeedsReview", "Hidden", "Removed", "Deleted", "Archived"]
+            },
+            "JSONObject": {
+                "kind": "scalar",
+                "type": "JSONObject",
+                "description": "The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
+            },
+            "PostTopicStatus": {
+                "kind": "enum",
+                "type": "PostTopicStatus",
+                "values": ["Active", "Frozen", "Hidden"]
+            },
+            "Float": {
+                "kind": "scalar",
+                "type": "Float",
+                "description": "The `Float` scalar type represents signed double-precision fractional values as specified by [IEEE 754](https://en.wikipedia.org/wiki/IEEE_floating_point)."
+            },
+            "Boolean": {
+                "kind": "scalar",
+                "type": "Boolean",
+                "description": "The `Boolean` scalar type represents `true` or `false`."
+            },
+            "ProfileType": {
+                "kind": "enum",
+                "type": "ProfileType",
+                "description": "The type of profile - personal user or organization",
+                "values": ["Personal", "Organization"]
+            },
+            "MediaObjectType": {
+                "kind": "enum",
+                "type": "MediaObjectType",
+                "values": ["Image", "Video", "File"]
+            },
+            "PostVoteType": {
+                "kind": "enum",
+                "type": "PostVoteType",
+                "values": ["Upvote", "Downvote"]
+            },
+            "PostIdentifierInput": {
+                "kind": "object",
+                "type": "PostIdentifierInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "identifier",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 24,
+                                "constraints": [24]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostsPaginationInput": {
+                "kind": "object",
+                "type": "PostsPaginationInput",
+                "description": "Filterable columns: type. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostsFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostsOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostsFilterInput": {
+                "kind": "object",
+                "type": "PostsFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostsFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "PostsFilterColumn": {
+                "kind": "enum",
+                "type": "PostsFilterColumn",
+                "description": "Columns PostsPaginationInput permits filtering on.",
+                "values": ["type"]
+            },
+            "PostsOrderByInput": {
+                "kind": "object",
+                "type": "PostsOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostsOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostsOrderColumn": {
+                "kind": "enum",
+                "type": "PostsOrderColumn",
+                "description": "Columns PostsPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "PostsInput": {
+                "kind": "object",
+                "type": "PostsInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "query",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 256,
+                                "constraints": [256]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostRevisionPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "PostRevisionPrivilegedPaginationInput",
+                "description": "Filterable columns: id, createdAt, type, slug, title, status. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostRevisionPrivilegedFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostRevisionPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostRevisionPrivilegedFilterInput": {
+                "kind": "object",
+                "type": "PostRevisionPrivilegedFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostRevisionPrivilegedFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "PostRevisionPrivilegedFilterColumn": {
+                "kind": "enum",
+                "type": "PostRevisionPrivilegedFilterColumn",
+                "description": "Columns PostRevisionPrivilegedPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "type", "slug", "title", "status"]
+            },
+            "PostRevisionPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "PostRevisionPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostRevisionPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostRevisionPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "PostRevisionPrivilegedOrderColumn",
+                "description": "Columns PostRevisionPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "PostIdInput": {
+                "kind": "object",
+                "type": "PostIdInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "PostPrivilegedPaginationInput",
+                "description": "Filterable columns: id, createdAt, type, slug, title, status, contentId. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostPrivilegedFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostPrivilegedFilterInput": {
+                "kind": "object",
+                "type": "PostPrivilegedFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostPrivilegedFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "PostPrivilegedFilterColumn": {
+                "kind": "enum",
+                "type": "PostPrivilegedFilterColumn",
+                "description": "Columns PostPrivilegedPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "type", "slug", "title", "status", "contentId"]
+            },
+            "PostPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "PostPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "PostPrivilegedOrderColumn",
+                "description": "Columns PostPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "PostsPrivilegedInput": {
+                "kind": "object",
+                "type": "PostsPrivilegedInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "contentId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicOutcomeKind": {
+                "kind": "enum",
+                "type": "PostTopicOutcomeKind",
+                "description": "How a lookup for a topic at a path turned out",
+                "values": ["Found", "NotFound"]
+            },
+            "PostTopicPostsPaginationInput": {
+                "kind": "object",
+                "type": "PostTopicPostsPaginationInput",
+                "description": "This operation does not accept filters. Orderable columns: createdAt, title, sortOrder.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostTopicPostsOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostTopicPostsOrderByInput": {
+                "kind": "object",
+                "type": "PostTopicPostsOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostTopicPostsOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostTopicPostsOrderColumn": {
+                "kind": "enum",
+                "type": "PostTopicPostsOrderColumn",
+                "description": "Columns PostTopicPostsPaginationInput permits ordering by.",
+                "values": ["createdAt", "title", "sortOrder"]
+            },
+            "PostTopicInput": {
+                "kind": "object",
+                "type": "PostTopicInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "object",
+                        "type": "OrderByInput",
+                        "required": true,
+                        "name": "subTopicsOrderBy",
+                        "validation": [
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "OrderByInput": {
+                "kind": "object",
+                "type": "OrderByInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostTopicPathInput": {
+                "kind": "object",
+                "type": "PostTopicPathInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicPrivilegedPaginationInput": {
+                "kind": "object",
+                "type": "PostTopicPrivilegedPaginationInput",
+                "description": "Filterable columns: id, createdAt, title, path, status, parentId, contentId. Orderable columns: createdAt.",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": true,
+                        "name": "itemsPerPage"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Int",
+                        "required": false,
+                        "name": "itemIndex"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostTopicPrivilegedFilterInput",
+                        "required": true,
+                        "name": "filters"
+                    },
+                    {
+                        "kind": "object",
+                        "type": "PostTopicPrivilegedOrderByInput",
+                        "required": true,
+                        "name": "orderBy"
+                    }
+                ]
+            },
+            "PostTopicPrivilegedFilterInput": {
+                "kind": "object",
+                "type": "PostTopicPrivilegedFilterInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "ColumnFilterConditionOperator",
+                        "required": true,
+                        "name": "operator"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostTopicPrivilegedFilterColumn",
+                        "required": true,
+                        "name": "column"
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSON",
+                        "required": false,
+                        "name": "value"
+                    }
+                ]
+            },
+            "PostTopicPrivilegedFilterColumn": {
+                "kind": "enum",
+                "type": "PostTopicPrivilegedFilterColumn",
+                "description": "Columns PostTopicPrivilegedPaginationInput permits filtering on.",
+                "values": ["id", "createdAt", "title", "path", "status", "parentId", "contentId"]
+            },
+            "PostTopicPrivilegedOrderByInput": {
+                "kind": "object",
+                "type": "PostTopicPrivilegedOrderByInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostTopicPrivilegedOrderColumn",
+                        "required": true,
+                        "name": "key"
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "OrderByDirection",
+                        "required": false,
+                        "name": "direction"
+                    }
+                ]
+            },
+            "PostTopicPrivilegedOrderColumn": {
+                "kind": "enum",
+                "type": "PostTopicPrivilegedOrderColumn",
+                "description": "Columns PostTopicPrivilegedPaginationInput permits ordering by.",
+                "values": ["createdAt"]
+            },
+            "PostTopicsPrivilegedInput": {
+                "kind": "object",
+                "type": "PostTopicsPrivilegedInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "contentId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostReportCreateInput": {
+                "kind": "object",
+                "type": "PostReportCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "reason",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 256,
+                                "constraints": [256]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "note",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostCreateInput": {
+                "kind": "object",
+                "type": "PostCreateInput",
+                "fields": [
+                    {
+                        "kind": "enum",
+                        "type": "PostStatus",
+                        "required": true,
+                        "name": "status",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Draft": "Draft",
+                                    "Published": "Published",
+                                    "NeedsReview": "NeedsReview",
+                                    "Hidden": "Hidden",
+                                    "Removed": "Removed",
+                                    "Deleted": "Deleted",
+                                    "Archived": "Archived"
+                                },
+                                "constraints": [
+                                    {
+                                        "Draft": "Draft",
+                                        "Published": "Published",
+                                        "NeedsReview": "NeedsReview",
+                                        "Hidden": "Hidden",
+                                        "Removed": "Removed",
+                                        "Deleted": "Deleted",
+                                        "Archived": "Archived"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "title",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 1024,
+                                "constraints": [1024]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "type",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 24,
+                                "constraints": [24]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "slug",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 160,
+                                "constraints": [160]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "content",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "RichContentFormat",
+                        "required": true,
+                        "name": "contentType",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Markdown": "Markdown",
+                                    "Html": "Html",
+                                    "PlainText": "PlainText",
+                                    "Json": "Json"
+                                },
+                                "constraints": [
+                                    {
+                                        "Markdown": "Markdown",
+                                        "Html": "Html",
+                                        "PlainText": "PlainText",
+                                        "Json": "Json"
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "contentId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "topicPaths",
+                        "validation": [
+                            {
+                                "type": "ArrayUnique"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsArray"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": true,
+                        "name": "allowChildren",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": true,
+                        "name": "allowVote",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": true,
+                        "name": "allowDownvote",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": true,
+                        "name": "allowReaction",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "note",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "metadata",
+                        "validation": [
+                            {
+                                "type": "IsObject"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostUpdateInput": {
+                "kind": "object",
+                "type": "PostUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostStatus",
+                        "required": false,
+                        "name": "status",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Draft": "Draft",
+                                    "Published": "Published",
+                                    "NeedsReview": "NeedsReview",
+                                    "Hidden": "Hidden",
+                                    "Removed": "Removed",
+                                    "Deleted": "Deleted",
+                                    "Archived": "Archived"
+                                },
+                                "constraints": [
+                                    {
+                                        "Draft": "Draft",
+                                        "Published": "Published",
+                                        "NeedsReview": "NeedsReview",
+                                        "Hidden": "Hidden",
+                                        "Removed": "Removed",
+                                        "Deleted": "Deleted",
+                                        "Archived": "Archived"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "title",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 1024,
+                                "constraints": [1024]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "type",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 24,
+                                "constraints": [24]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "slug",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 160,
+                                "constraints": [160]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "content",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "RichContentFormat",
+                        "required": false,
+                        "name": "contentType",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Markdown": "Markdown",
+                                    "Html": "Html",
+                                    "PlainText": "PlainText",
+                                    "Json": "Json"
+                                },
+                                "constraints": [
+                                    {
+                                        "Markdown": "Markdown",
+                                        "Html": "Html",
+                                        "PlainText": "PlainText",
+                                        "Json": "Json"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "DateTimeISO",
+                        "required": false,
+                        "name": "publishedAt",
+                        "validation": [
+                            {
+                                "type": "IsDate"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "allowChildren",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "allowVote",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "allowDownvote",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "Boolean",
+                        "required": false,
+                        "name": "allowReaction",
+                        "validation": [
+                            {
+                                "type": "IsBoolean"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "note",
+                        "validation": [
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "metadata",
+                        "validation": [
+                            {
+                                "type": "IsObject"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "contentId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicCreateInput": {
+                "kind": "object",
+                "type": "PostTopicCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "title",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 1024,
+                                "constraints": [1024]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "slug",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 160,
+                                "constraints": [160]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "parentPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "metadata",
+                        "validation": [
+                            {
+                                "type": "IsObject"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "contentId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicUpdateInput": {
+                "kind": "object",
+                "type": "PostTopicUpdateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "title",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 64,
+                                "constraints": [64]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "description",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 1024,
+                                "constraints": [1024]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "slug",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 160,
+                                "constraints": [160]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostTopicStatus",
+                        "required": false,
+                        "name": "status",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Active": "Active",
+                                    "Frozen": "Frozen",
+                                    "Hidden": "Hidden"
+                                },
+                                "constraints": [
+                                    {
+                                        "Active": "Active",
+                                        "Frozen": "Frozen",
+                                        "Hidden": "Hidden"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "JSONObject",
+                        "required": false,
+                        "name": "metadata",
+                        "validation": [
+                            {
+                                "type": "IsObject"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "contentId",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 36,
+                                "constraints": [36]
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicUpdatePositionInput": {
+                "kind": "object",
+                "type": "PostTopicUpdatePositionInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "afterTopicPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "beforeTopicPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "parentPath",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicPostInput": {
+                "kind": "object",
+                "type": "PostTopicPostInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "identifier",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 24,
+                                "constraints": [24]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostTopicUpdatePostPositionInput": {
+                "kind": "object",
+                "type": "PostTopicUpdatePostPositionInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "path",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 2048,
+                                "constraints": [2048]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "localeCode",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 16,
+                                "constraints": [16]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "identifier",
+                        "validation": [
+                            {
+                                "type": "MaxLength",
+                                "options": 24,
+                                "constraints": [24]
+                            },
+                            {
+                                "type": "IsNotEmpty"
+                            },
+                            {
+                                "type": "IsString"
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "afterPostId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": false,
+                        "name": "beforePostId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            },
+                            {
+                                "type": "IsOptional"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "PostVoteCreateInput": {
+                "kind": "object",
+                "type": "PostVoteCreateInput",
+                "fields": [
+                    {
+                        "kind": "scalar",
+                        "type": "String",
+                        "required": true,
+                        "name": "postId",
+                        "validation": [
+                            {
+                                "type": "IsUUID",
+                                "options": "all",
+                                "constraints": ["all"]
+                            }
+                        ]
+                    },
+                    {
+                        "kind": "enum",
+                        "type": "PostVoteType",
+                        "required": true,
+                        "name": "type",
+                        "validation": [
+                            {
+                                "type": "IsEnum",
+                                "options": {
+                                    "Upvote": "Upvote",
+                                    "Downvote": "Downvote"
+                                },
+                                "constraints": [
+                                    {
+                                        "Upvote": "Upvote",
+                                        "Downvote": "Downvote"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "__TypeKind": {
+                "kind": "enum",
+                "type": "__TypeKind",
+                "description": "An enum describing what kind of type a given `__Type` is.",
+                "values": ["SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"]
+            },
+            "__DirectiveLocation": {
+                "kind": "enum",
+                "type": "__DirectiveLocation",
+                "description": "A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+                "values": [
+                    "QUERY",
+                    "MUTATION",
+                    "SUBSCRIPTION",
+                    "FIELD",
+                    "FRAGMENT_DEFINITION",
+                    "FRAGMENT_SPREAD",
+                    "INLINE_FRAGMENT",
+                    "VARIABLE_DEFINITION",
+                    "FRAGMENT_VARIABLE_DEFINITION",
+                    "SCHEMA",
+                    "SCALAR",
+                    "OBJECT",
+                    "FIELD_DEFINITION",
+                    "ARGUMENT_DEFINITION",
+                    "INTERFACE",
+                    "UNION",
+                    "ENUM",
+                    "ENUM_VALUE",
+                    "INPUT_OBJECT",
+                    "INPUT_FIELD_DEFINITION",
+                    "DIRECTIVE_DEFINITION"
+                ]
+            }
+        }
+    }
+}

@@ -1,0 +1,321 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+"""
+The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSONObject @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type Mutation {
+    systemLogCreate(input: SystemLogCreateInput!): OperationResult!
+    systemLogIssueSetStatus(input: SystemLogIssueSetStatusInput!): SystemLogIssueView!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+input PaginationInput {
+    itemIndex: Int
+    itemsPerPage: Int!
+}
+
+type Query {
+    systemLogIssue(systemLogIssueId: String!): SystemLogIssueView!
+    systemLogIssues(
+        filter: SystemLogIssueFilterInput
+        occurrencesPagination: SystemLogIssueOccurrencePaginationInput
+        pagination: SystemLogIssuesPaginationInput!
+    ): SystemLogIssuePaginationResult!
+    systemLogStatistics(input: SystemLogStatisticsInput): SystemLogStatistics!
+    systemLogsPrivileged(
+        filters: SystemLogFilterInput
+        pagination: SystemLogPrivilegedPaginationInput!
+    ): SystemLogPaginationResult!
+}
+
+input SystemLogCreateInput {
+    data: JSONObject
+    event: String!
+    levelKind: String!
+    message: String
+    source: String
+    stackTrace: String
+}
+
+input SystemLogFilterInput {
+    event: String
+    levelKind: SystemLogLevelKind
+    source: String
+}
+
+type SystemLogGroupCount {
+    count: Int!
+    key: String!
+}
+
+type SystemLogGroupCountPaginationResult {
+    items: [SystemLogGroupCount!]!
+    pagination: Pagination!
+}
+
+input SystemLogIssueFilterInput {
+    environment: String
+    levelKind: SystemLogLevelKind
+    source: String
+    statusKind: SystemLogIssueStatusKind
+}
+
+"""
+Columns SystemLogIssueOccurrencePaginationInput permits filtering on.
+"""
+enum SystemLogIssueOccurrenceFilterColumn {
+    createdAt
+    id
+    levelKind
+    requestId
+}
+
+input SystemLogIssueOccurrenceFilterInput {
+    column: SystemLogIssueOccurrenceFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input SystemLogIssueOccurrenceOrderByInput {
+    direction: OrderByDirection
+    key: SystemLogIssueOccurrenceOrderColumn!
+}
+
+"""
+Columns SystemLogIssueOccurrencePaginationInput permits ordering by.
+"""
+enum SystemLogIssueOccurrenceOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, levelKind, requestId. Orderable columns: createdAt.
+"""
+input SystemLogIssueOccurrencePaginationInput {
+    filters: [SystemLogIssueOccurrenceFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SystemLogIssueOccurrenceOrderByInput!]
+}
+
+type SystemLogIssuePaginationResult {
+    items: [SystemLogIssueView!]!
+    pagination: Pagination!
+}
+
+input SystemLogIssueSetStatusInput {
+    statusKind: SystemLogIssueStatusKind!
+    systemLogIssueId: String!
+}
+
+"""
+The triage lifecycle status of a system-log issue
+"""
+enum SystemLogIssueStatusKind {
+    Active
+    Ignored
+    Resolved
+}
+
+type SystemLogIssueView {
+    createdAt: DateTimeISO!
+    environment: String
+    event: String!
+    firstSeenAt: DateTimeISO!
+    id: String!
+    lastSeenAt: DateTimeISO!
+    lastSystemLogId: String
+    levelKind: SystemLogLevelKind!
+    occurrenceCount: Float!
+    occurrences: SystemLogPaginationResult
+    resolvedAt: DateTimeISO
+    source: String
+    statusKind: SystemLogIssueStatusKind!
+    updatedAt: DateTimeISO!
+}
+
+"""
+Columns SystemLogIssuesPaginationInput permits filtering on.
+"""
+enum SystemLogIssuesFilterColumn {
+    createdAt
+    event
+    firstSeenAt
+    id
+    lastSeenAt
+    occurrenceCount
+}
+
+input SystemLogIssuesFilterInput {
+    column: SystemLogIssuesFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input SystemLogIssuesOrderByInput {
+    direction: OrderByDirection
+    key: SystemLogIssuesOrderColumn!
+}
+
+"""
+Columns SystemLogIssuesPaginationInput permits ordering by.
+"""
+enum SystemLogIssuesOrderColumn {
+    createdAt
+    firstSeenAt
+    lastSeenAt
+    occurrenceCount
+}
+
+"""
+Filterable columns: id, createdAt, event, occurrenceCount, firstSeenAt, lastSeenAt. Orderable columns: createdAt, occurrenceCount, firstSeenAt, lastSeenAt.
+"""
+input SystemLogIssuesPaginationInput {
+    filters: [SystemLogIssuesFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SystemLogIssuesOrderByInput!]
+}
+
+enum SystemLogLevelKind {
+    Critical
+    Debug
+    Error
+    Information
+    Warning
+}
+
+type SystemLogPaginationResult {
+    items: [SystemLogView!]!
+    pagination: Pagination!
+}
+
+"""
+Columns SystemLogPrivilegedPaginationInput permits filtering on.
+"""
+enum SystemLogPrivilegedFilterColumn {
+    createdAt
+    fingerprint
+    id
+    requestId
+}
+
+input SystemLogPrivilegedFilterInput {
+    column: SystemLogPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input SystemLogPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: SystemLogPrivilegedOrderColumn!
+}
+
+"""
+Columns SystemLogPrivilegedPaginationInput permits ordering by.
+"""
+enum SystemLogPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, requestId, fingerprint. Orderable columns: createdAt.
+"""
+input SystemLogPrivilegedPaginationInput {
+    filters: [SystemLogPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SystemLogPrivilegedOrderByInput!]
+}
+
+type SystemLogStatistics {
+    countByEnvironment: [SystemLogGroupCount!]!
+    countByLevel: [SystemLogGroupCount!]!
+    countBySource: SystemLogGroupCountPaginationResult!
+    issueCount: Int!
+    newIssueCount: Int!
+    timeSeries: [SystemLogTimeSeriesPoint!]!
+    totalCount: Int!
+    unresolvedIssueCount: Int!
+}
+
+input SystemLogStatisticsInput {
+    environment: String
+    hours: Int
+    levelKind: SystemLogLevelKind
+    sourcePagination: PaginationInput
+}
+
+type SystemLogTimeSeriesPoint {
+    count: Int!
+    time: DateTimeISO!
+}
+
+type SystemLogView {
+    createdAt: DateTimeISO!
+    data: JSONObject
+    environment: String
+    event: String!
+    fingerprint: String
+    id: String!
+    levelKind: SystemLogLevelKind!
+    message: String
+    requestId: String
+    source: String
+    stackTrace: String
+}

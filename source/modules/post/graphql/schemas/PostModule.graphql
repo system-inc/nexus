@@ -1,0 +1,797 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+"""
+The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSONObject @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type MediaObject {
+    type: MediaObjectType!
+    url: String!
+    variant: String
+}
+
+enum MediaObjectType {
+    File
+    Image
+    Video
+}
+
+type Mutation {
+    postCreatePrivileged(input: PostCreateInput!): Post!
+    postReactionCreate(input: PostReactionInput!): OperationResult!
+    postReactionDelete(input: PostReactionInput!): OperationResult!
+    postReportCreate(input: PostReportCreateInput!): OperationResult!
+    postTopicAssignPostPrivileged(input: PostTopicPostInput!): OperationResult!
+    postTopicCreatePrivileged(input: PostTopicCreateInput!): PostTopic!
+    postTopicDeletePrivileged(input: PostTopicPathInput!): OperationResult!
+    postTopicUnassignPostPrivileged(input: PostTopicPostInput!): OperationResult!
+    postTopicUpdatePositionPrivileged(input: PostTopicUpdatePositionInput!): PostTopic!
+    postTopicUpdatePostPositionPrivileged(input: PostTopicUpdatePostPositionInput!): OperationResult!
+    postTopicUpdatePrivileged(input: PostTopicUpdateInput!): PostTopic!
+    postUpdatePrivileged(input: PostUpdateInput!): Post!
+    postVoteCreate(input: PostVoteCreateInput!): OperationResult!
+    postVoteDelete(input: PostIdInput!): OperationResult!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+input OrderByInput {
+    direction: OrderByDirection
+    key: String!
+}
+
+type PagedPostReactionProfile {
+    items: [PostReactionProfile!]!
+    pagination: Pagination!
+}
+
+type PagedPostRevisions {
+    items: [PostRevision!]!
+    pagination: Pagination!
+}
+
+type PaginatedPostTopics {
+    items: [PostTopic!]!
+    pagination: Pagination!
+}
+
+type PaginatedPostViews {
+    items: [PostView!]!
+    pagination: Pagination!
+}
+
+type PaginatedPosts {
+    items: [Post!]!
+    pagination: Pagination!
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+type Post {
+    allowChildren: Boolean!
+    allowDownvote: Boolean!
+    allowReaction: Boolean!
+    allowVote: Boolean!
+    content: String
+    contentId: String
+    contentType: RichContentFormat!
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfile: PublicProfile
+    createdByProfileId: String!
+    description: String
+    downvoteCount: Int!
+    id: String!
+    localeCode: String!
+    metadata: JSONObject
+    note: String
+    parentId: String
+    publishedAt: DateTimeISO
+    reportedCount: Int!
+    rootId: String
+    slug: String
+    status: PostStatus!
+    threadId: String
+    title: String
+    topicAssignments: [PostTopicAssignment!]
+    type: String!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfile: PublicProfile
+    updatedByProfileId: String
+    upvoteCount: Int!
+}
+
+input PostCreateInput {
+    allowChildren: Boolean!
+    allowDownvote: Boolean!
+    allowReaction: Boolean!
+    allowVote: Boolean!
+    content: String
+    contentId: String
+    contentType: RichContentFormat!
+    description: String
+    localeCode: String!
+    metadata: JSONObject
+    note: String
+    slug: String!
+    status: PostStatus!
+    title: String!
+    """
+    Topic paths to assign the post to
+    """
+    topicPaths: [String!]
+    type: String!
+}
+
+input PostIdInput {
+    postId: String!
+}
+
+input PostIdentifierInput {
+    identifier: String!
+    localeCode: String!
+}
+
+type PostNavigationItem {
+    description: String
+    identifier: String!
+    slug: String
+    title: String
+}
+
+"""
+How a lookup for a post at an identifier turned out
+"""
+enum PostOutcomeKind {
+    Found
+    NotFound
+}
+
+"""
+Columns PostPrivilegedPaginationInput permits filtering on.
+"""
+enum PostPrivilegedFilterColumn {
+    contentId
+    createdAt
+    id
+    slug
+    status
+    title
+    type
+}
+
+input PostPrivilegedFilterInput {
+    column: PostPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input PostPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: PostPrivilegedOrderColumn!
+}
+
+"""
+Columns PostPrivilegedPaginationInput permits ordering by.
+"""
+enum PostPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, type, slug, title, status, contentId. Orderable columns: createdAt.
+"""
+input PostPrivilegedPaginationInput {
+    filters: [PostPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostPrivilegedOrderByInput!]
+}
+
+"""
+Columns PostReactionPaginationInput permits filtering on.
+"""
+enum PostReactionFilterColumn {
+    createdAt
+    id
+}
+
+input PostReactionFilterInput {
+    column: PostReactionFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input PostReactionInput {
+    content: String!
+    postId: String!
+}
+
+input PostReactionOrderByInput {
+    direction: OrderByDirection
+    key: PostReactionOrderColumn!
+}
+
+"""
+Columns PostReactionPaginationInput permits ordering by.
+"""
+enum PostReactionOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt. Orderable columns: createdAt.
+"""
+input PostReactionPaginationInput {
+    filters: [PostReactionFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostReactionOrderByInput!]
+}
+
+type PostReactionProfile {
+    displayName: String
+    profileId: String!
+    username: String!
+}
+
+type PostReactionView {
+    content: String!
+    count: Int!
+    reacted: Boolean!
+}
+
+type PostReport {
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    id: String!
+    note: String
+    postId: String!
+    reason: String!
+}
+
+input PostReportCreateInput {
+    note: String
+    postId: String!
+    reason: String!
+}
+
+"""
+Columns PostReportPaginationInput permits filtering on.
+"""
+enum PostReportFilterColumn {
+    createdAt
+    id
+    reason
+}
+
+input PostReportFilterInput {
+    column: PostReportFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input PostReportInput {
+    postId: String!
+}
+
+input PostReportOrderByInput {
+    direction: OrderByDirection
+    key: PostReportOrderColumn!
+}
+
+"""
+Columns PostReportPaginationInput permits ordering by.
+"""
+enum PostReportOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, reason. Orderable columns: createdAt.
+"""
+input PostReportPaginationInput {
+    filters: [PostReportFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostReportOrderByInput!]
+}
+
+type PostReportPaginationResult {
+    items: [PostReport!]!
+    pagination: Pagination!
+}
+
+type PostResponse {
+    outcome: PostOutcomeKind!
+    value: PostView
+}
+
+type PostRevision {
+    content: String
+    contentType: RichContentFormat
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    description: String
+    id: String!
+    note: String
+    postId: String!
+    slug: String
+    status: PostStatus!
+    title: String
+    type: String!
+}
+
+"""
+Columns PostRevisionPrivilegedPaginationInput permits filtering on.
+"""
+enum PostRevisionPrivilegedFilterColumn {
+    createdAt
+    id
+    slug
+    status
+    title
+    type
+}
+
+input PostRevisionPrivilegedFilterInput {
+    column: PostRevisionPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input PostRevisionPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: PostRevisionPrivilegedOrderColumn!
+}
+
+"""
+Columns PostRevisionPrivilegedPaginationInput permits ordering by.
+"""
+enum PostRevisionPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, type, slug, title, status. Orderable columns: createdAt.
+"""
+input PostRevisionPrivilegedPaginationInput {
+    filters: [PostRevisionPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostRevisionPrivilegedOrderByInput!]
+}
+
+enum PostStatus {
+    Archived
+    Deleted
+    Draft
+    Hidden
+    NeedsReview
+    Published
+    Removed
+}
+
+type PostTopic {
+    ancestors: [PostTopicAncestor!]
+    contentId: String
+    createdAt: DateTimeISO!
+    description: String
+    id: String!
+    localeCode: String!
+    metadata: JSONObject
+    parentId: String
+    path: String!
+    postCount: Float!
+    slug: String!
+    status: PostTopicStatus!
+    title: String!
+}
+
+type PostTopicAncestor {
+    id: String!
+    path: String!
+    title: String!
+}
+
+type PostTopicAssignment {
+    identifier: String!
+    topic: PostTopic!
+}
+
+input PostTopicCreateInput {
+    contentId: String
+    description: String
+    localeCode: String!
+    metadata: JSONObject
+    """
+    Parent topic path in format: /'slug1'/'slug2'/.../'parentSlug', or null for root
+    """
+    parentPath: String
+    slug: String!
+    title: String!
+}
+
+input PostTopicInput {
+    localeCode: String!
+    """
+    path should be in format of: /'slug1'/'slug2'/'slug3'/.../'targetSlug'
+    """
+    path: String!
+    subTopicsOrderBy: [OrderByInput!]
+}
+
+"""
+How a lookup for a topic at a path turned out
+"""
+enum PostTopicOutcomeKind {
+    Found
+    NotFound
+}
+
+input PostTopicPathInput {
+    localeCode: String!
+    """
+    Topic path in format: /'slug1'/'slug2'/.../'targetSlug'
+    """
+    path: String!
+}
+
+input PostTopicPostInput {
+    identifier: String
+    localeCode: String!
+    """
+    Topic path in format: /'slug1'/'slug2'/.../'targetSlug'
+    """
+    path: String!
+    postId: String!
+}
+
+input PostTopicPostsOrderByInput {
+    direction: OrderByDirection
+    key: PostTopicPostsOrderColumn!
+}
+
+"""
+Columns PostTopicPostsPaginationInput permits ordering by.
+"""
+enum PostTopicPostsOrderColumn {
+    createdAt
+    sortOrder
+    title
+}
+
+"""
+This operation does not accept filters. Orderable columns: createdAt, title, sortOrder.
+"""
+input PostTopicPostsPaginationInput {
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostTopicPostsOrderByInput!]
+}
+
+"""
+Columns PostTopicPrivilegedPaginationInput permits filtering on.
+"""
+enum PostTopicPrivilegedFilterColumn {
+    contentId
+    createdAt
+    id
+    parentId
+    path
+    status
+    title
+}
+
+input PostTopicPrivilegedFilterInput {
+    column: PostTopicPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input PostTopicPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: PostTopicPrivilegedOrderColumn!
+}
+
+"""
+Columns PostTopicPrivilegedPaginationInput permits ordering by.
+"""
+enum PostTopicPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, title, path, status, parentId, contentId. Orderable columns: createdAt.
+"""
+input PostTopicPrivilegedPaginationInput {
+    filters: [PostTopicPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostTopicPrivilegedOrderByInput!]
+}
+
+type PostTopicResponse {
+    outcome: PostTopicOutcomeKind!
+    value: PostTopicView
+}
+
+enum PostTopicStatus {
+    Active
+    Frozen
+    Hidden
+}
+
+input PostTopicUpdateInput {
+    contentId: String
+    description: String
+    localeCode: String!
+    metadata: JSONObject
+    """
+    Topic path in format: /'slug1'/'slug2'/.../'targetSlug'
+    """
+    path: String!
+    slug: String
+    status: PostTopicStatus
+    title: String
+}
+
+input PostTopicUpdatePositionInput {
+    """
+    Path of sibling topic to position after
+    """
+    afterTopicPath: String
+    """
+    Path of sibling topic to position before
+    """
+    beforeTopicPath: String
+    localeCode: String!
+    """
+    Parent topic path to move under, null for root, omit to keep current parent
+    """
+    parentPath: String
+    """
+    Topic path in format: /'slug1'/'slug2'/.../'targetSlug'
+    """
+    path: String!
+}
+
+input PostTopicUpdatePostPositionInput {
+    afterPostId: String
+    beforePostId: String
+    identifier: String
+    localeCode: String!
+    """
+    Topic path in format: /'slug1'/'slug2'/.../'targetSlug'
+    """
+    path: String!
+    postId: String!
+}
+
+type PostTopicView {
+    pagedPosts: PaginatedPostViews!
+    subTopics: [PostTopic!]
+    topic: PostTopic!
+}
+
+input PostTopicsPrivilegedInput {
+    contentId: String
+    localeCode: String!
+}
+
+input PostUpdateInput {
+    allowChildren: Boolean
+    allowDownvote: Boolean
+    allowReaction: Boolean
+    allowVote: Boolean
+    content: String
+    contentId: String
+    contentType: RichContentFormat
+    description: String
+    localeCode: String
+    metadata: JSONObject
+    note: String
+    postId: String!
+    publishedAt: DateTimeISO
+    slug: String
+    status: PostStatus
+    title: String
+    type: String
+}
+
+type PostView {
+    allowChildren: Boolean!
+    allowDownvote: Boolean!
+    allowReaction: Boolean!
+    allowVote: Boolean!
+    content: String
+    contentId: String
+    contentType: RichContentFormat!
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfile: PublicProfile
+    createdByProfileId: String!
+    description: String
+    downvoteCount: Int!
+    id: String!
+    identifier: String!
+    localeCode: String!
+    metadata: JSONObject
+    next: PostNavigationItem
+    note: String
+    parentId: String
+    previous: PostNavigationItem
+    publishedAt: DateTimeISO
+    reactions: [PostReactionView!]
+    reportedCount: Int!
+    rootId: String
+    slug: String
+    status: PostStatus!
+    threadId: String
+    title: String
+    topic: PostTopic!
+    topicAssignments: [PostTopicAssignment!]
+    type: String!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfile: PublicProfile
+    updatedByProfileId: String
+    upvoteCount: Int!
+    voteType: PostVoteType
+}
+
+input PostVoteCreateInput {
+    postId: String!
+    type: PostVoteType!
+}
+
+enum PostVoteType {
+    Downvote
+    Upvote
+}
+
+"""
+Columns PostsPaginationInput permits filtering on.
+"""
+enum PostsFilterColumn {
+    type
+}
+
+input PostsFilterInput {
+    column: PostsFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input PostsInput {
+    localeCode: String!
+    query: String
+}
+
+input PostsOrderByInput {
+    direction: OrderByDirection
+    key: PostsOrderColumn!
+}
+
+"""
+Columns PostsPaginationInput permits ordering by.
+"""
+enum PostsOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: type. Orderable columns: createdAt.
+"""
+input PostsPaginationInput {
+    filters: [PostsFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostsOrderByInput!]
+}
+
+input PostsPrivilegedInput {
+    contentId: String
+    localeCode: String!
+}
+
+"""
+The type of profile - personal user or organization
+"""
+enum ProfileType {
+    Organization
+    Personal
+}
+
+type PublicProfile {
+    createdAt: DateTimeISO
+    description: String
+    displayName: String
+    images: [MediaObject!]
+    type: ProfileType!
+    username: String!
+    website: String
+}
+
+type Query {
+    post(input: PostIdentifierInput!): PostResponse!
+    postPrivileged(input: PostIdInput!): Post!
+    postReactionProfiles(input: PostReactionInput!, pagination: PostReactionPaginationInput!): PagedPostReactionProfile!
+    postReports(input: PostReportInput!, pagination: PostReportPaginationInput!): PostReportPaginationResult!
+    postRevisionsPrivileged(
+        input: PostIdInput!
+        pagination: PostRevisionPrivilegedPaginationInput!
+    ): PagedPostRevisions!
+    postTopic(input: PostTopicInput!, pagination: PostTopicPostsPaginationInput!): PostTopicResponse!
+    postTopicPrivileged(input: PostTopicPathInput!): PostTopic!
+    postTopicsPrivileged(
+        input: PostTopicsPrivilegedInput!
+        pagination: PostTopicPrivilegedPaginationInput!
+    ): PaginatedPostTopics!
+    posts(input: PostsInput!, pagination: PostsPaginationInput!): PaginatedPosts!
+    postsPrivileged(input: PostsPrivilegedInput!, pagination: PostPrivilegedPaginationInput!): PaginatedPosts!
+}
+
+"""
+The format of rich content, e.g. markdown, html, etc.
+"""
+enum RichContentFormat {
+    Html
+    Json
+    Markdown
+    PlainText
+}

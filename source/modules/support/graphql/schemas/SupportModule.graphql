@@ -1,0 +1,288 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type MediaObject {
+    type: MediaObjectType!
+    url: String!
+    variant: String
+}
+
+enum MediaObjectType {
+    File
+    Image
+    Video
+}
+
+type Mutation {
+    supportTicketAssign(ticketId: String!, username: String): SupportTicket!
+    supportTicketCommentCreate(input: SupportTicketCommentCreateInput!): SupportTicketComment!
+    supportTicketCommentCreatePrivileged(input: SupportTicketCommentCreateInput!): SupportTicketComment!
+    supportTicketCommentReviewPrivileged(input: SupportTicketCommentReviewInput!): SupportTicketComment!
+    supportTicketCommentUpdatePrivileged(input: SupportTicketCommentUpdateInput!): SupportTicketComment!
+    supportTicketCreate(input: SupportTicketCreateInput!): SupportTicket!
+    supportTicketCreatePrivileged(input: SupportTicketCreateInput!): SupportTicket!
+    supportTicketUpdatePrivileged(input: SupportTicketUpdateInput!): SupportTicket!
+    supportTicketUpdateStatusPrivileged(id: String!, status: SupportTicketStatus!): SupportTicket!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+type PaginationSupportTicketResult {
+    items: [SupportTicket!]!
+    pagination: Pagination!
+}
+
+"""
+The type of profile - personal user or organization
+"""
+enum ProfileType {
+    Organization
+    Personal
+}
+
+type PublicProfile {
+    createdAt: DateTimeISO
+    description: String
+    displayName: String
+    images: [MediaObject!]
+    type: ProfileType!
+    username: String!
+    website: String
+}
+
+type Query {
+    supportAllSupportProfiles: [PublicProfile!]!
+    supportTicket(identifier: String!): SupportTicket!
+    supportTickets(pagination: SupportTicketPaginationInput!): PaginationSupportTicketResult!
+    supportTicketsPrivileged(pagination: SupportTicketPrivilegedPaginationInput!): PaginationSupportTicketResult!
+}
+
+"""
+The format of rich content, e.g. markdown, html, etc.
+"""
+enum RichContentFormat {
+    Html
+    Json
+    Markdown
+    PlainText
+}
+
+type SupportTicket {
+    answered: Boolean!
+    answeredAt: DateTimeISO
+    assignedToProfile: PublicProfile
+    assignedToProfileId: String
+    attachments: [MediaObject!]
+    comments: [SupportTicketComment!]!
+    createdAt: DateTimeISO!
+    description: String
+    id: String!
+    identifier: String!
+    lastUserCommentedAt: DateTimeISO
+    status: SupportTicketStatus!
+    title: String!
+    type: String!
+    updatedAt: DateTimeISO!
+    userEmailAddress: String!
+}
+
+type SupportTicketComment {
+    attachments: [MediaObject!]
+    content: String!
+    contentType: RichContentFormat!
+    createdAt: DateTimeISO!
+    emailMessageId: String
+    id: String!
+    replyToCommentId: String
+    reviewNote: String
+    reviewStatus: SupportTicketCommentReviewStatus
+    reviewedAt: DateTimeISO
+    source: SupportTicketCommentSource!
+    visibility: SupportTicketCommentVisibility!
+}
+
+input SupportTicketCommentCreateInput {
+    content: String!
+    contentType: RichContentFormat
+    replyToCommentId: String
+    requireReview: Boolean
+    ticketIdentifier: String!
+    visibility: SupportTicketCommentVisibility
+}
+
+input SupportTicketCommentReviewInput {
+    approval: Boolean!
+    commentId: String!
+    newContent: String
+    note: String
+}
+
+enum SupportTicketCommentReviewStatus {
+    Approved
+    Pending
+    Rejected
+}
+
+enum SupportTicketCommentSource {
+    Agent
+    User
+}
+
+input SupportTicketCommentUpdateInput {
+    commentId: String!
+    content: String!
+}
+
+enum SupportTicketCommentVisibility {
+    Internal
+    Public
+}
+
+input SupportTicketCreateInput {
+    description: String
+    emailAddress: String!
+    initialComment: SupportTicketCommentCreateInput
+    notifyUser: Boolean
+    title: String!
+    type: String!
+}
+
+"""
+Columns SupportTicketPaginationInput permits filtering on.
+"""
+enum SupportTicketFilterColumn {
+    status
+}
+
+input SupportTicketFilterInput {
+    column: SupportTicketFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input SupportTicketOrderByInput {
+    direction: OrderByDirection
+    key: SupportTicketOrderColumn!
+}
+
+"""
+Columns SupportTicketPaginationInput permits ordering by.
+"""
+enum SupportTicketOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: status. Orderable columns: createdAt.
+"""
+input SupportTicketPaginationInput {
+    filters: [SupportTicketFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SupportTicketOrderByInput!]
+}
+
+"""
+Columns SupportTicketPrivilegedPaginationInput permits filtering on.
+"""
+enum SupportTicketPrivilegedFilterColumn {
+    answered
+    assignedToProfileId
+    createdAt
+    id
+    identifier
+    status
+    title
+    type
+    userEmailAddress
+}
+
+input SupportTicketPrivilegedFilterInput {
+    column: SupportTicketPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input SupportTicketPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: SupportTicketPrivilegedOrderColumn!
+}
+
+"""
+Columns SupportTicketPrivilegedPaginationInput permits ordering by.
+"""
+enum SupportTicketPrivilegedOrderColumn {
+    createdAt
+    updatedAt
+}
+
+"""
+Filterable columns: id, createdAt, identifier, title, type, status, userEmailAddress, assignedToProfileId, answered. Orderable columns: createdAt, updatedAt.
+"""
+input SupportTicketPrivilegedPaginationInput {
+    filters: [SupportTicketPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SupportTicketPrivilegedOrderByInput!]
+}
+
+"""
+The status of a support ticket
+"""
+enum SupportTicketStatus {
+    Closed
+    Deleted
+    Open
+}
+
+input SupportTicketUpdateInput {
+    description: String
+    id: String!
+    title: String
+}

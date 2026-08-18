@@ -1,0 +1,264 @@
+schema {
+    query: Query
+    mutation: Mutation
+}
+
+"""
+The operator of a field filter
+"""
+enum ColumnFilterConditionOperator {
+    Equal
+    GreaterThan
+    GreaterThanOrEqual
+    In
+    IsNotNull
+    IsNull
+    LessThan
+    LessThanOrEqual
+    Like
+    NotEqual
+    NotIn
+    NotLike
+}
+
+type ContactList {
+    createdAt: DateTimeISO!
+    createdByAccountId: String!
+    createdByProfileId: String!
+    description: String
+    id: String!
+    identifier: String!
+    title: String!
+    updatedAt: DateTimeISO!
+    updatedByAccountId: String
+    updatedByProfileId: String
+    userEnrolled: Boolean
+}
+
+input ContactListCreationInput {
+    description: String
+    identifier: String
+    title: String!
+}
+
+type ContactListEntriesResult {
+    items: [ContactListEntry!]!
+    pagination: Pagination!
+}
+
+type ContactListEntry {
+    accountId: String
+    contactList: ContactList
+    contactListId: String!
+    countryCode: String
+    createdAt: DateTimeISO!
+    emailAddress: String!
+    firstName: String
+    id: String!
+    ipAddress: String
+    lastContactedAt: DateTimeISO
+    lastName: String
+    name: String
+    profileId: String
+    updatedAt: DateTimeISO!
+    userAgent: String
+    userUnsubscribed: Boolean!
+}
+
+input ContactListEntryCreatePrivilegedInput {
+    contactListId: String!
+    emailAddress: String!
+    name: String
+}
+
+input ContactListEntryInput {
+    contactListIdentifier: String!
+    emailAddress: String!
+    firstName: String
+    lastName: String
+    name: String
+}
+
+"""
+Columns ContactListEntryPrivilegedPaginationInput permits filtering on.
+"""
+enum ContactListEntryPrivilegedFilterColumn {
+    contactListId
+    createdAt
+    emailAddress
+    id
+    name
+    userUnsubscribed
+}
+
+input ContactListEntryPrivilegedFilterInput {
+    column: ContactListEntryPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input ContactListEntryPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: ContactListEntryPrivilegedOrderColumn!
+}
+
+"""
+Columns ContactListEntryPrivilegedPaginationInput permits ordering by.
+"""
+enum ContactListEntryPrivilegedOrderColumn {
+    createdAt
+    emailAddress
+    name
+}
+
+"""
+Filterable columns: id, createdAt, emailAddress, name, contactListId, userUnsubscribed. Orderable columns: createdAt, emailAddress, name.
+"""
+input ContactListEntryPrivilegedPaginationInput {
+    filters: [ContactListEntryPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [ContactListEntryPrivilegedOrderByInput!]
+}
+
+"""
+Columns ContactListPaginationInput permits filtering on.
+"""
+enum ContactListFilterColumn {
+    contactListId
+    createdAt
+    id
+    userUnsubscribed
+}
+
+input ContactListFilterInput {
+    column: ContactListFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input ContactListOrderByInput {
+    direction: OrderByDirection
+    key: ContactListOrderColumn!
+}
+
+"""
+Columns ContactListPaginationInput permits ordering by.
+"""
+enum ContactListOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, contactListId, userUnsubscribed. Orderable columns: createdAt.
+"""
+input ContactListPaginationInput {
+    filters: [ContactListFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [ContactListOrderByInput!]
+}
+
+"""
+Columns ContactListPrivilegedPaginationInput permits filtering on.
+"""
+enum ContactListPrivilegedFilterColumn {
+    createdAt
+    id
+    identifier
+    title
+}
+
+input ContactListPrivilegedFilterInput {
+    column: ContactListPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperator!
+    value: JSON
+}
+
+input ContactListPrivilegedOrderByInput {
+    direction: OrderByDirection
+    key: ContactListPrivilegedOrderColumn!
+}
+
+"""
+Columns ContactListPrivilegedPaginationInput permits ordering by.
+"""
+enum ContactListPrivilegedOrderColumn {
+    createdAt
+    identifier
+    title
+}
+
+"""
+Filterable columns: id, createdAt, identifier, title. Orderable columns: createdAt, identifier, title.
+"""
+input ContactListPrivilegedPaginationInput {
+    filters: [ContactListPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [ContactListPrivilegedOrderByInput!]
+}
+
+type ContactListResult {
+    items: [ContactList!]!
+    pagination: Pagination!
+}
+
+input ContactListUpdateInput {
+    description: String
+    id: String
+    identifier: String
+    title: String
+}
+
+"""
+An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds.
+"""
+scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf).
+"""
+scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
+
+type Mutation {
+    contactListCreatePrivileged(data: ContactListCreationInput!): ContactList!
+    contactListDeletePrivileged(forceDelete: Boolean, id: String!): OperationResult!
+    contactListEntryCreate(data: ContactListEntryInput!): ContactListEntry!
+    contactListEntryCreatePrivileged(data: ContactListEntryCreatePrivilegedInput!): ContactListEntry!
+    contactListEntryDeletePrivileged(contactListIdentifier: String!, emailAddress: String!): OperationResult!
+    contactListEntryUnsubscribe(contactListIdentifier: String!, emailAddress: String!, reason: String): OperationResult!
+    contactListUpdatePrivileged(input: ContactListUpdateInput!): ContactList!
+}
+
+type OperationResult {
+    message: String
+    success: Boolean!
+}
+
+"""
+The order direction of a query
+"""
+enum OrderByDirection {
+    Ascending
+    Descending
+}
+
+type Pagination {
+    itemIndex: Int!
+    itemIndexForNextPage: Int
+    itemIndexForPreviousPage: Int
+    itemsPerPage: Int!
+    itemsTotal: Int!
+    page: Int!
+    pagesTotal: Int!
+}
+
+type Query {
+    contactListEntriesPrivileged(
+        contactListId: String
+        pagination: ContactListEntryPrivilegedPaginationInput!
+    ): ContactListEntriesResult!
+    contactLists(pagination: ContactListPaginationInput!): ContactListResult!
+    contactListsPrivileged(pagination: ContactListPrivilegedPaginationInput!): ContactListResult!
+}
