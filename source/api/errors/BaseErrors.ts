@@ -660,13 +660,28 @@ export const BaseErrors = {
     // Configuration
 
     /**
-     * An entity reached the ORM with no table metadata on it or any
-     * ancestor.
+     * An entity reached the ORM with no table metadata on it or any ancestor.
      *
-     * Almost always a missing decorator, and almost always fatal further
-     * down, so it is worth a row rather than a debug line.
+     * Almost always a missing decorator, and fatal wherever it lands. Raised by
+     * `ormRequireTable`, which every repository method calls, so it fires on the
+     * request path rather than while the schema is being described.
      */
-    OrmMetadataNotFound: { data: typeOnly<{ entityName: string }>() },
+    OrmMetadataNotFound: {
+        statusCode: 500,
+        data: typeOnly<{ entityName: string }>(),
+    },
+
+    /**
+     * A truncate was refused because the entity is not marked truncatable.
+     *
+     * A guard rather than a fault: full-table wipes are opt-in per entity, so
+     * reaching this means code asked to empty a table nobody said could be
+     * emptied. The table is ours, so it is carried.
+     */
+    OrmTableNotTruncatable: {
+        statusCode: 500,
+        data: typeOnly<{ tableName: string }>(),
+    },
 
     /*
      * The ORM query path below. Every one of these is a 500: the schema, the
@@ -1774,6 +1789,157 @@ export const BaseErrors = {
         data: typeOnly<{
             configurationName: string;
             environmentType: string;
+        }>(),
+    },
+
+    /**
+     * A declared environment variable had no value in this environment.
+     *
+     * The key is declared, so this is not a developer forgetting to list it; it
+     * is a deploy that did not carry the secret. Raised from wherever the value
+     * is read, which is usually a provider, so the container fails to build
+     * rather than handing out an empty credential that fails later against a
+     * third party. Distinct from {@link EnvironmentVariableUndeclared}, which is
+     * the code being wrong rather than the deploy.
+     */
+    EnvironmentVariableMissing: {
+        statusCode: 500,
+        data: typeOnly<{ environmentKeyIdentifier: string }>(),
+    },
+
+    /**
+     * A worker read an environment variable it never declared.
+     *
+     * A configuration bug rather than a missing value: the deploy filter strips
+     * anything undeclared, so this would otherwise survive until production,
+     * where the variable is absent and the failure looks like the deploy's
+     * fault. Caught at the read instead, in every environment.
+     */
+    EnvironmentVariableUndeclared: {
+        statusCode: 500,
+        data: typeOnly<{
+            environmentKeyIdentifier: string;
+            workerIdentifier: string;
+            /*
+             * What the worker does declare. Carried because the gap is the
+             * diagnosis: the fix is either adding this key or removing the read,
+             * and seeing the declared set is what tells a reader which.
+             */
+            declaredEnvironmentKeyIdentifiers: readonly string[];
+        }>(),
+    },
+
+    /**
+     * A service asked for the settings of a module its worker does not register.
+     *
+     * Resolved through the container, so it fires while something is being built
+     * to serve a request. The module is data because one worker missing one
+     * registration should read as one issue rather than as the service that
+     * happened to ask first.
+     */
+    ModuleSettingsNotFound: {
+        statusCode: 500,
+        data: typeOnly<{ moduleIdentifier: string }>(),
+    },
+
+    /**
+     * A worker was asked for "its own" database and owns none, or owns several.
+     *
+     * Both directions are one identifier because the caller's position is the
+     * same either way: it did not name a database and the worker cannot pick
+     * one. `ownedDatabaseIdentifiers` carries what it does own, which is the
+     * whole diagnosis and separates the two cases on the row.
+     */
+    OrmOwnedDatabaseAmbiguous: {
+        statusCode: 500,
+        data: typeOnly<{ workerIdentifier: string; ownedDatabaseIdentifiers: readonly string[] }>(),
+    },
+
+    /**
+     * A class with a token-less ORM injection names no database this worker has.
+     *
+     * Either it declares no module membership, so nothing says which database it
+     * means, or it declares one that is not registered here. Resolved through
+     * the container while something is being built to serve a request.
+     */
+    OrmClassDatabaseUnresolved: {
+        statusCode: 500,
+        data: typeOnly<{ className: string; moduleIdentifier: string | null }>(),
+    },
+
+    /**
+     * A database identifier has no ORM settings on this worker.
+     *
+     * The worker configures some set of databases and this is not one of them,
+     * which is a registration that never happened rather than a value that went
+     * missing. Raised from the factory, so the repository never resolves.
+     */
+    OrmDatabaseSettingsNotFound: {
+        statusCode: 500,
+        data: typeOnly<{ databaseIdentifier: string; configuredDatabaseIdentifiers: readonly string[] }>(),
+    },
+
+    /**
+     * The `DATABASES` environment variable does not resolve to a url.
+     *
+     * One identifier with a `reason` rather than five, because the caller's
+     * position is identical in every case: it asked for a database and this
+     * environment cannot produce a connection string. The reason is what
+     * separates a typo from a cycle from an entry declaring neither half, and
+     * carrying it as data keeps one broken deploy as one issue on the board.
+     *
+     * Reached from `OrmCredentialHelper` while a database connects, so it fires
+     * in a deployed worker rather than while anything is being described.
+     */
+    /**
+     * The worker's declaration contradicts itself, so the manifest cannot build.
+     *
+     * One identifier with a `reason` rather than thirteen: every case is the
+     * same position for whoever hits it, which is that this worker was described
+     * wrong and answers nothing until it is fixed. The reason is what separates
+     * a missing decorator from a duplicate module from a database no module
+     * names, and `subject` is the class or module at fault.
+     *
+     * It reads like build-time and is not. `Configuration` builds the manifest
+     * lazily and `BaseWorkerRuntime.initialize` runs inside `handleRequest`, so
+     * a bad declaration surfaces on the first request a deployed worker takes,
+     * in Cloudflare's logs, identically on every request after.
+     */
+    WorkerDeclarationInvalid: {
+        statusCode: 500,
+        data: typeOnly<{
+            reason:
+                | 'SessionContextProviderDuplicate'
+                | 'SessionContextProviderMissing'
+                | 'ClassDatabaseContradictory'
+                | 'ClassModuleNotRegistered'
+                | 'ClassModuleDatabaseMissing'
+                | 'ClassModuleMembershipMissing'
+                | 'ServiceUndecorated'
+                | 'ModuleNameDuplicate'
+                | 'ModuleDependencyMissing'
+                | 'ModuleDatabaseMissing'
+                | 'InheritSchemaSourceMissing'
+                | 'InheritSchemaCycle'
+                | 'FieldResolverClassUndecorated'
+                | 'GraphQlTypeMetadataMissing';
+            subject: string;
+        }>(),
+    },
+
+    DatabaseEnvironmentUrlUnresolved: {
+        statusCode: 500,
+        data: typeOnly<{
+            reason:
+                | 'AliasCycle'
+                | 'EntryNotFound'
+                | 'AliasTargetNotFound'
+                | 'UrlAndAliasBothDeclared'
+                | 'NeitherUrlNorAlias'
+                | 'DuplicateEntry';
+            databaseIdentifier: string;
+            environmentType: string;
+            configuredDatabaseIdentifiers: readonly string[];
         }>(),
     },
 } as const satisfies BaseErrorDeclarationsType;
