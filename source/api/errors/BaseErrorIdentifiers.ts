@@ -5,17 +5,17 @@ import { ContactModuleErrors } from '@nexus/source/modules/contact/ContactModule
 import { DurableWorkerModuleErrors } from '@nexus/source/modules/durable-worker/DurableWorkerModuleErrors';
 import { DiscordWebhookModuleErrors } from '@nexus/source/modules/discord-webhook/DiscordWebhookModuleErrors';
 import { EmailCampaignModuleErrors } from '@nexus/source/modules/email-campaign/EmailCampaignModuleErrors';
-import { EmailEngagementClientModuleErrors } from '@nexus/source/modules/email-engagement-client/EmailEngagementClientModuleErrors';
+import { EmailEngagementApiModuleErrors } from '@nexus/source/modules/email-engagement-api/EmailEngagementApiModuleErrors';
 import { EmailInboundModuleErrors } from '@nexus/source/modules/email-inbound/EmailInboundModuleErrors';
 import { EmailPreferencesModuleErrors } from '@nexus/source/modules/email-preferences/EmailPreferencesModuleErrors';
 import { EmailSendingModuleErrors } from '@nexus/source/modules/email-sending/EmailSendingModuleErrors';
-import { EmailWorkerModuleErrors } from '@nexus/source/modules/email-worker/EmailWorkerModuleErrors';
+import { EmailDeliveryModuleErrors } from '@nexus/source/modules/email-delivery/EmailDeliveryModuleErrors';
 import { FeedbackModuleErrors } from '@nexus/source/modules/feedback/FeedbackModuleErrors';
-import { FileStorageClientModuleErrors } from '@nexus/source/modules/file-storage-client/FileStorageClientModuleErrors';
+import { FileStorageApiModuleErrors } from '@nexus/source/modules/file-storage-api/FileStorageApiModuleErrors';
 import { FileStorageModuleErrors } from '@nexus/source/modules/file-storage/FileStorageModuleErrors';
 import { FileStorageUploadModuleErrors } from '@nexus/source/modules/file-storage-upload/FileStorageUploadModuleErrors';
 import { ImageModuleErrors } from '@nexus/source/modules/image/ImageModuleErrors';
-import { ImageWorkerModuleErrors } from '@nexus/source/modules/image-worker/ImageWorkerModuleErrors';
+import { ImageProcessingModuleErrors } from '@nexus/source/modules/image-processing/ImageProcessingModuleErrors';
 import { MetricsModuleErrors } from '@nexus/source/modules/metrics/MetricsModuleErrors';
 import { NotificationModuleErrors } from '@nexus/source/modules/notification/NotificationModuleErrors';
 import { PostModuleErrors } from '@nexus/source/modules/post/PostModuleErrors';
@@ -44,17 +44,17 @@ export const BaseErrorIdentifiers = {
     ...DurableWorkerModuleErrors,
     ...DiscordWebhookModuleErrors,
     ...EmailCampaignModuleErrors,
-    ...EmailEngagementClientModuleErrors,
+    ...EmailEngagementApiModuleErrors,
     ...EmailInboundModuleErrors,
     ...EmailPreferencesModuleErrors,
     ...EmailSendingModuleErrors,
-    ...EmailWorkerModuleErrors,
+    ...EmailDeliveryModuleErrors,
     ...FeedbackModuleErrors,
-    ...FileStorageClientModuleErrors,
+    ...FileStorageApiModuleErrors,
     ...FileStorageModuleErrors,
     ...FileStorageUploadModuleErrors,
     ...ImageModuleErrors,
-    ...ImageWorkerModuleErrors,
+    ...ImageProcessingModuleErrors,
     ...MetricsModuleErrors,
     ...NotificationModuleErrors,
     ...PostModuleErrors,

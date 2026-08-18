@@ -11,7 +11,7 @@ import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErr
  * 500 by the services in this module. These rows are what name which stage
  * broke behind that one answer.
  */
-export const ImageWorkerModuleErrors = {
+export const ImageProcessingModuleErrors = {
     // Reported only.
 
     /**

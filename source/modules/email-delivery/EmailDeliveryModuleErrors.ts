@@ -14,7 +14,7 @@ import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErr
  * requires it, and 500 because a worker that cannot build its mailer is broken
  * rather than misused.
  */
-export const EmailWorkerModuleErrors = {
+export const EmailDeliveryModuleErrors = {
     // No example email matches the identifier given.
     ExampleEmailNotFound: { statusCode: 404 },
 

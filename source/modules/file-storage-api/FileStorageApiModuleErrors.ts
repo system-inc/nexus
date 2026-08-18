@@ -7,7 +7,7 @@ import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErr
  * `statusCode` present means the failure can be raised; absent means it can
  * only be reported.
  */
-export const FileStorageClientModuleErrors = {
+export const FileStorageApiModuleErrors = {
     /**
      * A worker declared a `maxFileSize` that is not a positive byte count.
      *
