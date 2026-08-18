@@ -109,4 +109,51 @@ export const ImageProcessingModuleErrors = {
      * builder.
      */
     ImageTransformImageMissing: { statusCode: 500 },
+
+    /*
+     * The three raised answers below, moved from `FileStorageModuleErrors`.
+     *
+     * They sat there because their names start with Image and images are stored
+     * in file storage, which buckets by prefix rather than by who raises them.
+     * Every one comes from this module's wasm and sharp services. Each pairs
+     * with a log-only identifier above: the raised answer a caller receives,
+     * and the row naming where in the pipeline it gave out.
+     */
+
+    /*
+     * The three raised answers below, moved from `FileStorageModuleErrors`.
+     *
+     * They sat there because their names start with Image and images are stored
+     * in file storage, which is bucketing by prefix rather than by who raises
+     * them. Every one comes from this module's own wasm and sharp services.
+     * Each pairs with a log-only identifier above: the raised answer a caller
+     * receives, and the row naming where in the pipeline it gave out.
+     */
+    /**
+     * An image transform could not be completed.
+     *
+     * Covers decoding, metadata reads, unknown operations and the operations
+     * themselves, which are one fact to a caller: the pipeline did not
+     * produce an image. The stage and the operation are recorded on the log
+     * row and the underlying error rides as the cause, so one broken build
+     * does not become one identity per operation name.
+     */
+    ImageTransformFailed: { statusCode: 500 },
+
+    /**
+     * A crop was asked for outside the image it was aimed at.
+     *
+     * Named apart from {@link ImageTransformFailed} because nothing of ours
+     * broke: the arguments did not satisfy a bound we checked, and the same
+     * request will fail the same way until the caller changes it.
+     */
+    ImageCropBoundsInvalid: { statusCode: 500 },
+
+    /**
+     * An image carried no readable header, or decoded to nothing.
+     *
+     * The input is too short or empty to identify, so it is not an image we
+     * can refuse for its type: there is nothing there to type.
+     */
+    ImageContentUnreadable: { statusCode: 500 },
 } as const satisfies BaseErrorDeclarationsType;

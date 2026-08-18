@@ -5,7 +5,7 @@ import { ContactModuleErrors } from '@nexus/source/modules/contact/ContactModule
 import { DurableWorkerModuleErrors } from '@nexus/source/modules/durable-worker/DurableWorkerModuleErrors';
 import { DiscordWebhookModuleErrors } from '@nexus/source/modules/discord-webhook/DiscordWebhookModuleErrors';
 import { EmailCampaignModuleErrors } from '@nexus/source/modules/email-campaign/EmailCampaignModuleErrors';
-import { EmailEngagementApiModuleErrors } from '@nexus/source/modules/email-engagement-api/EmailEngagementApiModuleErrors';
+import { EmailEngagementApiModuleErrors } from '@nexus/source/modules/email-engagement/api/EmailEngagementApiModuleErrors';
 import { EmailInboundModuleErrors } from '@nexus/source/modules/email-inbound/EmailInboundModuleErrors';
 import { EmailPreferencesModuleErrors } from '@nexus/source/modules/email-preferences/EmailPreferencesModuleErrors';
 import { EmailSendingModuleErrors } from '@nexus/source/modules/email-sending/EmailSendingModuleErrors';

@@ -309,36 +309,6 @@ export const FileStorageModuleErrors = {
         data: typeOnly<{ operation: 'Create' | 'Complete' | 'List' | 'Abort' }>(),
     },
 
-    // Image processing
-
-    /**
-     * An image transform could not be completed.
-     *
-     * Covers decoding, metadata reads, unknown operations and the operations
-     * themselves, which are one fact to a caller: the pipeline did not
-     * produce an image. The stage and the operation are recorded on the log
-     * row and the underlying error rides as the cause, so one broken build
-     * does not become one identity per operation name.
-     */
-    ImageTransformFailed: { statusCode: 500 },
-
-    /**
-     * A crop was asked for outside the image it was aimed at.
-     *
-     * Named apart from {@link ImageTransformFailed} because nothing of ours
-     * broke: the arguments did not satisfy a bound we checked, and the same
-     * request will fail the same way until the caller changes it.
-     */
-    ImageCropBoundsInvalid: { statusCode: 500 },
-
-    /**
-     * An image carried no readable header, or decoded to nothing.
-     *
-     * The input is too short or empty to identify, so it is not an image we
-     * can refuse for its type: there is nothing there to type.
-     */
-    ImageContentUnreadable: { statusCode: 500 },
-
     /*
      * Log-only failures below: reported, never raised. No `statusCode`, because
      * nothing refused and there is no caller to answer, so
