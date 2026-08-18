@@ -8,6 +8,7 @@ import { EmailSendingModuleErrors } from '../../modules/email-sending/EmailSendi
 import { EmailWorkerModuleErrors } from '../../modules/email-worker/EmailWorkerModuleErrors';
 import { FeedbackModuleErrors } from '../../modules/feedback/FeedbackModuleErrors';
 import { FileStorageModuleErrors } from '../../modules/file-storage/FileStorageModuleErrors';
+import { FileStorageUploadModuleErrors } from '../../modules/file-storage-upload/FileStorageUploadModuleErrors';
 import { NotificationModuleErrors } from '../../modules/notification/NotificationModuleErrors';
 import { PostModuleErrors } from '../../modules/post/PostModuleErrors';
 import { RateLimiterModuleErrors } from '../../modules/rate-limiter/RateLimiterModuleErrors';
@@ -38,6 +39,7 @@ export const BaseErrorIdentifiers = {
     ...EmailWorkerModuleErrors,
     ...FeedbackModuleErrors,
     ...FileStorageModuleErrors,
+    ...FileStorageUploadModuleErrors,
     ...NotificationModuleErrors,
     ...PostModuleErrors,
     ...RateLimiterModuleErrors,

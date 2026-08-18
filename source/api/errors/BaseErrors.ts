@@ -501,14 +501,24 @@ export const BaseErrors = {
     // Web sockets
 
     /**
-     * A socket event arrived on a socket carrying no attached info.
+     * A socket event arrived on a socket carrying no attached connection.
      *
      * There is no way to tell which delegate owns the socket, so the event
-     * cannot be routed anywhere. One identifier for the message path and
-     * the error path, with `event` saying which, because the cause is the
-     * same missing attachment.
+     * cannot be routed anywhere. `event` says which path hit it, because the
+     * cause is the same missing attachment wherever it surfaces.
+     *
+     * Three paths resolve the connection and only the message path reports.
+     * Close forwards nothing to a delegate that was already leaving, and the
+     * error path has just logged the error it was carrying, so a second row
+     * saying the socket had no attachment would double every one of those.
+     *
+     * `Missing` rather than `NotFound`, which its two neighbours here earn and
+     * this does not: those resolve a socket to a durable object and a path to a
+     * delegate, and come back empty. Nothing is looked up here. The connection
+     * rides on the socket as a Cloudflare attachment, so its absence means the
+     * socket arrived without one rather than that a store was consulted.
      */
-    WebSocketInfoNotFound: { data: typeOnly<{ event: string }>() },
+    WebSocketConnectionMissing: { data: typeOnly<{ event: string }>() },
 
     // The transport under a socket raised an error.
     WebSocketFailed: {},
