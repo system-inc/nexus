@@ -1,0 +1,632 @@
+/*
+ * What counts as shouting, in one place.
+ *
+ * All-caps is shouting. It reads as aggression to whoever receives it, and it spreads: a reader
+ * mirrors the register of what they are answering, so one shouted line ratchets a whole thread, or a
+ * whole file's comments, into block capitals. In a codebase written largely by minds that read their
+ * own prose back as context, the volume compounds.
+ *
+ * This module owns the detection and nothing else. It is imported by the lint rule that reads code
+ * comments and by the manners check that reads messages between minds, so the two can never drift
+ * into separate opinions about what shouting is. Everything downstream of the verdict, the drafts,
+ * the CLI ceremony, the rejection, belongs to the caller.
+ *
+ * Why the detection is shaped like this, bought with a corpus survey rather than a guess: a naive
+ * "is it uppercase" test cannot tell shouted English from an acronym, and real prose is full of
+ * both. The measured corpus put `NOT`, `THE`, `IS`, `AND`, `ONE` right beside SDK, API, DB, and RPC.
+ * The discriminator that separates them without shipping a dictionary is shape: an acronym is
+ * usually a consonant cluster, or carries digits or underscores; a shouted word almost always has a
+ * vowel and is a real word. Vowel-plus-allowlist was right across the whole measured corpus.
+ *
+ * Backticks are the escape hatch, and the rule that makes the allowlist small: anything that is code
+ * wears backticks, and inside them nothing is read as shouting. That is the same discipline prose
+ * wants anyway, since an identifier set in backticks reads as an identifier rather than as a raised
+ * voice. Fenced blocks and plain command lines are masked for the same reason.
+ */
+
+/*
+ * Currency codes come from the ISO 4217 table rather than being retyped here.
+ *
+ * They are the clearest case of vocabulary a sentence names: "amounts in KRW have no minor unit" is
+ * prose about a currency, not a raised voice. Two lists of the same facts drift, and this one drifted
+ * within a single sentence during the de-shouting sweep, where a parenthetical read
+ * "(`BIF`, DJF, GNF, KMF, RWF, `VUV`, XPF)" because only the vowel-bearing codes tripped the shape
+ * heuristic. Reading the real table means a currency added there is never mistaken for shouting here.
+ */
+// Dependencies - Local Components
+import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '@nexus/source/money/Currency';
+
+const currencyCodes = new Set([...Object.keys(DefaultCurrencies), ...ZeroDecimalCurrencyCodes]);
+
+// Known acronyms, identifiers, and protocol names that are legitimately uppercase and must never
+// read as shouting. Drawn from a live corpus survey plus the vocabulary this codebase speaks. A
+// token here is always allowed, whatever its shape. Currency codes are not listed: they arrive from
+// the ISO 4217 table above.
+const allowedUppercaseTokens = new Set([
+    // Web, protocol, and format
+    'API',
+    'SDK',
+    'CLI',
+    'DB',
+    'SSE',
+    'JSON',
+    'URL',
+    'URI',
+    'HTTP',
+    'HTTPS',
+    'RPC',
+    'SQL',
+    'DNS',
+    'IP',
+    'SSH',
+    'TLS',
+    'SSL',
+    'FTP',
+    'REST',
+    'CRUD',
+    'JWT',
+    'SSO',
+    'OAUTH',
+    'PKCE',
+    'CHIPS',
+    'PII',
+    'SID',
+    'DTO',
+    'NET',
+
+    // Standards and formats read as nouns in prose, the way SQL and JSON already are. A file
+    // format, a spec, or a query language is something a sentence can be about; a literal constant
+    // is not, so an errno code or an enum member wears backticks instead.
+    'JSONC',
+    'JSONL',
+    'NDJSON',
+    'GAQL',
+    'TOML',
+    'WASM',
+    'CTE',
+    'MOV',
+    'EXIF',
+    'OKLCH',
+    'RGBA',
+    'HSLA',
+    'CMYK',
+    'HEX',
+    'ANSI',
+    'SGR',
+    'UTM',
+    'HEIC',
+    'HEIF',
+    'JPEG',
+    'MPEG',
+    'TIFF',
+    'ICO',
+    'IFD',
+    'IANA',
+    'IETF',
+    'BCP',
+    // A date format pattern is a thing a sentence names, the way PEM names an encoding. Only YYYY
+    // needs listing: MM, DD, HH, and SS are two letters, which the shape heuristic already passes.
+    'YYYY',
+    'IEC',
+    'IEEE',
+    'ASN',
+    'ARN',
+    'NANP',
+    'BEM',
+    'FBAN',
+    'ICU',
+    'UGC',
+    'MDAST',
+    'HAST',
+    'ECMA',
+    'URN',
+    'OTP',
+    'OCR',
+
+    // Payment rails and financial vocabulary, named the way a sentence names a road.
+    'ACH',
+    'IRA',
+    'HSA',
+    'FSA',
+    'CAPI',
+    'CFA',
+    'COA',
+    'COGS',
+    'SAFE',
+    'SSN',
+    'EIN',
+    'NAICS',
+    'FICA',
+    'CUSIP',
+    'ISIN',
+    'CFO',
+    'YTD',
+    'QTD',
+    'MTD',
+
+    /*
+     * Marketing and advertising vocabulary, the same shape as the financial terms above: a
+     * sentence names a cost-per-acquisition target the way it names a payment rail. Each carries
+     * a vowel, so the pronounceable-word heuristic reads them as shouting unless they are named
+     * here, exactly as `IPA` and `IAP` needed naming for the mobile vocabulary.
+     *
+     * Measured before adding: across the kingdom's member bios these appeared eleven times and
+     * every one had to be backticked to pass the guard, which is the tell the allowlist was
+     * missing a word the corpus actually speaks. Backticking a metric a sentence is *about*
+     * marks it as code when it is prose, which is the failure the shouting guard's own advice
+     * warns against, so the repair belongs here rather than at each call site.
+     */
+    'CAC',
+    'ROAS',
+    'CPA',
+    'CPM',
+    'CTR',
+    'LTV',
+    'AOV',
+    'MRR',
+    'ARR',
+    'SKU',
+
+    /*
+     * Regulators and the statutes they enforce, named the way a sentence names an institution.
+     * A compliance member writes "the `FDA` line" and "the `DSHEA` structure-function claim" as
+     * plain prose about the body it answers to, never as an identifier to match.
+     */
+    'FDA',
+    'FTC',
+    'DSHEA',
+    'HIPAA',
+    'GDPR',
+    'CCPA',
+
+    // Accessibility standards, cited by name in prose about meeting them.
+    'WCAG',
+    'ARIA',
+
+    /*
+     * Countries and carriers, named the way a sentence names a place or a company. A shipping
+     * integration writes "the UPS and USPS webhooks" and a timezone comment writes "US
+     * spring-forward" as plain prose about the thing, never as a token to match.
+     */
+    'US',
+    'UPS',
+    'USPS',
+    'FFE',
+
+    // Cloud vendors and their services, named the way a sentence names a company.
+    'AWS',
+    'IAM',
+    'SES',
+    'SNS',
+    'STS',
+    'CGI',
+    'BOM',
+
+    // Cryptography and authentication vocabulary. These name algorithms and encodings rather than
+    // constants, so they read as words: "an RSA key in PEM form", "the OIDC exchange".
+    'RSA',
+    'ECDSA',
+    'ECDH',
+    'SHA',
+    'HMAC',
+    'AES',
+    'PEM',
+    'DER',
+    'SPKI',
+    'DKIM',
+    'OCSP',
+    'OIDC',
+
+    /*
+     * Text encoding vocabulary: the Unicode bidirectional controls and the ASCII control names.
+     * These sit on the allowlist rather than in backticks because prose about sanitizing user text
+     * is about the category, not about a literal to match: "strip the bidi overrides" and "a
+     * trailing NUL" name a kind of character the way PEM names an encoding.
+     *
+     * Measured before adding: the de-shouting sweep of one string sanitizer turned a single
+     * parenthetical into `LRE`/`RLE`/`PDF`/`LRO`/`RLO`, five backtick pairs in a row for what is
+     * one idea. That is the failure the guard's own advice warns about, marking prose as code.
+     */
+    'LRE',
+    'RLE',
+    'LRO',
+    'RLO',
+    'LRI',
+    'RLI',
+    'FSI',
+    'PDI',
+    'LRM',
+    'RLM',
+    'NUL',
+    'DEL',
+    'BEL',
+
+    // Operating system and process vocabulary that reads as a noun in prose. A signal name or an
+    // errno code is a literal constant and wears backticks instead, since the reader is meant to
+    // match it against the one the system emits.
+    'PTY',
+    'POSIX',
+    'OOM',
+    'SRE',
+    'DOS',
+    'ESC',
+    'GUI',
+
+    // Domain vocabulary this codebase speaks
+    'EKG',
+    'CORS',
+    'CDN',
+    'DOM',
+    'CSS',
+    'HTML',
+    'XML',
+    'YAML',
+    'CSV',
+    'PDF',
+    'SVG',
+    'PNG',
+    'JPG',
+    'GIF',
+    'WEBP',
+    'MIME',
+    'UTF',
+    'ASCII',
+    'ASIN',
+    'UPC',
+    'OFX',
+    'LUFS',
+    'EBU',
+    'WEBVTT',
+    'WEBM',
+    'AVIF',
+    'HEVC',
+    'AAC',
+    'RIFF',
+    'OGG',
+    'YUV',
+    'VINT',
+    'SOI',
+    'AVI',
+    'MKV',
+    'EBML',
+    'JFIF',
+    'ISO',
+    'UTC',
+    'EST',
+    'EDT',
+    'MST',
+    'MDT',
+    'PST',
+    'PDT',
+    'CST',
+    'CDT',
+    'SPA',
+    // Runtime, storage, and systems
+    'OS',
+    'CPU',
+    'GPU',
+    'RAM',
+    'SSD',
+    'WAL',
+    'FIFO',
+    'LIFO',
+    'UUID',
+    'GUID',
+    'IPC',
+    'FK',
+    'PK',
+    'ORM',
+    'ACID',
+    'TTL',
+    'PID',
+    'ENV',
+    'TTY',
+    'EOF',
+    'EOL',
+    // Languages and tooling
+    'TS',
+    'JS',
+    'TSX',
+    'IIFE',
+    'DRY',
+    'JSX',
+    'PHP',
+    'CSS',
+    'NPM',
+    'PNPM',
+    'GIT',
+    'CI',
+    'CD',
+    'QA',
+    'MVP',
+    'IDE',
+    'AST',
+    'ONNX',
+    'ANN',
+    'JIT',
+    'REPL',
+    'ESM',
+    'CJS',
+    'MIT',
+    // Domain vocabulary this kingdom speaks
+    'AI',
+    'ML',
+    'LLM',
+    'UX',
+    'UI',
+    'DM',
+    'PR',
+    // Mobile release vocabulary. These are vowel-bearing, so the pronounceable-word
+    // heuristic reads them as shouting unless they are named here: IPA and IAP are the
+    // iOS build artifact and in-app purchase, AAB is the Android bundle.
+    'OTA',
+    'IPA',
+    'IAP',
+    'APK',
+    'AAB',
+    'APNS',
+    'FCM',
+    'UDID',
+    'SKU',
+    'ECE',
+    'PI',
+    // Crypto tickers, which are not in the ISO 4217 table the currency codes come from.
+    'BTC',
+    'ETH',
+    'MRR',
+    'ARR',
+    'KPI',
+    'ROI',
+    'B2B',
+    'SAAS',
+    'GDPR',
+    'SLA',
+    'SEO',
+    'CTA',
+    'CTR',
+    'FAQ',
+    'GA4',
+    'GCLID',
+    'IDFA',
+    'R2',
+    'S3',
+    'DNA',
+    // Common shorthand that is notation rather than volume
+    'OK',
+    'NA',
+    'TODO',
+    'FIXME',
+    'NOTE',
+    'WIP',
+    'EOD',
+    'FYI',
+    'ASAP',
+    'AKA',
+    'ETA',
+    'IDK',
+    'TL',
+]);
+
+/*
+ * Two-letter words that are shouting when capitalized.
+ *
+ * At two characters the vowel test cannot help: `IS` and `IP` have the same shape. So the short
+ * words are named, and every other two-letter token is assumed to be an abbreviation.
+ */
+const shoutedTwoLetterWords = new Set([
+    'IS',
+    'DO',
+    'NO',
+    'ON',
+    'UP',
+    'MY',
+    'IT',
+    'GO',
+    'TO',
+    'IN',
+    'OR',
+    'BY',
+    'AT',
+    'OF',
+    'IF',
+    'AS',
+    'BE',
+    'WE',
+    'SO',
+    'AN',
+    'HE',
+    'ME',
+    'US',
+    'AM',
+]);
+
+/*
+ * A single shouted passage, located so the writer can find and fix it.
+ *
+ * `kind` names what we saw rather than changing the verdict: a whole line in capitals reads as a
+ * banner, a word or two inside a sentence reads as a raised voice, and both are shouting.
+ */
+export interface ShoutedPassageInterface {
+    lineNumber: number;
+    line: string;
+    tokens: string[];
+    kind: 'Banner' | 'Inline';
+}
+
+// Is this uppercase token shouting, or a legitimate acronym or identifier?
+export function isShoutedToken(token: string): boolean {
+    if(allowedUppercaseTokens.has(token)) return false;
+    if(currencyCodes.has(token)) return false;
+    // Digits or underscores mean an identifier, never a shout: C1, H3, DATABASE_URL.
+    if(/[0-9_]/.test(token)) return false;
+    if(token.length < 2) return false;
+    if(token.length === 2) return shoutedTwoLetterWords.has(token);
+    // A vowel is the tell of a pronounceable word; a consonant cluster is an acronym.
+    return /[AEIOUY]/.test(token);
+}
+
+/*
+ * Blank out anything that is code, so nothing inside it is ever read as shouting: fenced blocks,
+ * inline backticks, and lines that are plainly a command the reader is meant to run.
+ *
+ * Replacing with spaces rather than deleting preserves every offset, so line and column numbers
+ * stay true for a caller that reports positions.
+ */
+export function maskCodeAndCommands(text: string): string {
+    /*
+     * A fence spans lines, so its newlines are preserved exactly like the inline case below.
+     * Collapsing them to spaces keeps the character offsets right but destroys the line count, and
+     * every line after the fence then reports against the wrong source line.
+     */
+    let masked = text.replace(/```[\s\S]*?```/g, function (match) {
+        return match.replace(/[^\n]/g, ' ');
+    });
+
+    /*
+     * Inline backticks, including a pair that wraps across a line.
+     *
+     * A block comment reflows, so a long snippet often ends up split with the continuation sitting
+     * behind a `*` gutter. Matching a single line would leave that pair unmasked and read the code
+     * inside it as shouting, which is the opposite of what backticks are for. Newlines and gutters
+     * are preserved so every offset, and therefore every reported line number, stays true.
+     */
+    masked = masked.replace(/`[^`]*`/g, function (match) {
+        return match.replace(/[^\n]/g, ' ');
+    });
+
+    /*
+     * Quoted strings, for the same reason backticks are masked: a quote marks the text inside it as
+     * a literal rather than as the writer's voice.
+     *
+     * Prose about strings needs to show them, and a sentence like `"ORDER STATUS" is not
+     * CONSTANT_CASE` is discussing a value, not shouting it. Without this the multi-word case splits
+     * into bare tokens the rule reads as raised voice, while the single-word case slips through only
+     * because it happens to carry a digit or an underscore, which is an accident rather than a rule.
+     *
+     * Single-line only, and apostrophes are left alone: a possessive or a contraction in ordinary
+     * prose would otherwise open a quote that never closes and swallow the rest of the sentence.
+     */
+    masked = masked.replace(/"[^"\n]*"/g, function (match) {
+        return ' '.repeat(match.length);
+    });
+
+    /*
+     * Single-quoted tokens, which are how this codebase writes a string literal.
+     *
+     * Deliberately narrower than the double-quote rule above, because an apostrophe is the same
+     * character as an opening single quote and prose is full of them: this repo has over ten
+     * thousand comment lines carrying a possessive or a contraction, and a naive pair-match would
+     * start at one of those and swallow the rest of the sentence, blinding the rule to whatever
+     * followed.
+     *
+     * So only a pair that looks like a token is masked: letters, digits, underscores, dots, and
+     * dashes, with no spaces. `'US'` and `'YYYY-MM-DD'` qualify; "the caller's job and you must NOT"
+     * does not, because the run after the apostrophe contains spaces.
+     */
+    masked = masked.replace(/'[A-Za-z0-9_.\-/]+'/g, function (match) {
+        return ' '.repeat(match.length);
+    });
+    /*
+     * A JSDoc `@example` block is code, whatever it looks like.
+     *
+     * The lines under it are a call and its result, written the way a reader would type them, so
+     * `hour24To12(0) // Returns: { hour: 12, period: 'AM' }` is a snippet rather than someone
+     * shouting `AM`. Backticking inside an example is the wrong repair too: the whole block is
+     * already code by context, so quoting one token inside it adds noise and invites the
+     * inconsistency of quoting the call on one line and the result on the next.
+     *
+     * The block runs from the `@example` tag to the next tag or the end of the comment, which is how
+     * JSDoc itself delimits it.
+     */
+    const lines = masked.split('\n');
+    let insideExample = false;
+    masked = lines
+        .map(function (line) {
+            const withoutGutter = line.replace(/^\s*\*?\s?/, '');
+
+            if(/^@example\b/.test(withoutGutter)) {
+                insideExample = true;
+                return ' '.repeat(line.length);
+            }
+
+            // Any other JSDoc tag closes the example.
+            if(insideExample && /^@\w+/.test(withoutGutter)) {
+                insideExample = false;
+            }
+
+            return insideExample ? ' '.repeat(line.length) : line;
+        })
+        .join('\n');
+
+    masked = masked
+        .split('\n')
+        .map(function (line) {
+            return /^\s*(\$|ahra\s|git\s|pnpm\s|npm\s|sqlite3\s|curl\s|s\s+c\b)/.test(line)
+                ? ' '.repeat(line.length)
+                : line;
+        })
+        .join('\n');
+    return masked;
+}
+
+/*
+ * Find every shouted passage in a body.
+ *
+ * Reads the masked copy so code is invisible, but reports the original line, which is what the
+ * writer needs to see.
+ */
+export function findShoutedPassages(body: string): ShoutedPassageInterface[] {
+    const originalLines = body.split('\n');
+    const maskedLines = maskCodeAndCommands(body).split('\n');
+    const passages: ShoutedPassageInterface[] = [];
+
+    for(let index = 0; index < maskedLines.length; index++) {
+        const maskedLine = maskedLines[index] ?? '';
+        const tokens = (maskedLine.match(/\b[A-Z][A-Z0-9_]*\b/g) ?? []).filter(isShoutedToken);
+        if(tokens.length === 0) continue;
+        // A line whose letters are all uppercase, carrying more than one shouted word, is a banner.
+        const letters = maskedLine.replace(/[^A-Za-z]/g, '');
+        const isBanner = letters.length > 0 && letters === letters.toUpperCase() && tokens.length >= 2;
+        passages.push({
+            lineNumber: index + 1,
+            line: (originalLines[index] ?? '').trim(),
+            tokens: [...new Set(tokens)],
+            kind: isBanner ? 'Banner' : 'Inline',
+        });
+    }
+    return passages;
+}
+
+/*
+ * Turn a shouted token down to how it should read in prose.
+ *
+ * A banner was a heading and stays one, so it takes Title Case. An inline shout drops to lowercase
+ * inside its sentence, except at a sentence start where it keeps its capital.
+ */
+export function quietToken(token: string, isBanner: boolean, atSentenceStart: boolean): string {
+    /*
+     * A token carrying a digit or an internal hyphen is a compound or an identifier, not a word:
+     * `BEN-UNG-00-001` is a product code and `LOAD-BEARING` is one hyphenated adjective. Lowering
+     * either by word produces `Ben-UNG-00-001` and `Load-BEARING`, which corrupt a real value and
+     * mangle a real word. Leave them for a reader to backtick or rewrite.
+     */
+    if(/[0-9]/.test(token)) return token;
+    if(token.includes('-')) return token;
+
+    const lowered = token.toLowerCase();
+
+    /*
+     * Only the token that opens a sentence keeps its capital, which is what makes a banner read as
+     * sentence case rather than Title Case. Capitalizing every token of a banner was the bug that
+     * turned `PDFS EXPORTED FOR KIRK IN FIGMA` into `PDFS Exported For Kirk In Figma`, a different
+     * kind of shouting rather than a repair.
+     *
+     * `isBanner` no longer changes the casing and is kept because a caller may still want to know
+     * which kind of passage it is holding.
+     */
+    if(atSentenceStart) {
+        return lowered.charAt(0).toUpperCase() + lowered.slice(1);
+    }
+
+    return lowered;
+}

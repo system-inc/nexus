@@ -1,0 +1,29 @@
+import { DeferredValue } from '@nexus/source/coordination/DeferredValue';
+
+describe('DeferredValue', function () {
+    it('initializes once and caches the value', function () {
+        let calls = 0;
+        const lazy = new DeferredValue(function () {
+            calls++;
+            return { id: calls };
+        });
+        const first = lazy.get();
+        const second = lazy.get();
+        expect(first).toBe(second);
+        expect(calls).toBe(1);
+    });
+
+    it('does not re-run the initializer for a falsy value', function () {
+        for(const falsy of [0, '', false, null] as const) {
+            let calls = 0;
+            const lazy = new DeferredValue<typeof falsy>(function () {
+                calls++;
+                return falsy;
+            });
+            expect(lazy.get()).toBe(falsy);
+            expect(lazy.get()).toBe(falsy);
+            // Before the fix a falsy cache re-ran init on every get()
+            expect(calls).toBe(1);
+        }
+    });
+});

@@ -1,0 +1,38 @@
+import type { JsonArrayInterface, JsonObjectInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
+import type { RpcEnvelopeInterface } from '@nexus/source/protocols/rpc/RpcEnvelope';
+
+/**
+ * Object that represents a remote procedure call.
+ * Used as a transport to send RPC calls to the server.
+ */
+export interface RpcCallInterface<
+    MetadataType extends JsonObjectInterface = JsonObjectInterface,
+> extends RpcEnvelopeInterface<MetadataType> {
+    readonly type: 'request';
+
+    // The name of the procedure to call.
+    readonly procedure: string;
+
+    // The arguments to pass to the procedure.
+    readonly arguments: JsonArrayInterface;
+}
+
+export function isRpcCall(object: unknown): object is RpcCallInterface {
+    if(typeof object !== 'object' || object === null) {
+        return false;
+    }
+
+    const record = object as Record<string, unknown>;
+
+    if(record.type !== 'request') {
+        return false;
+    }
+    if(typeof record.procedure !== 'string') {
+        return false;
+    }
+    if(!Array.isArray(record.arguments)) {
+        return false;
+    }
+
+    return true;
+}

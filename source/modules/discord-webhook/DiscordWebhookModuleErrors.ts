@@ -1,8 +1,5 @@
-/* eslint-disable nexus/consistency-no-abbreviated-identifier -- `configName` names the physical
- * DiscordWebhookMessageLog column this failure reports, so a diagnostic that renames the thing it
- * diagnoses would stop matching what an operator greps for. */
-import { typeOnly } from '@nexus/source/utilities/type/Types';
-import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
+import { typeOnly } from '@nexus/source/types/ObjectTypes';
+import type { BaseErrorDeclarationsType } from '@nexus/source/protocols/base/errors/BaseErrorDeclaration';
 
 /**
  * The failures the DiscordWebhook module can report.
@@ -33,6 +30,7 @@ export const DiscordWebhookModuleErrors = {
      * `configName` is the whole diagnosis: it is almost always a worker
      * missing a config another worker has.
      */
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Payload key operators grep in logs, and the physical DiscordWebhookMessageLog column it mirrors.
     DiscordWebhookConfigNotFound: { data: typeOnly<{ configName: string }>() },
 
     /**
@@ -42,5 +40,6 @@ export const DiscordWebhookModuleErrors = {
      * path stores a synthetic 500 with no error text, so the row that
      * survives says a send failed and cannot say why.
      */
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Payload key operators grep in logs, and the physical DiscordWebhookMessageLog column it mirrors.
     DiscordWebhookRequestFailed: { data: typeOnly<{ configName: string }>() },
 } as const satisfies BaseErrorDeclarationsType;

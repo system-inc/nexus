@@ -1,5 +1,5 @@
-import { typeOnly } from '@nexus/source/utilities/type/Types';
-import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
+import { typeOnly } from '@nexus/source/types/ObjectTypes';
+import type { BaseErrorDeclarationsType } from '@nexus/source/protocols/base/errors/BaseErrorDeclaration';
 
 /**
  * The failures the image module reports, and the one it can raise.
