@@ -2,17 +2,17 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     isImportSpecifierIdentifier,
     isMemberExpressionPropertyIdentifier,
     isObjectLiteralKeyIdentifier,
-} from '@nexus/code-quality/eslint/utilities/IdentifierContextUtilities.ts';
+} from '@nexus/code-quality/lint/utilities/IdentifierContextUtilities';
 
 // Rule
 type MessageIdsType = 'noAmbiguousE' | 'noSingleLetter' | 'noUnderscore';
 
-export default createEsLintRule<[], MessageIdsType>({
+export default createLintRule<[], MessageIdsType>({
     name: 'consistency-no-ambiguous-identifier',
     meta: {
         type: 'suggestion',

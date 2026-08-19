@@ -15,8 +15,8 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
-import { getImportDeclarationSource } from '@nexus/code-quality/eslint/utilities/ImportSourceUtilities.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { getImportDeclarationSource } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
 
 // Types
 type MessageIdsType = 'requireNamespaceImport' | 'requireNodePrefix' | 'requireCorrectAlias';
@@ -117,7 +117,7 @@ function getExpectedAlias(source: string): string {
 }
 
 // Rule
-export default createEsLintRule<[], MessageIdsType>({
+export default createLintRule<[], MessageIdsType>({
     name: 'import-require-node-namespace',
     meta: {
         type: 'problem',

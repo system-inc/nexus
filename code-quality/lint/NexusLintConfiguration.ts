@@ -2,27 +2,27 @@
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
 // Dependencies - Local Components
-import boundaryNoInternalImportRule from '@nexus/code-quality/eslint/rules/BoundaryNoInternalImportRule.ts';
-import importRequirePathAliasRule from '@nexus/code-quality/eslint/rules/ImportRequirePathAliasRule.ts';
-import boundaryNoNexusOutsideImportRule from '@nexus/code-quality/eslint/rules/BoundaryNoNexusOutsideImportRule.ts';
-import boundaryNoProjectImportRule from '@nexus/code-quality/eslint/rules/BoundaryNoProjectImportRule.ts';
-import ConsistencyNoAbbreviatedIdentifierRule from '@nexus/code-quality/eslint/rules/ConsistencyNoAbbreviatedIdentifierRule.ts';
-import ConsistencyNoAmbiguousIdentifierRule from '@nexus/code-quality/eslint/rules/ConsistencyNoAmbiguousIdentifierRule.ts';
-import ConsistencyNoBooleanOutcomeRule from '@nexus/code-quality/eslint/rules/ConsistencyNoBooleanOutcomeRule.ts';
-import ConsistencyNoEnumRule from '@nexus/code-quality/eslint/rules/ConsistencyNoEnumRule.ts';
-import ConsistencyNoLongLineCommentRule from '@nexus/code-quality/eslint/rules/ConsistencyNoLongLineCommentRule.ts';
-import ConsistencyNoMultilineArrowFunctionRule from '@nexus/code-quality/eslint/rules/ConsistencyNoMultilineArrowFunctionRule.ts';
-import ConsistencyNoScreamingSnakeCaseRule from '@nexus/code-quality/eslint/rules/ConsistencyNoScreamingSnakeCaseRule.ts';
-import ConsistencyNoShoutingRule from '@nexus/code-quality/eslint/rules/ConsistencyNoShoutingRule.ts';
-import ConsistencyNoSingleLineJsDocRule from '@nexus/code-quality/eslint/rules/ConsistencyNoSingleLineJsDocRule.ts';
-import ConsistencyNoStutteringNameRule from '@nexus/code-quality/eslint/rules/ConsistencyNoStutteringNameRule.ts';
-import ConsistencyNoUtilsFolderRule from '@nexus/code-quality/eslint/rules/ConsistencyNoUtilsFolderRule.ts';
-import ConsistencyRequireConstantCasingRule from '@nexus/code-quality/eslint/rules/ConsistencyRequireConstantCasingRule.ts';
-import ConsistencyRequireTypeSuffixRule from '@nexus/code-quality/eslint/rules/ConsistencyRequireTypeSuffixRule.ts';
-import ImportNoForbiddenSourceRule from '@nexus/code-quality/eslint/rules/ImportNoForbiddenSourceRule.ts';
-import ImportRequireModuleAliasRule from '@nexus/code-quality/eslint/rules/ImportRequireModuleAliasRule.ts';
-import ImportRequireNodeNamespaceRule from '@nexus/code-quality/eslint/rules/ImportRequireNodeNamespaceRule.ts';
-import localizationNoUntranslatedValueRule from '@nexus/code-quality/eslint/rules/LocalizationNoUntranslatedValueRule.ts';
+import boundaryNoInternalImportRule from '@nexus/code-quality/lint/rules/BoundaryNoInternalImportRule';
+import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportRequirePathAliasRule';
+import boundaryNoNexusOutsideImportRule from '@nexus/code-quality/lint/rules/BoundaryNoNexusOutsideImportRule';
+import boundaryNoProjectImportRule from '@nexus/code-quality/lint/rules/BoundaryNoProjectImportRule';
+import ConsistencyNoAbbreviatedIdentifierRule from '@nexus/code-quality/lint/rules/ConsistencyNoAbbreviatedIdentifierRule';
+import ConsistencyNoAmbiguousIdentifierRule from '@nexus/code-quality/lint/rules/ConsistencyNoAmbiguousIdentifierRule';
+import ConsistencyNoBooleanOutcomeRule from '@nexus/code-quality/lint/rules/ConsistencyNoBooleanOutcomeRule';
+import ConsistencyNoEnumRule from '@nexus/code-quality/lint/rules/ConsistencyNoEnumRule';
+import ConsistencyNoLongLineCommentRule from '@nexus/code-quality/lint/rules/ConsistencyNoLongLineCommentRule';
+import ConsistencyNoMultilineArrowFunctionRule from '@nexus/code-quality/lint/rules/ConsistencyNoMultilineArrowFunctionRule';
+import ConsistencyNoScreamingSnakeCaseRule from '@nexus/code-quality/lint/rules/ConsistencyNoScreamingSnakeCaseRule';
+import ConsistencyNoShoutingRule from '@nexus/code-quality/lint/rules/ConsistencyNoShoutingRule';
+import ConsistencyNoSingleLineJsDocRule from '@nexus/code-quality/lint/rules/ConsistencyNoSingleLineJsDocRule';
+import ConsistencyNoStutteringNameRule from '@nexus/code-quality/lint/rules/ConsistencyNoStutteringNameRule';
+import ConsistencyNoUtilsFolderRule from '@nexus/code-quality/lint/rules/ConsistencyNoUtilsFolderRule';
+import ConsistencyRequireConstantCasingRule from '@nexus/code-quality/lint/rules/ConsistencyRequireConstantCasingRule';
+import ConsistencyRequireTypeSuffixRule from '@nexus/code-quality/lint/rules/ConsistencyRequireTypeSuffixRule';
+import ImportNoForbiddenSourceRule from '@nexus/code-quality/lint/rules/ImportNoForbiddenSourceRule';
+import ImportRequireModuleAliasRule from '@nexus/code-quality/lint/rules/ImportRequireModuleAliasRule';
+import ImportRequireNodeNamespaceRule from '@nexus/code-quality/lint/rules/ImportRequireNodeNamespaceRule';
+import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
 
 // Nexus plugin rules map
 const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]>> = {
@@ -75,7 +75,10 @@ export const NexusJavaScriptAndTypeScriptPlugins = {
  * keeps Nexus self-contained — a consumer that disabled them could reach into Nexus internals or
  * let Nexus reach back out into project code, which breaks the vendoring premise for everyone
  * downstream, not just for that consumer. `localization-no-untranslated-value` qualifies because an
- * untranslated string is a defect in any consumer that ships to a reader.
+ * untranslated string is a defect in any consumer that ships to a reader, which is also why it sits
+ * at `error` alongside them: a defect held at `warn` is one nobody has to answer, and the rule
+ * already takes a line-level disable for the cases where a value is deliberately the same in every
+ * locale.
  *
  * Everything else is a house style call, and house style is the consumer's to make. Those live in
  * `NexusOptionalJavaScriptAndTypeScriptRules` and are opted into by name.
@@ -87,7 +90,7 @@ export const NexusJavaScriptAndTypeScriptPlugins = {
 export const NexusJavaScriptAndTypeScriptRules: Record<string, string> = {
     'nexus/boundary-no-internal-import': 'error',
     'nexus/boundary-no-nexus-outside-import': 'error',
-    'nexus/localization-no-untranslated-value': 'warn',
+    'nexus/localization-no-untranslated-value': 'error',
 };
 
 /*
@@ -97,7 +100,7 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string> = {
  * than a correctness boundary, so Nexus offers them and lets each consumer decide.
  *
  * Spread this whole object to take the menu as-is, or pick individual keys to take some of it.
- * Structure currently takes all of it, at error, in `StructureEsLintConfiguration.ts`.
+ * Structure and Base both take all of it, at error, in their own configuration factories.
  *
  * The severities here are the recommended ones, not the enforced ones — a consumer that spreads
  * this object and then re-states a key at a different severity wins, because the later key in an

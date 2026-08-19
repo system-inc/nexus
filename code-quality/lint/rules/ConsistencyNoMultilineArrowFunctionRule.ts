@@ -2,13 +2,13 @@
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
-import { getMemberExpressionNames } from '@nexus/code-quality/eslint/utilities/MemberExpressionUtilities.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { getMemberExpressionNames } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities';
 
 // Rule
 type MessageIdsType = 'reactHookArrow' | 'addEventListenerArrow' | 'multilineArrow';
 
-export default createEsLintRule<[], MessageIdsType>({
+export default createLintRule<[], MessageIdsType>({
     name: 'consistency-no-multiline-arrow-function',
     meta: {
         type: 'problem',

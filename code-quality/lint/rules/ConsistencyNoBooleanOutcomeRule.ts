@@ -32,7 +32,7 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'booleanOutcome';
@@ -108,7 +108,7 @@ function findBooleanOutcomeFlag(members: TypeScriptEsTree.TypeElement[]): TypeSc
     return flagProperty;
 }
 
-export default createEsLintRule<[OptionsInterface], MessageIdsType>({
+export default createLintRule<[OptionsInterface], MessageIdsType>({
     name: 'consistency-no-boolean-outcome',
     meta: {
         type: 'suggestion',

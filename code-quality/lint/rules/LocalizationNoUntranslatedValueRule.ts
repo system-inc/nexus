@@ -187,10 +187,10 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
     // Must be inside a _translations/ or translations/ directory (at any depth)
     const directory = NodePath.dirname(normalizedPath);
     const pathParts = directory.split('/');
-    const isInTranslationsDir = pathParts.some(function (part) {
+    const isInTranslationsDirectory = pathParts.some(function (part) {
         return part === '_translations' || part === 'translations';
     });
-    if(!isInTranslationsDir) return null;
+    if(!isInTranslationsDirectory) return null;
 
     // The en.ts sibling must exist in the same directory
     const enFilePath = NodePath.join(directory, 'en.ts');

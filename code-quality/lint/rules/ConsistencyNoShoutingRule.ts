@@ -19,7 +19,7 @@
  * talking. An acronym that reads naturally in prose (API, JSON, HTTP) stays allowed unquoted through
  * the shared allowlist, so ordinary technical writing is unaffected.
  *
- * The detection itself lives in nexus/source/utilities/prose/Shouting.ts, shared with the manners
+ * The detection itself lives in nexus/source/text/Shouting.ts, shared with the manners
  * check that guards messages, so the two surfaces can never drift into separate opinions about what
  * shouting is.
  *
@@ -31,10 +31,10 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Local Components
-import { isShoutedToken, maskCodeAndCommands } from '@nexus/source/utilities/prose/Shouting.ts';
+import { isShoutedToken, maskCodeAndCommands } from '@nexus/source/text/Shouting';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'shoutingInComment';
@@ -44,7 +44,7 @@ interface RuleOptionsInterface {
     allow?: string[];
 }
 
-export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
+export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     name: 'consistency-no-shouting',
     meta: {
         type: 'suggestion',

@@ -43,8 +43,8 @@
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
-import { getImportDeclarationSource } from '@nexus/code-quality/eslint/utilities/ImportSourceUtilities.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { getImportDeclarationSource } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
 
 // Rule
 type MessageIdsType = 'requireAliasName' | 'requireDefaultStyle' | 'requireNamespaceStyle';
@@ -108,7 +108,7 @@ function isBindingUnreferenced(localName: string, scope: TypeScriptEsLint.Scope.
     return variable.references.length === 0;
 }
 
-export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
+export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     name: 'import-require-module-alias',
     meta: {
         type: 'suggestion',

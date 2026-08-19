@@ -16,8 +16,8 @@
  */
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
-import { createImportSourceVisitors } from '@nexus/code-quality/eslint/utilities/ImportSourceUtilities.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { createImportSourceVisitors } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
 
 // Rule
 type MessageIdsType = 'forbiddenProjectImport';
@@ -34,7 +34,7 @@ interface BoundaryNoProjectImportOptionsInterface {
     allowed?: readonly string[];
 }
 
-const boundaryNoProjectImportRule = createEsLintRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
+const boundaryNoProjectImportRule = createLintRule<[BoundaryNoProjectImportOptionsInterface], MessageIdsType>({
     name: 'boundary-no-project-import',
     meta: {
         type: 'problem',

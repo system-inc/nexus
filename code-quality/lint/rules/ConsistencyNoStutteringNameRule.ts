@@ -26,7 +26,7 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'stutteringName';
@@ -43,7 +43,7 @@ interface RuleOptionsInterface {
 
 const defaultGenericNames = ['outcome', 'result', 'data', 'value', 'output', 'response', 'state', 'item', 'thing'];
 
-export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
+export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     name: 'consistency-no-stuttering-name',
     meta: {
         type: 'suggestion',

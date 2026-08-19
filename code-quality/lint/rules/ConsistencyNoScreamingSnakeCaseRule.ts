@@ -34,7 +34,7 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'noScreamingSnakeCaseExported' | 'noScreamingSnakeCaseLocal';
@@ -62,7 +62,7 @@ function isScreamingSnakeCase(name: string): boolean {
 // at `process.env`). Those values mirror the env-var grammar verbatim and
 // keeping the SCREAMING_SNAKE form preserves greppability across the
 // process boundary.
-function isProcessEnvAccess(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+function isProcessEnvironmentAccess(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
     if(!initializer) return false;
     let current: TypeScriptEsTree.Node = initializer;
     // Unwrap one level of nullish coalescing or logical-or fallback:
@@ -119,7 +119,7 @@ function toPascalCase(name: string): string {
         .join('');
 }
 
-export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
+export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     name: 'consistency-no-screaming-snake-case',
     meta: {
         type: 'suggestion',
@@ -157,7 +157,7 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 if(node.id.type !== 'Identifier') return;
                 if(!isScreamingSnakeCase(node.id.name)) return;
                 if(allowSet.has(node.id.name)) return;
-                if(isProcessEnvAccess(node.init)) return;
+                if(isProcessEnvironmentAccess(node.init)) return;
 
                 // Only flag `const` declarations. `let`/`var` SCREAMING_SNAKE is
                 // exotic enough to ignore — and the immutability premise of the

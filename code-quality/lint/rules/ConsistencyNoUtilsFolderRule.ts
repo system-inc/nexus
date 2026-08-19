@@ -1,10 +1,10 @@
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'noUnderscoreUtils' | 'noUtils';
 
-export default createEsLintRule<[], MessageIdsType>({
+export default createLintRule<[], MessageIdsType>({
     name: 'consistency-no-utils-folder',
     meta: {
         type: 'suggestion',

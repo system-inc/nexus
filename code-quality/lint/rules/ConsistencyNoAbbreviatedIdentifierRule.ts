@@ -2,7 +2,7 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     isImportSpecifierIdentifier,
     isMemberExpressionPropertyIdentifier,
@@ -15,7 +15,7 @@ import {
     isTypePropertySignatureKeyIdentifier,
     getEnclosingFunctionName,
     getEnclosingTypeDeclarationName,
-} from '@nexus/code-quality/eslint/utilities/IdentifierContextUtilities.ts';
+} from '@nexus/code-quality/lint/utilities/IdentifierContextUtilities';
 
 /*
  * Options — which files may keep a framework's mandated spellings.
@@ -122,6 +122,8 @@ type MessageIdsType =
     | 'noParamsSuffix'
     | 'noRefSuffix'
     | 'noConfigSuffix'
+    | 'noMsSuffix'
+    | 'noWordSegment'
     | 'noIdxSuffix'
     | 'noArgSuffix'
     | 'noArgsSuffix'
@@ -139,7 +141,7 @@ type MessageIdsType =
     | 'noMinSuffix'
     | 'noMaxSuffix';
 
-export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
+export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     name: 'consistency-no-abbreviated-identifier',
     meta: {
         type: 'suggestion',
@@ -182,6 +184,9 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
             noParamsSuffix: 'Identifier "{{name}}" should not end with "Params". Use "{{suggestedName}}".',
             noRefSuffix: 'Identifier "{{name}}" should not end with "Ref". Use "{{suggestedName}}".',
             noConfigSuffix: 'Identifier "{{name}}" should not end with "Config". Use "{{suggestedName}}".',
+            noMsSuffix:
+                'Identifier "{{name}}" should not abbreviate milliseconds as "Ms". Use "{{suggestedName}}", which is how the rest of the tree spells a millisecond value.',
+            noWordSegment: 'Identifier "{{name}}" abbreviates "{{word}}". Use "{{suggestedName}}".',
             noIdxSuffix: 'Identifier "{{name}}" should not end with "Idx". Use "{{suggestedName}}".',
             noArgSuffix: 'Identifier "{{name}}" should not end with "Arg". Use "{{suggestedName}}".',
             noArgsSuffix: 'Identifier "{{name}}" should not end with "Args". Use "{{suggestedName}}".',
@@ -670,6 +675,40 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                     return;
                 }
 
+                /*
+                 * A millisecond suffix, which the tree already spells out far more often than it
+                 * abbreviates: `durationInMilliseconds` outnumbers `durationMs` more than two to
+                 * one for the identical value, and `expiresInSeconds` shows the `In<Unit>` shape
+                 * generalizes past this one unit. So the rename follows what the majority of the
+                 * codebase already decided rather than introducing a third spelling.
+                 *
+                 * The check is deliberately narrow, and reads `Ms` as a camelCase word rather than
+                 * as two letters. It requires a lowercase letter before it, and either the end of
+                 * the name or the start of the next word after it, so the unit is matched wherever
+                 * it sits: `maximumAgeMs` and `maximumAgeMsHalf` both count, while `SMS`, `LLMs`,
+                 * and `CountryCodeMS` are words that merely contain the letters, and `msgText` and
+                 * `someMsgHandler` fail the lookahead because `Msg` continues in lowercase.
+                 *
+                 * Anchoring only to the end would have missed the middle, which is how
+                 * `maximumAgeMsHalf` sat unreported while every one of its siblings was caught.
+                 *
+                 * Foreign names like Node's `mtimeMs` on `Stats` still match, and a consumer cannot
+                 * rename those, so they take a stated disable at their single site the way every
+                 * other foreign spelling in the tree does.
+                 */
+                if(/[a-z]Ms(?=$|[A-Z])/.test(node.name)) {
+                    const suggestedName = node.name.replace(/([a-z])Ms(?=$|[A-Z])/, '$1InMilliseconds');
+                    report({
+                        node,
+                        messageId: 'noMsSuffix',
+                        data: { name: node.name, suggestedName },
+                        fix(fixer) {
+                            return renameIdentifier(fixer, node, suggestedName);
+                        },
+                    });
+                    return;
+                }
+
                 if(node.name.endsWith('Ref')) {
                     const suggestedName = node.name.replace(/Ref$/, 'Reference');
                     report({
@@ -1030,6 +1069,55 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                         });
                         return;
                     }
+                }
+
+                /*
+                 * Abbreviations that are a camelCase word wherever they sit, rather than only at
+                 * the start or the end.
+                 *
+                 * The branches above anchor: `^max[A-Z]` catches `maximumAge` and misses
+                 * `DatabaseMaxPageSize`, and a suffix check catches `userWorkingDirectory` and misses
+                 * `originalInitCwd`. Both spellings are the same abbreviation and a reader meets
+                 * them the same way, so the position it happens to occupy should not decide
+                 * whether the rule speaks.
+                 *
+                 * A segment is matched when the characters before it are not lowercase letters
+                 * continuing a longer word, and what follows is either the end of the name or the
+                 * start of the next word. That is what keeps `Direction` from reading as `Dir`,
+                 * `Environment` from reading as `Env`, and `SMS` from reading as anything.
+                 */
+                const wordSegmentAbbreviations: Array<{ word: string; replacement: string }> = [
+                    { word: 'Cwd', replacement: 'WorkingDirectory' },
+                    { word: 'Dir', replacement: 'Directory' },
+                    { word: 'Env', replacement: 'Environment' },
+                    { word: 'Cli', replacement: 'CommandLineInterface' },
+                    { word: 'Len', replacement: 'Length' },
+                    { word: 'Seq', replacement: 'Sequence' },
+                    { word: 'Vars', replacement: 'Variables' },
+                    { word: 'Var', replacement: 'Variable' },
+                ];
+                for(const entry of wordSegmentAbbreviations) {
+                    // Not preceded by a lowercase letter that would make this the tail of a
+                    // longer word, and followed by the end of the name or a new word.
+                    const segmentRegex = new RegExp(`(^|[^a-zA-Z])${entry.word}($|[A-Z0-9])`);
+                    const camelSegmentRegex = new RegExp(`[a-z0-9]${entry.word}($|[A-Z0-9])`);
+                    if(!segmentRegex.test(node.name) && !camelSegmentRegex.test(node.name)) continue;
+
+                    const suggestedName = node.name.replace(
+                        new RegExp(`${entry.word}($|[A-Z0-9])`),
+                        `${entry.replacement}$1`,
+                    );
+                    if(suggestedName === node.name) continue;
+
+                    report({
+                        node,
+                        messageId: 'noWordSegment',
+                        data: { name: node.name, word: entry.word, suggestedName },
+                        fix(fixer) {
+                            return renameIdentifier(fixer, node, suggestedName);
+                        },
+                    });
+                    return;
                 }
             },
         };

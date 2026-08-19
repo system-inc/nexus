@@ -20,12 +20,12 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'noEnum';
 
-export default createEsLintRule<[], MessageIdsType>({
+export default createLintRule<[], MessageIdsType>({
     name: 'consistency-no-enum',
     meta: {
         type: 'problem',

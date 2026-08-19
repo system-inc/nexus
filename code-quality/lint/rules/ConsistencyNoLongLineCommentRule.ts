@@ -18,7 +18,7 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'longLineComment';
@@ -56,7 +56,7 @@ function isDirective(comment: TypeScriptEsTree.Comment): boolean {
     return directivePattern.test(comment.value);
 }
 
-export default createEsLintRule<[OptionsInterface], MessageIdsType>({
+export default createLintRule<[OptionsInterface], MessageIdsType>({
     name: 'consistency-no-long-line-comment',
     meta: {
         type: 'suggestion',

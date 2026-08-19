@@ -7,12 +7,12 @@
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Dependencies - Utilities
-import { createEsLintRule } from '@nexus/code-quality/eslint/utilities/CreateEsLintRule.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     getImportDeclarationSource,
     getImportExpressionStringSource,
     getRequireStringArgument,
-} from '@nexus/code-quality/eslint/utilities/ImportSourceUtilities.ts';
+} from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
 
 // Rule
 type MessageIdsType =
@@ -21,7 +21,7 @@ type MessageIdsType =
     | 'forbiddenImageImport'
     | 'forbiddenMotionImport';
 
-export default createEsLintRule<[], MessageIdsType>({
+export default createLintRule<[], MessageIdsType>({
     name: 'import-no-forbidden-source',
     meta: {
         type: 'problem',
