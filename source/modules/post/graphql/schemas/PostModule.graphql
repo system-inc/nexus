@@ -144,7 +144,7 @@ type Post {
     status: PostStatusKind!
     threadId: String
     title: String
-    topicAssignments: [PostTopicAssignment!]
+    topicAssignments: [PostTopicAssignmentView!]
     type: String!
     updatedAt: DateTimeISO!
     updatedByAccountId: String
@@ -407,7 +407,7 @@ type PostTopicAncestor {
     title: String!
 }
 
-type PostTopicAssignment {
+type PostTopicAssignmentView {
     identifier: String!
     topic: PostTopic!
 }
@@ -643,7 +643,7 @@ type PostView {
     threadId: String
     title: String
     topic: PostTopic!
-    topicAssignments: [PostTopicAssignment!]
+    topicAssignments: [PostTopicAssignmentView!]
     type: String!
     updatedAt: DateTimeISO!
     updatedByAccountId: String
