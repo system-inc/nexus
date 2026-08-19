@@ -1904,15 +1904,37 @@ export const BaseErrors = {
     },
 
     /**
-     * A class with a token-less ORM injection names no database this worker has.
+     * A class with a token-less ORM injection names no database this worker has,
+     * because the module it belongs to is not registered here.
      *
-     * Either it declares no module membership, so nothing says which database it
-     * means, or it declares one that is not registered here. Resolved through
-     * the container while something is being built to serve a request.
+     * Either it declares no module membership at all, so nothing says which
+     * database it means, or it names a module this worker never registered. A
+     * module that is registered but declares no database raises
+     * {@link OrmModuleDatabaseUndeclared} instead: that distinction is the whole
+     * point, since the two have opposite remedies and this one used to claim both.
      */
     OrmClassDatabaseUnresolved: {
         statusCode: 500,
         data: typeOnly<{ className: string; moduleIdentifier: string | null }>(),
+    },
+
+    /**
+     * A module is registered in this worker but declares no database, and one of
+     * its classes asked for a token-less ORM injection.
+     *
+     * The registration is missing `.inDatabase(...)`, so the module is present
+     * and simply has nowhere to resolve entities to. Distinct from
+     * {@link OrmClassDatabaseUnresolved}, which means the module is not here at
+     * all: the remedy for this one is on the registration line, and for that one
+     * it is to add the module.
+     *
+     * Split out because a single identifier for both used to assert the module
+     * was unregistered when it was registered without a database, and a live
+     * energy outage was read in the wrong direction because of it.
+     */
+    OrmModuleDatabaseUndeclared: {
+        statusCode: 500,
+        data: typeOnly<{ className: string; moduleIdentifier: string }>(),
     },
 
     /**
