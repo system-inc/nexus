@@ -247,13 +247,26 @@ export const FileStorageModuleErrors = {
     AssetMultipartUploadInProgress: { statusCode: 409 },
 
     /**
-     * A multipart completion did not assemble an object.
+     * A multipart completion ran but assembled nothing the caller can have.
      *
-     * The parts were rejected or nothing came back from storage, which the
-     * caller can act on by re-uploading the parts, so it is a 400 rather than
-     * a fault.
+     * The store accepted the completion, so this is not
+     * {@link AssetMultipartRequestFailed}: the call landed and then the object
+     * still was not there to confirm. Two conditions produce it, and `reason`
+     * names which, because they need different remedies.
+     *
+     * `ObjectMissing` means `HEAD` found nothing at the key after the store
+     * reported success, so the parts did not assemble and re-uploading them is
+     * the answer. `PlaceholderMissing` means the object exists but no Pending
+     * row of this mechanism does, so the bytes landed and the record to promote
+     * is gone: re-uploading would write an orphan rather than fix anything.
+     *
+     * 400 because the first is a caller-fixable upload, and the second still
+     * reaches the caller as a refusal to hand back a file that has no row.
      */
-    AssetMultipartCompletionFailed: { statusCode: 400 },
+    AssetMultipartCompletionFailed: {
+        statusCode: 400,
+        data: typeOnly<{ reason: 'ObjectMissing' | 'PlaceholderMissing' }>(),
+    },
 
     /**
      * A pending multipart row carries no upload id.
@@ -306,7 +319,23 @@ export const FileStorageModuleErrors = {
      */
     AssetMultipartRequestFailed: {
         statusCode: 502,
-        data: typeOnly<{ operation: 'Create' | 'Complete' | 'List' | 'Abort' }>(),
+        data: typeOnly<{
+            operation: 'Create' | 'Complete' | 'List' | 'Abort';
+            /*
+             * The store's own status, carried as data rather than formatted into
+             * the cause's message.
+             *
+             * A caller has to tell one of these apart from the others: a 404 on a
+             * `List` means the upload really is gone and its row should be purged,
+             * while a timeout or a signing failure means it is fine and the caller
+             * should retry. Both arrived as the same identifier with the number
+             * only inside a message string, so the resume path treated every
+             * failure as death and deleted healthy uploads.
+             *
+             * Zero when the request never got a response at all.
+             */
+            storeStatusCode: number;
+        }>(),
     },
 
     /*
@@ -318,6 +347,40 @@ export const FileStorageModuleErrors = {
      * until this merge, a second vocabulary naming the file storage module's
      * failures for the board while the list above named them for the wire.
      */
+
+    /**
+     * Listing the parts of a live multipart upload failed for a reason other
+     * than the upload being gone.
+     *
+     * The resume path asks the store what has been uploaded so far. A 404 there
+     * means the upload really is dead and its row gets purged; anything else, a
+     * timeout or a signing failure, means the upload is fine and only the
+     * request went wrong. Those two used to be indistinguishable inside a bare
+     * `catch {}`, so a network blip deleted healthy uploads and left nothing on
+     * the board to explain it.
+     *
+     * Reported rather than raised on its own: the underlying failure is
+     * re-thrown to the caller so it can retry, and this row exists so a pattern
+     * of them is visible before anyone notices uploads restarting.
+     */
+    /**
+     * A resume was about to purge a stale multipart row and found it gone.
+     *
+     * The row is re-read immediately before the purge, because the one the
+     * resume started from is two network calls old by then. Reaching this means
+     * the upload completed, or was aborted, in that window: the row is no longer
+     * Pending, so it is not ours to delete and the caller simply starts fresh.
+     *
+     * Reported rather than raised, and expected to be rare. A pattern of these is
+     * worth looking at, since it means two requests are racing the same key.
+     */
+    AssetMultipartResumeRaced: {
+        data: typeOnly<{ key: string; uploadId: string }>(),
+    },
+
+    AssetMultipartResumeListFailed: {
+        data: typeOnly<{ key: string; uploadId: string; storeStatusCode: number }>(),
+    },
 
     /**
      * The cleanup cron could not purge a file it had selected.
