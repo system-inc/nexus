@@ -1,4 +1,3 @@
-/* eslint-disable nexus/consistency-no-abbreviated-identifier */
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
@@ -472,7 +471,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name === 'acc') {
-
                     report({ node, messageId: 'noAcc' });
                     return;
                 }
@@ -491,13 +489,11 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name === 'fn') {
-
                     report({ node, messageId: 'noFn' });
                     return;
                 }
 
                 if(node.name === 'str') {
-
                     report({
                         node,
                         messageId: 'noStr',
@@ -510,7 +506,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `ctx` / `ctxX` — autofix to `context` / `contextX`.
                 if(node.name === 'ctx' || (/^ctx[A-Z]/.test(node.name) && !node.name.startsWith('context'))) {
-
                     const suggestedName = node.name === 'ctx' ? 'context' : node.name.replace(/^ctx/, 'context');
                     report({
                         node,
@@ -525,7 +520,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `opts` / `optsX` — autofix to `options` / `optionsX`.
                 if(node.name === 'opts' || (/^opts[A-Z]/.test(node.name) && !node.name.startsWith('options'))) {
-
                     const suggestedName = node.name === 'opts' ? 'options' : node.name.replace(/^opts/, 'options');
                     report({
                         node,
@@ -542,7 +536,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // Guard: `current` already starts with `cur`, so the `!startsWith('current')` check
                 // prevents re-firing on already-fixed names.
                 if(node.name === 'cur' || (/^cur[A-Z]/.test(node.name) && !node.name.startsWith('current'))) {
-
                     const suggestedName = node.name === 'cur' ? 'current' : node.name.replace(/^cur/, 'current');
                     report({
                         node,
@@ -571,7 +564,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // `prev` — exact and `prevX` camelCase prefix. Autofix to `previous` / `previousX`.
                 if(node.name === 'prev' || (/^prev[A-Z]/.test(node.name) && !node.name.startsWith('previous'))) {
-
                     const suggestedName = node.name === 'prev' ? 'previous' : node.name.replace(/^prev/, 'previous');
                     report({
                         node,
@@ -601,7 +593,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 ]);
                 const exactAbbreviation = exactAbbreviations.get(node.name);
                 if(exactAbbreviation !== undefined) {
-
                     const { full, messageId: exactMessageId } = exactAbbreviation;
                     report({
                         node,
@@ -869,7 +860,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                         !node.name.endsWith(entry.lowerWord) &&
                         !node.name.endsWith(entry.upperWord)
                     ) {
-
                         const suggestedName = node.name.replace(new RegExp(`${entry.suffix}$`), entry.replacement);
                         report({
                             node,
@@ -1030,7 +1020,6 @@ export default createEsLintRule<[RuleOptionsInterface], MessageIdsType>({
                 for(const entry of prefixAbbreviations) {
                     const prefixRegex = new RegExp(`^${entry.prefix}[A-Z]`);
                     if(prefixRegex.test(node.name) && !node.name.startsWith(entry.fullWord)) {
-
                         const suggestedName = node.name.replace(new RegExp(`^${entry.prefix}`), entry.replacement);
                         report({
                             node,

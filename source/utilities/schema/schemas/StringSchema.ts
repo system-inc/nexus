@@ -20,7 +20,7 @@ export type UniquenessOutcomeType = 'Available' | 'Taken' | 'Forbidden' | 'Inval
 /*
  * Class - StringSchema
  * Schema for validating string values with various string-specific validators.
- * Narrowing to literal unions (e.g. `schema.string().in(['cron', 'interval'])`)
+ * Narrowing to literal unions (e.g. `Schema.string().in(['cron', 'interval'])`)
  * is handled generically by `BaseSchema.in`'s narrowing overload — no
  * per-subclass override needed.
  */

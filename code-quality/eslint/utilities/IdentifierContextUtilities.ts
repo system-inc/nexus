@@ -49,7 +49,10 @@ export function isMemberExpressionPropertyIdentifier(node: TypeScriptEsTree.Iden
  * The scope chain is walked rather than the text, so a local that merely shares a spelling with
  * an import is still judged on its own merits.
  */
-export function resolvesToImportedBinding(node: TypeScriptEsTree.Identifier, scope: TypeScriptEsLint.Scope.Scope): boolean {
+export function resolvesToImportedBinding(
+    node: TypeScriptEsTree.Identifier,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
     for(const reference of scope.references) {
         if(reference.identifier !== node) continue;
         if(!reference.resolved) return false;

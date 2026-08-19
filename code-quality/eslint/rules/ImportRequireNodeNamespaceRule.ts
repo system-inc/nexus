@@ -174,8 +174,7 @@ export default createEsLintRule<[], MessageIdsType>({
                             for(const specifier of node.specifiers) {
                                 // What each reference to this binding should read after the rewrite.
                                 const replacement =
-                                    specifier.type === 'ImportSpecifier' &&
-                                    specifier.imported.type === 'Identifier'
+                                    specifier.type === 'ImportSpecifier' && specifier.imported.type === 'Identifier'
                                         ? `${expected}.${specifier.imported.name}`
                                         : expected;
 

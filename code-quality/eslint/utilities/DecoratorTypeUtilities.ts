@@ -156,7 +156,7 @@ export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decora
      */
     const grandparent = parent.parent as
         | (TypeScriptEsTree.Node & {
-              // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- the AST's own property name
+              // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- `params` is TypeScript-ESTree's own node property name.
               params?: TypeScriptEsTree.Parameter[];
           })
         | undefined;

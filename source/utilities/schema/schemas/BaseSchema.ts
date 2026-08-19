@@ -107,7 +107,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     // Modifier - optional
     // Flags this schema as optional (BaseSchema.isEmpty values skip validation).
     // Returns `this` so callers keep the concrete subclass and can continue chaining
-    // type-specific validators, e.g. schema.string().optional().emailAddress().
+    // type-specific validators, e.g. Schema.string().optional().emailAddress().
     optional(): this {
         this.isOptionalValue = true;
         return this;

@@ -1,3 +1,6 @@
+/* eslint-disable nexus/consistency-no-abbreviated-identifier -- `configName` names the physical
+ * DiscordWebhookMessageLog column this failure reports, so a diagnostic that renames the thing it
+ * diagnoses would stop matching what an operator greps for. */
 import { typeOnly } from '@nexus/source/utilities/type/Types';
 import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErrorDeclaration';
 

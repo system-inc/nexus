@@ -30,13 +30,15 @@ export function typeOnly<Shape>(): Shape {
  * call takes a trailing error, an error raise takes options.
  *
  * ```ts
- * type LogArguments<Data> = ArgumentsWhenData<Data, [data: Data, error?: unknown], [data?: null, error?: unknown]>;
+ * type LogArguments<Data> = ArgumentsWhenDataType<Data, [data: Data, error?: unknown], [data?: null, error?: unknown]>;
  * ```
  *
  * `[Data] extends [null]` rather than the bare form, which distributes over a
  * union: data of `{ a: string } | null` would evaluate both arms and produce a
  * union of argument lists no call site can satisfy.
  */
-export type ArgumentsWhenData<Data, WithData extends unknown[], WithoutData extends unknown[]> = [Data] extends [null]
+export type ArgumentsWhenDataType<Data, WithData extends unknown[], WithoutData extends unknown[]> = [Data] extends [
+    null,
+]
     ? WithoutData
     : WithData;

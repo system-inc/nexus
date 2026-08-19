@@ -9,7 +9,7 @@ import type { BaseErrorDeclarationsType } from '@nexus/source/api/errors/BaseErr
  */
 export const FileStorageApiModuleErrors = {
     /**
-     * A worker declared a `maxFileSize` that is not a positive byte count.
+     * A worker declared a `maximumFileSize` that is not a positive byte count.
      *
      * 500 and boot-time: validation runs while the module is being described and
      * nothing catches it, so the worker never starts. It still runs on
@@ -18,11 +18,11 @@ export const FileStorageApiModuleErrors = {
      */
     FileStorageClientMaxFileSizeNotPositive: {
         statusCode: 500,
-        data: typeOnly<{ maxFileSize: number }>(),
+        data: typeOnly<{ maximumFileSize: number }>(),
     },
 
     /**
-     * A worker declared a `maxFileSize` above what multipart upload can store.
+     * A worker declared a `maximumFileSize` above what multipart upload can store.
      *
      * The ceiling is the largest object the module can put on any path, so a
      * larger setting is a promise it cannot keep on every upload rather than on
@@ -30,12 +30,12 @@ export const FileStorageApiModuleErrors = {
      */
     FileStorageClientMaxFileSizeAboveCeiling: {
         statusCode: 500,
-        data: typeOnly<{ maxFileSize: number; ceilingBytes: number }>(),
+        data: typeOnly<{ maximumFileSize: number; ceilingBytes: number }>(),
     },
 
     // Log-only failures below: reported, never raised.
     /**
-     * A worker declared a `maxFileSize` its direct upload path cannot serve.
+     * A worker declared a `maximumFileSize` its direct upload path cannot serve.
      *
      * Fires once at module declaration, not per request. Cloudflare rejects
      * an oversized body with a 413 before the app ever sees it, so the
@@ -43,7 +43,7 @@ export const FileStorageApiModuleErrors = {
      */
     FileStorageClientMaxFileSizeInvalid: {
         data: typeOnly<{
-            maxFileSize: number;
+            maximumFileSize: number;
             workerBodyLimit: number;
         }>(),
     },

@@ -264,7 +264,7 @@ export interface SchemaValidationResultInterface<T = unknown> {
  * SchemaInput<typeof s> is what it accepts before parsing (useful when parse transforms).
  *
  * Usage:
- *   const userSchema = schema.object({ email: schema.string(), age: schema.number() });
+ *   const userSchema = Schema.object({ email: Schema.string(), age: Schema.number() });
  *   type User = SchemaOutput<typeof userSchema>;  // { email: string; age: number }
  *
  *   function validate<S extends BaseSchema>(s: S, value: SchemaOutput<S>) { ... }
@@ -275,7 +275,7 @@ export type SchemaInputType<S> = S extends BaseSchema<infer Input, unknown> ? In
 
 // Schema - Main Namespace Export
 // The primary API for defining validation schemas
-export const schema = {
+export const Schema = {
     // Primitive types
     string: function (): StringSchema {
         return new StringSchema();

@@ -97,6 +97,20 @@ function sortSpecializedIntervalData(
             });
             break;
         }
+        case TimeIntervalKind.Minute:
+        case TimeIntervalKind.Hour:
+        case TimeIntervalKind.Day:
+        case TimeIntervalKind.Week:
+        case TimeIntervalKind.Month:
+        case TimeIntervalKind.Quarter:
+        case TimeIntervalKind.Year: {
+            /*
+             * A calendar interval already arrives in chronological order, so there is nothing
+             * specialized to do. Named rather than left to a default, so adding a member to the
+             * vocabulary makes this function say which half it belongs to.
+             */
+            break;
+        }
     }
 
     return sorted;
@@ -511,6 +525,13 @@ export function convertIntervalValueToDate(timeIntervalValue: string, timeInterv
             return new Date(0, 0, parseInt(timeIntervalValue, 10));
         case TimeIntervalKind.HourOfDay:
             return new Date(0, 0, 0, parseInt(timeIntervalValue, 10));
+        case TimeIntervalKind.WeekOfYear:
+            /*
+             * A week number, 1 through 52, like its `DayOfMonth` and `HourOfDay` neighbours. It
+             * was the one specialized interval this switch never named, so it reached the default
+             * and threw rather than converting.
+             */
+            return new Date(0, 0, (parseInt(timeIntervalValue, 10) - 1) * 7 + 1);
         default:
             throw new Error('Invalid interval type: ' + timeIntervalValue);
     }
@@ -542,6 +563,18 @@ export function calculateTimeIntervalValueStartAndEndDate(
             return { startDate: startOfQuarter(timeIntervalValueDate), endDate: endOfQuarter(timeIntervalValueDate) };
         case TimeIntervalKind.Year:
             return { startDate: startOfYear(timeIntervalValueDate), endDate: endOfYear(timeIntervalValueDate) };
+        case TimeIntervalKind.HourOfDay:
+        case TimeIntervalKind.DayOfWeek:
+        case TimeIntervalKind.DayOfMonth:
+        case TimeIntervalKind.WeekOfYear:
+        case TimeIntervalKind.MonthOfYear:
+            /*
+             * A specialized interval names a position in a cycle rather than a moment, so "week 42"
+             * or "Tuesday" has no single start and end date to return. These reached the default
+             * and threw the same way an unknown member did, which said the caller passed something
+             * invalid rather than something this function cannot answer.
+             */
+            throw new Error(`A specialized interval has no start and end date: ${timeInterval}.`);
         default:
             throw new Error('Invalid time interval for start and end date calculation.');
     }

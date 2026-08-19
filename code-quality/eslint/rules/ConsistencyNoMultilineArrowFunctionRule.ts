@@ -53,10 +53,7 @@ export default createEsLintRule<[], MessageIdsType>({
                  * lost the class off `this.interfaceTypeBindings` that way, from a `map` callback
                  * whose own body never writes `this`.
                  */
-                if(
-                    currentNode.type === 'FunctionDeclaration' ||
-                    currentNode.type === 'FunctionExpression'
-                ) {
+                if(currentNode.type === 'FunctionDeclaration' || currentNode.type === 'FunctionExpression') {
                     return;
                 }
 

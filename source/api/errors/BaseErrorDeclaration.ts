@@ -1,4 +1,4 @@
-import type { ArgumentsWhenData } from '@nexus/source/utilities/type/Types';
+import type { ArgumentsWhenDataType } from '@nexus/source/utilities/type/Types';
 
 /**
  * What a failure is, and how one is declared.
@@ -15,7 +15,7 @@ import type { ArgumentsWhenData } from '@nexus/source/utilities/type/Types';
  * anyone, because nothing refused and there is no status to answer with.
  *
  * `statusCode` separates them, and its absence is meaningful:
- * {@link BaseErrorsInstance.error} accepts only identifiers that declare one, so
+ * {@link BaseErrorsInstanceInterface.error} accepts only identifiers that declare one, so
  * raising a log-only identifier does not compile.
  *
  * ## Naming
@@ -100,7 +100,7 @@ export type ErrorDataType<
  * One per tier: the framework, each module, each worker. `Base.error(...)` and
  * `Base.log.error(...)` are the same vocabulary reaching two places.
  */
-export interface BaseErrorsInstance<Declarations extends BaseErrorDeclarationsType, RaisedError = Error> {
+export interface BaseErrorsInstanceInterface<Declarations extends BaseErrorDeclarationsType, RaisedError = Error> {
     /**
      * The failure, as an error to throw.
      *
@@ -113,7 +113,7 @@ export interface BaseErrorsInstance<Declarations extends BaseErrorDeclarationsTy
      */
     error<Identifier extends ThrowableIdentifierType<Declarations>>(
         identifier: Identifier,
-        ...rest: ArgumentsWhenData<
+        ...rest: ArgumentsWhenDataType<
             ErrorDataType<Declarations, Identifier>,
             [data: ErrorDataType<Declarations, Identifier>, cause?: unknown],
             [data?: null, cause?: unknown]
