@@ -20,14 +20,14 @@ An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12
 """
 scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#section-5.6")
 
-enum DeviceOrientation {
+enum DeviceOrientationKind {
     Landscape
     NotAvailable
     Portrait
 }
 
 input DevicePropertiesInput {
-    orientation: DeviceOrientation
+    orientation: DeviceOrientationKind
 }
 
 type EngagementEvent {
@@ -37,7 +37,7 @@ type EngagementEvent {
     createdAt: DateTimeISO!
     data: JSON
     deviceId: String!
-    deviceOrientation: DeviceOrientation
+    deviceOrientation: DeviceOrientationKind
     id: String!
     ipAddress: String
     loggedAt: DateTimeISO!
@@ -67,7 +67,7 @@ input EngagementEventContextInput {
 }
 
 input EngagementEventPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: EngagementEventPrivilegedOrderColumn!
 }
 
@@ -141,7 +141,7 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }
@@ -184,7 +184,7 @@ input UserDevicePrivilegedInput {
 }
 
 input UserDevicePrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: UserDevicePrivilegedOrderColumn!
 }
 

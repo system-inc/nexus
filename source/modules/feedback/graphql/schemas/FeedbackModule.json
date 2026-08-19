@@ -16,9 +16,9 @@
                 "type": "DateTimeISO",
                 "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
             },
-            "RichContentFormat": {
+            "RichContentFormatKind": {
                 "kind": "enum",
-                "type": "RichContentFormat",
+                "type": "RichContentFormatKind",
                 "description": "The format of rich content, e.g. markdown, html, etc.",
                 "values": ["Markdown", "Html", "PlainText", "Json"]
             },
@@ -59,7 +59,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -77,9 +77,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -119,7 +119,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -131,9 +131,9 @@
                 "description": "Columns FeedbackPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -172,7 +172,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "RichContentFormat",
+                        "type": "RichContentFormatKind",
                         "required": false,
                         "name": "contentType"
                     },

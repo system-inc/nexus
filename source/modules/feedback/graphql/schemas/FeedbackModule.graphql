@@ -6,7 +6,7 @@ schema {
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -23,7 +23,7 @@ enum ColumnFilterConditionOperator {
 
 input CreateFeedbackInput {
     content: String
-    contentType: RichContentFormat
+    contentType: RichContentFormatKind
     emailAddress: String
     identifier: String!
     reaction: String!
@@ -37,7 +37,7 @@ scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#sec
 
 type Feedback {
     content: String
-    contentType: RichContentFormat!
+    contentType: RichContentFormatKind!
     createdAt: DateTimeISO!
     emailAddress: String
     id: String!
@@ -65,12 +65,12 @@ enum FeedbackPrivilegedFilterColumn {
 
 input FeedbackPrivilegedFilterInput {
     column: FeedbackPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input FeedbackPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: FeedbackPrivilegedOrderColumn!
 }
 
@@ -109,7 +109,7 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }
@@ -131,7 +131,7 @@ type Query {
 """
 The format of rich content, e.g. markdown, html, etc.
 """
-enum RichContentFormat {
+enum RichContentFormatKind {
     Html
     Json
     Markdown

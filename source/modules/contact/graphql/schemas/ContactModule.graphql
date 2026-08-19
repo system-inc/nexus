@@ -6,7 +6,7 @@ schema {
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -93,12 +93,12 @@ enum ContactListEntryPrivilegedFilterColumn {
 
 input ContactListEntryPrivilegedFilterInput {
     column: ContactListEntryPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input ContactListEntryPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: ContactListEntryPrivilegedOrderColumn!
 }
 
@@ -133,12 +133,12 @@ enum ContactListFilterColumn {
 
 input ContactListFilterInput {
     column: ContactListFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input ContactListOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: ContactListOrderColumn!
 }
 
@@ -171,12 +171,12 @@ enum ContactListPrivilegedFilterColumn {
 
 input ContactListPrivilegedFilterInput {
     column: ContactListPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input ContactListPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: ContactListPrivilegedOrderColumn!
 }
 
@@ -239,7 +239,7 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }

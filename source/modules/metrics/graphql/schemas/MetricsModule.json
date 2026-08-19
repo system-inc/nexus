@@ -21,9 +21,9 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "DeviceOrientation": {
+            "DeviceOrientationKind": {
                 "kind": "enum",
-                "type": "DeviceOrientation",
+                "type": "DeviceOrientationKind",
                 "values": ["Portrait", "Landscape", "NotAvailable"]
             },
             "EngagementEventPrivilegedPaginationInput": {
@@ -63,7 +63,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -75,9 +75,9 @@
                 "description": "Columns EngagementEventPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -92,7 +92,7 @@
                         "name": "deviceId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             },
@@ -157,7 +157,7 @@
                         "name": "deviceId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -202,7 +202,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -248,7 +248,7 @@
                         "name": "name",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -267,7 +267,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -312,7 +312,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "DeviceOrientation",
+                        "type": "DeviceOrientationKind",
                         "required": false,
                         "name": "orientation",
                         "validation": [
@@ -349,7 +349,7 @@
                         "name": "identifier",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -374,7 +374,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -393,7 +393,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -409,7 +409,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "IsInt"
+                                "type": "IsInteger"
                             }
                         ]
                     },
@@ -437,7 +437,7 @@
                                 "type": "IsNotEmpty"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             }
@@ -467,7 +467,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }

@@ -58,7 +58,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -76,9 +76,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -118,7 +118,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -130,9 +130,9 @@
                 "description": "Columns ContactListEntryPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt", "emailAddress", "name"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -173,7 +173,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -209,7 +209,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -258,7 +258,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -294,7 +294,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -317,7 +317,7 @@
                         "name": "contactListId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -344,7 +344,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -366,7 +366,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 32,
                                 "constraints": [32]
                             }
@@ -379,7 +379,7 @@
                         "name": "title",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -395,7 +395,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             }
@@ -417,7 +417,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -433,7 +433,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 32,
                                 "constraints": [32]
                             }
@@ -449,7 +449,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -465,7 +465,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             }
@@ -484,7 +484,7 @@
                         "name": "contactListIdentifier",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 16,
                                 "constraints": [16]
                             }
@@ -511,7 +511,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -527,7 +527,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -543,7 +543,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }

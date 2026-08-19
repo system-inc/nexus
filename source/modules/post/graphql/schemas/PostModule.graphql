@@ -6,7 +6,7 @@ schema {
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -37,12 +37,12 @@ The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](
 scalar JSONObject @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
 
 type MediaObject {
-    type: MediaObjectType!
+    type: MediaObjectKind!
     url: String!
     variant: String
 }
 
-enum MediaObjectType {
+enum MediaObjectKind {
     File
     Image
     Video
@@ -73,13 +73,13 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }
 
 input OrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: String!
 }
 
@@ -125,7 +125,7 @@ type Post {
     allowVote: Boolean!
     content: String
     contentId: String
-    contentType: RichContentFormat!
+    contentType: RichContentFormatKind!
     createdAt: DateTimeISO!
     createdByAccountId: String!
     createdByProfile: PublicProfile
@@ -141,7 +141,7 @@ type Post {
     reportedCount: Int!
     rootId: String
     slug: String
-    status: PostStatus!
+    status: PostStatusKind!
     threadId: String
     title: String
     topicAssignments: [PostTopicAssignment!]
@@ -160,13 +160,13 @@ input PostCreateInput {
     allowVote: Boolean!
     content: String
     contentId: String
-    contentType: RichContentFormat!
+    contentType: RichContentFormatKind!
     description: String
     localeCode: String!
     metadata: JSONObject
     note: String
     slug: String!
-    status: PostStatus!
+    status: PostStatusKind!
     title: String!
     """
     Topic paths to assign the post to
@@ -214,12 +214,12 @@ enum PostPrivilegedFilterColumn {
 
 input PostPrivilegedFilterInput {
     column: PostPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input PostPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostPrivilegedOrderColumn!
 }
 
@@ -250,7 +250,7 @@ enum PostReactionFilterColumn {
 
 input PostReactionFilterInput {
     column: PostReactionFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
@@ -260,7 +260,7 @@ input PostReactionInput {
 }
 
 input PostReactionOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostReactionOrderColumn!
 }
 
@@ -320,7 +320,7 @@ enum PostReportFilterColumn {
 
 input PostReportFilterInput {
     column: PostReportFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
@@ -329,7 +329,7 @@ input PostReportInput {
 }
 
 input PostReportOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostReportOrderColumn!
 }
 
@@ -362,7 +362,7 @@ type PostResponse {
 
 type PostRevision {
     content: String
-    contentType: RichContentFormat
+    contentType: RichContentFormatKind
     createdAt: DateTimeISO!
     createdByAccountId: String!
     createdByProfileId: String!
@@ -371,7 +371,7 @@ type PostRevision {
     note: String
     postId: String!
     slug: String
-    status: PostStatus!
+    status: PostStatusKind!
     title: String
     type: String!
 }
@@ -390,12 +390,12 @@ enum PostRevisionPrivilegedFilterColumn {
 
 input PostRevisionPrivilegedFilterInput {
     column: PostRevisionPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input PostRevisionPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostRevisionPrivilegedOrderColumn!
 }
 
@@ -416,7 +416,7 @@ input PostRevisionPrivilegedPaginationInput {
     orderBy: [PostRevisionPrivilegedOrderByInput!]
 }
 
-enum PostStatus {
+enum PostStatusKind {
     Archived
     Deleted
     Draft
@@ -438,7 +438,7 @@ type PostTopic {
     path: String!
     postCount: Float!
     slug: String!
-    status: PostTopicStatus!
+    status: PostTopicStatusKind!
     title: String!
 }
 
@@ -502,7 +502,7 @@ input PostTopicPostInput {
 }
 
 input PostTopicPostsOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostTopicPostsOrderColumn!
 }
 
@@ -539,12 +539,12 @@ enum PostTopicPrivilegedFilterColumn {
 
 input PostTopicPrivilegedFilterInput {
     column: PostTopicPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input PostTopicPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostTopicPrivilegedOrderColumn!
 }
 
@@ -570,7 +570,7 @@ type PostTopicResponse {
     value: PostTopicView
 }
 
-enum PostTopicStatus {
+enum PostTopicStatusKind {
     Active
     Frozen
     Hidden
@@ -586,7 +586,7 @@ input PostTopicUpdateInput {
     """
     path: String!
     slug: String
-    status: PostTopicStatus
+    status: PostTopicStatusKind
     title: String
 }
 
@@ -640,7 +640,7 @@ input PostUpdateInput {
     allowVote: Boolean
     content: String
     contentId: String
-    contentType: RichContentFormat
+    contentType: RichContentFormatKind
     description: String
     localeCode: String
     metadata: JSONObject
@@ -648,7 +648,7 @@ input PostUpdateInput {
     postId: String!
     publishedAt: DateTimeISO
     slug: String
-    status: PostStatus
+    status: PostStatusKind
     title: String
     type: String
 }
@@ -660,7 +660,7 @@ type PostView {
     allowVote: Boolean!
     content: String
     contentId: String
-    contentType: RichContentFormat!
+    contentType: RichContentFormatKind!
     createdAt: DateTimeISO!
     createdByAccountId: String!
     createdByProfile: PublicProfile
@@ -680,7 +680,7 @@ type PostView {
     reportedCount: Int!
     rootId: String
     slug: String
-    status: PostStatus!
+    status: PostStatusKind!
     threadId: String
     title: String
     topic: PostTopic!
@@ -691,15 +691,15 @@ type PostView {
     updatedByProfile: PublicProfile
     updatedByProfileId: String
     upvoteCount: Int!
-    voteType: PostVoteType
+    voteType: PostVoteKind
 }
 
 input PostVoteCreateInput {
     postId: String!
-    type: PostVoteType!
+    type: PostVoteKind!
 }
 
-enum PostVoteType {
+enum PostVoteKind {
     Downvote
     Upvote
 }
@@ -713,7 +713,7 @@ enum PostsFilterColumn {
 
 input PostsFilterInput {
     column: PostsFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
@@ -723,7 +723,7 @@ input PostsInput {
 }
 
 input PostsOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: PostsOrderColumn!
 }
 
@@ -752,7 +752,7 @@ input PostsPrivilegedInput {
 """
 The type of profile - personal user or organization
 """
-enum ProfileType {
+enum ProfileKind {
     Organization
     Personal
 }
@@ -762,7 +762,7 @@ type PublicProfile {
     description: String
     displayName: String
     images: [MediaObject!]
-    type: ProfileType!
+    type: ProfileKind!
     username: String!
     website: String
 }
@@ -789,7 +789,7 @@ type Query {
 """
 The format of rich content, e.g. markdown, html, etc.
 """
-enum RichContentFormat {
+enum RichContentFormatKind {
     Html
     Json
     Markdown

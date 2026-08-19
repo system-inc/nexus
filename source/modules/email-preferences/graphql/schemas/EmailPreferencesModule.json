@@ -6,9 +6,9 @@
                 "type": "Boolean",
                 "description": "The `Boolean` scalar type represents `true` or `false`."
             },
-            "EmailSuppressionReason": {
+            "EmailSuppressionReasonKind": {
                 "kind": "enum",
-                "type": "EmailSuppressionReason",
+                "type": "EmailSuppressionReasonKind",
                 "description": "The reason an email address was added to the suppression list",
                 "values": ["UserRequest", "Bounce", "Complaint", "Abuse"]
             },
@@ -81,7 +81,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -99,9 +99,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -141,7 +141,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -153,9 +153,9 @@
                 "description": "Columns EmailPreferencePrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -199,7 +199,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "EmailSuppressionReason",
+                        "type": "EmailSuppressionReasonKind",
                         "required": true,
                         "name": "reason",
                         "validation": [
@@ -229,7 +229,7 @@
                         "name": "notes",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },

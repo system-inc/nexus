@@ -32,7 +32,7 @@
                         "name": "bucket",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -54,7 +54,7 @@
                         "name": "path",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -73,7 +73,7 @@
                         "name": "pathPrefix",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -92,7 +92,7 @@
                         "name": "tags",
                         "validation": [
                             {
-                                "type": "MinLength",
+                                "type": "MinimumLength",
                                 "options": 1,
                                 "constraints": [1]
                             },
@@ -100,7 +100,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 20,
                                 "constraints": [20]
                             },
@@ -116,7 +116,7 @@
                         "name": "assetType",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -135,7 +135,7 @@
                         "name": "search",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -154,7 +154,7 @@
                         "name": "createdByAccountId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             },
@@ -230,7 +230,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -248,9 +248,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -301,7 +301,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -313,9 +313,9 @@
                 "description": "Columns AssetsPaginationInput permits ordering by.",
                 "values": ["createdAt", "name", "extension", "contentType", "source", "size", "uploadedAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -330,7 +330,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -349,7 +349,7 @@
                         "name": "bucket",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -371,7 +371,7 @@
                         "name": "parentPath",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -414,7 +414,7 @@
                         "name": "bucket",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -442,7 +442,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -455,7 +455,7 @@
                         "name": "name",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -474,7 +474,7 @@
                         "name": "altText",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -493,7 +493,7 @@
                         "name": "tags",
                         "validation": [
                             {
-                                "type": "MinLength",
+                                "type": "MinimumLength",
                                 "options": 1,
                                 "constraints": [1]
                             },
@@ -501,7 +501,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 20,
                                 "constraints": [20]
                             },
@@ -517,7 +517,7 @@
                         "name": "description",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 5000,
                                 "constraints": [5000]
                             },
@@ -547,7 +547,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -560,7 +560,7 @@
                         "name": "newPath",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -585,7 +585,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -598,7 +598,7 @@
                         "name": "variantName",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -623,7 +623,7 @@
                         "name": "bucket",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -645,7 +645,7 @@
                         "name": "oldPath",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -664,7 +664,7 @@
                         "name": "newPath",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -689,12 +689,12 @@
                         "name": "assetIds",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             },
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 100,
                                 "constraints": [100]
                             }
@@ -713,7 +713,7 @@
                         "name": "bucket",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -735,7 +735,7 @@
                         "name": "items",
                         "validation": [
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 50,
                                 "constraints": [50]
                             }
@@ -754,7 +754,7 @@
                         "name": "name",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -773,7 +773,7 @@
                         "name": "contentType",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -798,7 +798,7 @@
                         "name": "fileHash",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -817,7 +817,7 @@
                         "name": "path",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -836,7 +836,7 @@
                         "name": "altText",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -852,7 +852,7 @@
                         "name": "description",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 5000,
                                 "constraints": [5000]
                             },
@@ -868,7 +868,7 @@
                         "name": "tags",
                         "validation": [
                             {
-                                "type": "MinLength",
+                                "type": "MinimumLength",
                                 "options": 1,
                                 "constraints": [1]
                             },
@@ -876,7 +876,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 20,
                                 "constraints": [20]
                             },
@@ -898,7 +898,7 @@
                         "name": "items",
                         "validation": [
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 50,
                                 "constraints": [50]
                             }
@@ -917,7 +917,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -930,7 +930,7 @@
                         "name": "fileHash",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -971,7 +971,7 @@
                         "name": "bucket",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -993,7 +993,7 @@
                         "name": "name",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -1012,7 +1012,7 @@
                         "name": "contentType",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 255,
                                 "constraints": [255]
                             },
@@ -1048,7 +1048,7 @@
                         "name": "path",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -1067,7 +1067,7 @@
                         "name": "fileHash",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -1086,7 +1086,7 @@
                         "name": "tags",
                         "validation": [
                             {
-                                "type": "MinLength",
+                                "type": "MinimumLength",
                                 "options": 1,
                                 "constraints": [1]
                             },
@@ -1094,7 +1094,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 20,
                                 "constraints": [20]
                             },
@@ -1110,7 +1110,7 @@
                         "name": "altText",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 512,
                                 "constraints": [512]
                             },
@@ -1126,7 +1126,7 @@
                         "name": "description",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 5000,
                                 "constraints": [5000]
                             },
@@ -1148,7 +1148,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -1173,7 +1173,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -1186,7 +1186,7 @@
                         "name": "parts",
                         "validation": [
                             {
-                                "type": "ArrayMaxSize",
+                                "type": "ArrayMaximumSize",
                                 "options": 10000,
                                 "constraints": [10000]
                             }
@@ -1242,7 +1242,7 @@
                         "name": "assetId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             },
@@ -1258,7 +1258,7 @@
                         "name": "key",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 1024,
                                 "constraints": [1024]
                             },

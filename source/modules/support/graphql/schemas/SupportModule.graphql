@@ -6,7 +6,7 @@ schema {
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -32,12 +32,12 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](https:/
 scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
 
 type MediaObject {
-    type: MediaObjectType!
+    type: MediaObjectKind!
     url: String!
     variant: String
 }
 
-enum MediaObjectType {
+enum MediaObjectKind {
     File
     Image
     Video
@@ -52,13 +52,13 @@ type Mutation {
     supportTicketCreate(input: SupportTicketCreateInput!): SupportTicket!
     supportTicketCreatePrivileged(input: SupportTicketCreateInput!): SupportTicket!
     supportTicketUpdatePrivileged(input: SupportTicketUpdateInput!): SupportTicket!
-    supportTicketUpdateStatusPrivileged(id: String!, status: SupportTicketStatus!): SupportTicket!
+    supportTicketUpdateStatusPrivileged(id: String!, status: SupportTicketStatusKind!): SupportTicket!
 }
 
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }
@@ -81,7 +81,7 @@ type PaginationSupportTicketResult {
 """
 The type of profile - personal user or organization
 """
-enum ProfileType {
+enum ProfileKind {
     Organization
     Personal
 }
@@ -91,7 +91,7 @@ type PublicProfile {
     description: String
     displayName: String
     images: [MediaObject!]
-    type: ProfileType!
+    type: ProfileKind!
     username: String!
     website: String
 }
@@ -106,7 +106,7 @@ type Query {
 """
 The format of rich content, e.g. markdown, html, etc.
 """
-enum RichContentFormat {
+enum RichContentFormatKind {
     Html
     Json
     Markdown
@@ -125,7 +125,7 @@ type SupportTicket {
     id: String!
     identifier: String!
     lastUserCommentedAt: DateTimeISO
-    status: SupportTicketStatus!
+    status: SupportTicketStatusKind!
     title: String!
     type: String!
     updatedAt: DateTimeISO!
@@ -135,25 +135,25 @@ type SupportTicket {
 type SupportTicketComment {
     attachments: [MediaObject!]
     content: String!
-    contentType: RichContentFormat!
+    contentType: RichContentFormatKind!
     createdAt: DateTimeISO!
     emailMessageId: String
     id: String!
     replyToCommentId: String
     reviewNote: String
-    reviewStatus: SupportTicketCommentReviewStatus
+    reviewStatus: SupportTicketCommentReviewStatusKind
     reviewedAt: DateTimeISO
-    source: SupportTicketCommentSource!
-    visibility: SupportTicketCommentVisibility!
+    source: SupportTicketCommentSourceKind!
+    visibility: SupportTicketCommentVisibilityKind!
 }
 
 input SupportTicketCommentCreateInput {
     content: String!
-    contentType: RichContentFormat
+    contentType: RichContentFormatKind
     replyToCommentId: String
     requireReview: Boolean
     ticketIdentifier: String!
-    visibility: SupportTicketCommentVisibility
+    visibility: SupportTicketCommentVisibilityKind
 }
 
 input SupportTicketCommentReviewInput {
@@ -163,13 +163,13 @@ input SupportTicketCommentReviewInput {
     note: String
 }
 
-enum SupportTicketCommentReviewStatus {
+enum SupportTicketCommentReviewStatusKind {
     Approved
     Pending
     Rejected
 }
 
-enum SupportTicketCommentSource {
+enum SupportTicketCommentSourceKind {
     Agent
     User
 }
@@ -179,7 +179,7 @@ input SupportTicketCommentUpdateInput {
     content: String!
 }
 
-enum SupportTicketCommentVisibility {
+enum SupportTicketCommentVisibilityKind {
     Internal
     Public
 }
@@ -202,12 +202,12 @@ enum SupportTicketFilterColumn {
 
 input SupportTicketFilterInput {
     column: SupportTicketFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input SupportTicketOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: SupportTicketOrderColumn!
 }
 
@@ -245,12 +245,12 @@ enum SupportTicketPrivilegedFilterColumn {
 
 input SupportTicketPrivilegedFilterInput {
     column: SupportTicketPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input SupportTicketPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: SupportTicketPrivilegedOrderColumn!
 }
 
@@ -275,7 +275,7 @@ input SupportTicketPrivilegedPaginationInput {
 """
 The status of a support ticket
 """
-enum SupportTicketStatus {
+enum SupportTicketStatusKind {
     Closed
     Deleted
     Open

@@ -6,9 +6,9 @@
                 "type": "DateTimeISO",
                 "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
             },
-            "AuthenticationSessionStatus": {
+            "AuthenticationSessionStatusKind": {
                 "kind": "enum",
-                "type": "AuthenticationSessionStatus",
+                "type": "AuthenticationSessionStatusKind",
                 "description": "The status of the authentication session.",
                 "values": [
                     "Challenged",
@@ -16,11 +16,7 @@
                     "ChallengeExpired",
                     "Authenticated",
                     "AuthenticationExpired",
-                    "AuthenticationUsed",
-                    "canTransition",
-                    "isOpen",
-                    "isChallengeFailure",
-                    "openStatuses"
+                    "AuthenticationUsed"
                 ]
             },
             "String": {
@@ -28,26 +24,26 @@
                 "type": "String",
                 "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
             },
-            "AuthenticationChallengeStatus": {
+            "AuthenticationChallengeStatusKind": {
                 "kind": "enum",
-                "type": "AuthenticationChallengeStatus",
+                "type": "AuthenticationChallengeStatusKind",
                 "description": "The status of an authentication challenge.",
                 "values": ["Open", "Success", "Failed"]
             },
-            "UniqueFieldValidationResult": {
+            "UniqueFieldValidationResultKind": {
                 "kind": "enum",
-                "type": "UniqueFieldValidationResult",
+                "type": "UniqueFieldValidationResultKind",
                 "values": ["Available", "Taken", "Invalid", "Forbidden"]
             },
-            "ProfileType": {
+            "ProfileKind": {
                 "kind": "enum",
-                "type": "ProfileType",
+                "type": "ProfileKind",
                 "description": "The type of profile - personal user or organization",
                 "values": ["Personal", "Organization"]
             },
-            "MediaObjectType": {
+            "MediaObjectKind": {
                 "kind": "enum",
-                "type": "MediaObjectType",
+                "type": "MediaObjectKind",
                 "values": ["Image", "Video", "File"]
             },
             "Int": {
@@ -55,15 +51,15 @@
                 "type": "Int",
                 "description": "The `Int` scalar type represents non-fractional signed whole numeric values. Int can represent values between -(2^31) and 2^31 - 1."
             },
-            "AccessRoleStatus": {
+            "AccessRoleStatusKind": {
                 "kind": "enum",
-                "type": "AccessRoleStatus",
+                "type": "AccessRoleStatusKind",
                 "description": "The status of an access role for an account/profile",
                 "values": ["Active", "Expired", "Revoked"]
             },
-            "ProfileEntitlementStatus": {
+            "ProfileEntitlementStatusKind": {
                 "kind": "enum",
-                "type": "ProfileEntitlementStatus",
+                "type": "ProfileEntitlementStatusKind",
                 "description": "The status of a ProfileEntitlement feature key for an account/profile",
                 "values": ["Active", "Expired", "Revoked"]
             },
@@ -104,7 +100,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -122,9 +118,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -164,7 +160,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -176,9 +172,9 @@
                 "description": "Columns AccessRoleAssignmentPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -212,15 +208,15 @@
                     }
                 ]
             },
-            "EmailVerificationStatus": {
+            "EmailVerificationStatusKind": {
                 "kind": "enum",
-                "type": "EmailVerificationStatus",
+                "type": "EmailVerificationStatusKind",
                 "description": "The verification status of an email address.",
                 "values": ["Pending", "Verified", "Failed"]
             },
-            "AccountEmailType": {
+            "AccountEmailKind": {
                 "kind": "enum",
-                "type": "AccountEmailType",
+                "type": "AccountEmailKind",
                 "description": "The type of an account email",
                 "values": ["Primary", "Secondary"]
             },
@@ -234,15 +230,15 @@
                 "type": "Float",
                 "description": "The `Float` scalar type represents signed double-precision fractional values as specified by [IEEE 754](https://en.wikipedia.org/wiki/IEEE_floating_point)."
             },
-            "AccountStatus": {
+            "AccountStatusKind": {
                 "kind": "enum",
-                "type": "AccountStatus",
+                "type": "AccountStatusKind",
                 "description": "The status of an account",
                 "values": ["Active", "Locked", "Archived"]
             },
-            "AccountSessionStatus": {
+            "AccountSessionStatusKind": {
                 "kind": "enum",
-                "type": "AccountSessionStatus",
+                "type": "AccountSessionStatusKind",
                 "description": "The status of an account session",
                 "values": ["Active", "Revoked", "Expired"]
             },
@@ -300,7 +296,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -336,7 +332,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -429,13 +425,13 @@
                             {
                                 "type": "Length",
                                 "options": {
-                                    "min": 3,
-                                    "max": 32
+                                    "minimum": 3,
+                                    "maximum": 32
                                 },
                                 "constraints": [
                                     {
-                                        "min": 3,
-                                        "max": 32
+                                        "minimum": 3,
+                                        "maximum": 32
                                     }
                                 ]
                             },
@@ -454,7 +450,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             }
@@ -470,7 +466,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             }
@@ -486,7 +482,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             }
@@ -502,7 +498,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             }
@@ -518,7 +514,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             }
@@ -562,7 +558,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 32,
                                 "constraints": [32]
                             }
@@ -787,12 +783,12 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MinLength",
+                                "type": "MinimumLength",
                                 "options": 8,
                                 "constraints": [8]
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 90,
                                 "constraints": [90]
                             }
@@ -810,13 +806,13 @@
                             {
                                 "type": "Length",
                                 "options": {
-                                    "min": 3,
-                                    "max": 32
+                                    "minimum": 3,
+                                    "maximum": 32
                                 },
                                 "constraints": [
                                     {
-                                        "min": 3,
-                                        "max": 32
+                                        "minimum": 3,
+                                        "maximum": 32
                                     }
                                 ]
                             }
@@ -834,13 +830,13 @@
                             {
                                 "type": "Length",
                                 "options": {
-                                    "min": 3,
-                                    "max": 32
+                                    "minimum": 3,
+                                    "maximum": 32
                                 },
                                 "constraints": [
                                     {
-                                        "min": 3,
-                                        "max": 32
+                                        "minimum": 3,
+                                        "maximum": 32
                                     }
                                 ]
                             }
@@ -958,7 +954,7 @@
                                 "type": "IsNotEmpty"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -1105,7 +1101,7 @@
                         "name": "sessionIds",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             },
@@ -1127,7 +1123,7 @@
                         "name": "profileId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }

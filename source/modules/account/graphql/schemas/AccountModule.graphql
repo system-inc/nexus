@@ -26,7 +26,7 @@ type AccessRoleAssignment {
     expiresAt: DateTimeISO
     id: String!
     profile: Profile!
-    status: AccessRoleStatus!
+    status: AccessRoleStatusKind!
     updatedAt: DateTimeISO!
     updatedByAccountId: String
     updatedByProfileId: String
@@ -52,12 +52,12 @@ enum AccessRoleAssignmentFilterColumn {
 
 input AccessRoleAssignmentFilterInput {
     column: AccessRoleAssignmentFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input AccessRoleAssignmentOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: AccessRoleAssignmentOrderColumn!
 }
 
@@ -101,7 +101,7 @@ input AccessRoleListInput {
 """
 The status of an access role for an account/profile
 """
-enum AccessRoleStatus {
+enum AccessRoleStatusKind {
     Active
     Expired
     Revoked
@@ -128,7 +128,7 @@ type Account {
     profile: Profile!
     profiles: [Profile!]
     session: AccountSession
-    status: AccountStatus!
+    status: AccountStatusKind!
     updatedAt: DateTimeISO!
 }
 
@@ -143,7 +143,7 @@ type AccountEmail {
     id: String!
     isVerified: Boolean!
     source: String!
-    type: AccountEmailType!
+    type: AccountEmailKind!
     updatedAt: DateTimeISO!
 }
 
@@ -155,7 +155,7 @@ type AccountEmailAddressesResult {
 """
 The type of an account email
 """
-enum AccountEmailType {
+enum AccountEmailKind {
     Primary
     Secondary
 }
@@ -224,7 +224,7 @@ type AccountSession {
     lastUsed: DateTimeISO
     profile: Profile
     profileId: String!
-    status: AccountSessionStatus!
+    status: AccountSessionStatusKind!
     statusChangedAt: DateTimeISO
     updatedAt: DateTimeISO!
 }
@@ -236,7 +236,7 @@ input AccountSessionDeleteInput {
 """
 The status of an account session
 """
-enum AccountSessionStatus {
+enum AccountSessionStatusKind {
     Active
     Expired
     Revoked
@@ -245,7 +245,7 @@ enum AccountSessionStatus {
 """
 The status of an account
 """
-enum AccountStatus {
+enum AccountStatusKind {
     Active
     Archived
     Locked
@@ -262,12 +262,12 @@ enum AccountsPrivilegedFilterColumn {
 
 input AccountsPrivilegedFilterInput {
     column: AccountsPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input AccountsPrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: AccountsPrivilegedOrderColumn!
 }
 
@@ -290,13 +290,13 @@ input AccountsPrivilegedPaginationInput {
 
 type AuthenticationChallenge {
     challengeType: String!
-    status: AuthenticationChallengeStatus!
+    status: AuthenticationChallengeStatusKind!
 }
 
 """
 The status of an authentication challenge.
 """
-enum AuthenticationChallengeStatus {
+enum AuthenticationChallengeStatusKind {
     Failed
     Open
     Success
@@ -321,30 +321,26 @@ type AuthenticationSession {
     createdAt: DateTimeISO!
     currentChallenge: AuthenticationChallenge
     scopeType: String!
-    status: AuthenticationSessionStatus!
+    status: AuthenticationSessionStatusKind!
     updatedAt: DateTimeISO!
 }
 
 """
 The status of the authentication session.
 """
-enum AuthenticationSessionStatus {
+enum AuthenticationSessionStatusKind {
     Authenticated
     AuthenticationExpired
     AuthenticationUsed
     ChallengeExpired
     ChallengeFailed
     Challenged
-    canTransition
-    isChallengeFailure
-    isOpen
-    openStatuses
 }
 
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -367,13 +363,13 @@ scalar DateTimeISO @specifiedBy(url: "https://www.rfc-editor.org/rfc/rfc3339#sec
 type EmailVerification {
     emailAddress: String!
     lastEmailSentAt: DateTimeISO
-    status: EmailVerificationStatus!
+    status: EmailVerificationStatusKind!
 }
 
 """
 The verification status of an email address.
 """
-enum EmailVerificationStatus {
+enum EmailVerificationStatusKind {
     Failed
     Pending
     Verified
@@ -418,12 +414,12 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](https:/
 scalar JSON @specifiedBy(url: "https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf")
 
 type MediaObject {
-    type: MediaObjectType!
+    type: MediaObjectKind!
     url: String!
     variant: String
 }
 
-enum MediaObjectType {
+enum MediaObjectKind {
     File
     Image
     Video
@@ -507,7 +503,7 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }
@@ -552,7 +548,7 @@ type Profile {
     preferredName: String
     socialMediaProfiles: [SocialMediaProfile!]
     timezone: String
-    type: ProfileType!
+    type: ProfileKind!
     updatedAt: DateTimeISO!
     username: String!
     website: String
@@ -568,7 +564,7 @@ type ProfileEntitlement {
     id: String!
     profile: Profile!
     profileId: String!
-    status: ProfileEntitlementStatus!
+    status: ProfileEntitlementStatusKind!
     updatedAt: DateTimeISO!
     updatedByAccountId: String
     updatedByProfileId: String
@@ -592,7 +588,7 @@ input ProfileEntitlementListInput {
 """
 The status of a ProfileEntitlement feature key for an account/profile
 """
-enum ProfileEntitlementStatus {
+enum ProfileEntitlementStatusKind {
     Active
     Expired
     Revoked
@@ -601,7 +597,7 @@ enum ProfileEntitlementStatus {
 """
 The type of profile - personal user or organization
 """
-enum ProfileType {
+enum ProfileKind {
     Organization
     Personal
 }
@@ -611,7 +607,7 @@ type PublicProfile {
     description: String
     displayName: String
     images: [MediaObject!]
-    type: ProfileType!
+    type: ProfileKind!
     username: String!
     website: String
 }
@@ -623,7 +619,7 @@ type Query {
     """
     accountAccessRoleAssignmentsPrivileged(
         pagination: AccessRoleAssignmentPaginationInput!
-        statuses: [AccessRoleStatus!]
+        statuses: [AccessRoleStatusKind!]
     ): PagedAccessRoleAssignments!
     """
     Get a single access role by ID or type.
@@ -655,7 +651,7 @@ type Query {
     """
     accountProfileEntitlementsPrivileged(input: ProfileEntitlementListInput): [ProfileEntitlement!]!
     accountProfilePublic(username: String!): PublicProfile
-    accountProfileUsernameValidate(username: String!): UniqueFieldValidationResult!
+    accountProfileUsernameValidate(username: String!): UniqueFieldValidationResultKind!
     accountSessions: [AccountSession!]!
     accountsPrivileged(pagination: AccountsPrivilegedPaginationInput!): PagedAccounts!
 }
@@ -676,7 +672,7 @@ input SwitchActiveProfileInput {
     profileId: String!
 }
 
-enum UniqueFieldValidationResult {
+enum UniqueFieldValidationResultKind {
     Available
     Forbidden
     Invalid

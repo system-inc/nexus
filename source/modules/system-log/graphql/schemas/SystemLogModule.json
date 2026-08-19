@@ -74,7 +74,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -92,9 +92,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -134,7 +134,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -146,9 +146,9 @@
                 "description": "Columns SystemLogIssueOccurrencePaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -189,7 +189,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -225,7 +225,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -251,7 +251,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -326,7 +326,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 128,
                                 "constraints": [128]
                             },
@@ -438,7 +438,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -474,7 +474,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -497,17 +497,17 @@
                         "name": "hours",
                         "validation": [
                             {
-                                "type": "Max",
+                                "type": "Maximum",
                                 "options": 720,
                                 "constraints": [720]
                             },
                             {
-                                "type": "Min",
+                                "type": "Minimum",
                                 "options": 1,
                                 "constraints": [1]
                             },
                             {
-                                "type": "IsInt"
+                                "type": "IsInteger"
                             },
                             {
                                 "type": "IsOptional"
@@ -524,7 +524,7 @@
                                 "type": "IsString"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 64,
                                 "constraints": [64]
                             },
@@ -605,7 +605,7 @@
                         "name": "systemLogIssueId",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 36,
                                 "constraints": [36]
                             },
@@ -688,7 +688,7 @@
                         "name": "event",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 100,
                                 "constraints": [100]
                             },

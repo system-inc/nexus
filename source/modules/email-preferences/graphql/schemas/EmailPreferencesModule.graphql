@@ -6,7 +6,7 @@ schema {
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -62,12 +62,12 @@ enum EmailPreferencePrivilegedFilterColumn {
 
 input EmailPreferencePrivilegedFilterInput {
     column: EmailPreferencePrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input EmailPreferencePrivilegedOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: EmailPreferencePrivilegedOrderColumn!
 }
 
@@ -100,13 +100,13 @@ type EmailPreferenceResult {
 input EmailPreferenceSuppressInput {
     emailAddress: String!
     notes: String
-    reason: EmailSuppressionReason!
+    reason: EmailSuppressionReasonKind!
 }
 
 type EmailPreferenceSuppressedCheckResult {
     isSuppressed: Boolean!
     suppressionNotes: String
-    suppressionReason: EmailSuppressionReason
+    suppressionReason: EmailSuppressionReasonKind
 }
 
 type EmailPreferenceSuppressedItem {
@@ -114,7 +114,7 @@ type EmailPreferenceSuppressedItem {
     emailAddress: String!
     id: String!
     suppressionNotes: String
-    suppressionReason: EmailSuppressionReason!
+    suppressionReason: EmailSuppressionReasonKind!
 }
 
 type EmailPreferenceSuppressedListResult {
@@ -133,7 +133,7 @@ input EmailPreferenceUnsuppressInput {
 """
 The reason an email address was added to the suppression list
 """
-enum EmailSuppressionReason {
+enum EmailSuppressionReasonKind {
     Abuse
     Bounce
     Complaint
@@ -165,7 +165,7 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }

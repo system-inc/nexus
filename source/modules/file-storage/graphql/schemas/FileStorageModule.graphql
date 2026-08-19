@@ -231,12 +231,12 @@ enum AssetsFilterColumn {
 
 input AssetsFilterInput {
     column: AssetsFilterColumn!
-    operator: ColumnFilterConditionOperator!
+    operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
 input AssetsOrderByInput {
-    direction: OrderByDirection
+    direction: OrderByDirectionKind
     key: AssetsOrderColumn!
 }
 
@@ -273,7 +273,7 @@ type BulkOperationResult {
 """
 The operator of a field filter
 """
-enum ColumnFilterConditionOperator {
+enum ColumnFilterConditionOperatorKind {
     Equal
     GreaterThan
     GreaterThanOrEqual
@@ -326,7 +326,7 @@ type OperationResult {
 """
 The order direction of a query
 """
-enum OrderByDirection {
+enum OrderByDirectionKind {
     Ascending
     Descending
 }

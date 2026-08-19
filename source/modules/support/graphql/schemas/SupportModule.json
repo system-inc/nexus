@@ -16,41 +16,41 @@
                 "type": "DateTimeISO",
                 "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
             },
-            "SupportTicketStatus": {
+            "SupportTicketStatusKind": {
                 "kind": "enum",
-                "type": "SupportTicketStatus",
+                "type": "SupportTicketStatusKind",
                 "description": "The status of a support ticket",
                 "values": ["Open", "Closed", "Deleted"]
             },
-            "RichContentFormat": {
+            "RichContentFormatKind": {
                 "kind": "enum",
-                "type": "RichContentFormat",
+                "type": "RichContentFormatKind",
                 "description": "The format of rich content, e.g. markdown, html, etc.",
                 "values": ["Markdown", "Html", "PlainText", "Json"]
             },
-            "SupportTicketCommentSource": {
+            "SupportTicketCommentSourceKind": {
                 "kind": "enum",
-                "type": "SupportTicketCommentSource",
+                "type": "SupportTicketCommentSourceKind",
                 "values": ["User", "Agent"]
             },
-            "SupportTicketCommentVisibility": {
+            "SupportTicketCommentVisibilityKind": {
                 "kind": "enum",
-                "type": "SupportTicketCommentVisibility",
+                "type": "SupportTicketCommentVisibilityKind",
                 "values": ["Public", "Internal"]
             },
-            "SupportTicketCommentReviewStatus": {
+            "SupportTicketCommentReviewStatusKind": {
                 "kind": "enum",
-                "type": "SupportTicketCommentReviewStatus",
+                "type": "SupportTicketCommentReviewStatusKind",
                 "values": ["Pending", "Approved", "Rejected"]
             },
-            "MediaObjectType": {
+            "MediaObjectKind": {
                 "kind": "enum",
-                "type": "MediaObjectType",
+                "type": "MediaObjectKind",
                 "values": ["Image", "Video", "File"]
             },
-            "ProfileType": {
+            "ProfileKind": {
                 "kind": "enum",
-                "type": "ProfileType",
+                "type": "ProfileKind",
                 "description": "The type of profile - personal user or organization",
                 "values": ["Personal", "Organization"]
             },
@@ -96,7 +96,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -114,9 +114,9 @@
                     }
                 ]
             },
-            "ColumnFilterConditionOperator": {
+            "ColumnFilterConditionOperatorKind": {
                 "kind": "enum",
-                "type": "ColumnFilterConditionOperator",
+                "type": "ColumnFilterConditionOperatorKind",
                 "description": "The operator of a field filter",
                 "values": [
                     "Equal",
@@ -166,7 +166,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -178,9 +178,9 @@
                 "description": "Columns SupportTicketPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt", "updatedAt"]
             },
-            "OrderByDirection": {
+            "OrderByDirectionKind": {
                 "kind": "enum",
-                "type": "OrderByDirection",
+                "type": "OrderByDirectionKind",
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
@@ -221,7 +221,7 @@
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ColumnFilterConditionOperator",
+                        "type": "ColumnFilterConditionOperatorKind",
                         "required": true,
                         "name": "operator"
                     },
@@ -257,7 +257,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "OrderByDirection",
+                        "type": "OrderByDirectionKind",
                         "required": false,
                         "name": "direction"
                     }
@@ -280,7 +280,7 @@
                         "name": "id",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -296,7 +296,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -321,7 +321,7 @@
                         "name": "ticketIdentifier",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 36,
                                 "constraints": [36]
                             }
@@ -335,7 +335,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "RichContentFormat",
+                        "type": "RichContentFormatKind",
                         "required": false,
                         "name": "contentType",
                         "validation": [
@@ -371,7 +371,7 @@
                                 "type": "IsOptional"
                             },
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -379,7 +379,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "SupportTicketCommentVisibility",
+                        "type": "SupportTicketCommentVisibilityKind",
                         "required": false,
                         "name": "visibility",
                         "validation": [
@@ -428,7 +428,7 @@
                         "name": "commentId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -441,7 +441,7 @@
                         "name": "note",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             },
@@ -488,7 +488,7 @@
                         "name": "commentId",
                         "validation": [
                             {
-                                "type": "IsUUID",
+                                "type": "IsUuid",
                                 "options": "all",
                                 "constraints": ["all"]
                             }
@@ -513,7 +513,7 @@
                         "name": "title",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 256,
                                 "constraints": [256]
                             }
@@ -532,7 +532,7 @@
                         "name": "type",
                         "validation": [
                             {
-                                "type": "MaxLength",
+                                "type": "MaximumLength",
                                 "options": 36,
                                 "constraints": [36]
                             },
