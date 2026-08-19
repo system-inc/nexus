@@ -34,10 +34,10 @@ export function xmlTagContentLines(tag: string, document: string): string[] | nu
 
     return content
         .split('\n')
-        .map(function (line) {
+        .map(function(line) {
             return line.trim();
         })
-        .filter(function (line) {
+        .filter(function(line) {
             return line.length > 0;
         });
 }

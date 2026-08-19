@@ -55,7 +55,7 @@ function sortSpecializedIntervalData(
         case TimeIntervalKind.DayOfWeek: {
             // Sort by day of week: Sunday (0) through Saturday (6)
             const dayOrder = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            sorted.sort(function (a, b) {
+            sorted.sort(function(a, b) {
                 const aIndex = dayOrder.indexOf(String(a.timeIntervalValue));
                 const bIndex = dayOrder.indexOf(String(b.timeIntervalValue));
                 return aIndex - bIndex;
@@ -78,7 +78,7 @@ function sortSpecializedIntervalData(
                 'November',
                 'December',
             ];
-            sorted.sort(function (a, b) {
+            sorted.sort(function(a, b) {
                 const aValue = String(a.timeIntervalValue);
                 const bValue = String(b.timeIntervalValue);
                 // Handle both numeric (1-12) and string (January-December) formats
@@ -92,7 +92,7 @@ function sortSpecializedIntervalData(
         case TimeIntervalKind.DayOfMonth:
         case TimeIntervalKind.WeekOfYear: {
             // Sort numerically
-            sorted.sort(function (a, b) {
+            sorted.sort(function(a, b) {
                 return Number(a.timeIntervalValue) - Number(b.timeIntervalValue);
             });
             break;
@@ -152,7 +152,7 @@ export function fillMissingTimeIntervalValuesWithZeroes(
 
     // Create a map of existing data points
     const dataMap = new Map<string, number>();
-    data.forEach(function (point) {
+    data.forEach(function(point) {
         dataMap.set(String(point.timeIntervalValue), point.total);
     });
 
@@ -397,8 +397,8 @@ export function mergeTimeSeriesData(
     const labelOrder: string[] = [];
 
     // Process each data series
-    dataSeries.forEach(function ({ key, data }) {
-        data.forEach(function (point) {
+    dataSeries.forEach(function({ key, data }) {
+        data.forEach(function(point) {
             const label = String(point.timeIntervalValue);
             const existing = mergedMap.get(label) || { label };
             existing[key] = point.total;
@@ -412,7 +412,7 @@ export function mergeTimeSeriesData(
     });
 
     // Return data in insertion order (preserves sorting from fillMissingTimeIntervalValuesWithZeroes)
-    return labelOrder.map(function (label) {
+    return labelOrder.map(function(label) {
         return mergedMap.get(label)!;
     });
 }

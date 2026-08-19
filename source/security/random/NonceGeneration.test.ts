@@ -1,8 +1,8 @@
 import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
 
-describe('NonceGeneration', function () {
-    describe('generateNonce', function () {
-        it('should generate a nonce as hex string', function () {
+describe('NonceGeneration', function() {
+    describe('generateNonce', function() {
+        it('should generate a nonce as hex string', function() {
             const nonce = generateNonce();
 
             expect(typeof nonce).toBe('string');
@@ -10,7 +10,7 @@ describe('NonceGeneration', function () {
             expect(/^[0-9a-f]+$/.test(nonce)).toBe(true);
         });
 
-        it('should generate different nonces on multiple calls', function () {
+        it('should generate different nonces on multiple calls', function() {
             const nonce1 = generateNonce();
             const nonce2 = generateNonce();
             const nonce3 = generateNonce();
@@ -20,21 +20,21 @@ describe('NonceGeneration', function () {
             expect(nonce1).not.toBe(nonce3);
         });
 
-        it('should generate nonces with consistent length', function () {
+        it('should generate nonces with consistent length', function() {
             for(let attempt = 0; attempt < 10; attempt++) {
                 const nonce = generateNonce();
                 expect(nonce.length).toBe(32);
             }
         });
 
-        it('should generate nonces with only hexadecimal characters', function () {
+        it('should generate nonces with only hexadecimal characters', function() {
             for(let attempt = 0; attempt < 10; attempt++) {
                 const nonce = generateNonce();
                 expect(/^[0-9a-f]+$/.test(nonce)).toBe(true);
             }
         });
 
-        it('should generate nonces with proper padding', function () {
+        it('should generate nonces with proper padding', function() {
             // Test that single digit hex values are padded with leading zero
             const nonce = generateNonce();
 
@@ -46,7 +46,7 @@ describe('NonceGeneration', function () {
             }
         });
 
-        it('should have high entropy (statistical test)', function () {
+        it('should have high entropy (statistical test)', function() {
             const nonces = [];
             const iterations = 100;
 

@@ -15,34 +15,34 @@ interface SimpleEventsInterface {
     number: number;
 }
 
-describe('EventEmitter', function () {
+describe('EventEmitter', function() {
     let emitter: EventEmitter<TestEventsInterface>;
 
-    beforeEach(function () {
+    beforeEach(function() {
         emitter = new EventEmitter<TestEventsInterface>();
     });
 
-    describe('constructor', function () {
-        it('should create an empty event emitter', function () {
+    describe('constructor', function() {
+        it('should create an empty event emitter', function() {
             const newEmitter = new EventEmitter();
             expect(newEmitter).toBeInstanceOf(EventEmitter);
         });
 
-        it('should create a typed event emitter', function () {
+        it('should create a typed event emitter', function() {
             const typedEmitter = new EventEmitter<TestEventsInterface>();
             expect(typedEmitter).toBeInstanceOf(EventEmitter);
         });
     });
 
-    describe('on method', function () {
-        it('should add event listeners', function () {
+    describe('on method', function() {
+        it('should add event listeners', function() {
             const handler = jest.fn();
             const result = emitter.on('data-loaded', handler);
 
             expect(result).toBe(emitter); // Should return this for chaining
         });
 
-        it('should add multiple listeners for the same event', function () {
+        it('should add multiple listeners for the same event', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -56,7 +56,7 @@ describe('EventEmitter', function () {
             expect(handler2).toHaveBeenCalledWith(testData);
         });
 
-        it('should add listeners for different events', function () {
+        it('should add listeners for different events', function() {
             const dataHandler = jest.fn();
             const errorHandler = jest.fn();
             const progressHandler = jest.fn();
@@ -78,7 +78,7 @@ describe('EventEmitter', function () {
             expect(progressHandler).toHaveBeenCalledWith(testProgress);
         });
 
-        it('should support method chaining', function () {
+        it('should support method chaining', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -88,8 +88,8 @@ describe('EventEmitter', function () {
         });
     });
 
-    describe('off method', function () {
-        it('should remove specific event listeners', function () {
+    describe('off method', function() {
+        it('should remove specific event listeners', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -107,7 +107,7 @@ describe('EventEmitter', function () {
             expect(handler2).toHaveBeenCalledWith(testData);
         });
 
-        it('should handle removing non-existent handlers gracefully', function () {
+        it('should handle removing non-existent handlers gracefully', function() {
             const handler = jest.fn();
             const nonExistentHandler = jest.fn();
 
@@ -120,14 +120,14 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenCalledWith(testData);
         });
 
-        it('should handle removing handlers from non-existent events gracefully', function () {
+        it('should handle removing handlers from non-existent events gracefully', function() {
             const handler = jest.fn();
 
             // Should not throw
             emitter.off('data-loaded', handler);
         });
 
-        it('should support method chaining', function () {
+        it('should support method chaining', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -140,8 +140,8 @@ describe('EventEmitter', function () {
         });
     });
 
-    describe('emit method', function () {
-        it('should emit events to all registered listeners', function () {
+    describe('emit method', function() {
+        it('should emit events to all registered listeners', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -156,13 +156,13 @@ describe('EventEmitter', function () {
             expect(handler2).toHaveBeenCalledWith(testData);
         });
 
-        it('should return false when no handlers exist', function () {
+        it('should return false when no handlers exist', function() {
             const result = emitter.emit('data-loaded', { id: '123', data: {} });
 
             expect(result).toBe(false);
         });
 
-        it('should handle void events correctly', function () {
+        it('should handle void events correctly', function() {
             const handler = jest.fn();
             emitter.on('void-event', handler);
 
@@ -172,7 +172,7 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenCalledWith();
         });
 
-        it('should handle events with complex data types', function () {
+        it('should handle events with complex data types', function() {
             const handler = jest.fn();
             emitter.on('multiple-data', handler);
 
@@ -182,9 +182,9 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenCalledWith(testData);
         });
 
-        it('should handle synchronous handler errors gracefully', function () {
+        it('should handle synchronous handler errors gracefully', function() {
             const workingHandler = jest.fn();
-            const throwingHandler = jest.fn().mockImplementation(function () {
+            const throwingHandler = jest.fn().mockImplementation(function() {
                 throw new Error('Handler error');
             });
 
@@ -203,7 +203,7 @@ describe('EventEmitter', function () {
             consoleSpy.mockRestore();
         });
 
-        it('should handle asynchronous handler errors gracefully', async function () {
+        it('should handle asynchronous handler errors gracefully', async function() {
             const workingHandler = jest.fn().mockResolvedValue(undefined);
             const rejectingHandler = jest.fn().mockRejectedValue(new Error('Async error'));
 
@@ -226,7 +226,7 @@ describe('EventEmitter', function () {
             consoleSpy.mockRestore();
         });
 
-        it('should handle mixed sync and async handlers', async function () {
+        it('should handle mixed sync and async handlers', async function() {
             const syncHandler = jest.fn();
             const asyncHandler = jest.fn().mockResolvedValue(undefined);
 
@@ -244,8 +244,8 @@ describe('EventEmitter', function () {
         });
     });
 
-    describe('once method', function () {
-        it('should add one-time event listeners', function () {
+    describe('once method', function() {
+        it('should add one-time event listeners', function() {
             const handler = jest.fn();
 
             const result = emitter.once('data-loaded', handler);
@@ -262,7 +262,7 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenCalledWith(testData1);
         });
 
-        it('calls every once listener on a single emit', function () {
+        it('calls every once listener on a single emit', function() {
             // Both once listeners are registered before emitting; a single
             // emit must invoke both even though the first removes itself
             // (via splice) mid-dispatch.
@@ -283,7 +283,7 @@ describe('EventEmitter', function () {
             expect(handler2).toHaveBeenCalledTimes(1);
         });
 
-        it('should work with multiple once listeners sequentially', function () {
+        it('should work with multiple once listeners sequentially', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -315,7 +315,7 @@ describe('EventEmitter', function () {
             expect(handler2).toHaveBeenCalledTimes(1);
         });
 
-        it('should work with async handlers', async function () {
+        it('should work with async handlers', async function() {
             const asyncHandler = jest.fn().mockResolvedValue(undefined);
 
             emitter.once('simple', asyncHandler);
@@ -330,7 +330,7 @@ describe('EventEmitter', function () {
             await new Promise((resolve) => setTimeout(resolve, 0));
         });
 
-        it('should support method chaining', function () {
+        it('should support method chaining', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
 
@@ -339,7 +339,7 @@ describe('EventEmitter', function () {
             expect(result).toBe(emitter);
         });
 
-        it('should handle void events with once', function () {
+        it('should handle void events with once', function() {
             const handler = jest.fn();
 
             emitter.once('void-event', handler);
@@ -351,8 +351,8 @@ describe('EventEmitter', function () {
         });
     });
 
-    describe('removeAllListeners method', function () {
-        it('should remove all listeners for a specific event', function () {
+    describe('removeAllListeners method', function() {
+        it('should remove all listeners for a specific event', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
             const otherHandler = jest.fn();
@@ -376,7 +376,7 @@ describe('EventEmitter', function () {
             expect(otherHandler).toHaveBeenCalledWith(testError);
         });
 
-        it('should remove all listeners for all events when no event specified', function () {
+        it('should remove all listeners for all events when no event specified', function() {
             const handler1 = jest.fn();
             const handler2 = jest.fn();
             const handler3 = jest.fn();
@@ -402,12 +402,12 @@ describe('EventEmitter', function () {
             expect(handler3).not.toHaveBeenCalled();
         });
 
-        it('should handle removing listeners from non-existent events gracefully', function () {
+        it('should handle removing listeners from non-existent events gracefully', function() {
             // Should not throw
             emitter.removeAllListeners('data-loaded');
         });
 
-        it('should support method chaining', function () {
+        it('should support method chaining', function() {
             const handler = jest.fn();
 
             emitter.on('data-loaded', handler);
@@ -418,8 +418,8 @@ describe('EventEmitter', function () {
         });
     });
 
-    describe('integration and edge cases', function () {
-        it('should handle complex event flow scenarios', function () {
+    describe('integration and edge cases', function() {
+        it('should handle complex event flow scenarios', function() {
             const loadHandler = jest.fn();
             const errorHandler = jest.fn();
             const progressHandler = jest.fn();
@@ -442,7 +442,7 @@ describe('EventEmitter', function () {
             expect(errorHandler).toHaveBeenCalledTimes(1);
         });
 
-        it('should handle event emitter reuse', function () {
+        it('should handle event emitter reuse', function() {
             const handler = jest.fn();
 
             emitter.on('simple', handler);
@@ -458,9 +458,9 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenNthCalledWith(2, 'second');
         });
 
-        it('should handle handler modification during emission', function () {
+        it('should handle handler modification during emission', function() {
             const handler1 = jest.fn();
-            const handler2 = jest.fn().mockImplementation(function () {
+            const handler2 = jest.fn().mockImplementation(function() {
                 // Remove handler3 during execution (removing handler1 might affect current iteration)
                 emitter.off('simple', handler3);
             });
@@ -485,7 +485,7 @@ describe('EventEmitter', function () {
             // handler3 should not be called on second emit
         });
 
-        it('should handle rapid successive emissions', function () {
+        it('should handle rapid successive emissions', function() {
             const handler = jest.fn();
             emitter.on('simple', handler);
 
@@ -496,7 +496,7 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenCalledTimes(100);
         });
 
-        it('should work with different event emitter instances', function () {
+        it('should work with different event emitter instances', function() {
             const emitter1 = new EventEmitter<SimpleEventsInterface>();
             const emitter2 = new EventEmitter<SimpleEventsInterface>();
 
@@ -515,7 +515,7 @@ describe('EventEmitter', function () {
             expect(handler2).not.toHaveBeenCalledWith('from emitter1');
         });
 
-        it('should handle memory cleanup correctly', function () {
+        it('should handle memory cleanup correctly', function() {
             const handler = jest.fn();
 
             emitter.on('simple', handler);
@@ -536,10 +536,10 @@ describe('EventEmitter', function () {
             expect(handler).toHaveBeenCalledTimes(2); // Only the original calls
         });
 
-        it('should preserve handler context and parameters', function () {
+        it('should preserve handler context and parameters', function() {
             const testObject = {
                 value: 'test-context',
-                handler: jest.fn(function (this: { value: string }, data: string) {
+                handler: jest.fn(function(this: { value: string }, data: string) {
                     return `${this.value}-${data}`;
                 }),
             };
@@ -552,8 +552,8 @@ describe('EventEmitter', function () {
         });
     });
 
-    describe('type safety verification', function () {
-        it('should work with strongly typed events', function () {
+    describe('type safety verification', function() {
+        it('should work with strongly typed events', function() {
             const typedEmitter = new EventEmitter<{
                 'user-created': { id: number; name: string; email: string };
                 'user-deleted': { id: number };
@@ -585,7 +585,7 @@ describe('EventEmitter', function () {
             expect(systemErrorHandler).toHaveBeenCalledWith(errorData);
         });
 
-        it('should work with generic event emitter', function () {
+        it('should work with generic event emitter', function() {
             const genericEmitter = new EventEmitter();
 
             const handler = jest.fn();

@@ -36,7 +36,7 @@ export class BatchingQueue<T> {
         // callback didn't handle itself instead of letting it become an
         // unhandled promise rejection.
         if(result instanceof Promise) {
-            result.catch(function (error: unknown) {
+            result.catch(function(error: unknown) {
                 console.error('[BatchingQueue] onFlush rejected:', error);
             });
         }

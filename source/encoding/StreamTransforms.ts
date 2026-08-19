@@ -43,13 +43,13 @@ export function transformBytesToJson<JsonType>(): TransformStream<Uint8Array, Js
     const colonCharacterCode = ':'.charCodeAt(0);
 
     return new TransformStream<Uint8Array, JsonType>({
-        transform: function (chunk: Uint8Array, controller: TransformStreamDefaultController<JsonType>) {
+        transform: function(chunk: Uint8Array, controller: TransformStreamDefaultController<JsonType>) {
             // Write the chunk to our buffer
             buffer.write(chunk);
             // Try to read messages from the buffer
             read(controller);
         },
-        flush: function () {
+        flush: function() {
             if(buffer.length() > 0) {
                 console.error('data left over', buffer.length());
             }

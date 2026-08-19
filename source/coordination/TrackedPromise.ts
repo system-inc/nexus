@@ -42,14 +42,14 @@ export namespace TrackedPromiseType {
         let resolveCallback: (value: T | PromiseLike<T>) => void;
         let rejectCallback: (reason?: unknown) => void;
 
-        const promise = new Promise<T>(function (resolve, reject) {
-            resolveCallback = function (value) {
+        const promise = new Promise<T>(function(resolve, reject) {
+            resolveCallback = function(value) {
                 if(state === 'pending') {
                     state = 'fulfilled';
                     resolve(value);
                 }
             };
-            rejectCallback = function (reason) {
+            rejectCallback = function(reason) {
                 if(state === 'pending') {
                     state = 'rejected';
                     reject(reason);

@@ -150,7 +150,8 @@ function renderThroughIntl(
             minimumFractionDigits: fractionDigits.minimum,
             maximumFractionDigits: fractionDigits.maximum,
         }).format(amountInMoney);
-    } catch {
+    }
+    catch {
         const sign = amountInMoney < 0 ? '-' : '';
         return `${sign}${currency} ${Math.abs(amountInMoney).toFixed(fractionDigits.maximum)}`;
     }

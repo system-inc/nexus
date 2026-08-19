@@ -8,7 +8,7 @@ export namespace ReadLine {
         });
 
         return new Promise((resolve) =>
-            rl.question(query, function (ans) {
+            rl.question(query, function(ans) {
                 rl.close();
                 resolve(ans);
             }),

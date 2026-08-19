@@ -23,7 +23,7 @@ export class BooleanSchema extends BaseSchema<boolean, boolean> {
     // Ensures the value is true.
     isTrue(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('isTrue', function (value: unknown, path) {
+        this.addValidator('isTrue', function(value: unknown, path) {
             const booleanValue = value as boolean;
             const parameters = { value: booleanValue };
             if(booleanValue !== true) {
@@ -46,7 +46,7 @@ export class BooleanSchema extends BaseSchema<boolean, boolean> {
     // Ensures the value is false.
     isFalse(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('isFalse', function (value: unknown, path) {
+        this.addValidator('isFalse', function(value: unknown, path) {
             const booleanValue = value as boolean;
             const parameters = { value: booleanValue };
             if(booleanValue !== false) {

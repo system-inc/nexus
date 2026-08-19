@@ -64,7 +64,7 @@ function propertyNamesFromMembers(
     members: TypeScriptEsTree.TypeElement[],
 ): Map<string, TypeScriptEsTree.TSPropertySignature> {
     const names = new Map<string, TypeScriptEsTree.TSPropertySignature>();
-    members.forEach(function (member) {
+    members.forEach(function(member) {
         if(member.type !== 'TSPropertySignature') return;
         if(member.computed) return;
         if(member.key.type !== 'Identifier') return;
@@ -90,13 +90,13 @@ function findBooleanOutcomeFlag(members: TypeScriptEsTree.TypeElement[]): TypeSc
     if(flagProperty === null) return null;
 
     // A flag on its own is state, not a result. Require a companion.
-    const hasCompanion = Array.from(properties.keys()).some(function (name) {
+    const hasCompanion = Array.from(properties.keys()).some(function(name) {
         return name !== flagName && resultCompanionNames.has(name);
     });
     if(!hasCompanion) return null;
 
     // Mirroring a third-party request result, not declaring our own.
-    const mirrorsThirdPartyRequest = Array.from(properties.keys()).some(function (name) {
+    const mirrorsThirdPartyRequest = Array.from(properties.keys()).some(function(name) {
         return thirdPartyRequestFieldNames.has(name);
     });
     if(mirrorsThirdPartyRequest) return null;

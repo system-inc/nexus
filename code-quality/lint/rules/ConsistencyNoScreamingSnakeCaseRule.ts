@@ -92,7 +92,7 @@ function isProcessEnvironmentAccess(initializer: TypeScriptEsTree.Expression | n
 // Convert SCREAMING_SNAKE_CASE → camelCase. `MAX_RETRY_COUNT` → `maximumRetryCount`
 // is a stretch; this conversion only handles the casing, not the abbreviations.
 function toCamelCase(name: string): string {
-    const parts = name.split('_').filter(function (part) {
+    const parts = name.split('_').filter(function(part) {
         return part.length > 0;
     });
     if(parts.length === 0) return name;
@@ -100,7 +100,7 @@ function toCamelCase(name: string): string {
         parts[0]!.toLowerCase() +
         parts
             .slice(1)
-            .map(function (part) {
+            .map(function(part) {
                 return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
             })
             .join('')
@@ -109,11 +109,11 @@ function toCamelCase(name: string): string {
 
 // Convert SCREAMING_SNAKE_CASE → PascalCase. `MAX_RETRY_COUNT` → `MaxRetryCount`.
 function toPascalCase(name: string): string {
-    const parts = name.split('_').filter(function (part) {
+    const parts = name.split('_').filter(function(part) {
         return part.length > 0;
     });
     return parts
-        .map(function (part) {
+        .map(function(part) {
             return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
         })
         .join('');

@@ -69,7 +69,7 @@ const boundaryNoProjectImportRule = createLintRule<[BoundaryNoProjectImportOptio
             return {};
         }
 
-        return createImportSourceVisitors<MessageIdsType>(context, function (importSource: string) {
+        return createImportSourceVisitors<MessageIdsType>(context, function(importSource: string) {
             if(importSource.startsWith('@project') && !allowed.includes(importSource)) {
                 return 'forbiddenProjectImport';
             }

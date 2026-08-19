@@ -47,8 +47,8 @@ export function titleCase(string: string): string {
     const wordsToUppercase = ['id', 'api', 'url', 'ip'];
 
     // Helper function to perform the title casing, ignoring specific words.
-    const toTitleCase = function (string: string): string {
-        return string.replace(/\w\S*/g, function (word) {
+    const toTitleCase = function(string: string): string {
+        return string.replace(/\w\S*/g, function(word) {
             const lowerWord = word.toLowerCase();
             if(wordsToLowercase.includes(lowerWord)) {
                 return lowerWord;
@@ -155,7 +155,7 @@ export function isConstantCase(string: string): boolean {
 export function randomHexIdentifier(length = 16) {
     let identifier = '';
 
-    const fourHexCharacters = function () {
+    const fourHexCharacters = function() {
         return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
     };
 

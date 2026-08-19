@@ -16,10 +16,7 @@ import {
 
 // Rule
 type MessageIdsType =
-    | 'forbiddenNavigationImport'
-    | 'forbiddenLinkImport'
-    | 'forbiddenImageImport'
-    | 'forbiddenMotionImport';
+    'forbiddenNavigationImport' | 'forbiddenLinkImport' | 'forbiddenImageImport' | 'forbiddenMotionImport';
 
 export default createLintRule<[], MessageIdsType>({
     name: 'import-no-forbidden-source',

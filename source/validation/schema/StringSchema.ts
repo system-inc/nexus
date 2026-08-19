@@ -51,7 +51,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // Templates may use `{value}` and `{length}` slots.
     minimumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimumLength', function (value: unknown, path) {
+        this.addValidator('minimumLength', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue, length };
             if(stringValue.length < length) {
@@ -75,7 +75,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // Templates may use `{value}` and `{length}` slots.
     maximumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximumLength', function (value: unknown, path) {
+        this.addValidator('maximumLength', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue, length };
             if(stringValue.length > length) {
@@ -99,7 +99,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // may use `{value}` slot.
     emailAddress(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('emailAddress', function (value: unknown, path) {
+        this.addValidator('emailAddress', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(!isValidEmailAddress(stringValue)) {
@@ -126,7 +126,7 @@ export class StringSchema extends BaseSchema<string, string> {
         this.minimumLength(3);
         this.maximumLength(32);
 
-        this.addValidator('username', function (value: unknown, path) {
+        this.addValidator('username', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             // If this is the current username, only show that message
@@ -163,7 +163,7 @@ export class StringSchema extends BaseSchema<string, string> {
         this.maximumLength(128);
 
         // Check for uppercase letter
-        this.addValidator('passwordUppercase', function (value: unknown, path) {
+        this.addValidator('passwordUppercase', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(!/[A-Z]/.test(stringValue)) {
@@ -181,7 +181,7 @@ export class StringSchema extends BaseSchema<string, string> {
         });
 
         // Check for number
-        this.addValidator('passwordNumber', function (value: unknown, path) {
+        this.addValidator('passwordNumber', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(!/[0-9]/.test(stringValue)) {
@@ -199,7 +199,7 @@ export class StringSchema extends BaseSchema<string, string> {
         });
 
         // Check for special character
-        this.addValidator('passwordSpecial', function (value: unknown, path) {
+        this.addValidator('passwordSpecial', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(!/[^a-zA-Z0-9]/.test(stringValue)) {
@@ -237,7 +237,7 @@ export class StringSchema extends BaseSchema<string, string> {
         checkFunction: (value: string) => Promise<UniquenessOutcomeType>,
         skipFunction?: (value: string) => boolean,
     ): this {
-        this.addValidator('uniqueness', async function (value: unknown, path) {
+        this.addValidator('uniqueness', async function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
 
@@ -249,7 +249,8 @@ export class StringSchema extends BaseSchema<string, string> {
             let outcome: UniquenessOutcomeType;
             try {
                 outcome = await checkFunction(stringValue);
-            } catch {
+            }
+            catch {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'uniquenessCheckFailed', parameters }],
@@ -297,7 +298,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // Ensures string is not empty (has at least one character).
     notEmpty(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('notEmpty', function (value: unknown, path) {
+        this.addValidator('notEmpty', function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(stringValue.length === 0) {

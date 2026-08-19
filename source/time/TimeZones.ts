@@ -15,7 +15,7 @@ export function timeZoneOffset(timeZone: string): string {
     });
     const parts = formatter.formatToParts(new Date());
     const offset =
-        parts.find(function (part) {
+        parts.find(function(part) {
             return part.type === 'timeZoneName';
         })?.value || '';
 
@@ -79,7 +79,7 @@ export function timeZoneAbbreviation(timeZone: string): string {
     });
     const parts = formatter.formatToParts(new Date());
     return (
-        parts.find(function (part) {
+        parts.find(function(part) {
             return part.type === 'timeZoneName';
         })?.value || timeZone
     );
@@ -101,7 +101,7 @@ export function localizedTimeZoneName(timeZone: string, localeCode: string = 'en
     });
     const parts = formatter.formatToParts(new Date());
     return (
-        parts.find(function (part) {
+        parts.find(function(part) {
             return part.type === 'timeZoneName';
         })?.value || formatTimeZoneFullPath(timeZone)
     );
@@ -145,7 +145,8 @@ export function localizedTimeZonePath(timeZone: string, localeCode: string = 'en
             if(localizedRegion && localizedRegion !== m49Code) {
                 return `${localizedRegion} / ${city}`;
             }
-        } catch {
+        }
+        catch {
             // Fall back to IANA region name
         }
     }
@@ -172,7 +173,7 @@ export function timeZoneMenuItems(localeCode: string = 'en'): TimeZoneMenuItemIn
     const timeZones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 
     // Build options with offset for sorting
-    const optionsWithOffset = timeZones.map(function (timeZone) {
+    const optionsWithOffset = timeZones.map(function(timeZone) {
         const offset = timeZoneOffset(timeZone);
         const localizedName = localizedTimeZoneName(timeZone, localeCode);
 
@@ -199,7 +200,7 @@ export function timeZoneMenuItems(localeCode: string = 'en'): TimeZoneMenuItemIn
     });
 
     // Sort by offset, then alphabetically by localized name
-    optionsWithOffset.sort(function (a, b) {
+    optionsWithOffset.sort(function(a, b) {
         if(a.offsetMinutes !== b.offsetMinutes) {
             return a.offsetMinutes - b.offsetMinutes;
         }
@@ -207,7 +208,7 @@ export function timeZoneMenuItems(localeCode: string = 'en'): TimeZoneMenuItemIn
     });
 
     // Return without the sorting helper fields
-    return optionsWithOffset.map(function (option) {
+    return optionsWithOffset.map(function(option) {
         return {
             value: option.value,
             children: option.children,

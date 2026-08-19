@@ -1,7 +1,7 @@
 import type { ConstructorType, NestedConstructorType } from '@nexus/source/types/ClassTypes';
 import { isConstructor } from '@nexus/source/types/ClassTypes';
 
-describe('Constructor', function () {
+describe('Constructor', function() {
     // Test classes for constructor testing
     class SimpleClass {
         constructor(public value: string) {}
@@ -45,9 +45,9 @@ describe('Constructor', function () {
         }
     }
 
-    describe('Type Definitions', function () {
-        describe('Constructor<T, A> type', function () {
-            test('should work with simple constructor signatures', function () {
+    describe('Type Definitions', function() {
+        describe('Constructor<T, A> type', function() {
+            test('should work with simple constructor signatures', function() {
                 // Using object types to avoid wrapper object type warnings
                 const stringConstructor: ConstructorType<object, [string]> = String;
                 const numberConstructor: ConstructorType<object, [number | undefined]> = Number;
@@ -67,7 +67,7 @@ describe('Constructor', function () {
                 expect(bool).toBeInstanceOf(Boolean);
             });
 
-            test('should work with custom class constructors', function () {
+            test('should work with custom class constructors', function() {
                 const simpleConstructor: ConstructorType<SimpleClass, [string]> = SimpleClass;
                 const complexConstructor: ConstructorType<ComplexClass, [string, number, boolean?]> = ComplexClass;
 
@@ -86,7 +86,7 @@ describe('Constructor', function () {
                 expect(complex.active).toBe(false);
             });
 
-            test('should work with no-parameter constructors', function () {
+            test('should work with no-parameter constructors', function() {
                 const noParamConstructor: ConstructorType<NoParamClass, []> = NoParamClass;
 
                 expect(typeof noParamConstructor).toBe('function');
@@ -95,7 +95,7 @@ describe('Constructor', function () {
                 expect(instance).toBeInstanceOf(NoParamClass);
             });
 
-            test('should work with built-in constructors', function () {
+            test('should work with built-in constructors', function() {
                 const dateConstructor: ConstructorType<Date, [string | number | Date | undefined]> = Date;
                 const arrayConstructor: ConstructorType<unknown[], [number | undefined]> = Array;
                 const objectConstructor: ConstructorType<object, []> = Object;
@@ -115,7 +115,7 @@ describe('Constructor', function () {
                 expect(object).toBeInstanceOf(Object);
             });
 
-            test('should work with generic constructors', function () {
+            test('should work with generic constructors', function() {
                 const genericStringConstructor: ConstructorType<GenericClass<string>, [string]> = GenericClass;
                 const genericNumberConstructor: ConstructorType<GenericClass<number>, [number]> = GenericClass;
 
@@ -131,7 +131,7 @@ describe('Constructor', function () {
                 expect(numberInstance.data).toBe(42);
             });
 
-            test('should work with inheritance', function () {
+            test('should work with inheritance', function() {
                 const concreteConstructor: ConstructorType<ConcreteClass, [number, string]> = ConcreteClass;
 
                 expect(typeof concreteConstructor).toBe('function');
@@ -143,7 +143,7 @@ describe('Constructor', function () {
                 expect(instance.name).toBe('test');
             });
 
-            test('should default to object type when no type parameter provided', function () {
+            test('should default to object type when no type parameter provided', function() {
                 const defaultConstructor: ConstructorType = Object;
                 expect(typeof defaultConstructor).toBe('function');
 
@@ -151,7 +151,7 @@ describe('Constructor', function () {
                 expect(typeof instance).toBe('object');
             });
 
-            test('should work with any[] default for arguments', function () {
+            test('should work with any[] default for arguments', function() {
                 const flexibleConstructor: ConstructorType<SimpleClass> = SimpleClass;
                 expect(typeof flexibleConstructor).toBe('function');
 
@@ -162,13 +162,13 @@ describe('Constructor', function () {
             });
         });
 
-        describe('NestedConstructor<T> type', function () {
-            test('should accept single constructors', function () {
+        describe('NestedConstructor<T> type', function() {
+            test('should accept single constructors', function() {
                 const singleConstructor: NestedConstructorType<SimpleClass> = SimpleClass;
                 expect(typeof singleConstructor).toBe('function');
             });
 
-            test('should accept arrays of constructors', function () {
+            test('should accept arrays of constructors', function() {
                 const constructorArray: NestedConstructorType<object> = [SimpleClass, ComplexClass, NoParamClass];
 
                 expect(Array.isArray(constructorArray)).toBe(true);
@@ -178,7 +178,7 @@ describe('Constructor', function () {
                 expect(typeof constructorArray[2]).toBe('function');
             });
 
-            test('should accept deeply nested arrays', function () {
+            test('should accept deeply nested arrays', function() {
                 const deeplyNested: NestedConstructorType<object> = [SimpleClass, [ComplexClass, [NoParamClass]]];
 
                 expect(Array.isArray(deeplyNested)).toBe(true);
@@ -188,7 +188,7 @@ describe('Constructor', function () {
                 expect(Array.isArray((deeplyNested[1] as NestedConstructorType<object>[])[1])).toBe(true);
             });
 
-            test('should work with mixed nesting levels', function () {
+            test('should work with mixed nesting levels', function() {
                 const mixed: NestedConstructorType<object> = [
                     SimpleClass,
                     [ComplexClass],
@@ -204,7 +204,7 @@ describe('Constructor', function () {
                 expect(Array.isArray(mixed[3])).toBe(true);
             });
 
-            test('should work with specific type constraints', function () {
+            test('should work with specific type constraints', function() {
                 const typedNested: NestedConstructorType<SimpleClass> = [SimpleClass, [SimpleClass, SimpleClass]];
 
                 expect(Array.isArray(typedNested)).toBe(true);
@@ -214,16 +214,16 @@ describe('Constructor', function () {
         });
     });
 
-    describe('isConstructor function', function () {
-        describe('should return true for constructor functions', function () {
-            test('custom class constructors', function () {
+    describe('isConstructor function', function() {
+        describe('should return true for constructor functions', function() {
+            test('custom class constructors', function() {
                 expect(isConstructor(SimpleClass)).toBe(true);
                 expect(isConstructor(ComplexClass)).toBe(true);
                 expect(isConstructor(NoParamClass)).toBe(true);
                 expect(isConstructor(GenericClass)).toBe(true);
             });
 
-            test('built-in constructors', function () {
+            test('built-in constructors', function() {
                 expect(isConstructor(Object)).toBe(true);
                 expect(isConstructor(Array)).toBe(true);
                 expect(isConstructor(String)).toBe(true);
@@ -237,18 +237,18 @@ describe('Constructor', function () {
                 expect(isConstructor(Promise)).toBe(true);
             });
 
-            test('function constructors created at runtime', function () {
-                const runtimeConstructor = function (this: { value: string }, value: string) {
+            test('function constructors created at runtime', function() {
+                const runtimeConstructor = function(this: { value: string }, value: string) {
                     (this as { value: string }).value = value;
                 };
-                runtimeConstructor.prototype.method = function () {
+                runtimeConstructor.prototype.method = function() {
                     return this.value;
                 };
 
                 expect(isConstructor(runtimeConstructor)).toBe(true);
             });
 
-            test('class expressions', function () {
+            test('class expressions', function() {
                 const classExpression = class {
                     constructor(public value: string) {}
                 };
@@ -256,18 +256,18 @@ describe('Constructor', function () {
                 expect(isConstructor(classExpression)).toBe(true);
             });
 
-            test('inherited classes', function () {
+            test('inherited classes', function() {
                 expect(isConstructor(ConcreteClass)).toBe(true);
                 expect(isConstructor(AbstractClass)).toBe(true);
             });
 
-            test('constructor functions with modified prototypes', function () {
+            test('constructor functions with modified prototypes', function() {
                 function CustomConstructor(this: { name: string }, name: string) {
                     (this as { name: string }).name = name;
                 }
                 CustomConstructor.prototype = {
                     constructor: CustomConstructor,
-                    getName: function (this: { name: string }): string {
+                    getName: function(this: { name: string }): string {
                         return this.name;
                     },
                 };
@@ -276,9 +276,9 @@ describe('Constructor', function () {
             });
         });
 
-        describe('should return false for non-constructor functions', function () {
-            test('regular functions', function () {
-                const regularFunction = function () {
+        describe('should return false for non-constructor functions', function() {
+            test('regular functions', function() {
+                const regularFunction = function() {
                     return 'hello';
                 };
                 const arrowFunction = () => 'hello';
@@ -289,31 +289,31 @@ describe('Constructor', function () {
                 expect(isConstructor(arrowFunction)).toBe(false);
             });
 
-            test('bound functions', function () {
+            test('bound functions', function() {
                 const boundFunction = SimpleClass.bind(null);
                 // Bound constructors lose their prototype property structure
                 expect(isConstructor(boundFunction)).toBe(false);
             });
 
-            test('functions without prototype', function () {
+            test('functions without prototype', function() {
                 const noProtoFunction = () => {};
                 expect(isConstructor(noProtoFunction)).toBe(false);
             });
 
-            test('functions with null prototype', function () {
+            test('functions with null prototype', function() {
                 function nullProtoFunction() {}
                 (nullProtoFunction as { prototype: unknown }).prototype = null;
                 // This will cause a crash due to null.constructor access
                 expect(() => isConstructor(nullProtoFunction)).toThrow();
             });
 
-            test('functions with non-object prototype', function () {
+            test('functions with non-object prototype', function() {
                 function stringProtoFunction() {}
                 (stringProtoFunction as { prototype: unknown }).prototype = 'not an object';
                 expect(isConstructor(stringProtoFunction)).toBe(false);
             });
 
-            test('functions with prototype lacking constructor', function () {
+            test('functions with prototype lacking constructor', function() {
                 function noConstructorFunction() {}
                 const originalProto: unknown = noConstructorFunction.prototype;
                 // Create object with null prototype to truly lack constructor
@@ -323,15 +323,15 @@ describe('Constructor', function () {
                 (noConstructorFunction as { prototype: unknown }).prototype = originalProto;
             });
 
-            test('functions with non-function constructor', function () {
+            test('functions with non-function constructor', function() {
                 function badConstructorFunction() {}
                 (badConstructorFunction.prototype as { constructor: unknown }).constructor = 'not a function';
                 expect(isConstructor(badConstructorFunction)).toBe(false);
             });
         });
 
-        describe('should return false for non-function values', function () {
-            test('primitive values', function () {
+        describe('should return false for non-function values', function() {
+            test('primitive values', function() {
                 expect(isConstructor(null)).toBe(false);
                 expect(isConstructor(undefined)).toBe(false);
                 expect(isConstructor('string')).toBe(false);
@@ -341,7 +341,7 @@ describe('Constructor', function () {
                 expect(isConstructor(123n)).toBe(false);
             });
 
-            test('objects', function () {
+            test('objects', function() {
                 expect(isConstructor({})).toBe(false);
                 expect(isConstructor([])).toBe(false);
                 expect(isConstructor(new Date())).toBe(false);
@@ -350,7 +350,7 @@ describe('Constructor', function () {
                 expect(isConstructor(new Set())).toBe(false);
             });
 
-            test('class instances', function () {
+            test('class instances', function() {
                 const simpleInstance = new SimpleClass('test');
                 const complexInstance = new ComplexClass('test', 25);
 
@@ -359,14 +359,14 @@ describe('Constructor', function () {
             });
         });
 
-        describe('edge cases', function () {
-            test('should handle Proxy objects', function () {
+        describe('edge cases', function() {
+            test('should handle Proxy objects', function() {
                 const proxyConstructor = new Proxy(SimpleClass, {});
                 // Proxy should preserve constructor behavior
                 expect(isConstructor(proxyConstructor)).toBe(true);
             });
 
-            test('should handle functions with prototype chains', function () {
+            test('should handle functions with prototype chains', function() {
                 function ParentConstructor(this: { value: string }, value: string) {
                     (this as { value: string }).value = value;
                 }
@@ -383,17 +383,17 @@ describe('Constructor', function () {
                 expect(isConstructor(ChildConstructor)).toBe(true);
             });
 
-            test('should handle frozen functions', function () {
+            test('should handle frozen functions', function() {
                 const frozenConstructor = Object.freeze(SimpleClass);
                 expect(isConstructor(frozenConstructor)).toBe(true);
             });
 
-            test('should handle sealed functions', function () {
+            test('should handle sealed functions', function() {
                 const sealedConstructor = Object.seal(SimpleClass);
                 expect(isConstructor(sealedConstructor)).toBe(true);
             });
 
-            test('should handle functions with modified name', function () {
+            test('should handle functions with modified name', function() {
                 function OriginalName() {}
                 Object.defineProperty(OriginalName, 'name', {
                     value: 'ModifiedName',
@@ -401,7 +401,7 @@ describe('Constructor', function () {
                 expect(isConstructor(OriginalName)).toBe(true);
             });
 
-            test('should handle native constructors with unusual properties', function () {
+            test('should handle native constructors with unusual properties', function() {
                 // Function constructor has a function prototype, not object
                 expect(isConstructor(Function)).toBe(false);
                 // GeneratorFunction and AsyncFunction are actually valid constructors
@@ -411,8 +411,8 @@ describe('Constructor', function () {
         });
     });
 
-    describe('Integration tests', function () {
-        test('should work with type guards in practical scenarios', function () {
+    describe('Integration tests', function() {
+        test('should work with type guards in practical scenarios', function() {
             const values = [
                 SimpleClass,
                 ComplexClass,
@@ -436,7 +436,7 @@ describe('Constructor', function () {
             expect(constructors).toContain(Array);
         });
 
-        test('should preserve type information after type guard', function () {
+        test('should preserve type information after type guard', function() {
             function createInstance<T>(classType: unknown, ...constructorArguments: unknown[]): T | null {
                 if(isConstructor(classType)) {
                     // TypeScript should know classType is Constructor here
@@ -456,7 +456,7 @@ describe('Constructor', function () {
             expect(invalidInstance).toBeNull();
         });
 
-        test('should work with constructor factories', function () {
+        test('should work with constructor factories', function() {
             function createConstructor<T>(
                 baseConstructor: ConstructorType<T>,
                 ...mixins: ConstructorType[]
@@ -489,7 +489,7 @@ describe('Constructor', function () {
             );
         });
 
-        test('should work with nested constructor processing', function () {
+        test('should work with nested constructor processing', function() {
             function processNestedConstructors(nested: NestedConstructorType): ConstructorType[] {
                 const result: ConstructorType[] = [];
 
@@ -518,7 +518,7 @@ describe('Constructor', function () {
             expect(flattened).toContain(Array);
         });
 
-        test('should work with reflection and metadata systems', function () {
+        test('should work with reflection and metadata systems', function() {
             // Simulate a metadata system that uses Constructor types
             const metadata = new Map<ConstructorType, Record<string, unknown>>();
 
@@ -565,5 +565,5 @@ describe('Constructor', function () {
 });
 
 // Helper to get GeneratorFunction and AsyncFunction constructors
-const generatorFunction = function* () {}.constructor as ConstructorType;
-const asyncFunction = async function () {}.constructor as ConstructorType;
+const generatorFunction = function*() {}.constructor as ConstructorType;
+const asyncFunction = async function() {}.constructor as ConstructorType;

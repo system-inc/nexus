@@ -61,7 +61,7 @@ function isInsideFrameworkScope(
                 .replace(/Interface$/, '')
                 .replace(/Options$/, '')
                 .replace(/Type$/, '');
-            return scopeSuffixes.some(function (suffix) {
+            return scopeSuffixes.some(function(suffix) {
                 return name.endsWith(suffix) || baseName.endsWith(suffix);
             });
         }
@@ -81,7 +81,7 @@ function isInsideFrameworkScope(
 function matchesAnyFilePattern(filename: string, patterns: string[] | undefined): boolean {
     if(!patterns || patterns.length === 0) return false;
     const normalizedPath = filename.replace(/\\/g, '/');
-    return patterns.some(function (pattern) {
+    return patterns.some(function(pattern) {
         return normalizedPath.includes(pattern);
     });
 }

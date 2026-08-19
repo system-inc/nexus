@@ -76,7 +76,8 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
         // Type check
         try {
             result.value = this.parse(value);
-        } catch {
+        }
+        catch {
             const receivedType = typeof value;
             result.valid = false;
             result.errors.push({
@@ -133,7 +134,7 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // slots.
     minimumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimumLength', function (value: unknown, path) {
+        this.addValidator('minimumLength', function(value: unknown, path) {
             const arrayValue = value as TItem[];
             const parameters = { value: arrayValue.length, length };
             if(arrayValue.length < length) {
@@ -157,7 +158,7 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // may use `{value}` and `{length}` slots.
     maximumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximumLength', function (value: unknown, path) {
+        this.addValidator('maximumLength', function(value: unknown, path) {
             const arrayValue = value as TItem[];
             const parameters = { value: arrayValue.length, length };
             if(arrayValue.length > length) {
@@ -181,7 +182,7 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // may use `{value}` and `{length}` slots.
     exactLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('exactLength', function (value: unknown, path) {
+        this.addValidator('exactLength', function(value: unknown, path) {
             const arrayValue = value as TItem[];
             const parameters = { value: arrayValue.length, length };
             if(arrayValue.length !== length) {
@@ -204,7 +205,7 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // Ensures array has at least one item.
     notEmpty(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('notEmpty', function (value: unknown, path) {
+        this.addValidator('notEmpty', function(value: unknown, path) {
             const arrayValue = value as TItem[];
             const parameters = { value: arrayValue.length };
             if(arrayValue.length === 0) {

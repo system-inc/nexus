@@ -26,8 +26,7 @@ export type AbstractConstructorType<
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see Constructor: any[] keeps DI/mixin assignability
 export type AnyConstructorType<T = object, A extends unknown[] = any[]> =
-    | ConstructorType<T, A>
-    | AbstractConstructorType<T, A>;
+    ConstructorType<T, A> | AbstractConstructorType<T, A>;
 
 // Determines if a value is a constructor function.
 export function isConstructor(value: unknown): value is ConstructorType {

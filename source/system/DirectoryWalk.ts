@@ -50,7 +50,7 @@ export function findNearestAncestorDirectory(
  * findNearestAncestorFile(process.cwd(), 'package.json') // '/Users/me/project/package.json'
  */
 export function findNearestAncestorFile(startDirectory: string, fileName: string): string | null {
-    const directory = findNearestAncestorDirectory(startDirectory, function (candidateDirectory) {
+    const directory = findNearestAncestorDirectory(startDirectory, function(candidateDirectory) {
         return NodeFileSystem.existsSync(NodePath.join(candidateDirectory, fileName));
     });
     return directory === null ? null : NodePath.join(directory, fileName);
@@ -68,7 +68,7 @@ export function findNearestAncestorFile(startDirectory: string, fileName: string
 export function findNearestAncestorFileOfAny(startDirectory: string, fileNames: readonly string[]): string | null {
     let matchedFile: string | null = null;
 
-    findNearestAncestorDirectory(startDirectory, function (candidateDirectory) {
+    findNearestAncestorDirectory(startDirectory, function(candidateDirectory) {
         for(const fileName of fileNames) {
             const candidateFile = NodePath.join(candidateDirectory, fileName);
             if(NodeFileSystem.existsSync(candidateFile)) {

@@ -101,7 +101,7 @@ function readModuleAlias(configured: ModuleAliasInterface | string): Required<Mo
  * this rule deliberately does not attempt that.
  */
 function isBindingUnreferenced(localName: string, scope: TypeScriptEsLint.Scope.Scope): boolean {
-    const variable = scope.variables.find(function (scopeVariable) {
+    const variable = scope.variables.find(function(scopeVariable) {
         return scopeVariable.name === localName;
     });
     if(!variable) return false;

@@ -81,7 +81,7 @@ function parseNativeAppDetails(details: string | undefined): {
 } {
     if(!details) return { platform: 'Other', operatingSystemVersion: null, deviceModel: null };
 
-    const [osPart, devicePart] = details.split(';').map(function (segment) {
+    const [osPart, devicePart] = details.split(';').map(function(segment) {
         return segment.trim();
     });
 

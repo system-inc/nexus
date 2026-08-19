@@ -1,69 +1,69 @@
 import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
 import { timeIntervalToDateFormat } from '@nexus/source/time/TimeInterval';
 
-describe('TimeInterval', function () {
-    describe('timeIntervalToDateFormat function', function () {
-        it('should return correct format for Minute interval', function () {
+describe('TimeInterval', function() {
+    describe('timeIntervalToDateFormat function', function() {
+        it('should return correct format for Minute interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Minute);
             expect(result).toBe('%Y-%m-%dT%H:%M:00Z');
         });
 
-        it('should return correct format for Hour interval', function () {
+        it('should return correct format for Hour interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Hour);
             expect(result).toBe('%Y-%m-%dT%H:00:00Z');
         });
 
-        it('should return correct format for HourOfDay interval', function () {
+        it('should return correct format for HourOfDay interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.HourOfDay);
             expect(result).toBe('%H');
         });
 
-        it('should return correct format for Day interval', function () {
+        it('should return correct format for Day interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Day);
             expect(result).toBe('%Y-%m-%d');
         });
 
-        it('should return correct format for DayOfWeek interval', function () {
+        it('should return correct format for DayOfWeek interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.DayOfWeek);
             expect(result).toBe('%w');
         });
 
-        it('should return correct format for Week interval', function () {
+        it('should return correct format for Week interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Week);
             expect(result).toBe('%Y-%v');
         });
 
-        it('should return correct format for WeekOfYear interval', function () {
+        it('should return correct format for WeekOfYear interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.WeekOfYear);
             expect(result).toBe('%v');
         });
 
-        it('should return correct format for DayOfMonth interval', function () {
+        it('should return correct format for DayOfMonth interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.DayOfMonth);
             expect(result).toBe('%d');
         });
 
-        it('should return correct format for Month interval', function () {
+        it('should return correct format for Month interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Month);
             expect(result).toBe('%Y-%m');
         });
 
-        it('should return correct format for MonthOfYear interval', function () {
+        it('should return correct format for MonthOfYear interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.MonthOfYear);
             expect(result).toBe('%m');
         });
 
-        it('should return correct format for Quarter interval', function () {
+        it('should return correct format for Quarter interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Quarter);
             expect(result).toBe('%Y-%M');
         });
 
-        it('should return correct format for Year interval', function () {
+        it('should return correct format for Year interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Year);
             expect(result).toBe('%Y');
         });
 
-        it('should handle all enum values in a loop', function () {
+        it('should handle all enum values in a loop', function() {
             const expectedFormats: Record<TimeIntervalKindType, string> = {
                 [TimeIntervalKind.Minute]: '%Y-%m-%dT%H:%M:00Z',
                 [TimeIntervalKind.Hour]: '%Y-%m-%dT%H:00:00Z',
@@ -79,14 +79,14 @@ describe('TimeInterval', function () {
                 [TimeIntervalKind.Year]: '%Y',
             };
 
-            Object.values(TimeIntervalKind).forEach(function (interval) {
+            Object.values(TimeIntervalKind).forEach(function(interval) {
                 const result = timeIntervalToDateFormat(interval);
                 expect(result).toBe(expectedFormats[interval]);
             });
         });
 
-        it('should return string values for all inputs', function () {
-            Object.values(TimeIntervalKind).forEach(function (interval) {
+        it('should return string values for all inputs', function() {
+            Object.values(TimeIntervalKind).forEach(function(interval) {
                 const result = timeIntervalToDateFormat(interval);
                 expect(typeof result).toBe('string');
                 expect(result.length).toBeGreaterThan(0);
@@ -94,14 +94,14 @@ describe('TimeInterval', function () {
         });
     });
 
-    describe('date format patterns', function () {
-        it('should use ISO date format for Day interval', function () {
+    describe('date format patterns', function() {
+        it('should use ISO date format for Day interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Day);
             expect(result).toBe('%Y-%m-%d');
             expect(result).toMatch(/^%Y-%m-%d$/);
         });
 
-        it('should include minute formatting for Minute interval', function () {
+        it('should include minute formatting for Minute interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Minute);
             expect(result).toBe('%Y-%m-%dT%H:%M:00Z');
             expect(result).toContain('%H');
@@ -109,14 +109,14 @@ describe('TimeInterval', function () {
             expect(result).toContain('%Y-%m-%d');
         });
 
-        it('should include hour formatting for Hour interval', function () {
+        it('should include hour formatting for Hour interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Hour);
             expect(result).toBe('%Y-%m-%dT%H:00:00Z');
             expect(result).toContain('%H');
             expect(result).toContain('%Y-%m-%d');
         });
 
-        it('should use only hour for HourOfDay interval', function () {
+        it('should use only hour for HourOfDay interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.HourOfDay);
             expect(result).toBe('%H');
             expect(result).not.toContain('%Y');
@@ -124,14 +124,14 @@ describe('TimeInterval', function () {
             expect(result).not.toContain('%d');
         });
 
-        it('should use only day number for DayOfMonth interval', function () {
+        it('should use only day number for DayOfMonth interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.DayOfMonth);
             expect(result).toBe('%d');
             expect(result).not.toContain('%Y');
             expect(result).not.toContain('%m');
         });
 
-        it('should use day of week for DayOfWeek interval', function () {
+        it('should use day of week for DayOfWeek interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.DayOfWeek);
             expect(result).toBe('%w');
             expect(result).not.toContain('%Y');
@@ -139,7 +139,7 @@ describe('TimeInterval', function () {
             expect(result).not.toContain('%d');
         });
 
-        it('should use year-month format for Month interval', function () {
+        it('should use year-month format for Month interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Month);
             expect(result).toBe('%Y-%m');
             expect(result).toContain('%Y');
@@ -147,21 +147,21 @@ describe('TimeInterval', function () {
             expect(result).not.toContain('%d');
         });
 
-        it('should use only month number for MonthOfYear interval', function () {
+        it('should use only month number for MonthOfYear interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.MonthOfYear);
             expect(result).toBe('%m');
             expect(result).not.toContain('%Y');
             expect(result).not.toContain('%d');
         });
 
-        it('should use year format for Year interval', function () {
+        it('should use year format for Year interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Year);
             expect(result).toBe('%Y');
             expect(result).not.toContain('%m');
             expect(result).not.toContain('%d');
         });
 
-        it('should use special format for Quarter interval', function () {
+        it('should use special format for Quarter interval', function() {
             const result = timeIntervalToDateFormat(TimeIntervalKind.Quarter);
             expect(result).toBe('%Y-%M');
             expect(result).toContain('%Y');
@@ -169,9 +169,9 @@ describe('TimeInterval', function () {
         });
     });
 
-    describe('format string validation', function () {
-        it('should return valid strftime format strings', function () {
-            Object.values(TimeIntervalKind).forEach(function (interval) {
+    describe('format string validation', function() {
+        it('should return valid strftime format strings', function() {
+            Object.values(TimeIntervalKind).forEach(function(interval) {
                 const result = timeIntervalToDateFormat(interval);
 
                 // Should start with % (strftime format indicator)
@@ -182,17 +182,17 @@ describe('TimeInterval', function () {
             });
         });
 
-        it('should return non-empty strings', function () {
-            Object.values(TimeIntervalKind).forEach(function (interval) {
+        it('should return non-empty strings', function() {
+            Object.values(TimeIntervalKind).forEach(function(interval) {
                 const result = timeIntervalToDateFormat(interval);
                 expect(result).toBeTruthy();
                 expect(result.length).toBeGreaterThan(0);
             });
         });
 
-        it('should return consistent results', function () {
+        it('should return consistent results', function() {
             // Test that calling the function multiple times returns the same result
-            Object.values(TimeIntervalKind).forEach(function (interval) {
+            Object.values(TimeIntervalKind).forEach(function(interval) {
                 const result1 = timeIntervalToDateFormat(interval);
                 const result2 = timeIntervalToDateFormat(interval);
                 expect(result1).toBe(result2);
@@ -200,22 +200,22 @@ describe('TimeInterval', function () {
         });
     });
 
-    describe('edge cases and type safety', function () {
-        it('should handle invalid enum values gracefully', function () {
+    describe('edge cases and type safety', function() {
+        it('should handle invalid enum values gracefully', function() {
             // This tests the default case behavior
             const invalidInterval = 'InvalidInterval' as TimeIntervalKindType;
             const result = timeIntervalToDateFormat(invalidInterval);
             expect(result).toBe('%Y-%m-%d'); // Should return default format
         });
 
-        it('should be type-safe with TypeScript', function () {
+        it('should be type-safe with TypeScript', function() {
             // This test ensures the function accepts only TimeInterval enum values
             const validInterval: TimeIntervalKindType = TimeIntervalKind.Hour;
             const result = timeIntervalToDateFormat(validInterval);
             expect(typeof result).toBe('string');
         });
 
-        it('should work with enum destructuring', function () {
+        it('should work with enum destructuring', function() {
             const { Hour, Day, Month } = TimeIntervalKind;
 
             expect(timeIntervalToDateFormat(Hour)).toBe('%Y-%m-%dT%H:00:00Z');
@@ -223,7 +223,7 @@ describe('TimeInterval', function () {
             expect(timeIntervalToDateFormat(Month)).toBe('%Y-%m');
         });
 
-        it('should work with array iteration', function () {
+        it('should work with array iteration', function() {
             const intervals = [
                 TimeIntervalKind.Hour,
                 TimeIntervalKind.Day,
@@ -241,8 +241,8 @@ describe('TimeInterval', function () {
         });
     });
 
-    describe('practical usage scenarios', function () {
-        it('should support time series grouping use cases', function () {
+    describe('practical usage scenarios', function() {
+        it('should support time series grouping use cases', function() {
             // Scenario: Daily analytics dashboard
             const dailyFormat = timeIntervalToDateFormat(TimeIntervalKind.Day);
             expect(dailyFormat).toBe('%Y-%m-%d');
@@ -260,7 +260,7 @@ describe('TimeInterval', function () {
             expect(yearlyFormat).toBe('%Y');
         });
 
-        it('should support relative time analysis', function () {
+        it('should support relative time analysis', function() {
             // Scenario: Day of week patterns (Monday=1, Sunday=0)
             const dayOfWeekFormat = timeIntervalToDateFormat(TimeIntervalKind.DayOfWeek);
             expect(dayOfWeekFormat).toBe('%w');
@@ -278,7 +278,7 @@ describe('TimeInterval', function () {
             expect(monthOfYearFormat).toBe('%m');
         });
 
-        it('should support quarterly business reporting', function () {
+        it('should support quarterly business reporting', function() {
             // Scenario: Quarterly business reports
             const quarterFormat = timeIntervalToDateFormat(TimeIntervalKind.Quarter);
             expect(quarterFormat).toBe('%Y-%M');
@@ -287,11 +287,11 @@ describe('TimeInterval', function () {
             expect(quarterFormat).toContain('%Y');
         });
 
-        it('should generate formats suitable for SQL date functions', function () {
+        it('should generate formats suitable for SQL date functions', function() {
             // These formats should be compatible with SQL DATE_FORMAT function
             const formats = Object.values(TimeIntervalKind).map(timeIntervalToDateFormat);
 
-            formats.forEach(function (format) {
+            formats.forEach(function(format) {
                 expect(format).toMatch(/^%[YmdHwMv]/); // Should start with % followed by format specifier
                 expect(format).not.toContain('undefined');
                 expect(format).not.toContain('null');

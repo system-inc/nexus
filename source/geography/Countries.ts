@@ -36,7 +36,7 @@ export function filterCountriesByCountryNames(countryNames: string[]): CountryIn
     const filteredCountries: CountryInterface[] = [];
 
     // Convert all input country names to lowercase for case-insensitive comparison
-    const lowerCaseCountryNames = countryNames.map(function (countryName) {
+    const lowerCaseCountryNames = countryNames.map(function(countryName) {
         return countryName.toLowerCase();
     });
 
@@ -60,7 +60,7 @@ export function filterCountriesByCountryNames(countryNames: string[]): CountryIn
 // Regional-indicator symbols start at 0x1F1E6
 export function getCountryEmojiByCountryCode(countryCode: string): string {
     return [...countryCode.toUpperCase()]
-        .map(function (character) {
+        .map(function(character) {
             return String.fromCodePoint(0x1f1e6 + character.charCodeAt(0) - 0x41);
         })
         .join('');
@@ -71,7 +71,8 @@ export function getLocalizedCountryName(countryCode: string, localeCode: string,
     try {
         const displayNames = new Intl.DisplayNames([localeCode], { type: 'region' });
         return displayNames.of(countryCode) || fallbackName || countryCode;
-    } catch {
+    }
+    catch {
         return fallbackName || countryCode;
     }
 }

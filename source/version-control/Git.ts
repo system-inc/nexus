@@ -132,11 +132,11 @@ export function getChangedFiles(root: string): string[] {
             }
         }
 
-        [changed, staged, untracked].forEach(function (result) {
+        [changed, staged, untracked].forEach(function(result) {
             result.stdout
                 .split('\n')
                 .filter(Boolean)
-                .forEach(function (file) {
+                .forEach(function(file) {
                     files.add(prefix ? `${prefix}/${file}` : file);
                 });
         });
@@ -149,7 +149,7 @@ export function getChangedFiles(root: string): string[] {
             return;
         }
         const gitModules = NodeFileSystem.readFileSync(gitModulesPath, 'utf8');
-        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(function (matchResult) {
+        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(function(matchResult) {
             return matchResult[1]!.trim();
         });
         for(const submodulePath of submodulePaths) {
@@ -264,7 +264,7 @@ export function getChangedFilesSinceCommit(root: string, baseCommit: string): st
         ...new Set(
             result.stdout
                 .split('\n')
-                .map(function (line) {
+                .map(function(line) {
                     return line.trim();
                 })
                 .filter(Boolean),

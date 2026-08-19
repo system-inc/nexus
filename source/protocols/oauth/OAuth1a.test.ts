@@ -5,19 +5,19 @@ import { generateOAuth1aHeader, generateOAuth1aSignature } from '@nexus/source/p
 // Mock Date.now() to return consistent timestamp
 const originalDateNow = Date.now;
 
-describe('OAuth1.0a', function () {
-    beforeEach(function () {
+describe('OAuth1.0a', function() {
+    beforeEach(function() {
         jest.resetAllMocks();
     });
 
-    afterEach(function () {
+    afterEach(function() {
         global.Date.now = originalDateNow;
         jest.clearAllMocks();
     });
 
-    describe('generateOAuthHeader', function () {
+    describe('generateOAuthHeader', function() {
         // Example from OAuth 1.0a spec Appendix A https://oauth.net/core/1.0a/#anchor41
-        it('should generate correct OAuth header for protected photo resource', async function () {
+        it('should generate correct OAuth header for protected photo resource', async function() {
             // Set timestamp for photos example
             global.Date.now = jest.fn(() => 1191242096000);
 
@@ -54,7 +54,7 @@ describe('OAuth1.0a', function () {
         });
     });
 
-    describe('generateOAuth1aSignature', function () {
+    describe('generateOAuth1aSignature', function() {
         /*
          * Twitter's documented RFC 5849 example inputs. The status text
          * contains "!", a space and "+" which exercise RFC-3986 encoding: the
@@ -63,7 +63,7 @@ describe('OAuth1.0a', function () {
          * expected value is HMAC-SHA1 of the correct base string with the
          * documented signing key, cross-checked against Node's crypto.
          */
-        it('matches the RFC-3986 reference signature', async function () {
+        it('matches the RFC-3986 reference signature', async function() {
             const signature = await generateOAuth1aSignature({
                 method: 'POST',
                 url: 'https://api.twitter.com/1.1/statuses/update.json',

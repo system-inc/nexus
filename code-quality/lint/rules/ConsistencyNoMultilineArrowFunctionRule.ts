@@ -96,7 +96,7 @@ export default createLintRule<[], MessageIdsType>({
         ): TypeScriptEsLint.RuleFix | null {
             // The arrow separating the signature from the body: the last `=>` token before the
             // body, which is the arrow's own however many arrows the signature contains.
-            const arrowToken = context.sourceCode.getTokenBefore(node.body, function (token) {
+            const arrowToken = context.sourceCode.getTokenBefore(node.body, function(token) {
                 return token.type === 'Punctuator' && token.value === '=>';
             });
             if(!arrowToken) return null;

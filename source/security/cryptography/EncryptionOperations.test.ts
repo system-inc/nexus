@@ -3,15 +3,15 @@ import { decryptString } from '@nexus/source/security/cryptography/DecryptionOpe
 import { encrypt, encryptString, encryptToString } from '@nexus/source/security/cryptography/EncryptionOperations';
 import { EncryptedDataKind } from '@nexus/source/security/cryptography/types/EncryptionTypes';
 
-describe('EncryptionOperations', function () {
+describe('EncryptionOperations', function() {
     let testKey: CryptoKey;
 
-    beforeEach(async function () {
+    beforeEach(async function() {
         testKey = await newAesKey();
     });
 
-    describe('encrypt', function () {
-        it('should encrypt buffer data', async function () {
+    describe('encrypt', function() {
+        it('should encrypt buffer data', async function() {
             const data = new TextEncoder().encode('test message');
             const encrypted = await encrypt(data, testKey);
 
@@ -21,7 +21,7 @@ describe('EncryptionOperations', function () {
             expect(encrypted.byteLength).toBeGreaterThanOrEqual(data.byteLength + 12 + 16);
         });
 
-        it('should encrypt with authenticated data object', async function () {
+        it('should encrypt with authenticated data object', async function() {
             const data = new TextEncoder().encode('test message');
             const authData = { user: 'test', role: 'admin' };
             const encrypted = await encrypt(data, testKey, authData);
@@ -30,7 +30,7 @@ describe('EncryptionOperations', function () {
             expect(encrypted.byteLength).toBeGreaterThan(data.byteLength);
         });
 
-        it('should encrypt with authenticated data string', async function () {
+        it('should encrypt with authenticated data string', async function() {
             const data = new TextEncoder().encode('test message');
             const authData = 'additional data';
             const encrypted = await encrypt(data, testKey, authData);
@@ -39,7 +39,7 @@ describe('EncryptionOperations', function () {
             expect(encrypted.byteLength).toBeGreaterThan(data.byteLength);
         });
 
-        it('should produce different ciphertexts for same data', async function () {
+        it('should produce different ciphertexts for same data', async function() {
             const data = new TextEncoder().encode('test message');
             const encrypted1 = await encrypt(data, testKey);
             const encrypted2 = await encrypt(data, testKey);
@@ -48,8 +48,8 @@ describe('EncryptionOperations', function () {
         });
     });
 
-    describe('encryptString', function () {
-        it('should encrypt string data', async function () {
+    describe('encryptString', function() {
+        it('should encrypt string data', async function() {
             const data = 'test message';
             const encrypted = await encryptString(data, testKey);
 
@@ -58,8 +58,8 @@ describe('EncryptionOperations', function () {
         });
     });
 
-    describe('encryptToString', function () {
-        it('should encrypt string and return base64 with type prefix', async function () {
+    describe('encryptToString', function() {
+        it('should encrypt string and return base64 with type prefix', async function() {
             const data = 'test message';
             const encrypted = await encryptToString(data, testKey);
 
@@ -72,7 +72,7 @@ describe('EncryptionOperations', function () {
             expect(() => Buffer.from(parts[1], 'base64')).not.toThrow();
         });
 
-        it('should encrypt buffer and return base64 with type prefix', async function () {
+        it('should encrypt buffer and return base64 with type prefix', async function() {
             const data = new TextEncoder().encode('test message');
             const encrypted = await encryptToString(data, testKey);
 
@@ -85,7 +85,7 @@ describe('EncryptionOperations', function () {
             expect(() => Buffer.from(parts[1], 'base64')).not.toThrow();
         });
 
-        it('should encrypt with authenticated data', async function () {
+        it('should encrypt with authenticated data', async function() {
             const data = 'test message';
             const authData = { context: 'test' };
             const encrypted = await encryptToString(data, testKey, authData);
@@ -95,8 +95,8 @@ describe('EncryptionOperations', function () {
         });
     });
 
-    describe('roundtrip encryption/decryption', function () {
-        it('should decrypt string data correctly', async function () {
+    describe('roundtrip encryption/decryption', function() {
+        it('should decrypt string data correctly', async function() {
             const originalData = 'test message with special chars: éñ中文';
             const encrypted = await encryptToString(originalData, testKey);
             const decrypted = await decryptString(encrypted, testKey);
@@ -104,7 +104,7 @@ describe('EncryptionOperations', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should decrypt buffer data correctly', async function () {
+        it('should decrypt buffer data correctly', async function() {
             const originalData = new TextEncoder().encode('test buffer data');
             const encrypted = await encryptToString(originalData, testKey);
             const decrypted = (await decryptString(encrypted, testKey)) as ArrayBuffer;
@@ -113,7 +113,7 @@ describe('EncryptionOperations', function () {
             expect(decryptedString).toBe('test buffer data');
         });
 
-        it('should decrypt with authenticated data object', async function () {
+        it('should decrypt with authenticated data object', async function() {
             const originalData = 'test message';
             const authData = { user: 'test', action: 'read' };
             const encrypted = await encryptToString(originalData, testKey, authData);
@@ -122,7 +122,7 @@ describe('EncryptionOperations', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should decrypt with authenticated data string', async function () {
+        it('should decrypt with authenticated data string', async function() {
             const originalData = 'test message';
             const authData = 'context info';
             const encrypted = await encryptToString(originalData, testKey, authData);
@@ -131,7 +131,7 @@ describe('EncryptionOperations', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should fail decryption with wrong authenticated data', async function () {
+        it('should fail decryption with wrong authenticated data', async function() {
             const originalData = 'test message';
             const authData = { user: 'test' };
             const wrongAuthData = { user: 'wrong' };
@@ -140,7 +140,7 @@ describe('EncryptionOperations', function () {
             await expect(decryptString(encrypted, testKey, wrongAuthData)).rejects.toThrow();
         });
 
-        it('should fail decryption with wrong key', async function () {
+        it('should fail decryption with wrong key', async function() {
             const originalData = 'test message';
             const wrongKey = await newAesKey();
             const encrypted = await encryptToString(originalData, testKey);
@@ -148,7 +148,7 @@ describe('EncryptionOperations', function () {
             await expect(decryptString(encrypted, wrongKey)).rejects.toThrow();
         });
 
-        it('should handle empty string', async function () {
+        it('should handle empty string', async function() {
             const originalData = '';
             const encrypted = await encryptToString(originalData, testKey);
             const decrypted = await decryptString(encrypted, testKey);
@@ -156,7 +156,7 @@ describe('EncryptionOperations', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should handle large data', async function () {
+        it('should handle large data', async function() {
             const originalData = 'x'.repeat(10000);
             const encrypted = await encryptToString(originalData, testKey);
             const decrypted = await decryptString(encrypted, testKey);

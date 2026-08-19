@@ -109,7 +109,7 @@ function getExpectedAlias(source: string): string {
     // General PascalCase conversion ('child_process' → 'NodeChildProcess')
     const pascal = bare
         .split('_')
-        .map(function (part) {
+        .map(function(part) {
             return part.charAt(0).toUpperCase() + part.slice(1);
         })
         .join('');
@@ -145,7 +145,7 @@ export default createLintRule<[], MessageIdsType>({
 
                 const bare = source.startsWith('node:') ? source.slice(5) : source;
                 const expected = getExpectedAlias(source);
-                const namespaceSpecifier = node.specifiers.find(function (spec) {
+                const namespaceSpecifier = node.specifiers.find(function(spec) {
                     return spec.type === 'ImportNamespaceSpecifier';
                 });
 

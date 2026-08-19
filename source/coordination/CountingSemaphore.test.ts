@@ -1,34 +1,34 @@
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
 
-describe('CountingSemaphore', function () {
-    beforeEach(function () {
+describe('CountingSemaphore', function() {
+    beforeEach(function() {
         jest.useFakeTimers();
     });
 
-    afterEach(function () {
+    afterEach(function() {
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
 
-    describe('constructor', function () {
-        it('should create semaphore with initial count', function () {
+    describe('constructor', function() {
+        it('should create semaphore with initial count', function() {
             const semaphore = new CountingSemaphore(3);
             expect(semaphore.getCount()).toBe(3);
         });
 
-        it('should create semaphore with zero count', function () {
+        it('should create semaphore with zero count', function() {
             const semaphore = new CountingSemaphore(0);
             expect(semaphore.getCount()).toBe(0);
         });
     });
 
-    describe('getCount method', function () {
-        it('should return current count', function () {
+    describe('getCount method', function() {
+        it('should return current count', function() {
             const semaphore = new CountingSemaphore(5);
             expect(semaphore.getCount()).toBe(5);
         });
 
-        it('should return updated count after acquire', async function () {
+        it('should return updated count after acquire', async function() {
             const semaphore = new CountingSemaphore(3);
 
             await semaphore.acquire();
@@ -38,7 +38,7 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(1);
         });
 
-        it('should return updated count after release', function () {
+        it('should return updated count after release', function() {
             const semaphore = new CountingSemaphore(2);
 
             semaphore.release();
@@ -46,8 +46,8 @@ describe('CountingSemaphore', function () {
         });
     });
 
-    describe('acquire method', function () {
-        it('should acquire immediately when count is available', async function () {
+    describe('acquire method', function() {
+        it('should acquire immediately when count is available', async function() {
             const semaphore = new CountingSemaphore(2);
 
             const startTime = Date.now();
@@ -58,7 +58,7 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(1);
         });
 
-        it('should decrement count when acquiring', async function () {
+        it('should decrement count when acquiring', async function() {
             const semaphore = new CountingSemaphore(3);
 
             await semaphore.acquire();
@@ -71,11 +71,11 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(0);
         });
 
-        it('should block when no permits available', async function () {
+        it('should block when no permits available', async function() {
             const semaphore = new CountingSemaphore(0);
 
             let acquired = false;
-            const acquirePromise = semaphore.acquire().then(function () {
+            const acquirePromise = semaphore.acquire().then(function() {
                 acquired = true;
             });
 
@@ -91,20 +91,20 @@ describe('CountingSemaphore', function () {
             expect(acquired).toBe(true);
         });
 
-        it('should queue multiple waiters', async function () {
+        it('should queue multiple waiters', async function() {
             const semaphore = new CountingSemaphore(0);
 
             let acquired1 = false;
             let acquired2 = false;
             let acquired3 = false;
 
-            const acquire1 = semaphore.acquire().then(function () {
+            const acquire1 = semaphore.acquire().then(function() {
                 acquired1 = true;
             });
-            const acquire2 = semaphore.acquire().then(function () {
+            const acquire2 = semaphore.acquire().then(function() {
                 acquired2 = true;
             });
-            const acquire3 = semaphore.acquire().then(function () {
+            const acquire3 = semaphore.acquire().then(function() {
                 acquired3 = true;
             });
 
@@ -136,8 +136,8 @@ describe('CountingSemaphore', function () {
         });
     });
 
-    describe('release method', function () {
-        it('should increment count when no waiters', function () {
+    describe('release method', function() {
+        it('should increment count when no waiters', function() {
             const semaphore = new CountingSemaphore(2);
 
             semaphore.release();
@@ -147,11 +147,11 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(4);
         });
 
-        it('should unblock waiting tasks instead of incrementing count', async function () {
+        it('should unblock waiting tasks instead of incrementing count', async function() {
             const semaphore = new CountingSemaphore(0);
 
             let acquired = false;
-            const acquirePromise = semaphore.acquire().then(function () {
+            const acquirePromise = semaphore.acquire().then(function() {
                 acquired = true;
             });
 
@@ -164,16 +164,16 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(0); // Should not increment, waiter took the permit
         });
 
-        it('should handle multiple releases', async function () {
+        it('should handle multiple releases', async function() {
             const semaphore = new CountingSemaphore(0);
 
             let acquired1 = false;
             let acquired2 = false;
 
-            const acquire1 = semaphore.acquire().then(function () {
+            const acquire1 = semaphore.acquire().then(function() {
                 acquired1 = true;
             });
-            const acquire2 = semaphore.acquire().then(function () {
+            const acquire2 = semaphore.acquire().then(function() {
                 acquired2 = true;
             });
 
@@ -187,7 +187,7 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(0);
         });
 
-        it('should maintain FIFO order for waiters', async function () {
+        it('should maintain FIFO order for waiters', async function() {
             const semaphore = new CountingSemaphore(0);
             const acquisitionOrder: number[] = [];
 
@@ -213,14 +213,14 @@ describe('CountingSemaphore', function () {
         });
     });
 
-    describe('integration scenarios', function () {
-        it('should limit concurrent access', async function () {
+    describe('integration scenarios', function() {
+        it('should limit concurrent access', async function() {
             const semaphore = new CountingSemaphore(2);
             let currentlyRunning = 0;
             let maximumConcurrent = 0;
             const results: number[] = [];
 
-            const task = async function (id: number) {
+            const task = async function(id: number) {
                 await semaphore.acquire();
 
                 currentlyRunning++;
@@ -246,7 +246,7 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(2); // Should return to original count
         });
 
-        it('should handle mixed acquire and release operations', async function () {
+        it('should handle mixed acquire and release operations', async function() {
             const semaphore = new CountingSemaphore(1);
 
             // Initial acquire
@@ -255,7 +255,7 @@ describe('CountingSemaphore', function () {
 
             // Try to acquire while count is 0
             let blocked = true;
-            const acquirePromise = semaphore.acquire().then(function () {
+            const acquirePromise = semaphore.acquire().then(function() {
                 blocked = false;
             });
 
@@ -275,12 +275,12 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(1);
         });
 
-        it('should work as a binary semaphore', async function () {
+        it('should work as a binary semaphore', async function() {
             const semaphore = new CountingSemaphore(1);
             let criticalSectionActive = false;
             let violations = 0;
 
-            const criticalSection = async function (_id: number) {
+            const criticalSection = async function(_id: number) {
                 await semaphore.acquire();
 
                 if(criticalSectionActive) {
@@ -304,8 +304,8 @@ describe('CountingSemaphore', function () {
         });
     });
 
-    describe('edge cases', function () {
-        it('should handle large initial counts', async function () {
+    describe('edge cases', function() {
+        it('should handle large initial counts', async function() {
             const semaphore = new CountingSemaphore(1000);
 
             for(let acquireCount = 0; acquireCount < 100; acquireCount++) {
@@ -315,11 +315,11 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(900);
         });
 
-        it('should handle zero initial count', async function () {
+        it('should handle zero initial count', async function() {
             const semaphore = new CountingSemaphore(0);
 
             let acquired = false;
-            const acquirePromise = semaphore.acquire().then(function () {
+            const acquirePromise = semaphore.acquire().then(function() {
                 acquired = true;
             });
 
@@ -333,10 +333,10 @@ describe('CountingSemaphore', function () {
             expect(acquired).toBe(true);
         });
 
-        it('should handle rapid acquire/release cycles', async function () {
+        it('should handle rapid acquire/release cycles', async function() {
             const semaphore = new CountingSemaphore(5);
 
-            const tasks = Array.from({ length: 100 }, async function () {
+            const tasks = Array.from({ length: 100 }, async function() {
                 await semaphore.acquire();
                 // Immediate release
                 semaphore.release();
@@ -346,7 +346,7 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(5);
         });
 
-        it('should handle release without prior acquire', function () {
+        it('should handle release without prior acquire', function() {
             const semaphore = new CountingSemaphore(2);
 
             semaphore.release();
@@ -356,11 +356,11 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(4);
         });
 
-        it('should handle negative initial count gracefully', async function () {
+        it('should handle negative initial count gracefully', async function() {
             const semaphore = new CountingSemaphore(-1);
 
             let acquired = false;
-            const acquirePromise = semaphore.acquire().then(function () {
+            const acquirePromise = semaphore.acquire().then(function() {
                 acquired = true;
             });
 
@@ -383,8 +383,8 @@ describe('CountingSemaphore', function () {
         });
     });
 
-    describe('queue management', function () {
-        it('should properly manage internal queue', async function () {
+    describe('queue management', function() {
+        it('should properly manage internal queue', async function() {
             const semaphore = new CountingSemaphore(0);
 
             // Add multiple waiters
@@ -402,11 +402,11 @@ describe('CountingSemaphore', function () {
             expect(semaphore.getCount()).toBe(0);
         });
 
-        it('should handle undefined callback gracefully', function () {
+        it('should handle undefined callback gracefully', function() {
             const semaphore = new CountingSemaphore(0);
 
             // This tests the optional chaining in release method
-            expect(function () {
+            expect(function() {
                 semaphore.release();
             }).not.toThrow();
 

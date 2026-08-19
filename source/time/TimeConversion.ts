@@ -54,7 +54,7 @@ export function millisecondsToScaledUnits(
  */
 export function localizedMonthNames(localeCode: string = 'en', style: 'long' | 'short' = 'long'): string[] {
     const formatter = getDateTimeFormatter(localeCode, { month: style });
-    return Array.from({ length: 12 }, function (_element, index) {
+    return Array.from({ length: 12 }, function(_element, index) {
         return formatter.format(new Date(2026, index, 1));
     });
 }
@@ -70,7 +70,7 @@ export function localizedMonthNames(localeCode: string = 'en', style: 'long' | '
 export function localizedDayNames(localeCode: string = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string[] {
     const formatter = getDateTimeFormatter(localeCode, { weekday: style });
     // Jan 4, 2026 is a Sunday
-    return Array.from({ length: 7 }, function (_element, index) {
+    return Array.from({ length: 7 }, function(_element, index) {
         return formatter.format(new Date(2026, 0, 4 + index));
     });
 }

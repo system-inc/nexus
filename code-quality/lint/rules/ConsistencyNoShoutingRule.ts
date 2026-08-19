@@ -87,7 +87,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                     const shoutedTokens = [
                         ...new Set(
-                            (maskedValue.match(/\b[A-Z][A-Z0-9_]*\b/g) ?? []).filter(function (token) {
+                            (maskedValue.match(/\b[A-Z][A-Z0-9_]*\b/g) ?? []).filter(function(token) {
                                 if(additionalAllowed.has(token)) return false;
                                 return isShoutedToken(token);
                             }),
@@ -102,7 +102,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                         data: {
                             tokens: shoutedTokens
                                 .slice(0, 4)
-                                .map(function (token) {
+                                .map(function(token) {
                                     return `"${token}"`;
                                 })
                                 .join(', '),

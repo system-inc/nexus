@@ -747,7 +747,7 @@ export function timeZoneOffsetLabel(timeZone: string): string {
         timeZoneName: 'longOffset',
     }).formatToParts(now);
 
-    const offsetPart = parts.find(function (part) {
+    const offsetPart = parts.find(function(part) {
         return part.type === 'timeZoneName';
     });
 

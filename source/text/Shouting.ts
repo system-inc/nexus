@@ -478,7 +478,7 @@ export function maskCodeAndCommands(text: string): string {
      * Collapsing them to spaces keeps the character offsets right but destroys the line count, and
      * every line after the fence then reports against the wrong source line.
      */
-    let masked = text.replace(/```[\s\S]*?```/g, function (match) {
+    let masked = text.replace(/```[\s\S]*?```/g, function(match) {
         return match.replace(/[^\n]/g, ' ');
     });
 
@@ -490,7 +490,7 @@ export function maskCodeAndCommands(text: string): string {
      * inside it as shouting, which is the opposite of what backticks are for. Newlines and gutters
      * are preserved so every offset, and therefore every reported line number, stays true.
      */
-    masked = masked.replace(/`[^`]*`/g, function (match) {
+    masked = masked.replace(/`[^`]*`/g, function(match) {
         return match.replace(/[^\n]/g, ' ');
     });
 
@@ -506,7 +506,7 @@ export function maskCodeAndCommands(text: string): string {
      * Single-line only, and apostrophes are left alone: a possessive or a contraction in ordinary
      * prose would otherwise open a quote that never closes and swallow the rest of the sentence.
      */
-    masked = masked.replace(/"[^"\n]*"/g, function (match) {
+    masked = masked.replace(/"[^"\n]*"/g, function(match) {
         return ' '.repeat(match.length);
     });
 
@@ -523,7 +523,7 @@ export function maskCodeAndCommands(text: string): string {
      * dashes, with no spaces. `'US'` and `'YYYY-MM-DD'` qualify; "the caller's job and you must NOT"
      * does not, because the run after the apostrophe contains spaces.
      */
-    masked = masked.replace(/'[A-Za-z0-9_.\-/]+'/g, function (match) {
+    masked = masked.replace(/'[A-Za-z0-9_.\-/]+'/g, function(match) {
         return ' '.repeat(match.length);
     });
     /*
@@ -541,7 +541,7 @@ export function maskCodeAndCommands(text: string): string {
     const lines = masked.split('\n');
     let insideExample = false;
     masked = lines
-        .map(function (line) {
+        .map(function(line) {
             const withoutGutter = line.replace(/^\s*\*?\s?/, '');
 
             if(/^@example\b/.test(withoutGutter)) {
@@ -560,7 +560,7 @@ export function maskCodeAndCommands(text: string): string {
 
     masked = masked
         .split('\n')
-        .map(function (line) {
+        .map(function(line) {
             return /^\s*(\$|ahra\s|git\s|pnpm\s|npm\s|sqlite3\s|curl\s|s\s+c\b)/.test(line)
                 ? ' '.repeat(line.length)
                 : line;

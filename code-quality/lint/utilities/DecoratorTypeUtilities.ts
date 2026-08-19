@@ -188,7 +188,7 @@ export function hasDecoratorInSet(
     names: ReadonlySet<string>,
 ): boolean {
     if(!node || !node.decorators) return false;
-    return node.decorators.some(function (decorator) {
+    return node.decorators.some(function(decorator) {
         if(decorator.expression.type !== 'CallExpression') return false;
         if(decorator.expression.callee.type !== 'Identifier') return false;
         return names.has(decorator.expression.callee.name);

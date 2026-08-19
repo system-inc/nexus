@@ -163,7 +163,8 @@ export class BaseError extends Error {
             // Attempt to parse JSON error body as BaseErrorData
             const json = await response.json<BaseErrorDataInterface>();
             return new BaseError(json);
-        } catch {
+        }
+        catch {
             // Fallback: Create BaseError with defaults from Response
             return new BaseError({
                 name: 'HTTPError',

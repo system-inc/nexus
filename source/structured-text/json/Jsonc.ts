@@ -9,8 +9,7 @@ import * as TypeScript from 'typescript';
  * checking `outcome` narrows the rest.
  */
 export type JsoncParseOutcomeType<ValueType = unknown> =
-    | { outcome: 'Parsed'; value: ValueType }
-    | { outcome: 'Invalid'; message: string };
+    { outcome: 'Parsed'; value: ValueType } | { outcome: 'Invalid'; message: string };
 
 /**
  * Parses JSON-with-comments, returning an outcome rather than throwing or exiting.

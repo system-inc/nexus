@@ -1,22 +1,22 @@
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
-describe('StopWatch', function () {
-    describe('constructor', function () {
-        test('should create a StopWatch without start time', function () {
+describe('StopWatch', function() {
+    describe('constructor', function() {
+        test('should create a StopWatch without start time', function() {
             const stopWatch = new StopWatch();
             expect(stopWatch).toBeDefined();
             expect(stopWatch.getTotalElapsedTime()).toBe(0);
         });
 
-        test('should create a StopWatch with provided start time', function () {
+        test('should create a StopWatch with provided start time', function() {
             const startTime = 1000;
             const stopWatch = new StopWatch(startTime);
             expect(stopWatch).toBeDefined();
         });
     });
 
-    describe('start', function () {
-        test('should set start time using performance.now() when no time provided', function () {
+    describe('start', function() {
+        test('should set start time using performance.now() when no time provided', function() {
             const stopWatch = new StopWatch();
             stopWatch.start();
             const afterStart = performance.now();
@@ -28,7 +28,7 @@ describe('StopWatch', function () {
             expect(totalTime).toBeLessThan(200);
         });
 
-        test('should set start time to provided value', function () {
+        test('should set start time to provided value', function() {
             const stopWatch = new StopWatch();
             const customStartTime = 5000;
             stopWatch.start(customStartTime);
@@ -37,7 +37,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getTotalElapsedTime()).toBe(1000);
         });
 
-        test('should override constructor start time', function () {
+        test('should override constructor start time', function() {
             const stopWatch = new StopWatch(1000);
             stopWatch.start(2000);
             stopWatch.stop('test', 3000);
@@ -46,8 +46,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('stop', function () {
-        test('should set stop time using performance.now() when no time provided', function () {
+    describe('stop', function() {
+        test('should set stop time using performance.now() when no time provided', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
 
@@ -60,7 +60,7 @@ describe('StopWatch', function () {
             expect(totalTime).toBeLessThan(afterStop - 900);
         });
 
-        test('should set stop time to provided value', function () {
+        test('should set stop time to provided value', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.stop('end', 2500);
@@ -68,7 +68,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getTotalElapsedTime()).toBe(1500);
         });
 
-        test('should set last split name', function () {
+        test('should set last split name', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('checkpoint', 1500);
@@ -79,8 +79,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('split', function () {
-        test('should add split with current performance.now() time', function () {
+    describe('split', function() {
+        test('should add split with current performance.now() time', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
 
@@ -93,7 +93,7 @@ describe('StopWatch', function () {
             expect(elapsedTime).toBeLessThan(afterSplit - 900);
         });
 
-        test('should add split with provided time', function () {
+        test('should add split with provided time', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('checkpoint', 1500);
@@ -101,7 +101,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getElapsedTimeToSplit('checkpoint')).toBe(500);
         });
 
-        test('should add multiple splits', function () {
+        test('should add multiple splits', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('split1', 1200);
@@ -114,8 +114,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('getSplitDuration', function () {
-        test('should return duration from start time for first split', function () {
+    describe('getSplitDuration', function() {
+        test('should return duration from start time for first split', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('first', 1300);
@@ -123,7 +123,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getSplitDuration('first')).toBe(300);
         });
 
-        test('should return duration for first split from start time', function () {
+        test('should return duration for first split from start time', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('first', 1200);
@@ -132,7 +132,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getSplitDuration('first')).toBe(200);
         });
 
-        test('should measure each split from the immediately preceding one', function () {
+        test('should measure each split from the immediately preceding one', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(0);
             stopWatch.split('parse', 100);
@@ -144,7 +144,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getSplitDuration('persist')).toBe(250);
         });
 
-        test('should throw for a non-existent split name', function () {
+        test('should throw for a non-existent split name', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('existing', 1200);
@@ -153,8 +153,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('getDurationBetweenSplits', function () {
-        test('should return duration between two splits', function () {
+    describe('getDurationBetweenSplits', function() {
+        test('should return duration between two splits', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('start', 1200);
@@ -166,7 +166,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getDurationBetweenSplits('middle', 'end')).toBe(300);
         });
 
-        test('should handle same split name for start and end', function () {
+        test('should handle same split name for start and end', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('same', 1500);
@@ -174,7 +174,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getDurationBetweenSplits('same', 'same')).toBe(0);
         });
 
-        test('should handle non-existent split names', function () {
+        test('should handle non-existent split names', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('existing', 1200);
@@ -184,8 +184,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('getElapsedTimeToSplit', function () {
-        test('should return elapsed time from start to split', function () {
+    describe('getElapsedTimeToSplit', function() {
+        test('should return elapsed time from start to split', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('checkpoint1', 1300);
@@ -195,7 +195,7 @@ describe('StopWatch', function () {
             expect(stopWatch.getElapsedTimeToSplit('checkpoint2')).toBe(700);
         });
 
-        test('should return 0 for non-existent split', function () {
+        test('should return 0 for non-existent split', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('existing', 1200);
@@ -204,8 +204,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('getTotalElapsedTime', function () {
-        test('should return total elapsed time from start to stop', function () {
+    describe('getTotalElapsedTime', function() {
+        test('should return total elapsed time from start to stop', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.stop('end', 2500);
@@ -213,21 +213,21 @@ describe('StopWatch', function () {
             expect(stopWatch.getTotalElapsedTime()).toBe(1500);
         });
 
-        test('should work with constructor start time', function () {
+        test('should work with constructor start time', function() {
             const stopWatch = new StopWatch(500);
             stopWatch.stop('end', 1200);
 
             expect(stopWatch.getTotalElapsedTime()).toBe(700);
         });
 
-        test('should return 0 when not started or stopped', function () {
+        test('should return 0 when not started or stopped', function() {
             const stopWatch = new StopWatch();
             expect(stopWatch.getTotalElapsedTime()).toBe(0);
         });
     });
 
-    describe('toString', function () {
-        test('should return formatted string with no splits', function () {
+    describe('toString', function() {
+        test('should return formatted string with no splits', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('dummy', 1200);
@@ -239,7 +239,7 @@ describe('StopWatch', function () {
             expect(result).toContain('Total Duration: 500 ms');
         });
 
-        test('should return formatted string with single split', function () {
+        test('should return formatted string with single split', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('checkpoint', 1300);
@@ -252,7 +252,7 @@ describe('StopWatch', function () {
             expect(result).toContain('Total Duration: 600 ms');
         });
 
-        test('should return formatted string with multiple splits', function () {
+        test('should return formatted string with multiple splits', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('split1', 1200);
@@ -269,7 +269,7 @@ describe('StopWatch', function () {
             expect(result).toContain('Total Duration: 1000 ms');
         });
 
-        test('should handle minimal splits', function () {
+        test('should handle minimal splits', function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
             stopWatch.split('single', 1300);
@@ -282,8 +282,8 @@ describe('StopWatch', function () {
         });
     });
 
-    describe('integration tests', function () {
-        test('should handle complete workflow with multiple operations', function () {
+    describe('integration tests', function() {
+        test('should handle complete workflow with multiple operations', function() {
             const stopWatch = new StopWatch();
 
             stopWatch.start(1000);
@@ -306,7 +306,7 @@ describe('StopWatch', function () {
             expect(stringOutput).toContain('Total Duration: 1200 ms');
         });
 
-        test('should work with constructor start time and custom times', function () {
+        test('should work with constructor start time and custom times', function() {
             const stopWatch = new StopWatch(500);
 
             stopWatch.split('early', 800);

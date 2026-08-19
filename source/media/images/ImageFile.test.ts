@@ -1,8 +1,8 @@
 import { fileIsImage } from '@nexus/source/media/images/ImageFile';
 
-describe('File Utilities', function () {
-    describe('fileIsImage', function () {
-        test('should return true for common image extensions', function () {
+describe('File Utilities', function() {
+    describe('fileIsImage', function() {
+        test('should return true for common image extensions', function() {
             expect(fileIsImage('jpg')).toBe(true);
             expect(fileIsImage('jpeg')).toBe(true);
             expect(fileIsImage('png')).toBe(true);
@@ -13,7 +13,7 @@ describe('File Utilities', function () {
             expect(fileIsImage('webp')).toBe(true);
         });
 
-        test('should return true for uppercase extensions', function () {
+        test('should return true for uppercase extensions', function() {
             expect(fileIsImage('JPG')).toBe(true);
             expect(fileIsImage('JPEG')).toBe(true);
             expect(fileIsImage('PNG')).toBe(true);
@@ -24,7 +24,7 @@ describe('File Utilities', function () {
             expect(fileIsImage('WEBP')).toBe(true);
         });
 
-        test('should return true for mixed case extensions', function () {
+        test('should return true for mixed case extensions', function() {
             expect(fileIsImage('Jpg')).toBe(true);
             expect(fileIsImage('JpEg')).toBe(true);
             expect(fileIsImage('PnG')).toBe(true);
@@ -35,7 +35,7 @@ describe('File Utilities', function () {
             expect(fileIsImage('WebP')).toBe(true);
         });
 
-        test('should return true for extensions with leading/trailing whitespace', function () {
+        test('should return true for extensions with leading/trailing whitespace', function() {
             expect(fileIsImage(' jpg ')).toBe(true);
             expect(fileIsImage(' jpeg ')).toBe(true);
             expect(fileIsImage('\tpng\t')).toBe(true);
@@ -44,7 +44,7 @@ describe('File Utilities', function () {
             expect(fileIsImage('   svg   ')).toBe(true);
         });
 
-        test('should return false for non-image extensions', function () {
+        test('should return false for non-image extensions', function() {
             expect(fileIsImage('txt')).toBe(false);
             expect(fileIsImage('doc')).toBe(false);
             expect(fileIsImage('docx')).toBe(false);
@@ -57,7 +57,7 @@ describe('File Utilities', function () {
             expect(fileIsImage('exe')).toBe(false);
         });
 
-        test('should return false for programming file extensions', function () {
+        test('should return false for programming file extensions', function() {
             expect(fileIsImage('js')).toBe(false);
             expect(fileIsImage('ts')).toBe(false);
             expect(fileIsImage('html')).toBe(false);
@@ -69,15 +69,15 @@ describe('File Utilities', function () {
             expect(fileIsImage('cpp')).toBe(false);
         });
 
-        test('should return false for undefined extension', function () {
+        test('should return false for undefined extension', function() {
             expect(fileIsImage(undefined)).toBe(false);
         });
 
-        test('should return false for empty string extension', function () {
+        test('should return false for empty string extension', function() {
             expect(fileIsImage('')).toBe(false);
         });
 
-        test('should return false for whitespace-only extension', function () {
+        test('should return false for whitespace-only extension', function() {
             expect(fileIsImage(' ')).toBe(false);
             expect(fileIsImage('   ')).toBe(false);
             expect(fileIsImage('\t')).toBe(false);
@@ -85,13 +85,13 @@ describe('File Utilities', function () {
             expect(fileIsImage('\r')).toBe(false);
         });
 
-        test('should return false for extensions with dots', function () {
+        test('should return false for extensions with dots', function() {
             expect(fileIsImage('.jpg')).toBe(false);
             expect(fileIsImage('jpg.')).toBe(false);
             expect(fileIsImage('.png.')).toBe(false);
         });
 
-        test('should return false for partial matches', function () {
+        test('should return false for partial matches', function() {
             expect(fileIsImage('jp')).toBe(false);
             expect(fileIsImage('pn')).toBe(false);
             expect(fileIsImage('gi')).toBe(false);
@@ -100,7 +100,7 @@ describe('File Utilities', function () {
             expect(fileIsImage('giff')).toBe(false);
         });
 
-        test('should return false for extensions that contain image extensions', function () {
+        test('should return false for extensions that contain image extensions', function() {
             expect(fileIsImage('jpgx')).toBe(false);
             expect(fileIsImage('xjpg')).toBe(false);
             expect(fileIsImage('pngfile')).toBe(false);
@@ -109,20 +109,20 @@ describe('File Utilities', function () {
             expect(fileIsImage('123gif')).toBe(false);
         });
 
-        test('should return false for numeric extensions', function () {
+        test('should return false for numeric extensions', function() {
             expect(fileIsImage('123')).toBe(false);
             expect(fileIsImage('456')).toBe(false);
             expect(fileIsImage('000')).toBe(false);
         });
 
-        test('should return false for special character extensions', function () {
+        test('should return false for special character extensions', function() {
             expect(fileIsImage('!@#')).toBe(false);
             expect(fileIsImage('$%^')).toBe(false);
             expect(fileIsImage('&*()')).toBe(false);
             expect(fileIsImage('+-=')).toBe(false);
         });
 
-        test('should handle edge case extensions', function () {
+        test('should handle edge case extensions', function() {
             expect(fileIsImage('ico')).toBe(false);
             expect(fileIsImage('psd')).toBe(false);
             expect(fileIsImage('raw')).toBe(false);
@@ -130,10 +130,10 @@ describe('File Utilities', function () {
             expect(fileIsImage('nef')).toBe(false);
         });
 
-        test('should be case insensitive for all supported extensions', function () {
+        test('should be case insensitive for all supported extensions', function() {
             const supportedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'tiff', 'webp'];
 
-            supportedExtensions.forEach(function (extension) {
+            supportedExtensions.forEach(function(extension) {
                 expect(fileIsImage(extension.toLowerCase())).toBe(true);
                 expect(fileIsImage(extension.toUpperCase())).toBe(true);
             });

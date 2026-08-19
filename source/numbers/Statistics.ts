@@ -36,7 +36,7 @@ export function percentile(
 ): number {
     if(values.length === 0) return 0;
 
-    const sorted = [...values].sort(function (a, b) {
+    const sorted = [...values].sort(function(a, b) {
         return a - b;
     });
 
@@ -78,7 +78,7 @@ function calculateMode(values: readonly number[]): SummaryStatisticsInterface['m
     for(const [value, frequency] of frequencyMap) {
         if(frequency === maximumFrequency) modeValues.push(value);
     }
-    modeValues.sort(function (a, b) {
+    modeValues.sort(function(a, b) {
         return a - b;
     });
 
@@ -101,7 +101,7 @@ function describeSpread(standardDeviation: number, average: number): string {
 // Computes the standard descriptive-statistics bundle for a numeric dataset. Sorts a copy
 // internally; input is not mutated. Returns sensible zeros for an empty dataset.
 export function calculateSummaryStatistics(values: readonly number[]): SummaryStatisticsInterface {
-    const sorted = [...values].sort(function (a, b) {
+    const sorted = [...values].sort(function(a, b) {
         return a - b;
     });
     const count = sorted.length;
@@ -122,7 +122,7 @@ export function calculateSummaryStatistics(values: readonly number[]): SummarySt
         };
     }
 
-    const sum = sorted.reduce(function (accumulator, current) {
+    const sum = sorted.reduce(function(accumulator, current) {
         return accumulator + current;
     }, 0);
     const minimum = sorted[0] ?? 0;
@@ -143,7 +143,7 @@ export function calculateSummaryStatistics(values: readonly number[]): SummarySt
 
     // Variance via squared deviations from the mean, rounded to two decimals on the stddev.
     const variance =
-        sorted.reduce(function (accumulator, current) {
+        sorted.reduce(function(accumulator, current) {
             return accumulator + Math.pow(current - average, 2);
         }, 0) / count;
     const standardDeviation = Math.round(Math.sqrt(variance) * 100) / 100;

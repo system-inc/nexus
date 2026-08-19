@@ -10,24 +10,24 @@ import { randomSleep } from '@nexus/source/coordination/Delay';
  */
 let setTimeoutSpy: jest.SpyInstance;
 
-describe('randomSleep', function () {
-    beforeEach(function () {
+describe('randomSleep', function() {
+    beforeEach(function() {
         jest.clearAllMocks();
         // Predictable randomness, so a duration is a fixed function of the arguments.
         jest.spyOn(Math, 'random').mockReturnValue(0.5);
         // Fire the callback immediately, and record the duration it was scheduled with.
-        setTimeoutSpy = jest.spyOn(global, 'setTimeout').mockImplementation(function (callback: () => void) {
+        setTimeoutSpy = jest.spyOn(global, 'setTimeout').mockImplementation(function(callback: () => void) {
             callback();
             return 0 as unknown as NodeJS.Timeout;
         } as unknown as typeof setTimeout);
     });
 
-    afterEach(function () {
+    afterEach(function() {
         jest.restoreAllMocks();
     });
 
-    describe('default parameters', function () {
-        it('should use default min and max values', async function () {
+    describe('default parameters', function() {
+        it('should use default min and max values', async function() {
             await randomSleep();
 
             // Default min: 100, max: 10000
@@ -35,7 +35,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 5050);
         });
 
-        it('should use default max when only min provided', async function () {
+        it('should use default max when only min provided', async function() {
             await randomSleep(200);
 
             // min: 200, max: 10000 (default)
@@ -44,8 +44,8 @@ describe('randomSleep', function () {
         });
     });
 
-    describe('custom parameters', function () {
-        it('should use provided min and max values', async function () {
+    describe('custom parameters', function() {
+        it('should use provided min and max values', async function() {
             await randomSleep(1000, 2000);
 
             // min: 1000, max: 2000
@@ -53,7 +53,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1500);
         });
 
-        it('should handle equal min and max values', async function () {
+        it('should handle equal min and max values', async function() {
             await randomSleep(500, 500);
 
             // min: 500, max: 500
@@ -61,7 +61,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 500);
         });
 
-        it('should handle zero values', async function () {
+        it('should handle zero values', async function() {
             await randomSleep(0, 1000);
 
             // min: 0, max: 1000
@@ -69,7 +69,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 500);
         });
 
-        it('should handle very small ranges', async function () {
+        it('should handle very small ranges', async function() {
             await randomSleep(100, 101);
 
             // min: 100, max: 101
@@ -77,7 +77,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 100.5);
         });
 
-        it('should handle large values', async function () {
+        it('should handle large values', async function() {
             await randomSleep(60000, 120000);
 
             // min: 60000, max: 120000
@@ -86,8 +86,8 @@ describe('randomSleep', function () {
         });
     });
 
-    describe('randomness calculation', function () {
-        it('should calculate minimum duration when Math.random returns 0', async function () {
+    describe('randomness calculation', function() {
+        it('should calculate minimum duration when Math.random returns 0', async function() {
             jest.spyOn(Math, 'random').mockReturnValue(0);
 
             await randomSleep(1000, 2000);
@@ -96,7 +96,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1000);
         });
 
-        it('should calculate maximum duration when Math.random returns close to 1', async function () {
+        it('should calculate maximum duration when Math.random returns close to 1', async function() {
             jest.spyOn(Math, 'random').mockReturnValue(0.9999999);
 
             await randomSleep(1000, 2000);
@@ -105,7 +105,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1999.9999);
         });
 
-        it('should calculate different durations with different random values', async function () {
+        it('should calculate different durations with different random values', async function() {
             // First call with Math.random = 0.2
             jest.spyOn(Math, 'random').mockReturnValueOnce(0.2);
             await randomSleep(1000, 2000);
@@ -119,7 +119,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1800); // 0.8 * 1000 + 1000
         });
 
-        it('should handle fractional results correctly', async function () {
+        it('should handle fractional results correctly', async function() {
             jest.spyOn(Math, 'random').mockReturnValue(0.333);
 
             await randomSleep(100, 200);
@@ -129,29 +129,29 @@ describe('randomSleep', function () {
         });
     });
 
-    describe('parameter validation and edge cases', function () {
-        it('should handle negative min value', async function () {
+    describe('parameter validation and edge cases', function() {
+        it('should handle negative min value', async function() {
             await randomSleep(-100, 100);
 
             // Math.random() = 0.5, so duration = 0.5 * (100 - (-100)) + (-100) = 0
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 0);
         });
 
-        it('should handle when min is greater than max', async function () {
+        it('should handle when min is greater than max', async function() {
             await randomSleep(2000, 1000);
 
             // This creates a negative range: 0.5 * (1000 - 2000) + 2000 = 1500
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1500);
         });
 
-        it('should handle decimal input values', async function () {
+        it('should handle decimal input values', async function() {
             await randomSleep(100.5, 200.7);
 
             // Math.random() = 0.5, so duration = 0.5 * (200.7 - 100.5) + 100.5 = 150.6
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 150.6);
         });
 
-        it('should handle very large numbers', async function () {
+        it('should handle very large numbers', async function() {
             jest.spyOn(Math, 'random').mockReturnValue(0.5);
 
             await randomSleep(1000000, 2000000);
@@ -160,7 +160,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1500000);
         });
 
-        it('should handle zero range', async function () {
+        it('should handle zero range', async function() {
             await randomSleep(1000, 1000);
 
             // duration = 0.5 * (1000 - 1000) + 1000 = 1000
@@ -168,14 +168,14 @@ describe('randomSleep', function () {
         });
     });
 
-    describe('integration with delay function', function () {
-        it('should call delay function once', async function () {
+    describe('integration with delay function', function() {
+        it('should call delay function once', async function() {
             await randomSleep(100, 200);
 
             expect(setTimeoutSpy).toHaveBeenCalledTimes(1);
         });
 
-        it('should pass calculated duration to delay', async function () {
+        it('should pass calculated duration to delay', async function() {
             jest.spyOn(Math, 'random').mockReturnValue(0.75);
 
             await randomSleep(400, 800);
@@ -184,7 +184,7 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 700);
         });
 
-        it('should return a promise that resolves once the timer fires', async function () {
+        it('should return a promise that resolves once the timer fires', async function() {
             /*
              * Was two tests that stubbed `delay`'s return value to assert identity and rejection.
              * Both were describing `delay` rather than `randomSleep`, and neither can be written
@@ -198,12 +198,12 @@ describe('randomSleep', function () {
         });
     });
 
-    describe('multiple calls', function () {
-        it('should generate different durations on multiple calls', async function () {
+    describe('multiple calls', function() {
+        it('should generate different durations on multiple calls', async function() {
             const randomValues = [0.1, 0.3, 0.7, 0.9];
             let callCount = 0;
 
-            jest.spyOn(Math, 'random').mockImplementation(function () {
+            jest.spyOn(Math, 'random').mockImplementation(function() {
                 return randomValues[callCount++] || 0.5;
             });
 
@@ -220,11 +220,11 @@ describe('randomSleep', function () {
             expect(setTimeoutSpy).toHaveBeenNthCalledWith(4, expect.any(Function), 1900); // 0.9 * 1000 + 1000
         });
 
-        it('should work with concurrent calls', async function () {
+        it('should work with concurrent calls', async function() {
             const randomValues = [0.2, 0.8, 0.5];
             let callCount = 0;
 
-            jest.spyOn(Math, 'random').mockImplementation(function () {
+            jest.spyOn(Math, 'random').mockImplementation(function() {
                 return randomValues[callCount++] || 0.5;
             });
 
@@ -239,32 +239,32 @@ describe('randomSleep', function () {
         });
     });
 
-    describe('return value', function () {
-        it('should return a promise', function () {
+    describe('return value', function() {
+        it('should return a promise', function() {
             const result = randomSleep(100, 200);
             expect(result).toBeInstanceOf(Promise);
         });
 
-        it('should resolve to undefined', async function () {
+        it('should resolve to undefined', async function() {
             const result = await randomSleep(100, 200);
             expect(result).toBeUndefined();
         });
     });
 
-    describe('real randomness verification', function () {
-        beforeEach(function () {
+    describe('real randomness verification', function() {
+        beforeEach(function() {
             /*
              * Real `Math.random` for these, but the timer still has to be stubbed: a hundred real
              * sleeps of up to two seconds would take three minutes and prove nothing extra.
              */
             jest.restoreAllMocks();
-            setTimeoutSpy = jest.spyOn(global, 'setTimeout').mockImplementation(function (callback: () => void) {
+            setTimeoutSpy = jest.spyOn(global, 'setTimeout').mockImplementation(function(callback: () => void) {
                 callback();
                 return 0 as unknown as NodeJS.Timeout;
             } as unknown as typeof setTimeout);
         });
 
-        it('should produce values within expected range', async function () {
+        it('should produce values within expected range', async function() {
             const minimum = 1000;
             const maximum = 2000;
             const calls: number[] = [];
@@ -280,7 +280,7 @@ describe('randomSleep', function () {
             }
 
             // All values should be within range
-            calls.forEach(function (duration) {
+            calls.forEach(function(duration) {
                 expect(duration).toBeGreaterThanOrEqual(minimum);
                 expect(duration).toBeLessThanOrEqual(maximum);
             });

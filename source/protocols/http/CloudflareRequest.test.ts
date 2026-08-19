@@ -1,18 +1,18 @@
 import { prepareCloudflareRequest } from '@nexus/source/protocols/http/CloudflareRequest';
 
-describe('CloudflareRequest', function () {
-    describe('prepareCloudflareRequest', function () {
+describe('CloudflareRequest', function() {
+    describe('prepareCloudflareRequest', function() {
         let consoleSpy: jest.SpyInstance;
 
-        beforeEach(function () {
+        beforeEach(function() {
             consoleSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
         });
 
-        afterEach(function () {
+        afterEach(function() {
             consoleSpy.mockRestore();
         });
 
-        test('should remove cache property and warn by default', function () {
+        test('should remove cache property and warn by default', function() {
             const request: RequestInit = {
                 method: 'GET',
                 headers: { 'Content-Type': 'application/json' },
@@ -32,7 +32,7 @@ describe('CloudflareRequest', function () {
             );
         });
 
-        test('should remove credentials property and warn by default', function () {
+        test('should remove credentials property and warn by default', function() {
             const request: RequestInit = {
                 method: 'POST',
                 credentials: 'include',
@@ -49,7 +49,7 @@ describe('CloudflareRequest', function () {
             );
         });
 
-        test('should remove mode property and warn by default', function () {
+        test('should remove mode property and warn by default', function() {
             const request: RequestInit = {
                 method: 'PUT',
                 mode: 'cors',
@@ -67,7 +67,7 @@ describe('CloudflareRequest', function () {
             );
         });
 
-        test('should remove all unsupported properties and warn for each', function () {
+        test('should remove all unsupported properties and warn for each', function() {
             const request: RequestInit = {
                 method: 'DELETE',
                 cache: 'default',
@@ -97,7 +97,7 @@ describe('CloudflareRequest', function () {
             );
         });
 
-        test('should not warn when warn parameter is false', function () {
+        test('should not warn when warn parameter is false', function() {
             const request: RequestInit = {
                 method: 'GET',
                 cache: 'no-cache',
@@ -114,7 +114,7 @@ describe('CloudflareRequest', function () {
             expect(consoleSpy).not.toHaveBeenCalled();
         });
 
-        test('should return request unchanged when no unsupported properties exist', function () {
+        test('should return request unchanged when no unsupported properties exist', function() {
             const request: RequestInit = {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -131,7 +131,7 @@ describe('CloudflareRequest', function () {
             expect(consoleSpy).not.toHaveBeenCalled();
         });
 
-        test('should handle empty request object', function () {
+        test('should handle empty request object', function() {
             const request: RequestInit = {};
 
             const result = prepareCloudflareRequest(request);
@@ -143,7 +143,7 @@ describe('CloudflareRequest', function () {
             expect(consoleSpy).not.toHaveBeenCalled();
         });
 
-        test('should handle request with only supported properties', function () {
+        test('should handle request with only supported properties', function() {
             const request: RequestInit = {
                 method: 'GET',
                 headers: {
@@ -165,7 +165,7 @@ describe('CloudflareRequest', function () {
             expect(consoleSpy).not.toHaveBeenCalled();
         });
 
-        test('should not modify original request object', function () {
+        test('should not modify original request object', function() {
             const request: RequestInit = {
                 method: 'POST',
                 cache: 'force-cache',
@@ -184,7 +184,7 @@ describe('CloudflareRequest', function () {
             expect(result).not.toHaveProperty('cache');
         });
 
-        test('should not warn for properties with undefined values', function () {
+        test('should not warn for properties with undefined values', function() {
             const request: RequestInit = {
                 method: 'GET',
                 cache: undefined,
@@ -202,7 +202,7 @@ describe('CloudflareRequest', function () {
             expect(consoleSpy).not.toHaveBeenCalled();
         });
 
-        test('carries Cloudflare-specific init members (cf, duplex) through', function () {
+        test('carries Cloudflare-specific init members (cf, duplex) through', function() {
             const request = {
                 method: 'POST',
                 body: 'stream',

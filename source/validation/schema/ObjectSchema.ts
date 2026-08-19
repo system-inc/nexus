@@ -53,7 +53,8 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
         // Type check
         try {
             result.value = this.parse(value);
-        } catch {
+        }
+        catch {
             const receivedType = typeof value;
             result.valid = false;
             result.errors.push({

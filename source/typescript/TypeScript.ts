@@ -63,7 +63,8 @@ export function readTypeScriptConfigurationPathAliases(typeScriptConfigurationFi
     let fileText: string;
     try {
         fileText = NodeFileSystem.readFileSync(typeScriptConfigurationFile, 'utf8');
-    } catch {
+    }
+    catch {
         return [];
     }
 

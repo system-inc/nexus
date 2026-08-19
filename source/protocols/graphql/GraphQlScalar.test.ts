@@ -51,11 +51,11 @@ const bigIntegerScalarConfiguration: GraphQlScalarConfigurationInterface<bigint,
     },
 };
 
-describe('GraphQlScalar', function () {
-    describe('GraphQlValueNodeKind', function () {
+describe('GraphQlScalar', function() {
+    describe('GraphQlValueNodeKind', function() {
         // These strings are the parser's own spellings. A rename here silently stops
         // every scalar's coercion from matching the nodes it is handed.
-        it('should carry the wire spellings the parser stamps onto nodes', function () {
+        it('should carry the wire spellings the parser stamps onto nodes', function() {
             expect(GraphQlValueNodeKind.String).toBe('StringValue');
             expect(GraphQlValueNodeKind.Integer).toBe('IntValue');
             expect(GraphQlValueNodeKind.Float).toBe('FloatValue');
@@ -67,7 +67,7 @@ describe('GraphQlScalar', function () {
             expect(GraphQlValueNodeKind.ObjectField).toBe('ObjectField');
         });
 
-        it('should cover every constant literal the parser can hand a scalar', function () {
+        it('should cover every constant literal the parser can hand a scalar', function() {
             const everyConstantNode: GraphQlValueNodeType[] = [
                 { kind: GraphQlValueNodeKind.String, value: 'text' },
                 { kind: GraphQlValueNodeKind.Integer, value: '1' },
@@ -81,7 +81,7 @@ describe('GraphQlScalar', function () {
             expect(everyConstantNode).toHaveLength(8);
         });
 
-        it('should carry a nested literal inside a list node', function () {
+        it('should carry a nested literal inside a list node', function() {
             const listNode: GraphQlValueNodeType = {
                 kind: GraphQlValueNodeKind.List,
                 values: [{ kind: GraphQlValueNodeKind.String, value: '12.50' }],
@@ -89,7 +89,7 @@ describe('GraphQlScalar', function () {
             expect(listNode.kind === GraphQlValueNodeKind.List && listNode.values[0]?.kind).toBe('StringValue');
         });
 
-        it('should carry a named field inside an object node', function () {
+        it('should carry a named field inside an object node', function() {
             const objectNode: GraphQlValueNodeType = {
                 kind: GraphQlValueNodeKind.Object,
                 fields: [
@@ -103,7 +103,7 @@ describe('GraphQlScalar', function () {
             expect(objectNode.kind === GraphQlValueNodeKind.Object && objectNode.fields[0]?.name.value).toBe('amount');
         });
 
-        it('should accept a node carrying a source location', function () {
+        it('should accept a node carrying a source location', function() {
             // The parser attaches `loc` to every node it produces. A node shape that
             // rejected it would not be assignable from the real one.
             const locatedNode: GraphQlStringValueNodeInterface = {
@@ -115,35 +115,35 @@ describe('GraphQlScalar', function () {
         });
     });
 
-    describe('GraphQlScalarConfigurationInterface', function () {
-        it('should declare its name and description', function () {
+    describe('GraphQlScalarConfigurationInterface', function() {
+        it('should declare its name and description', function() {
             expect(bigIntegerScalarConfiguration.name).toBe('BigInteger');
             expect(bigIntegerScalarConfiguration.description).toBe(
                 'An integer of arbitrary size, carried across the wire as a string.',
             );
         });
 
-        it('should coerce an output value to its external representation', function () {
+        it('should coerce an output value to its external representation', function() {
             expect(bigIntegerScalarConfiguration.coerceOutputValue?.(90071992547409919n)).toBe('90071992547409919');
         });
 
-        it('should reject an output value the scalar does not represent', function () {
-            expect(function () {
+        it('should reject an output value the scalar does not represent', function() {
+            expect(function() {
                 bigIntegerScalarConfiguration.coerceOutputValue?.('90071992547409919');
             }).toThrow('BigInteger can only serialize bigint values');
         });
 
-        it('should coerce an input value to its internal representation', function () {
+        it('should coerce an input value to its internal representation', function() {
             expect(bigIntegerScalarConfiguration.coerceInputValue?.('90071992547409919')).toBe(90071992547409919n);
         });
 
-        it('should reject an input value the scalar cannot parse', function () {
-            expect(function () {
+        it('should reject an input value the scalar cannot parse', function() {
+            expect(function() {
                 bigIntegerScalarConfiguration.coerceInputValue?.(1);
             }).toThrow('BigInteger can only parse string values');
         });
 
-        it('should coerce a string literal node to its internal representation', function () {
+        it('should coerce a string literal node to its internal representation', function() {
             const stringNode: GraphQlStringValueNodeInterface = {
                 kind: GraphQlValueNodeKind.String,
                 value: '90071992547409919',
@@ -151,7 +151,7 @@ describe('GraphQlScalar', function () {
             expect(bigIntegerScalarConfiguration.coerceInputLiteral?.(stringNode)).toBe(90071992547409919n);
         });
 
-        it('should reject a literal node of a kind the scalar does not accept', function () {
+        it('should reject a literal node of a kind the scalar does not accept', function() {
             const integerNode: GraphQlIntegerValueNodeInterface = {
                 kind: GraphQlValueNodeKind.Integer,
                 value: '1',
@@ -160,15 +160,15 @@ describe('GraphQlScalar', function () {
                 kind: GraphQlValueNodeKind.Float,
                 value: '1.5',
             };
-            expect(function () {
+            expect(function() {
                 bigIntegerScalarConfiguration.coerceInputLiteral?.(integerNode);
             }).toThrow('BigInteger can only parse string values');
-            expect(function () {
+            expect(function() {
                 bigIntegerScalarConfiguration.coerceInputLiteral?.(floatNode);
             }).toThrow('BigInteger can only parse string values');
         });
 
-        it('should allow a scalar that declares only the coercions it needs', function () {
+        it('should allow a scalar that declares only the coercions it needs', function() {
             const minimalScalarConfiguration: GraphQlScalarConfigurationInterface<string> = {
                 name: 'Minimal',
             };

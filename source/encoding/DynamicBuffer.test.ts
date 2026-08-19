@@ -1,22 +1,22 @@
 import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
 
-describe('DynamicBuffer', function () {
-    describe('constructor', function () {
-        it('should create buffer with default size of 1024', function () {
+describe('DynamicBuffer', function() {
+    describe('constructor', function() {
+        it('should create buffer with default size of 1024', function() {
             const buffer = new DynamicBuffer();
             expect(buffer.buffer.byteLength).toBe(1024);
             expect(buffer.length()).toBe(0);
         });
 
-        it('should create buffer with custom initial size', function () {
+        it('should create buffer with custom initial size', function() {
             const buffer = new DynamicBuffer(2048);
             expect(buffer.buffer.byteLength).toBe(2048);
             expect(buffer.length()).toBe(0);
         });
     });
 
-    describe('write', function () {
-        it('should write data to empty buffer', function () {
+    describe('write', function() {
+        it('should write data to empty buffer', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3, 4]);
 
@@ -26,7 +26,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual([1, 2, 3, 4]);
         });
 
-        it('should append data to existing buffer', function () {
+        it('should append data to existing buffer', function() {
             const buffer = new DynamicBuffer();
             const data1 = new Uint8Array([1, 2]);
             const data2 = new Uint8Array([3, 4]);
@@ -38,7 +38,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual([1, 2, 3, 4]);
         });
 
-        it('should grow buffer when data exceeds capacity', function () {
+        it('should grow buffer when data exceeds capacity', function() {
             const buffer = new DynamicBuffer(4);
             const data = new Uint8Array(10).fill(5);
 
@@ -49,7 +49,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual(Array(10).fill(5));
         });
 
-        it('should reuse space at beginning after reads', function () {
+        it('should reuse space at beginning after reads', function() {
             const buffer = new DynamicBuffer(10);
             const data1 = new Uint8Array([1, 2, 3, 4]);
             const data2 = new Uint8Array([5, 6]);
@@ -63,8 +63,8 @@ describe('DynamicBuffer', function () {
         });
     });
 
-    describe('peek', function () {
-        it('should return copy of data without consuming it', function () {
+    describe('peek', function() {
+        it('should return copy of data without consuming it', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3, 4]);
             buffer.write(data);
@@ -76,7 +76,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual([1, 2, 3, 4]);
         });
 
-        it('should throw error when requesting more data than available', function () {
+        it('should throw error when requesting more data than available', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2]);
             buffer.write(data);
@@ -84,7 +84,7 @@ describe('DynamicBuffer', function () {
             expect(() => buffer.peek(3)).toThrow('not enough data');
         });
 
-        it('should return empty array when peeking 0 bytes', function () {
+        it('should return empty array when peeking 0 bytes', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3]);
             buffer.write(data);
@@ -96,8 +96,8 @@ describe('DynamicBuffer', function () {
         });
     });
 
-    describe('read', function () {
-        it('should return and consume data from buffer', function () {
+    describe('read', function() {
+        it('should return and consume data from buffer', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3, 4]);
             buffer.write(data);
@@ -109,7 +109,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual([3, 4]);
         });
 
-        it('should throw error when requesting more data than available', function () {
+        it('should throw error when requesting more data than available', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2]);
             buffer.write(data);
@@ -117,7 +117,7 @@ describe('DynamicBuffer', function () {
             expect(() => buffer.read(3)).toThrow('not enough data');
         });
 
-        it('should handle reading all data', function () {
+        it('should handle reading all data', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3]);
             buffer.write(data);
@@ -128,7 +128,7 @@ describe('DynamicBuffer', function () {
             expect(buffer.length()).toBe(0);
         });
 
-        it('should return empty array when reading 0 bytes', function () {
+        it('should return empty array when reading 0 bytes', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3]);
             buffer.write(data);
@@ -140,8 +140,8 @@ describe('DynamicBuffer', function () {
         });
     });
 
-    describe('skip', function () {
-        it('should skip specified number of bytes', function () {
+    describe('skip', function() {
+        it('should skip specified number of bytes', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3, 4]);
             buffer.write(data);
@@ -152,7 +152,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual([3, 4]);
         });
 
-        it('should throw error when skipping more data than available', function () {
+        it('should throw error when skipping more data than available', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2]);
             buffer.write(data);
@@ -160,7 +160,7 @@ describe('DynamicBuffer', function () {
             expect(() => buffer.skip(3)).toThrow('not enough data');
         });
 
-        it('should handle skipping all data', function () {
+        it('should handle skipping all data', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3]);
             buffer.write(data);
@@ -170,7 +170,7 @@ describe('DynamicBuffer', function () {
             expect(buffer.length()).toBe(0);
         });
 
-        it('should handle skipping 0 bytes', function () {
+        it('should handle skipping 0 bytes', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3]);
             buffer.write(data);
@@ -182,8 +182,8 @@ describe('DynamicBuffer', function () {
         });
     });
 
-    describe('findIndex', function () {
-        it('should find index of existing value', function () {
+    describe('findIndex', function() {
+        it('should find index of existing value', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3, 4]);
             buffer.write(data);
@@ -193,7 +193,7 @@ describe('DynamicBuffer', function () {
             expect(buffer.findIndex(4)).toBe(3);
         });
 
-        it('should return -1 for non-existing value', function () {
+        it('should return -1 for non-existing value', function() {
             const buffer = new DynamicBuffer();
             const data = new Uint8Array([1, 2, 3, 4]);
             buffer.write(data);
@@ -201,21 +201,21 @@ describe('DynamicBuffer', function () {
             expect(buffer.findIndex(5)).toBe(-1);
         });
 
-        it('should return -1 for empty buffer', function () {
+        it('should return -1 for empty buffer', function() {
             const buffer = new DynamicBuffer();
 
             expect(buffer.findIndex(1)).toBe(-1);
         });
     });
 
-    describe('length', function () {
-        it('should return 0 for empty buffer', function () {
+    describe('length', function() {
+        it('should return 0 for empty buffer', function() {
             const buffer = new DynamicBuffer();
 
             expect(buffer.length()).toBe(0);
         });
 
-        it('should return correct length after writes', function () {
+        it('should return correct length after writes', function() {
             const buffer = new DynamicBuffer();
 
             expect(buffer.length()).toBe(0);
@@ -227,7 +227,7 @@ describe('DynamicBuffer', function () {
             expect(buffer.length()).toBe(5);
         });
 
-        it('should return correct length after reads', function () {
+        it('should return correct length after reads', function() {
             const buffer = new DynamicBuffer();
             buffer.write(new Uint8Array([1, 2, 3, 4, 5]));
 
@@ -241,8 +241,8 @@ describe('DynamicBuffer', function () {
         });
     });
 
-    describe('integration scenarios', function () {
-        it('should handle mixed read/write operations', function () {
+    describe('integration scenarios', function() {
+        it('should handle mixed read/write operations', function() {
             const buffer = new DynamicBuffer();
 
             // Write initial data
@@ -270,7 +270,7 @@ describe('DynamicBuffer', function () {
             expect(Array.from(buffer.view)).toEqual([4, 5, 6]);
         });
 
-        it('should handle buffer growth and compaction', function () {
+        it('should handle buffer growth and compaction', function() {
             const buffer = new DynamicBuffer(8);
 
             // Fill buffer partially

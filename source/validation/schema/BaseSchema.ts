@@ -73,7 +73,8 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         // Type check first - use the parse method from the concrete schema type
         try {
             result.value = this.parse(value);
-        } catch {
+        }
+        catch {
             result.valid = false;
             const receivedType = typeof value;
             result.errors.push({
@@ -193,7 +194,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     is(expectedValue: TOutput, messages?: ValidatorMessageOverridesArgumentType<'value' | 'expectedValue'>): this;
     is(expectedValue: TOutput, messages?: ValidatorMessageOverridesArgumentType<'value' | 'expectedValue'>): unknown {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('is', function (value: unknown, path) {
+        this.addValidator('is', function(value: unknown, path) {
             if(value !== expectedValue) {
                 return {
                     valid: false,
@@ -224,7 +225,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     // `{value}` and `{forbiddenValue}` slots.
     not(forbiddenValue: TOutput, messages?: ValidatorMessageOverridesArgumentType<'value' | 'forbiddenValue'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('not', function (value: unknown, path) {
+        this.addValidator('not', function(value: unknown, path) {
             if(value === forbiddenValue) {
                 return {
                     valid: false,
@@ -279,9 +280,9 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         messages?: ValidatorMessageOverridesArgumentType<'value' | 'allowedValues' | 'allowedValuesText'>,
     ): unknown {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('in', function (value: unknown, path) {
+        this.addValidator('in', function(value: unknown, path) {
             const allowedValuesText = allowedValues
-                .map(function (allowedValue) {
+                .map(function(allowedValue) {
                     return JSON.stringify(allowedValue);
                 })
                 .join(', ');
@@ -317,7 +318,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         messages?: ValidatorMessageOverridesArgumentType<'value' | 'forbiddenValues'>,
     ): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('notIn', function (value: unknown, path) {
+        this.addValidator('notIn', function(value: unknown, path) {
             const parameters = { value, forbiddenValues };
             if(forbiddenValues.includes(value as TOutput)) {
                 return {
@@ -343,7 +344,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         messages?: ValidatorMessageOverridesArgumentType<'value'>,
     ): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('satisfies', function (value: unknown, path) {
+        this.addValidator('satisfies', function(value: unknown, path) {
             if(!validationFunction(value as TOutput)) {
                 return {
                     valid: false,

@@ -206,9 +206,7 @@ export interface ValidatorMessageOverridesInterface<TSlots extends string = stri
  * before it falls through to the renderable branch.
  */
 export type ValidatorMessageOverridesArgumentType<TSlots extends string = string> =
-    | TranslationTemplateType<TSlots>
-    | ValidatorMessageOverridesInterface<TSlots>
-    | RenderableValidationMessageType;
+    TranslationTemplateType<TSlots> | ValidatorMessageOverridesInterface<TSlots> | RenderableValidationMessageType;
 
 /*
  * Function - normalizeValidatorMessageOverrides
@@ -277,43 +275,43 @@ export type SchemaInputType<S> = S extends BaseSchema<infer Input, unknown> ? In
 // The primary API for defining validation schemas
 export const Schema = {
     // Primitive types
-    string: function (): StringSchema {
+    string: function(): StringSchema {
         return new StringSchema();
     },
 
-    number: function (): NumberSchema {
+    number: function(): NumberSchema {
         return new NumberSchema();
     },
 
-    boolean: function (): BooleanSchema {
+    boolean: function(): BooleanSchema {
         return new BooleanSchema();
     },
 
     // Complex types
-    array: function <T>(itemSchema: BaseSchema<T>): ArraySchema<T> {
+    array: function<T>(itemSchema: BaseSchema<T>): ArraySchema<T> {
         return new ArraySchema(itemSchema);
     },
 
-    object: function <T extends ObjectShapeType>(shape: T): ObjectSchema<T> {
+    object: function<T extends ObjectShapeType>(shape: T): ObjectSchema<T> {
         return new ObjectSchema(shape);
     },
 
-    date: function (): DateSchema {
+    date: function(): DateSchema {
         return new DateSchema();
     },
 
     // Special types
-    file: function (): FileSchema {
+    file: function(): FileSchema {
         return new FileSchema();
     },
 
     // Utility functions — flag a schema as optional/nullable; returns the same schema
     // instance so subclass-specific methods remain chainable afterwards.
-    optional: function <S extends BaseSchema>(schemaInstance: S): S {
+    optional: function<S extends BaseSchema>(schemaInstance: S): S {
         return schemaInstance.optional();
     },
 
-    nullable: function <S extends BaseSchema>(schemaInstance: S): S {
+    nullable: function<S extends BaseSchema>(schemaInstance: S): S {
         return schemaInstance.nullable();
     },
 };

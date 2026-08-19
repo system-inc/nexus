@@ -48,10 +48,7 @@ import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRul
 
 // Rule
 type MessageIdsType =
-    | 'requirePascalCaseExported'
-    | 'requireCamelCaseLocal'
-    | 'requireCamelCaseInstance'
-    | 'requireCamelCaseFunction';
+    'requirePascalCaseExported' | 'requireCamelCaseLocal' | 'requireCamelCaseInstance' | 'requireCamelCaseFunction';
 
 interface RuleOptionsInterface {
     /*
@@ -80,12 +77,12 @@ function isUsedAsJsxElementName(
 ): boolean {
     if(node.id.type !== 'Identifier') return false;
 
-    const variable = scope.variables.find(function (scopeVariable) {
+    const variable = scope.variables.find(function(scopeVariable) {
         return scopeVariable.name === (node.id as TypeScriptEsTree.Identifier).name;
     });
     if(!variable) return false;
 
-    return variable.references.some(function (reference) {
+    return variable.references.some(function(reference) {
         if(!reference.identifier.parent) return false;
 
         // Rendered directly: `<Icon />`.
@@ -220,7 +217,7 @@ function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null
     if(calleeName === 'useMemo' && firstArgument.type === 'FunctionExpression') {
         if(firstArgument.body.type !== 'BlockStatement') return false;
 
-        return firstArgument.body.body.some(function (statement) {
+        return firstArgument.body.body.some(function(statement) {
             if(statement.type !== 'ReturnStatement') return false;
             if(statement.argument?.type !== 'FunctionExpression') return false;
             if(!statement.argument.id) return false;
@@ -289,12 +286,12 @@ function isLocallyDeclaredFunctionReturn(
     let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
 
     while(currentScope) {
-        const variable = currentScope.variables.find(function (scopeVariable) {
+        const variable = currentScope.variables.find(function(scopeVariable) {
             return scopeVariable.name === factoryName;
         });
 
         if(variable) {
-            return variable.defs.some(function (definition) {
+            return variable.defs.some(function(definition) {
                 if(definition.type !== 'FunctionName') return false;
 
                 // An explicit function return type: `(): (request: Request) => Response`.
@@ -307,7 +304,7 @@ function isLocallyDeclaredFunctionReturn(
                 if(definition.node.returnType) return false;
                 if(definition.node.body?.type !== 'BlockStatement') return false;
 
-                return definition.node.body.body.some(function (statement) {
+                return definition.node.body.body.some(function(statement) {
                     if(statement.type !== 'ReturnStatement') return false;
                     return (
                         statement.argument?.type === 'ArrowFunctionExpression' ||
@@ -389,12 +386,12 @@ function isCalledLikeAFunction(
     let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
 
     while(currentScope) {
-        const variable = currentScope.variables.find(function (scopeVariable) {
+        const variable = currentScope.variables.find(function(scopeVariable) {
             return scopeVariable.name === declaredName;
         });
 
         if(variable) {
-            return variable.references.some(function (reference) {
+            return variable.references.some(function(reference) {
                 if(!reference.identifier.parent) return false;
                 return (
                     reference.identifier.parent.type === 'CallExpression' &&
@@ -487,12 +484,12 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
 
         let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
         while(currentScope) {
-            const variable = currentScope.variables.find(function (scopeVariable) {
+            const variable = currentScope.variables.find(function(scopeVariable) {
                 return scopeVariable.name === factoryName;
             });
 
             if(variable) {
-                return variable.defs.some(function (definition) {
+                return variable.defs.some(function(definition) {
                     if(definition.type !== 'FunctionName') return false;
 
                     const returnType = definition.node.returnType?.typeAnnotation;
@@ -618,7 +615,7 @@ function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | unde
 
             // Block body: find a `return` whose argument is a function.
             if(firstArgument.body.type === 'BlockStatement') {
-                return firstArgument.body.body.some(function (statement) {
+                return firstArgument.body.body.some(function(statement) {
                     if(statement.type !== 'ReturnStatement') return false;
                     return (
                         statement.argument?.type === 'ArrowFunctionExpression' ||
@@ -675,12 +672,12 @@ function isFunctionValuedIdentifier(
 
     let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
     while(currentScope) {
-        const variable = currentScope.variables.find(function (scopeVariable) {
+        const variable = currentScope.variables.find(function(scopeVariable) {
             return scopeVariable.name === identifierName;
         });
 
         if(variable) {
-            return variable.defs.some(function (definition) {
+            return variable.defs.some(function(definition) {
                 // `function foo() {}`
                 if(definition.type === 'FunctionName') return true;
 
@@ -825,7 +822,7 @@ function isConstEnumShape(initializer: TypeScriptEsTree.Expression | null | unde
     if(initializer.expression.type !== 'ObjectExpression') return false;
     if(initializer.expression.properties.length === 0) return false;
 
-    return initializer.expression.properties.every(function (property) {
+    return initializer.expression.properties.every(function(property) {
         if(property.type !== 'Property') return false;
         if(property.computed) return false;
 
@@ -960,10 +957,10 @@ function splitIntoWords(name: string): { leadingUnderscores: string; words: stri
 
     const words = body
         .split('_')
-        .filter(function (part) {
+        .filter(function(part) {
             return part.length > 0;
         })
-        .map(function (part) {
+        .map(function(part) {
             /*
              * An all-uppercase part has no internal boundaries to preserve, so lowercase it whole:
              * leaving it produces `utmSOURCE` from `utm_SOURCE`, which is neither casing.
@@ -984,7 +981,7 @@ function toPascalCase(name: string): string {
     return (
         leadingUnderscores +
         words
-            .map(function (word) {
+            .map(function(word) {
                 return word.charAt(0).toUpperCase() + word.slice(1);
             })
             .join('')
@@ -1008,7 +1005,7 @@ function toCamelCase(name: string): string {
         first!.charAt(0).toLowerCase() +
         first!.slice(1) +
         rest
-            .map(function (word) {
+            .map(function(word) {
                 return word.charAt(0).toUpperCase() + word.slice(1);
             })
             .join('')

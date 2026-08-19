@@ -117,7 +117,7 @@ export namespace Run {
             // boundary lands wherever the pipe flushed, so the tail of a chunk is
             // usually half a line — it is held here until the rest arrives rather
             // than handed to the caller as if it were complete.
-            const readStream = function (
+            const readStream = function(
                 stream: NodeJS.ReadableStream | null,
                 streamName: OutputStreamType,
                 write: (text: string) => void,
@@ -126,7 +126,7 @@ export namespace Run {
                     return;
                 }
                 let partialLine = '';
-                stream.on('data', function (data: Buffer) {
+                stream.on('data', function(data: Buffer) {
                     const text = data.toString();
                     output += text;
 
@@ -158,7 +158,7 @@ export namespace Run {
                         }
                     }
                 });
-                stream.on('end', function () {
+                stream.on('end', function() {
                     // A child that exits without a trailing newline still said
                     // something, and dropping it would lose the last line of
                     // exactly the runs that end abruptly.

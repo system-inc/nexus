@@ -4,26 +4,26 @@ import { PromiseGroup } from '@nexus/source/coordination/PromiseGroup';
 const mockConsoleError = jest.fn();
 console.error = mockConsoleError;
 
-describe('PromiseGroup', function () {
-    beforeEach(function () {
+describe('PromiseGroup', function() {
+    beforeEach(function() {
         jest.useFakeTimers();
         mockConsoleError.mockClear();
     });
 
-    afterEach(function () {
+    afterEach(function() {
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
 
-    describe('constructor', function () {
-        it('should create empty promise group', function () {
+    describe('constructor', function() {
+        it('should create empty promise group', function() {
             const group = new PromiseGroup<string>();
             expect(group.size).toBe(0);
         });
     });
 
-    describe('size property', function () {
-        it('should return current number of promises', function () {
+    describe('size property', function() {
+        it('should return current number of promises', function() {
             const group = new PromiseGroup<number>();
             expect(group.size).toBe(0);
 
@@ -34,7 +34,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(2);
         });
 
-        it('should decrease after promises resolve', async function () {
+        it('should decrease after promises resolve', async function() {
             const group = new PromiseGroup<string>();
 
             group.add(Promise.resolve('test1'));
@@ -53,8 +53,8 @@ describe('PromiseGroup', function () {
         });
     });
 
-    describe('add method', function () {
-        it('should add resolved promise', async function () {
+    describe('add method', function() {
+        it('should add resolved promise', async function() {
             const group = new PromiseGroup<string>();
             const promise = Promise.resolve('test');
 
@@ -66,7 +66,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should add multiple promises', async function () {
+        it('should add multiple promises', async function() {
             const group = new PromiseGroup<number>();
 
             group.add(Promise.resolve(1));
@@ -88,11 +88,11 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle pending promises', async function () {
+        it('should handle pending promises', async function() {
             const group = new PromiseGroup<string>();
 
             let resolvePromise: (value: string) => void;
-            const promise = new Promise<string>(function (resolve) {
+            const promise = new Promise<string>(function(resolve) {
                 resolvePromise = resolve;
             });
 
@@ -100,7 +100,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(1);
 
             let nextResolved = false;
-            const nextPromise = group.next().then(function (result) {
+            const nextPromise = group.next().then(function(result) {
                 nextResolved = true;
                 return result;
             });
@@ -117,7 +117,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle rejected promises', async function () {
+        it('should handle rejected promises', async function() {
             const group = new PromiseGroup<string>();
             const error = new Error('test error');
 
@@ -129,23 +129,23 @@ describe('PromiseGroup', function () {
         });
     });
 
-    describe('next method', function () {
-        it('should reject when no promises in group', async function () {
+    describe('next method', function() {
+        it('should reject when no promises in group', async function() {
             const group = new PromiseGroup<string>();
 
             await expect(group.next()).rejects.toThrow('No promises in group');
         });
 
-        it('should return first resolved promise', async function () {
+        it('should return first resolved promise', async function() {
             const group = new PromiseGroup<string>();
 
             let resolve1: (value: string) => void;
             let resolve2: (value: string) => void;
 
-            const promise1 = new Promise<string>(function (resolve) {
+            const promise1 = new Promise<string>(function(resolve) {
                 resolve1 = resolve;
             });
-            const promise2 = new Promise<string>(function (resolve) {
+            const promise2 = new Promise<string>(function(resolve) {
                 resolve2 = resolve;
             });
 
@@ -167,7 +167,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle multiple next calls', async function () {
+        it('should handle multiple next calls', async function() {
             const group = new PromiseGroup<number>();
 
             group.add(Promise.resolve(1));
@@ -184,14 +184,14 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle promises that resolve at different times', async function () {
+        it('should handle promises that resolve at different times', async function() {
             const group = new PromiseGroup<string>();
 
-            const fastPromise = new Promise<string>(function (resolve) {
+            const fastPromise = new Promise<string>(function(resolve) {
                 setTimeout(() => resolve('fast'), 10);
             });
 
-            const slowPromise = new Promise<string>(function (resolve) {
+            const slowPromise = new Promise<string>(function(resolve) {
                 setTimeout(() => resolve('slow'), 50);
             });
 
@@ -211,7 +211,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle multiple next calls when promises are available', async function () {
+        it('should handle multiple next calls when promises are available', async function() {
             const group = new PromiseGroup<string>();
 
             // Add promises first
@@ -221,12 +221,12 @@ describe('PromiseGroup', function () {
             let next1Resolved = false;
             let next2Resolved = false;
 
-            const next1Promise = group.next().then(function (result) {
+            const next1Promise = group.next().then(function(result) {
                 next1Resolved = true;
                 return result;
             });
 
-            const next2Promise = group.next().then(function (result) {
+            const next2Promise = group.next().then(function(result) {
                 next2Resolved = true;
                 return result;
             });
@@ -241,8 +241,8 @@ describe('PromiseGroup', function () {
         });
     });
 
-    describe('error handling', function () {
-        it('should log errors to console', async function () {
+    describe('error handling', function() {
+        it('should log errors to console', async function() {
             const group = new PromiseGroup<string>();
             const error = new Error('test error');
 
@@ -253,7 +253,7 @@ describe('PromiseGroup', function () {
             expect(mockConsoleError).toHaveBeenCalledWith('PromiseGroup: unexpected error in Promise:', error);
         });
 
-        it('should handle errors in waiters', async function () {
+        it('should handle errors in waiters', async function() {
             const group = new PromiseGroup<string>();
             const error = new Error('promise error');
 
@@ -263,7 +263,7 @@ describe('PromiseGroup', function () {
             expect(mockConsoleError).toHaveBeenCalled();
         });
 
-        it('should clean up promises even when they error', async function () {
+        it('should clean up promises even when they error', async function() {
             const group = new PromiseGroup<string>();
 
             group.add(Promise.reject(new Error('error1')));
@@ -288,8 +288,8 @@ describe('PromiseGroup', function () {
         });
     });
 
-    describe('integration scenarios', function () {
-        it('should work as a producer-consumer pattern', async function () {
+    describe('integration scenarios', function() {
+        it('should work as a producer-consumer pattern', async function() {
             const group = new PromiseGroup<number>();
             const results: number[] = [];
 
@@ -313,7 +313,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle mixed success and error scenarios', async function () {
+        it('should handle mixed success and error scenarios', async function() {
             const group = new PromiseGroup<string>();
 
             group.add(Promise.resolve('success1'));
@@ -344,7 +344,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle dynamic promise addition during consumption', async function () {
+        it('should handle dynamic promise addition during consumption', async function() {
             const group = new PromiseGroup<string>();
             const results: string[] = [];
 
@@ -372,8 +372,8 @@ describe('PromiseGroup', function () {
         });
     });
 
-    describe('edge cases', function () {
-        it('should handle promises that resolve synchronously', async function () {
+    describe('edge cases', function() {
+        it('should handle promises that resolve synchronously', async function() {
             const group = new PromiseGroup<number>();
 
             group.add(Promise.resolve(1));
@@ -387,7 +387,7 @@ describe('PromiseGroup', function () {
             expect([result1, result2].sort()).toEqual([1, 2]);
         });
 
-        it('should handle empty group after all promises consumed', async function () {
+        it('should handle empty group after all promises consumed', async function() {
             const group = new PromiseGroup<string>();
 
             group.add(Promise.resolve('test'));
@@ -396,7 +396,7 @@ describe('PromiseGroup', function () {
             await expect(group.next()).rejects.toThrow('No promises in group');
         });
 
-        it('should handle large number of promises', async function () {
+        it('should handle large number of promises', async function() {
             const group = new PromiseGroup<number>();
             const count = 1000;
 
@@ -420,7 +420,7 @@ describe('PromiseGroup', function () {
             expect(group.size).toBe(0);
         });
 
-        it('should handle promises with different types in generic group', async function () {
+        it('should handle promises with different types in generic group', async function() {
             const stringGroup = new PromiseGroup<string>();
             const numberGroup = new PromiseGroup<number>();
             const booleanGroup = new PromiseGroup<boolean>();

@@ -92,7 +92,7 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
 
     const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
 
-    const isValidPart = function (part: string, minimum: number, maximum: number) {
+    const isValidPart = function(part: string, minimum: number, maximum: number) {
         if(part === '*') return true;
 
         // Check for malformed expressions (trailing commas, slashes, dashes)
@@ -107,7 +107,7 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
             return false;
         }
 
-        return part.split(',').every(function (subPart) {
+        return part.split(',').every(function(subPart) {
             // Check for empty parts in comma-separated list
             if(subPart === '') return false;
 
@@ -125,7 +125,7 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
         });
     };
 
-    const isValidRange = function (range: string, minimum: number, maximum: number) {
+    const isValidRange = function(range: string, minimum: number, maximum: number) {
         if(range === '*') return true; // Allow '*' in step expressions like "*/5"
         if(range.includes('-')) {
             const dashParts = range.split('-');
@@ -144,12 +144,12 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
         return isValidNumber(range) && isNumberInRange(range, minimum, maximum);
     };
 
-    const isValidNumber = function (value: string) {
+    const isValidNumber = function(value: string) {
         // Check if it's a valid positive integer (no decimals, no negative signs)
         return /^\d+$/.test(value) && value !== '';
     };
 
-    const isNumberInRange = function (value: string | number, minimum: number, maximum: number) {
+    const isNumberInRange = function(value: string | number, minimum: number, maximum: number) {
         const number = Number(value);
         return !isNaN(number) && number >= minimum && number <= maximum && Number.isInteger(number);
     };
@@ -157,7 +157,7 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
     // The day-of-month and day-of-week fields additionally accept the
     // Cloudflare-supported special tokens (L, W, #) — the same ones the
     // exported CRON_LAST_* / CRON_EVERY_MONTH_FIRST_MONDAY constants use.
-    const isValidDayOfMonth = function (part: string): boolean {
+    const isValidDayOfMonth = function(part: string): boolean {
         // L (last day), LW (last weekday), nW (nearest weekday to day n)
         if(part === 'L' || part === 'LW') return true;
         const nearestWeekday = /^(\d+)W$/.exec(part);
@@ -167,7 +167,7 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
         return isValidPart(part, 1, 31);
     };
 
-    const isValidDayOfWeek = function (part: string): boolean {
+    const isValidDayOfWeek = function(part: string): boolean {
         // L (last day of week), nL (last given weekday), n#m (mth given weekday)
         if(part === 'L') return true;
         const lastWeekday = /^(\d+)L$/.exec(part);
@@ -478,7 +478,7 @@ function wallClockTimeMatchesCronExpression(
     // n#m fires on the mth occurrence of that weekday, so days 1-7 are the first, 8-14 the second
     if(!dayOfWeekMatches) {
         const occurrence = Math.floor((wallClockTime.day - 1) / 7) + 1;
-        dayOfWeekMatches = parsedCronExpression.dayOfWeek.nthWeekdays.some(function (nthWeekday) {
+        dayOfWeekMatches = parsedCronExpression.dayOfWeek.nthWeekdays.some(function(nthWeekday) {
             return nthWeekday.weekday === weekday && nthWeekday.nth === occurrence;
         });
     }
@@ -514,7 +514,8 @@ function wallClockFormatterForTimeZone(timeZone: string): Intl.DateTimeFormat {
             second: '2-digit',
             era: 'short',
         });
-    } catch {
+    }
+    catch {
         throw new Error(`Invalid time zone "${timeZone}".`);
     }
 
@@ -618,7 +619,7 @@ function timestampsFromWallClockTime(wallClockTime: WallClockTimeInterface, time
         }
     }
 
-    return matching.sort(function (first, second) {
+    return matching.sort(function(first, second) {
         return first - second;
     });
 }

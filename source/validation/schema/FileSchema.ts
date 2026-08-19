@@ -51,7 +51,7 @@ export class FileSchema extends BaseSchema<File, File> {
     ): this {
         this.mimeTypesValue = allowedTypes;
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('mimeType', function (value: unknown, path) {
+        this.addValidator('mimeType', function(value: unknown, path) {
             const fileValue = value as File;
             const allowedTypesText = allowedTypes.join(', ');
             const parameters = { value: fileValue.type, allowedTypes, allowedTypesText };
@@ -78,7 +78,7 @@ export class FileSchema extends BaseSchema<File, File> {
     maximumSizeInBytes(bytes: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'bytes'>): this {
         this.maximumSizeInBytesValue = bytes;
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximumSizeInBytes', function (value: unknown, path) {
+        this.addValidator('maximumSizeInBytes', function(value: unknown, path) {
             const fileValue = value as File;
             const parameters = { value: fileValue.size, bytes };
             if(fileValue.size > bytes) {
@@ -103,7 +103,7 @@ export class FileSchema extends BaseSchema<File, File> {
     minimumSizeInBytes(bytes: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'bytes'>): this {
         this.minimumSizeInBytesValue = bytes;
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimumSizeInBytes', function (value: unknown, path) {
+        this.addValidator('minimumSizeInBytes', function(value: unknown, path) {
             const fileValue = value as File;
             const parameters = { value: fileValue.size, bytes };
             if(fileValue.size < bytes) {

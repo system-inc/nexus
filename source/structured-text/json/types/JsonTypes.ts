@@ -2,13 +2,7 @@
 
 // Represents any possible JSON value.
 export type JsonType =
-    | string
-    | number
-    | boolean
-    | null
-    | JsonObjectInterface
-    | JsonArrayInterface
-    | ReadonlyJsonArrayInterface;
+    string | number | boolean | null | JsonObjectInterface | JsonArrayInterface | ReadonlyJsonArrayInterface;
 
 // Represents a JSON value that is a primitive.
 export type JsonPrimitiveType = string | number | boolean | null;

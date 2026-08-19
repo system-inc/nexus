@@ -56,7 +56,7 @@ export function resolvesToImportedBinding(
     for(const reference of scope.references) {
         if(reference.identifier !== node) continue;
         if(!reference.resolved) return false;
-        return reference.resolved.defs.some(function (definition) {
+        return reference.resolved.defs.some(function(definition) {
             return definition.type === 'ImportBinding';
         });
     }

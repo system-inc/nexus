@@ -6,10 +6,10 @@ import type {
 } from '@nexus/source/collections/Dictionary';
 import { dictionaryFrom } from '@nexus/source/collections/Dictionary';
 
-describe('Dictionary', function () {
-    describe('Type Definitions', function () {
-        describe('Dictionary<T> type', function () {
-            test('should accept string-to-string mappings', function () {
+describe('Dictionary', function() {
+    describe('Type Definitions', function() {
+        describe('Dictionary<T> type', function() {
+            test('should accept string-to-string mappings', function() {
                 const stringDict: DictionaryType<string> = {
                     key1: 'value1',
                     key2: 'value2',
@@ -21,7 +21,7 @@ describe('Dictionary', function () {
                 expect(stringDict.key3).toBe('value3');
             });
 
-            test('should accept string-to-number mappings', function () {
+            test('should accept string-to-number mappings', function() {
                 const numberDict: DictionaryType<number> = {
                     first: 1,
                     second: 2,
@@ -33,7 +33,7 @@ describe('Dictionary', function () {
                 expect(numberDict.third).toBe(3);
             });
 
-            test('should accept string-to-boolean mappings', function () {
+            test('should accept string-to-boolean mappings', function() {
                 const booleanDict: DictionaryType<boolean> = {
                     enabled: true,
                     disabled: false,
@@ -45,7 +45,7 @@ describe('Dictionary', function () {
                 expect(booleanDict.active).toBe(true);
             });
 
-            test('should accept string-to-object mappings', function () {
+            test('should accept string-to-object mappings', function() {
                 interface UserInterface {
                     name: string;
                     age: number;
@@ -62,7 +62,7 @@ describe('Dictionary', function () {
                 expect(userDict.user2.age).toBe(25);
             });
 
-            test('should accept string-to-array mappings', function () {
+            test('should accept string-to-array mappings', function() {
                 const arrayDict: DictionaryType<string[]> = {
                     fruits: ['apple', 'banana', 'orange'],
                     colors: ['red', 'green', 'blue'],
@@ -72,7 +72,7 @@ describe('Dictionary', function () {
                 expect(arrayDict.colors).toEqual(['red', 'green', 'blue']);
             });
 
-            test('should accept mixed value types with union types', function () {
+            test('should accept mixed value types with union types', function() {
                 const mixedDict: DictionaryType<string | number | boolean> = {
                     name: 'test',
                     count: 42,
@@ -84,14 +84,14 @@ describe('Dictionary', function () {
                 expect(mixedDict.enabled).toBe(true);
             });
 
-            test('should allow empty dictionaries', function () {
+            test('should allow empty dictionaries', function() {
                 const emptyDict: DictionaryType<string> = {};
                 expect(Object.keys(emptyDict)).toHaveLength(0);
             });
         });
 
-        describe('PartialDictionary<T> type', function () {
-            test('should allow optional values', function () {
+        describe('PartialDictionary<T> type', function() {
+            test('should allow optional values', function() {
                 const partialDict: PartialDictionaryType<string> = {
                     key1: 'value1',
                     key2: undefined,
@@ -101,7 +101,7 @@ describe('Dictionary', function () {
                 expect(partialDict.key2).toBeUndefined();
             });
 
-            test('should allow missing keys', function () {
+            test('should allow missing keys', function() {
                 const partialDict: PartialDictionaryType<number> = {
                     present: 42,
                 };
@@ -110,7 +110,7 @@ describe('Dictionary', function () {
                 expect(partialDict.missing).toBeUndefined();
             });
 
-            test('should work with object values', function () {
+            test('should work with object values', function() {
                 interface ConfigInterface {
                     enabled: boolean;
                     timeout: number;
@@ -126,14 +126,14 @@ describe('Dictionary', function () {
                 expect(configurationDict.development).toBeUndefined();
             });
 
-            test('should allow completely empty dictionaries', function () {
+            test('should allow completely empty dictionaries', function() {
                 const emptyPartialDict: PartialDictionaryType<string> = {};
                 expect(Object.keys(emptyPartialDict)).toHaveLength(0);
             });
         });
 
-        describe('RestrictedDictionary<T, K> type', function () {
-            test('should enforce specific keys with string literal types', function () {
+        describe('RestrictedDictionary<T, K> type', function() {
+            test('should enforce specific keys with string literal types', function() {
                 type ColorsType = 'red' | 'green' | 'blue';
                 const colorDict: RestrictedDictionaryType<string, ColorsType> = {
                     red: '#FF0000',
@@ -146,7 +146,7 @@ describe('Dictionary', function () {
                 expect(colorDict.blue).toBe('#0000FF');
             });
 
-            test('should work with different value types', function () {
+            test('should work with different value types', function() {
                 type MetricKeysType = 'cpu' | 'memory' | 'disk';
                 const metricsDict: RestrictedDictionaryType<number, MetricKeysType> = {
                     cpu: 85.5,
@@ -159,7 +159,7 @@ describe('Dictionary', function () {
                 expect(metricsDict.disk).toBe(45.0);
             });
 
-            test('should work with object values', function () {
+            test('should work with object values', function() {
                 type ConfigKeysType = 'database' | 'cache';
                 interface ConnectionConfigurationInterface {
                     host: string;
@@ -177,7 +177,7 @@ describe('Dictionary', function () {
                 expect(configurationDict.cache.port).toBe(6379);
             });
 
-            test('should work with single key type', function () {
+            test('should work with single key type', function() {
                 const singleKeyDict: RestrictedDictionaryType<boolean, 'enabled'> = {
                     enabled: true,
                 };
@@ -186,8 +186,8 @@ describe('Dictionary', function () {
             });
         });
 
-        describe('PartialRestrictedDictionary<T, K> type', function () {
-            test('should allow optional values for specific keys', function () {
+        describe('PartialRestrictedDictionary<T, K> type', function() {
+            test('should allow optional values for specific keys', function() {
                 type FeatureFlagsType = 'featureA' | 'featureB' | 'featureC';
                 const flagsDict: PartialRestrictedDictionaryType<boolean, FeatureFlagsType> = {
                     featureA: true,
@@ -199,7 +199,7 @@ describe('Dictionary', function () {
                 expect(flagsDict.featureC).toBeUndefined();
             });
 
-            test('should work with object values', function () {
+            test('should work with object values', function() {
                 type ServiceKeysType = 'auth' | 'billing' | 'analytics';
                 interface ServiceConfigurationInterface {
                     endpoint: string;
@@ -217,13 +217,13 @@ describe('Dictionary', function () {
                 expect(servicesDict.analytics).toBeUndefined();
             });
 
-            test('should allow completely empty dictionaries', function () {
+            test('should allow completely empty dictionaries', function() {
                 type KeysType = 'a' | 'b' | 'c';
                 const emptyDict: PartialRestrictedDictionaryType<string, KeysType> = {};
                 expect(Object.keys(emptyDict)).toHaveLength(0);
             });
 
-            test('should work with union value types', function () {
+            test('should work with union value types', function() {
                 type StatusKeysType = 'success' | 'error' | 'pending';
                 const statusDict: PartialRestrictedDictionaryType<string | number, StatusKeysType> = {
                     success: 'OK',
@@ -237,9 +237,9 @@ describe('Dictionary', function () {
         });
     });
 
-    describe('dictionaryFrom function', function () {
-        describe('basic functionality', function () {
-            test('should convert simple object to dictionary', function () {
+    describe('dictionaryFrom function', function() {
+        describe('basic functionality', function() {
+            test('should convert simple object to dictionary', function() {
                 const input = { a: 1, b: 2, c: 3 };
                 const result = dictionaryFrom(input);
 
@@ -247,7 +247,7 @@ describe('Dictionary', function () {
                 expect(typeof result).toBe('object');
             });
 
-            test('should handle empty objects', function () {
+            test('should handle empty objects', function() {
                 const input = {};
                 const result = dictionaryFrom(input);
 
@@ -255,7 +255,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toHaveLength(0);
             });
 
-            test('should handle objects with string values', function () {
+            test('should handle objects with string values', function() {
                 const input = {
                     name: 'John',
                     city: 'New York',
@@ -268,7 +268,7 @@ describe('Dictionary', function () {
                 expect(result.country).toBe('USA');
             });
 
-            test('should handle objects with number values', function () {
+            test('should handle objects with number values', function() {
                 const input = { width: 100, height: 200, depth: 50 };
                 const result = dictionaryFrom<number>(input);
 
@@ -277,7 +277,7 @@ describe('Dictionary', function () {
                 expect(result.depth).toBe(50);
             });
 
-            test('should handle objects with boolean values', function () {
+            test('should handle objects with boolean values', function() {
                 const input = { enabled: true, visible: false, active: true };
                 const result = dictionaryFrom<boolean>(input);
 
@@ -286,7 +286,7 @@ describe('Dictionary', function () {
                 expect(result.active).toBe(true);
             });
 
-            test('should handle objects with mixed value types', function () {
+            test('should handle objects with mixed value types', function() {
                 const input = {
                     name: 'test',
                     count: 42,
@@ -302,8 +302,8 @@ describe('Dictionary', function () {
             });
         });
 
-        describe('complex value types', function () {
-            test('should handle objects with array values', function () {
+        describe('complex value types', function() {
+            test('should handle objects with array values', function() {
                 const input = {
                     fruits: ['apple', 'banana'],
                     numbers: [1, 2, 3],
@@ -314,7 +314,7 @@ describe('Dictionary', function () {
                 expect(result.numbers).toEqual([1, 2, 3]);
             });
 
-            test('should handle objects with object values', function () {
+            test('should handle objects with object values', function() {
                 const input = {
                     user: { name: 'Alice', age: 30 },
                     config: { timeout: 5000, retries: 3 },
@@ -325,7 +325,7 @@ describe('Dictionary', function () {
                 expect(result.config).toEqual({ timeout: 5000, retries: 3 });
             });
 
-            test('should handle nested objects', function () {
+            test('should handle nested objects', function() {
                 const input = {
                     level1: {
                         level2: {
@@ -342,10 +342,10 @@ describe('Dictionary', function () {
                 });
             });
 
-            test('should handle objects with function values', function () {
+            test('should handle objects with function values', function() {
                 const input = {
                     handler: () => 'hello',
-                    processor: function (x: number) {
+                    processor: function(x: number) {
                         return x * 2;
                     },
                 };
@@ -357,7 +357,7 @@ describe('Dictionary', function () {
                 expect((result.processor as (x: number) => number)(5)).toBe(10);
             });
 
-            test('should handle objects with undefined and null values', function () {
+            test('should handle objects with undefined and null values', function() {
                 const input = {
                     defined: 'value',
                     undefined: undefined,
@@ -371,8 +371,8 @@ describe('Dictionary', function () {
             });
         });
 
-        describe('edge cases', function () {
-            test('should handle objects with symbol keys (filtered out)', function () {
+        describe('edge cases', function() {
+            test('should handle objects with symbol keys (filtered out)', function() {
                 const symbolKey = Symbol('key');
                 const input = {
                     stringKey: 'value',
@@ -385,7 +385,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toEqual(['stringKey']);
             });
 
-            test('should handle objects with non-enumerable properties (filtered out)', function () {
+            test('should handle objects with non-enumerable properties (filtered out)', function() {
                 const input = { visible: 'value' };
                 Object.defineProperty(input, 'hidden', {
                     value: 'hiddenValue',
@@ -399,7 +399,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toEqual(['visible']);
             });
 
-            test('should handle objects with getters and setters', function () {
+            test('should handle objects with getters and setters', function() {
                 const input = {
                     _value: 'internal',
                     get value() {
@@ -418,7 +418,7 @@ describe('Dictionary', function () {
                 expect(result.regularProp).toBe('regular');
             });
 
-            test('should handle objects created with Object.create(null)', function () {
+            test('should handle objects created with Object.create(null)', function() {
                 const input = Object.create(null);
                 input.key1 = 'value1';
                 input.key2 = 'value2';
@@ -430,7 +430,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toEqual(['key1', 'key2']);
             });
 
-            test('should handle frozen objects', function () {
+            test('should handle frozen objects', function() {
                 const input = Object.freeze({
                     frozen: 'value',
                     another: 'test',
@@ -442,7 +442,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toEqual(['frozen', 'another']);
             });
 
-            test('should handle sealed objects', function () {
+            test('should handle sealed objects', function() {
                 const input = Object.seal({ sealed: 'value', test: 123 });
                 const result = dictionaryFrom(input);
 
@@ -452,8 +452,8 @@ describe('Dictionary', function () {
             });
         });
 
-        describe('class instances and special objects', function () {
-            test('should handle class instances', function () {
+        describe('class instances and special objects', function() {
+            test('should handle class instances', function() {
                 class TestClass {
                     public prop1 = 'value1';
                     public prop2 = 42;
@@ -476,7 +476,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toEqual(['dynamicProperty', 'prop1', 'prop2']);
             });
 
-            test('should handle Date objects', function () {
+            test('should handle Date objects', function() {
                 const date = new Date('2023-01-01T00:00:00Z');
                 const result = dictionaryFrom(date);
 
@@ -484,7 +484,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toHaveLength(0);
             });
 
-            test('should handle Arrays (though not recommended)', function () {
+            test('should handle Arrays (though not recommended)', function() {
                 const array = ['a', 'b', 'c'];
                 const result = dictionaryFrom(array);
 
@@ -494,7 +494,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toEqual(['0', '1', '2']);
             });
 
-            test('should handle RegExp objects', function () {
+            test('should handle RegExp objects', function() {
                 const regex = /test/gi;
                 const result = dictionaryFrom(regex);
 
@@ -502,7 +502,7 @@ describe('Dictionary', function () {
                 expect(Object.keys(result)).toHaveLength(0);
             });
 
-            test('should handle Error objects', function () {
+            test('should handle Error objects', function() {
                 const error = new Error('Test error');
                 const result = dictionaryFrom(error);
 
@@ -512,8 +512,8 @@ describe('Dictionary', function () {
             });
         });
 
-        describe('return value properties', function () {
-            test('should return a new object (not the same reference)', function () {
+        describe('return value properties', function() {
+            test('should return a new object (not the same reference)', function() {
                 const input = { a: 1, b: 2 };
                 const result = dictionaryFrom(input);
 
@@ -521,7 +521,7 @@ describe('Dictionary', function () {
                 expect(result).toEqual(input);
             });
 
-            test('should maintain deep equality for nested objects', function () {
+            test('should maintain deep equality for nested objects', function() {
                 const input = {
                     nested: { value: 'test' },
                     array: [1, 2, 3],
@@ -532,7 +532,7 @@ describe('Dictionary', function () {
                 expect(result.array).toBe(input.array); // Same reference for arrays
             });
 
-            test('should have Object.prototype as prototype', function () {
+            test('should have Object.prototype as prototype', function() {
                 const input = { test: 'value' };
                 const result = dictionaryFrom(input);
 
@@ -541,7 +541,7 @@ describe('Dictionary', function () {
                 expect(result.toString).toBeDefined();
             });
 
-            test('should be extensible', function () {
+            test('should be extensible', function() {
                 const input = { existing: 'value' };
                 const result = dictionaryFrom(input);
 
@@ -551,8 +551,8 @@ describe('Dictionary', function () {
             });
         });
 
-        describe('type safety', function () {
-            test('should work with explicit generic type parameter', function () {
+        describe('type safety', function() {
+            test('should work with explicit generic type parameter', function() {
                 interface UserInterface {
                     name: string;
                     age: number;
@@ -571,7 +571,7 @@ describe('Dictionary', function () {
                 expect(result.user2.age).toBe(25);
             });
 
-            test('should work without explicit generic type parameter', function () {
+            test('should work without explicit generic type parameter', function() {
                 const input = { mixed: 'value', number: 42, bool: true };
                 const result = dictionaryFrom(input);
 
@@ -580,7 +580,7 @@ describe('Dictionary', function () {
                 expect(result.bool).toBe(true);
             });
 
-            test('should work with unknown value type', function () {
+            test('should work with unknown value type', function() {
                 const input = { anything: 'can be here', even: [1, 2, 3] };
                 const result = dictionaryFrom<unknown>(input);
 
@@ -590,8 +590,8 @@ describe('Dictionary', function () {
         });
     });
 
-    describe('Integration tests', function () {
-        test('should work with all dictionary types together', function () {
+    describe('Integration tests', function() {
+        test('should work with all dictionary types together', function() {
             // Create data using dictionaryFrom
             const sourceData = { name: 'test', value: 42, enabled: true };
             const dict = dictionaryFrom<string | number | boolean>(sourceData);
@@ -611,7 +611,7 @@ describe('Dictionary', function () {
             expect(partialDict.optional).toBeUndefined();
         });
 
-        test('should work in practical scenarios', function () {
+        test('should work in practical scenarios', function() {
             // Configuration management scenario
             type ConfigKeysType = 'database' | 'cache' | 'logging';
 
@@ -647,7 +647,7 @@ describe('Dictionary', function () {
             expect(overrides.cache).toBeUndefined();
         });
 
-        test('should handle complex transformation pipelines', function () {
+        test('should handle complex transformation pipelines', function() {
             // Start with complex object
             const complexInput = {
                 users: {

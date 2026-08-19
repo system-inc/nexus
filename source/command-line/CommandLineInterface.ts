@@ -429,7 +429,7 @@ export abstract class CommandLineInterface {
 // Instantiate and run, with top-level error handling so a rejected promise surfaces as a readable
 // line and a non-zero status rather than an unhandled-rejection trace.
 export function runCommandLineInterface(commandLineInterface: CommandLineInterface): void {
-    commandLineInterface.run().catch(function (error: unknown) {
+    commandLineInterface.run().catch(function(error: unknown) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
         process.exit(1);
     });

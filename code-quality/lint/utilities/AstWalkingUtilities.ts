@@ -162,7 +162,7 @@ export function mergeVisitors(...visitorMaps: TypeScriptEsLint.RuleListener[]): 
             continue;
         }
         const callbacksCopy = callbacks.slice();
-        merged[key] = function (node: TypeScriptEsTree.Node): void {
+        merged[key] = function(node: TypeScriptEsTree.Node): void {
             for(const callback of callbacksCopy) {
                 callback(node);
             }

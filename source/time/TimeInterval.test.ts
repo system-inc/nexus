@@ -1,8 +1,8 @@
 import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
 
-describe('TimeInterval', function () {
-    describe('TimeInterval enum', function () {
-        it('should have correct enum values', function () {
+describe('TimeInterval', function() {
+    describe('TimeInterval enum', function() {
+        it('should have correct enum values', function() {
             expect(TimeIntervalKind.Minute).toBe('Minute');
             expect(TimeIntervalKind.Hour).toBe('Hour');
             expect(TimeIntervalKind.HourOfDay).toBe('HourOfDay');
@@ -17,7 +17,7 @@ describe('TimeInterval', function () {
             expect(TimeIntervalKind.Year).toBe('Year');
         });
 
-        it('should have all expected enum keys', function () {
+        it('should have all expected enum keys', function() {
             const enumKeys = Object.keys(TimeIntervalKind);
             const expectedKeys = [
                 'Minute',
@@ -44,13 +44,13 @@ describe('TimeInterval', function () {
             expect(enumKeys).toHaveLength(12);
         });
 
-        it('should have string values for all enum members', function () {
-            Object.values(TimeIntervalKind).forEach(function (value) {
+        it('should have string values for all enum members', function() {
+            Object.values(TimeIntervalKind).forEach(function(value) {
                 expect(typeof value).toBe('string');
             });
         });
 
-        it('should be usable in switch statements', function () {
+        it('should be usable in switch statements', function() {
             function getIntervalDescription(interval: TimeIntervalKindType): string {
                 switch(interval) {
                     case TimeIntervalKind.Hour:

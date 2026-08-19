@@ -97,7 +97,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
         function blockCommentFromRun(run: TypeScriptEsTree.Comment[]): string {
             const indent = ' '.repeat(run[0]!.loc.start.column);
             const body = run
-                .map(function (comment) {
+                .map(function(comment) {
                     const text = comment.value.replace(/^ /, '');
                     return text.trim() === '' ? `${indent} *` : `${indent} * ${text}`;
                 })
@@ -113,7 +113,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
 
             // A `*/` anywhere in the text would close the block early, so report without a fix and
             // let a human decide how to phrase it.
-            const canFix = !run.some(function (comment) {
+            const canFix = !run.some(function(comment) {
                 return comment.value.includes('*/');
             });
 
@@ -122,7 +122,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
                 messageId: 'longLineComment',
                 data: { lineCount: String(run.length), maximum: String(maximumLineCount) },
                 fix: canFix
-                    ? function (fixer) {
+                    ? function(fixer) {
                           return fixer.replaceTextRange([first.range[0], last.range[1]], blockCommentFromRun(run));
                       }
                     : undefined,
@@ -133,7 +133,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
             'Program:exit'() {
                 let run: TypeScriptEsTree.Comment[] = [];
 
-                context.sourceCode.getAllComments().forEach(function (comment) {
+                context.sourceCode.getAllComments().forEach(function(comment) {
                     const isFoldable =
                         comment.type === 'Line' && isOwnLineComment(comment, sourceLines) && !isDirective(comment);
                     if(!isFoldable) {

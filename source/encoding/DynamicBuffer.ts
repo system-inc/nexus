@@ -68,7 +68,7 @@ export class DynamicBuffer {
     }
 
     findIndex(searchValue: number): number {
-        return this.view.findIndex(function (value) {
+        return this.view.findIndex(function(value) {
             return value === searchValue;
         });
     }

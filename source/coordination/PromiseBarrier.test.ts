@@ -1,24 +1,24 @@
 import { PromiseBarrier } from '@nexus/source/coordination/PromiseBarrier';
 
-describe('PromiseBarrier', function () {
-    beforeEach(function () {
+describe('PromiseBarrier', function() {
+    beforeEach(function() {
         jest.useFakeTimers();
     });
 
-    afterEach(function () {
+    afterEach(function() {
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
 
-    describe('constructor', function () {
-        it('should create empty barrier', function () {
+    describe('constructor', function() {
+        it('should create empty barrier', function() {
             const barrier = new PromiseBarrier();
             expect(barrier.size).toBe(0);
         });
     });
 
-    describe('size property', function () {
-        it('should return current number of promises', function () {
+    describe('size property', function() {
+        it('should return current number of promises', function() {
             const barrier = new PromiseBarrier();
             expect(barrier.size).toBe(0);
 
@@ -29,7 +29,7 @@ describe('PromiseBarrier', function () {
             expect(barrier.size).toBe(2);
         });
 
-        it('should decrease after promises settle', async function () {
+        it('should decrease after promises settle', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
@@ -43,8 +43,8 @@ describe('PromiseBarrier', function () {
         });
     });
 
-    describe('add method', function () {
-        it('should add resolved promise', async function () {
+    describe('add method', function() {
+        it('should add resolved promise', async function() {
             const barrier = new PromiseBarrier();
             const promise = Promise.resolve('test');
 
@@ -57,7 +57,7 @@ describe('PromiseBarrier', function () {
             expect(barrier.size).toBe(0);
         });
 
-        it('should add rejected promise', async function () {
+        it('should add rejected promise', async function() {
             const barrier = new PromiseBarrier();
 
             // Create a promise that's already rejected and catch it
@@ -71,10 +71,10 @@ describe('PromiseBarrier', function () {
             expect(barrier.size).toBe(0);
         });
 
-        it('should add pending promise', async function () {
+        it('should add pending promise', async function() {
             const barrier = new PromiseBarrier();
             let resolvePromise: (value: string) => void;
-            const promise = new Promise<string>(function (resolve) {
+            const promise = new Promise<string>(function(resolve) {
                 resolvePromise = resolve;
             });
 
@@ -93,18 +93,18 @@ describe('PromiseBarrier', function () {
             expect(barrier.size).toBe(0);
         });
 
-        it('should throw error when adding after wait has resolved', async function () {
+        it('should throw error when adding after wait has resolved', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
             await barrier.wait();
 
-            expect(function () {
+            expect(function() {
                 barrier.add(Promise.resolve(2));
             }).toThrow('Cannot add promises after wait() has resolved');
         });
 
-        it('should handle multiple promise types', async function () {
+        it('should handle multiple promise types', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve('string'));
@@ -121,8 +121,8 @@ describe('PromiseBarrier', function () {
         });
     });
 
-    describe('wait method', function () {
-        it('should resolve immediately when no promises added', async function () {
+    describe('wait method', function() {
+        it('should resolve immediately when no promises added', async function() {
             const barrier = new PromiseBarrier();
 
             const startTime = Date.now();
@@ -132,16 +132,16 @@ describe('PromiseBarrier', function () {
             expect(endTime - startTime).toBeLessThan(10);
         });
 
-        it('should resolve when all promises settle', async function () {
+        it('should resolve when all promises settle', async function() {
             const barrier = new PromiseBarrier();
 
             let resolve1: (value: string) => void;
             let resolve2: (value: number) => void;
 
-            const promise1 = new Promise<string>(function (resolve) {
+            const promise1 = new Promise<string>(function(resolve) {
                 resolve1 = resolve;
             });
-            const promise2 = new Promise<number>(function (resolve) {
+            const promise2 = new Promise<number>(function(resolve) {
                 resolve2 = resolve;
             });
 
@@ -149,7 +149,7 @@ describe('PromiseBarrier', function () {
             barrier.add(promise2);
 
             let waitResolved = false;
-            const waitPromise = barrier.wait().then(function () {
+            const waitPromise = barrier.wait().then(function() {
                 waitResolved = true;
             });
 
@@ -169,16 +169,16 @@ describe('PromiseBarrier', function () {
             expect(waitResolved).toBe(true);
         });
 
-        it('should resolve when promises reject', async function () {
+        it('should resolve when promises reject', async function() {
             const barrier = new PromiseBarrier();
 
             let reject1: (reason: unknown) => void;
             let reject2: (reason: unknown) => void;
 
-            const promise1 = new Promise<string>(function (resolve, reject) {
+            const promise1 = new Promise<string>(function(resolve, reject) {
                 reject1 = reject;
             }).catch(() => {});
-            const promise2 = new Promise<number>(function (resolve, reject) {
+            const promise2 = new Promise<number>(function(resolve, reject) {
                 reject2 = reject;
             }).catch(() => {});
 
@@ -186,7 +186,7 @@ describe('PromiseBarrier', function () {
             barrier.add(promise2);
 
             let waitResolved = false;
-            const waitPromise = barrier.wait().then(function () {
+            const waitPromise = barrier.wait().then(function() {
                 waitResolved = true;
             });
 
@@ -206,38 +206,38 @@ describe('PromiseBarrier', function () {
             expect(waitResolved).toBe(true);
         });
 
-        it('should resolve with mixed resolved and rejected promises', async function () {
+        it('should resolve with mixed resolved and rejected promises', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve('success'));
             barrier.add(Promise.reject(new Error('failure')).catch(() => {}));
 
             let waitResolved = false;
-            await barrier.wait().then(function () {
+            await barrier.wait().then(function() {
                 waitResolved = true;
             });
 
             expect(waitResolved).toBe(true);
         });
 
-        it('should handle promises added after wait is called', async function () {
+        it('should handle promises added after wait is called', async function() {
             const barrier = new PromiseBarrier();
 
             let resolve1: (value: string) => void;
-            const promise1 = new Promise<string>(function (resolve) {
+            const promise1 = new Promise<string>(function(resolve) {
                 resolve1 = resolve;
             });
 
             barrier.add(promise1);
 
             let waitResolved = false;
-            const waitPromise = barrier.wait().then(function () {
+            const waitPromise = barrier.wait().then(function() {
                 waitResolved = true;
             });
 
             // Add another promise while waiting
             let resolve2: (value: number) => void;
-            const promise2 = new Promise<number>(function (resolve) {
+            const promise2 = new Promise<number>(function(resolve) {
                 resolve2 = resolve;
             });
             barrier.add(promise2);
@@ -253,7 +253,7 @@ describe('PromiseBarrier', function () {
             expect(waitResolved).toBe(true);
         });
 
-        it('should be callable multiple times', async function () {
+        it('should be callable multiple times', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
@@ -270,26 +270,26 @@ describe('PromiseBarrier', function () {
         });
     });
 
-    describe('integration scenarios', function () {
-        it('should coordinate multiple async operations', async function () {
+    describe('integration scenarios', function() {
+        it('should coordinate multiple async operations', async function() {
             const barrier = new PromiseBarrier();
             const results: string[] = [];
 
-            const operation1 = async function () {
+            const operation1 = async function() {
                 const timeout = new Promise((resolve) => setTimeout(resolve, 50));
                 jest.advanceTimersByTime(50);
                 await timeout;
                 results.push('op1');
             };
 
-            const operation2 = async function () {
+            const operation2 = async function() {
                 const timeout = new Promise((resolve) => setTimeout(resolve, 30));
                 jest.advanceTimersByTime(30);
                 await timeout;
                 results.push('op2');
             };
 
-            const operation3 = async function () {
+            const operation3 = async function() {
                 const timeout = new Promise((resolve) => setTimeout(resolve, 20));
                 jest.advanceTimersByTime(20);
                 await timeout;
@@ -308,30 +308,30 @@ describe('PromiseBarrier', function () {
             expect(results).toContain('op3');
         });
 
-        it('should handle dynamic promise addition', async function () {
+        it('should handle dynamic promise addition', async function() {
             const barrier = new PromiseBarrier();
             const results: number[] = [];
 
             // Add initial promises
             barrier.add(
-                Promise.resolve(1).then(function (value) {
+                Promise.resolve(1).then(function(value) {
                     results.push(value);
                 }),
             );
             barrier.add(
-                Promise.resolve(2).then(function (value) {
+                Promise.resolve(2).then(function(value) {
                     results.push(value);
                 }),
             );
 
             // Add more promises synchronously to avoid race conditions
             barrier.add(
-                Promise.resolve(3).then(function (value) {
+                Promise.resolve(3).then(function(value) {
                     results.push(value);
                 }),
             );
             barrier.add(
-                Promise.resolve(4).then(function (value) {
+                Promise.resolve(4).then(function(value) {
                     results.push(value);
                 }),
             );
@@ -345,7 +345,7 @@ describe('PromiseBarrier', function () {
             expect(results).toContain(4);
         });
 
-        it('should work with different promise types and timings', async function () {
+        it('should work with different promise types and timings', async function() {
             const barrier = new PromiseBarrier();
 
             // Fast resolving promise
@@ -353,7 +353,7 @@ describe('PromiseBarrier', function () {
 
             // Slow resolving promise
             barrier.add(
-                new Promise(function (resolve) {
+                new Promise(function(resolve) {
                     setTimeout(() => resolve('slow'), 50);
                 }),
             );
@@ -363,7 +363,7 @@ describe('PromiseBarrier', function () {
 
             // Promise that resolves after rejection
             barrier.add(
-                new Promise(function (resolve) {
+                new Promise(function(resolve) {
                     setTimeout(() => resolve('after-reject'), 25);
                 }),
             );
@@ -377,19 +377,19 @@ describe('PromiseBarrier', function () {
         });
     });
 
-    describe('edge cases', function () {
-        it('should handle empty barrier wait', async function () {
+    describe('edge cases', function() {
+        it('should handle empty barrier wait', async function() {
             const barrier = new PromiseBarrier();
 
             let resolved = false;
-            await barrier.wait().then(function () {
+            await barrier.wait().then(function() {
                 resolved = true;
             });
 
             expect(resolved).toBe(true);
         });
 
-        it('should handle promises that resolve synchronously', async function () {
+        it('should handle promises that resolve synchronously', async function() {
             const barrier = new PromiseBarrier();
 
             // Create promises that resolve synchronously
@@ -404,7 +404,7 @@ describe('PromiseBarrier', function () {
             expect(barrier.size).toBe(0);
         });
 
-        it('should handle large number of promises', async function () {
+        it('should handle large number of promises', async function() {
             const barrier = new PromiseBarrier();
 
             // Add many promises
@@ -419,11 +419,11 @@ describe('PromiseBarrier', function () {
             expect(barrier.size).toBe(0);
         });
 
-        it('should handle promise addition race condition', async function () {
+        it('should handle promise addition race condition', async function() {
             const barrier = new PromiseBarrier();
 
             let resolve1: (value: string) => void;
-            const promise1 = new Promise<string>(function (resolve) {
+            const promise1 = new Promise<string>(function(resolve) {
                 resolve1 = resolve;
             });
 
@@ -445,14 +445,14 @@ describe('PromiseBarrier', function () {
             await waitPromise;
         });
 
-        it('should maintain settled state correctly', async function () {
+        it('should maintain settled state correctly', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
             await barrier.wait();
 
             // Barrier should be settled
-            expect(function () {
+            expect(function() {
                 barrier.add(Promise.resolve(2));
             }).toThrow();
 

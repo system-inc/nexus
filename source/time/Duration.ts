@@ -54,7 +54,7 @@ export function parseDuration(durationString: string): DurationComponentsInterfa
     }
 
     const components = {} as DurationComponentsInterface;
-    durationUnits.forEach(function (unit, index) {
+    durationUnits.forEach(function(unit, index) {
         components[unit] = parseFloat(unitMatches[index] ?? '0') || 0;
     });
     return components;

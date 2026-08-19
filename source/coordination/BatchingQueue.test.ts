@@ -1,32 +1,32 @@
 import { BatchingQueue } from '@nexus/source/coordination/BatchingQueue';
 
-describe('BatchingQueue', function () {
+describe('BatchingQueue', function() {
     let onFlushSpy: jest.MockedFunction<(items: string[]) => void>;
 
-    beforeEach(function () {
+    beforeEach(function() {
         jest.useFakeTimers();
         onFlushSpy = jest.fn();
     });
 
-    afterEach(function () {
+    afterEach(function() {
         jest.useRealTimers();
         jest.clearAllMocks();
     });
 
-    describe('constructor', function () {
-        it('should create queue with specified parameters', function () {
+    describe('constructor', function() {
+        it('should create queue with specified parameters', function() {
             const queue = new BatchingQueue(1000, onFlushSpy, 10);
             expect(queue).toBeInstanceOf(BatchingQueue);
         });
 
-        it('should create queue without maximumBatchSize', function () {
+        it('should create queue without maximumBatchSize', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
             expect(queue).toBeInstanceOf(BatchingQueue);
         });
     });
 
-    describe('push method', function () {
-        it('should add item to queue', function () {
+    describe('push method', function() {
+        it('should add item to queue', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -34,7 +34,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).not.toHaveBeenCalled();
         });
 
-        it('should flush when maximumBatchSize is reached', function () {
+        it('should flush when maximumBatchSize is reached', function() {
             const queue = new BatchingQueue(1000, onFlushSpy, 2);
 
             queue.push('item1');
@@ -44,7 +44,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
         });
 
-        it('should reset timeout when new item is added', function () {
+        it('should reset timeout when new item is added', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -60,7 +60,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
         });
 
-        it('should not push items when canceled', function () {
+        it('should not push items when canceled', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.cancel();
@@ -71,8 +71,8 @@ describe('BatchingQueue', function () {
         });
     });
 
-    describe('timeout flushing', function () {
-        it('should flush after timeout duration', function () {
+    describe('timeout flushing', function() {
+        it('should flush after timeout duration', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -82,7 +82,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
         });
 
-        it('should flush multiple items after timeout', function () {
+        it('should flush multiple items after timeout', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -93,7 +93,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2', 'item3']);
         });
 
-        it('should handle different timeout durations', function () {
+        it('should handle different timeout durations', function() {
             const queue = new BatchingQueue(500, onFlushSpy);
 
             queue.push('item1');
@@ -106,8 +106,8 @@ describe('BatchingQueue', function () {
         });
     });
 
-    describe('flush method', function () {
-        it('should flush items immediately', function () {
+    describe('flush method', function() {
+        it('should flush items immediately', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -117,7 +117,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
         });
 
-        it('should clear timeout when flushing manually', function () {
+        it('should clear timeout when flushing manually', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -129,7 +129,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledTimes(1);
         });
 
-        it('should not flush when queue is empty', function () {
+        it('should not flush when queue is empty', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.flush();
@@ -137,7 +137,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).not.toHaveBeenCalled();
         });
 
-        it('should clear queue after flushing', function () {
+        it('should clear queue after flushing', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -149,8 +149,8 @@ describe('BatchingQueue', function () {
         });
     });
 
-    describe('cancel method', function () {
-        it('should cancel queue and clear items', function () {
+    describe('cancel method', function() {
+        it('should cancel queue and clear items', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -161,7 +161,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).not.toHaveBeenCalled();
         });
 
-        it('should clear timeout when canceling', function () {
+        it('should clear timeout when canceling', function() {
             const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
             const queue = new BatchingQueue(1000, onFlushSpy);
 
@@ -171,7 +171,7 @@ describe('BatchingQueue', function () {
             expect(clearTimeoutSpy).toHaveBeenCalled();
         });
 
-        it('should prevent new items from being added after cancel', function () {
+        it('should prevent new items from being added after cancel', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.cancel();
@@ -182,8 +182,8 @@ describe('BatchingQueue', function () {
         });
     });
 
-    describe('reset method', function () {
-        it('should reset canceled state', function () {
+    describe('reset method', function() {
+        it('should reset canceled state', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.cancel();
@@ -195,8 +195,8 @@ describe('BatchingQueue', function () {
         });
     });
 
-    describe('complex scenarios', function () {
-        it('should handle mixed push and flush operations', function () {
+    describe('complex scenarios', function() {
+        it('should handle mixed push and flush operations', function() {
             const queue = new BatchingQueue(1000, onFlushSpy, 3);
 
             queue.push('item1');
@@ -215,7 +215,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledTimes(2);
         });
 
-        it('should handle rapid consecutive pushes under maximumBatchSize', function () {
+        it('should handle rapid consecutive pushes under maximumBatchSize', function() {
             const queue = new BatchingQueue(1000, onFlushSpy, 5);
 
             queue.push('item1');
@@ -226,7 +226,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2', 'item3']);
         });
 
-        it('should handle timeout after maximumBatchSize flush', function () {
+        it('should handle timeout after maximumBatchSize flush', function() {
             const queue = new BatchingQueue(1000, onFlushSpy, 2);
 
             // Trigger maximumBatchSize flush
@@ -242,7 +242,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledTimes(2);
         });
 
-        it('should handle multiple timeout resets', function () {
+        it('should handle multiple timeout resets', function() {
             const queue = new BatchingQueue(1000, onFlushSpy);
 
             queue.push('item1');
@@ -262,8 +262,8 @@ describe('BatchingQueue', function () {
         });
     });
 
-    describe('edge cases', function () {
-        it('should handle zero timeout duration', function () {
+    describe('edge cases', function() {
+        it('should handle zero timeout duration', function() {
             const queue = new BatchingQueue(0, onFlushSpy);
 
             queue.push('item1');
@@ -272,7 +272,7 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
         });
 
-        it('should handle maximumBatchSize of 1', function () {
+        it('should handle maximumBatchSize of 1', function() {
             const queue = new BatchingQueue(1000, onFlushSpy, 1);
 
             queue.push('item1');
@@ -284,19 +284,19 @@ describe('BatchingQueue', function () {
             expect(onFlushSpy).toHaveBeenCalledTimes(2);
         });
 
-        it('should handle onFlush callback throwing error', function () {
-            const errorCallback = jest.fn().mockImplementation(function () {
+        it('should handle onFlush callback throwing error', function() {
+            const errorCallback = jest.fn().mockImplementation(function() {
                 throw new Error('Flush error');
             });
             const queue = new BatchingQueue(1000, errorCallback);
 
-            expect(function () {
+            expect(function() {
                 queue.push('item1');
                 queue.flush();
             }).toThrow('Flush error');
         });
 
-        it('should handle different data types', function () {
+        it('should handle different data types', function() {
             const numberQueue = new BatchingQueue<number>(1000, jest.fn());
             const objectQueue = new BatchingQueue<{ id: number }>(1000, jest.fn());
 
@@ -304,7 +304,7 @@ describe('BatchingQueue', function () {
             objectQueue.push({ id: 1 });
 
             // Should not throw errors
-            expect(function () {
+            expect(function() {
                 numberQueue.flush();
                 objectQueue.flush();
             }).not.toThrow();

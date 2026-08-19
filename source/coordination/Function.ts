@@ -52,7 +52,7 @@ export function createDelayedUntilIdleFunction<T extends (...functionArguments: 
         // arguments
         clearPendingTimeout();
         pendingArguments = executedFunctionArguments;
-        timeoutHandle = setTimeout(function () {
+        timeoutHandle = setTimeout(function() {
             // Snapshot and null the state before invoking, so the slot is empty while functionToInvoke
             // runs. If the wrapped function synchronously schedules a fresh call (rare, but possible
             // when the side effect feeds back into the same input) that call lands in a clean slot
@@ -101,7 +101,7 @@ export function createDelayedFunction<T extends (...functionArguments: never[]) 
     delayInMilliseconds: number,
 ): (...functionToInvokeArguments: Parameters<T>) => void {
     return function delayed(...executedFunctionArguments: Parameters<T>) {
-        setTimeout(function () {
+        setTimeout(function() {
             functionToInvoke(...executedFunctionArguments);
         }, delayInMilliseconds);
     };
@@ -131,7 +131,7 @@ export function createThrottledFunction<T extends (...functionArguments: never[]
         if(!isThrottled) {
             functionToInvoke(...executedFunctionArguments);
             isThrottled = true;
-            setTimeout(function () {
+            setTimeout(function() {
                 isThrottled = false;
             }, throttleIntervalInMilliseconds);
         }

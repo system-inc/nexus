@@ -7,10 +7,10 @@ Object.defineProperty(global, 'crypto', {
     },
 });
 
-describe('BackoffTask', function () {
+describe('BackoffTask', function() {
     let consoleLogSpy: jest.SpyInstance;
 
-    beforeEach(function () {
+    beforeEach(function() {
         jest.clearAllTimers();
         jest.useFakeTimers();
         consoleLogSpy = jest.spyOn(console, 'log').mockImplementation();
@@ -18,20 +18,20 @@ describe('BackoffTask', function () {
         jest.spyOn(global, 'clearTimeout');
     });
 
-    afterEach(function () {
+    afterEach(function() {
         jest.useRealTimers();
         jest.restoreAllMocks();
     });
 
-    describe('constructor', function () {
-        it('should create task with default options', function () {
+    describe('constructor', function() {
+        it('should create task with default options', function() {
             const task = jest.fn();
             const backoffTask = new BackoffTask(task);
 
             expect(backoffTask.taskId).toBe('test-uuid-123');
         });
 
-        it('should create task with custom options', function () {
+        it('should create task with custom options', function() {
             const task = jest.fn();
             const backoffTask = new BackoffTask(task, {
                 taskId: 'custom-id',
@@ -45,8 +45,8 @@ describe('BackoffTask', function () {
         });
     });
 
-    describe('static run method', function () {
-        it('should create and run task successfully', async function () {
+    describe('static run method', function() {
+        it('should create and run task successfully', async function() {
             const task = jest.fn().mockResolvedValue('success');
 
             const resultPromise = BackoffTask.run(task);
@@ -58,8 +58,8 @@ describe('BackoffTask', function () {
         });
     });
 
-    describe('run method', function () {
-        it('should succeed on first attempt', async function () {
+    describe('run method', function() {
+        it('should succeed on first attempt', async function() {
             const task = jest.fn().mockResolvedValue('success');
             const backoffTask = new BackoffTask(task);
 
@@ -71,7 +71,7 @@ describe('BackoffTask', function () {
             expect(task).toHaveBeenCalledTimes(1);
         });
 
-        it('should retry on failure and eventually succeed', async function () {
+        it('should retry on failure and eventually succeed', async function() {
             const task = jest.fn().mockRejectedValueOnce(new Error('Attempt 1 failed')).mockResolvedValue('success');
 
             const backoffTask = new BackoffTask(task, { initialBackoff: 100 });
@@ -90,7 +90,7 @@ describe('BackoffTask', function () {
             expect(task).toHaveBeenCalledTimes(2);
         });
 
-        it('should fail after max attempts', async function () {
+        it('should fail after max attempts', async function() {
             const error = new Error('Task failed');
             const task = jest.fn().mockRejectedValue(error);
             const backoffTask = new BackoffTask(task, {
@@ -110,7 +110,7 @@ describe('BackoffTask', function () {
             expect(task).toHaveBeenCalledTimes(2);
         });
 
-        it('should throw error if already running', async function () {
+        it('should throw error if already running', async function() {
             const task = jest.fn().mockImplementation(() => new Promise(() => {})); // Never resolves
             const backoffTask = new BackoffTask(task);
 
@@ -120,7 +120,7 @@ describe('BackoffTask', function () {
             await expect(backoffTask.run()).rejects.toThrow('Task is already running');
         });
 
-        it('should calculate backoff correctly', async function () {
+        it('should calculate backoff correctly', async function() {
             const task = jest
                 .fn()
                 .mockRejectedValueOnce(new Error('Attempt 1 failed'))
@@ -155,7 +155,7 @@ describe('BackoffTask', function () {
             expect(result).toBe('success');
         });
 
-        it('should respect max backoff', async function () {
+        it('should respect max backoff', async function() {
             const task = jest.fn().mockRejectedValueOnce(new Error('Attempt 1 failed')).mockResolvedValue('success');
 
             const backoffTask = new BackoffTask(task, {
@@ -177,8 +177,8 @@ describe('BackoffTask', function () {
         });
     });
 
-    describe('interrupt method', function () {
-        it('should interrupt running task', async function () {
+    describe('interrupt method', function() {
+        it('should interrupt running task', async function() {
             const task = jest
                 .fn()
                 .mockRejectedValueOnce(new Error('Attempt 1 failed'))
@@ -200,7 +200,7 @@ describe('BackoffTask', function () {
             await expect(resultPromise).rejects.toThrow('Task was interrupted: test-uuid-123');
         });
 
-        it('should clear timeout when interrupting', async function () {
+        it('should clear timeout when interrupting', async function() {
             const task = jest.fn().mockRejectedValue(new Error('Failed'));
             const backoffTask = new BackoffTask(task, {
                 maximumAttempts: 2,
@@ -225,8 +225,8 @@ describe('BackoffTask', function () {
         });
     });
 
-    describe('resetAttempts method', function () {
-        it('should reset attempt count', function () {
+    describe('resetAttempts method', function() {
+        it('should reset attempt count', function() {
             const task = jest.fn();
             const backoffTask = new BackoffTask(task);
 
@@ -242,8 +242,8 @@ describe('BackoffTask', function () {
         });
     });
 
-    describe('logging', function () {
-        it('should log errors by default', async function () {
+    describe('logging', function() {
+        it('should log errors by default', async function() {
             const error = new Error('Task failed');
             const task = jest.fn().mockRejectedValue(error);
             const backoffTask = new BackoffTask(task, { maximumAttempts: 1 });
@@ -255,7 +255,7 @@ describe('BackoffTask', function () {
             expect(consoleLogSpy).toHaveBeenCalledWith('Task: test-uuid-123:1 Task failed: ', error);
         });
 
-        it('should log debug messages when logLevel is debug', async function () {
+        it('should log debug messages when logLevel is debug', async function() {
             const task = jest.fn().mockResolvedValue('success');
             const backoffTask = new BackoffTask(task, { logLevel: 'debug' });
 
@@ -267,7 +267,7 @@ describe('BackoffTask', function () {
             expect(consoleLogSpy).toHaveBeenCalledWith('Task: test-uuid-123:1 Task completed');
         });
 
-        it('should not log debug messages when logLevel is error', async function () {
+        it('should not log debug messages when logLevel is error', async function() {
             const task = jest.fn().mockResolvedValue('success');
             const backoffTask = new BackoffTask(task, { logLevel: 'error' });
 
@@ -279,7 +279,7 @@ describe('BackoffTask', function () {
             expect(consoleLogSpy).not.toHaveBeenCalledWith('Task: test-uuid-123:1 Task completed');
         });
 
-        it('should log waiting message in debug mode', async function () {
+        it('should log waiting message in debug mode', async function() {
             const task = jest.fn().mockRejectedValueOnce(new Error('Attempt 1 failed')).mockResolvedValue('success');
 
             const backoffTask = new BackoffTask(task, {
@@ -298,9 +298,9 @@ describe('BackoffTask', function () {
         });
     });
 
-    describe('edge cases', function () {
-        it('should handle task that throws synchronously', async function () {
-            const task = jest.fn().mockImplementation(function () {
+    describe('edge cases', function() {
+        it('should handle task that throws synchronously', async function() {
+            const task = jest.fn().mockImplementation(function() {
                 throw new Error('Sync error');
             });
             const backoffTask = new BackoffTask(task, { maximumAttempts: 1 });
@@ -311,7 +311,7 @@ describe('BackoffTask', function () {
             await expect(resultPromise).rejects.toThrow('Sync error');
         });
 
-        it('should handle maximumAttempts of 1', async function () {
+        it('should handle maximumAttempts of 1', async function() {
             const task = jest.fn().mockRejectedValue(new Error('Failed'));
             const backoffTask = new BackoffTask(task, { maximumAttempts: 1 });
 
@@ -322,7 +322,7 @@ describe('BackoffTask', function () {
             expect(task).toHaveBeenCalledTimes(1);
         });
 
-        it('should handle zero initial backoff', async function () {
+        it('should handle zero initial backoff', async function() {
             const task = jest.fn().mockRejectedValueOnce(new Error('Failed')).mockResolvedValue('success');
 
             const backoffTask = new BackoffTask(task, {

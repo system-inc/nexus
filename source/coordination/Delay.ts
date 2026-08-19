@@ -19,7 +19,7 @@
  * await delay(200); // Continues 200ms later
  */
 export function delay(durationInMilliseconds: number): Promise<void> {
-    return new Promise(function (resolve) {
+    return new Promise(function(resolve) {
         setTimeout(resolve, durationInMilliseconds);
     });
 }

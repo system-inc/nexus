@@ -2,35 +2,35 @@ import { Decimal } from '@nexus/source/numbers/Decimal';
 
 import { MonetaryDecimal, MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimal';
 
-describe('MonetaryDecimal', function () {
-    describe('constructor', function () {
-        it('should correctly initialize from various types', function () {
+describe('MonetaryDecimal', function() {
+    describe('constructor', function() {
+        it('should correctly initialize from various types', function() {
             expect(new MonetaryDecimal(100).toNumber()).toBe(100);
             expect(new MonetaryDecimal('200').toNumber()).toBe(200);
             expect(new MonetaryDecimal(new MonetaryDecimal(300)).toNumber()).toBe(300);
         });
 
-        it('should handle zero values', function () {
+        it('should handle zero values', function() {
             expect(new MonetaryDecimal(0).toNumber()).toBe(0);
             expect(new MonetaryDecimal('0').toNumber()).toBe(0);
         });
 
-        it('should handle negative values', function () {
+        it('should handle negative values', function() {
             expect(new MonetaryDecimal(-100).toNumber()).toBe(-100);
             expect(new MonetaryDecimal('-150').toNumber()).toBe(-150);
         });
 
-        it('should handle Decimal input', function () {
+        it('should handle Decimal input', function() {
             const decimal = new Decimal(500);
             expect(new MonetaryDecimal(decimal).toNumber()).toBe(500);
         });
 
-        it('should handle large integer values', function () {
+        it('should handle large integer values', function() {
             const largeValue = 999999999;
             expect(new MonetaryDecimal(largeValue).toNumber()).toBe(largeValue);
         });
 
-        it('should throw an error for non-integer values', function () {
+        it('should throw an error for non-integer values', function() {
             expect(() => new MonetaryDecimal(123.45)).toThrow('MonetaryDecimal can only accept integer[cent] values');
             expect(() => new MonetaryDecimal('123.45')).toThrow('MonetaryDecimal can only accept integer[cent] values');
             expect(() => new MonetaryDecimal(new Decimal(123.45))).toThrow(
@@ -39,22 +39,22 @@ describe('MonetaryDecimal', function () {
         });
     });
 
-    describe('arithmetic operations', function () {
-        it('should correctly add values', function () {
+    describe('arithmetic operations', function() {
+        it('should correctly add values', function() {
             const base = new MonetaryDecimal(100);
             expect(base.plus(new MonetaryDecimal(50)).toNumber()).toBe(150);
             expect(base.plus(new MonetaryDecimal(0)).toNumber()).toBe(100);
             expect(base.plus(new MonetaryDecimal(-25)).toNumber()).toBe(75);
         });
 
-        it('should correctly subtract values', function () {
+        it('should correctly subtract values', function() {
             const base = new MonetaryDecimal(100);
             expect(base.minus(new MonetaryDecimal(30)).toNumber()).toBe(70);
             expect(base.minus(new MonetaryDecimal(0)).toNumber()).toBe(100);
             expect(base.minus(new MonetaryDecimal(150)).toNumber()).toBe(-50);
         });
 
-        it('should correctly multiply values', function () {
+        it('should correctly multiply values', function() {
             const base = new MonetaryDecimal(100);
             expect(base.times(2).toNumber()).toBe(200);
             expect(base.times(0.333).toNumber()).toBe(33); // Should floor the result
@@ -62,28 +62,28 @@ describe('MonetaryDecimal', function () {
             expect(base.times(-1).toNumber()).toBe(-100);
         });
 
-        it('should correctly divide values', function () {
+        it('should correctly divide values', function() {
             const base = new MonetaryDecimal(100);
             expect(base.div(2).toNumber()).toBe(50);
             expect(base.div(3).toNumber()).toBe(33); // Should floor the result
             expect(base.div(-2).toNumber()).toBe(-50);
         });
 
-        it('should floor multiplication results', function () {
+        it('should floor multiplication results', function() {
             const base = new MonetaryDecimal(100);
             expect(base.times(1.99).toNumber()).toBe(199); // 199.0 floored
             expect(base.times(1.01).toNumber()).toBe(101); // 101.0 floored
         });
 
-        it('should floor division results', function () {
+        it('should floor division results', function() {
             const base = new MonetaryDecimal(100);
             expect(base.div(3).toNumber()).toBe(33); // 33.33... floored to 33
             expect(base.div(7).toNumber()).toBe(14); // 14.28... floored to 14
         });
     });
 
-    describe('comparison methods', function () {
-        it('should compare values correctly with equals', function () {
+    describe('comparison methods', function() {
+        it('should compare values correctly with equals', function() {
             const value1 = new MonetaryDecimal(100);
             const value2 = new MonetaryDecimal(100);
             const value3 = new MonetaryDecimal(200);
@@ -91,14 +91,14 @@ describe('MonetaryDecimal', function () {
             expect(value1.equals(value3)).toBeFalsy();
         });
 
-        it('should compare with different types', function () {
+        it('should compare with different types', function() {
             const monetary = new MonetaryDecimal(100);
             expect(monetary.equals(100)).toBeTruthy();
             expect(monetary.equals(new Decimal(100))).toBeTruthy();
             expect(monetary.equals(new MonetaryDecimal(100))).toBeTruthy();
         });
 
-        it('should handle notEquals correctly', function () {
+        it('should handle notEquals correctly', function() {
             const value1 = new MonetaryDecimal(100);
             const value2 = new MonetaryDecimal(100);
             const value3 = new MonetaryDecimal(200);
@@ -106,7 +106,7 @@ describe('MonetaryDecimal', function () {
             expect(value1.notEquals(value3)).toBeTruthy();
         });
 
-        it('should handle zero and negative comparisons', function () {
+        it('should handle zero and negative comparisons', function() {
             const zero = new MonetaryDecimal(0);
             const positive = new MonetaryDecimal(100);
             const negative = new MonetaryDecimal(-100);
@@ -117,8 +117,8 @@ describe('MonetaryDecimal', function () {
         });
     });
 
-    describe('toString method', function () {
-        it('should convert to string correctly', function () {
+    describe('toString method', function() {
+        it('should convert to string correctly', function() {
             expect(new MonetaryDecimal(100).toString()).toBe('100');
             expect(new MonetaryDecimal(0).toString()).toBe('0');
             expect(new MonetaryDecimal(-50).toString()).toBe('-50');
@@ -126,14 +126,14 @@ describe('MonetaryDecimal', function () {
         });
     });
 
-    describe('toDollarAmount method', function () {
-        it('should handle decimals', function () {
+    describe('toDollarAmount method', function() {
+        it('should handle decimals', function() {
             const base = new MonetaryDecimal(360);
             expect(base.div(100).toNumber()).toBe(3);
             expect(base.toDollarAmount()).toBe(3.6);
         });
 
-        it('should convert cents to dollar amounts correctly', function () {
+        it('should convert cents to dollar amounts correctly', function() {
             expect(new MonetaryDecimal(100).toDollarAmount()).toBe(1.0);
             expect(new MonetaryDecimal(123).toDollarAmount()).toBe(1.23);
             expect(new MonetaryDecimal(50).toDollarAmount()).toBe(0.5);
@@ -141,76 +141,76 @@ describe('MonetaryDecimal', function () {
             expect(new MonetaryDecimal(0).toDollarAmount()).toBe(0.0);
         });
 
-        it('should handle negative amounts', function () {
+        it('should handle negative amounts', function() {
             expect(new MonetaryDecimal(-100).toDollarAmount()).toBe(-1.0);
             expect(new MonetaryDecimal(-123).toDollarAmount()).toBe(-1.23);
         });
 
-        it('should handle large amounts', function () {
+        it('should handle large amounts', function() {
             expect(new MonetaryDecimal(123456).toDollarAmount()).toBe(1234.56);
             expect(new MonetaryDecimal(1000000).toDollarAmount()).toBe(10000.0);
         });
 
-        it('should round to 2 decimal places', function () {
+        it('should round to 2 decimal places', function() {
             // Test that it properly formats to 2 decimal places
             expect(new MonetaryDecimal(100).toDollarAmount()).toBe(1.0);
             expect(new MonetaryDecimal(105).toDollarAmount()).toBe(1.05);
         });
     });
 
-    describe('static methods', function () {
-        describe('maximum', function () {
-            it('should return the maximum value', function () {
+    describe('static methods', function() {
+        describe('maximum', function() {
+            it('should return the maximum value', function() {
                 const values = [new MonetaryDecimal(100), new MonetaryDecimal(200), new MonetaryDecimal(50)];
                 const result = MonetaryDecimal.maximum(...values);
                 expect(result.toNumber()).toBe(200);
             });
 
-            it('should handle negative values', function () {
+            it('should handle negative values', function() {
                 const values = [new MonetaryDecimal(-100), new MonetaryDecimal(-200), new MonetaryDecimal(-50)];
                 const result = MonetaryDecimal.maximum(...values);
                 expect(result.toNumber()).toBe(-50);
             });
 
-            it('should handle single value', function () {
+            it('should handle single value', function() {
                 const result = MonetaryDecimal.maximum(new MonetaryDecimal(42));
                 expect(result.toNumber()).toBe(42);
             });
 
-            it('should handle mixed positive and negative', function () {
+            it('should handle mixed positive and negative', function() {
                 const values = [new MonetaryDecimal(-100), new MonetaryDecimal(200), new MonetaryDecimal(-50)];
                 const result = MonetaryDecimal.maximum(...values);
                 expect(result.toNumber()).toBe(200);
             });
         });
 
-        describe('minimum', function () {
-            it('should return the minimum value', function () {
+        describe('minimum', function() {
+            it('should return the minimum value', function() {
                 const values = [new MonetaryDecimal(100), new MonetaryDecimal(200), new MonetaryDecimal(50)];
                 const result = MonetaryDecimal.minimum(...values);
                 expect(result.toNumber()).toBe(50);
             });
 
-            it('should handle negative values', function () {
+            it('should handle negative values', function() {
                 const values = [new MonetaryDecimal(-100), new MonetaryDecimal(-200), new MonetaryDecimal(-50)];
                 const result = MonetaryDecimal.minimum(...values);
                 expect(result.toNumber()).toBe(-200);
             });
 
-            it('should handle single value', function () {
+            it('should handle single value', function() {
                 const result = MonetaryDecimal.minimum(new MonetaryDecimal(42));
                 expect(result.toNumber()).toBe(42);
             });
 
-            it('should handle mixed positive and negative', function () {
+            it('should handle mixed positive and negative', function() {
                 const values = [new MonetaryDecimal(-100), new MonetaryDecimal(200), new MonetaryDecimal(50)];
                 const result = MonetaryDecimal.minimum(...values);
                 expect(result.toNumber()).toBe(-100);
             });
         });
 
-        describe('clamp', function () {
-            it('should clamp value within range', function () {
+        describe('clamp', function() {
+            it('should clamp value within range', function() {
                 const value = new MonetaryDecimal(150);
                 const minimum = new MonetaryDecimal(100);
                 const maximum = new MonetaryDecimal(200);
@@ -218,7 +218,7 @@ describe('MonetaryDecimal', function () {
                 expect(result.toNumber()).toBe(150);
             });
 
-            it('should clamp value to minimum', function () {
+            it('should clamp value to minimum', function() {
                 const value = new MonetaryDecimal(50);
                 const minimum = new MonetaryDecimal(100);
                 const maximum = new MonetaryDecimal(200);
@@ -226,7 +226,7 @@ describe('MonetaryDecimal', function () {
                 expect(result.toNumber()).toBe(100);
             });
 
-            it('should clamp value to maximum', function () {
+            it('should clamp value to maximum', function() {
                 const value = new MonetaryDecimal(250);
                 const minimum = new MonetaryDecimal(100);
                 const maximum = new MonetaryDecimal(200);
@@ -234,7 +234,7 @@ describe('MonetaryDecimal', function () {
                 expect(result.toNumber()).toBe(200);
             });
 
-            it('should handle negative ranges', function () {
+            it('should handle negative ranges', function() {
                 const value = new MonetaryDecimal(-150);
                 const minimum = new MonetaryDecimal(-200);
                 const maximum = new MonetaryDecimal(-100);
@@ -242,7 +242,7 @@ describe('MonetaryDecimal', function () {
                 expect(result.toNumber()).toBe(-150);
             });
 
-            it('should clamp to negative minimum', function () {
+            it('should clamp to negative minimum', function() {
                 const value = new MonetaryDecimal(-250);
                 const minimum = new MonetaryDecimal(-200);
                 const maximum = new MonetaryDecimal(-100);
@@ -252,8 +252,8 @@ describe('MonetaryDecimal', function () {
         });
     });
 
-    describe('edge cases', function () {
-        it('should handle zero operations', function () {
+    describe('edge cases', function() {
+        it('should handle zero operations', function() {
             const zero = new MonetaryDecimal(0);
             const hundred = new MonetaryDecimal(100);
 
@@ -263,7 +263,7 @@ describe('MonetaryDecimal', function () {
             expect(zero.times(100).toNumber()).toBe(0);
         });
 
-        it('should handle very large numbers', function () {
+        it('should handle very large numbers', function() {
             const large1 = new MonetaryDecimal(Number.MAX_SAFE_INTEGER);
             const large2 = new MonetaryDecimal(Number.MAX_SAFE_INTEGER);
 
@@ -271,7 +271,7 @@ describe('MonetaryDecimal', function () {
             expect(large1.toString()).toBe(Number.MAX_SAFE_INTEGER.toString());
         });
 
-        it('should maintain immutability', function () {
+        it('should maintain immutability', function() {
             const original = new MonetaryDecimal(100);
             const added = original.plus(new MonetaryDecimal(50));
 
@@ -281,36 +281,36 @@ describe('MonetaryDecimal', function () {
     });
 });
 
-describe('json serialization', function () {
+describe('json serialization', function() {
     /*
      * A regression. Cents are held in a `bigint`, and `JSON.stringify` throws on one, so an
      * instance reaching a json column without `toJSON` took down order creation with
      * "Do not know how to serialize a BigInt". The decimal.js version serialized by accident
      * because its internals were plain numbers.
      */
-    it('should serialize to its string form rather than throwing', function () {
+    it('should serialize to its string form rather than throwing', function() {
         expect(JSON.stringify({ amount: new MonetaryDecimal(12000) })).toBe('{"amount":"12000"}');
     });
 
-    it('should serialize a negative amount', function () {
+    it('should serialize a negative amount', function() {
         expect(JSON.stringify(new MonetaryDecimal(-500))).toBe('"-500"');
     });
 
-    it('should survive a stringify and parse round trip', function () {
+    it('should survive a stringify and parse round trip', function() {
         const parsed = JSON.parse(JSON.stringify(new MonetaryDecimal(12345))) as string;
         expect(new MonetaryDecimal(parsed).toString()).toBe('12345');
     });
 });
 
-describe('MonetaryDecimalTransformer', function () {
+describe('MonetaryDecimalTransformer', function() {
     let transformer: MonetaryDecimalTransformer;
 
-    beforeEach(function () {
+    beforeEach(function() {
         transformer = new MonetaryDecimalTransformer();
     });
 
-    describe('to method (marshal to database)', function () {
-        it('should convert MonetaryDecimal to string', function () {
+    describe('to method (marshal to database)', function() {
+        it('should convert MonetaryDecimal to string', function() {
             const monetary = new MonetaryDecimal(12345);
             const result = transformer.to(monetary);
 
@@ -318,27 +318,27 @@ describe('MonetaryDecimalTransformer', function () {
             expect(typeof result).toBe('string');
         });
 
-        it('should handle zero values', function () {
+        it('should handle zero values', function() {
             const monetary = new MonetaryDecimal(0);
             const result = transformer.to(monetary);
 
             expect(result).toBe('0');
         });
 
-        it('should handle negative values', function () {
+        it('should handle negative values', function() {
             const monetary = new MonetaryDecimal(-500);
             const result = transformer.to(monetary);
 
             expect(result).toBe('-500');
         });
 
-        it('should return null for undefined input', function () {
+        it('should return null for undefined input', function() {
             const result = transformer.to(undefined);
 
             expect(result).toBeNull();
         });
 
-        it('should handle large values', function () {
+        it('should handle large values', function() {
             const monetary = new MonetaryDecimal(999999999);
             const result = transformer.to(monetary);
 
@@ -346,60 +346,60 @@ describe('MonetaryDecimalTransformer', function () {
         });
     });
 
-    describe('from method (unmarshal from database)', function () {
-        it('should convert string to MonetaryDecimal', function () {
+    describe('from method (unmarshal from database)', function() {
+        it('should convert string to MonetaryDecimal', function() {
             const result = transformer.from('12345');
 
             expect(result).toBeInstanceOf(MonetaryDecimal);
             expect(result?.toNumber()).toBe(12345);
         });
 
-        it('should handle zero strings', function () {
+        it('should handle zero strings', function() {
             const result = transformer.from('0');
 
             expect(result).toBeInstanceOf(MonetaryDecimal);
             expect(result?.toNumber()).toBe(0);
         });
 
-        it('should handle negative value strings', function () {
+        it('should handle negative value strings', function() {
             const result = transformer.from('-500');
 
             expect(result).toBeInstanceOf(MonetaryDecimal);
             expect(result?.toNumber()).toBe(-500);
         });
 
-        it('should return null for null input', function () {
+        it('should return null for null input', function() {
             const result = transformer.from(null);
 
             expect(result).toBeNull();
         });
 
-        it('should return null for undefined input', function () {
+        it('should return null for undefined input', function() {
             const result = transformer.from(undefined);
 
             expect(result).toBeNull();
         });
 
-        it('should handle large number strings', function () {
+        it('should handle large number strings', function() {
             const result = transformer.from('999999999');
 
             expect(result).toBeInstanceOf(MonetaryDecimal);
             expect(result?.toNumber()).toBe(999999999);
         });
 
-        it('should throw error for non-integer strings', function () {
+        it('should throw error for non-integer strings', function() {
             expect(() => transformer.from('123.45')).toThrow('MonetaryDecimal can only accept integer[cent] values');
         });
 
-        it('should throw error for invalid strings', function () {
+        it('should throw error for invalid strings', function() {
             expect(() => transformer.from('invalid')).toThrow();
             expect(() => transformer.from('abc123')).toThrow();
             expect(() => transformer.from('')).toThrow();
         });
     });
 
-    describe('roundtrip transformation', function () {
-        it('should maintain value through roundtrip', function () {
+    describe('roundtrip transformation', function() {
+        it('should maintain value through roundtrip', function() {
             const originalValue = '12345';
             const monetary = transformer.from(originalValue);
             const stringValue = transformer.to(monetary!);
@@ -409,7 +409,7 @@ describe('MonetaryDecimalTransformer', function () {
             expect(roundtripMonetary?.toNumber()).toBe(12345);
         });
 
-        it('should handle negative values in roundtrip', function () {
+        it('should handle negative values in roundtrip', function() {
             const originalValue = '-500';
             const monetary = transformer.from(originalValue);
             const stringValue = transformer.to(monetary!);
@@ -419,7 +419,7 @@ describe('MonetaryDecimalTransformer', function () {
             expect(roundtripMonetary?.toNumber()).toBe(-500);
         });
 
-        it('should handle zero in roundtrip', function () {
+        it('should handle zero in roundtrip', function() {
             const originalValue = '0';
             const monetary = transformer.from(originalValue);
             const stringValue = transformer.to(monetary!);
@@ -430,15 +430,15 @@ describe('MonetaryDecimalTransformer', function () {
         });
     });
 
-    describe('type compatibility', function () {
-        it('should implement ValueTransformer interface', function () {
+    describe('type compatibility', function() {
+        it('should implement ValueTransformer interface', function() {
             expect(transformer.to).toBeDefined();
             expect(transformer.from).toBeDefined();
             expect(typeof transformer.to).toBe('function');
             expect(typeof transformer.from).toBe('function');
         });
 
-        it('should return correct types', function () {
+        it('should return correct types', function() {
             const monetary = new MonetaryDecimal(100);
             const toResult = transformer.to(monetary);
             const fromResult = transformer.from('100');
@@ -447,7 +447,7 @@ describe('MonetaryDecimalTransformer', function () {
             expect(fromResult).toBeInstanceOf(MonetaryDecimal);
         });
 
-        it('should handle null returns correctly', function () {
+        it('should handle null returns correctly', function() {
             const toResult = transformer.to(undefined);
             const fromResult = transformer.from(null);
 

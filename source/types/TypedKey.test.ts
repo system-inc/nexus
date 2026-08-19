@@ -6,12 +6,12 @@ class TestKey<T> extends TypedKey<T, 'test'> {
     }
 }
 
-describe('TypedKey', function () {
-    it('stores the identifier', function () {
+describe('TypedKey', function() {
+    it('stores the identifier', function() {
         expect(TestKey.create<string>('alpha').identifier).toBe('alpha');
     });
 
-    it('permits duplicate names at the base level', function () {
+    it('permits duplicate names at the base level', function() {
         /*
          * TypedKey itself does not enforce uniqueness — subclasses that
          * write to keyed stores (RequestContextKey, WebSocketInfoKey)

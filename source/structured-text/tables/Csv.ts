@@ -27,9 +27,9 @@ export function convertRowsToCsv<TRow extends Record<string, unknown>>(
     if(columnIds.length === 0) return '';
 
     const header = columnIds.map(escapeCsvValue).join(',');
-    const lines = rows.map(function (row) {
+    const lines = rows.map(function(row) {
         return columnIds
-            .map(function (columnId) {
+            .map(function(columnId) {
                 return escapeCsvValue(row[columnId]);
             })
             .join(',');

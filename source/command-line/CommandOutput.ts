@@ -64,7 +64,7 @@ export function commandLineInterfaceSparkline(values: number[]): string {
         return '';
     }
 
-    const sanitizedValues = values.map(function (value) {
+    const sanitizedValues = values.map(function(value) {
         return Number.isFinite(value) ? value : 0;
     });
     const maximum = Math.max(...sanitizedValues);
@@ -72,7 +72,7 @@ export function commandLineInterfaceSparkline(values: number[]): string {
     const range = maximum - minimum || 1;
 
     return sanitizedValues
-        .map(function (value) {
+        .map(function(value) {
             const blockIndex = Math.min(
                 Math.floor(((value - minimum) / range) * (sparklineBlockCharacters.length - 1)),
                 sparklineBlockCharacters.length - 1,
@@ -99,13 +99,13 @@ export function commandLineInterfaceTrend(values: number[]): string {
         return '';
     }
 
-    const sanitizedValues = values.map(function (value) {
+    const sanitizedValues = values.map(function(value) {
         return Number.isFinite(value) ? value : 0;
     });
     const recentWindow = sanitizedValues.slice(-trendWindowSize);
     const olderWindow = sanitizedValues.slice(-requiredSampleCount, -trendWindowSize);
 
-    const mean = function (window: number[]): number {
+    const mean = function(window: number[]): number {
         return window.reduce((sum, value) => sum + value, 0) / window.length;
     };
     const recentMean = mean(recentWindow);

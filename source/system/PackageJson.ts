@@ -22,9 +22,7 @@ import * as NodeFileSystem from 'node:fs';
  * holding a `package.json` that does not parse is a broken project worth mentioning.
  */
 export type PackageJsonReadOutcomeType<ValueType = unknown> =
-    | { outcome: 'Read'; value: ValueType }
-    | { outcome: 'Missing' }
-    | { outcome: 'Invalid'; message: string };
+    { outcome: 'Read'; value: ValueType } | { outcome: 'Missing' } | { outcome: 'Invalid'; message: string };
 
 /**
  * Reads and parses a `package.json`, reporting the outcome rather than throwing.
@@ -42,7 +40,8 @@ export function readPackageJson<ValueType = unknown>(packageJsonFile: string): P
     let fileText: string;
     try {
         fileText = NodeFileSystem.readFileSync(packageJsonFile, 'utf8');
-    } catch {
+    }
+    catch {
         return { outcome: 'Missing' };
     }
 

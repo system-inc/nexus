@@ -47,7 +47,7 @@ function isConstEnumShape(node: TypeScriptEsTree.VariableDeclarator): boolean {
     if(initializer.expression.type !== 'ObjectExpression') return false;
     if(initializer.expression.properties.length === 0) return false;
 
-    return initializer.expression.properties.every(function (property) {
+    return initializer.expression.properties.every(function(property) {
         if(property.type !== 'Property') return false;
         if(property.computed) return false;
         if(property.key.type !== 'Identifier') return false;

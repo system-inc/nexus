@@ -11,8 +11,7 @@
  * position.
  */
 export type JsonParseOutcomeType<ValueType = unknown> =
-    | { outcome: 'Parsed'; value: ValueType }
-    | { outcome: 'Invalid'; message: string };
+    { outcome: 'Parsed'; value: ValueType } | { outcome: 'Invalid'; message: string };
 
 /**
  * Parses JSON text, returning an outcome rather than throwing.
@@ -45,9 +44,9 @@ export function convertRowsToJson<RowType extends Record<string, unknown>>(
     visibleColumnIds?: readonly string[],
 ): string {
     const filtered = visibleColumnIds
-        ? rows.map(function (row) {
+        ? rows.map(function(row) {
               const output: Record<string, unknown> = {};
-              visibleColumnIds.forEach(function (columnId) {
+              visibleColumnIds.forEach(function(columnId) {
                   output[columnId] = row[columnId];
               });
               return output;

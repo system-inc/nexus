@@ -99,7 +99,7 @@ export function scientificNotation(value: bigint): string {
     };
     const superExponent = String(exponent)
         .split('')
-        .map(function (digit) {
+        .map(function(digit) {
             return superscriptDigits[digit];
         })
         .join('');

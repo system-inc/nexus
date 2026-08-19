@@ -21,8 +21,8 @@ import { type UnionFromClassesType } from '@nexus/source/types/ClassTypes';
 type IsExactlyType<TLeft, TRight> =
     (<T>() => T extends TLeft ? 1 : 2) extends <T>() => T extends TRight ? 1 : 2 ? true : false;
 
-describe('UnionFromClasses', function () {
-    it('resolves a class tuple to the union of its instance types', function () {
+describe('UnionFromClasses', function() {
+    it('resolves a class tuple to the union of its instance types', function() {
         class Cat {
             declare meow: string;
         }

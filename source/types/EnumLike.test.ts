@@ -6,7 +6,7 @@
 import type { EnumLikeType, NestedEnumLikeType } from '@nexus/source/types/ClassTypes';
 import { isEnumLike } from '@nexus/source/types/ClassTypes';
 
-describe('EnumLike', function () {
+describe('EnumLike', function() {
     // Test enums and enum-like objects
     // eslint-disable-next-line nexus/consistency-no-enum -- EnumLike exists to describe a real enum, so the fixtures have to be ones.
     enum TestEnum {
@@ -39,9 +39,9 @@ describe('EnumLike', function () {
         constructor(public value: string) {}
     }
 
-    describe('Type Definitions', function () {
-        describe('EnumLike type', function () {
-            test('should accept string enum-like objects', function () {
+    describe('Type Definitions', function() {
+        describe('EnumLike type', function() {
+            test('should accept string enum-like objects', function() {
                 const stringEnumLike: EnumLikeType<string> = {
                     KEY1: 'value1',
                     KEY2: 'value2',
@@ -53,7 +53,7 @@ describe('EnumLike', function () {
                 expect(stringEnumLike.KEY3).toBe('value3');
             });
 
-            test('should accept number enum-like objects', function () {
+            test('should accept number enum-like objects', function() {
                 const numberEnumLike: EnumLikeType<number> = {
                     FIRST: 1,
                     SECOND: 2,
@@ -65,7 +65,7 @@ describe('EnumLike', function () {
                 expect(numberEnumLike.THIRD).toBe(3);
             });
 
-            test('should accept mixed string/number enum-like objects', function () {
+            test('should accept mixed string/number enum-like objects', function() {
                 const mixedEnumLike: EnumLikeType<string | number> = {
                     STRING_KEY: 'stringValue',
                     NUMBER_KEY: 42,
@@ -77,14 +77,14 @@ describe('EnumLike', function () {
                 expect(mixedEnumLike.ANOTHER_STRING).toBe('anotherValue');
             });
 
-            test('should work with actual TypeScript enums', function () {
+            test('should work with actual TypeScript enums', function() {
                 const enumAsEnumLike: EnumLikeType<string> = TestEnum;
                 expect(enumAsEnumLike.VALUE1).toBe('value1');
                 expect(enumAsEnumLike.VALUE2).toBe('value2');
                 expect(enumAsEnumLike.VALUE3).toBe('value3');
             });
 
-            test('should work with numeric TypeScript enums', function () {
+            test('should work with numeric TypeScript enums', function() {
                 const numericEnumAsEnumLike: EnumLikeType<string | number> = NumericEnum;
                 expect(numericEnumAsEnumLike.FIRST).toBe(1);
                 expect(numericEnumAsEnumLike.SECOND).toBe(2);
@@ -92,14 +92,14 @@ describe('EnumLike', function () {
             });
         });
 
-        describe('NestedEnumLike type', function () {
-            test('should accept single EnumLike objects', function () {
+        describe('NestedEnumLike type', function() {
+            test('should accept single EnumLike objects', function() {
                 const nestedEnum: NestedEnumLikeType = testEnumLike;
                 expect(typeof nestedEnum).toBe('object');
                 expect(nestedEnum).toBe(testEnumLike);
             });
 
-            test('should accept arrays of EnumLike objects', function () {
+            test('should accept arrays of EnumLike objects', function() {
                 const nestedEnumArray: NestedEnumLikeType = [testEnumLike, NumericEnumLike];
                 expect(Array.isArray(nestedEnumArray)).toBe(true);
                 expect(nestedEnumArray).toHaveLength(2);
@@ -107,14 +107,14 @@ describe('EnumLike', function () {
                 expect(nestedEnumArray[1]).toBe(NumericEnumLike);
             });
 
-            test('should accept deeply nested arrays', function () {
+            test('should accept deeply nested arrays', function() {
                 const deeplyNested: NestedEnumLikeType = [[[testEnumLike]], [NumericEnumLike]];
                 expect(Array.isArray(deeplyNested)).toBe(true);
                 expect(Array.isArray(deeplyNested[0])).toBe(true);
                 expect(Array.isArray((deeplyNested[0] as NestedEnumLikeType[])[0])).toBe(true);
             });
 
-            test('should accept mixed nesting levels', function () {
+            test('should accept mixed nesting levels', function() {
                 const mixedNesting: NestedEnumLikeType = [testEnumLike, [NumericEnumLike], [[TestEnum]]];
                 expect(Array.isArray(mixedNesting)).toBe(true);
                 expect(mixedNesting).toHaveLength(3);
@@ -125,32 +125,32 @@ describe('EnumLike', function () {
         });
     });
 
-    describe('isEnumLike', function () {
-        describe('should return true for enum-like objects', function () {
-            test('simple object literal', function () {
+    describe('isEnumLike', function() {
+        describe('should return true for enum-like objects', function() {
+            test('simple object literal', function() {
                 const simpleObject = { KEY1: 'value1', KEY2: 'value2' };
                 expect(isEnumLike(simpleObject)).toBe(true);
             });
 
-            test('const assertions', function () {
+            test('const assertions', function() {
                 const constObject = { OPTION_A: 'a', OPTION_B: 'b' } as const;
                 expect(isEnumLike(constObject)).toBe(true);
             });
 
-            test('TypeScript string enums', function () {
+            test('TypeScript string enums', function() {
                 expect(isEnumLike(TestEnum)).toBe(true);
             });
 
-            test('TypeScript numeric enums', function () {
+            test('TypeScript numeric enums', function() {
                 expect(isEnumLike(NumericEnum)).toBe(true);
             });
 
-            test('empty objects', function () {
+            test('empty objects', function() {
                 const emptyObject = {};
                 expect(isEnumLike(emptyObject)).toBe(true);
             });
 
-            test('objects with string values', function () {
+            test('objects with string values', function() {
                 const stringObject = {
                     RED: 'red',
                     GREEN: 'green',
@@ -159,7 +159,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(stringObject)).toBe(true);
             });
 
-            test('objects with number values', function () {
+            test('objects with number values', function() {
                 const numberObject = {
                     SMALL: 1,
                     MEDIUM: 2,
@@ -168,7 +168,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(numberObject)).toBe(true);
             });
 
-            test('objects with mixed value types', function () {
+            test('objects with mixed value types', function() {
                 const mixedObject = {
                     STRING_VALUE: 'text',
                     NUMBER_VALUE: 42,
@@ -177,7 +177,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(mixedObject)).toBe(true);
             });
 
-            test('objects with symbol keys', function () {
+            test('objects with symbol keys', function() {
                 const symbolKey = Symbol('key');
                 const objectWithSymbol = {
                     [symbolKey]: 'value',
@@ -186,7 +186,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(objectWithSymbol)).toBe(true);
             });
 
-            test('objects with computed property names', function () {
+            test('objects with computed property names', function() {
                 const computedObject = {
                     [`PREFIX_${'SUFFIX'}`]: 'value',
                     NORMAL: 'normal',
@@ -195,43 +195,43 @@ describe('EnumLike', function () {
             });
         });
 
-        describe('should return false for non-enum-like values', function () {
-            test('null', function () {
+        describe('should return false for non-enum-like values', function() {
+            test('null', function() {
                 expect(isEnumLike(null)).toBe(false);
             });
 
-            test('undefined', function () {
+            test('undefined', function() {
                 expect(isEnumLike(undefined)).toBe(false);
             });
 
-            test('primitive strings', function () {
+            test('primitive strings', function() {
                 expect(isEnumLike('string')).toBe(false);
                 expect(isEnumLike('')).toBe(false);
             });
 
-            test('primitive numbers', function () {
+            test('primitive numbers', function() {
                 expect(isEnumLike(42)).toBe(false);
                 expect(isEnumLike(0)).toBe(false);
                 expect(isEnumLike(NaN)).toBe(false);
                 expect(isEnumLike(Infinity)).toBe(false);
             });
 
-            test('primitive booleans', function () {
+            test('primitive booleans', function() {
                 expect(isEnumLike(true)).toBe(false);
                 expect(isEnumLike(false)).toBe(false);
             });
 
-            test('primitive bigints', function () {
+            test('primitive bigints', function() {
                 expect(isEnumLike(123n)).toBe(false);
                 expect(isEnumLike(0n)).toBe(false);
             });
 
-            test('primitive symbols', function () {
+            test('primitive symbols', function() {
                 expect(isEnumLike(Symbol('test'))).toBe(false);
                 expect(isEnumLike(Symbol.iterator)).toBe(false);
             });
 
-            test('constructor functions', function () {
+            test('constructor functions', function() {
                 expect(isEnumLike(TestClass)).toBe(false);
                 expect(isEnumLike(String)).toBe(false);
                 expect(isEnumLike(Number)).toBe(false);
@@ -239,12 +239,12 @@ describe('EnumLike', function () {
                 expect(isEnumLike(Array)).toBe(false);
             });
 
-            test('class instances', function () {
+            test('class instances', function() {
                 const instance = new TestClass('test');
                 expect(isEnumLike(instance)).toBe(false);
             });
 
-            test('built-in constructor functions', function () {
+            test('built-in constructor functions', function() {
                 expect(isEnumLike(Date)).toBe(false);
                 expect(isEnumLike(RegExp)).toBe(false);
                 expect(isEnumLike(Error)).toBe(false);
@@ -252,20 +252,20 @@ describe('EnumLike', function () {
                 expect(isEnumLike(Set)).toBe(false);
             });
 
-            test('functions', function () {
-                const regularFunction = function () {};
+            test('functions', function() {
+                const regularFunction = function() {};
                 const arrowFunction = () => {};
                 expect(isEnumLike(regularFunction)).toBe(false);
                 expect(isEnumLike(arrowFunction)).toBe(false);
             });
 
-            test('arrays', function () {
+            test('arrays', function() {
                 expect(isEnumLike([])).toBe(false);
                 expect(isEnumLike([1, 2, 3])).toBe(false);
                 expect(isEnumLike(['a', 'b', 'c'])).toBe(false);
             });
 
-            test('built-in objects with prototypes', function () {
+            test('built-in objects with prototypes', function() {
                 expect(isEnumLike(new Date())).toBe(false);
                 expect(isEnumLike(new RegExp('test'))).toBe(false);
                 expect(isEnumLike(new Error('test'))).toBe(false);
@@ -274,36 +274,36 @@ describe('EnumLike', function () {
             });
         });
 
-        describe('edge cases', function () {
-            test('objects created with Object.create(null)', function () {
+        describe('edge cases', function() {
+            test('objects created with Object.create(null)', function() {
                 const nullPrototypeObject = Object.create(null);
                 nullPrototypeObject.KEY = 'value';
                 expect(isEnumLike(nullPrototypeObject)).toBe(true);
             });
 
-            test('objects with null prototype but no properties', function () {
+            test('objects with null prototype but no properties', function() {
                 const emptyNullPrototype = Object.create(null);
                 expect(isEnumLike(emptyNullPrototype)).toBe(true);
             });
 
-            test('objects with custom prototypes', function () {
+            test('objects with custom prototypes', function() {
                 const customPrototype = { customMethod: () => {} };
                 const objectWithCustomPrototype = Object.create(customPrototype);
                 objectWithCustomPrototype.KEY = 'value';
                 expect(isEnumLike(objectWithCustomPrototype)).toBe(false);
             });
 
-            test('frozen objects', function () {
+            test('frozen objects', function() {
                 const frozenObject = Object.freeze({ KEY: 'value' });
                 expect(isEnumLike(frozenObject)).toBe(true);
             });
 
-            test('sealed objects', function () {
+            test('sealed objects', function() {
                 const sealedObject = Object.seal({ KEY: 'value' });
                 expect(isEnumLike(sealedObject)).toBe(true);
             });
 
-            test('objects with non-enumerable properties', function () {
+            test('objects with non-enumerable properties', function() {
                 const object = {};
                 Object.defineProperty(object, 'hiddenKey', {
                     value: 'hiddenValue',
@@ -316,7 +316,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(object)).toBe(true);
             });
 
-            test('objects with getters and setters', function () {
+            test('objects with getters and setters', function() {
                 const object = {
                     _value: 'internal',
                     get value() {
@@ -329,7 +329,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(object)).toBe(true);
             });
 
-            test('objects with only symbol properties', function () {
+            test('objects with only symbol properties', function() {
                 const sym1 = Symbol('key1');
                 const sym2 = Symbol('key2');
                 const symbolOnlyObject = {
@@ -340,8 +340,8 @@ describe('EnumLike', function () {
             });
         });
 
-        describe('prototype detection', function () {
-            test('should detect prototype property on constructors', function () {
+        describe('prototype detection', function() {
+            test('should detect prototype property on constructors', function() {
                 // Constructors have a prototype property
                 expect('prototype' in TestClass).toBe(true);
                 expect('prototype' in String).toBe(true);
@@ -353,7 +353,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(Array)).toBe(false);
             });
 
-            test('should not detect prototype on regular objects', function () {
+            test('should not detect prototype on regular objects', function() {
                 const regularObject = { key: 'value' };
                 const enumObject = TestEnum;
 
@@ -366,7 +366,7 @@ describe('EnumLike', function () {
                 expect(isEnumLike(enumObject)).toBe(true);
             });
 
-            test('should handle objects with manually added prototype property', function () {
+            test('should handle objects with manually added prototype property', function() {
                 const objectWithPrototypeProperty = {
                     prototype: 'not a real prototype',
                     KEY: 'value',
@@ -378,8 +378,8 @@ describe('EnumLike', function () {
             });
         });
 
-        describe('TypeScript enum compatibility', function () {
-            test('should work with reverse-mapped numeric enums', function () {
+        describe('TypeScript enum compatibility', function() {
+            test('should work with reverse-mapped numeric enums', function() {
                 // eslint-disable-next-line nexus/consistency-no-enum -- EnumLike exists to describe a real enum, so the fixtures have to be ones.
                 enum AutoNumericEnum {
                     FIRST, // 0
@@ -393,7 +393,7 @@ describe('EnumLike', function () {
                 expect(AutoNumericEnum[0]).toBe('FIRST');
             });
 
-            test('should work with string enums without reverse mapping', function () {
+            test('should work with string enums without reverse mapping', function() {
                 // eslint-disable-next-line nexus/consistency-no-enum -- EnumLike exists to describe a real enum, so the fixtures have to be ones.
                 enum StringEnum {
                     RED = 'red',
@@ -407,7 +407,7 @@ describe('EnumLike', function () {
                 expect((StringEnum as Record<string, unknown>)['red']).toBeUndefined();
             });
 
-            test('should work with heterogeneous enums', function () {
+            test('should work with heterogeneous enums', function() {
                 // eslint-disable-next-line nexus/consistency-no-enum -- EnumLike exists to describe a real enum, so the fixtures have to be ones.
                 enum HeterogeneousEnum {
                     STRING_VALUE = 'string',
@@ -421,7 +421,7 @@ describe('EnumLike', function () {
                 expect(HeterogeneousEnum.BOOLEAN_VALUE).toBe(1);
             });
 
-            test('should work with computed enum values', function () {
+            test('should work with computed enum values', function() {
                 // eslint-disable-next-line nexus/consistency-no-enum -- EnumLike exists to describe a real enum, so the fixtures have to be ones.
                 enum ComputedEnum {
                     A = 1,
@@ -437,8 +437,8 @@ describe('EnumLike', function () {
         });
     });
 
-    describe('Integration tests', function () {
-        test('should work with type guards in practical scenarios', function () {
+    describe('Integration tests', function() {
+        test('should work with type guards in practical scenarios', function() {
             const values = [
                 TestEnum,
                 testEnumLike,
@@ -460,7 +460,7 @@ describe('EnumLike', function () {
             expect(enumLikeValues).toContainEqual({ CUSTOM: 'custom' });
         });
 
-        test('should preserve type information after type guard', function () {
+        test('should preserve type information after type guard', function() {
             function processIfEnumLike(value: unknown): string[] {
                 if(isEnumLike(value)) {
                     // TypeScript should know value is EnumLike here
@@ -475,7 +475,7 @@ describe('EnumLike', function () {
             expect(processIfEnumLike(42)).toEqual([]);
         });
 
-        test('should work with generic functions', function () {
+        test('should work with generic functions', function() {
             function getEnumKeys<T extends EnumLikeType>(enumLike: T): string[] {
                 return Object.keys(enumLike);
             }
@@ -489,7 +489,7 @@ describe('EnumLike', function () {
             expect(objectKeys).toEqual(['OPTION_A', 'OPTION_B', 'OPTION_C']);
         });
 
-        test('should work with nested enum-like structures', function () {
+        test('should work with nested enum-like structures', function() {
             const nestedStructure: NestedEnumLikeType = [TestEnum, [testEnumLike, NumericEnum], [[{ DEEP: 'deep' }]]];
 
             expect(Array.isArray(nestedStructure)).toBe(true);

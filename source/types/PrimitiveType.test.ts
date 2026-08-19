@@ -22,74 +22,74 @@ import { isPrimitiveType, primitiveTypeCreate } from '@nexus/source/types/ClassT
 const bigIntConstructor = BigInt as unknown as ConstructorType;
 const symbolConstructor = Symbol as unknown as ConstructorType;
 
-describe('PrimitiveType', function () {
+describe('PrimitiveType', function() {
     // Test class for non-primitive testing
     class CustomClass {
         constructor(public value: string) {}
     }
 
-    describe('isPrimitiveType', function () {
-        describe('should return true for primitive types', function () {
-            test('String constructor', function () {
+    describe('isPrimitiveType', function() {
+        describe('should return true for primitive types', function() {
+            test('String constructor', function() {
                 expect(isPrimitiveType(String)).toBe(true);
             });
 
-            test('Number constructor', function () {
+            test('Number constructor', function() {
                 expect(isPrimitiveType(Number)).toBe(true);
             });
 
-            test('Boolean constructor', function () {
+            test('Boolean constructor', function() {
                 expect(isPrimitiveType(Boolean)).toBe(true);
             });
 
-            test('BigInt constructor', function () {
+            test('BigInt constructor', function() {
                 expect(isPrimitiveType(bigIntConstructor)).toBe(true);
             });
 
-            test('Symbol constructor', function () {
+            test('Symbol constructor', function() {
                 expect(isPrimitiveType(symbolConstructor)).toBe(true);
             });
 
-            test('Date constructor', function () {
+            test('Date constructor', function() {
                 expect(isPrimitiveType(Date)).toBe(true);
             });
         });
 
-        describe('should return false for non-primitive types', function () {
-            test('custom class constructor', function () {
+        describe('should return false for non-primitive types', function() {
+            test('custom class constructor', function() {
                 expect(isPrimitiveType(CustomClass)).toBe(false);
             });
 
-            test('Array constructor', function () {
+            test('Array constructor', function() {
                 expect(isPrimitiveType(Array)).toBe(false);
             });
 
-            test('Object constructor', function () {
+            test('Object constructor', function() {
                 expect(isPrimitiveType(Object)).toBe(false);
             });
 
-            test('Function constructor', function () {
+            test('Function constructor', function() {
                 expect(isPrimitiveType(Function)).toBe(false);
             });
 
-            test('RegExp constructor', function () {
+            test('RegExp constructor', function() {
                 expect(isPrimitiveType(RegExp)).toBe(false);
             });
 
-            test('Error constructor', function () {
+            test('Error constructor', function() {
                 expect(isPrimitiveType(Error)).toBe(false);
             });
 
-            test('Map constructor', function () {
+            test('Map constructor', function() {
                 expect(isPrimitiveType(Map)).toBe(false);
             });
 
-            test('Set constructor', function () {
+            test('Set constructor', function() {
                 expect(isPrimitiveType(Set)).toBe(false);
             });
         });
 
-        test('should work with constructor types', function () {
+        test('should work with constructor types', function() {
             const stringClass: ConstructorType = String;
             const customClass: ConstructorType = CustomClass;
 
@@ -98,38 +98,38 @@ describe('PrimitiveType', function () {
         });
     });
 
-    describe('primitiveTypeCreate', function () {
-        describe('String type creation', function () {
-            test('should create string from string', function () {
+    describe('primitiveTypeCreate', function() {
+        describe('String type creation', function() {
+            test('should create string from string', function() {
                 const result = primitiveTypeCreate(String, 'hello');
                 expect(result).toBe('hello');
                 expect(typeof result).toBe('string');
             });
 
-            test('should create string from number', function () {
+            test('should create string from number', function() {
                 const result = primitiveTypeCreate(String, 123);
                 expect(result).toBe('123');
                 expect(typeof result).toBe('string');
             });
 
-            test('should create string from boolean', function () {
+            test('should create string from boolean', function() {
                 expect(primitiveTypeCreate(String, true)).toBe('true');
                 expect(primitiveTypeCreate(String, false)).toBe('false');
             });
 
-            test('should create string from null', function () {
+            test('should create string from null', function() {
                 const result = primitiveTypeCreate(String, null);
                 expect(result).toBe('null');
                 expect(typeof result).toBe('string');
             });
 
-            test('should create string from undefined', function () {
+            test('should create string from undefined', function() {
                 const result = primitiveTypeCreate(String, undefined);
                 expect(result).toBe('undefined');
                 expect(typeof result).toBe('string');
             });
 
-            test('should create string from object', function () {
+            test('should create string from object', function() {
                 const result = primitiveTypeCreate(String, {
                     toString: () => 'custom',
                 });
@@ -138,55 +138,55 @@ describe('PrimitiveType', function () {
             });
         });
 
-        describe('Number type creation', function () {
-            test('should create number from number', function () {
+        describe('Number type creation', function() {
+            test('should create number from number', function() {
                 const result = primitiveTypeCreate(Number, 42);
                 expect(result).toBe(42);
                 expect(typeof result).toBe('number');
             });
 
-            test('should create number from string', function () {
+            test('should create number from string', function() {
                 expect(primitiveTypeCreate(Number, '123')).toBe(123);
                 expect(primitiveTypeCreate(Number, '123.45')).toBe(123.45);
                 expect(primitiveTypeCreate(Number, '0')).toBe(0);
             });
 
-            test('should create number from boolean', function () {
+            test('should create number from boolean', function() {
                 expect(primitiveTypeCreate(Number, true)).toBe(1);
                 expect(primitiveTypeCreate(Number, false)).toBe(0);
             });
 
-            test('should create NaN from invalid strings', function () {
+            test('should create NaN from invalid strings', function() {
                 const result = primitiveTypeCreate(Number, 'invalid');
                 expect(Number.isNaN(result as number)).toBe(true);
             });
 
-            test('should create number from null and undefined', function () {
+            test('should create number from null and undefined', function() {
                 expect(primitiveTypeCreate(Number, null)).toBe(0);
                 expect(Number.isNaN(primitiveTypeCreate(Number, undefined) as number)).toBe(true);
             });
 
-            test('should handle special numeric values', function () {
+            test('should handle special numeric values', function() {
                 expect(primitiveTypeCreate(Number, Infinity)).toBe(Infinity);
                 expect(primitiveTypeCreate(Number, -Infinity)).toBe(-Infinity);
                 expect(primitiveTypeCreate(Number, '0xFF')).toBe(255); // Hex
             });
         });
 
-        describe('Boolean type creation', function () {
-            test('should create boolean from boolean', function () {
+        describe('Boolean type creation', function() {
+            test('should create boolean from boolean', function() {
                 expect(primitiveTypeCreate(Boolean, true)).toBe(true);
                 expect(primitiveTypeCreate(Boolean, false)).toBe(false);
             });
 
-            test('should create boolean from truthy values', function () {
+            test('should create boolean from truthy values', function() {
                 expect(primitiveTypeCreate(Boolean, 1)).toBe(true);
                 expect(primitiveTypeCreate(Boolean, 'hello')).toBe(true);
                 expect(primitiveTypeCreate(Boolean, {})).toBe(true);
                 expect(primitiveTypeCreate(Boolean, [])).toBe(true);
             });
 
-            test('should create boolean from falsy values', function () {
+            test('should create boolean from falsy values', function() {
                 expect(primitiveTypeCreate(Boolean, 0)).toBe(false);
                 expect(primitiveTypeCreate(Boolean, '')).toBe(false);
                 expect(primitiveTypeCreate(Boolean, null)).toBe(false);
@@ -195,31 +195,31 @@ describe('PrimitiveType', function () {
             });
         });
 
-        describe('BigInt type creation', function () {
-            test('should create BigInt from number', function () {
+        describe('BigInt type creation', function() {
+            test('should create BigInt from number', function() {
                 const result = primitiveTypeCreate(bigIntConstructor, 123);
                 expect(result).toBe(123n);
                 expect(typeof result).toBe('bigint');
             });
 
-            test('should create BigInt from string', function () {
+            test('should create BigInt from string', function() {
                 expect(primitiveTypeCreate(bigIntConstructor, '123')).toBe(123n);
                 expect(primitiveTypeCreate(bigIntConstructor, '0')).toBe(0n);
                 expect(primitiveTypeCreate(bigIntConstructor, '-456')).toBe(-456n);
             });
 
-            test('should create BigInt from bigint', function () {
+            test('should create BigInt from bigint', function() {
                 const result = primitiveTypeCreate(bigIntConstructor, 789n);
                 expect(result).toBe(789n);
                 expect(typeof result).toBe('bigint');
             });
 
-            test('should create BigInt from boolean', function () {
+            test('should create BigInt from boolean', function() {
                 expect(primitiveTypeCreate(bigIntConstructor, true)).toBe(1n);
                 expect(primitiveTypeCreate(bigIntConstructor, false)).toBe(0n);
             });
 
-            test('should throw error for invalid types', function () {
+            test('should throw error for invalid types', function() {
                 expect(() => primitiveTypeCreate(bigIntConstructor, null)).toThrow(
                     'BigInt value must be a string or number, got object',
                 );
@@ -234,32 +234,32 @@ describe('PrimitiveType', function () {
                 );
             });
 
-            test('should handle large numbers', function () {
+            test('should handle large numbers', function() {
                 const result = primitiveTypeCreate(bigIntConstructor, '123456789012345678901234567890');
                 expect(result).toBe(123456789012345678901234567890n);
             });
         });
 
-        describe('Symbol type creation', function () {
-            test('should create Symbol from string', function () {
+        describe('Symbol type creation', function() {
+            test('should create Symbol from string', function() {
                 const result = primitiveTypeCreate(symbolConstructor, 'test');
                 expect(typeof result).toBe('symbol');
                 expect((result as symbol).toString()).toBe('Symbol(test)');
             });
 
-            test('should create Symbol from number', function () {
+            test('should create Symbol from number', function() {
                 const result = primitiveTypeCreate(symbolConstructor, 123);
                 expect(typeof result).toBe('symbol');
                 expect((result as symbol).toString()).toBe('Symbol(123)');
             });
 
-            test('should create Symbol from empty string', function () {
+            test('should create Symbol from empty string', function() {
                 const result = primitiveTypeCreate(symbolConstructor, '');
                 expect(typeof result).toBe('symbol');
                 expect((result as symbol).toString()).toBe('Symbol()');
             });
 
-            test('should throw error for invalid types', function () {
+            test('should throw error for invalid types', function() {
                 expect(() => primitiveTypeCreate(symbolConstructor, null)).toThrow(
                     'Symbol value must be a string or symbol, got object',
                 );
@@ -274,7 +274,7 @@ describe('PrimitiveType', function () {
                 );
             });
 
-            test('should create unique symbols', function () {
+            test('should create unique symbols', function() {
                 const symbol1 = primitiveTypeCreate(symbolConstructor, 'test');
                 const symbol2 = primitiveTypeCreate(symbolConstructor, 'test');
                 expect(symbol1).not.toBe(symbol2);
@@ -283,15 +283,15 @@ describe('PrimitiveType', function () {
             });
         });
 
-        describe('Date type creation', function () {
-            test('should create Date from Date object', function () {
+        describe('Date type creation', function() {
+            test('should create Date from Date object', function() {
                 const originalDate = new Date('2023-01-01');
                 const result = primitiveTypeCreate(Date, originalDate);
                 expect(result).toBeInstanceOf(Date);
                 expect((result as Date).getTime()).toBe(originalDate.getTime());
             });
 
-            test('should create Date from string', function () {
+            test('should create Date from string', function() {
                 const result = primitiveTypeCreate(Date, '2023-06-15T12:00:00Z');
                 expect(result).toBeInstanceOf(Date);
                 expect((result as Date).getFullYear()).toBe(2023);
@@ -299,14 +299,14 @@ describe('PrimitiveType', function () {
                 expect((result as Date).getDate()).toBe(15);
             });
 
-            test('should create Date from ISO string', function () {
+            test('should create Date from ISO string', function() {
                 const isoString = '2023-06-15T14:30:00.000Z';
                 const result = primitiveTypeCreate(Date, isoString);
                 expect(result).toBeInstanceOf(Date);
                 expect((result as Date).toISOString()).toBe(isoString);
             });
 
-            test('should throw error for invalid types', function () {
+            test('should throw error for invalid types', function() {
                 expect(() => primitiveTypeCreate(Date, 123)).toThrow(
                     'Date value must be a string or Date object, got number',
                 );
@@ -324,25 +324,25 @@ describe('PrimitiveType', function () {
                 );
             });
 
-            test('should handle various date string formats', function () {
+            test('should handle various date string formats', function() {
                 const formats = ['2023-06-15T12:00:00Z', '2023-06-15', 'June 15, 2023', '2023-06-15T12:00:00.000Z'];
 
-                formats.forEach(function (format) {
+                formats.forEach(function(format) {
                     const result = primitiveTypeCreate(Date, format);
                     expect(result).toBeInstanceOf(Date);
                     expect((result as Date).getFullYear()).toBe(2023);
                 });
             });
 
-            test('should create invalid date for invalid date strings', function () {
+            test('should create invalid date for invalid date strings', function() {
                 const result = primitiveTypeCreate(Date, 'invalid date string');
                 expect(result).toBeInstanceOf(Date);
                 expect(Number.isNaN((result as Date).getTime())).toBe(true);
             });
         });
 
-        describe('Error cases', function () {
-            test('should throw error for unsupported constructor', function () {
+        describe('Error cases', function() {
+            test('should throw error for unsupported constructor', function() {
                 expect(() => primitiveTypeCreate(CustomClass, 'test')).toThrow(
                     'Unsupported primitive type: CustomClass',
                 );
@@ -350,7 +350,7 @@ describe('PrimitiveType', function () {
                 expect(() => primitiveTypeCreate(Object, {})).toThrow('Unsupported primitive type: Object');
             });
 
-            test('should handle constructors with modified names', function () {
+            test('should handle constructors with modified names', function() {
                 // Create a copy of String to avoid modifying the global constructor
                 const stringCopy = class extends String {};
                 Object.defineProperty(stringCopy, 'name', {
@@ -363,11 +363,11 @@ describe('PrimitiveType', function () {
             });
         });
 
-        describe('Type consistency', function () {
-            test('should maintain type consistency across multiple calls', function () {
+        describe('Type consistency', function() {
+            test('should maintain type consistency across multiple calls', function() {
                 const values = ['test', 123, true, null, undefined];
 
-                values.forEach(function (value) {
+                values.forEach(function(value) {
                     const stringResult = primitiveTypeCreate(String, value);
                     const numberResult = primitiveTypeCreate(Number, value);
                     const booleanResult = primitiveTypeCreate(Boolean, value);
@@ -378,11 +378,11 @@ describe('PrimitiveType', function () {
                 });
             });
 
-            test('should work with constructor interface', function () {
+            test('should work with constructor interface', function() {
                 const constructors: ConstructorType[] = [String, Number, Boolean];
                 const value = 'test';
 
-                constructors.forEach(function (classType) {
+                constructors.forEach(function(classType) {
                     if(isPrimitiveType(classType)) {
                         const result = primitiveTypeCreate(classType, value);
                         expect(result).toBeDefined();
@@ -392,8 +392,8 @@ describe('PrimitiveType', function () {
         });
     });
 
-    describe('Integration tests', function () {
-        test('should work together for type checking and creation', function () {
+    describe('Integration tests', function() {
+        test('should work together for type checking and creation', function() {
             // Test with appropriate values for each type
             const testCases = [
                 { classType: String, value: 'test', isPrimitive: true },
@@ -413,7 +413,7 @@ describe('PrimitiveType', function () {
                 { classType: CustomClass, value: 'test', isPrimitive: false },
             ];
 
-            testCases.forEach(function ({ classType, value, isPrimitive }) {
+            testCases.forEach(function({ classType, value, isPrimitive }) {
                 expect(isPrimitiveType(classType)).toBe(isPrimitive);
 
                 if(isPrimitive) {
@@ -427,7 +427,7 @@ describe('PrimitiveType', function () {
             });
         });
 
-        test('should handle round-trip conversions', function () {
+        test('should handle round-trip conversions', function() {
             const testCases = [
                 { classType: String, value: 'hello', expected: 'hello' },
                 { classType: Number, value: 42, expected: 42 },
@@ -439,14 +439,14 @@ describe('PrimitiveType', function () {
                 },
             ];
 
-            testCases.forEach(function ({ classType, value, expected }) {
+            testCases.forEach(function({ classType, value, expected }) {
                 expect(isPrimitiveType(classType)).toBe(true);
                 const result = primitiveTypeCreate(classType, value);
                 expect(result).toBe(expected);
             });
         });
 
-        test('should handle edge case combinations', function () {
+        test('should handle edge case combinations', function() {
             // Test creating primitives from other primitive types
             expect(primitiveTypeCreate(String, Symbol('test')) as string).toContain('Symbol(test)');
             expect(primitiveTypeCreate(Number, '123')).toBe(123);

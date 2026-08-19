@@ -60,7 +60,7 @@ export default createLintRule<[], MessageIdsType>({
             'Program:exit'() {
                 const allComments = context.sourceCode.getAllComments();
 
-                allComments.forEach(function (comment: TypeScriptEsTree.Comment) {
+                allComments.forEach(function(comment: TypeScriptEsTree.Comment) {
                     // Check if it's a single-line JSDoc that should be a regular comment
                     if(isSingleLineJsDoc(comment)) {
                         const description = extractDescription(comment);

@@ -1,17 +1,17 @@
 import type { NamedConfigurationType } from '@nexus/source/configuration/NamedConfiguration';
 import { DefaultConfigurationKey, namedConfigurationGetValue } from '@nexus/source/configuration/NamedConfiguration';
 
-describe('NamedConfiguration', function () {
-    describe('DefaultConfigurationKey', function () {
-        test('should be "@default"', function () {
+describe('NamedConfiguration', function() {
+    describe('DefaultConfigurationKey', function() {
+        test('should be "@default"', function() {
             expect(DefaultConfigurationKey).toBe('@default');
         });
 
-        test('should be a string constant', function () {
+        test('should be a string constant', function() {
             expect(typeof DefaultConfigurationKey).toBe('string');
         });
 
-        test('should be immutable', function () {
+        test('should be immutable', function() {
             const originalValue = DefaultConfigurationKey;
             // In TypeScript/JavaScript, const variables cannot be reassigned
             // This test verifies the constant nature of the export
@@ -20,8 +20,8 @@ describe('NamedConfiguration', function () {
         });
     });
 
-    describe('NamedConfiguration type', function () {
-        test('should allow string keys with typed values', function () {
+    describe('NamedConfiguration type', function() {
+        test('should allow string keys with typed values', function() {
             const configuration: NamedConfigurationType<string> = {
                 development: 'dev-value',
                 production: 'prod-value',
@@ -33,7 +33,7 @@ describe('NamedConfiguration', function () {
             expect(configuration[DefaultConfigurationKey]).toBe('default-value');
         });
 
-        test('should allow undefined values', function () {
+        test('should allow undefined values', function() {
             const configuration: NamedConfigurationType<string> = {
                 development: 'dev-value',
                 production: undefined,
@@ -45,7 +45,7 @@ describe('NamedConfiguration', function () {
             expect(configuration[DefaultConfigurationKey]).toBe('default-value');
         });
 
-        test('should work with complex object types', function () {
+        test('should work with complex object types', function() {
             interface DatabaseConfigurationInterface {
                 host: string;
                 port: number;
@@ -75,7 +75,7 @@ describe('NamedConfiguration', function () {
             expect(configuration[DefaultConfigurationKey]?.database).toBe('default_db');
         });
 
-        test('should work with primitive types', function () {
+        test('should work with primitive types', function() {
             const numberConfiguration: NamedConfigurationType<number> = {
                 development: 3000,
                 production: 8080,
@@ -92,12 +92,12 @@ describe('NamedConfiguration', function () {
             expect(booleanConfiguration.production).toBe(false);
         });
 
-        test('should allow empty configuration', function () {
+        test('should allow empty configuration', function() {
             const configuration: NamedConfigurationType<string> = {};
             expect(Object.keys(configuration)).toHaveLength(0);
         });
 
-        test('should allow only default configuration', function () {
+        test('should allow only default configuration', function() {
             const configuration: NamedConfigurationType<string> = {
                 [DefaultConfigurationKey]: 'only-default',
             };
@@ -107,9 +107,9 @@ describe('NamedConfiguration', function () {
         });
     });
 
-    describe('namedConfigurationGetValue function', function () {
-        describe('basic functionality', function () {
-            test('should return environment-specific value when it exists', function () {
+    describe('namedConfigurationGetValue function', function() {
+        describe('basic functionality', function() {
+            test('should return environment-specific value when it exists', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                     production: 'prod-value',
@@ -120,7 +120,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('dev-value');
             });
 
-            test('should return default configuration value when environment not found', function () {
+            test('should return default configuration value when environment not found', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                     [DefaultConfigurationKey]: 'default-value',
@@ -130,7 +130,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('default-value');
             });
 
-            test('should return programmatic default when neither environment nor default config exists', function () {
+            test('should return programmatic default when neither environment nor default config exists', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                 };
@@ -139,7 +139,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('fallback-value');
             });
 
-            test('should return undefined when no values are available', function () {
+            test('should return undefined when no values are available', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                 };
@@ -149,8 +149,8 @@ describe('NamedConfiguration', function () {
             });
         });
 
-        describe('precedence rules', function () {
-            test('should prefer environment value over default configuration', function () {
+        describe('precedence rules', function() {
+            test('should prefer environment value over default configuration', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'env-specific-value',
                     [DefaultConfigurationKey]: 'default-value',
@@ -160,7 +160,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('env-specific-value');
             });
 
-            test('should prefer environment value over programmatic default', function () {
+            test('should prefer environment value over programmatic default', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'env-specific-value',
                 };
@@ -169,7 +169,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('env-specific-value');
             });
 
-            test('should prefer default configuration over programmatic default', function () {
+            test('should prefer default configuration over programmatic default', function() {
                 const configuration: NamedConfigurationType<string> = {
                     [DefaultConfigurationKey]: 'config-default',
                 };
@@ -178,7 +178,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('config-default');
             });
 
-            test('should handle all three values present correctly', function () {
+            test('should handle all three values present correctly', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'env-value',
                     [DefaultConfigurationKey]: 'config-default',
@@ -192,8 +192,8 @@ describe('NamedConfiguration', function () {
             });
         });
 
-        describe('undefined and null value handling', function () {
-            test('should treat undefined environment values as missing', function () {
+        describe('undefined and null value handling', function() {
+            test('should treat undefined environment values as missing', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: undefined,
                     [DefaultConfigurationKey]: 'default-value',
@@ -203,7 +203,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('default-value');
             });
 
-            test('should treat undefined default configuration as missing', function () {
+            test('should treat undefined default configuration as missing', function() {
                 const configuration: NamedConfigurationType<string> = {
                     [DefaultConfigurationKey]: undefined,
                 };
@@ -212,7 +212,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('fallback');
             });
 
-            test('should return null values when explicitly set', function () {
+            test('should return null values when explicitly set', function() {
                 const configuration: NamedConfigurationType<string | null> = {
                     development: null,
                     [DefaultConfigurationKey]: 'default-value',
@@ -222,7 +222,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBeNull();
             });
 
-            test('should handle null in default configuration', function () {
+            test('should handle null in default configuration', function() {
                 const configuration: NamedConfigurationType<string | null> = {
                     [DefaultConfigurationKey]: null,
                 };
@@ -232,8 +232,8 @@ describe('NamedConfiguration', function () {
             });
         });
 
-        describe('type safety and generics', function () {
-            test('should work with number types', function () {
+        describe('type safety and generics', function() {
+            test('should work with number types', function() {
                 const configuration: NamedConfigurationType<number> = {
                     development: 3000,
                     production: 8080,
@@ -245,7 +245,7 @@ describe('NamedConfiguration', function () {
                 expect(typeof result).toBe('number');
             });
 
-            test('should work with boolean types', function () {
+            test('should work with boolean types', function() {
                 const configuration: NamedConfigurationType<boolean> = {
                     development: true,
                     production: false,
@@ -257,7 +257,7 @@ describe('NamedConfiguration', function () {
                 expect(typeof result).toBe('boolean');
             });
 
-            test('should work with complex object types', function () {
+            test('should work with complex object types', function() {
                 interface ServerConfigurationInterface {
                     host: string;
                     port: number;
@@ -273,7 +273,7 @@ describe('NamedConfiguration', function () {
                 expect(result?.host).toBe('localhost');
             });
 
-            test('should work with array types', function () {
+            test('should work with array types', function() {
                 const configuration: NamedConfigurationType<string[]> = {
                     development: ['dev-server-1', 'dev-server-2'],
                     production: ['prod-server-1', 'prod-server-2', 'prod-server-3'],
@@ -285,7 +285,7 @@ describe('NamedConfiguration', function () {
                 expect(Array.isArray(result)).toBe(true);
             });
 
-            test('should work with union types', function () {
+            test('should work with union types', function() {
                 const configuration: NamedConfigurationType<string | number> = {
                     development: 'dev-string',
                     production: 42,
@@ -297,20 +297,20 @@ describe('NamedConfiguration', function () {
             });
         });
 
-        describe('edge cases and error conditions', function () {
-            test('should handle empty configuration object', function () {
+        describe('edge cases and error conditions', function() {
+            test('should handle empty configuration object', function() {
                 const configuration: NamedConfigurationType<string> = {};
                 const result = namedConfigurationGetValue(configuration, 'any-environment');
                 expect(result).toBeUndefined();
             });
 
-            test('should handle empty configuration with programmatic default', function () {
+            test('should handle empty configuration with programmatic default', function() {
                 const configuration: NamedConfigurationType<string> = {};
                 const result = namedConfigurationGetValue(configuration, 'any-environment', 'fallback');
                 expect(result).toBe('fallback');
             });
 
-            test('should handle special characters in environment names', function () {
+            test('should handle special characters in environment names', function() {
                 const configuration: NamedConfigurationType<string> = {
                     'env-with-dashes': 'dash-value',
                     env_with_underscores: 'underscore-value',
@@ -327,7 +327,7 @@ describe('NamedConfiguration', function () {
                 expect(namedConfigurationGetValue(configuration, '123numeric')).toBe('numeric-value');
             });
 
-            test('should handle empty string as environment name', function () {
+            test('should handle empty string as environment name', function() {
                 const configuration: NamedConfigurationType<string> = {
                     '': 'empty-string-env',
                     [DefaultConfigurationKey]: 'default-value',
@@ -337,7 +337,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('empty-string-env');
             });
 
-            test('should handle default configuration key as environment name', function () {
+            test('should handle default configuration key as environment name', function() {
                 const configuration: NamedConfigurationType<string> = {
                     [DefaultConfigurationKey]: 'default-value',
                 };
@@ -347,7 +347,7 @@ describe('NamedConfiguration', function () {
                 expect(result).toBe('default-value');
             });
 
-            test('should handle large configuration objects', function () {
+            test('should handle large configuration objects', function() {
                 const configuration: NamedConfigurationType<number> = {};
 
                 // Add many environments
@@ -361,7 +361,7 @@ describe('NamedConfiguration', function () {
                 expect(namedConfigurationGetValue(configuration, 'missing-env')).toBe(-1);
             });
 
-            test('should handle configuration with special property names', function () {
+            test('should handle configuration with special property names', function() {
                 const configuration: NamedConfigurationType<string> = {
                     constructor: 'constructor-value',
                     toString: 'toString-value',
@@ -376,8 +376,8 @@ describe('NamedConfiguration', function () {
             });
         });
 
-        describe('realistic usage scenarios', function () {
-            test('should handle database configuration', function () {
+        describe('realistic usage scenarios', function() {
+            test('should handle database configuration', function() {
                 interface DatabaseConfigurationInterface {
                     host: string;
                     port: number;
@@ -425,7 +425,7 @@ describe('NamedConfiguration', function () {
                 expect(stagingConfiguration?.database).toBe('myapp'); // default
             });
 
-            test('should handle API configuration with different base URLs', function () {
+            test('should handle API configuration with different base URLs', function() {
                 interface ApiConfigurationInterface {
                     baseUrl: string;
                     timeout: number;
@@ -459,7 +459,7 @@ describe('NamedConfiguration', function () {
                 );
             });
 
-            test('should handle feature flags configuration', function () {
+            test('should handle feature flags configuration', function() {
                 interface FeatureFlagsInterface {
                     newDashboard: boolean;
                     betaFeatures: boolean;
@@ -494,7 +494,7 @@ describe('NamedConfiguration', function () {
                 expect(testFlags?.betaFeatures).toBe(false); // default
             });
 
-            test('should handle logging level configuration', function () {
+            test('should handle logging level configuration', function() {
                 type LogLevelType = 'debug' | 'info' | 'warn' | 'error';
 
                 const configuration: NamedConfigurationType<LogLevelType> = {
@@ -510,8 +510,8 @@ describe('NamedConfiguration', function () {
             });
         });
 
-        describe('integration with real-world patterns', function () {
-            test('should work with environment variable-like usage', function () {
+        describe('integration with real-world patterns', function() {
+            test('should work with environment variable-like usage', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev.example.com',
                     staging: 'staging.example.com',
@@ -522,7 +522,7 @@ describe('NamedConfiguration', function () {
                 // Simulate getting current environment from process.env or similar
                 const environments = ['development', 'staging', 'production', 'test'];
 
-                environments.forEach(function (env) {
+                environments.forEach(function(env) {
                     const result = namedConfigurationGetValue(configuration, env);
                     if(env === 'test') {
                         expect(result).toBe('localhost'); // default
@@ -534,7 +534,7 @@ describe('NamedConfiguration', function () {
                 });
             });
 
-            test('should work with configuration builder pattern', function () {
+            test('should work with configuration builder pattern', function() {
                 interface AppConfigurationInterface {
                     port: number;
                     host: string;
@@ -558,7 +558,7 @@ describe('NamedConfiguration', function () {
                 expect(devConfiguration?.host).toBe('localhost');
             });
 
-            test('should handle configuration merging scenarios', function () {
+            test('should handle configuration merging scenarios', function() {
                 const baseConfiguration: NamedConfigurationType<{
                     api: string;
                     db: string;

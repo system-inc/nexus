@@ -9,9 +9,9 @@ import {
     newKeyPair,
 } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 
-describe('CryptoKeyFactory', function () {
-    describe('newKeyPair', function () {
-        it('should create a new ECDH key pair', async function () {
+describe('CryptoKeyFactory', function() {
+    describe('newKeyPair', function() {
+        it('should create a new ECDH key pair', async function() {
             const keyPair = await newKeyPair();
 
             expect(keyPair).toBeDefined();
@@ -23,22 +23,22 @@ describe('CryptoKeyFactory', function () {
             expect(keyPair.privateKey.type).toBe('private');
         });
 
-        it('should create extractable keys', async function () {
+        it('should create extractable keys', async function() {
             const keyPair = await newKeyPair();
 
             expect(keyPair.publicKey.extractable).toBe(true);
             expect(keyPair.privateKey.extractable).toBe(true);
         });
 
-        it('should create keys with correct usages', async function () {
+        it('should create keys with correct usages', async function() {
             const keyPair = await newKeyPair();
 
             expect(keyPair.privateKey.usages).toContain('deriveKey');
         });
     });
 
-    describe('newAesKey', function () {
-        it('should create a new AES-GCM key', async function () {
+    describe('newAesKey', function() {
+        it('should create a new AES-GCM key', async function() {
             const key = await newAesKey();
 
             expect(key).toBeDefined();
@@ -47,7 +47,7 @@ describe('CryptoKeyFactory', function () {
             expect(key.extractable).toBe(true);
         });
 
-        it('should create key with correct usages', async function () {
+        it('should create key with correct usages', async function() {
             const key = await newAesKey();
 
             expect(key.usages).toContain('encrypt');
@@ -55,8 +55,8 @@ describe('CryptoKeyFactory', function () {
         });
     });
 
-    describe('deriveKey', function () {
-        it('should derive a shared AES key from ECDH key pair', async function () {
+    describe('deriveKey', function() {
+        it('should derive a shared AES key from ECDH key pair', async function() {
             const keyPair1 = await newKeyPair();
             const keyPair2 = await newKeyPair();
 
@@ -77,8 +77,8 @@ describe('CryptoKeyFactory', function () {
         });
     });
 
-    describe('exportKey', function () {
-        it('should export public key in SPKI format', async function () {
+    describe('exportKey', function() {
+        it('should export public key in SPKI format', async function() {
             const keyPair = await newKeyPair();
             const exported = await exportKey(keyPair.publicKey);
 
@@ -88,7 +88,7 @@ describe('CryptoKeyFactory', function () {
             expect(() => Buffer.from(exported, 'base64')).not.toThrow();
         });
 
-        it('should export private key in PKCS8 format', async function () {
+        it('should export private key in PKCS8 format', async function() {
             const keyPair = await newKeyPair();
             const exported = await exportKey(keyPair.privateKey);
 
@@ -97,7 +97,7 @@ describe('CryptoKeyFactory', function () {
             expect(() => Buffer.from(exported, 'base64')).not.toThrow();
         });
 
-        it('should export AES key in raw format', async function () {
+        it('should export AES key in raw format', async function() {
             const key = await newAesKey();
             const exported = await exportKey(key);
 
@@ -107,8 +107,8 @@ describe('CryptoKeyFactory', function () {
         });
     });
 
-    describe('importEcPrivateKey', function () {
-        it('should import an EC private key from base64', async function () {
+    describe('importEcPrivateKey', function() {
+        it('should import an EC private key from base64', async function() {
             const keyPair = await newKeyPair();
             const exported = await exportKey(keyPair.privateKey);
             const imported = await importEcPrivateKey(exported);
@@ -119,7 +119,7 @@ describe('CryptoKeyFactory', function () {
             expect(imported.usages).toContain('deriveKey');
         });
 
-        it('should create functionally equivalent keys', async function () {
+        it('should create functionally equivalent keys', async function() {
             const originalKeyPair = await newKeyPair();
             const testKeyPair = await newKeyPair();
 
@@ -136,8 +136,8 @@ describe('CryptoKeyFactory', function () {
         });
     });
 
-    describe('importEcPublicKey', function () {
-        it('should import an EC public key from base64', async function () {
+    describe('importEcPublicKey', function() {
+        it('should import an EC public key from base64', async function() {
             const keyPair = await newKeyPair();
             const exported = await exportKey(keyPair.publicKey);
             const imported = await importEcPublicKey(exported);
@@ -147,7 +147,7 @@ describe('CryptoKeyFactory', function () {
             expect(imported.type).toBe('public');
         });
 
-        it('should create functionally equivalent keys', async function () {
+        it('should create functionally equivalent keys', async function() {
             const originalKeyPair = await newKeyPair();
             const testKeyPair = await newKeyPair();
 
@@ -164,8 +164,8 @@ describe('CryptoKeyFactory', function () {
         });
     });
 
-    describe('importAesKey', function () {
-        it('should import an AES key from base64', async function () {
+    describe('importAesKey', function() {
+        it('should import an AES key from base64', async function() {
             const originalKey = await newAesKey();
             const exported = await exportKey(originalKey);
             const imported = await importAesKey(exported);
@@ -177,7 +177,7 @@ describe('CryptoKeyFactory', function () {
             expect(imported.usages).toContain('decrypt');
         });
 
-        it('should create functionally equivalent keys', async function () {
+        it('should create functionally equivalent keys', async function() {
             const originalKey = await newAesKey();
             const exported = await exportKey(originalKey);
             const imported = await importAesKey(exported);
@@ -188,8 +188,8 @@ describe('CryptoKeyFactory', function () {
         });
     });
 
-    describe('importHmacKey', function () {
-        it('should import an HMAC key from base64', async function () {
+    describe('importHmacKey', function() {
+        it('should import an HMAC key from base64', async function() {
             // Create a sample key material for HMAC
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
@@ -203,7 +203,7 @@ describe('CryptoKeyFactory', function () {
             expect(imported.usages).toContain('verify');
         });
 
-        it('should create keys that can sign and verify', async function () {
+        it('should create keys that can sign and verify', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const key = await importHmacKey(keyBase64);

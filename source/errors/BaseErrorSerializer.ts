@@ -188,7 +188,8 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
     // Unknown type - create an UnknownValueError-like data
     try {
         return createBaseErrorData(`Unknown value caught error: ${String(error)}`);
-    } catch {
+    }
+    catch {
         return createBaseErrorData('Unknown value caught error');
     }
 }

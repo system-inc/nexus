@@ -31,7 +31,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
     // `{value}` and `{minimumDate}` slots.
     minimum(minimumDate: Date, messages?: ValidatorMessageOverridesArgumentType<'value' | 'minimumDate'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimum', function (value: unknown, path) {
+        this.addValidator('minimum', function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue, minimumDate };
             if(dateValue.getTime() < minimumDate.getTime()) {
@@ -55,7 +55,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
     // `{value}` and `{maximumDate}` slots.
     maximum(maximumDate: Date, messages?: ValidatorMessageOverridesArgumentType<'value' | 'maximumDate'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximum', function (value: unknown, path) {
+        this.addValidator('maximum', function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue, maximumDate };
             if(dateValue.getTime() > maximumDate.getTime()) {
@@ -78,7 +78,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
     // Ensures date is in the past.
     past(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('past', function (value: unknown, path) {
+        this.addValidator('past', function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
             if(dateValue.getTime() >= Date.now()) {
@@ -101,7 +101,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
     // Ensures date is in the future.
     future(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('future', function (value: unknown, path) {
+        this.addValidator('future', function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
             if(dateValue.getTime() <= Date.now()) {

@@ -11,7 +11,7 @@ export function isIpV4Address(value: string): boolean {
     }
 
     // Validate that each octet is between 0-255
-    return match.slice(1).every(function (octet) {
+    return match.slice(1).every(function(octet) {
         const number = parseInt(octet, 10);
         return number >= 0 && number <= 255;
     });

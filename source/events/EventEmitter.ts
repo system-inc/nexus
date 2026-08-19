@@ -100,7 +100,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         // Iterate a copy: a `once` handler calls off() (splice) on this same
         // array while we iterate, and splicing during a forEach would shift
         // later handlers into visited slots and skip them.
-        [...handlers].forEach(function (handler) {
+        [...handlers].forEach(function(handler) {
             try {
                 // Signatures were erased on storage; narrow back to a callable
                 // to dispatch with this event's argument tuple.

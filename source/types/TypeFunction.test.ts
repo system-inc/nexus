@@ -11,7 +11,7 @@ import type {
 } from '@nexus/source/types/ClassTypes';
 import { typeFunctionUnwrap } from '@nexus/source/types/ClassTypes';
 
-describe('TypeFunction', function () {
+describe('TypeFunction', function() {
     // Test classes for constructor testing
     class TestClass {
         constructor(public value: string) {}
@@ -38,15 +38,15 @@ describe('TypeFunction', function () {
         OPTION_C: 'optionC',
     } as const;
 
-    describe('Type Definitions', function () {
-        test('ConstructorTypeFunction should work with simple constructor', function () {
+    describe('Type Definitions', function() {
+        test('ConstructorTypeFunction should work with simple constructor', function() {
             const constructorFunc: ConstructorTypeFunctionType<TestClass> = () => TestClass;
             const result = constructorFunc();
             expect(result).toBe(TestClass);
             expect(typeof result).toBe('function');
         });
 
-        test('ConstructorTypeFunction should work with nested constructor arrays', function () {
+        test('ConstructorTypeFunction should work with nested constructor arrays', function() {
             const nestedConstructorFunc: ConstructorTypeFunctionType<TestClass> = () => [TestClass];
             const result = nestedConstructorFunc();
             expect(Array.isArray(result)).toBe(true);
@@ -55,21 +55,21 @@ describe('TypeFunction', function () {
             }
         });
 
-        test('EnumTypeFunction should work with enum', function () {
+        test('EnumTypeFunction should work with enum', function() {
             const enumFunc: EnumTypeFunctionType = () => TestEnum;
             const result = enumFunc();
             expect(result).toBe(TestEnum);
             expect(typeof result).toBe('object');
         });
 
-        test('EnumTypeFunction should work with enum-like object', function () {
+        test('EnumTypeFunction should work with enum-like object', function() {
             const enumLikeFunc: EnumTypeFunctionType = () => testEnumLike;
             const result = enumLikeFunc();
             expect(result).toBe(testEnumLike);
             expect(typeof result).toBe('object');
         });
 
-        test('TypeFunction should accept both constructor and enum functions', function () {
+        test('TypeFunction should accept both constructor and enum functions', function() {
             const constructorTypeFunction: TypeFunctionType<TestClass> = () => TestClass;
             const enumTypeFunction: TypeFunctionType = () => TestEnum;
 
@@ -78,9 +78,9 @@ describe('TypeFunction', function () {
         });
     });
 
-    describe('typeFuncUnwrap', function () {
-        describe('Constructor unwrapping', function () {
-            test('should unwrap simple constructor function', function () {
+    describe('typeFuncUnwrap', function() {
+        describe('Constructor unwrapping', function() {
+            test('should unwrap simple constructor function', function() {
                 const typeFunction: TypeFunctionType<TestClass> = () => TestClass;
                 const result = typeFunctionUnwrap(typeFunction);
 
@@ -88,7 +88,7 @@ describe('TypeFunction', function () {
                 expect(typeof result).toBe('function');
             });
 
-            test('should unwrap constructor from single-element array', function () {
+            test('should unwrap constructor from single-element array', function() {
                 const typeFunction: TypeFunctionType<TestClass> = () => [TestClass];
                 const result = typeFunctionUnwrap(typeFunction);
 
@@ -96,7 +96,7 @@ describe('TypeFunction', function () {
                 expect(typeof result).toBe('function');
             });
 
-            test('should unwrap constructor from deeply nested arrays', function () {
+            test('should unwrap constructor from deeply nested arrays', function() {
                 const typeFunction: TypeFunctionType<TestClass> = () => [[[TestClass]]];
                 const result = typeFunctionUnwrap(typeFunction);
 
@@ -104,7 +104,7 @@ describe('TypeFunction', function () {
                 expect(typeof result).toBe('function');
             });
 
-            test('should unwrap different constructor types', function () {
+            test('should unwrap different constructor types', function() {
                 const testClassFunc: TypeFunctionType<TestClass> = () => TestClass;
                 const anotherClassFunc: TypeFunctionType<AnotherTestClass> = () => AnotherTestClass;
 
@@ -113,8 +113,8 @@ describe('TypeFunction', function () {
             });
         });
 
-        describe('Enum unwrapping', function () {
-            test('should unwrap enum directly', function () {
+        describe('Enum unwrapping', function() {
+            test('should unwrap enum directly', function() {
                 const enumFunc: TypeFunctionType = () => TestEnum;
                 const result = typeFunctionUnwrap(enumFunc);
 
@@ -122,7 +122,7 @@ describe('TypeFunction', function () {
                 expect(typeof result).toBe('object');
             });
 
-            test('should unwrap enum-like object directly', function () {
+            test('should unwrap enum-like object directly', function() {
                 const enumLikeFunc: TypeFunctionType = () => testEnumLike;
                 const result = typeFunctionUnwrap(enumLikeFunc);
 
@@ -130,7 +130,7 @@ describe('TypeFunction', function () {
                 expect(typeof result).toBe('object');
             });
 
-            test('should unwrap enum from single-element array', function () {
+            test('should unwrap enum from single-element array', function() {
                 const enumFunc: TypeFunctionType = () => [TestEnum];
                 const result = typeFunctionUnwrap(enumFunc);
 
@@ -138,7 +138,7 @@ describe('TypeFunction', function () {
                 expect(typeof result).toBe('object');
             });
 
-            test('should unwrap enum from deeply nested arrays', function () {
+            test('should unwrap enum from deeply nested arrays', function() {
                 const enumFunc: TypeFunctionType = () => [[[testEnumLike]]];
                 const result = typeFunctionUnwrap(enumFunc);
 
@@ -147,8 +147,8 @@ describe('TypeFunction', function () {
             });
         });
 
-        describe('Error cases', function () {
-            test('should throw error for empty array', function () {
+        describe('Error cases', function() {
+            test('should throw error for empty array', function() {
                 const invalidFunc = () => [] as unknown;
 
                 expect(() => typeFunctionUnwrap(invalidFunc as TypeFunctionType)).toThrow(
@@ -156,7 +156,7 @@ describe('TypeFunction', function () {
                 );
             });
 
-            test('should throw error for array with multiple elements', function () {
+            test('should throw error for array with multiple elements', function() {
                 const invalidFunc = () => [TestClass, AnotherTestClass] as unknown;
 
                 expect(() => typeFunctionUnwrap(invalidFunc as TypeFunctionType)).toThrow(
@@ -164,7 +164,7 @@ describe('TypeFunction', function () {
                 );
             });
 
-            test('should throw error for nested empty array', function () {
+            test('should throw error for nested empty array', function() {
                 const invalidFunc = () => [[]] as unknown;
 
                 expect(() => typeFunctionUnwrap(invalidFunc as TypeFunctionType)).toThrow(
@@ -172,7 +172,7 @@ describe('TypeFunction', function () {
                 );
             });
 
-            test('should throw error for nested array with multiple elements', function () {
+            test('should throw error for nested array with multiple elements', function() {
                 const invalidFunc = () => [[TestClass, AnotherTestClass]] as unknown;
 
                 expect(() => typeFunctionUnwrap(invalidFunc as TypeFunctionType)).toThrow(
@@ -181,15 +181,15 @@ describe('TypeFunction', function () {
             });
         });
 
-        describe('Complex nesting scenarios', function () {
-            test('should handle alternating nesting levels', function () {
+        describe('Complex nesting scenarios', function() {
+            test('should handle alternating nesting levels', function() {
                 const complexFunc: TypeFunctionType<TestClass> = () => [[[[TestClass]]]];
                 const result = typeFunctionUnwrap(complexFunc);
 
                 expect(result).toBe(TestClass);
             });
 
-            test('should work with very deep nesting', function () {
+            test('should work with very deep nesting', function() {
                 const deeplyNestedFunc: TypeFunctionType = () =>
                     Array(10)
                         .fill(null)
@@ -200,8 +200,8 @@ describe('TypeFunction', function () {
             });
         });
 
-        describe('Return type verification', function () {
-            test('should return Constructor type for constructor input', function () {
+        describe('Return type verification', function() {
+            test('should return Constructor type for constructor input', function() {
                 const constructorFunc: TypeFunctionType<TestClass> = () => TestClass;
                 const result = typeFunctionUnwrap(constructorFunc);
 
@@ -211,7 +211,7 @@ describe('TypeFunction', function () {
                 expect(instance.value).toBe('test');
             });
 
-            test('should return EnumLike type for enum input', function () {
+            test('should return EnumLike type for enum input', function() {
                 const enumFunc: TypeFunctionType = () => TestEnum;
                 const result = typeFunctionUnwrap(enumFunc) as EnumLikeType;
 
@@ -221,7 +221,7 @@ describe('TypeFunction', function () {
                 expect(result.VALUE3).toBe('value3');
             });
 
-            test('should return EnumLike type for enum-like object input', function () {
+            test('should return EnumLike type for enum-like object input', function() {
                 const enumLikeFunc: TypeFunctionType = () => testEnumLike;
                 const result = typeFunctionUnwrap(enumLikeFunc) as EnumLikeType;
 
@@ -233,8 +233,8 @@ describe('TypeFunction', function () {
         });
     });
 
-    describe('Real-world usage scenarios', function () {
-        test('should work in decorator-like pattern', function () {
+    describe('Real-world usage scenarios', function() {
+        test('should work in decorator-like pattern', function() {
             // Simulate a metadata system that uses TypeFunction
             const metadata = new Map<string, ConstructorType | EnumLikeType>();
 
@@ -254,17 +254,17 @@ describe('TypeFunction', function () {
             expect(metadata.get('testEnum')).toBe(TestEnum);
         });
 
-        test('should work with lazy evaluation pattern', function () {
+        test('should work with lazy evaluation pattern', function() {
             // Simulate lazy evaluation where type is resolved only when needed
             let constructorCallCount = 0;
             let enumCallCount = 0;
 
-            const lazyConstructorFunc: TypeFunctionType<TestClass> = function () {
+            const lazyConstructorFunc: TypeFunctionType<TestClass> = function() {
                 constructorCallCount++;
                 return TestClass;
             };
 
-            const lazyEnumFunc: TypeFunctionType = function () {
+            const lazyEnumFunc: TypeFunctionType = function() {
                 enumCallCount++;
                 return TestEnum;
             };
@@ -283,7 +283,7 @@ describe('TypeFunction', function () {
             expect(enumResult).toBe(TestEnum);
         });
 
-        test('should work with conditional type resolution', function () {
+        test('should work with conditional type resolution', function() {
             // Test conditional constructor resolution
             const constructorFunc: ConstructorTypeFunctionType<TestClass> = () => TestClass;
             const constructorResult = typeFunctionUnwrap(constructorFunc);

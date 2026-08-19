@@ -1,9 +1,9 @@
 import { importHmacKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 import { hash, hashObject, sign, verify } from '@nexus/source/security/cryptography/CryptographyOperations';
 
-describe('CryptoOperations', function () {
-    describe('sign', function () {
-        it('should sign string data with HMAC key', async function () {
+describe('CryptoOperations', function() {
+    describe('sign', function() {
+        it('should sign string data with HMAC key', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -16,7 +16,7 @@ describe('CryptoOperations', function () {
             expect(() => Buffer.from(signature, 'base64')).not.toThrow();
         });
 
-        it('should sign buffer data with HMAC key', async function () {
+        it('should sign buffer data with HMAC key', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -28,7 +28,7 @@ describe('CryptoOperations', function () {
             expect(signature.length).toBeGreaterThan(0);
         });
 
-        it('should produce different signatures for different data', async function () {
+        it('should produce different signatures for different data', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -39,7 +39,7 @@ describe('CryptoOperations', function () {
             expect(signature1).not.toBe(signature2);
         });
 
-        it('should produce consistent signatures for same data and key', async function () {
+        it('should produce consistent signatures for same data and key', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -52,8 +52,8 @@ describe('CryptoOperations', function () {
         });
     });
 
-    describe('verify', function () {
-        it('should verify a valid signature', async function () {
+    describe('verify', function() {
+        it('should verify a valid signature', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -65,7 +65,7 @@ describe('CryptoOperations', function () {
             expect(isValid).toBe(true);
         });
 
-        it('should reject an invalid signature', async function () {
+        it('should reject an invalid signature', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -77,7 +77,7 @@ describe('CryptoOperations', function () {
             expect(isValid).toBe(false);
         });
 
-        it('should reject signature for modified data', async function () {
+        it('should reject signature for modified data', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -90,7 +90,7 @@ describe('CryptoOperations', function () {
             expect(isValid).toBe(false);
         });
 
-        it('should work with buffer data', async function () {
+        it('should work with buffer data', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
             const keyBase64 = Buffer.from(keyMaterial).toString('base64');
             const hmacKey = await importHmacKey(keyBase64);
@@ -103,8 +103,8 @@ describe('CryptoOperations', function () {
         });
     });
 
-    describe('hash', function () {
-        it('should hash string data and return base64', async function () {
+    describe('hash', function() {
+        it('should hash string data and return base64', async function() {
             const data = 'test message';
             const hashResult = await hash(data, 'base64');
 
@@ -113,7 +113,7 @@ describe('CryptoOperations', function () {
             expect(() => Buffer.from(hashResult, 'base64')).not.toThrow();
         });
 
-        it('should hash string data and return hex', async function () {
+        it('should hash string data and return hex', async function() {
             const data = 'test message';
             const hashResult = await hash(data, 'hex');
 
@@ -122,7 +122,7 @@ describe('CryptoOperations', function () {
             expect(/^[0-9a-f]+$/.test(hashResult)).toBe(true);
         });
 
-        it('should hash buffer data', async function () {
+        it('should hash buffer data', async function() {
             const data = new TextEncoder().encode('test message');
             const hashResult = await hash(data, 'base64');
 
@@ -130,7 +130,7 @@ describe('CryptoOperations', function () {
             expect(hashResult.length).toBeGreaterThan(0);
         });
 
-        it('should produce consistent hashes for same data', async function () {
+        it('should produce consistent hashes for same data', async function() {
             const data = 'consistent message';
             const hash1 = await hash(data, 'base64');
             const hash2 = await hash(data, 'base64');
@@ -138,14 +138,14 @@ describe('CryptoOperations', function () {
             expect(hash1).toBe(hash2);
         });
 
-        it('should produce different hashes for different data', async function () {
+        it('should produce different hashes for different data', async function() {
             const hash1 = await hash('message1', 'base64');
             const hash2 = await hash('message2', 'base64');
 
             expect(hash1).not.toBe(hash2);
         });
 
-        it('should produce different formats for same data', async function () {
+        it('should produce different formats for same data', async function() {
             const data = 'test message';
             const base64Hash = await hash(data, 'base64');
             const hexHash = await hash(data, 'hex');
@@ -156,8 +156,8 @@ describe('CryptoOperations', function () {
         });
     });
 
-    describe('hashObject', function () {
-        it('should hash an object and return base64', async function () {
+    describe('hashObject', function() {
+        it('should hash an object and return base64', async function() {
             const object = { name: 'test', value: 42 };
             const hashResult = await hashObject(object);
 
@@ -166,7 +166,7 @@ describe('CryptoOperations', function () {
             expect(() => Buffer.from(hashResult, 'base64')).not.toThrow();
         });
 
-        it('should hash an object and return hex', async function () {
+        it('should hash an object and return hex', async function() {
             const object = { name: 'test', value: 42 };
             const hashResult = await hashObject(object, 'hex');
 
@@ -175,7 +175,7 @@ describe('CryptoOperations', function () {
             expect(/^[0-9a-f]+$/.test(hashResult)).toBe(true);
         });
 
-        it('should produce consistent hashes for same object', async function () {
+        it('should produce consistent hashes for same object', async function() {
             const object = { name: 'test', value: 42 };
             const hash1 = await hashObject(object);
             const hash2 = await hashObject(object);
@@ -183,7 +183,7 @@ describe('CryptoOperations', function () {
             expect(hash1).toBe(hash2);
         });
 
-        it('should produce same hash for objects with same content but different order', async function () {
+        it('should produce same hash for objects with same content but different order', async function() {
             const obj1 = { name: 'test', value: 42 };
             const obj2 = { value: 42, name: 'test' };
             const hash1 = await hashObject(obj1);
@@ -192,7 +192,7 @@ describe('CryptoOperations', function () {
             expect(hash1).toBe(hash2);
         });
 
-        it('should produce different hashes for different objects', async function () {
+        it('should produce different hashes for different objects', async function() {
             const obj1 = { name: 'test1', value: 42 };
             const obj2 = { name: 'test2', value: 42 };
             const hash1 = await hashObject(obj1);
@@ -201,7 +201,7 @@ describe('CryptoOperations', function () {
             expect(hash1).not.toBe(hash2);
         });
 
-        it('should handle nested objects', async function () {
+        it('should handle nested objects', async function() {
             const object = {
                 name: 'test',
                 nested: { inner: 'value', number: 123 },
@@ -212,7 +212,7 @@ describe('CryptoOperations', function () {
             expect(hashResult.length).toBeGreaterThan(0);
         });
 
-        it('should default to base64 format', async function () {
+        it('should default to base64 format', async function() {
             const object = { name: 'test', value: 42 };
             const hashWithDefault = await hashObject(object);
             const hashWithExplicit = await hashObject(object, 'base64');

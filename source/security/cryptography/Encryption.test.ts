@@ -6,12 +6,12 @@ import type { ExportedEncryptionKeyInterface } from '@nexus/source/security/cryp
 import { EncryptionKey } from '@nexus/source/security/cryptography/EncryptionKey';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
-describe('Encryption', function () {
+describe('Encryption', function() {
     let testKey: CryptoKey;
     let encryptionKey: EncryptionKey;
     let keyProvider: EncryptionKeyProvider;
 
-    beforeEach(async function () {
+    beforeEach(async function() {
         testKey = await newAesKey();
 
         // Create an EncryptionKey for testing
@@ -36,8 +36,8 @@ describe('Encryption', function () {
         keyProvider = new EncryptionKeyProvider([exportedKey]);
     });
 
-    describe('encryptData', function () {
-        it('should encrypt string data with CryptoKey', async function () {
+    describe('encryptData', function() {
+        it('should encrypt string data with CryptoKey', async function() {
             const data = 'test message';
             const encrypted = await encryptData(data, testKey);
 
@@ -46,7 +46,7 @@ describe('Encryption', function () {
             expect(encrypted.includes(':')).toBe(true);
         });
 
-        it('should encrypt buffer data with CryptoKey', async function () {
+        it('should encrypt buffer data with CryptoKey', async function() {
             const data = new TextEncoder().encode('test message').buffer;
             const encrypted = await encryptData(data, testKey);
 
@@ -54,7 +54,7 @@ describe('Encryption', function () {
             expect(encrypted.length).toBeGreaterThan(0);
         });
 
-        it('should encrypt a typed-array view (BufferSource), not just ArrayBuffer', async function () {
+        it('should encrypt a typed-array view (BufferSource), not just ArrayBuffer', async function() {
             // A Uint8Array is a valid BufferSource per the signature; the
             // guard used to reject anything that wasn't an ArrayBuffer.
             const data = new TextEncoder().encode('test message');
@@ -64,7 +64,7 @@ describe('Encryption', function () {
             expect(encrypted.length).toBeGreaterThan(0);
         });
 
-        it('should encrypt with EncryptionKey and include key ID', async function () {
+        it('should encrypt with EncryptionKey and include key ID', async function() {
             const data = 'test message';
             const encrypted = await encryptData(data, encryptionKey);
 
@@ -72,7 +72,7 @@ describe('Encryption', function () {
             expect(encrypted.startsWith('test-key-1:')).toBe(true);
         });
 
-        it('should encrypt with EncryptionKeyProvider and include key ID', async function () {
+        it('should encrypt with EncryptionKeyProvider and include key ID', async function() {
             const data = 'test message';
             const encrypted = await encryptData(data, keyProvider);
 
@@ -80,7 +80,7 @@ describe('Encryption', function () {
             expect(encrypted.startsWith('test-key-1:')).toBe(true);
         });
 
-        it('should encrypt with authenticated data', async function () {
+        it('should encrypt with authenticated data', async function() {
             const data = 'test message';
             const authData = { context: 'test' };
             const encrypted = await encryptData(data, testKey, authData);
@@ -89,50 +89,50 @@ describe('Encryption', function () {
             expect(encrypted.length).toBeGreaterThan(0);
         });
 
-        it('should throw error for unsupported data type', async function () {
+        it('should throw error for unsupported data type', async function() {
             // Deliberately wrong type to exercise the runtime guard
             const data = 123 as unknown as string;
             await expect(encryptData(data, testKey)).rejects.toThrow('Unsupported type: number');
         });
     });
 
-    describe('encryptArray', function () {
-        it('should encrypt array of strings', async function () {
+    describe('encryptArray', function() {
+        it('should encrypt array of strings', async function() {
             const data = ['message1', 'message2', 'message3'];
             const encrypted = await encryptArray(data, testKey);
 
             expect(Array.isArray(encrypted)).toBe(true);
             expect(encrypted).toHaveLength(3);
-            encrypted.forEach(function (item) {
+            encrypted.forEach(function(item) {
                 expect(typeof item).toBe('string');
                 expect(item.length).toBeGreaterThan(0);
             });
         });
 
-        it('should encrypt array of buffers', async function () {
+        it('should encrypt array of buffers', async function() {
             const data = [new TextEncoder().encode('message1').buffer, new TextEncoder().encode('message2').buffer];
             const encrypted = await encryptArray(data, testKey);
 
             expect(Array.isArray(encrypted)).toBe(true);
             expect(encrypted).toHaveLength(2);
-            encrypted.forEach(function (item) {
+            encrypted.forEach(function(item) {
                 expect(typeof item).toBe('string');
                 expect(item.length).toBeGreaterThan(0);
             });
         });
 
-        it('should encrypt with EncryptionKey', async function () {
+        it('should encrypt with EncryptionKey', async function() {
             const data = ['message1', 'message2'];
             const encrypted = await encryptArray(data, encryptionKey);
 
             expect(Array.isArray(encrypted)).toBe(true);
             expect(encrypted).toHaveLength(2);
-            encrypted.forEach(function (item) {
+            encrypted.forEach(function(item) {
                 expect(item.startsWith('test-key-1:')).toBe(true);
             });
         });
 
-        it('should handle empty array', async function () {
+        it('should handle empty array', async function() {
             const data: string[] = [];
             const encrypted = await encryptArray(data, testKey);
 
@@ -141,8 +141,8 @@ describe('Encryption', function () {
         });
     });
 
-    describe('encryptDictionary', function () {
-        it('should encrypt dictionary with string values', async function () {
+    describe('encryptDictionary', function() {
+        it('should encrypt dictionary with string values', async function() {
             const data = {
                 name: 'John Doe',
                 email: 'john@example.com',
@@ -152,13 +152,13 @@ describe('Encryption', function () {
 
             expect(typeof encrypted).toBe('object');
             expect(Object.keys(encrypted)).toEqual(['name', 'email', 'role']);
-            Object.values(encrypted).forEach(function (value) {
+            Object.values(encrypted).forEach(function(value) {
                 expect(typeof value).toBe('string');
                 expect(value.length).toBeGreaterThan(0);
             });
         });
 
-        it('should encrypt dictionary with buffer values', async function () {
+        it('should encrypt dictionary with buffer values', async function() {
             const data = {
                 data1: new TextEncoder().encode('buffer1').buffer,
                 data2: new TextEncoder().encode('buffer2').buffer,
@@ -167,13 +167,13 @@ describe('Encryption', function () {
 
             expect(typeof encrypted).toBe('object');
             expect(Object.keys(encrypted)).toEqual(['data1', 'data2']);
-            Object.values(encrypted).forEach(function (value) {
+            Object.values(encrypted).forEach(function(value) {
                 expect(typeof value).toBe('string');
                 expect(value.length).toBeGreaterThan(0);
             });
         });
 
-        it('should encrypt dictionary with array values', async function () {
+        it('should encrypt dictionary with array values', async function() {
             const data = {
                 messages: ['msg1', 'msg2'],
                 numbers: ['1', '2', '3'],
@@ -188,14 +188,14 @@ describe('Encryption', function () {
             expect(encrypted.numbers).toHaveLength(3);
         });
 
-        it('should encrypt with EncryptionKey', async function () {
+        it('should encrypt with EncryptionKey', async function() {
             const data = { message: 'test' };
             const encrypted = await encryptDictionary(data, encryptionKey);
 
             expect(encrypted.message.startsWith('test-key-1:')).toBe(true);
         });
 
-        it('should handle empty dictionary', async function () {
+        it('should handle empty dictionary', async function() {
             const data = {};
             const encrypted = await encryptDictionary(data, testKey);
 
@@ -204,8 +204,8 @@ describe('Encryption', function () {
         });
     });
 
-    describe('roundtrip encryption/decryption', function () {
-        it('should decrypt data encrypted with CryptoKey', async function () {
+    describe('roundtrip encryption/decryption', function() {
+        it('should decrypt data encrypted with CryptoKey', async function() {
             const originalData = 'test message';
             const encrypted = await encryptData(originalData, testKey);
             const decrypted = await decryptData(encrypted, testKey);
@@ -213,7 +213,7 @@ describe('Encryption', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should decrypt array encrypted with CryptoKey', async function () {
+        it('should decrypt array encrypted with CryptoKey', async function() {
             const originalData = ['msg1', 'msg2', 'msg3'];
             const encrypted = await encryptArray(originalData, testKey);
             const decrypted = await decryptArray(encrypted, testKey);
@@ -221,7 +221,7 @@ describe('Encryption', function () {
             expect(decrypted).toEqual(originalData);
         });
 
-        it('should decrypt dictionary encrypted with CryptoKey', async function () {
+        it('should decrypt dictionary encrypted with CryptoKey', async function() {
             const originalData = {
                 name: 'John',
                 email: 'john@test.com',
@@ -235,7 +235,7 @@ describe('Encryption', function () {
             expect(decrypted.messages).toEqual(originalData.messages);
         });
 
-        it('should decrypt data encrypted with EncryptionKeyProvider', async function () {
+        it('should decrypt data encrypted with EncryptionKeyProvider', async function() {
             const originalData = 'test message';
             const encrypted = await encryptData(originalData, keyProvider);
             const decrypted = await decryptData(encrypted, keyProvider);
@@ -243,7 +243,7 @@ describe('Encryption', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should decrypt with authenticated data', async function () {
+        it('should decrypt with authenticated data', async function() {
             const originalData = 'test message';
             const authData = { user: 'test', action: 'encrypt' };
             const encrypted = await encryptData(originalData, testKey, authData);
@@ -252,7 +252,7 @@ describe('Encryption', function () {
             expect(decrypted).toBe(originalData);
         });
 
-        it('should fail decryption with wrong authenticated data', async function () {
+        it('should fail decryption with wrong authenticated data', async function() {
             const originalData = 'test message';
             const authData = { user: 'test' };
             const wrongAuthData = { user: 'wrong' };

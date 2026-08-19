@@ -137,7 +137,7 @@ function parseTranslationFile(filePath: string): Map<string, string> | null {
         const ast = parseTypeScript(content, { jsx: true });
 
         // Find the ExportDefaultDeclaration
-        const exportDefault = ast.body.find(function (node) {
+        const exportDefault = ast.body.find(function(node) {
             return node.type === 'ExportDefaultDeclaration';
         }) as TypeScriptEsTree.ExportDefaultDeclaration | undefined;
         if(!exportDefault) return null;
@@ -147,7 +147,8 @@ function parseTranslationFile(filePath: string): Map<string, string> | null {
 
         const entries = extractStringValues(objectExpression, '');
         return new Map(entries);
-    } catch {
+    }
+    catch {
         return null;
     }
 }
@@ -187,7 +188,7 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
     // Must be inside a _translations/ or translations/ directory (at any depth)
     const directory = NodePath.dirname(normalizedPath);
     const pathParts = directory.split('/');
-    const isInTranslationsDirectory = pathParts.some(function (part) {
+    const isInTranslationsDirectory = pathParts.some(function(part) {
         return part === '_translations' || part === 'translations';
     });
     if(!isInTranslationsDirectory) return null;
