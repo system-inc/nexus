@@ -49,45 +49,6 @@ input EmailPreferenceInput {
     unsubscribeAll: Boolean
 }
 
-"""
-Columns EmailPreferencePrivilegedPaginationInput permits filtering on.
-"""
-enum EmailPreferencePrivilegedFilterColumn {
-    accountId
-    createdAt
-    emailAddress
-    id
-    suppressionReason
-}
-
-input EmailPreferencePrivilegedFilterInput {
-    column: EmailPreferencePrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input EmailPreferencePrivilegedOrderByInput {
-    direction: OrderByDirectionKind
-    key: EmailPreferencePrivilegedOrderColumn!
-}
-
-"""
-Columns EmailPreferencePrivilegedPaginationInput permits ordering by.
-"""
-enum EmailPreferencePrivilegedOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: id, createdAt, emailAddress, suppressionReason, accountId. Orderable columns: createdAt.
-"""
-input EmailPreferencePrivilegedPaginationInput {
-    filters: [EmailPreferencePrivilegedFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [EmailPreferencePrivilegedOrderByInput!]
-}
-
 input EmailPreferenceQueryInput {
     token: String
 }
@@ -115,6 +76,45 @@ type EmailPreferenceSuppressedItem {
     id: String!
     suppressionNotes: String
     suppressionReason: EmailSuppressionReasonKind!
+}
+
+"""
+Columns EmailPreferenceSuppressedListPrivilegedPaginationInput permits filtering on.
+"""
+enum EmailPreferenceSuppressedListPrivilegedFilterColumn {
+    accountId
+    createdAt
+    emailAddress
+    id
+    suppressionReason
+}
+
+input EmailPreferenceSuppressedListPrivilegedFilterInput {
+    column: EmailPreferenceSuppressedListPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
+input EmailPreferenceSuppressedListPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: EmailPreferenceSuppressedListPrivilegedOrderColumn!
+}
+
+"""
+Columns EmailPreferenceSuppressedListPrivilegedPaginationInput permits ordering by.
+"""
+enum EmailPreferenceSuppressedListPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, emailAddress, suppressionReason, accountId. Orderable columns: createdAt.
+"""
+input EmailPreferenceSuppressedListPrivilegedPaginationInput {
+    filters: [EmailPreferenceSuppressedListPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [EmailPreferenceSuppressedListPrivilegedOrderByInput!]
 }
 
 type EmailPreferenceSuppressedListResult {
@@ -183,7 +183,7 @@ type Pagination {
 type Query {
     emailPreference(input: EmailPreferenceQueryInput): EmailPreferenceResult!
     emailPreferenceSuppressedListPrivileged(
-        pagination: EmailPreferencePrivilegedPaginationInput
+        pagination: EmailPreferenceSuppressedListPrivilegedPaginationInput
     ): EmailPreferenceSuppressedListResult!
     emailPreferenceSuppressedPrivileged(
         input: EmailPreferenceSuppressedQueryInput!

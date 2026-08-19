@@ -73,13 +73,13 @@ type Query {
     systemLogIssue(systemLogIssueId: String!): SystemLogIssueView!
     systemLogIssues(
         filter: SystemLogIssueFilterInput
-        occurrencesPagination: SystemLogIssueOccurrencePaginationInput
+        occurrencesPagination: SystemLogIssueOccurrencesPaginationInput
         pagination: SystemLogIssuesPaginationInput!
     ): SystemLogIssuePaginationResult!
     systemLogStatistics(input: SystemLogStatisticsInput): SystemLogStatistics!
     systemLogsPrivileged(
         filters: SystemLogFilterInput
-        pagination: SystemLogPrivilegedPaginationInput!
+        pagination: SystemLogsPrivilegedPaginationInput!
     ): SystemLogPaginationResult!
 }
 
@@ -116,41 +116,41 @@ input SystemLogIssueFilterInput {
 }
 
 """
-Columns SystemLogIssueOccurrencePaginationInput permits filtering on.
+Columns SystemLogIssueOccurrencesPaginationInput permits filtering on.
 """
-enum SystemLogIssueOccurrenceFilterColumn {
+enum SystemLogIssueOccurrencesFilterColumn {
     createdAt
     id
     levelKind
     requestId
 }
 
-input SystemLogIssueOccurrenceFilterInput {
-    column: SystemLogIssueOccurrenceFilterColumn!
+input SystemLogIssueOccurrencesFilterInput {
+    column: SystemLogIssueOccurrencesFilterColumn!
     operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
-input SystemLogIssueOccurrenceOrderByInput {
+input SystemLogIssueOccurrencesOrderByInput {
     direction: OrderByDirectionKind
-    key: SystemLogIssueOccurrenceOrderColumn!
+    key: SystemLogIssueOccurrencesOrderColumn!
 }
 
 """
-Columns SystemLogIssueOccurrencePaginationInput permits ordering by.
+Columns SystemLogIssueOccurrencesPaginationInput permits ordering by.
 """
-enum SystemLogIssueOccurrenceOrderColumn {
+enum SystemLogIssueOccurrencesOrderColumn {
     createdAt
 }
 
 """
 Filterable columns: id, createdAt, levelKind, requestId. Orderable columns: createdAt.
 """
-input SystemLogIssueOccurrencePaginationInput {
-    filters: [SystemLogIssueOccurrenceFilterInput!]
+input SystemLogIssueOccurrencesPaginationInput {
+    filters: [SystemLogIssueOccurrencesFilterInput!]
     itemIndex: Int
     itemsPerPage: Int!
-    orderBy: [SystemLogIssueOccurrenceOrderByInput!]
+    orderBy: [SystemLogIssueOccurrencesOrderByInput!]
 }
 
 type SystemLogIssuePaginationResult {
@@ -245,44 +245,6 @@ type SystemLogPaginationResult {
     pagination: Pagination!
 }
 
-"""
-Columns SystemLogPrivilegedPaginationInput permits filtering on.
-"""
-enum SystemLogPrivilegedFilterColumn {
-    createdAt
-    fingerprint
-    id
-    requestId
-}
-
-input SystemLogPrivilegedFilterInput {
-    column: SystemLogPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input SystemLogPrivilegedOrderByInput {
-    direction: OrderByDirectionKind
-    key: SystemLogPrivilegedOrderColumn!
-}
-
-"""
-Columns SystemLogPrivilegedPaginationInput permits ordering by.
-"""
-enum SystemLogPrivilegedOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: id, createdAt, requestId, fingerprint. Orderable columns: createdAt.
-"""
-input SystemLogPrivilegedPaginationInput {
-    filters: [SystemLogPrivilegedFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [SystemLogPrivilegedOrderByInput!]
-}
-
 type SystemLogStatistics {
     countByEnvironment: [SystemLogGroupCount!]!
     countByLevel: [SystemLogGroupCount!]!
@@ -318,4 +280,42 @@ type SystemLogView {
     requestId: String
     source: String
     stackTrace: String
+}
+
+"""
+Columns SystemLogsPrivilegedPaginationInput permits filtering on.
+"""
+enum SystemLogsPrivilegedFilterColumn {
+    createdAt
+    fingerprint
+    id
+    requestId
+}
+
+input SystemLogsPrivilegedFilterInput {
+    column: SystemLogsPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
+input SystemLogsPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: SystemLogsPrivilegedOrderColumn!
+}
+
+"""
+Columns SystemLogsPrivilegedPaginationInput permits ordering by.
+"""
+enum SystemLogsPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, requestId, fingerprint. Orderable columns: createdAt.
+"""
+input SystemLogsPrivilegedPaginationInput {
+    filters: [SystemLogsPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SystemLogsPrivilegedOrderByInput!]
 }

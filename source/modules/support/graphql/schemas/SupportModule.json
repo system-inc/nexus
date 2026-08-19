@@ -59,9 +59,9 @@
                 "type": "Boolean",
                 "description": "The `Boolean` scalar type represents `true` or `false`."
             },
-            "SupportTicketPrivilegedPaginationInput": {
+            "SupportTicketsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "SupportTicketPrivilegedPaginationInput",
+                "type": "SupportTicketsPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, identifier, title, type, status, userEmailAddress, assignedToProfileId, answered. Orderable columns: createdAt, updatedAt.",
                 "fields": [
                     {
@@ -78,21 +78,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "SupportTicketPrivilegedFilterInput",
+                        "type": "SupportTicketsPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "SupportTicketPrivilegedOrderByInput",
+                        "type": "SupportTicketsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "SupportTicketPrivilegedFilterInput": {
+            "SupportTicketsPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "SupportTicketPrivilegedFilterInput",
+                "type": "SupportTicketsPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -102,7 +102,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "SupportTicketPrivilegedFilterColumn",
+                        "type": "SupportTicketsPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -133,10 +133,10 @@
                     "IsNotNull"
                 ]
             },
-            "SupportTicketPrivilegedFilterColumn": {
+            "SupportTicketsPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "SupportTicketPrivilegedFilterColumn",
-                "description": "Columns SupportTicketPrivilegedPaginationInput permits filtering on.",
+                "type": "SupportTicketsPrivilegedFilterColumn",
+                "description": "Columns SupportTicketsPrivilegedPaginationInput permits filtering on.",
                 "values": [
                     "id",
                     "createdAt",
@@ -154,13 +154,13 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "SupportTicketPrivilegedOrderByInput": {
+            "SupportTicketsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "SupportTicketPrivilegedOrderByInput",
+                "type": "SupportTicketsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "SupportTicketPrivilegedOrderColumn",
+                        "type": "SupportTicketsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -172,10 +172,10 @@
                     }
                 ]
             },
-            "SupportTicketPrivilegedOrderColumn": {
+            "SupportTicketsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "SupportTicketPrivilegedOrderColumn",
-                "description": "Columns SupportTicketPrivilegedPaginationInput permits ordering by.",
+                "type": "SupportTicketsPrivilegedOrderColumn",
+                "description": "Columns SupportTicketsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt", "updatedAt"]
             },
             "OrderByDirectionKind": {
@@ -184,9 +184,9 @@
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
-            "SupportTicketPaginationInput": {
+            "SupportTicketsPaginationInput": {
                 "kind": "object",
-                "type": "SupportTicketPaginationInput",
+                "type": "SupportTicketsPaginationInput",
                 "description": "Filterable columns: status. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -203,21 +203,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "SupportTicketFilterInput",
+                        "type": "SupportTicketsFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "SupportTicketOrderByInput",
+                        "type": "SupportTicketsOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "SupportTicketFilterInput": {
+            "SupportTicketsFilterInput": {
                 "kind": "object",
-                "type": "SupportTicketFilterInput",
+                "type": "SupportTicketsFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -227,7 +227,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "SupportTicketFilterColumn",
+                        "type": "SupportTicketsFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -239,19 +239,19 @@
                     }
                 ]
             },
-            "SupportTicketFilterColumn": {
+            "SupportTicketsFilterColumn": {
                 "kind": "enum",
-                "type": "SupportTicketFilterColumn",
-                "description": "Columns SupportTicketPaginationInput permits filtering on.",
+                "type": "SupportTicketsFilterColumn",
+                "description": "Columns SupportTicketsPaginationInput permits filtering on.",
                 "values": ["status"]
             },
-            "SupportTicketOrderByInput": {
+            "SupportTicketsOrderByInput": {
                 "kind": "object",
-                "type": "SupportTicketOrderByInput",
+                "type": "SupportTicketsOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "SupportTicketOrderColumn",
+                        "type": "SupportTicketsOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -263,10 +263,10 @@
                     }
                 ]
             },
-            "SupportTicketOrderColumn": {
+            "SupportTicketsOrderColumn": {
                 "kind": "enum",
-                "type": "SupportTicketOrderColumn",
-                "description": "Columns SupportTicketPaginationInput permits ordering by.",
+                "type": "SupportTicketsOrderColumn",
+                "description": "Columns SupportTicketsPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "SupportTicketUpdateInput": {

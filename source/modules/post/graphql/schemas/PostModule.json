@@ -11,9 +11,9 @@
                 "type": "String",
                 "description": "The `String` scalar type represents textual data, represented as UTF-8 character sequences. The String type is most often used by GraphQL to represent free-form human-readable text."
             },
-            "PostReactionPaginationInput": {
+            "PostReactionProfilesPaginationInput": {
                 "kind": "object",
-                "type": "PostReactionPaginationInput",
+                "type": "PostReactionProfilesPaginationInput",
                 "description": "Filterable columns: id, createdAt. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -30,21 +30,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "PostReactionFilterInput",
+                        "type": "PostReactionProfilesFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "PostReactionOrderByInput",
+                        "type": "PostReactionProfilesOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "PostReactionFilterInput": {
+            "PostReactionProfilesFilterInput": {
                 "kind": "object",
-                "type": "PostReactionFilterInput",
+                "type": "PostReactionProfilesFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -54,7 +54,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "PostReactionFilterColumn",
+                        "type": "PostReactionProfilesFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -85,10 +85,10 @@
                     "IsNotNull"
                 ]
             },
-            "PostReactionFilterColumn": {
+            "PostReactionProfilesFilterColumn": {
                 "kind": "enum",
-                "type": "PostReactionFilterColumn",
-                "description": "Columns PostReactionPaginationInput permits filtering on.",
+                "type": "PostReactionProfilesFilterColumn",
+                "description": "Columns PostReactionProfilesPaginationInput permits filtering on.",
                 "values": ["id", "createdAt"]
             },
             "JSON": {
@@ -96,13 +96,13 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "PostReactionOrderByInput": {
+            "PostReactionProfilesOrderByInput": {
                 "kind": "object",
-                "type": "PostReactionOrderByInput",
+                "type": "PostReactionProfilesOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "PostReactionOrderColumn",
+                        "type": "PostReactionProfilesOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -114,10 +114,10 @@
                     }
                 ]
             },
-            "PostReactionOrderColumn": {
+            "PostReactionProfilesOrderColumn": {
                 "kind": "enum",
-                "type": "PostReactionOrderColumn",
-                "description": "Columns PostReactionPaginationInput permits ordering by.",
+                "type": "PostReactionProfilesOrderColumn",
+                "description": "Columns PostReactionProfilesPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "OrderByDirectionKind": {
@@ -164,9 +164,9 @@
                 "type": "DateTimeISO",
                 "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
             },
-            "PostReportPaginationInput": {
+            "PostReportsPaginationInput": {
                 "kind": "object",
-                "type": "PostReportPaginationInput",
+                "type": "PostReportsPaginationInput",
                 "description": "Filterable columns: id, createdAt, reason. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -183,21 +183,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "PostReportFilterInput",
+                        "type": "PostReportsFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "PostReportOrderByInput",
+                        "type": "PostReportsOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "PostReportFilterInput": {
+            "PostReportsFilterInput": {
                 "kind": "object",
-                "type": "PostReportFilterInput",
+                "type": "PostReportsFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -207,7 +207,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "PostReportFilterColumn",
+                        "type": "PostReportsFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -219,19 +219,19 @@
                     }
                 ]
             },
-            "PostReportFilterColumn": {
+            "PostReportsFilterColumn": {
                 "kind": "enum",
-                "type": "PostReportFilterColumn",
-                "description": "Columns PostReportPaginationInput permits filtering on.",
+                "type": "PostReportsFilterColumn",
+                "description": "Columns PostReportsPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "reason"]
             },
-            "PostReportOrderByInput": {
+            "PostReportsOrderByInput": {
                 "kind": "object",
-                "type": "PostReportOrderByInput",
+                "type": "PostReportsOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "PostReportOrderColumn",
+                        "type": "PostReportsOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -243,10 +243,10 @@
                     }
                 ]
             },
-            "PostReportOrderColumn": {
+            "PostReportsOrderColumn": {
                 "kind": "enum",
-                "type": "PostReportOrderColumn",
-                "description": "Columns PostReportPaginationInput permits ordering by.",
+                "type": "PostReportsOrderColumn",
+                "description": "Columns PostReportsPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "PostReportInput": {
@@ -497,9 +497,9 @@
                     }
                 ]
             },
-            "PostRevisionPrivilegedPaginationInput": {
+            "PostRevisionsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "PostRevisionPrivilegedPaginationInput",
+                "type": "PostRevisionsPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, type, slug, title, status. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -516,21 +516,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "PostRevisionPrivilegedFilterInput",
+                        "type": "PostRevisionsPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "PostRevisionPrivilegedOrderByInput",
+                        "type": "PostRevisionsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "PostRevisionPrivilegedFilterInput": {
+            "PostRevisionsPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "PostRevisionPrivilegedFilterInput",
+                "type": "PostRevisionsPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -540,7 +540,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "PostRevisionPrivilegedFilterColumn",
+                        "type": "PostRevisionsPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -552,19 +552,19 @@
                     }
                 ]
             },
-            "PostRevisionPrivilegedFilterColumn": {
+            "PostRevisionsPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "PostRevisionPrivilegedFilterColumn",
-                "description": "Columns PostRevisionPrivilegedPaginationInput permits filtering on.",
+                "type": "PostRevisionsPrivilegedFilterColumn",
+                "description": "Columns PostRevisionsPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "type", "slug", "title", "status"]
             },
-            "PostRevisionPrivilegedOrderByInput": {
+            "PostRevisionsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "PostRevisionPrivilegedOrderByInput",
+                "type": "PostRevisionsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "PostRevisionPrivilegedOrderColumn",
+                        "type": "PostRevisionsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -576,10 +576,10 @@
                     }
                 ]
             },
-            "PostRevisionPrivilegedOrderColumn": {
+            "PostRevisionsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "PostRevisionPrivilegedOrderColumn",
-                "description": "Columns PostRevisionPrivilegedPaginationInput permits ordering by.",
+                "type": "PostRevisionsPrivilegedOrderColumn",
+                "description": "Columns PostRevisionsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "PostIdInput": {
@@ -601,9 +601,9 @@
                     }
                 ]
             },
-            "PostPrivilegedPaginationInput": {
+            "PostsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "PostPrivilegedPaginationInput",
+                "type": "PostsPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, type, slug, title, status, contentId. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -620,21 +620,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "PostPrivilegedFilterInput",
+                        "type": "PostsPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "PostPrivilegedOrderByInput",
+                        "type": "PostsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "PostPrivilegedFilterInput": {
+            "PostsPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "PostPrivilegedFilterInput",
+                "type": "PostsPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -644,7 +644,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "PostPrivilegedFilterColumn",
+                        "type": "PostsPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -656,19 +656,19 @@
                     }
                 ]
             },
-            "PostPrivilegedFilterColumn": {
+            "PostsPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "PostPrivilegedFilterColumn",
-                "description": "Columns PostPrivilegedPaginationInput permits filtering on.",
+                "type": "PostsPrivilegedFilterColumn",
+                "description": "Columns PostsPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "type", "slug", "title", "status", "contentId"]
             },
-            "PostPrivilegedOrderByInput": {
+            "PostsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "PostPrivilegedOrderByInput",
+                "type": "PostsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "PostPrivilegedOrderColumn",
+                        "type": "PostsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -680,10 +680,10 @@
                     }
                 ]
             },
-            "PostPrivilegedOrderColumn": {
+            "PostsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "PostPrivilegedOrderColumn",
-                "description": "Columns PostPrivilegedPaginationInput permits ordering by.",
+                "type": "PostsPrivilegedOrderColumn",
+                "description": "Columns PostsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "PostsPrivilegedInput": {
@@ -905,9 +905,9 @@
                     }
                 ]
             },
-            "PostTopicPrivilegedPaginationInput": {
+            "PostTopicsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "PostTopicPrivilegedPaginationInput",
+                "type": "PostTopicsPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, title, path, status, parentId, contentId. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -924,21 +924,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "PostTopicPrivilegedFilterInput",
+                        "type": "PostTopicsPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "PostTopicPrivilegedOrderByInput",
+                        "type": "PostTopicsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "PostTopicPrivilegedFilterInput": {
+            "PostTopicsPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "PostTopicPrivilegedFilterInput",
+                "type": "PostTopicsPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -948,7 +948,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "PostTopicPrivilegedFilterColumn",
+                        "type": "PostTopicsPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -960,19 +960,19 @@
                     }
                 ]
             },
-            "PostTopicPrivilegedFilterColumn": {
+            "PostTopicsPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "PostTopicPrivilegedFilterColumn",
-                "description": "Columns PostTopicPrivilegedPaginationInput permits filtering on.",
+                "type": "PostTopicsPrivilegedFilterColumn",
+                "description": "Columns PostTopicsPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "title", "path", "status", "parentId", "contentId"]
             },
-            "PostTopicPrivilegedOrderByInput": {
+            "PostTopicsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "PostTopicPrivilegedOrderByInput",
+                "type": "PostTopicsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "PostTopicPrivilegedOrderColumn",
+                        "type": "PostTopicsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -984,10 +984,10 @@
                     }
                 ]
             },
-            "PostTopicPrivilegedOrderColumn": {
+            "PostTopicsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "PostTopicPrivilegedOrderColumn",
-                "description": "Columns PostTopicPrivilegedPaginationInput permits ordering by.",
+                "type": "PostTopicsPrivilegedOrderColumn",
+                "description": "Columns PostTopicsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "PostTopicsPrivilegedInput": {

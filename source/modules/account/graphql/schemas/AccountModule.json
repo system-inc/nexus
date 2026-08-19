@@ -63,9 +63,9 @@
                 "description": "The status of a ProfileEntitlement feature key for an account/profile",
                 "values": ["Active", "Expired", "Revoked"]
             },
-            "AccessRoleAssignmentPaginationInput": {
+            "AccountAccessRoleAssignmentsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "AccessRoleAssignmentPaginationInput",
+                "type": "AccountAccessRoleAssignmentsPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, accessRoleId, accountId, profileId. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -82,21 +82,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "AccessRoleAssignmentFilterInput",
+                        "type": "AccountAccessRoleAssignmentsPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "AccessRoleAssignmentOrderByInput",
+                        "type": "AccountAccessRoleAssignmentsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "AccessRoleAssignmentFilterInput": {
+            "AccountAccessRoleAssignmentsPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "AccessRoleAssignmentFilterInput",
+                "type": "AccountAccessRoleAssignmentsPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -106,7 +106,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "AccessRoleAssignmentFilterColumn",
+                        "type": "AccountAccessRoleAssignmentsPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -137,10 +137,10 @@
                     "IsNotNull"
                 ]
             },
-            "AccessRoleAssignmentFilterColumn": {
+            "AccountAccessRoleAssignmentsPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "AccessRoleAssignmentFilterColumn",
-                "description": "Columns AccessRoleAssignmentPaginationInput permits filtering on.",
+                "type": "AccountAccessRoleAssignmentsPrivilegedFilterColumn",
+                "description": "Columns AccountAccessRoleAssignmentsPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "accessRoleId", "accountId", "profileId"]
             },
             "JSON": {
@@ -148,13 +148,13 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "AccessRoleAssignmentOrderByInput": {
+            "AccountAccessRoleAssignmentsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "AccessRoleAssignmentOrderByInput",
+                "type": "AccountAccessRoleAssignmentsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "AccessRoleAssignmentOrderColumn",
+                        "type": "AccountAccessRoleAssignmentsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -166,10 +166,10 @@
                     }
                 ]
             },
-            "AccessRoleAssignmentOrderColumn": {
+            "AccountAccessRoleAssignmentsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "AccessRoleAssignmentOrderColumn",
-                "description": "Columns AccessRoleAssignmentPaginationInput permits ordering by.",
+                "type": "AccountAccessRoleAssignmentsPrivilegedOrderColumn",
+                "description": "Columns AccountAccessRoleAssignmentsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "OrderByDirectionKind": {

@@ -199,92 +199,51 @@ enum PostOutcomeKind {
     NotFound
 }
 
-"""
-Columns PostPrivilegedPaginationInput permits filtering on.
-"""
-enum PostPrivilegedFilterColumn {
-    contentId
-    createdAt
-    id
-    slug
-    status
-    title
-    type
-}
-
-input PostPrivilegedFilterInput {
-    column: PostPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input PostPrivilegedOrderByInput {
-    direction: OrderByDirectionKind
-    key: PostPrivilegedOrderColumn!
-}
-
-"""
-Columns PostPrivilegedPaginationInput permits ordering by.
-"""
-enum PostPrivilegedOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: id, createdAt, type, slug, title, status, contentId. Orderable columns: createdAt.
-"""
-input PostPrivilegedPaginationInput {
-    filters: [PostPrivilegedFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [PostPrivilegedOrderByInput!]
-}
-
-"""
-Columns PostReactionPaginationInput permits filtering on.
-"""
-enum PostReactionFilterColumn {
-    createdAt
-    id
-}
-
-input PostReactionFilterInput {
-    column: PostReactionFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
 input PostReactionInput {
     content: String!
     postId: String!
-}
-
-input PostReactionOrderByInput {
-    direction: OrderByDirectionKind
-    key: PostReactionOrderColumn!
-}
-
-"""
-Columns PostReactionPaginationInput permits ordering by.
-"""
-enum PostReactionOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: id, createdAt. Orderable columns: createdAt.
-"""
-input PostReactionPaginationInput {
-    filters: [PostReactionFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [PostReactionOrderByInput!]
 }
 
 type PostReactionProfile {
     displayName: String
     profileId: String!
     username: String!
+}
+
+"""
+Columns PostReactionProfilesPaginationInput permits filtering on.
+"""
+enum PostReactionProfilesFilterColumn {
+    createdAt
+    id
+}
+
+input PostReactionProfilesFilterInput {
+    column: PostReactionProfilesFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
+input PostReactionProfilesOrderByInput {
+    direction: OrderByDirectionKind
+    key: PostReactionProfilesOrderColumn!
+}
+
+"""
+Columns PostReactionProfilesPaginationInput permits ordering by.
+"""
+enum PostReactionProfilesOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt. Orderable columns: createdAt.
+"""
+input PostReactionProfilesPaginationInput {
+    filters: [PostReactionProfilesFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostReactionProfilesOrderByInput!]
 }
 
 type PostReactionView {
@@ -309,50 +268,50 @@ input PostReportCreateInput {
     reason: String!
 }
 
+input PostReportInput {
+    postId: String!
+}
+
+type PostReportPaginationResult {
+    items: [PostReport!]!
+    pagination: Pagination!
+}
+
 """
-Columns PostReportPaginationInput permits filtering on.
+Columns PostReportsPaginationInput permits filtering on.
 """
-enum PostReportFilterColumn {
+enum PostReportsFilterColumn {
     createdAt
     id
     reason
 }
 
-input PostReportFilterInput {
-    column: PostReportFilterColumn!
+input PostReportsFilterInput {
+    column: PostReportsFilterColumn!
     operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
-input PostReportInput {
-    postId: String!
-}
-
-input PostReportOrderByInput {
+input PostReportsOrderByInput {
     direction: OrderByDirectionKind
-    key: PostReportOrderColumn!
+    key: PostReportsOrderColumn!
 }
 
 """
-Columns PostReportPaginationInput permits ordering by.
+Columns PostReportsPaginationInput permits ordering by.
 """
-enum PostReportOrderColumn {
+enum PostReportsOrderColumn {
     createdAt
 }
 
 """
 Filterable columns: id, createdAt, reason. Orderable columns: createdAt.
 """
-input PostReportPaginationInput {
-    filters: [PostReportFilterInput!]
+input PostReportsPaginationInput {
+    filters: [PostReportsFilterInput!]
     itemIndex: Int
     itemsPerPage: Int!
-    orderBy: [PostReportOrderByInput!]
-}
-
-type PostReportPaginationResult {
-    items: [PostReport!]!
-    pagination: Pagination!
+    orderBy: [PostReportsOrderByInput!]
 }
 
 type PostResponse {
@@ -377,9 +336,9 @@ type PostRevision {
 }
 
 """
-Columns PostRevisionPrivilegedPaginationInput permits filtering on.
+Columns PostRevisionsPrivilegedPaginationInput permits filtering on.
 """
-enum PostRevisionPrivilegedFilterColumn {
+enum PostRevisionsPrivilegedFilterColumn {
     createdAt
     id
     slug
@@ -388,32 +347,32 @@ enum PostRevisionPrivilegedFilterColumn {
     type
 }
 
-input PostRevisionPrivilegedFilterInput {
-    column: PostRevisionPrivilegedFilterColumn!
+input PostRevisionsPrivilegedFilterInput {
+    column: PostRevisionsPrivilegedFilterColumn!
     operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
-input PostRevisionPrivilegedOrderByInput {
+input PostRevisionsPrivilegedOrderByInput {
     direction: OrderByDirectionKind
-    key: PostRevisionPrivilegedOrderColumn!
+    key: PostRevisionsPrivilegedOrderColumn!
 }
 
 """
-Columns PostRevisionPrivilegedPaginationInput permits ordering by.
+Columns PostRevisionsPrivilegedPaginationInput permits ordering by.
 """
-enum PostRevisionPrivilegedOrderColumn {
+enum PostRevisionsPrivilegedOrderColumn {
     createdAt
 }
 
 """
 Filterable columns: id, createdAt, type, slug, title, status. Orderable columns: createdAt.
 """
-input PostRevisionPrivilegedPaginationInput {
-    filters: [PostRevisionPrivilegedFilterInput!]
+input PostRevisionsPrivilegedPaginationInput {
+    filters: [PostRevisionsPrivilegedFilterInput!]
     itemIndex: Int
     itemsPerPage: Int!
-    orderBy: [PostRevisionPrivilegedOrderByInput!]
+    orderBy: [PostRevisionsPrivilegedOrderByInput!]
 }
 
 enum PostStatusKind {
@@ -524,47 +483,6 @@ input PostTopicPostsPaginationInput {
     orderBy: [PostTopicPostsOrderByInput!]
 }
 
-"""
-Columns PostTopicPrivilegedPaginationInput permits filtering on.
-"""
-enum PostTopicPrivilegedFilterColumn {
-    contentId
-    createdAt
-    id
-    parentId
-    path
-    status
-    title
-}
-
-input PostTopicPrivilegedFilterInput {
-    column: PostTopicPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input PostTopicPrivilegedOrderByInput {
-    direction: OrderByDirectionKind
-    key: PostTopicPrivilegedOrderColumn!
-}
-
-"""
-Columns PostTopicPrivilegedPaginationInput permits ordering by.
-"""
-enum PostTopicPrivilegedOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: id, createdAt, title, path, status, parentId, contentId. Orderable columns: createdAt.
-"""
-input PostTopicPrivilegedPaginationInput {
-    filters: [PostTopicPrivilegedFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [PostTopicPrivilegedOrderByInput!]
-}
-
 type PostTopicResponse {
     outcome: PostTopicOutcomeKind!
     value: PostTopicView
@@ -628,9 +546,50 @@ type PostTopicView {
     topic: PostTopic!
 }
 
+"""
+Columns PostTopicsPrivilegedPaginationInput permits filtering on.
+"""
+enum PostTopicsPrivilegedFilterColumn {
+    contentId
+    createdAt
+    id
+    parentId
+    path
+    status
+    title
+}
+
+input PostTopicsPrivilegedFilterInput {
+    column: PostTopicsPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
 input PostTopicsPrivilegedInput {
     contentId: String
     localeCode: String!
+}
+
+input PostTopicsPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: PostTopicsPrivilegedOrderColumn!
+}
+
+"""
+Columns PostTopicsPrivilegedPaginationInput permits ordering by.
+"""
+enum PostTopicsPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, title, path, status, parentId, contentId. Orderable columns: createdAt.
+"""
+input PostTopicsPrivilegedPaginationInput {
+    filters: [PostTopicsPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostTopicsPrivilegedOrderByInput!]
 }
 
 input PostUpdateInput {
@@ -744,9 +703,50 @@ input PostsPaginationInput {
     orderBy: [PostsOrderByInput!]
 }
 
+"""
+Columns PostsPrivilegedPaginationInput permits filtering on.
+"""
+enum PostsPrivilegedFilterColumn {
+    contentId
+    createdAt
+    id
+    slug
+    status
+    title
+    type
+}
+
+input PostsPrivilegedFilterInput {
+    column: PostsPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
 input PostsPrivilegedInput {
     contentId: String
     localeCode: String!
+}
+
+input PostsPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: PostsPrivilegedOrderColumn!
+}
+
+"""
+Columns PostsPrivilegedPaginationInput permits ordering by.
+"""
+enum PostsPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, type, slug, title, status, contentId. Orderable columns: createdAt.
+"""
+input PostsPrivilegedPaginationInput {
+    filters: [PostsPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [PostsPrivilegedOrderByInput!]
 }
 
 """
@@ -770,20 +770,23 @@ type PublicProfile {
 type Query {
     post(input: PostIdentifierInput!): PostResponse!
     postPrivileged(input: PostIdInput!): Post!
-    postReactionProfiles(input: PostReactionInput!, pagination: PostReactionPaginationInput!): PagedPostReactionProfile!
-    postReports(input: PostReportInput!, pagination: PostReportPaginationInput!): PostReportPaginationResult!
+    postReactionProfiles(
+        input: PostReactionInput!
+        pagination: PostReactionProfilesPaginationInput!
+    ): PagedPostReactionProfile!
+    postReports(input: PostReportInput!, pagination: PostReportsPaginationInput!): PostReportPaginationResult!
     postRevisionsPrivileged(
         input: PostIdInput!
-        pagination: PostRevisionPrivilegedPaginationInput!
+        pagination: PostRevisionsPrivilegedPaginationInput!
     ): PagedPostRevisions!
     postTopic(input: PostTopicInput!, pagination: PostTopicPostsPaginationInput!): PostTopicResponse!
     postTopicPrivileged(input: PostTopicPathInput!): PostTopic!
     postTopicsPrivileged(
         input: PostTopicsPrivilegedInput!
-        pagination: PostTopicPrivilegedPaginationInput!
+        pagination: PostTopicsPrivilegedPaginationInput!
     ): PaginatedPostTopics!
     posts(input: PostsInput!, pagination: PostsPaginationInput!): PaginatedPosts!
-    postsPrivileged(input: PostsPrivilegedInput!, pagination: PostPrivilegedPaginationInput!): PaginatedPosts!
+    postsPrivileged(input: PostsPrivilegedInput!, pagination: PostsPrivilegedPaginationInput!): PaginatedPosts!
 }
 
 """

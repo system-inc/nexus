@@ -46,15 +46,10 @@ type Feedback {
     subject: String!
 }
 
-type FeedbackPaginationResult {
-    items: [Feedback!]!
-    pagination: Pagination!
-}
-
 """
-Columns FeedbackPrivilegedPaginationInput permits filtering on.
+Columns FeedbackListPrivilegedPaginationInput permits filtering on.
 """
-enum FeedbackPrivilegedFilterColumn {
+enum FeedbackListPrivilegedFilterColumn {
     createdAt
     emailAddress
     id
@@ -63,32 +58,37 @@ enum FeedbackPrivilegedFilterColumn {
     subject
 }
 
-input FeedbackPrivilegedFilterInput {
-    column: FeedbackPrivilegedFilterColumn!
+input FeedbackListPrivilegedFilterInput {
+    column: FeedbackListPrivilegedFilterColumn!
     operator: ColumnFilterConditionOperatorKind!
     value: JSON
 }
 
-input FeedbackPrivilegedOrderByInput {
+input FeedbackListPrivilegedOrderByInput {
     direction: OrderByDirectionKind
-    key: FeedbackPrivilegedOrderColumn!
+    key: FeedbackListPrivilegedOrderColumn!
 }
 
 """
-Columns FeedbackPrivilegedPaginationInput permits ordering by.
+Columns FeedbackListPrivilegedPaginationInput permits ordering by.
 """
-enum FeedbackPrivilegedOrderColumn {
+enum FeedbackListPrivilegedOrderColumn {
     createdAt
 }
 
 """
 Filterable columns: id, createdAt, identifier, subject, reaction, emailAddress. Orderable columns: createdAt.
 """
-input FeedbackPrivilegedPaginationInput {
-    filters: [FeedbackPrivilegedFilterInput!]
+input FeedbackListPrivilegedPaginationInput {
+    filters: [FeedbackListPrivilegedFilterInput!]
     itemIndex: Int
     itemsPerPage: Int!
-    orderBy: [FeedbackPrivilegedOrderByInput!]
+    orderBy: [FeedbackListPrivilegedOrderByInput!]
+}
+
+type FeedbackPaginationResult {
+    items: [Feedback!]!
+    pagination: Pagination!
 }
 
 """
@@ -125,7 +125,7 @@ type Pagination {
 }
 
 type Query {
-    feedbackListPrivileged(pagination: FeedbackPrivilegedPaginationInput!): FeedbackPaginationResult!
+    feedbackListPrivileged(pagination: FeedbackListPrivilegedPaginationInput!): FeedbackPaginationResult!
 }
 
 """

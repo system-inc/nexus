@@ -21,9 +21,9 @@
                 "type": "Boolean",
                 "description": "The `Boolean` scalar type represents `true` or `false`."
             },
-            "ContactListEntryPrivilegedPaginationInput": {
+            "ContactListEntriesPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "ContactListEntryPrivilegedPaginationInput",
+                "type": "ContactListEntriesPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, emailAddress, name, contactListId, userUnsubscribed. Orderable columns: createdAt, emailAddress, name.",
                 "fields": [
                     {
@@ -40,21 +40,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "ContactListEntryPrivilegedFilterInput",
+                        "type": "ContactListEntriesPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "ContactListEntryPrivilegedOrderByInput",
+                        "type": "ContactListEntriesPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "ContactListEntryPrivilegedFilterInput": {
+            "ContactListEntriesPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "ContactListEntryPrivilegedFilterInput",
+                "type": "ContactListEntriesPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -64,7 +64,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "ContactListEntryPrivilegedFilterColumn",
+                        "type": "ContactListEntriesPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -95,10 +95,10 @@
                     "IsNotNull"
                 ]
             },
-            "ContactListEntryPrivilegedFilterColumn": {
+            "ContactListEntriesPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "ContactListEntryPrivilegedFilterColumn",
-                "description": "Columns ContactListEntryPrivilegedPaginationInput permits filtering on.",
+                "type": "ContactListEntriesPrivilegedFilterColumn",
+                "description": "Columns ContactListEntriesPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "emailAddress", "name", "contactListId", "userUnsubscribed"]
             },
             "JSON": {
@@ -106,13 +106,13 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "ContactListEntryPrivilegedOrderByInput": {
+            "ContactListEntriesPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "ContactListEntryPrivilegedOrderByInput",
+                "type": "ContactListEntriesPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ContactListEntryPrivilegedOrderColumn",
+                        "type": "ContactListEntriesPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -124,10 +124,10 @@
                     }
                 ]
             },
-            "ContactListEntryPrivilegedOrderColumn": {
+            "ContactListEntriesPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "ContactListEntryPrivilegedOrderColumn",
-                "description": "Columns ContactListEntryPrivilegedPaginationInput permits ordering by.",
+                "type": "ContactListEntriesPrivilegedOrderColumn",
+                "description": "Columns ContactListEntriesPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt", "emailAddress", "name"]
             },
             "OrderByDirectionKind": {
@@ -136,9 +136,9 @@
                 "description": "The order direction of a query",
                 "values": ["Ascending", "Descending"]
             },
-            "ContactListPrivilegedPaginationInput": {
+            "ContactListsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "ContactListPrivilegedPaginationInput",
+                "type": "ContactListsPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, identifier, title. Orderable columns: createdAt, identifier, title.",
                 "fields": [
                     {
@@ -155,21 +155,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "ContactListPrivilegedFilterInput",
+                        "type": "ContactListsPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "ContactListPrivilegedOrderByInput",
+                        "type": "ContactListsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "ContactListPrivilegedFilterInput": {
+            "ContactListsPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "ContactListPrivilegedFilterInput",
+                "type": "ContactListsPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -179,7 +179,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "ContactListPrivilegedFilterColumn",
+                        "type": "ContactListsPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -191,19 +191,19 @@
                     }
                 ]
             },
-            "ContactListPrivilegedFilterColumn": {
+            "ContactListsPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "ContactListPrivilegedFilterColumn",
-                "description": "Columns ContactListPrivilegedPaginationInput permits filtering on.",
+                "type": "ContactListsPrivilegedFilterColumn",
+                "description": "Columns ContactListsPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "identifier", "title"]
             },
-            "ContactListPrivilegedOrderByInput": {
+            "ContactListsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "ContactListPrivilegedOrderByInput",
+                "type": "ContactListsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ContactListPrivilegedOrderColumn",
+                        "type": "ContactListsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -215,15 +215,15 @@
                     }
                 ]
             },
-            "ContactListPrivilegedOrderColumn": {
+            "ContactListsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "ContactListPrivilegedOrderColumn",
-                "description": "Columns ContactListPrivilegedPaginationInput permits ordering by.",
+                "type": "ContactListsPrivilegedOrderColumn",
+                "description": "Columns ContactListsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt", "identifier", "title"]
             },
-            "ContactListPaginationInput": {
+            "ContactListsPaginationInput": {
                 "kind": "object",
-                "type": "ContactListPaginationInput",
+                "type": "ContactListsPaginationInput",
                 "description": "Filterable columns: id, createdAt, contactListId, userUnsubscribed. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -240,21 +240,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "ContactListFilterInput",
+                        "type": "ContactListsFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "ContactListOrderByInput",
+                        "type": "ContactListsOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "ContactListFilterInput": {
+            "ContactListsFilterInput": {
                 "kind": "object",
-                "type": "ContactListFilterInput",
+                "type": "ContactListsFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -264,7 +264,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "ContactListFilterColumn",
+                        "type": "ContactListsFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -276,19 +276,19 @@
                     }
                 ]
             },
-            "ContactListFilterColumn": {
+            "ContactListsFilterColumn": {
                 "kind": "enum",
-                "type": "ContactListFilterColumn",
-                "description": "Columns ContactListPaginationInput permits filtering on.",
+                "type": "ContactListsFilterColumn",
+                "description": "Columns ContactListsPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "contactListId", "userUnsubscribed"]
             },
-            "ContactListOrderByInput": {
+            "ContactListsOrderByInput": {
                 "kind": "object",
-                "type": "ContactListOrderByInput",
+                "type": "ContactListsOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "ContactListOrderColumn",
+                        "type": "ContactListsOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -300,10 +300,10 @@
                     }
                 ]
             },
-            "ContactListOrderColumn": {
+            "ContactListsOrderColumn": {
                 "kind": "enum",
-                "type": "ContactListOrderColumn",
-                "description": "Columns ContactListPaginationInput permits ordering by.",
+                "type": "ContactListsOrderColumn",
+                "description": "Columns ContactListsPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "ContactListEntryCreatePrivilegedInput": {

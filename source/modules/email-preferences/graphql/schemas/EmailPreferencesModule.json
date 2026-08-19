@@ -44,9 +44,9 @@
                 "type": "DateTimeISO",
                 "description": "An instant in time as an RFC 3339 date-time string at UTC, such as 2026-08-15T12:00:00.000Z. Offsets are accepted on input and normalized to UTC on output. Precision is milliseconds."
             },
-            "EmailPreferencePrivilegedPaginationInput": {
+            "EmailPreferenceSuppressedListPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "EmailPreferencePrivilegedPaginationInput",
+                "type": "EmailPreferenceSuppressedListPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, emailAddress, suppressionReason, accountId. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -63,21 +63,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "EmailPreferencePrivilegedFilterInput",
+                        "type": "EmailPreferenceSuppressedListPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "EmailPreferencePrivilegedOrderByInput",
+                        "type": "EmailPreferenceSuppressedListPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "EmailPreferencePrivilegedFilterInput": {
+            "EmailPreferenceSuppressedListPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "EmailPreferencePrivilegedFilterInput",
+                "type": "EmailPreferenceSuppressedListPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -87,7 +87,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "EmailPreferencePrivilegedFilterColumn",
+                        "type": "EmailPreferenceSuppressedListPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -118,10 +118,10 @@
                     "IsNotNull"
                 ]
             },
-            "EmailPreferencePrivilegedFilterColumn": {
+            "EmailPreferenceSuppressedListPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "EmailPreferencePrivilegedFilterColumn",
-                "description": "Columns EmailPreferencePrivilegedPaginationInput permits filtering on.",
+                "type": "EmailPreferenceSuppressedListPrivilegedFilterColumn",
+                "description": "Columns EmailPreferenceSuppressedListPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "emailAddress", "suppressionReason", "accountId"]
             },
             "JSON": {
@@ -129,13 +129,13 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "EmailPreferencePrivilegedOrderByInput": {
+            "EmailPreferenceSuppressedListPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "EmailPreferencePrivilegedOrderByInput",
+                "type": "EmailPreferenceSuppressedListPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "EmailPreferencePrivilegedOrderColumn",
+                        "type": "EmailPreferenceSuppressedListPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -147,10 +147,10 @@
                     }
                 ]
             },
-            "EmailPreferencePrivilegedOrderColumn": {
+            "EmailPreferenceSuppressedListPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "EmailPreferencePrivilegedOrderColumn",
-                "description": "Columns EmailPreferencePrivilegedPaginationInput permits ordering by.",
+                "type": "EmailPreferenceSuppressedListPrivilegedOrderColumn",
+                "description": "Columns EmailPreferenceSuppressedListPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "OrderByDirectionKind": {

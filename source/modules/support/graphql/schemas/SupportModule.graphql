@@ -73,11 +73,6 @@ type Pagination {
     pagesTotal: Int!
 }
 
-type PaginationSupportTicketResult {
-    items: [SupportTicket!]!
-    pagination: Pagination!
-}
-
 """
 The type of profile - personal user or organization
 """
@@ -99,8 +94,8 @@ type PublicProfile {
 type Query {
     supportAllSupportProfiles: [PublicProfile!]!
     supportTicket(identifier: String!): SupportTicket!
-    supportTickets(pagination: SupportTicketPaginationInput!): PaginationSupportTicketResult!
-    supportTicketsPrivileged(pagination: SupportTicketPrivilegedPaginationInput!): PaginationSupportTicketResult!
+    supportTickets(pagination: SupportTicketsPaginationInput!): SupportTicketPaginationResult!
+    supportTicketsPrivileged(pagination: SupportTicketsPrivilegedPaginationInput!): SupportTicketPaginationResult!
 }
 
 """
@@ -193,83 +188,9 @@ input SupportTicketCreateInput {
     type: String!
 }
 
-"""
-Columns SupportTicketPaginationInput permits filtering on.
-"""
-enum SupportTicketFilterColumn {
-    status
-}
-
-input SupportTicketFilterInput {
-    column: SupportTicketFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input SupportTicketOrderByInput {
-    direction: OrderByDirectionKind
-    key: SupportTicketOrderColumn!
-}
-
-"""
-Columns SupportTicketPaginationInput permits ordering by.
-"""
-enum SupportTicketOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: status. Orderable columns: createdAt.
-"""
-input SupportTicketPaginationInput {
-    filters: [SupportTicketFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [SupportTicketOrderByInput!]
-}
-
-"""
-Columns SupportTicketPrivilegedPaginationInput permits filtering on.
-"""
-enum SupportTicketPrivilegedFilterColumn {
-    answered
-    assignedToProfileId
-    createdAt
-    id
-    identifier
-    status
-    title
-    type
-    userEmailAddress
-}
-
-input SupportTicketPrivilegedFilterInput {
-    column: SupportTicketPrivilegedFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input SupportTicketPrivilegedOrderByInput {
-    direction: OrderByDirectionKind
-    key: SupportTicketPrivilegedOrderColumn!
-}
-
-"""
-Columns SupportTicketPrivilegedPaginationInput permits ordering by.
-"""
-enum SupportTicketPrivilegedOrderColumn {
-    createdAt
-    updatedAt
-}
-
-"""
-Filterable columns: id, createdAt, identifier, title, type, status, userEmailAddress, assignedToProfileId, answered. Orderable columns: createdAt, updatedAt.
-"""
-input SupportTicketPrivilegedPaginationInput {
-    filters: [SupportTicketPrivilegedFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [SupportTicketPrivilegedOrderByInput!]
+type SupportTicketPaginationResult {
+    items: [SupportTicket!]!
+    pagination: Pagination!
 }
 
 """
@@ -285,4 +206,83 @@ input SupportTicketUpdateInput {
     description: String
     id: String!
     title: String
+}
+
+"""
+Columns SupportTicketsPaginationInput permits filtering on.
+"""
+enum SupportTicketsFilterColumn {
+    status
+}
+
+input SupportTicketsFilterInput {
+    column: SupportTicketsFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
+input SupportTicketsOrderByInput {
+    direction: OrderByDirectionKind
+    key: SupportTicketsOrderColumn!
+}
+
+"""
+Columns SupportTicketsPaginationInput permits ordering by.
+"""
+enum SupportTicketsOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: status. Orderable columns: createdAt.
+"""
+input SupportTicketsPaginationInput {
+    filters: [SupportTicketsFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SupportTicketsOrderByInput!]
+}
+
+"""
+Columns SupportTicketsPrivilegedPaginationInput permits filtering on.
+"""
+enum SupportTicketsPrivilegedFilterColumn {
+    answered
+    assignedToProfileId
+    createdAt
+    id
+    identifier
+    status
+    title
+    type
+    userEmailAddress
+}
+
+input SupportTicketsPrivilegedFilterInput {
+    column: SupportTicketsPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
+input SupportTicketsPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: SupportTicketsPrivilegedOrderColumn!
+}
+
+"""
+Columns SupportTicketsPrivilegedPaginationInput permits ordering by.
+"""
+enum SupportTicketsPrivilegedOrderColumn {
+    createdAt
+    updatedAt
+}
+
+"""
+Filterable columns: id, createdAt, identifier, title, type, status, userEmailAddress, assignedToProfileId, answered. Orderable columns: createdAt, updatedAt.
+"""
+input SupportTicketsPrivilegedPaginationInput {
+    filters: [SupportTicketsPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [SupportTicketsPrivilegedOrderByInput!]
 }

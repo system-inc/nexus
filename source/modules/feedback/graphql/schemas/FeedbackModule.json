@@ -22,9 +22,9 @@
                 "description": "The format of rich content, e.g. markdown, html, etc.",
                 "values": ["Markdown", "Html", "PlainText", "Json"]
             },
-            "FeedbackPrivilegedPaginationInput": {
+            "FeedbackListPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "FeedbackPrivilegedPaginationInput",
+                "type": "FeedbackListPrivilegedPaginationInput",
                 "description": "Filterable columns: id, createdAt, identifier, subject, reaction, emailAddress. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -41,21 +41,21 @@
                     },
                     {
                         "kind": "object",
-                        "type": "FeedbackPrivilegedFilterInput",
+                        "type": "FeedbackListPrivilegedFilterInput",
                         "required": true,
                         "name": "filters"
                     },
                     {
                         "kind": "object",
-                        "type": "FeedbackPrivilegedOrderByInput",
+                        "type": "FeedbackListPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "FeedbackPrivilegedFilterInput": {
+            "FeedbackListPrivilegedFilterInput": {
                 "kind": "object",
-                "type": "FeedbackPrivilegedFilterInput",
+                "type": "FeedbackListPrivilegedFilterInput",
                 "fields": [
                     {
                         "kind": "enum",
@@ -65,7 +65,7 @@
                     },
                     {
                         "kind": "enum",
-                        "type": "FeedbackPrivilegedFilterColumn",
+                        "type": "FeedbackListPrivilegedFilterColumn",
                         "required": true,
                         "name": "column"
                     },
@@ -96,10 +96,10 @@
                     "IsNotNull"
                 ]
             },
-            "FeedbackPrivilegedFilterColumn": {
+            "FeedbackListPrivilegedFilterColumn": {
                 "kind": "enum",
-                "type": "FeedbackPrivilegedFilterColumn",
-                "description": "Columns FeedbackPrivilegedPaginationInput permits filtering on.",
+                "type": "FeedbackListPrivilegedFilterColumn",
+                "description": "Columns FeedbackListPrivilegedPaginationInput permits filtering on.",
                 "values": ["id", "createdAt", "identifier", "subject", "reaction", "emailAddress"]
             },
             "JSON": {
@@ -107,13 +107,13 @@
                 "type": "JSON",
                 "description": "The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://www.ecma-international.org/wp-content/uploads/ECMA-404.pdf)."
             },
-            "FeedbackPrivilegedOrderByInput": {
+            "FeedbackListPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "FeedbackPrivilegedOrderByInput",
+                "type": "FeedbackListPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "FeedbackPrivilegedOrderColumn",
+                        "type": "FeedbackListPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -125,10 +125,10 @@
                     }
                 ]
             },
-            "FeedbackPrivilegedOrderColumn": {
+            "FeedbackListPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "FeedbackPrivilegedOrderColumn",
-                "description": "Columns FeedbackPrivilegedPaginationInput permits ordering by.",
+                "type": "FeedbackListPrivilegedOrderColumn",
+                "description": "Columns FeedbackListPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "OrderByDirectionKind": {

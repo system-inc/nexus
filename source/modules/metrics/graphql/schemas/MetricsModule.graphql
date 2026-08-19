@@ -66,30 +66,30 @@ input EngagementEventContextInput {
     visitStartAt: DateTimeISO
 }
 
-input EngagementEventPrivilegedOrderByInput {
+input EngagementEventsPrivilegedInput {
+    deviceId: String
+    excludeViewContent: Boolean
+}
+
+input EngagementEventsPrivilegedOrderByInput {
     direction: OrderByDirectionKind
-    key: EngagementEventPrivilegedOrderColumn!
+    key: EngagementEventsPrivilegedOrderColumn!
 }
 
 """
-Columns EngagementEventPrivilegedPaginationInput permits ordering by.
+Columns EngagementEventsPrivilegedPaginationInput permits ordering by.
 """
-enum EngagementEventPrivilegedOrderColumn {
+enum EngagementEventsPrivilegedOrderColumn {
     createdAt
 }
 
 """
 This operation does not accept filters. Orderable columns: createdAt.
 """
-input EngagementEventPrivilegedPaginationInput {
+input EngagementEventsPrivilegedPaginationInput {
     itemIndex: Int
     itemsPerPage: Int!
-    orderBy: [EngagementEventPrivilegedOrderByInput!]
-}
-
-input EngagementEventsPrivilegedInput {
-    deviceId: String
-    excludeViewContent: Boolean
+    orderBy: [EngagementEventsPrivilegedOrderByInput!]
 }
 
 type EngagementLocationOverview {
@@ -169,39 +169,18 @@ type Pagination {
 type Query {
     engagementEventsPrivileged(
         input: EngagementEventsPrivilegedInput!
-        pagination: EngagementEventPrivilegedPaginationInput!
+        pagination: EngagementEventsPrivilegedPaginationInput!
     ): PaginatedEngagementEvents!
     engagementOverview(input: EngagementOverviewInput): EngagementOverview!
     userDevicePrivileged(input: UserDevicePrivilegedInput!): UserDeviceView
     userDevicesPrivileged(
         input: UserDevicesPrivilegedInput!
-        pagination: UserDevicePrivilegedPaginationInput!
+        pagination: UserDevicesPrivilegedPaginationInput!
     ): PaginatedUserDevices!
 }
 
 input UserDevicePrivilegedInput {
     deviceId: String!
-}
-
-input UserDevicePrivilegedOrderByInput {
-    direction: OrderByDirectionKind
-    key: UserDevicePrivilegedOrderColumn!
-}
-
-"""
-Columns UserDevicePrivilegedPaginationInput permits ordering by.
-"""
-enum UserDevicePrivilegedOrderColumn {
-    createdAt
-}
-
-"""
-This operation does not accept filters. Orderable columns: createdAt.
-"""
-input UserDevicePrivilegedPaginationInput {
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [UserDevicePrivilegedOrderByInput!]
 }
 
 type UserDeviceView {
@@ -223,4 +202,25 @@ type UserDeviceView {
 
 input UserDevicesPrivilegedInput {
     deviceIds: [String!]!
+}
+
+input UserDevicesPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: UserDevicesPrivilegedOrderColumn!
+}
+
+"""
+Columns UserDevicesPrivilegedPaginationInput permits ordering by.
+"""
+enum UserDevicesPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+This operation does not accept filters. Orderable columns: createdAt.
+"""
+input UserDevicesPrivilegedPaginationInput {
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [UserDevicesPrivilegedOrderByInput!]
 }

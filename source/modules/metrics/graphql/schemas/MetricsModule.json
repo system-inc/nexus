@@ -26,9 +26,9 @@
                 "type": "DeviceOrientationKind",
                 "values": ["Portrait", "Landscape", "NotAvailable"]
             },
-            "EngagementEventPrivilegedPaginationInput": {
+            "EngagementEventsPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "EngagementEventPrivilegedPaginationInput",
+                "type": "EngagementEventsPrivilegedPaginationInput",
                 "description": "This operation does not accept filters. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -45,19 +45,19 @@
                     },
                     {
                         "kind": "object",
-                        "type": "EngagementEventPrivilegedOrderByInput",
+                        "type": "EngagementEventsPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "EngagementEventPrivilegedOrderByInput": {
+            "EngagementEventsPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "EngagementEventPrivilegedOrderByInput",
+                "type": "EngagementEventsPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "EngagementEventPrivilegedOrderColumn",
+                        "type": "EngagementEventsPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -69,10 +69,10 @@
                     }
                 ]
             },
-            "EngagementEventPrivilegedOrderColumn": {
+            "EngagementEventsPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "EngagementEventPrivilegedOrderColumn",
-                "description": "Columns EngagementEventPrivilegedPaginationInput permits ordering by.",
+                "type": "EngagementEventsPrivilegedOrderColumn",
+                "description": "Columns EngagementEventsPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "OrderByDirectionKind": {
@@ -165,9 +165,9 @@
                     }
                 ]
             },
-            "UserDevicePrivilegedPaginationInput": {
+            "UserDevicesPrivilegedPaginationInput": {
                 "kind": "object",
-                "type": "UserDevicePrivilegedPaginationInput",
+                "type": "UserDevicesPrivilegedPaginationInput",
                 "description": "This operation does not accept filters. Orderable columns: createdAt.",
                 "fields": [
                     {
@@ -184,19 +184,19 @@
                     },
                     {
                         "kind": "object",
-                        "type": "UserDevicePrivilegedOrderByInput",
+                        "type": "UserDevicesPrivilegedOrderByInput",
                         "required": true,
                         "name": "orderBy"
                     }
                 ]
             },
-            "UserDevicePrivilegedOrderByInput": {
+            "UserDevicesPrivilegedOrderByInput": {
                 "kind": "object",
-                "type": "UserDevicePrivilegedOrderByInput",
+                "type": "UserDevicesPrivilegedOrderByInput",
                 "fields": [
                     {
                         "kind": "enum",
-                        "type": "UserDevicePrivilegedOrderColumn",
+                        "type": "UserDevicesPrivilegedOrderColumn",
                         "required": true,
                         "name": "key"
                     },
@@ -208,10 +208,10 @@
                     }
                 ]
             },
-            "UserDevicePrivilegedOrderColumn": {
+            "UserDevicesPrivilegedOrderColumn": {
                 "kind": "enum",
-                "type": "UserDevicePrivilegedOrderColumn",
-                "description": "Columns UserDevicePrivilegedPaginationInput permits ordering by.",
+                "type": "UserDevicesPrivilegedOrderColumn",
+                "description": "Columns UserDevicesPrivilegedPaginationInput permits ordering by.",
                 "values": ["createdAt"]
             },
             "UserDevicesPrivilegedInput": {

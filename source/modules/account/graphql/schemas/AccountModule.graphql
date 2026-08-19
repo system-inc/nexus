@@ -39,45 +39,6 @@ input AccessRoleAssignmentCreateInput {
     username: String!
 }
 
-"""
-Columns AccessRoleAssignmentPaginationInput permits filtering on.
-"""
-enum AccessRoleAssignmentFilterColumn {
-    accessRoleId
-    accountId
-    createdAt
-    id
-    profileId
-}
-
-input AccessRoleAssignmentFilterInput {
-    column: AccessRoleAssignmentFilterColumn!
-    operator: ColumnFilterConditionOperatorKind!
-    value: JSON
-}
-
-input AccessRoleAssignmentOrderByInput {
-    direction: OrderByDirectionKind
-    key: AccessRoleAssignmentOrderColumn!
-}
-
-"""
-Columns AccessRoleAssignmentPaginationInput permits ordering by.
-"""
-enum AccessRoleAssignmentOrderColumn {
-    createdAt
-}
-
-"""
-Filterable columns: id, createdAt, accessRoleId, accountId, profileId. Orderable columns: createdAt.
-"""
-input AccessRoleAssignmentPaginationInput {
-    filters: [AccessRoleAssignmentFilterInput!]
-    itemIndex: Int
-    itemsPerPage: Int!
-    orderBy: [AccessRoleAssignmentOrderByInput!]
-}
-
 input AccessRoleAssignmentRevokeInput {
     accessRole: String!
     emailAddress: String!
@@ -130,6 +91,45 @@ type Account {
     session: AccountSession
     status: AccountStatusKind!
     updatedAt: DateTimeISO!
+}
+
+"""
+Columns AccountAccessRoleAssignmentsPrivilegedPaginationInput permits filtering on.
+"""
+enum AccountAccessRoleAssignmentsPrivilegedFilterColumn {
+    accessRoleId
+    accountId
+    createdAt
+    id
+    profileId
+}
+
+input AccountAccessRoleAssignmentsPrivilegedFilterInput {
+    column: AccountAccessRoleAssignmentsPrivilegedFilterColumn!
+    operator: ColumnFilterConditionOperatorKind!
+    value: JSON
+}
+
+input AccountAccessRoleAssignmentsPrivilegedOrderByInput {
+    direction: OrderByDirectionKind
+    key: AccountAccessRoleAssignmentsPrivilegedOrderColumn!
+}
+
+"""
+Columns AccountAccessRoleAssignmentsPrivilegedPaginationInput permits ordering by.
+"""
+enum AccountAccessRoleAssignmentsPrivilegedOrderColumn {
+    createdAt
+}
+
+"""
+Filterable columns: id, createdAt, accessRoleId, accountId, profileId. Orderable columns: createdAt.
+"""
+input AccountAccessRoleAssignmentsPrivilegedPaginationInput {
+    filters: [AccountAccessRoleAssignmentsPrivilegedFilterInput!]
+    itemIndex: Int
+    itemsPerPage: Int!
+    orderBy: [AccountAccessRoleAssignmentsPrivilegedOrderByInput!]
 }
 
 input AccountDeleteInput {
@@ -618,7 +618,7 @@ type Query {
     Get all access roles assigned to an account.
     """
     accountAccessRoleAssignmentsPrivileged(
-        pagination: AccessRoleAssignmentPaginationInput!
+        pagination: AccountAccessRoleAssignmentsPrivilegedPaginationInput!
         statuses: [AccessRoleStatusKind!]
     ): PagedAccessRoleAssignments!
     """
