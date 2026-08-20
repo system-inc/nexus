@@ -116,6 +116,8 @@ type MessageIdsType =
     | 'noPct'
     | 'noOpts'
     | 'noCtx'
+    | 'noDb'
+    | 'noTx'
     | 'noPropSuffix'
     | 'noPropsSuffix'
     | 'noParamSuffix'
@@ -178,6 +180,8 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
             noPct: 'Identifier "{{name}}" should not be abbreviated. Use "{{suggestedName}}".',
             noOpts: 'Identifier "{{name}}" should not be abbreviated. Use "{{suggestedName}}".',
             noCtx: 'Identifier "{{name}}" should not be abbreviated. Use "{{suggestedName}}".',
+            noDb: 'Identifier "{{name}}" should not be abbreviated. Use "{{suggestedName}}".',
+            noTx: 'Identifier "{{name}}" should not be abbreviated. Use "{{suggestedName}}".',
             noPropSuffix: 'Identifier "{{name}}" should not end with "Prop". Use "{{suggestedName}}".',
             noPropsSuffix: 'Identifier "{{name}}" should not end with "Props". Use "{{suggestedName}}".',
             noParamSuffix: 'Identifier "{{name}}" should not end with "Param". Use "{{suggestedName}}".',
@@ -257,6 +261,22 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
         const allowedNames = new Set<string>([
             'URLSearchParams', // Web API
         ]);
+
+        /*
+         * Words that merely contain an abbreviation's letters.
+         *
+         * `InnoDb` is MySQL's storage engine and a proper noun, so the `Db` inside
+         * it is not standing in for anything: renaming it to `InnoDatabase` names
+         * a thing that does not exist. Matched as a segment rather than as a whole
+         * identifier, because it appears inside longer names like
+         * `InnoDbMaximumIndexKeyBytes`.
+         */
+        const allowedSegments = ['InnoDb'];
+        function containsAllowedSegment(name: string): boolean {
+            return allowedSegments.some(function(segment) {
+                return name.includes(segment);
+            });
+        }
 
         /*
          * Fixer helper — replace only the identifier's name, not its full AST range.
@@ -515,6 +535,49 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                     report({
                         node,
                         messageId: 'noCtx',
+                        data: { name: node.name, suggestedName },
+                        fix(fixer) {
+                            return renameIdentifier(fixer, node, suggestedName);
+                        },
+                    });
+                    return;
+                }
+
+                /*
+                 * `db` / `dbX` — autofix to `database` / `databaseX`.
+                 *
+                 * The guard is `startsWith('database')` rather than a check for the
+                 * two letters, because `dbCode` and `database` both begin `d`,`b`
+                 * and only the second is already spelled out.
+                 */
+                if(
+                    !containsAllowedSegment(node.name) &&
+                    (node.name === 'db' || (/^db[A-Z]/.test(node.name) && !node.name.startsWith('database')))
+                ) {
+                    const suggestedName = node.name === 'db' ? 'database' : node.name.replace(/^db/, 'database');
+                    report({
+                        node,
+                        messageId: 'noDb',
+                        data: { name: node.name, suggestedName },
+                        fix(fixer) {
+                            return renameIdentifier(fixer, node, suggestedName);
+                        },
+                    });
+                    return;
+                }
+
+                /*
+                 * `tx` / `txX` — autofix to `transaction` / `transactionX`.
+                 *
+                 * Two letters that carry a whole concept: a transaction is the thing
+                 * that makes a group of writes atomic, and a reader meeting `tx` has
+                 * to already know that to read the line.
+                 */
+                if(node.name === 'tx' || (/^tx[A-Z]/.test(node.name) && !node.name.startsWith('transaction'))) {
+                    const suggestedName = node.name === 'tx' ? 'transaction' : node.name.replace(/^tx/, 'transaction');
+                    report({
+                        node,
+                        messageId: 'noTx',
                         data: { name: node.name, suggestedName },
                         fix(fixer) {
                             return renameIdentifier(fixer, node, suggestedName);
@@ -1093,9 +1156,13 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                     { word: 'Cli', replacement: 'CommandLineInterface' },
                     { word: 'Len', replacement: 'Length' },
                     { word: 'Seq', replacement: 'Sequence' },
+                    { word: 'Db', replacement: 'Database' },
+                    { word: 'Tx', replacement: 'Transaction' },
                     { word: 'Vars', replacement: 'Variables' },
                     { word: 'Var', replacement: 'Variable' },
                 ];
+                if(containsAllowedSegment(node.name)) return;
+
                 for(const entry of wordSegmentAbbreviations) {
                     // Not preceded by a lowercase letter that would make this the tail of a
                     // longer word, and followed by the end of the name or a new word.
