@@ -184,9 +184,7 @@ describe('MonetaryDecimal', function() {
             });
 
             it('should reject an empty call rather than report a fabricated amount', function() {
-                expect(() => MonetaryDecimal.maximum()).toThrow(
-                    'MonetaryDecimal.maximum requires at least one value',
-                );
+                expect(() => MonetaryDecimal.maximum()).toThrow('MonetaryDecimal.maximum requires at least one value');
             });
         });
 
@@ -215,9 +213,7 @@ describe('MonetaryDecimal', function() {
             });
 
             it('should reject an empty call rather than report a fabricated amount', function() {
-                expect(() => MonetaryDecimal.minimum()).toThrow(
-                    'MonetaryDecimal.minimum requires at least one value',
-                );
+                expect(() => MonetaryDecimal.minimum()).toThrow('MonetaryDecimal.minimum requires at least one value');
             });
         });
 

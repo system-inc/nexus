@@ -25,9 +25,7 @@ export function isMediaTypeJson(mediaType: string): boolean {
     // `application/json; charset=utf-8`); compare only the media type,
     // dropping anything after the first `;`.
     const parameterIndex = mediaType.indexOf(';');
-    const essence = (parameterIndex === -1 ? mediaType : mediaType.slice(0, parameterIndex))
-        .trim()
-        .toLocaleLowerCase();
+    const essence = (parameterIndex === -1 ? mediaType : mediaType.slice(0, parameterIndex)).trim().toLocaleLowerCase();
     return essence === MediaTypeApplicationJson;
 }
 
