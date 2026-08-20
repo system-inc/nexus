@@ -31,21 +31,31 @@ export function haversineDistanceInKilometers(
 
 // Function to get the nearest country, returning a CountryInterface object
 export function getClosestAvailableCountryUsingCountryCode(
-    availableCountries: CountryInterface[], // Array of available countries, with at least one country
+    // At least one country, stated as a tuple so the caller cannot hand over an empty list and the
+    // return type can promise a country without anything to fall back on
+    availableCountries: [CountryInterface, ...CountryInterface[]],
     countryCodeInput?: string, // Country code to find the closest available country (can be unsanitized)
     defaultCountryCode: keyof typeof Countries = 'US', // Default country code to use if countryCode is not found
 ): CountryInterface {
-    // Determine the reference country based on countryCodeInput or default to 'US'
-    const referenceCountry: CountryInterface =
-        (countryCodeInput && getCountryByCode(countryCodeInput)) || getCountryByCode(defaultCountryCode)!;
+    /*
+     * The country we measure distances from: the caller's code if it resolves, otherwise the default.
+     *
+     * Both can come back undefined. `defaultCountryCode` looks like a checked key, but `Countries` is
+     * a `Record<string, ...>`, so `keyof typeof Countries` is just `string` and any code type-checks.
+     */
+    const referenceCountry: CountryInterface | undefined =
+        (countryCodeInput && getCountryByCode(countryCodeInput)) || getCountryByCode(defaultCountryCode);
 
-    if(availableCountries.length === 0) {
-        // If no available countries, return the reference country
-        return referenceCountry;
+    // The tuple guarantees a head, so the scan below always has a country to start from
+    const [firstAvailableCountry, ...remainingAvailableCountries] = availableCountries;
+
+    // No reference means no distances to compare, so the first available country wins by default
+    if(referenceCountry === undefined) {
+        return firstAvailableCountry;
     }
 
     // Find the closest country from the availableCountries list
-    let nearestCountry: CountryInterface = availableCountries[0]!;
+    let nearestCountry: CountryInterface = firstAvailableCountry;
 
     // Calculate initial minimum distance using the first available country
     let minimumDistance = haversineDistanceInKilometers(
@@ -57,8 +67,7 @@ export function getClosestAvailableCountryUsingCountryCode(
     // console.log('minimumDistance', minimumDistance);
 
     // Iterate through the rest of the available countries (starting from the second if available)
-    for(let countryIndex = 1; countryIndex < availableCountries.length; countryIndex++) {
-        const currentAvailableCountry = availableCountries[countryIndex]!;
+    for(const currentAvailableCountry of remainingAvailableCountries) {
         const distance = haversineDistanceInKilometers(
             referenceCountry.latitude,
             referenceCountry.longitude,

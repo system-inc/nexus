@@ -410,7 +410,10 @@ describe('MonetaryDecimalTransformer', function() {
         it('should maintain value through roundtrip', function() {
             const originalValue = '12345';
             const monetary = transformer.from(originalValue);
-            const stringValue = transformer.to(monetary!);
+            // Fail loudly on a null so the roundtrip below is testing a real value
+            if(!monetary) throw new Error(`from('${originalValue}') returned null`);
+
+            const stringValue = transformer.to(monetary);
             const roundtripMonetary = transformer.from(stringValue);
 
             expect(stringValue).toBe(originalValue);
@@ -420,7 +423,9 @@ describe('MonetaryDecimalTransformer', function() {
         it('should handle negative values in roundtrip', function() {
             const originalValue = '-500';
             const monetary = transformer.from(originalValue);
-            const stringValue = transformer.to(monetary!);
+            if(!monetary) throw new Error(`from('${originalValue}') returned null`);
+
+            const stringValue = transformer.to(monetary);
             const roundtripMonetary = transformer.from(stringValue);
 
             expect(stringValue).toBe(originalValue);
@@ -430,7 +435,10 @@ describe('MonetaryDecimalTransformer', function() {
         it('should handle zero in roundtrip', function() {
             const originalValue = '0';
             const monetary = transformer.from(originalValue);
-            const stringValue = transformer.to(monetary!);
+            // An instance is truthy whatever its amount, so this catches a null and not a zero
+            if(!monetary) throw new Error(`from('${originalValue}') returned null`);
+
+            const stringValue = transformer.to(monetary);
             const roundtripMonetary = transformer.from(stringValue);
 
             expect(stringValue).toBe(originalValue);

@@ -93,11 +93,12 @@ function pkcs8DerBytesFromPrivateKey(privateKey: string | ArrayBuffer | Uint8Arr
         return privateKey instanceof Uint8Array ? privateKey : new Uint8Array(privateKey);
     }
 
-    const pkcs8Match = privateKey.match(pkcs8PemPattern);
-    if(pkcs8Match) {
+    // The armored body between the PEM header and footer, or nothing if this is not a PKCS#8 key
+    const [, pkcs8Body] = privateKey.match(pkcs8PemPattern) ?? [];
+    if(pkcs8Body !== undefined) {
         // Strip all whitespace: PEM bodies are hard-wrapped at 64 columns, and
         // keys that have traveled through JSON often carry literal newlines.
-        return base64ToBytes(pkcs8Match[1]!.replace(/\s+/g, ''));
+        return base64ToBytes(pkcs8Body.replace(/\s+/g, ''));
     }
 
     const unsupportedMatch = privateKey.match(unsupportedPemPattern);

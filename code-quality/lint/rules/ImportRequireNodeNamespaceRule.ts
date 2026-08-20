@@ -98,13 +98,16 @@ const moduleNameMap: Record<string, string> = {
 // Derive the expected alias: 'node:child_process' → 'NodeChildProcess', 'node:fs' → 'NodeFileSystem'
 function getExpectedAlias(source: string): string {
     const bare = source.startsWith('node:') ? source.slice(5) : source;
+    // Each map is read once into a local, which both tests for a hit and holds the value
     // Subpath exports (e.g. 'fs/promises' → 'NodeFileSystemPromises')
-    if(subpathAliasMap[bare]) {
-        return subpathAliasMap[bare]!;
+    const subpathAlias = subpathAliasMap[bare];
+    if(subpathAlias) {
+        return subpathAlias;
     }
     // Abbreviated module name overrides
-    if(moduleNameMap[bare]) {
-        return 'Node' + moduleNameMap[bare];
+    const moduleNameOverride = moduleNameMap[bare];
+    if(moduleNameOverride) {
+        return 'Node' + moduleNameOverride;
     }
     // General PascalCase conversion ('child_process' → 'NodeChildProcess')
     const pascal = bare

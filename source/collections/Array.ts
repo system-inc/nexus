@@ -1,4 +1,20 @@
 /**
+ * Reads the element at the closest valid index, sliding the given one into range first. Below zero
+ * gives the first element, past the end gives the last, and a fractional index floors.
+ *
+ * Only an empty array has no answer, so a caller working over a fixed list never has to prove the
+ * read landed.
+ *
+ * @example
+ * getNearestIndex(['B', 'KB', 'MB'], 9) // Returns "MB"
+ * getNearestIndex(['B', 'KB', 'MB'], -3) // Returns "B"
+ * getNearestIndex([], 0) // Returns undefined
+ */
+export function getNearestIndex<T>(array: ReadonlyArray<T>, index: number): T | undefined {
+    return array[Math.max(0, Math.min(array.length - 1, Math.floor(index)))];
+}
+
+/**
  * Moves the element at `fromIndex` to `toIndex`, returning a new array rather than mutating the input.
  *
  * A move rather than a true swap, despite the name: the elements between the two indices shift by one

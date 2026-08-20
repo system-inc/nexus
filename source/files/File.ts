@@ -1,3 +1,7 @@
+// Dependencies - Nexus
+import { getNearestIndex } from '@nexus/source/collections/Array';
+import { clamp } from '@nexus/source/numbers/Math';
+
 /*
  * Map of lowercased file extensions (without the leading dot) to their canonical
  * IANA MIME types. The set is curated, not exhaustive: we cover the formats the
@@ -227,7 +231,6 @@ export function bytesToScaledUnits(
     // Define base (1024 for binary, 1000 for decimal)
     const base = system === 'Binary' ? 1024 : 1000;
 
-    // Define unit array
     const units: UnitNameType[] = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
 
     // Get unit boundaries
@@ -242,21 +245,15 @@ export function bytesToScaledUnits(
         return formatOutput(roundedValue, forceUnit, unitStyle, decimals, trimZeros);
     }
 
-    // Calculate which unit to use based on the size
-    let unitIndex = Math.floor(Math.log(bytes) / Math.log(base));
+    // How many times the size divides by the base, held inside the caller's chosen bounds
+    const sizeIndex = Math.floor(Math.log(bytes) / Math.log(base));
+    const unitIndex = clamp(sizeIndex, minimumUnitIndex, maximumUnitIndex);
 
-    // Clamp to minimum and maximum unit boundaries
-    unitIndex = Math.max(minimumUnitIndex, Math.min(maximumUnitIndex, unitIndex));
+    // `getNearestIndex` pulls the index into the array, so the only miss is an empty `units`
+    const unit = getNearestIndex(units, unitIndex) ?? minimumUnit;
 
-    // Ensure unitIndex is within array bounds
-    unitIndex = Math.max(0, Math.min(units.length - 1, unitIndex));
-
-    // Convert bytes to the appropriate unit
     const value = bytes / Math.pow(base, unitIndex);
     const roundedValue = applyRounding(value, decimals, roundingMode);
-
-    // Get the unit name (guaranteed to be defined after clamping)
-    const unit = units[unitIndex]!;
 
     return formatOutput(roundedValue, unit, unitStyle, decimals, trimZeros);
 }

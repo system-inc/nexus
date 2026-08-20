@@ -101,15 +101,12 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
         }
 
         // Top-level entry: must be `key:` or `key: value`.
-        const keyMatch = trimmed.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
-        if(!keyMatch) {
+        const [, key, inlineValue] = trimmed.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/) ?? [];
+        if(key === undefined || inlineValue === undefined) {
             // Malformed line — skip it rather than crash.
             lineIndex++;
             continue;
         }
-
-        const key = keyMatch[1]!;
-        const inlineValue = keyMatch[2]!;
 
         if(inlineValue !== '') {
             // Scalar or flow-style value on the same line.
@@ -135,7 +132,8 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
             peekIndex++;
         }
 
-        if(childLines.length === 0) {
+        const [firstChildLine] = childLines;
+        if(firstChildLine === undefined) {
             // Key with empty value — store as null.
             root[key] = null;
             lineIndex++;
@@ -143,7 +141,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
         }
 
         // Decide: is this a block sequence or a nested mapping?
-        const firstChildTrimmed = childLines[0]!.trim();
+        const firstChildTrimmed = firstChildLine.trim();
         if(firstChildTrimmed.startsWith('- ') || firstChildTrimmed === '-') {
             root[key] = parseBlockSequence(childLines);
         }
@@ -175,8 +173,8 @@ function parseNestedMapping(lines: string[]): Record<string, unknown> {
     let minimumIndent = Infinity;
     for(const line of lines) {
         if(line.trim() === '') continue;
-        const match = line.match(leadingWhitespacePattern);
-        const indent = match ? match[1]!.length : 0;
+        const [, leadingWhitespace] = line.match(leadingWhitespacePattern) ?? [];
+        const indent = leadingWhitespace === undefined ? 0 : leadingWhitespace.length;
         if(indent < minimumIndent) minimumIndent = indent;
     }
     if(minimumIndent === Infinity) minimumIndent = 0;
@@ -249,8 +247,13 @@ function splitFlowItems(input: string): string[] {
     let depth = 0;
     let quoteCharacter: '"' | "'" | null = null;
     let start = 0;
+    /*
+     * Walks code units, because `start` and `index` are both fed to `input.slice`, which counts
+     * the same way. Iterating the string with `for...of` would walk whole code points instead, so
+     * one emoji would shift every later index and cut the items apart mid-character.
+     */
     for(let index = 0; index < input.length; index++) {
-        const character = input[index]!;
+        const character = input.charAt(index);
         if(quoteCharacter) {
             if(character === quoteCharacter) quoteCharacter = null;
             continue;

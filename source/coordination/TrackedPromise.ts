@@ -39,28 +39,25 @@ export namespace TrackedPromiseType {
      */
     export function create<T>(): TrackedPromiseType<T> {
         let state: TrackedPromiseStateType = 'pending';
-        let resolveCallback: (value: T | PromiseLike<T>) => void;
-        let rejectCallback: (reason?: unknown) => void;
 
-        const promise = new Promise<T>(function(resolve, reject) {
-            resolveCallback = function(value) {
+        // `withResolvers` hands back the promise and both settle functions together, which is what
+        // lets this type expose resolve and reject to the outside world
+        const { promise, resolve, reject } = Promise.withResolvers<T>();
+
+        return {
+            getState: () => state,
+            resolve: function(value) {
                 if(state === 'pending') {
                     state = 'fulfilled';
                     resolve(value);
                 }
-            };
-            rejectCallback = function(reason) {
+            },
+            reject: function(reason) {
                 if(state === 'pending') {
                     state = 'rejected';
                     reject(reason);
                 }
-            };
-        });
-
-        return {
-            getState: () => state,
-            resolve: resolveCallback!,
-            reject: rejectCallback!,
+            },
             promise,
         };
     }

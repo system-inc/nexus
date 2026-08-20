@@ -131,10 +131,12 @@ const ianaRegionToM49: Record<string, string> = {
  */
 export function localizedTimeZonePath(timeZone: string, localeCode: string = 'en'): string {
     const parts = timeZone.split('/');
-    if(parts.length < 2) return timeZone;
+    // A zone needs a region and a city, so anything shorter comes back as it arrived
+    const [ianaRegion] = parts;
+    const lastPart = parts.at(-1);
+    if(ianaRegion === undefined || lastPart === undefined || parts.length < 2) return timeZone;
 
-    const ianaRegion = parts[0]!;
-    const city = parts[parts.length - 1]!.replace(/_/g, ' ');
+    const city = lastPart.replace(/_/g, ' ');
     const m49Code = ianaRegionToM49[ianaRegion];
 
     if(m49Code) {

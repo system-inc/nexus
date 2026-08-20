@@ -991,19 +991,20 @@ function toPascalCase(name: string): string {
 // The mirror of the above: the first word stays lowercase, every later one is capitalized.
 function toCamelCase(name: string): string {
     const { leadingUnderscores, words } = splitIntoWords(name);
-    if(words.length === 0) return name;
 
     /*
      * An all-uppercase single word has no word boundaries to preserve, so lowercasing only the
      * first character produces `tHRESHOLDS`, which reads as a typo. `splitIntoWords` has already
      * lowercased it whole, so the first character work below is a no-op for that shape.
      */
+    // A name that splits into no words has nothing to case, so it comes back untouched
     const [first, ...rest] = words;
+    if(first === undefined) return name;
 
     return (
         leadingUnderscores +
-        first!.charAt(0).toLowerCase() +
-        first!.slice(1) +
+        first.charAt(0).toLowerCase() +
+        first.slice(1) +
         rest
             .map(function(word) {
                 return word.charAt(0).toUpperCase() + word.slice(1);

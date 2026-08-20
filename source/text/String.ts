@@ -375,8 +375,9 @@ export function asString(value: unknown): string {
  * lowercaseFirstCharacter('AccountSession') // Returns "accountSession"
  */
 export function lowercaseFirstCharacter(string: string): string {
-    if(string.length === 0) return string;
-    return string[0]!.toLowerCase() + string.slice(1);
+    const [firstCharacter] = string;
+    if(firstCharacter === undefined) return string;
+    return firstCharacter.toLowerCase() + string.slice(1);
 }
 
 /**

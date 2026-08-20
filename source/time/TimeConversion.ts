@@ -77,6 +77,19 @@ export function localizedDayNames(localeCode: string = 'en', style: 'long' | 'sh
 }
 
 /**
+ * Gets the day name for a date. Formatting the date directly means there is no list to index into,
+ * so the day a `Date` reports always has a name.
+ *
+ * @example
+ * dayName(new Date(2026, 0, 4))          // "Sunday"
+ * dayName(new Date(2026, 0, 4), 'de')    // "Sonntag"
+ * dayName(new Date(2026, 0, 4), 'en', 'short')  // "Sun"
+ */
+export function dayName(date: Date, localeCode: string = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string {
+    return getDateTimeFormatter(localeCode, { weekday: style }).format(date);
+}
+
+/**
  * Gets the full month name for a given month number (1-based).
  *
  * @example

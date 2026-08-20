@@ -149,8 +149,10 @@ export function getChangedFiles(root: string): string[] {
             return;
         }
         const gitModules = NodeFileSystem.readFileSync(gitModulesPath, 'utf8');
-        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].map(function(matchResult) {
-            return matchResult[1]!.trim();
+        // `flatMap` lets a match with no captured path contribute nothing instead of a blank entry
+        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].flatMap(function(matchResult) {
+            const [, submodulePath] = matchResult;
+            return submodulePath === undefined ? [] : [submodulePath.trim()];
         });
         for(const submodulePath of submodulePaths) {
             const fullPath = NodePath.join(directory, submodulePath);

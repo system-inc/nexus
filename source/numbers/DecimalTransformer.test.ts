@@ -169,7 +169,10 @@ describe('DecimalTransformer', function() {
         it('should maintain precision through roundtrip transformation', function() {
             const originalValue = '123.456789';
             const decimal = transformer.from(originalValue);
-            const stringValue = transformer.to(decimal!);
+            // Fail loudly on a null so the roundtrip below is testing a real value
+            if(!decimal) throw new Error(`from('${originalValue}') returned null`);
+
+            const stringValue = transformer.to(decimal);
             const roundtripDecimal = transformer.from(stringValue);
 
             expect(stringValue).toBe(originalValue);
@@ -181,7 +184,11 @@ describe('DecimalTransformer', function() {
 
             let current = transformer.from(originalValue);
             for(let roundtrip = 0; roundtrip < 5; roundtrip++) {
-                const stringified = transformer.to(current!);
+                // Checked every pass, since a null appearing on roundtrip four is exactly the
+                // regression this test exists to catch
+                if(!current) throw new Error(`roundtrip ${roundtrip} received null`);
+
+                const stringified = transformer.to(current);
                 current = transformer.from(stringified);
             }
 
@@ -191,7 +198,9 @@ describe('DecimalTransformer', function() {
         it('should handle negative values in roundtrip', function() {
             const originalValue = '-456.789';
             const decimal = transformer.from(originalValue);
-            const stringValue = transformer.to(decimal!);
+            if(!decimal) throw new Error(`from('${originalValue}') returned null`);
+
+            const stringValue = transformer.to(decimal);
             const roundtripDecimal = transformer.from(stringValue);
 
             expect(stringValue).toBe(originalValue);
@@ -201,7 +210,9 @@ describe('DecimalTransformer', function() {
         it('should handle zero in roundtrip', function() {
             const originalValue = '0';
             const decimal = transformer.from(originalValue);
-            const stringValue = transformer.to(decimal!);
+            if(!decimal) throw new Error(`from('${originalValue}') returned null`);
+
+            const stringValue = transformer.to(decimal);
             const roundtripDecimal = transformer.from(stringValue);
 
             expect(stringValue).toBe('0');
@@ -273,16 +284,20 @@ describe('DecimalTransformer', function() {
         it('should maintain high precision decimals', function() {
             const highPrecision = '123.123456789012345678901234567890';
             const decimal = transformer.from(highPrecision);
-            const result = transformer.to(decimal!);
+            if(!decimal) throw new Error(`from('${highPrecision}') returned null`);
+
+            const result = transformer.to(decimal);
 
             // Decimal.js might limit precision, so we check what it actually stores
-            expect(result).toBe(decimal?.toString());
+            expect(result).toBe(decimal.toString());
         });
 
         it('should handle financial precision (2 decimal places)', function() {
             const financial = '1234.56';
             const decimal = transformer.from(financial);
-            const result = transformer.to(decimal!);
+            if(!decimal) throw new Error(`from('${financial}') returned null`);
+
+            const result = transformer.to(decimal);
 
             expect(result).toBe(financial);
         });
@@ -290,7 +305,9 @@ describe('DecimalTransformer', function() {
         it('should handle cryptocurrency precision (8 decimal places)', function() {
             const crypto = '0.12345678';
             const decimal = transformer.from(crypto);
-            const result = transformer.to(decimal!);
+            if(!decimal) throw new Error(`from('${crypto}') returned null`);
+
+            const result = transformer.to(decimal);
 
             expect(result).toBe(crypto);
         });

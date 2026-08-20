@@ -23,8 +23,15 @@ import {
 // Type - TimeRangeType
 export type TimeRangeType = { startTime: Date | undefined; endTime: Date | undefined };
 
-// Time Range Presets
-export function getTimeRangePresets(): Record<string, TimeRangeType> {
+/*
+ * Time Range Presets
+ *
+ * The return type is inferred so it carries the literal keys of the object below. That makes
+ * `presets['Last 28 Days']` a known-present value, and a key that does not exist a compile error.
+ * Annotating this `Record<string, TimeRangeType>` widens the keys to `string` and every read
+ * becomes possibly-undefined, which callers can only close by asserting.
+ */
+export function getTimeRangePresets() {
     const startOfTodayDate = startOfToday();
     const endOfTodayDate = endOfToday();
 
@@ -113,9 +120,7 @@ export function getMatchingTimeRangePresetKey(timeRange: TimeRangeType | undefin
 
     // Loop through the time range presets
     if(timeRange !== undefined) {
-        for(const timeRangePresetKey in timeRangePresets) {
-            // Get the start and end time of the current time range preset
-            const currentTimeRangePreset = timeRangePresets[timeRangePresetKey]!;
+        for(const [timeRangePresetKey, currentTimeRangePreset] of Object.entries(timeRangePresets)) {
             if(
                 timeRange.startTime &&
                 currentTimeRangePreset.startTime &&

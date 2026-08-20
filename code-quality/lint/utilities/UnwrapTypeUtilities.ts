@@ -22,6 +22,9 @@ import * as TypeScript from 'typescript';
 // down to its single non-nullish member during element-type unwrapping.
 const nullishUnionTypeFlags = TypeScript.TypeFlags.Null | TypeScript.TypeFlags.Undefined;
 
+// Every unwrap below destructures the first type argument and checks it directly, so a wrapper
+// with no type arguments falls through to the return at the bottom
+
 // Function — unwrapPromise
 // Strip a single `Promise<T>` wrapper, returning `T`. Any non-Promise type is
 // returned unchanged. This is the minimal unwrap the GraphQL nullability-parity
@@ -29,10 +32,9 @@ const nullishUnionTypeFlags = TypeScript.TypeFlags.Null | TypeScript.TypeFlags.U
 export function unwrapPromise(type: TypeScript.Type, checker: TypeScript.TypeChecker): TypeScript.Type {
     const symbol = type.getSymbol();
     if(symbol && symbol.getName() === 'Promise') {
-        const typeArguments = checker.getTypeArguments(type as TypeScript.TypeReference);
-        if(typeArguments.length > 0) {
-            // Guarded by the length check above; the index is in range.
-            return typeArguments[0]!;
+        const [elementType] = checker.getTypeArguments(type as TypeScript.TypeReference);
+        if(elementType) {
+            return elementType;
         }
     }
     return type;
@@ -56,28 +58,27 @@ export function unwrapToElementType(type: TypeScript.Type, checker: TypeScript.T
 
     // Promise<T>
     if(symbol && symbol.getName() === 'Promise') {
-        const typeArguments = checker.getTypeArguments(type as TypeScript.TypeReference);
-        if(typeArguments.length > 0) {
-            return unwrapToElementType(typeArguments[0]!, checker);
+        const [elementType] = checker.getTypeArguments(type as TypeScript.TypeReference);
+        if(elementType) {
+            return unwrapToElementType(elementType, checker);
         }
     }
 
     // Readonly<T> — a mapped type in lib.es5.d.ts, so it is represented via the
     // alias symbol rather than a call-site symbol.
-    if(
-        type.aliasSymbol &&
-        type.aliasSymbol.getName() === 'Readonly' &&
-        type.aliasTypeArguments &&
-        type.aliasTypeArguments.length > 0
-    ) {
-        return unwrapToElementType(type.aliasTypeArguments[0]!, checker);
+    if(type.aliasSymbol && type.aliasSymbol.getName() === 'Readonly') {
+        const [aliasElementType] = type.aliasTypeArguments ?? [];
+        if(aliasElementType) {
+            return unwrapToElementType(aliasElementType, checker);
+        }
     }
 
     // T | null | undefined → T
     if(type.isUnion()) {
         const nonNullable = type.types.filter((member) => (member.flags & nullishUnionTypeFlags) === 0);
-        if(nonNullable.length === 1) {
-            return unwrapToElementType(nonNullable[0]!, checker);
+        const [soleNonNullable] = nonNullable;
+        if(nonNullable.length === 1 && soleNonNullable) {
+            return unwrapToElementType(soleNonNullable, checker);
         }
     }
 
@@ -85,9 +86,9 @@ export function unwrapToElementType(type: TypeScript.Type, checker: TypeScript.T
     if(symbol) {
         const name = symbol.getName();
         if(name === 'Array' || name === 'ReadonlyArray') {
-            const typeArguments = checker.getTypeArguments(type as TypeScript.TypeReference);
-            if(typeArguments.length > 0) {
-                return unwrapToElementType(typeArguments[0]!, checker);
+            const [elementType] = checker.getTypeArguments(type as TypeScript.TypeReference);
+            if(elementType) {
+                return unwrapToElementType(elementType, checker);
             }
         }
     }

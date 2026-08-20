@@ -61,9 +61,10 @@ export function readBrandType(
 
     if((options.stripUndefined ?? false) && brandType.isUnion()) {
         const nonUndefined = brandType.types.filter((member) => (member.flags & TypeScript.TypeFlags.Undefined) === 0);
-        if(nonUndefined.length === 1) {
-            // Guarded by the length check above; the index is in range.
-            return nonUndefined[0]!;
+        // Strip `undefined` off the union; if exactly one type is left, that is the answer
+        const [soleNonUndefined] = nonUndefined;
+        if(nonUndefined.length === 1 && soleNonUndefined) {
+            return soleNonUndefined;
         }
         if(nonUndefined.length > 1) {
             // getUnionType is not on the public TypeChecker type, so the cast probes for it and

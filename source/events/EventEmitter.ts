@@ -47,29 +47,21 @@ export type EventHandlerType<T extends EventMapType, K extends keyof T> = (event
 export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
     private events = new Map<keyof T, StoredEventHandlerType[]>();
 
-    /**
-     * Add an event listener with proper typing based on the event name.
-     *
-     * @param event The event name
-     * @param handler The event handler function
-     * @returns this instance for chaining
-     */
+    // Add an event listener with proper typing based on the event name
     on<K extends keyof T>(event: K, handler: EventHandlerType<T, K>): this {
-        if(!this.events.has(event)) {
-            this.events.set(event, []);
+        // One lookup that both finds the list and tells us whether to start one, matching how
+        // `off` and `emit` below read the same map
+        const handlers = this.events.get(event);
+        if(handlers) {
+            handlers.push(handler);
         }
-
-        this.events.get(event)!.push(handler);
+        else {
+            this.events.set(event, [handler]);
+        }
         return this;
     }
 
-    /**
-     * Remove an event listener.
-     *
-     * @param event The event name
-     * @param handler The event handler to remove
-     * @returns this instance for chaining
-     */
+    // Remove an event listener
     off<K extends keyof T>(event: K, handler: EventHandlerType<T, K>): this {
         const handlers = this.events.get(event);
 
@@ -83,13 +75,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         return this;
     }
 
-    /**
-     * Emit an event to all registered listeners with proper typing.
-     *
-     * @param event The event name
-     * @param args The event data
-     * @returns true if handlers existed for this event, false otherwise
-     */
+    // Emit an event to all registered listeners with proper typing
     emit<K extends keyof T>(event: K, ...args: T[K] extends void ? [] : [T[K]]): boolean {
         const handlers = this.events.get(event);
 
@@ -120,13 +106,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         return true;
     }
 
-    /**
-     * Add a one-time event listener that will be automatically removed after being called.
-     *
-     * @param event The event name
-     * @param handler The event handler function
-     * @returns this instance for chaining
-     */
+    // Add a one-time event listener that will be automatically removed after being called
     once<K extends keyof T>(event: K, handler: EventHandlerType<T, K>): this {
         const onceHandler: EventHandlerType<T, K> = (event_) => {
             this.off(event, onceHandler);
@@ -136,12 +116,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         return this.on(event, onceHandler);
     }
 
-    /**
-     * Remove all listeners for a specific event or all events.
-     *
-     * @param event Optional event name - if provided, only listeners for this event are removed
-     * @returns this instance for chaining
-     */
+    // Remove all listeners for a specific event or all events
     removeAllListeners(event?: keyof T): this {
         if(event) {
             // Remove all listeners for the specified event

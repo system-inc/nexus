@@ -74,10 +74,9 @@ describe('PromiseBarrier', function() {
 
         it('should add pending promise', async function() {
             const barrier = new PromiseBarrier();
-            let resolvePromise: (value: string) => void;
-            const promise = new Promise<string>(function(resolve) {
-                resolvePromise = resolve;
-            });
+            // `withResolvers` hands back the promise and its resolve function together, so the test
+            // can settle it from the outside without wrapping a `new Promise` callback
+            const { promise, resolve: resolvePromise } = Promise.withResolvers<string>();
 
             barrier.add(promise);
             expect(barrier.size).toBe(1);
@@ -87,7 +86,7 @@ describe('PromiseBarrier', function() {
             await timeoutPromise1;
             expect(barrier.size).toBe(1); // Still pending
 
-            resolvePromise!('resolved');
+            resolvePromise('resolved');
             const timeoutPromise2 = new Promise((resolve) => setTimeout(resolve, 10));
             jest.advanceTimersByTime(10);
             await timeoutPromise2;
@@ -136,15 +135,8 @@ describe('PromiseBarrier', function() {
         it('should resolve when all promises settle', async function() {
             const barrier = new PromiseBarrier();
 
-            let resolve1: (value: string) => void;
-            let resolve2: (value: number) => void;
-
-            const promise1 = new Promise<string>(function(resolve) {
-                resolve1 = resolve;
-            });
-            const promise2 = new Promise<number>(function(resolve) {
-                resolve2 = resolve;
-            });
+            const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
+            const { promise: promise2, resolve: resolve2 } = Promise.withResolvers<number>();
 
             barrier.add(promise1);
             barrier.add(promise2);
@@ -159,13 +151,13 @@ describe('PromiseBarrier', function() {
             await timeout1;
             expect(waitResolved).toBe(false);
 
-            resolve1!('test');
+            resolve1('test');
             const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
             jest.advanceTimersByTime(10);
             await timeout2;
             expect(waitResolved).toBe(false);
 
-            resolve2!(42);
+            resolve2(42);
             await waitPromise;
             expect(waitResolved).toBe(true);
         });
@@ -173,15 +165,11 @@ describe('PromiseBarrier', function() {
         it('should resolve when promises reject', async function() {
             const barrier = new PromiseBarrier();
 
-            let reject1: (reason: unknown) => void;
-            let reject2: (reason: unknown) => void;
+            const { promise: pendingPromise1, reject: reject1 } = Promise.withResolvers<string>();
+            const { promise: pendingPromise2, reject: reject2 } = Promise.withResolvers<number>();
 
-            const promise1 = new Promise<string>(function(resolve, reject) {
-                reject1 = reject;
-            }).catch(() => {});
-            const promise2 = new Promise<number>(function(resolve, reject) {
-                reject2 = reject;
-            }).catch(() => {});
+            const promise1 = pendingPromise1.catch(() => {});
+            const promise2 = pendingPromise2.catch(() => {});
 
             barrier.add(promise1);
             barrier.add(promise2);
@@ -196,13 +184,13 @@ describe('PromiseBarrier', function() {
             await timeout1;
             expect(waitResolved).toBe(false);
 
-            reject1!(new Error('error1'));
+            reject1(new Error('error1'));
             const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
             jest.advanceTimersByTime(10);
             await timeout2;
             expect(waitResolved).toBe(false);
 
-            reject2!(new Error('error2'));
+            reject2(new Error('error2'));
             await waitPromise;
             expect(waitResolved).toBe(true);
         });
@@ -224,10 +212,7 @@ describe('PromiseBarrier', function() {
         it('should handle promises added after wait is called', async function() {
             const barrier = new PromiseBarrier();
 
-            let resolve1: (value: string) => void;
-            const promise1 = new Promise<string>(function(resolve) {
-                resolve1 = resolve;
-            });
+            const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
 
             barrier.add(promise1);
 
@@ -237,19 +222,16 @@ describe('PromiseBarrier', function() {
             });
 
             // Add another promise while waiting
-            let resolve2: (value: number) => void;
-            const promise2 = new Promise<number>(function(resolve) {
-                resolve2 = resolve;
-            });
+            const { promise: promise2, resolve: resolve2 } = Promise.withResolvers<number>();
             barrier.add(promise2);
 
-            resolve1!('test');
+            resolve1('test');
             const timeout3 = new Promise((resolve) => setTimeout(resolve, 10));
             jest.advanceTimersByTime(10);
             await timeout3;
             expect(waitResolved).toBe(false);
 
-            resolve2!(42);
+            resolve2(42);
             await waitPromise;
             expect(waitResolved).toBe(true);
         });
@@ -423,17 +405,14 @@ describe('PromiseBarrier', function() {
         it('should handle promise addition race condition', async function() {
             const barrier = new PromiseBarrier();
 
-            let resolve1: (value: string) => void;
-            const promise1 = new Promise<string>(function(resolve) {
-                resolve1 = resolve;
-            });
+            const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
 
             barrier.add(promise1);
 
             const waitPromise = barrier.wait();
 
             // Resolve the promise and add a new one almost simultaneously
-            resolve1!('test');
+            resolve1('test');
 
             try {
                 barrier.add(Promise.resolve('new'));

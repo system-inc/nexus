@@ -94,8 +94,9 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
 
         // Rewrite a run as a block, keeping each line's text and the run's indentation. The `//` and
         // its single following space are stripped so the prose lands flush against the ` * ` prefix.
-        function blockCommentFromRun(run: TypeScriptEsTree.Comment[]): string {
-            const indent = ' '.repeat(run[0]!.loc.start.column);
+        // Takes the first comment as an argument since the caller already checked it exists
+        function blockCommentFromRun(first: TypeScriptEsTree.Comment, run: TypeScriptEsTree.Comment[]): string {
+            const indent = ' '.repeat(first.loc.start.column);
             const body = run
                 .map(function(comment) {
                     const text = comment.value.replace(/^ /, '');
@@ -106,10 +107,10 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
         }
 
         function reportRun(run: TypeScriptEsTree.Comment[]) {
-            if(run.length <= maximumLineCount) return;
-
-            const first = run[0]!;
-            const last = run[run.length - 1]!;
+            // Grab the first and last comment, then bail if either is missing or the run is short
+            const [first] = run;
+            const last = run.at(-1);
+            if(first === undefined || last === undefined || run.length <= maximumLineCount) return;
 
             // A `*/` anywhere in the text would close the block early, so report without a fix and
             // let a human decide how to phrase it.
@@ -123,7 +124,10 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
                 data: { lineCount: String(run.length), maximum: String(maximumLineCount) },
                 fix: canFix
                     ? function(fixer) {
-                          return fixer.replaceTextRange([first.range[0], last.range[1]], blockCommentFromRun(run));
+                          return fixer.replaceTextRange(
+                              [first.range[0], last.range[1]],
+                              blockCommentFromRun(first, run),
+                          );
                       }
                     : undefined,
             });
@@ -142,7 +146,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
                         return;
                     }
 
-                    const previous = run[run.length - 1];
+                    const previous = run.at(-1);
                     if(previous && !isConsecutive(previous, comment)) {
                         reportRun(run);
                         run = [];

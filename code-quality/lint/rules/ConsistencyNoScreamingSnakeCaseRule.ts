@@ -95,11 +95,12 @@ function toCamelCase(name: string): string {
     const parts = name.split('_').filter(function(part) {
         return part.length > 0;
     });
-    if(parts.length === 0) return name;
+    // Pull the first word off the rest so the empty-name check and the slice happen in one step
+    const [firstPart, ...remainingParts] = parts;
+    if(firstPart === undefined) return name;
     return (
-        parts[0]!.toLowerCase() +
-        parts
-            .slice(1)
+        firstPart.toLowerCase() +
+        remainingParts
             .map(function(part) {
                 return part.charAt(0).toUpperCase() + part.slice(1).toLowerCase();
             })

@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { dayName, localizedDayNames, localizedMonthNames } from '@nexus/source/time/TimeConversion';
 import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
 import {
     startOfMinute,
@@ -53,8 +54,8 @@ function sortSpecializedIntervalData(
 
     switch(interval) {
         case TimeIntervalKind.DayOfWeek: {
-            // Sort by day of week: Sunday (0) through Saturday (6)
-            const dayOrder = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            // Sunday through Saturday. English, because these values arrive from the backend
+            const dayOrder = localizedDayNames();
             sorted.sort(function(a, b) {
                 const aIndex = dayOrder.indexOf(String(a.timeIntervalValue));
                 const bIndex = dayOrder.indexOf(String(b.timeIntervalValue));
@@ -63,21 +64,8 @@ function sortSpecializedIntervalData(
             break;
         }
         case TimeIntervalKind.MonthOfYear: {
-            // Sort by month: January (1) through December (12)
-            const monthOrder = [
-                'January',
-                'February',
-                'March',
-                'April',
-                'May',
-                'June',
-                'July',
-                'August',
-                'September',
-                'October',
-                'November',
-                'December',
-            ];
+            // January through December, English for the same reason as the days above
+            const monthOrder = localizedMonthNames();
             sorted.sort(function(a, b) {
                 const aValue = String(a.timeIntervalValue);
                 const bValue = String(b.timeIntervalValue);
@@ -357,11 +345,9 @@ export function formatTimeIntervalKey(date: Date, interval: TimeIntervalKindType
         // Specialized intervals return just the component value
         case TimeIntervalKind.HourOfDay:
             return String(date.getHours());
-        case TimeIntervalKind.DayOfWeek: {
+        case TimeIntervalKind.DayOfWeek:
             // Return full day name to match backend format
-            const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-            return dayNames[date.getDay()]!;
-        }
+            return dayName(date);
         case TimeIntervalKind.DayOfMonth:
             return String(date.getDate());
         case TimeIntervalKind.MonthOfYear:
@@ -393,9 +379,6 @@ export function mergeTimeSeriesData(
     // Create a map to store merged data
     const mergedMap = new Map<string, TimeSeriesProcessedDataPointInterface>();
 
-    // Track insertion order for labels (important for specialized intervals)
-    const labelOrder: string[] = [];
-
     // Process each data series
     dataSeries.forEach(function({ key, data }) {
         data.forEach(function(point) {
@@ -403,18 +386,15 @@ export function mergeTimeSeriesData(
             const existing = mergedMap.get(label) || { label };
             existing[key] = point.total;
             mergedMap.set(label, existing);
-
-            // Track insertion order (only add if not already tracked)
-            if(!labelOrder.includes(label)) {
-                labelOrder.push(label);
-            }
         });
     });
 
-    // Return data in insertion order (preserves sorting from fillMissingTimeIntervalValuesWithZeroes)
-    return labelOrder.map(function(label) {
-        return mergedMap.get(label)!;
-    });
+    /*
+     * Return data in insertion order, which preserves the sorting from
+     * `fillMissingTimeIntervalValuesWithZeroes`. A Map iterates in insertion order and re-setting
+     * an existing key does not move it, so the map itself is the order.
+     */
+    return [...mergedMap.values()];
 }
 
 // Calculate optimal interval based on date range
@@ -480,31 +460,31 @@ export function getTopBarDataKey<T extends Record<string, number | string>>(
 export function convertIntervalValueToDate(timeIntervalValue: string, timeIntervalType: TimeIntervalKindType): Date {
     switch(timeIntervalType) {
         case TimeIntervalKind.Year: {
-            const yearMatch = timeIntervalValue.match(/^(\d{4})$/);
-            if(!yearMatch) return new Date(NaN);
-            return new Date(parseInt(yearMatch[1]!, 10), 0, 1);
+            const [, yearText] = timeIntervalValue.match(/^(\d{4})$/) ?? [];
+            if(yearText === undefined) return new Date(NaN);
+            return new Date(parseInt(yearText, 10), 0, 1);
         }
         case TimeIntervalKind.Quarter: {
-            const quarterMatch = timeIntervalValue.match(/^(\d{4})-Q(\d)$/);
-            if(!quarterMatch) return new Date(NaN);
-            return new Date(parseInt(quarterMatch[1]!, 10), (parseInt(quarterMatch[2]!, 10) - 1) * 3, 1);
+            const [, yearText, quarterText] = timeIntervalValue.match(/^(\d{4})-Q(\d)$/) ?? [];
+            if(yearText === undefined || quarterText === undefined) return new Date(NaN);
+            return new Date(parseInt(yearText, 10), (parseInt(quarterText, 10) - 1) * 3, 1);
         }
         case TimeIntervalKind.Month: {
-            const monthMatch = timeIntervalValue.match(/^(\d{4})-(\d{2})$/);
-            if(!monthMatch) return new Date(NaN);
-            return new Date(parseInt(monthMatch[1]!, 10), parseInt(monthMatch[2]!, 10) - 1, 1);
+            const [, yearText, monthText] = timeIntervalValue.match(/^(\d{4})-(\d{2})$/) ?? [];
+            if(yearText === undefined || monthText === undefined) return new Date(NaN);
+            return new Date(parseInt(yearText, 10), parseInt(monthText, 10) - 1, 1);
         }
         case TimeIntervalKind.Day: {
-            const dayMatch = timeIntervalValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-            if(!dayMatch) return new Date(NaN);
-            return new Date(parseInt(dayMatch[1]!, 10), parseInt(dayMatch[2]!, 10) - 1, parseInt(dayMatch[3]!, 10));
+            const [, yearText, monthText, dayText] = timeIntervalValue.match(/^(\d{4})-(\d{2})-(\d{2})$/) ?? [];
+            if(yearText === undefined || monthText === undefined || dayText === undefined) return new Date(NaN);
+            return new Date(parseInt(yearText, 10), parseInt(monthText, 10) - 1, parseInt(dayText, 10));
         }
         case TimeIntervalKind.Week: {
             // Week interval values are formatted as `YYYY-WWW` (e.g., `2025-W40`)
-            const weekMatch = timeIntervalValue.match(/^(\d{4})-W(\d{2})$/);
-            if(weekMatch) {
-                const year = parseInt(weekMatch[1]!, 10);
-                const week = parseInt(weekMatch[2]!, 10);
+            const [, yearText, weekText] = timeIntervalValue.match(/^(\d{4})-W(\d{2})$/) ?? [];
+            if(yearText !== undefined && weekText !== undefined) {
+                const year = parseInt(yearText, 10);
+                const week = parseInt(weekText, 10);
                 const firstDayOfYear = new Date(year, 0, 1);
                 const daysToAdd = (week - 1) * 7;
                 const weekStart = new Date(firstDayOfYear);

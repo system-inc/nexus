@@ -92,10 +92,9 @@ describe('PromiseGroup', function() {
         it('should handle pending promises', async function() {
             const group = new PromiseGroup<string>();
 
-            let resolvePromise: (value: string) => void;
-            const promise = new Promise<string>(function(resolve) {
-                resolvePromise = resolve;
-            });
+            // `withResolvers` hands back the promise and its resolve function together, so the test
+            // can settle it from the outside without wrapping a `new Promise` callback
+            const { promise, resolve: resolvePromise } = Promise.withResolvers<string>();
 
             group.add(promise);
             expect(group.size).toBe(1);
@@ -110,7 +109,7 @@ describe('PromiseGroup', function() {
             await Promise.resolve();
             expect(nextResolved).toBe(false);
 
-            resolvePromise!('resolved');
+            resolvePromise('resolved');
             const result = await nextPromise;
 
             expect(result).toBe('resolved');
@@ -140,28 +139,21 @@ describe('PromiseGroup', function() {
         it('should return first resolved promise', async function() {
             const group = new PromiseGroup<string>();
 
-            let resolve1: (value: string) => void;
-            let resolve2: (value: string) => void;
-
-            const promise1 = new Promise<string>(function(resolve) {
-                resolve1 = resolve;
-            });
-            const promise2 = new Promise<string>(function(resolve) {
-                resolve2 = resolve;
-            });
+            const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
+            const { promise: promise2, resolve: resolve2 } = Promise.withResolvers<string>();
 
             group.add(promise1);
             group.add(promise2);
 
             const nextPromise = group.next();
 
-            resolve2!('second');
+            resolve2('second');
             const result = await nextPromise;
 
             expect(result).toBe('second');
             expect(group.size).toBe(1);
 
-            resolve1!('first');
+            resolve1('first');
             // The first promise should still be cleaned up
             jest.advanceTimersByTime(10);
             await Promise.resolve();

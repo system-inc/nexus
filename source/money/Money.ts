@@ -330,13 +330,15 @@ export function moneyMonthlyFromYearly(yearlyAmount: number, options?: { zeroDec
  */
 export function parseMoney(input: string): number {
     const cleaned = input.trim().replace(/[$,\s]/g, '');
-    const match = cleaned.match(/^(-?\d+(?:\.\d+)?)([kKmMbB]?)$/);
-    if(!match) {
+    // A failed match gives an empty array, so both groups come back undefined and the throw below
+    // covers a bad input and a pattern edit that makes a group optional
+    const [, magnitudeText, suffixText] = cleaned.match(/^(-?\d+(?:\.\d+)?)([kKmMbB]?)$/) ?? [];
+    if(magnitudeText === undefined || suffixText === undefined) {
         throw new Error(`Cannot parse amount '${input}'. Use e.g. 10000000, $10,000,000, 10M, 1.3M, or 340k.`);
     }
 
-    const magnitude = parseFloat(match[1]!);
-    const suffix = match[2]!.toLowerCase();
+    const magnitude = parseFloat(magnitudeText);
+    const suffix = suffixText.toLowerCase();
     const multiplier = suffix === 'k' ? 1_000 : suffix === 'm' ? 1_000_000 : suffix === 'b' ? 1_000_000_000 : 1;
     return magnitude * multiplier;
 }
