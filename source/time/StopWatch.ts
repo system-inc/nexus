@@ -58,13 +58,16 @@ export class StopWatch {
      */
     getSplitDuration(name: string): number {
         const splitIndex = this.splits.findIndex((split) => split.name === name);
-        if(splitIndex === -1) {
+        const split = this.splits[splitIndex];
+        if(!split) {
             throw new Error(`No split named '${name}'.`);
         }
         // Duration is measured from the immediately preceding split (or the
-        // start time for the first split)
-        const previousTime = splitIndex === 0 ? this.startTime : this.splits[splitIndex - 1].time;
-        return this.splits[splitIndex].time - previousTime;
+        // start time for the first split). `at(-1)` on index 0 would wrap to the
+        // end of the array, so the first split is handled before indexing back.
+        const previousSplit = splitIndex === 0 ? undefined : this.splits[splitIndex - 1];
+        const previousTime = previousSplit ? previousSplit.time : this.startTime;
+        return split.time - previousTime;
     }
 
     /**
@@ -74,17 +77,19 @@ export class StopWatch {
      * @param endSplit The name of the end split.
      */
     getDurationBetweenSplits(startSplit: string, endSplit: string): number {
-        let startSplitIndex = 0;
-        let endSplitIndex = 0;
-        for(let splitIndex = 0; splitIndex < this.splits.length; splitIndex++) {
-            if(this.splits[splitIndex].name === startSplit) {
-                startSplitIndex = splitIndex;
+        // The last split matching each name wins, which is what the original
+        // index scan did by overwriting as it went.
+        let startTime = this.splits[0]?.time ?? this.startTime;
+        let endTime = startTime;
+        for(const split of this.splits) {
+            if(split.name === startSplit) {
+                startTime = split.time;
             }
-            if(this.splits[splitIndex].name === endSplit) {
-                endSplitIndex = splitIndex;
+            if(split.name === endSplit) {
+                endTime = split.time;
             }
         }
-        return this.splits[endSplitIndex].time - this.splits[startSplitIndex].time;
+        return endTime - startTime;
     }
 
     /**
@@ -92,12 +97,8 @@ export class StopWatch {
      * @param name The name of the split.
      */
     getElapsedTimeToSplit(name: string): number {
-        for(let splitIndex = 0; splitIndex < this.splits.length; splitIndex++) {
-            if(this.splits[splitIndex].name === name) {
-                return this.splits[splitIndex].time - this.startTime;
-            }
-        }
-        return 0;
+        const split = this.splits.find((candidate) => candidate.name === name);
+        return split ? split.time - this.startTime : 0;
     }
 
     // Get the total elapsed time.
@@ -107,16 +108,14 @@ export class StopWatch {
 
     toString(): string {
         let result = 'StopWatch {\n';
-        for(let splitIndex = 0; splitIndex < this.splits.length; splitIndex++) {
-            const split = this.splits[splitIndex];
-            if(splitIndex === 0) {
-                result += `    ${split.name}: ${split.time - this.startTime} ms\n`;
-            }
-            else if(splitIndex <= this.splits.length - 1) {
-                result += `    ${split.name}: ${split.time - this.splits[splitIndex - 1].time} ms\n`;
-            }
+        // Each split is measured against the one before it, so the previous time
+        // is carried forward rather than looked up again by index.
+        let previousTime = this.startTime;
+        for(const split of this.splits) {
+            result += `    ${split.name}: ${split.time - previousTime} ms\n`;
+            previousTime = split.time;
         }
-        result += `    ${this.lastSplit}: ${this.stopTime - this.splits[this.splits.length - 1].time} ms\n`;
+        result += `    ${this.lastSplit}: ${this.stopTime - previousTime} ms\n`;
         result += `} Total Duration: ${this.stopTime - this.startTime} ms\n`;
         return result;
     }

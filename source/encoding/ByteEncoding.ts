@@ -112,8 +112,8 @@ export function concatenateBytes(parts: readonly Uint8Array[]): Uint8Array<Array
 export function bytesToAscii(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
     let text = '';
-    for(let index = 0; index < bytes.length; index++) {
-        text += String.fromCharCode(bytes[index]!);
+    for(const byte of bytes) {
+        text += String.fromCharCode(byte);
     }
     return text;
 }
@@ -122,8 +122,8 @@ export function bytesToAscii(input: ArrayBuffer | ArrayBufferView): string {
 export function bytesToBase64(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
     let binary = '';
-    for(let index = 0; index < bytes.length; index++) {
-        binary += String.fromCharCode(bytes[index]);
+    for(const byte of bytes) {
+        binary += String.fromCharCode(byte);
     }
     return btoa(binary);
 }
@@ -132,8 +132,8 @@ export function bytesToBase64(input: ArrayBuffer | ArrayBufferView): string {
 export function bytesToHex(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
     let hex = '';
-    for(let index = 0; index < bytes.length; index++) {
-        hex += bytes[index].toString(16).padStart(2, '0');
+    for(const byte of bytes) {
+        hex += byte.toString(16).padStart(2, '0');
     }
     return hex;
 }
@@ -158,6 +158,98 @@ export function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array(hex.length / 2);
     for(let index = 0; index < bytes.length; index++) {
         bytes[index] = parseInt(hex.substring(index * 2, index * 2 + 2), 16);
+    }
+    return bytes;
+}
+
+/**
+ * Decodes raw bytes as UTF-8 text — the inverse of {@link utf8ToBytes},
+ * and the replacement for `buffer.toString('utf8')`.
+ *
+ * An optional byte range mirrors `Buffer.prototype.toString`'s `start`/`end`
+ * arguments, which is what most callers reach for when they slice a frame out
+ * of a larger read.
+ */
+export function bytesToUtf8(input: ArrayBuffer | ArrayBufferView, start?: number, end?: number): string {
+    const bytes = toUint8Array(input);
+    const slice = start === undefined && end === undefined ? bytes : bytes.subarray(start, end);
+    return new TextDecoder().decode(slice);
+}
+
+/**
+ * Decodes raw bytes as little-endian UTF-16 text, the encoding Apple's binary
+ * property lists use for their wide strings (`buffer.toString('utf16le')`).
+ *
+ * Named for the byte order rather than for `utf16` alone, because the opposite
+ * order is a different decoding of the same bytes and silently produces
+ * plausible-looking mojibake rather than an error.
+ */
+export function bytesToUtf16LittleEndian(input: ArrayBuffer | ArrayBufferView, start?: number, end?: number): string {
+    const bytes = toUint8Array(input);
+    const slice = start === undefined && end === undefined ? bytes : bytes.subarray(start, end);
+    return new TextDecoder('utf-16le').decode(slice);
+}
+
+/**
+ * True when two byte sequences hold the same bytes in the same order, the
+ * replacement for `buffer.equals(other)`.
+ *
+ * `Uint8Array` has no value equality of its own: `===` compares references, so
+ * two arrays holding identical bytes compare false and the mistake reads as a
+ * real difference in whatever the caller was checking.
+ */
+export function bytesAreEqual(first: ArrayBuffer | ArrayBufferView, second: ArrayBuffer | ArrayBufferView): boolean {
+    const firstBytes = toUint8Array(first);
+    const secondBytes = toUint8Array(second);
+
+    if(firstBytes.length !== secondBytes.length) {
+        return false;
+    }
+
+    for(let index = 0; index < firstBytes.length; index++) {
+        if(firstBytes[index] !== secondBytes[index]) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * A `DataView` over a byte sequence, for the fixed-width integer reads and
+ * writes that `Buffer` exposes as `readUInt32BE` / `writeUInt32BE` and friends.
+ *
+ * `DataView` is the web-standard equivalent and is available in every runtime,
+ * so binary protocol code does not need a `Buffer` to parse a header. It takes
+ * an explicit endianness argument on every call where `Buffer` encodes it in
+ * the method name: `view.getUint32(offset, false)` is `readUInt32BE(offset)`,
+ * and `true` is the little-endian form.
+ *
+ * Offered as a view rather than as a wrapper per integer width, because a
+ * caller reading several fields out of one header wants one view over the whole
+ * frame, not a helper call per field.
+ */
+export function byteView(input: ArrayBuffer | ArrayBufferView): DataView {
+    const bytes = toUint8Array(input);
+    return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
+/**
+ * Encodes text as latin1 (ISO-8859-1), one byte per code unit, the inverse of
+ * reading bytes back with {@link bytesToAscii}. Replaces `Buffer.from(text, 'latin1')`.
+ *
+ * The pair to reach for when a format specifies latin1 rather than UTF-8. PNG's
+ * `tEXt` chunks are the usual case. Encoding those with {@link utf8ToBytes} would be
+ * wrong in a way that only shows up above code point 127, where UTF-8 emits two bytes
+ * for what the format requires to be one, so the chunk length and its CRC both drift.
+ *
+ * Code points above 255 cannot be represented and are masked to their low byte, which
+ * matches what `Buffer` does; callers that care should replace them before encoding.
+ */
+export function latin1ToBytes(text: string): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(text.length);
+    for(let index = 0; index < text.length; index++) {
+        bytes[index] = text.charCodeAt(index) & 0xff;
     }
     return bytes;
 }
