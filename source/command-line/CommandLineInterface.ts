@@ -385,18 +385,20 @@ export abstract class CommandLineInterface {
              * namespace whose children are all uncategorized still surfaces, because each of those
              * children lands here on its own.
              */
-            const uncategorizedPaths = this.allCommandPaths().filter((commandPath) => {
+            // Each path is paired with the command the filter already resolved, so formatting below
+            // reads the command it was selected by instead of looking the path up a second time
+            const uncategorized = this.allCommandPaths().flatMap((commandPath) => {
                 if(categorizedPaths.has(commandPath)) {
-                    return false;
+                    return [];
                 }
                 const command = this.commandAtPath(commandPath);
-                return Boolean(command?.run);
+                return command?.run ? [{ commandPath, command }] : [];
             });
-            if(uncategorizedPaths.length > 0) {
+            if(uncategorized.length > 0) {
                 // Reuse the section the categories already opened, rather than opening a second one.
                 const existingSectionIndex = lines.indexOf(`  ${this.uncategorizedHelpSectionTitle}:`);
-                const uncategorizedLines = uncategorizedPaths.map((commandPath) =>
-                    this.formatHelpLine(commandPath, this.commandAtPath(commandPath)!),
+                const uncategorizedLines = uncategorized.map((entry) =>
+                    this.formatHelpLine(entry.commandPath, entry.command),
                 );
 
                 if(existingSectionIndex >= 0) {
