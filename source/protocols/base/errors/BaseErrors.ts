@@ -540,6 +540,42 @@ export const BaseErrors = {
     },
 
     /**
+     * A `@Provider` names a factory method its class does not have.
+     *
+     * The decorator records the method name and the container calls it back by
+     * that name, so the two are only checked against each other at resolve
+     * time. A rename that misses the decorator, or a decorator copied between
+     * classes, leaves a name pointing at nothing.
+     *
+     * 500 for the same reason as {@link QueueProcessorMethodsMissing}: the
+     * class is ours and no request can change which methods it declares. Both
+     * names are carried because the pair is the diagnosis, one naming the file
+     * to open and the other the method that is not in it.
+     */
+    InjectionProviderMethodMissing: {
+        statusCode: 500,
+        data: typeOnly<{ className: string; methodName: string }>(),
+    },
+
+    /**
+     * A matched route names a handler its service does not have.
+     *
+     * Distinct from {@link RouteNotFound}, and the distinction is the whole
+     * point: there a request arrived for a path nothing serves, which is the
+     * caller's mistake and a 404. Here the router matched a route we
+     * registered and then could not call what the route named, which is ours.
+     *
+     * Reachable because the handler is dispatched by name off the service
+     * instance, so the registration and the method are only compared when a
+     * request arrives. `serviceName` names the class and `handlerName` the
+     * method that is missing from it.
+     */
+    RouteHandlerMissing: {
+        statusCode: 500,
+        data: typeOnly<{ serviceName: string; handlerName: string }>(),
+    },
+
+    /**
      * A queue could not be reached to submit the messages buffered for it.
      *
      * 500 for both: the binding name comes from our own source and the platform
