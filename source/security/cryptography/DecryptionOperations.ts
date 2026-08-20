@@ -73,14 +73,15 @@ export async function decryptString(
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string | ArrayBuffer> {
-    const parts = data.split(':');
-
-    if(parts.length != 2) {
+    // Both halves must be present and nothing may follow them, so a malformed
+    // value is rejected here rather than having its tail silently dropped.
+    // Testing the parts themselves is also what narrows them for the reads below.
+    const [kind, cipherText, ...extraParts] = data.split(':');
+    if(kind === undefined || cipherText === undefined || extraParts.length > 0) {
         throw new Error('Invalid data');
     }
 
-    const type = parseInt(parts[0]) as EncryptedDataKindType;
-    const cipherText = parts[1];
+    const type = parseInt(kind) as EncryptedDataKindType;
 
     if(type == EncryptedDataKind.String) {
         return await decryptToString(cipherText, key, authenticatedData);

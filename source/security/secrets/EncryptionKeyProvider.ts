@@ -37,10 +37,13 @@ export class EncryptionKeyProvider {
      */
     getPreferredEncryptionKey(): EncryptionKey {
         const encryptionKeys = this.getEncryptionKeys();
-        if(encryptionKeys.length === 0) {
+        // Checking the key itself rather than the length says the same thing to
+        // a reader and proves it to the compiler.
+        const preferredEncryptionKey = encryptionKeys[0];
+        if(!preferredEncryptionKey) {
             throw new Error('No encryption keys');
         }
-        return encryptionKeys[0];
+        return preferredEncryptionKey;
     }
 
     // Get an encryption key by its id.

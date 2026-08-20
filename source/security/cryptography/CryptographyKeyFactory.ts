@@ -43,7 +43,9 @@ export async function deriveKey(publicKey: CryptoKey, privateKey: CryptoKey): Pr
 
 // Exports a key as a base64 encoded string.
 export async function exportKey(key: CryptoKey): Promise<string> {
-    const formatMap: { [key: string]: 'spki' | 'pkcs8' | 'raw' } = {
+    // Keyed by `CryptoKey['type']` rather than by `string`, so the three key
+    // kinds are exhaustive and the lookup below cannot miss.
+    const formatMap: Record<CryptoKey['type'], 'spki' | 'pkcs8' | 'raw'> = {
         public: 'spki',
         private: 'pkcs8',
         secret: 'raw',

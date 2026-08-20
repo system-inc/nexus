@@ -15,8 +15,7 @@ export async function encryptDictionary<T extends PlainTextDictionaryType>(
     authenticatedData?: AuthenticatedDataType,
 ): Promise<EncryptedObjectType<T>> {
     const out: EncryptedDictionaryType = {};
-    for(const key of Object.keys(input)) {
-        const toEncrypt = input[key];
+    for(const [key, toEncrypt] of Object.entries(input)) {
         if(Array.isArray(toEncrypt)) {
             out[key] = await encryptArray(toEncrypt, encryptionKey, authenticatedData);
         }

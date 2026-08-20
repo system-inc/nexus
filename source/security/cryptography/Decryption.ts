@@ -14,8 +14,7 @@ export async function decryptDictionary<T extends EncryptedDictionaryType>(
     authenticatedData?: AuthenticatedDataType,
 ): Promise<PlainTextObjectType<T>> {
     const out: PlainTextDictionaryType = {};
-    for(const key of Object.keys(input)) {
-        const toEncrypt = input[key];
+    for(const [key, toEncrypt] of Object.entries(input)) {
         if(Array.isArray(toEncrypt)) {
             out[key] = await decryptArray(toEncrypt, encryptionKey, authenticatedData);
         }
@@ -55,16 +54,17 @@ export async function decryptData(
     let key: CryptoKey;
 
     if(encryptionKey instanceof EncryptionKeyProvider) {
-        const parts = data.split(':');
-        if(parts.length != 3) {
+        // All three parts must be present and nothing may follow them. Testing
+        // the parts themselves is also what narrows them for the reads below.
+        const [keyId, kind, cipherText, ...extraParts] = data.split(':');
+        if(keyId === undefined || kind === undefined || cipherText === undefined || extraParts.length > 0) {
             throw new Error('Invalid data');
         }
-        const keyId = parts[0];
         // This will throw if the key is not found
         const storageKey = encryptionKey.getEncryptionKey(keyId);
         key = await storageKey.aesKey;
         // Reassemble the data
-        dataToDecrypt = parts[1] + ':' + parts[2];
+        dataToDecrypt = kind + ':' + cipherText;
     }
     else {
         dataToDecrypt = data;
