@@ -125,8 +125,7 @@ export function commandArgumentFlags(
     };
     claimsByFlagBag.set(parsed, claims);
 
-    for(let index = 0; index < commandArguments.length; index++) {
-        const argument = commandArguments[index]!;
+    for(const [index, argument] of commandArguments.entries()) {
         // Everything past the sentinel is positional, so flag parsing stops here
         if(argument === '--') break;
         if(!argument.startsWith('--')) continue;
@@ -185,8 +184,7 @@ export function commandArgumentPositionals(commandArguments: string[], flags: Co
 
     const positionals: string[] = [];
     let flagsEnded = false;
-    for(let index = 0; index < commandArguments.length; index++) {
-        const argument = commandArguments[index]!;
+    for(const [index, argument] of commandArguments.entries()) {
         // The sentinel is consumed, and every token after it is positional
         if(!flagsEnded && argument === '--') {
             flagsEnded = true;
@@ -211,8 +209,7 @@ export function commandArgumentPositionals(commandArguments: string[], flags: Co
 export function positionalArgumentsWithoutFlags(commandArguments: string[]): string[] {
     const positionals: string[] = [];
     let flagsEnded = false;
-    for(let index = 0; index < commandArguments.length; index++) {
-        const argument = commandArguments[index]!;
+    for(const argument of commandArguments) {
         // The sentinel is consumed, and every token after it is positional
         if(!flagsEnded && argument === '--') {
             flagsEnded = true;
@@ -412,8 +409,11 @@ export function commandArgumentFlagValue(commandArguments: string[], flag: strin
 export function commandArgumentPositionalValues(commandArguments: string[], valueFlags: string[]): string[] {
     const positionals: string[] = [];
     let flagsEnded = false;
+    // An index loop, because the body advances `index` by hand to skip a bare flag's value and an
+    // iterator would ignore that
     for(let index = 0; index < commandArguments.length; index++) {
-        const argument = commandArguments[index]!;
+        const argument = commandArguments[index];
+        if(argument === undefined) continue;
         // The sentinel itself is consumed, and every token after it is body even if it looks like a flag
         if(!flagsEnded && argument === '--') {
             flagsEnded = true;
