@@ -435,6 +435,22 @@ export const BaseErrors = {
     // A GraphQL resolver threw something that is not a client error.
     GraphQlResolverFailed: {},
 
+    /**
+     * Two committed schema files declare the same type differently.
+     *
+     * The generator emits a shared type into every module that references it, so
+     * the copies are expected to be byte identical. When they are not, the merge
+     * that reassembles the served contract would resolve it by whichever file it
+     * read first, and then compare against a schema no client actually holds.
+     *
+     * A generator fault rather than anything a caller sent, and worth stopping
+     * for: the alternative is a verify that silently checks the wrong contract.
+     */
+    GraphQlDestinationTypeDiverged: {
+        statusCode: 500,
+        data: typeOnly<{ typeName: string }>(),
+    },
+
     // Events
 
     /**
