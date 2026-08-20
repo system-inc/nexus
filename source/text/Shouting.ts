@@ -33,7 +33,7 @@
  * "(`BIF`, DJF, GNF, KMF, RWF, `VUV`, XPF)" because only the vowel-bearing codes tripped the shape
  * heuristic. Reading the real table means a currency added there is never mistaken for shouting here.
  */
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '@nexus/source/money/Currency';
 
 const currencyCodes = new Set([...Object.keys(DefaultCurrencies), ...ZeroDecimalCurrencyCodes]);

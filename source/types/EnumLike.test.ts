@@ -3,6 +3,7 @@
  * recognise a TypeScript enum at runtime, so a suite that converted its enums away would be
  * asserting against object literals and proving nothing about the function under test.
  */
+// Dependencies - Nexus
 import type { EnumLikeType, NestedEnumLikeType } from '@nexus/source/types/ClassTypes';
 import { isEnumLike } from '@nexus/source/types/ClassTypes';
 

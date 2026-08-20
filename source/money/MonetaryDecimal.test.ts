@@ -1,6 +1,6 @@
-import { Decimal } from '@nexus/source/numbers/Decimal';
-
+// Dependencies - Nexus
 import { MonetaryDecimal, MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimal';
+import { Decimal } from '@nexus/source/numbers/Decimal';
 
 describe('MonetaryDecimal', function() {
     describe('constructor', function() {

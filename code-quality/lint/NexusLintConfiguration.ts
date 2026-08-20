@@ -1,9 +1,5 @@
-// Dependencies - Types
-import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
-
-// Dependencies - Local Components
+// Dependencies - Nexus
 import boundaryNoInternalImportRule from '@nexus/code-quality/lint/rules/BoundaryNoInternalImportRule';
-import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportRequirePathAliasRule';
 import boundaryNoNexusOutsideImportRule from '@nexus/code-quality/lint/rules/BoundaryNoNexusOutsideImportRule';
 import boundaryNoProjectImportRule from '@nexus/code-quality/lint/rules/BoundaryNoProjectImportRule';
 import ConsistencyNoAbbreviatedIdentifierRule from '@nexus/code-quality/lint/rules/ConsistencyNoAbbreviatedIdentifierRule';
@@ -22,7 +18,11 @@ import ConsistencyRequireTypeSuffixRule from '@nexus/code-quality/lint/rules/Con
 import ImportNoForbiddenSourceRule from '@nexus/code-quality/lint/rules/ImportNoForbiddenSourceRule';
 import ImportRequireModuleAliasRule from '@nexus/code-quality/lint/rules/ImportRequireModuleAliasRule';
 import ImportRequireNodeNamespaceRule from '@nexus/code-quality/lint/rules/ImportRequireNodeNamespaceRule';
+import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportRequirePathAliasRule';
 import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
+
+// Dependencies - Types
+import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
 // Nexus plugin rules map
 const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]>> = {

@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 
 // The key used to access the default config in a named config.

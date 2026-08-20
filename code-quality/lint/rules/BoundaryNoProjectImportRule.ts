@@ -15,7 +15,7 @@
  * configure their own and this rule knows about neither.
  */
 
-// Dependencies - Utilities
+// Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { createImportSourceVisitors } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
 

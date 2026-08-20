@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { StrictJsonInterface } from '@nexus/source/structured-text/json/StrictJson';
 
 export type LocaleOptions = StrictJsonInterface<{

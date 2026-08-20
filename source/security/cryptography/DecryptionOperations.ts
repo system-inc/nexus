@@ -1,11 +1,12 @@
+// Dependencies - Nexus
 import { base64ToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { Secret } from '@nexus/source/security/secrets/Secret';
 import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
 import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
 import {
     EncryptedDataKind,
     type EncryptedDataKindType,
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+import { Secret } from '@nexus/source/security/secrets/Secret';
 
 // Decrypts a buffer and returns it decrypted as an ArrayBuffer.
 export async function decrypt(

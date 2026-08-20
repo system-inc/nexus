@@ -1,21 +1,21 @@
-import { BaseErrors } from '@nexus/source/protocols/base/errors/BaseErrors';
+// Dependencies - Nexus
 import { AccountModuleErrors } from '@nexus/source/modules/account/AccountModuleErrors';
 import { ChatModuleErrors } from '@nexus/source/modules/chat/ChatModuleErrors';
 import { ContactModuleErrors } from '@nexus/source/modules/contact/ContactModuleErrors';
-import { DurableWorkerModuleErrors } from '@nexus/source/modules/durable-worker/DurableWorkerModuleErrors';
 import { DiscordWebhookModuleErrors } from '@nexus/source/modules/discord-webhook/DiscordWebhookModuleErrors';
+import { DurableWorkerModuleErrors } from '@nexus/source/modules/durable-worker/DurableWorkerModuleErrors';
 import { EmailCampaignModuleErrors } from '@nexus/source/modules/email-campaign/EmailCampaignModuleErrors';
+import { EmailDeliveryModuleErrors } from '@nexus/source/modules/email-delivery/EmailDeliveryModuleErrors';
 import { EmailEngagementApiModuleErrors } from '@nexus/source/modules/email-engagement/api/EmailEngagementApiModuleErrors';
 import { EmailInboundModuleErrors } from '@nexus/source/modules/email-inbound/EmailInboundModuleErrors';
 import { EmailPreferencesModuleErrors } from '@nexus/source/modules/email-preferences/EmailPreferencesModuleErrors';
 import { EmailSendingModuleErrors } from '@nexus/source/modules/email-sending/EmailSendingModuleErrors';
-import { EmailDeliveryModuleErrors } from '@nexus/source/modules/email-delivery/EmailDeliveryModuleErrors';
 import { FeedbackModuleErrors } from '@nexus/source/modules/feedback/FeedbackModuleErrors';
 import { FileStorageApiModuleErrors } from '@nexus/source/modules/file-storage-api/FileStorageApiModuleErrors';
-import { FileStorageModuleErrors } from '@nexus/source/modules/file-storage/FileStorageModuleErrors';
 import { FileStorageUploadModuleErrors } from '@nexus/source/modules/file-storage-upload/FileStorageUploadModuleErrors';
-import { ImageModuleErrors } from '@nexus/source/modules/image/ImageModuleErrors';
+import { FileStorageModuleErrors } from '@nexus/source/modules/file-storage/FileStorageModuleErrors';
 import { ImageProcessingModuleErrors } from '@nexus/source/modules/image-processing/ImageProcessingModuleErrors';
+import { ImageModuleErrors } from '@nexus/source/modules/image/ImageModuleErrors';
 import { MetricsModuleErrors } from '@nexus/source/modules/metrics/MetricsModuleErrors';
 import { NotificationModuleErrors } from '@nexus/source/modules/notification/NotificationModuleErrors';
 import { PostModuleErrors } from '@nexus/source/modules/post/PostModuleErrors';
@@ -23,6 +23,7 @@ import { RateLimiterModuleErrors } from '@nexus/source/modules/rate-limiter/Rate
 import { SupportModuleErrors } from '@nexus/source/modules/support/SupportModuleErrors';
 import { SystemLogModuleErrors } from '@nexus/source/modules/system-log/SystemLogModuleErrors';
 import type { BaseErrorDeclarationsType } from '@nexus/source/protocols/base/errors/BaseErrorDeclaration';
+import { BaseErrors } from '@nexus/source/protocols/base/errors/BaseErrors';
 
 /**
  * Every identifier base and its stock modules can report, from one object.

@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { containsWhitespace, isAlphanumericWithHyphens } from '@nexus/source/text/String';
 
 describe('Validation', function() {

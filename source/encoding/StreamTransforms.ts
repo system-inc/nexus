@@ -1,5 +1,6 @@
-import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
+// Dependencies - Nexus
 import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
 
 export async function readableStreamToBase64(readableStream: ReadableStream): Promise<string> {
     // Collect the stream chunks into a buffer

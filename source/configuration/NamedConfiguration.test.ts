@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { NamedConfigurationType } from '@nexus/source/configuration/NamedConfiguration';
 import { DefaultConfigurationKey, namedConfigurationGetValue } from '@nexus/source/configuration/NamedConfiguration';
 

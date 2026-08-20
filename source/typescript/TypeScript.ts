@@ -1,6 +1,8 @@
+// Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
+// Dependencies - Nexus
 import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
 import { findNearestAncestorFile } from '@nexus/source/system/DirectoryWalk';
 

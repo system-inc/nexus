@@ -1,8 +1,6 @@
-// Dependencies - Types
-import type { SchemaValidationResultInterface } from '@nexus/source/validation/schema/Schema';
-
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import type { SchemaValidationResultInterface } from '@nexus/source/validation/schema/Schema';
 
 // Type - ObjectShape
 // Shape definition for object schemas - a record of field names to their schemas

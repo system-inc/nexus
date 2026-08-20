@@ -16,11 +16,11 @@
  * make safely without context.
  */
 
+// Dependencies - Nexus
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType = 'noEnum';

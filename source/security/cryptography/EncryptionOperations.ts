@@ -1,8 +1,9 @@
-import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { Secret } from '@nexus/source/security/secrets/Secret';
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
 import { EncryptedDataKind } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+import { Secret } from '@nexus/source/security/secrets/Secret';
 
 /**
  * Additional Authenticated Data accepted by the AES-GCM wrappers.

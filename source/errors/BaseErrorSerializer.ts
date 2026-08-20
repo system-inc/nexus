@@ -1,8 +1,9 @@
-import { HttpStatus, HttpStatusCodeKind } from '@nexus/source/protocols/http/HttpStatus';
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
-import type { MutableType } from '@nexus/source/types/ObjectTypes';
 import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
 import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
+import { HttpStatus, HttpStatusCodeKind } from '@nexus/source/protocols/http/HttpStatus';
+import type { MutableType } from '@nexus/source/types/ObjectTypes';
 
 /**
  * A serializable data representation of a BaseError.

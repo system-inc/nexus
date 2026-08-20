@@ -24,7 +24,7 @@
  * number. Everything converts to money at the boundary and formats from there.
  */
 
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { formatLargeNumber } from '@nexus/source/numbers/Number';
 
 // ================================================================================================

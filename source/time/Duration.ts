@@ -1,5 +1,6 @@
-import { MillisecondsPerMinute } from '@nexus/source/time/TimeUnits';
+// Dependencies - Nexus
 import { pluralize } from '@nexus/source/text/String';
+import { MillisecondsPerMinute } from '@nexus/source/time/TimeUnits';
 /**
  * The components an ISO 8601 duration can carry, in descending magnitude.
  * Every field is present; an absent unit reads as 0.

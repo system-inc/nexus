@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { EventEmitter } from '@nexus/source/events/EventEmitter';
 
 // Define test event interfaces

@@ -15,7 +15,7 @@
  * `base/source/common/graphql`.
  */
 
-// Dependencies - Types
+// Dependencies - Nexus
 import type { GraphQlScalarConfigurationInterface } from '@nexus/source/protocols/graphql/GraphQlScalar';
 import type {
     GraphQlFloatValueNodeInterface,
@@ -23,8 +23,6 @@ import type {
     GraphQlStringValueNodeInterface,
     GraphQlValueNodeType,
 } from '@nexus/source/protocols/graphql/GraphQlValueNode';
-
-// Dependencies - Local Components
 import { GraphQlValueNodeKind } from '@nexus/source/protocols/graphql/GraphQlValueNode';
 
 // A scalar declared entirely inside this library, with no package available to construct it.

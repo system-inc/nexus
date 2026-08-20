@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { BaseErrorDeclarationsType } from '@nexus/source/protocols/base/errors/BaseErrorDeclaration';
 
 // The failures the Feedback module can report.

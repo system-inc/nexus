@@ -11,7 +11,7 @@
  * the exclusion below, and the caching that suits a process which lints once and exits.
  */
 
-// Dependencies - Utilities
+// Dependencies - Nexus
 import {
     findNearestTypeScriptConfiguration,
     readTypeScriptConfigurationPathAliases,

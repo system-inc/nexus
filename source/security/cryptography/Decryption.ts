@@ -1,11 +1,12 @@
+// Dependencies - Nexus
 import { decryptString } from '@nexus/source/security/cryptography/DecryptionOperations';
-import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
 import type {
     EncryptedDictionaryType,
     PlainTextDictionaryType,
     PlainTextObjectType,
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Decrypts a dictionary of encrypted values.
 export async function decryptDictionary<T extends EncryptedDictionaryType>(

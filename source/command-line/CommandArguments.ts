@@ -34,7 +34,7 @@
  *   - Strict TypeScript. Narrow return types so CLI handlers stay tiny.
  */
 
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { exitProcessWithError } from '@nexus/source/system/Process';
 
 /**

@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
 
 /**

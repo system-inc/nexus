@@ -1,5 +1,6 @@
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 
 // Converts an object to a buffer.
 export function objectToBuffer(object: DictionaryType<unknown>): Uint8Array<ArrayBuffer> {

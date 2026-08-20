@@ -1,11 +1,9 @@
-// Dependencies - Types
+// Dependencies - Nexus
 import type {
     ValidatorType,
     SchemaValidationResultInterface,
     ValidatorMessageOverridesArgumentType,
 } from '@nexus/source/validation/schema/Schema';
-
-// Dependencies - Local Components
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/Schema';
 
 // Class - BaseSchema

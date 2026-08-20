@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { BaseErrorSerializer } from '@nexus/source/errors/BaseErrorSerializer';
 
 describe('BaseErrorSerializer', function() {

@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { LanguageCodeUs } from '@nexus/source/localization/LocaleOptions';
 import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
 import {

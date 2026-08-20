@@ -1,5 +1,6 @@
-import type { JsonObjectInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
+// Dependencies - Nexus
 import type { StrictJsonInterface } from '@nexus/source/structured-text/json/StrictJson';
+import type { JsonObjectInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
 
 // A JSON-serializable representation of a BaseError.
 export type BaseErrorDataType = StrictJsonInterface<{

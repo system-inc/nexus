@@ -1,9 +1,9 @@
-// Dependencies - Types
-import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
+// Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { getMemberExpressionNames } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities';
+
+// Dependencies - Types
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Rule
 type MessageIdsType = 'reactHookArrow' | 'addEventListenerArrow' | 'multilineArrow';

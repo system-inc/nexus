@@ -8,7 +8,7 @@
  * this is local-time, since the user means their own clock, not UTC.
  */
 
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { endOfDay, startOfDay, addDays } from '@nexus/source/time/TimeMath';
 
 // Weekday names → the index Date.getDay() returns (0 = Sunday). Both the full name

@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { PromiseGroup } from '@nexus/source/coordination/PromiseGroup';
 
 // Mock console.error to test error handling

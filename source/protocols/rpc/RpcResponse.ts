@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
 import type { RpcEnvelopeInterface } from '@nexus/source/protocols/rpc/RpcEnvelope';
 import type { RpcErrorCodeType } from '@nexus/source/protocols/rpc/RpcErrorCode';

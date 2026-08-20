@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { JsonObjectInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
 
 export interface RpcEnvelopeInterface<MetadataType extends JsonObjectInterface = JsonObjectInterface> {

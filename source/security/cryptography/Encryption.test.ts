@@ -1,10 +1,11 @@
-import { Secret } from '@nexus/source/security/secrets/Secret';
+// Dependencies - Nexus
 import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 import { decryptArray, decryptData, decryptDictionary } from '@nexus/source/security/cryptography/Decryption';
 import { encryptArray, encryptData, encryptDictionary } from '@nexus/source/security/cryptography/Encryption';
 import type { ExportedEncryptionKeyInterface } from '@nexus/source/security/cryptography/EncryptionKey';
 import { EncryptionKey } from '@nexus/source/security/cryptography/EncryptionKey';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
+import { Secret } from '@nexus/source/security/secrets/Secret';
 
 describe('Encryption', function() {
     let testKey: CryptoKey;

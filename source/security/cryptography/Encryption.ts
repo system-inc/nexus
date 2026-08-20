@@ -1,5 +1,5 @@
+// Dependencies - Nexus
 import { EncryptionKey } from '@nexus/source/security/cryptography/EncryptionKey';
-import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
 import { encryptToString } from '@nexus/source/security/cryptography/EncryptionOperations';
 import type {
@@ -7,6 +7,7 @@ import type {
     EncryptedObjectType,
     PlainTextDictionaryType,
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Encrypts a dictionary of plain text values.
 export async function encryptDictionary<T extends PlainTextDictionaryType>(

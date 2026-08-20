@@ -1,6 +1,7 @@
+// Dependencies - Nexus
+import { generateOAuth1aHeader, generateOAuth1aSignature } from '@nexus/source/protocols/oauth/OAuth1a';
 import * as nonce from '@nexus/source/security/random/NonceGeneration';
 import { Secret } from '@nexus/source/security/secrets/Secret';
-import { generateOAuth1aHeader, generateOAuth1aSignature } from '@nexus/source/protocols/oauth/OAuth1a';
 
 // Mock Date.now() to return consistent timestamp
 const originalDateNow = Date.now;

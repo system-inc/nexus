@@ -1,5 +1,6 @@
-import { typeOnly } from '@nexus/source/types/ObjectTypes';
+// Dependencies - Nexus
 import type { BaseErrorDeclarationsType } from '@nexus/source/protocols/base/errors/BaseErrorDeclaration';
+import { typeOnly } from '@nexus/source/types/ObjectTypes';
 
 /**
  * The failures the framework itself can report.

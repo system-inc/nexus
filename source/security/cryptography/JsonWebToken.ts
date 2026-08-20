@@ -20,7 +20,7 @@
  * available in Node 16+, browsers, Workers, Deno, and Bun.
  */
 
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 
 /*

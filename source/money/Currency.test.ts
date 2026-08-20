@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { formatCurrency } from '@nexus/source/money/Currency';
 
 describe('FormatCurrency', function() {

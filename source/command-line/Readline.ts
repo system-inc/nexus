@@ -1,3 +1,4 @@
+// Dependencies - Node
 import * as NodeReadline from 'node:readline';
 
 export namespace ReadLine {

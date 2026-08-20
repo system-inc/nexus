@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { PromiseBarrier } from '@nexus/source/coordination/PromiseBarrier';
 
 describe('PromiseBarrier', function() {

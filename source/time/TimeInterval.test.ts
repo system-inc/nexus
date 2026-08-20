@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
 
 describe('TimeInterval', function() {

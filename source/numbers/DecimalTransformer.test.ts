@@ -1,5 +1,5 @@
+// Dependencies - Nexus
 import { Decimal } from '@nexus/source/numbers/Decimal';
-
 import { DecimalTransformer } from '@nexus/source/numbers/DecimalTransformer';
 
 describe('DecimalTransformer', function() {

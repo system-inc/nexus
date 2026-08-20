@@ -3,16 +3,16 @@
 // framework-independent equivalents shipped from `@structure/source/*`.
 // Covers static imports, dynamic imports, and CommonJS `require()`.
 
-// Dependencies - Types
-import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
+// Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     getImportDeclarationSource,
     getImportExpressionStringSource,
     getRequireStringArgument,
 } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
+
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Rule
 type MessageIdsType =

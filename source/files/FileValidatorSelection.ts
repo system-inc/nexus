@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import type { FileTypeValidatorInterface } from '@nexus/source/files/FileTypeValidator';
 import { ImageValidator } from '@nexus/source/files/MagicBytes';
 import { PdfValidator } from '@nexus/source/files/MagicBytes';

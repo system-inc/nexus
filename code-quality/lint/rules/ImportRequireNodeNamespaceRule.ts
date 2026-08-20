@@ -11,12 +11,12 @@
  * Invalid: import * as NodeFileSystem from 'fs';
  */
 
-// Dependencies - Types
-import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
+// Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { getImportDeclarationSource } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
+
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Types
 type MessageIdsType = 'requireNamespaceImport' | 'requireNodePrefix' | 'requireCorrectAlias';

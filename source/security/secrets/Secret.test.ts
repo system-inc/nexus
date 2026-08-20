@@ -1,5 +1,7 @@
+// Dependencies - Node
 import * as NodeUtil from 'node:util';
 
+// Dependencies - Nexus
 import { Secret } from '@nexus/source/security/secrets/Secret';
 
 describe('Secret', function() {

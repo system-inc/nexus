@@ -1,5 +1,6 @@
-import { base64ToBytes, bytesToBase64, bytesToHex } from '@nexus/source/encoding/ByteEncoding';
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { base64ToBytes, bytesToBase64, bytesToHex } from '@nexus/source/encoding/ByteEncoding';
 import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
 
 // Signs data and returns the signature as a base64 encoded string.

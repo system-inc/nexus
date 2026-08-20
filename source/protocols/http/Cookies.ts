@@ -1,8 +1,9 @@
-import { decryptData } from '@nexus/source/security/cryptography/Decryption';
-import type { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
-import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import type { SetCookieOptions } from '@nexus/source/protocols/http/SetCookie';
+import { decryptData } from '@nexus/source/security/cryptography/Decryption';
+import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
+import type { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 export namespace Cookies {
     export type GetCookieParserType<T> = (cookieValue: string) => T | undefined;

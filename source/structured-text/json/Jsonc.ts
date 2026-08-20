@@ -1,4 +1,4 @@
-// Dependencies - Vendor
+// Dependencies - Third-party
 import * as TypeScript from 'typescript';
 
 /**

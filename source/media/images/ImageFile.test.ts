@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { fileIsImage } from '@nexus/source/media/images/ImageFile';
 
 describe('File Utilities', function() {

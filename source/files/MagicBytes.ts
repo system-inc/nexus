@@ -6,8 +6,9 @@
  * answered here: does this file's magic number agree with its MIME type.
  */
 
-import type { FileTypeValidatorInterface, FileValidationResultInterface } from '@nexus/source/files/FileTypeValidator';
+// Dependencies - Nexus
 import { bytesToAscii } from '@nexus/source/encoding/ByteEncoding';
+import type { FileTypeValidatorInterface, FileValidationResultInterface } from '@nexus/source/files/FileTypeValidator';
 
 /**
  * The four-character brand that follows an `ftyp` box header, at bytes 8 through 11.

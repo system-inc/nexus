@@ -39,12 +39,12 @@
  * cannot see would break the file.
  */
 
-// Dependencies - Types
-import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
+// Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { getImportDeclarationSource } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
+
+// Dependencies - Types
+import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Rule
 type MessageIdsType = 'requireAliasName' | 'requireDefaultStyle' | 'requireNamespaceStyle';

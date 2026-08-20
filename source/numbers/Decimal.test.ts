@@ -18,6 +18,7 @@
  * the middle of the range prove less than one value at an edge.
  */
 
+// Dependencies - Nexus
 import { Decimal } from '@nexus/source/numbers/Decimal';
 
 describe('Decimal', function() {

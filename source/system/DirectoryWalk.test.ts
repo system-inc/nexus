@@ -1,7 +1,9 @@
+// Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
+// Dependencies - Nexus
 import {
     findNearestAncestorDirectory,
     findNearestAncestorFile,

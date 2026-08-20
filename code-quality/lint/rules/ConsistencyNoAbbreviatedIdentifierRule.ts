@@ -1,7 +1,4 @@
-// Dependencies - Types
-import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
+// Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     isImportSpecifierIdentifier,
@@ -16,6 +13,9 @@ import {
     getEnclosingFunctionName,
     getEnclosingTypeDeclarationName,
 } from '@nexus/code-quality/lint/utilities/IdentifierContextUtilities';
+
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 /*
  * Options — which files may keep a framework's mandated spellings.

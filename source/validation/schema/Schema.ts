@@ -1,11 +1,7 @@
 // Dependencies - Nexus
 import type { TranslationTemplateType } from '@nexus/source/localization/types/TranslationTemplate';
-
-// Dependencies - Types
-import type { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
-
-// Dependencies - Local Components
 import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
+import type { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { BooleanSchema } from '@nexus/source/validation/schema/BooleanSchema';
 import { DateSchema } from '@nexus/source/validation/schema/DateSchema';
 import { FileSchema } from '@nexus/source/validation/schema/FileSchema';

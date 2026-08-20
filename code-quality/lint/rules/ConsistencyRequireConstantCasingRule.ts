@@ -40,11 +40,11 @@
  * whether the new name collides with something already in scope. Report, and let the author rename.
  */
 
+// Dependencies - Nexus
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Utilities
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Rule
 type MessageIdsType =

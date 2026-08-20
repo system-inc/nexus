@@ -1,5 +1,6 @@
 // Named Unicode constants built from code points so source stays readable
 
+// Dependencies - Nexus
 import { sanitizeUserText } from '@nexus/source/text/String';
 
 // and lint-friendly. These are the characters the sanitizer should strip.

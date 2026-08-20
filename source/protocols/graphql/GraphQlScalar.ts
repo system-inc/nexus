@@ -9,7 +9,7 @@
  * a plain assignment rather than a translation.
  */
 
-// Dependencies - Types
+// Dependencies - Nexus
 import type { GraphQlValueNodeType } from '@nexus/source/protocols/graphql/GraphQlValueNode';
 
 /**

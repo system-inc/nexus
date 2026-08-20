@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 
 // Creates a new key pair for ECDH.

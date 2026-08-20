@@ -2,7 +2,7 @@
 import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
-// Dependencies - Local Components
+// Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 
 /**

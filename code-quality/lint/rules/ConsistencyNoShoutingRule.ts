@@ -27,14 +27,12 @@
  * is usually to state the reason instead, and a rule cannot write that.
  */
 
-// Dependencies - Types
-import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
-
-// Dependencies - Local Components
+// Dependencies - Nexus
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { isShoutedToken, maskCodeAndCommands } from '@nexus/source/text/Shouting';
 
-// Dependencies - Utilities
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+// Dependencies - Types
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Rule
 type MessageIdsType = 'shoutingInComment';

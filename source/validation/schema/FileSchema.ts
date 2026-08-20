@@ -1,9 +1,7 @@
-// Dependencies - Types
-import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
-
-// Dependencies - Local Components
-import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/Schema';
+// Dependencies - Nexus
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/Schema';
 
 // Class - FileSchema
 // Schema for validating File objects with MIME type and size constraints

@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { ClientCategoryKind } from '@nexus/source/protocols/http/user-agent/ClientCategory';
 import { DeviceCategoryKind } from '@nexus/source/protocols/http/user-agent/DeviceCategory';
 import { parseUserAgent } from '@nexus/source/protocols/http/user-agent/UserAgentParser';
