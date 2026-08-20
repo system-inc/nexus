@@ -561,26 +561,26 @@ describe('NamedConfiguration', function() {
             test('should handle configuration merging scenarios', function() {
                 const baseConfiguration: NamedConfigurationType<{
                     api: string;
-                    db: string;
+                    database: string;
                 }> = {
                     [DefaultConfigurationKey]: {
                         api: 'default-api',
-                        db: 'default-db',
+                        database: 'default-db',
                     },
                 };
 
                 const envConfiguration: NamedConfigurationType<{
                     api: string;
-                    db: string;
+                    database: string;
                 }> = {
-                    development: { api: 'dev-api', db: 'dev-db' },
-                    production: { api: 'prod-api', db: 'prod-db' },
+                    development: { api: 'dev-api', database: 'dev-db' },
+                    production: { api: 'prod-api', database: 'prod-db' },
                 };
 
                 // Merge configurations
                 const mergedConfiguration: NamedConfigurationType<{
                     api: string;
-                    db: string;
+                    database: string;
                 }> = {
                     ...baseConfiguration,
                     ...envConfiguration,

@@ -4,9 +4,9 @@ describe('BaseErrorSerializer', function() {
     describe('toClientErrorData', function() {
         describe('database error message redaction', function() {
             it('should redact SQL query and bind variables from DatabaseError message', function() {
-                const fullDbError = `DatabaseError: target: connected.-.primary: vttablet: rpc error: code = AlreadyExists desc = Duplicate entry '8c060d03-9e07-4630-88b9-176a33cde195-192-168-1-1-agent' for key 'Agent.IDX_38763ebe9efbb73dd6ceeb6a6f' (errno 1062) (sqlstate 23000) (CallerID: s1bywoiyui7eh1ntrqc5): Sql: "insert into Agent(id, createdAt, updatedAt, createdByAccountId, createdByProfileId, updatedByAccountId, updatedByProfileId, agent, identifier, displayIdentifier, displayName, description, profileId, status, durableObjectId, faultCode, isFaulted, faultReason) values (:vtg1, :vtg2, :vtg3, :vtg4, :vtg5, default, default, default, :vtg6, :vtg7, :vtg8, :vtg9, :vtg10, :vtg11, default, default, default, null)", BindVars: {REDACTED}`;
+                const fullDatabaseError = `DatabaseError: target: connected.-.primary: vttablet: rpc error: code = AlreadyExists desc = Duplicate entry '8c060d03-9e07-4630-88b9-176a33cde195-192-168-1-1-agent' for key 'Agent.IDX_38763ebe9efbb73dd6ceeb6a6f' (errno 1062) (sqlstate 23000) (CallerID: s1bywoiyui7eh1ntrqc5): Sql: "insert into Agent(id, createdAt, updatedAt, createdByAccountId, createdByProfileId, updatedByAccountId, updatedByProfileId, agent, identifier, displayIdentifier, displayName, description, profileId, status, durableObjectId, faultCode, isFaulted, faultReason) values (:vtg1, :vtg2, :vtg3, :vtg4, :vtg5, default, default, default, :vtg6, :vtg7, :vtg8, :vtg9, :vtg10, :vtg11, default, default, default, null)", BindVars: {REDACTED}`;
 
-                const serializer = new BaseErrorSerializer(new Error(fullDbError));
+                const serializer = new BaseErrorSerializer(new Error(fullDatabaseError));
                 const result = serializer.toClientErrorData();
 
                 expect(result.message).toBe(
@@ -27,21 +27,21 @@ describe('BaseErrorSerializer', function() {
             });
 
             it('should handle DatabaseError without desc pattern', function() {
-                const malformedDbError = 'DatabaseError: some unexpected format without desc';
+                const malformedDatabaseError = 'DatabaseError: some unexpected format without desc';
 
-                const serializer = new BaseErrorSerializer(new Error(malformedDbError));
+                const serializer = new BaseErrorSerializer(new Error(malformedDatabaseError));
                 const result = serializer.toClientErrorData();
 
                 expect(result.message).toBe('DatabaseError: A database error occurred');
             });
 
             it('should keep full error in internal error property', function() {
-                const fullDbError = `DatabaseError: target: connected.-.primary: vttablet: rpc error: code = AlreadyExists desc = Duplicate entry 'test' (errno 1062): Sql: "insert into Table...", BindVars: {...}`;
+                const fullDatabaseError = `DatabaseError: target: connected.-.primary: vttablet: rpc error: code = AlreadyExists desc = Duplicate entry 'test' (errno 1062): Sql: "insert into Table...", BindVars: {...}`;
 
-                const serializer = new BaseErrorSerializer(new Error(fullDbError));
+                const serializer = new BaseErrorSerializer(new Error(fullDatabaseError));
 
                 // Internal error should retain the full message for logging
-                expect(serializer.error.message).toBe(fullDbError);
+                expect(serializer.error.message).toBe(fullDatabaseError);
 
                 // Client-facing should be redacted
                 const clientError = serializer.toClientErrorData();
