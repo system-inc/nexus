@@ -1,6 +1,8 @@
+// Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
 import * as NodeEvents from 'node:events';
 
+// Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 
 export namespace Run {
@@ -96,7 +98,17 @@ export namespace Run {
     ): Promise<void | string> {
         const captureOutput = (options as ProgramOptionsWithOutputInterface).captureOutput === true;
         const silent = captureOutput && (options as ProgramOptionsWithOutputInterface).silent === true;
-        const environmentVariables = options.env;
+        /*
+         * `NodeJS.ProcessEnv` is an interface, so any package in the consuming project can widen
+         * it, and Next.js does: it redeclares `NODE_ENV` as a required readonly field (its own
+         * source marks that a TODO). A caller of this function should not have to supply
+         * NODE_ENV to spawn a child, so the public option stays a plain dictionary and the
+         * narrowing happens here, at the one place the value crosses into Node's typings.
+         *
+         * Cast rather than widen the option, because the looser type is the correct contract:
+         * the environment is whatever the caller wants the child to see.
+         */
+        const environmentVariables = options.env as NodeJS.ProcessEnv | undefined;
 
         // If captureOutput, use pipe (either to capture+print or capture silently)
         // Otherwise, inherit to show output automatically
@@ -110,6 +122,9 @@ export namespace Run {
         });
 
         let output = '';
+        // The reach is a cast expression read four times below, and narrowing it once is what
+        // lets the `=== undefined` checks narrow the type for the calls that follow.
+        // eslint-disable-next-line structure/consistency-no-property-alias -- see above
         const onOutputLine = (options as ProgramOptionsWithOutputInterface).onOutputLine;
 
         if(captureOutput) {

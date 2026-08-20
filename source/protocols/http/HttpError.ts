@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { BaseErrorSerializer } from '@nexus/source/errors/BaseErrorSerializer';
 import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
 import { HttpHeaderContentType } from '@nexus/source/protocols/http/HttpHeaders';
@@ -54,14 +55,14 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
             const responseJson = await response.json();
             cause = new BaseErrorSerializer(responseJson).error;
         }
-        catch(error) {}
+        catch {}
     }
     else if(isMediaTypeText(mediaType)) {
         try {
             const responseText = await response.text();
             cause = new BaseErrorSerializer(responseText).error;
         }
-        catch(error) {}
+        catch {}
     }
 
     return new HttpError(response.status, response.statusText, headers, cause);

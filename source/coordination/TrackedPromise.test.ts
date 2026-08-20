@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { TrackedPromiseType } from '@nexus/source/coordination/TrackedPromise';
 
 describe('TrackedPromise', function() {
@@ -44,7 +45,7 @@ describe('TrackedPromise', function() {
             try {
                 await tracked.promise;
             }
-            catch(error) {
+            catch {
                 // Expected to catch the error
             }
 
@@ -114,7 +115,7 @@ describe('TrackedPromise', function() {
             try {
                 await tracked.promise;
             }
-            catch(error) {
+            catch {
                 // Expected to catch the error
             }
 
@@ -439,6 +440,9 @@ describe('TrackedPromise', function() {
             let tracked: TrackedPromiseType<string> | null = TrackedPromiseType.create<string>();
             tracked.resolve('test');
 
+            // Holding the reference is the test: `tracked` is nulled below and the promise has
+            // to outlive it.
+            // eslint-disable-next-line structure/consistency-no-property-alias -- see above
             const promise = tracked.promise;
             // Deliberately drop the reference to simulate GC; the assignment is
             // the point of the test, so the dead store is intentional.

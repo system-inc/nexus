@@ -1,3 +1,4 @@
+// Dependencies - Nexus
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
 
 describe('CountingSemaphore', function() {
@@ -280,7 +281,7 @@ describe('CountingSemaphore', function() {
             let criticalSectionActive = false;
             let violations = 0;
 
-            const criticalSection = async function(_id: number) {
+            const criticalSection = async function() {
                 await semaphore.acquire();
 
                 if(criticalSectionActive) {
@@ -296,7 +297,7 @@ describe('CountingSemaphore', function() {
                 semaphore.release();
             };
 
-            const tasks = Array.from({ length: 10 }, (_element, taskId) => criticalSection(taskId));
+            const tasks = Array.from({ length: 10 }, () => criticalSection());
             await Promise.all(tasks);
 
             expect(violations).toBe(0);
