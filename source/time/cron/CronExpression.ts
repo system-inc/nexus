@@ -85,12 +85,22 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
     if(cronExpression === CronAnyTrigger) return true;
 
     const parts = cronExpression.trim().split(/\s+/);
-    if(parts.length !== 5) return false; // Standard cron has exactly 5 fields
 
     // Check for empty parts (caused by multiple spaces)
     if(parts.some((part) => part === '')) return false;
 
-    const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
+    // Standard cron has exactly 5 fields, which the empty rest proves.
+    const [minute, hour, dayOfMonth, month, dayOfWeek, ...extraParts] = parts;
+    if(
+        minute === undefined ||
+        hour === undefined ||
+        dayOfMonth === undefined ||
+        month === undefined ||
+        dayOfWeek === undefined ||
+        extraParts.length > 0
+    ) {
+        return false;
+    }
 
     const isValidPart = function(part: string, minimum: number, maximum: number) {
         if(part === '*') return true;
@@ -112,11 +122,10 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
             if(subPart === '') return false;
 
             if(subPart.includes('/')) {
-                const slashParts = subPart.split('/');
-                // Must have exactly 2 parts for step syntax
-                if(slashParts.length !== 2) return false;
+                // Must have exactly 2 parts for step syntax, which the empty rest proves.
+                const [range, step, ...extraSlashParts] = subPart.split('/');
+                if(range === undefined || step === undefined || extraSlashParts.length > 0) return false;
 
-                const [range, step] = slashParts;
                 return (
                     isValidRange(range, minimum, maximum) && isValidNumber(step) && isNumberInRange(step, 1, maximum)
                 );
@@ -128,14 +137,15 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
     const isValidRange = function(range: string, minimum: number, maximum: number) {
         if(range === '*') return true; // Allow '*' in step expressions like "*/5"
         if(range.includes('-')) {
-            const dashParts = range.split('-');
-            // Must have exactly 2 parts for range syntax
-            if(dashParts.length !== 2) return false;
+            // Must have exactly 2 parts for range syntax, which the empty rest proves.
+            const [startText, endText, ...extraDashParts] = range.split('-');
+            if(startText === undefined || endText === undefined || extraDashParts.length > 0) return false;
 
-            const [start, end] = dashParts.map(Number);
+            const start = Number(startText);
+            const end = Number(endText);
             return (
-                isValidNumber(dashParts[0]) &&
-                isValidNumber(dashParts[1]) &&
+                isValidNumber(startText) &&
+                isValidNumber(endText) &&
                 isNumberInRange(start, minimum, maximum) &&
                 isNumberInRange(end, minimum, maximum) &&
                 start <= end
@@ -160,9 +170,9 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
     const isValidDayOfMonth = function(part: string): boolean {
         // L (last day), LW (last weekday), nW (nearest weekday to day n)
         if(part === 'L' || part === 'LW') return true;
-        const nearestWeekday = /^(\d+)W$/.exec(part);
-        if(nearestWeekday) {
-            return isNumberInRange(nearestWeekday[1], 1, 31);
+        const [, nearestWeekdayDay] = /^(\d+)W$/.exec(part) ?? [];
+        if(nearestWeekdayDay !== undefined) {
+            return isNumberInRange(nearestWeekdayDay, 1, 31);
         }
         return isValidPart(part, 1, 31);
     };
@@ -170,13 +180,13 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
     const isValidDayOfWeek = function(part: string): boolean {
         // L (last day of week), nL (last given weekday), n#m (mth given weekday)
         if(part === 'L') return true;
-        const lastWeekday = /^(\d+)L$/.exec(part);
-        if(lastWeekday) {
-            return isNumberInRange(lastWeekday[1], 0, 7);
+        const [, lastWeekdayDay] = /^(\d+)L$/.exec(part) ?? [];
+        if(lastWeekdayDay !== undefined) {
+            return isNumberInRange(lastWeekdayDay, 0, 7);
         }
-        const nthWeekday = /^(\d+)#(\d+)$/.exec(part);
-        if(nthWeekday) {
-            return isNumberInRange(nthWeekday[1], 0, 7) && isNumberInRange(nthWeekday[2], 1, 5);
+        const [, nthWeekdayDay, nthWeekdayOccurrence] = /^(\d+)#(\d+)$/.exec(part) ?? [];
+        if(nthWeekdayDay !== undefined && nthWeekdayOccurrence !== undefined) {
+            return isNumberInRange(nthWeekdayDay, 0, 7) && isNumberInRange(nthWeekdayOccurrence, 1, 5);
         }
         return isValidPart(part, 0, 7);
     };
