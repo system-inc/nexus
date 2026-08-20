@@ -56,14 +56,15 @@ export function parseUserAgent(userAgent: string | null): UserAgentAttributesInt
         { name: 'macOS', pattern: /Mac OS X ([0-9._]+)/ },
         { name: 'iOS', pattern: /iPhone OS ([0-9_]+)/ },
         { name: 'Android', pattern: /Android ([0-9.]+)/ },
-        // Add more OS patterns as necessary
+        // Add more OS patterns as necessary. Each one needs a capture group for
+        // the version, since the loop below identifies the OS by that capture.
     ];
     // Attempt to identify the OS and version
     for(const os of osPatterns) {
-        const match = userAgent.match(os.pattern);
-        if(match) {
+        const [, version] = userAgent.match(os.pattern) ?? [];
+        if(version !== undefined) {
             info.osName = os.name;
-            info.osVersion = match[1].replace(/_/g, '.'); // Replace underscores with dots for iOS version
+            info.osVersion = version.replace(/_/g, '.'); // Replace underscores with dots for iOS version
             break; // Stop once we match an OS
         }
     }

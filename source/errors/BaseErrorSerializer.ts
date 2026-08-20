@@ -234,10 +234,10 @@ function redactDatabaseErrorMessage(message: string): string {
     }
 
     // Find the "desc =" portion which contains the user-friendly description
-    const descMatch = message.match(/desc\s*=\s*([^(]+)/);
-    if(descMatch) {
+    const [, description] = message.match(/desc\s*=\s*([^(]+)/) ?? [];
+    if(description !== undefined) {
         // Return a sanitized version with just the error type and description
-        return `DatabaseError: ${descMatch[1].trim()}`;
+        return `DatabaseError: ${description.trim()}`;
     }
 
     // If we can't parse it, return a generic database error message

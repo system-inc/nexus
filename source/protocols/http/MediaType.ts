@@ -24,7 +24,10 @@ export function isMediaTypeJson(mediaType: string): boolean {
     // A Content-Type header may carry parameters (e.g.
     // `application/json; charset=utf-8`); compare only the media type,
     // dropping anything after the first `;`.
-    const essence = mediaType.split(';', 1)[0].trim().toLocaleLowerCase();
+    const parameterIndex = mediaType.indexOf(';');
+    const essence = (parameterIndex === -1 ? mediaType : mediaType.slice(0, parameterIndex))
+        .trim()
+        .toLocaleLowerCase();
     return essence === MediaTypeApplicationJson;
 }
 

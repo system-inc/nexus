@@ -139,10 +139,14 @@ export function typeFunctionUnwrap<T extends object>(
 ): ConstructorType<T> | EnumLikeType {
     let current = typeFunction();
     while(Array.isArray(current)) {
-        if(current.length === 0 || current.length > 1) {
+        // Both halves earn their place: the length test rejects a literal with
+        // the wrong arity, and the element test rejects a one-element array
+        // holding undefined, which the length alone would admit.
+        const [only] = current;
+        if(current.length !== 1 || only === undefined) {
             throw new Error('TypeFunction array literal must have exactly one element');
         }
-        current = current[0];
+        current = only;
     }
     return current;
 }
