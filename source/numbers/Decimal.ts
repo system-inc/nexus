@@ -908,15 +908,18 @@ export class Decimal {
      * so with 0 and -0 comparing equal, maximum keeps the positive and minimum keeps the negative.
      */
     private static maximumOrMinimum(values: DecimalValueType[], direction: 1 | -1): Decimal {
-        if(values.length === 0) {
+        // The first value seeds the comparison and the rest are folded into it,
+        // so the walk reads each element once instead of indexing back for it.
+        // Checking the seed is also the empty-input guard.
+        const [seed, ...rest] = values;
+        if(seed === undefined) {
             throw new Error('[DecimalError] Invalid argument: no values');
         }
 
-        let result = values[0] instanceof Decimal ? values[0] : new Decimal(values[0]);
+        let result = seed instanceof Decimal ? seed : new Decimal(seed);
 
-        for(let index = 1; index < values.length; index++) {
-            const candidate =
-                values[index] instanceof Decimal ? (values[index] as Decimal) : new Decimal(values[index]);
+        for(const value of rest) {
+            const candidate = value instanceof Decimal ? value : new Decimal(value);
             const order = result.comparedTo(candidate);
             if(order === direction || (order === 0 && result.sign === direction)) {
                 result = candidate;

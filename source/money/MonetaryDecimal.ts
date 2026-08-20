@@ -290,7 +290,14 @@ export class MonetaryDecimal {
     }
 
     static maximum(...values: MonetaryDecimal[]) {
-        let maximumCents = values[0].cents;
+        // The maximum of no values is not zero, it is undefined, so the empty
+        // call is rejected rather than answered with a fabricated amount.
+        const [first] = values;
+        if(!first) {
+            throw new Error('MonetaryDecimal.maximum requires at least one value');
+        }
+
+        let maximumCents = first.cents;
         for(const value of values) {
             if(value.cents > maximumCents) {
                 maximumCents = value.cents;
@@ -300,7 +307,13 @@ export class MonetaryDecimal {
     }
 
     static minimum(...values: MonetaryDecimal[]) {
-        let minimumCents = values[0].cents;
+        // As with `maximum`, an empty call has no answer to give.
+        const [first] = values;
+        if(!first) {
+            throw new Error('MonetaryDecimal.minimum requires at least one value');
+        }
+
+        let minimumCents = first.cents;
         for(const value of values) {
             if(value.cents < minimumCents) {
                 minimumCents = value.cents;
