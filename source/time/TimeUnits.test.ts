@@ -282,25 +282,26 @@ describe('Time', function() {
             const date = new Date('2023-06-15T12:00:00.000Z');
             const result = dateToISOStringWithTimezone(date);
 
-            // Extract timezone offset from result
-            const offsetMatch = result.match(/([+-])(\d{2}):(\d{2})$/);
-            expect(offsetMatch).toBeTruthy();
+            // Extract timezone offset from result. The captures are asserted rather
+            // than tested with `if`, so a result that fails to match fails the test
+            // instead of skipping the three expectations below.
+            const [, sign, hoursText, minutesText] = result.match(/([+-])(\d{2}):(\d{2})$/) ?? [];
+            expect(sign).toBeDefined();
+            expect(hoursText).toBeDefined();
+            expect(minutesText).toBeDefined();
 
-            if(offsetMatch) {
-                const sign = offsetMatch[1];
-                const hours = parseInt(offsetMatch[2], 10);
-                const minutes = parseInt(offsetMatch[3], 10);
+            const hours = parseInt(hoursText ?? '', 10);
+            const minutes = parseInt(minutesText ?? '', 10);
 
-                // Verify it matches the actual timezone offset
-                const actualOffset = -date.getTimezoneOffset();
-                const expectedHours = Math.floor(Math.abs(actualOffset) / 60);
-                const expectedMinutes = Math.abs(actualOffset) % 60;
-                const expectedSign = actualOffset >= 0 ? '+' : '-';
+            // Verify it matches the actual timezone offset
+            const actualOffset = -date.getTimezoneOffset();
+            const expectedHours = Math.floor(Math.abs(actualOffset) / 60);
+            const expectedMinutes = Math.abs(actualOffset) % 60;
+            const expectedSign = actualOffset >= 0 ? '+' : '-';
 
-                expect(sign).toBe(expectedSign);
-                expect(hours).toBe(expectedHours);
-                expect(minutes).toBe(expectedMinutes);
-            }
+            expect(sign).toBe(expectedSign);
+            expect(hours).toBe(expectedHours);
+            expect(minutes).toBe(expectedMinutes);
         });
 
         test('should handle dates in different months and years', function() {

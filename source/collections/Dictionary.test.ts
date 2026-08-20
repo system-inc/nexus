@@ -56,10 +56,8 @@ describe('Dictionary', function() {
                     user2: { name: 'Bob', age: 25 },
                 };
 
-                expect(userDict.user1.name).toBe('Alice');
-                expect(userDict.user1.age).toBe(30);
-                expect(userDict.user2.name).toBe('Bob');
-                expect(userDict.user2.age).toBe(25);
+                expect(userDict.user1).toEqual({ name: 'Alice', age: 30 });
+                expect(userDict.user2).toEqual({ name: 'Bob', age: 25 });
             });
 
             test('should accept string-to-array mappings', function() {
@@ -565,10 +563,8 @@ describe('Dictionary', function() {
 
                 const result = dictionaryFrom<UserInterface>(input);
 
-                expect(result.user1.name).toBe('Alice');
-                expect(result.user1.age).toBe(30);
-                expect(result.user2.name).toBe('Bob');
-                expect(result.user2.age).toBe(25);
+                expect(result.user1).toEqual({ name: 'Alice', age: 30 });
+                expect(result.user2).toEqual({ name: 'Bob', age: 25 });
             });
 
             test('should work without explicit generic type parameter', function() {
