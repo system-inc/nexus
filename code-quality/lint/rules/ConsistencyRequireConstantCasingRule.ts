@@ -348,8 +348,13 @@ function hasClassTypeAnnotation(node: TypeScriptEsTree.VariableDeclarator): bool
      * So require a bare type reference with no type arguments, which is what an instance annotation
      * looks like (`: Client`, `: TasksSqliteDatabase`), and exclude the suffixes our conventions give
      * to shapes rather than to classes.
+     *
+     * Tested loosely against both `null` and `undefined`, because the two parsers spell "absent"
+     * differently: `@typescript-eslint/parser` omits the property, while oxlint sets it to `null`. A
+     * strict `!== undefined` passed under ESLint and rejected every bare annotation under oxlint,
+     * which is how `discordClient` came to be told it should be PascalCase.
      */
-    if(annotation.typeArguments !== undefined) return false;
+    if(annotation.typeArguments != null) return false;
 
     /*
      * The annotation alone still cannot tell a class from a type alias for a plain object —
@@ -458,14 +463,38 @@ const dataStructureConstructors = new Set([
  * True when the constant holds an instance of a class written here.
  *
  * This is the "kind beats reach" case: the value is a thing that acts, so it takes camelCase no
- * matter how far it travels. Two shapes reach it, the direct `new NetworkService()` and the resolver
- * `resolveAgentManagerSingleton()` whose declared return type is the class, because a singleton
- * routed through a function to survive module re-evaluation is still a singleton.
+ * matter how far it travels. Three shapes reach it:
+ *
+ *   - the direct `new NetworkService()`
+ *   - the resolver `resolveAgentManagerSingleton()` whose declared return type is the class, because
+ *     a singleton routed through a function to survive module re-evaluation is still a singleton
+ *   - the cached singleton `globalForThing.__thing ?? new Thing()`, which is the same singleton
+ *     wearing the guard that keeps it alive across a hot reload
+ *
+ * The third shape was missing, and its absence was a real defect rather than an omission of taste:
+ * `tasksDatabase`, `artDatabase`, and `discordClient` are all class instances the rule intends to
+ * exempt, and all three were being told to become PascalCase. That is the rule contradicting its own
+ * third clause, and renaming them would have made the names lie about what they hold.
  *
  * Built-in data structures are excluded by `dataStructureConstructors` above.
  */
 function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeScriptEsLint.Scope.Scope): boolean {
     if(!node.init) return false;
+
+    /*
+     * The cached-singleton form: `globalForThing.__thing ?? new Thing()`.
+     *
+     * Either side may be the construction, since the guard can be written in either order, so both
+     * are checked. Only `??` and `||` qualify: those choose between two values that should be the
+     * same kind, whereas `&&` yields the right operand only when the left is truthy and is not a
+     * singleton guard.
+     */
+    if(node.init.type === 'LogicalExpression' && (node.init.operator === '??' || node.init.operator === '||')) {
+        const operands = [node.init.left, node.init.right];
+        return operands.some(function (operand) {
+            return isClassInstance({ ...node, init: operand } as TypeScriptEsTree.VariableDeclarator, scope);
+        });
+    }
 
     // The direct form: `new NetworkService()`.
     if(node.init.type === 'NewExpression') {
