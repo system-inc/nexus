@@ -77,6 +77,33 @@ function isInsideFrameworkScope(
     return false;
 }
 
+/*
+ * Every spelling any branch below could possibly match, in one test.
+ *
+ * This exists purely to decide whether a name is worth spending scope resolution on, and it is the
+ * reason the guards are ordered the way they are. `resolvesToImportedBinding` walks the whole child
+ * scope tree from the identifier's scope, so running it per identifier costs the tree roughly two
+ * and a half seconds — more than every other house rule combined — and the overwhelming majority of
+ * that work is spent proving that names like `renderNodeOrComponent` are not imports, which no
+ * branch would have asked about anyway.
+ *
+ * So the cheap question is asked first: could this name match anything at all? A name that fails
+ * here cannot reach a report under any branch, so skipping the scope walk for it changes nothing
+ * about what the rule finds. Measured against every distinct identifier in the tree, this rejects
+ * 99.7% of them before any scope work happens.
+ *
+ * The alternation is deliberately a superset of the branches, never a subset. It over-matches
+ * slightly (a name that passes here may still fall through every branch and report nothing), which
+ * is the safe direction: a false positive here costs one scope walk, while a false negative would
+ * silently stop the rule firing, and a rule that stops firing looks exactly like a clean run.
+ *
+ * If a branch below gains a new abbreviation, it must be added here too, or the rule will go quiet
+ * for it. The four groups map one-to-one onto the branch families: whole-word names, `abbrev[A-Z]`
+ * prefixes, `Abbrev` suffixes and the `Ms` special case, and mid-name word segments.
+ */
+const abbreviationCandidatePattern =
+    /^(prop|props|param|params|ref|config|idx|arg|args|acc|char|fn|str|val|arr|obj|num|res|err|req|msg|min|max|prev|cur|pct|opts|ctx|db|tx|queryFn|mutationFn)$|^(ctx|db|tx|opts|cur|pct|prev|idx|config|prop|props|param|params|ref|arg|args|char|fn|str|val|arr|obj|num|res|err|req|msg|min|max)[A-Z]|(Prop|Props|Param|Params|Ref|Config|Idx|Arg|Args|Char|Fn|Str|Val|Arr|Obj|Num|Res|Err|Req|Msg|Min|Max)$|[a-z]Ms(?=$|[A-Z])|(Cwd|Dir|Env|Cli|Len|Seq|Db|Tx|Vars|Var)($|[A-Z0-9])/;
+
 // True when the linted file matches any of the caller-supplied path substrings.
 function matchesAnyFilePattern(filename: string, patterns: string[] | undefined): boolean {
     if(!patterns || patterns.length === 0) return false;
@@ -313,6 +340,17 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
 
         return {
             Identifier(node: TypeScriptEsTree.Identifier) {
+                /*
+                 * Cheapest question first: could this name match any branch at all?
+                 *
+                 * Everything below this line is a skip, so a name no branch could match reports
+                 * nothing whichever order the guards run in. Leaving early here is therefore
+                 * invisible to the rule's output and removes the scope walk for 99.7% of
+                 * identifiers. See `abbreviationCandidatePattern` for why this must stay a superset
+                 * of the branches.
+                 */
+                if(!abbreviationCandidatePattern.test(node.name)) return;
+
                 // Skip React.* member expressions and TypeScript type references
                 if(isReactMemberExpressionIdentifier(node)) return;
                 if(isReactQualifiedNameIdentifier(node)) return;
@@ -325,6 +363,12 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                  * import line, so a use of the imported name was still rewritten, and the import
                  * organiser then dropped the specifier nothing appeared to reference any more.
                  * `loadConfig` from `tsconfig-paths` lost its import that way.
+                 *
+                 * This stays strictly ahead of every report and every fix below, because that is
+                 * the whole point of it: it is not an optimisation, it is what stops `--fix` from
+                 * renaming a name this file does not own. The name test above it is allowed to run
+                 * first only because that test never reports, it only declines to look further.
+                 * Nothing that reports or builds a fixer may be hoisted above this line.
                  */
                 if(resolvesToImportedBinding(node, context.sourceCode.getScope(node))) return;
 

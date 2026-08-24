@@ -491,7 +491,7 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
      */
     if(node.init.type === 'LogicalExpression' && (node.init.operator === '??' || node.init.operator === '||')) {
         const operands = [node.init.left, node.init.right];
-        return operands.some(function (operand) {
+        return operands.some(function(operand) {
             return isClassInstance({ ...node, init: operand } as TypeScriptEsTree.VariableDeclarator, scope);
         });
     }
