@@ -256,10 +256,10 @@ const allowedUppercaseTokens = new Set([
      * resolves because PATH carries ./node_modules/.bin" are all sentences about where the shell
      * searches, which is the noun test this section already applies.
      *
-     * Its neighbours are deliberately absent. HOME, SHELL, TERM, and the rest are read for their
-     * value rather than discussed as a concept, so a sentence naming one is quoting a variable the
-     * reader matches character for character, and that is what backticks are for. PATH crosses over
-     * because the concept outgrew the variable.
+     * Its neighbours are deliberately absent. A home directory, a shell name, a terminal type: each
+     * is read for its value rather than discussed as a concept, so a sentence naming one is quoting a
+     * variable the reader matches character for character, and that is what backticks are for. PATH
+     * crosses over because the concept outgrew the variable.
      */
     'PATH',
 
