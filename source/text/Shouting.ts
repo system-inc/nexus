@@ -251,6 +251,17 @@ const allowedUppercaseTokens = new Set([
     'DOS',
     'ESC',
     'GUI',
+    /*
+     * PATH is the one environment variable that is also a place. "On the PATH", "PATH lookup", "it
+     * resolves because PATH carries ./node_modules/.bin" are all sentences about where the shell
+     * searches, which is the noun test this section already applies.
+     *
+     * Its neighbours are deliberately absent. HOME, SHELL, TERM, and the rest are read for their
+     * value rather than discussed as a concept, so a sentence naming one is quoting a variable the
+     * reader matches character for character, and that is what backticks are for. PATH crosses over
+     * because the concept outgrew the variable.
+     */
+    'PATH',
 
     // Domain vocabulary this codebase speaks
     'EKG',
@@ -348,6 +359,26 @@ const allowedUppercaseTokens = new Set([
     'ESM',
     'CJS',
     'MIT',
+    /*
+     * Uppercase filenames a sentence names, the way it names a format.
+     *
+     * These are the rare files whose names are uppercase by convention rather than by choice, and
+     * prose about a codebase refers to them constantly: "trust the conventions in CLAUDE.md", "the
+     * README says". Every one is a pronounceable word, so the shape heuristic reads it as a raised
+     * voice unless it is named here.
+     *
+     * Backticks would silence them, and that is the usual answer for anything that is code. It is
+     * the wrong answer here: a filename in the middle of a sentence is the subject being discussed,
+     * not a literal the reader is meant to match character for character, and setting it in
+     * backticks makes ordinary prose read like a command. The extension is not part of the token,
+     * so listing the stem covers `.md` and any other suffix.
+     */
+    'CLAUDE',
+    'README',
+    'AGENTS',
+    'LICENSE',
+    'CHANGELOG',
+
     // Domain vocabulary this kingdom speaks
     'AI',
     'ML',
