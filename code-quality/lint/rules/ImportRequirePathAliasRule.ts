@@ -53,6 +53,40 @@ interface PathAliasOptionsInterface {
 
 type MessageIdsType = 'useAlias' | 'useAliasInStrictRoot';
 
+/*
+ * A configured directory as the matcher wants it: no leading `./`, no trailing slash, and the
+ * repository root as the empty string.
+ *
+ * The root is the case this exists for. `paths` in a tsconfig spells it `"@project/*": ["../../*"]`,
+ * so a reader configuring this rule writes `{ directory: '.', alias: '@project' }`, which is the
+ * only spelling that reads like what it means. The matcher below compares against repository-relative
+ * paths like `app/Foo.tsx`, and those are equal to neither `.` nor anything starting with `./`, so
+ * the entry silently matched nothing: every deep relative import under the root went unreported and
+ * the tree read clean. Found by counting `../../` imports by hand and getting 230 where the rule had
+ * reported 0.
+ *
+ * Normalising here rather than at each comparison means the two matchers cannot drift, and it also
+ * accepts `./app` and `app/` for the same directory, which a reader has no reason to expect to
+ * differ.
+ */
+function normalizeConfiguredDirectory(directory: string): string {
+    const withoutLeadingDot = directory.replace(/^\.\/+/, '');
+    const withoutTrailingSlash = withoutLeadingDot.replace(/\/+$/, '');
+    return withoutTrailingSlash === '.' ? '' : withoutTrailingSlash;
+}
+
+/*
+ * Whether a repository-relative path sits inside a normalised directory.
+ *
+ * The empty string is the repository root and contains everything, which is what makes a root alias
+ * work at all. Every other directory has to match on a `/` boundary rather than as a prefix, so
+ * `libraries/structure` does not swallow `libraries/structure-tools`.
+ */
+function directoryContains(directory: string, repositoryPath: string): boolean {
+    if(directory === '') return true;
+    return repositoryPath === directory || repositoryPath.startsWith(directory + '/');
+}
+
 const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [PathAliasOptionsInterface?]> = {
     meta: {
         type: 'problem',
@@ -93,10 +127,12 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
     defaultOptions: [{}],
     create(context) {
         const options = context.options[0] ?? {};
-        const aliases = [...(options.aliases ?? [])].sort(
-            (first, second) => second.directory.length - first.directory.length,
-        );
-        const strictRoots = options.strictRoots ?? [];
+        const aliases = [...(options.aliases ?? [])]
+            .map(function(entry) {
+                return { ...entry, directory: normalizeConfiguredDirectory(entry.directory) };
+            })
+            .sort((first, second) => second.directory.length - first.directory.length);
+        const strictRoots = (options.strictRoots ?? []).map(normalizeConfiguredDirectory);
         if(aliases.length === 0) {
             return {};
         }
@@ -107,10 +143,9 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
         // The alias for a repository-relative path, or undefined when no root contains it.
         function aliasForPath(repositoryPath: string): string | undefined {
             for(const { directory, alias } of aliases) {
-                if(repositoryPath === directory || repositoryPath.startsWith(directory + '/')) {
-                    const rest = repositoryPath.slice(directory.length).replace(/^\//, '');
-                    return rest ? `${alias}/${rest}` : alias;
-                }
+                if(!directoryContains(directory, repositoryPath)) continue;
+                const rest = directory === '' ? repositoryPath : repositoryPath.slice(directory.length).replace(/^\//, '');
+                return rest ? `${alias}/${rest}` : alias;
             }
             return undefined;
         }
@@ -146,7 +181,7 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
             }
 
             const inStrictRoot = strictRoots.find(
-                (root) => importingFile === root || importingFile.startsWith(root + '/'),
+                (root) => directoryContains(root, importingFile),
             );
             if(inStrictRoot) {
                 context.report({
