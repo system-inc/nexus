@@ -63,7 +63,7 @@ describe('arrayCompact test', function() {
     });
 
     test('should work with readonly arrays', function() {
-        const input: ReadonlyArray<string | null | undefined> = ['a', null, 'b', undefined, 'c'];
+        const input: readonly (string | null | undefined)[] = ['a', null, 'b', undefined, 'c'];
         const result = arrayCompact(input);
         expect(result).toEqual(['a', 'b', 'c']);
     });

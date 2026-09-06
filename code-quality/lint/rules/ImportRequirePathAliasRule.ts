@@ -46,7 +46,7 @@ import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from 
 // The shape a consumer configures: which repository-relative directories map to which alias.
 interface PathAliasOptionsInterface {
     // Directory to alias, longest first at match time so a nested root is not shadowed by its parent.
-    readonly aliases?: ReadonlyArray<{ readonly directory: string; readonly alias: string }>;
+    readonly aliases?: readonly { readonly directory: string; readonly alias: string }[];
     // Directories where every relative import is reported, not only the deep ones.
     readonly strictRoots?: readonly string[];
 }
@@ -144,7 +144,8 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
         function aliasForPath(repositoryPath: string): string | undefined {
             for(const { directory, alias } of aliases) {
                 if(!directoryContains(directory, repositoryPath)) continue;
-                const rest = directory === '' ? repositoryPath : repositoryPath.slice(directory.length).replace(/^\//, '');
+                const rest =
+                    directory === '' ? repositoryPath : repositoryPath.slice(directory.length).replace(/^\//, '');
                 return rest ? `${alias}/${rest}` : alias;
             }
             return undefined;
@@ -180,9 +181,7 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
                 return;
             }
 
-            const inStrictRoot = strictRoots.find(
-                (root) => directoryContains(root, importingFile),
-            );
+            const inStrictRoot = strictRoots.find((root) => directoryContains(root, importingFile));
             if(inStrictRoot) {
                 context.report({
                     node: source,

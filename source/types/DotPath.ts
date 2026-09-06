@@ -12,7 +12,7 @@ type PrimitiveType = string | number | boolean | Date | RegExp | null | undefine
  */
 export type DotPathType<T> = T extends object
     ? {
-          [K in keyof T & (string | number)]: T[K] extends Array<unknown>
+          [K in keyof T & (string | number)]: T[K] extends unknown[]
               ? `${K}` // Stop recursion at arrays
               : T[K] extends PrimitiveType
                 ? `${K}` // Terminal node (primitive value)

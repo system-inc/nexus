@@ -47,7 +47,7 @@ describe('Utilities', function() {
         });
 
         test('should work with readonly arrays', function() {
-            const readonlyArray: ReadonlyArray<string> = ['readonly', 'array'];
+            const readonlyArray: readonly string[] = ['readonly', 'array'];
             expect(joinStrings(readonlyArray)).toBe('readonly, array');
         });
     });

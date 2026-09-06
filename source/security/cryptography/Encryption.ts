@@ -31,11 +31,11 @@ export async function encryptDictionary<T extends PlainTextDictionaryType>(
 
 // Encrypts an array of plain text values.
 export async function encryptArray(
-    input: Array<string | BufferSource>,
+    input: (string | BufferSource)[],
     encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
-): Promise<Array<string>> {
-    const outArray: Array<string> = [];
+): Promise<string[]> {
+    const outArray: string[] = [];
     for(const item of input) {
         outArray.push(await encryptData(item, encryptionKey, authenticatedData));
     }

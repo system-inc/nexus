@@ -2,10 +2,10 @@
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 
 // A dictionary of decrypted plain text values, as either strings or ArrayBuffers.
-export type PlainTextDictionaryType = DictionaryType<string | ArrayBuffer | Array<string | ArrayBuffer>>;
+export type PlainTextDictionaryType = DictionaryType<string | ArrayBuffer | (string | ArrayBuffer)[]>;
 
 // A dictionary of encrypted values, as either strings or arrays of strings.
-export type EncryptedDictionaryType = DictionaryType<string | Array<string>>;
+export type EncryptedDictionaryType = DictionaryType<string | string[]>;
 
 /**
  * A dictionary with matching keys from the source dictionary

@@ -79,8 +79,9 @@ export type AnyClassType<T extends object = object> = ClassType<T> | AbstractCla
  * Given a tuple this distributes to the union of its members, which is what
  * makes {@link UnionFromClassesType} work on a literal `[A, B]`.
  */
-export type ArrayElementsType<TArray extends readonly unknown[]> =
-    TArray extends ReadonlyArray<infer TElement> ? TElement : never;
+export type ArrayElementsType<TArray extends readonly unknown[]> = TArray extends readonly (infer TElement)[]
+    ? TElement
+    : never;
 
 /**
  * The union of the instance types of a tuple of classes.

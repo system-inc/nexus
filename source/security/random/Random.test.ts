@@ -33,7 +33,7 @@ describe('arrayGetRandom', function() {
     });
 
     test('should work with readonly arrays', function() {
-        const readonlyArray: ReadonlyArray<string> = ['x', 'y', 'z'];
+        const readonlyArray: readonly string[] = ['x', 'y', 'z'];
         const result = arrayGetRandom(readonlyArray);
         expect(readonlyArray).toContain(result);
     });
@@ -87,7 +87,7 @@ describe('arrayRequireRandom', function() {
     });
 
     test('should work with readonly arrays', function() {
-        const readonlyArray: ReadonlyArray<string> = ['x', 'y', 'z'];
+        const readonlyArray: readonly string[] = ['x', 'y', 'z'];
         const result = arrayRequireRandom(readonlyArray);
         expect(readonlyArray).toContain(result);
     });

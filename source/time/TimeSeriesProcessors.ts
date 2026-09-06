@@ -374,7 +374,7 @@ export function processTimeSeriesData(
 
 // Function to merge multiple data series into a single dataset
 export function mergeTimeSeriesData(
-    dataSeries: Array<{ key: string; data: TimeSeriesRawDataPointInterface[] }>,
+    dataSeries: { key: string; data: TimeSeriesRawDataPointInterface[] }[],
 ): TimeSeriesProcessedDataPointInterface[] {
     // Create a map to store merged data
     const mergedMap = new Map<string, TimeSeriesProcessedDataPointInterface>();

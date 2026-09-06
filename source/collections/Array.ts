@@ -10,7 +10,7 @@
  * getNearestIndex(['B', 'KB', 'MB'], -3) // Returns "B"
  * getNearestIndex([], 0) // Returns undefined
  */
-export function getNearestIndex<T>(array: ReadonlyArray<T>, index: number): T | undefined {
+export function getNearestIndex<T>(array: readonly T[], index: number): T | undefined {
     return array[Math.max(0, Math.min(array.length - 1, Math.floor(index)))];
 }
 
@@ -42,7 +42,7 @@ export function swapArrayElements<T>(array: T[], fromIndex: number, toIndex: num
  */
 
 // Returns a new array with all null and undefined values removed.
-export function arrayCompact<T>(array: ReadonlyArray<T | null | undefined>): T[] {
+export function arrayCompact<T>(array: readonly (T | null | undefined)[]): T[] {
     return array.filter((item): item is T => item !== null && item !== undefined);
 }
 
@@ -51,7 +51,7 @@ export function arrayCompact<T>(array: ReadonlyArray<T | null | undefined>): T[]
  *
  * If the array is empty then it returns undefined.
  */
-export function arrayGetRandom<T>(array: ReadonlyArray<T>): T | undefined {
+export function arrayGetRandom<T>(array: readonly T[]): T | undefined {
     return getRandom(array, false);
 }
 
@@ -60,13 +60,13 @@ export function arrayGetRandom<T>(array: ReadonlyArray<T>): T | undefined {
  *
  * If the array is empty then it throws an error.
  */
-export function arrayRequireRandom<T>(array: ReadonlyArray<T>): T {
+export function arrayRequireRandom<T>(array: readonly T[]): T {
     return getRandom(array);
 }
 
-function getRandom<T>(array: ReadonlyArray<T>): T;
-function getRandom<T>(array: ReadonlyArray<T>, strict: boolean): T | undefined;
-function getRandom<T>(array: ReadonlyArray<T>, strict: boolean = true): T | undefined {
+function getRandom<T>(array: readonly T[]): T;
+function getRandom<T>(array: readonly T[], strict: boolean): T | undefined;
+function getRandom<T>(array: readonly T[], strict: boolean = true): T | undefined {
     if(array.length === 0) {
         if(strict) {
             throw new Error('Array cannot be empty when requiring a random element.');
