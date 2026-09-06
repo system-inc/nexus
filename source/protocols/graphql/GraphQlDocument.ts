@@ -13,4 +13,4 @@
  * tagged template result, or a plain string all be passed without a caller
  * converting first. Everything downstream stringifies it.
  */
-export type GraphQlDocumentType = string | { toString(): string };
+export type GraphQlDocumentType = string | { toString: () => string };

@@ -24,7 +24,7 @@ export class BooleanSchema extends BaseSchema<boolean, boolean> {
         this.addValidator('isTrue', function(value: unknown, path) {
             const booleanValue = value as boolean;
             const parameters = { value: booleanValue };
-            if(booleanValue !== true) {
+            if(!booleanValue) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'isTrue', message: overrides.errorMessage, parameters }],
@@ -47,7 +47,7 @@ export class BooleanSchema extends BaseSchema<boolean, boolean> {
         this.addValidator('isFalse', function(value: unknown, path) {
             const booleanValue = value as boolean;
             const parameters = { value: booleanValue };
-            if(booleanValue !== false) {
+            if(booleanValue) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'isFalse', message: overrides.errorMessage, parameters }],

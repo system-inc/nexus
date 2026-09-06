@@ -54,7 +54,9 @@ export class BatchingQueue<T> {
 
     private resetTimeout(): void {
         this.clearTimeout();
-        this.timeoutId = setTimeout(() => this.flush(), this.timeoutDuration);
+        this.timeoutId = setTimeout(() => {
+            this.flush();
+        }, this.timeoutDuration);
     }
 
     private clearTimeout(): void {

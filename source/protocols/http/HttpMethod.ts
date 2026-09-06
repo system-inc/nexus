@@ -12,4 +12,4 @@ export const HttpMethodKind = {
 export type HttpMethodKindType = (typeof HttpMethodKind)[keyof typeof HttpMethodKind];
 
 // Type for HttpMethod.
-export type HttpMethodType = `${HttpMethodKindType}`;
+export type HttpMethodType = HttpMethodKindType;

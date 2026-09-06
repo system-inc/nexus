@@ -127,7 +127,7 @@ export function getChangedFiles(root: string): string[] {
             if(!failure.ok) {
                 console.warn(
                     `getChangedFiles: git failed in ${directory}, results may be incomplete: ` +
-                        `${failure.stderr || 'no stderr'}`,
+                        (failure.stderr || 'no stderr'),
                 );
             }
         }

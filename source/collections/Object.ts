@@ -15,7 +15,7 @@ export function flattenObject(
     result: Record<string, unknown> = {},
 ): Record<string, unknown> {
     for(const key in object) {
-        if(Object.prototype.hasOwnProperty.call(object, key)) {
+        if(Object.hasOwn(object, key)) {
             const newKey = parentKey ? `${parentKey}-${key}` : key;
 
             if(isPlainObject(object[key])) {
@@ -105,7 +105,7 @@ export function mergeDeep<T extends Record<string, unknown>>(
  * getValueForKeyRecursively({ a: 1 }, 'missing') // Returns undefined
  */
 export function getValueForKeyRecursively(object: Record<string, unknown>, key: string): unknown {
-    if(Object.prototype.hasOwnProperty.call(object, key)) {
+    if(Object.hasOwn(object, key)) {
         return object[key];
     }
 

@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { type UnionFromClassesType } from '@nexus/source/types/ClassTypes';
+import type { UnionFromClassesType } from '@nexus/source/types/ClassTypes';
 
 /**
  * `UnionFromClasses` turns the tuple of classes a union declares into the union

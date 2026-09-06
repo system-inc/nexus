@@ -96,7 +96,7 @@ export namespace Run {
         commandArguments: string[],
         options: ProgramOptionsBaseInterface = {},
     ): Promise<void | string> {
-        const captureOutput = (options as ProgramOptionsWithOutputInterface).captureOutput === true;
+        const captureOutput = (options as ProgramOptionsWithOutputInterface).captureOutput;
         const silent = captureOutput && (options as ProgramOptionsWithOutputInterface).silent === true;
         /*
          * `NodeJS.ProcessEnv` is an interface, so any package in the consuming project can widen

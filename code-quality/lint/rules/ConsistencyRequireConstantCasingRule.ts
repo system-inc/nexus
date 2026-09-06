@@ -1098,7 +1098,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                  * global, and lowercasing it would make the script throw at runtime while the
                  * type-checker stayed happy, because the declaration is all TypeScript ever sees.
                  */
-                if(node.parent.declare === true) return;
+                if(node.parent.declare) return;
 
                 // Owned by consistency-no-screaming-snake-case, which knows about `process.env` and
                 // carries an allowlist for constants mirroring an external system's grammar.

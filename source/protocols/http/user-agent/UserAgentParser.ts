@@ -28,25 +28,25 @@ export function parseUserAgent(userAgent: string | null): UserAgentAttributesInt
     }
 
     // Device Type and Model Detection
-    if(/iPhone/.test(userAgent)) {
+    if(userAgent.includes('iPhone')) {
         info.deviceCategory = DeviceCategoryKind.Mobile;
     }
-    else if(/iPad/.test(userAgent)) {
+    else if(userAgent.includes('iPad')) {
         info.deviceCategory = DeviceCategoryKind.Tablet;
     }
-    else if(/Android/.test(userAgent) && !/Mobile/.test(userAgent)) {
+    else if(userAgent.includes('Android') && !userAgent.includes('Mobile')) {
         info.deviceCategory = DeviceCategoryKind.Tablet;
         // Model extraction for Android tablets can be complex and is not covered here
     }
-    else if(/Android/.test(userAgent) && /Mobile/.test(userAgent)) {
+    else if(userAgent.includes('Android') && userAgent.includes('Mobile')) {
         info.deviceCategory = DeviceCategoryKind.Mobile;
         // Model extraction for Android phones can be complex and is not covered here
     }
-    else if(/Macintosh/.test(userAgent)) {
+    else if(userAgent.includes('Macintosh')) {
         info.deviceCategory = DeviceCategoryKind.Desktop;
         // Distinguishing between MacBook and Desktop Mac requires more specific heuristics
     }
-    else if(/Windows NT/.test(userAgent)) {
+    else if(userAgent.includes('Windows NT')) {
         info.deviceCategory = DeviceCategoryKind.Desktop;
         // Could be a laptop, but specific detection is not feasible through User-Agent alone
     }
