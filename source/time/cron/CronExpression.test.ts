@@ -505,7 +505,7 @@ describe('CronExpression', function() {
              */
             let cursor = new Date('2023-11-05T04:00:00.000Z');
             const occurrences: string[] = [];
-            for(let index = 0; index < 5; index = index + 1) {
+            for(let index = 0; index < 5; index += 1) {
                 cursor = dateFromCronExpression('0 * * * *', cursor, 'America/New_York');
                 occurrences.push(cursor.toISOString());
             }
@@ -522,7 +522,7 @@ describe('CronExpression', function() {
             // Pinning the hour to 1 makes the second pass of 01:15 through 01:45 a repeat, so it is skipped
             let cursor = new Date('2023-11-05T04:00:00.000Z');
             const occurrences: string[] = [];
-            for(let index = 0; index < 6; index = index + 1) {
+            for(let index = 0; index < 6; index += 1) {
                 cursor = dateFromCronExpression('*/15 1 * * *', cursor, 'America/New_York');
                 occurrences.push(cursor.toISOString());
             }
@@ -539,7 +539,7 @@ describe('CronExpression', function() {
         test('walks every-minute jobs continuously through the repeated hour', function() {
             let cursor = new Date('2023-11-05T05:57:00.000Z');
             const occurrences: string[] = [];
-            for(let index = 0; index < 4; index = index + 1) {
+            for(let index = 0; index < 4; index += 1) {
                 cursor = dateFromCronExpression('* * * * *', cursor, 'America/New_York');
                 occurrences.push(cursor.toISOString());
             }
@@ -555,7 +555,7 @@ describe('CronExpression', function() {
         test('walks half-hourly jobs through the skipped hour on spring forward', function() {
             let cursor = new Date('2023-03-12T06:45:00.000Z');
             const occurrences: string[] = [];
-            for(let index = 0; index < 4; index = index + 1) {
+            for(let index = 0; index < 4; index += 1) {
                 cursor = dateFromCronExpression('*/30 * * * *', cursor, 'America/New_York');
                 occurrences.push(cursor.toISOString());
             }
@@ -571,7 +571,7 @@ describe('CronExpression', function() {
             // Australia/Sydney falls back 03:00 to 02:00 on 2023-04-02
             let cursor = new Date('2023-03-31T12:00:00.000Z');
             const occurrences: string[] = [];
-            for(let index = 0; index < 4; index = index + 1) {
+            for(let index = 0; index < 4; index += 1) {
                 cursor = dateFromCronExpression('30 2 * * *', cursor, 'Australia/Sydney');
                 occurrences.push(cursor.toISOString());
             }

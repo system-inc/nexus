@@ -165,7 +165,7 @@ export function bytesToScaledUnits(
 
     // Helper - applyRounding
     function applyRounding(value: number, decimals: number, mode: 'Floor' | 'Ceil' | 'Round'): number {
-        const multiplier = Math.pow(10, decimals);
+        const multiplier = 10 ** decimals;
 
         switch(mode) {
             case 'Floor':
@@ -240,7 +240,7 @@ export function bytesToScaledUnits(
     // If forcing a specific unit
     if(forceUnit) {
         const forcedUnitIndex = units.indexOf(forceUnit);
-        const value = bytes / Math.pow(base, forcedUnitIndex);
+        const value = bytes / base ** forcedUnitIndex;
         const roundedValue = applyRounding(value, decimals, roundingMode);
         return formatOutput(roundedValue, forceUnit, unitStyle, decimals, trimZeros);
     }
@@ -252,7 +252,7 @@ export function bytesToScaledUnits(
     // `getNearestIndex` pulls the index into the array, so the only miss is an empty `units`
     const unit = getNearestIndex(units, unitIndex) ?? minimumUnit;
 
-    const value = bytes / Math.pow(base, unitIndex);
+    const value = bytes / base ** unitIndex;
     const roundedValue = applyRounding(value, decimals, roundingMode);
 
     return formatOutput(roundedValue, unit, unitStyle, decimals, trimZeros);

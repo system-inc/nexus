@@ -160,7 +160,7 @@ export abstract class CommandLineInterface {
             }
             command = nextCommand;
             pathSegments.push(nextSegment);
-            argumentIndex = argumentIndex + 1;
+            argumentIndex += 1;
         }
 
         return {
@@ -405,7 +405,7 @@ export abstract class CommandLineInterface {
                     // Append to the existing section, which ends at its trailing blank line.
                     let insertAtIndex = existingSectionIndex + 1;
                     while(insertAtIndex < lines.length && lines[insertAtIndex] !== '') {
-                        insertAtIndex = insertAtIndex + 1;
+                        insertAtIndex += 1;
                     }
                     lines.splice(insertAtIndex, 0, ...uncategorizedLines);
                 }

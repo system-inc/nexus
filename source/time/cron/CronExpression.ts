@@ -276,7 +276,7 @@ function cronFieldFromString(field: string, minimum: number, maximum: number): C
         const slashParts = subField.split('/');
         if(slashParts.length > 2) throw new Error(`Invalid cron field "${field}": more than one step.`);
 
-        const rangePart = slashParts[0] as string;
+        const rangePart = slashParts[0]!;
         const stepPart = slashParts[1];
 
         let step = 1;
@@ -296,7 +296,7 @@ function cronFieldFromString(field: string, minimum: number, maximum: number): C
         else if(rangePart.includes('-')) {
             const dashParts = rangePart.split('-');
             if(dashParts.length !== 2) throw new Error(`Invalid cron field "${field}": malformed range.`);
-            if(!/^\d+$/.test(dashParts[0] as string) || !/^\d+$/.test(dashParts[1] as string)) {
+            if(!/^\d+$/.test(dashParts[0]!) || !/^\d+$/.test(dashParts[1]!)) {
                 throw new Error(`Invalid cron field "${field}": range bounds must be numbers.`);
             }
             rangeStart = Number(dashParts[0]);
@@ -648,7 +648,7 @@ function timestampsFromWallClockTime(wallClockTime: WallClockTimeInterface, time
  */
 function timestampFromWallClockTime(wallClockTime: WallClockTimeInterface, timeZone: string): number {
     const matching = timestampsFromWallClockTime(wallClockTime, timeZone);
-    if(matching.length > 0) return matching[0] as number;
+    if(matching.length > 0) return matching[0]!;
 
     // The wall-clock time fell inside a spring-forward gap, so roll to the end of the gap,
     // which is the latest of the candidate instants
@@ -671,22 +671,22 @@ function timestampFromWallClockTime(wallClockTime: WallClockTimeInterface, timeZ
 function nextWallClockMinute(wallClockTime: WallClockTimeInterface): WallClockTimeInterface {
     let { year, month, day, hour, minute } = wallClockTime;
 
-    minute = minute + 1;
+    minute += 1;
     if(minute > 59) {
         minute = 0;
-        hour = hour + 1;
+        hour += 1;
     }
     if(hour > 23) {
         hour = 0;
-        day = day + 1;
+        day += 1;
     }
     if(day > daysInMonth(year, month)) {
         day = 1;
-        month = month + 1;
+        month += 1;
     }
     if(month > 12) {
         month = 1;
-        year = year + 1;
+        year += 1;
     }
 
     return { year, month, day, hour, minute };
@@ -798,12 +798,12 @@ export function dateFromCronExpression(cronExpression: string, now: number | Dat
     const flooredStartTimestamp = Math.floor(startTimestamp / 60000) * 60000;
 
     // Any hour and minute the expression accepts, used to test a candidate day on its own
-    const firstAcceptedHourForDayTest = parsedCronExpression.hour.values.values().next().value as number;
-    const firstAcceptedMinuteForDayTest = parsedCronExpression.minute.values.values().next().value as number;
+    const firstAcceptedHourForDayTest = parsedCronExpression.hour.values.values().next().value!;
+    const firstAcceptedMinuteForDayTest = parsedCronExpression.minute.values.values().next().value!;
 
     if(parsedCronExpression.hour.wildcard) {
         let timestamp = flooredStartTimestamp + 60000;
-        for(let step = 0; step < maximumCronMinuteSteps; step = step + 1) {
+        for(let step = 0; step < maximumCronMinuteSteps; step += 1) {
             const wallClockTime = wallClockTimeFromTimestamp(timestamp, resolvedTimeZone);
 
             if(wallClockTimeMatchesCronExpression(parsedCronExpression, wallClockTime)) {
@@ -843,17 +843,17 @@ export function dateFromCronExpression(cronExpression: string, now: number | Dat
                 for(const minute of parsedCronExpression.minute.values) {
                     if(minute > wallClockTime.minute && minute < nextAcceptedMinute) nextAcceptedMinute = minute;
                 }
-                timestamp = timestamp + (nextAcceptedMinute - 1 - wallClockTime.minute) * 60000;
+                timestamp += (nextAcceptedMinute - 1 - wallClockTime.minute) * 60000;
             }
 
-            timestamp = timestamp + 60000;
+            timestamp += 60000;
         }
         throw new Error(`Cron expression "${cronExpression}" has no occurrence within the search horizon.`);
     }
 
     let candidate = nextWallClockMinute(wallClockTimeFromTimestamp(flooredStartTimestamp, resolvedTimeZone));
 
-    for(let step = 0; step < maximumCronSearchSteps; step = step + 1) {
+    for(let step = 0; step < maximumCronSearchSteps; step += 1) {
         // Skip whole months the expression can never match
         if(!parsedCronExpression.month.values.has(candidate.month)) {
             candidate = nextWallClockMonth(candidate);
@@ -883,7 +883,7 @@ export function dateFromCronExpression(cronExpression: string, now: number | Dat
 
             if(matching.length > 0) {
                 // An ambiguous time on fall back fires on its first pass only
-                const timestamp = matching[0] as number;
+                const timestamp = matching[0]!;
                 if(timestamp > startTimestamp) return new Date(timestamp);
             }
             else if(!wallClockDayStartsInAGap(candidate, resolvedTimeZone)) {

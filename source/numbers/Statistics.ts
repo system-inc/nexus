@@ -144,7 +144,7 @@ export function calculateSummaryStatistics(values: readonly number[]): SummarySt
     // Variance via squared deviations from the mean, rounded to two decimals on the stddev.
     const variance =
         sorted.reduce(function(accumulator, current) {
-            return accumulator + Math.pow(current - average, 2);
+            return accumulator + (current - average) ** 2;
         }, 0) / count;
     const standardDeviation = Math.round(Math.sqrt(variance) * 100) / 100;
 
