@@ -166,14 +166,13 @@ export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', 
     else if(contextualDay === 'Yesterday') {
         return 'Yesterday';
     }
-    else {
-        return getDateTimeFormatter(localeCode, {
-            weekday: 'long',
-            month: 'long',
-            day: 'numeric',
-            ...(timeZone && { timeZone }),
-        }).format(date);
-    }
+
+    return getDateTimeFormatter(localeCode, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        ...(timeZone && { timeZone }),
+    }).format(date);
 }
 
 /**
@@ -320,9 +319,8 @@ export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?:
     else if(contextualDay === 'Yesterday') {
         return 'Yesterday at ' + formatTime(date, localeCode, timeZone);
     }
-    else {
-        return dateTimeCompact(date, localeCode, timeZone);
-    }
+
+    return dateTimeCompact(date, localeCode, timeZone);
 }
 
 // ================================================================================================
@@ -376,9 +374,8 @@ export function dateTimeTodayOrYesterday(date: Date, localeCode: string = 'en', 
     else if(contextualDay === 'Yesterday') {
         return 'Yesterday, ' + time;
     }
-    else {
-        return time;
-    }
+
+    return time;
 }
 
 /**

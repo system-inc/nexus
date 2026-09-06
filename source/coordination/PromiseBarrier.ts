@@ -1,6 +1,6 @@
 // A barrier that waits for a set of promises to settle.
 export class PromiseBarrier {
-    private promises: Set<Promise<unknown>> = new Set();
+    private promises = new Set<Promise<unknown>>();
     private resolveCallback?: () => void;
     private settled = false;
 

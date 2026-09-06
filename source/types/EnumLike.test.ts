@@ -189,7 +189,7 @@ describe('EnumLike', function() {
 
             test('objects with computed property names', function() {
                 const computedObject = {
-                    [`PREFIX_${'SUFFIX'}`]: 'value',
+                    [`PREFIX_SUFFIX`]: 'value',
                     NORMAL: 'normal',
                 };
                 expect(isEnumLike(computedObject)).toBe(true);

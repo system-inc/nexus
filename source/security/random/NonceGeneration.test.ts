@@ -61,7 +61,7 @@ describe('NonceGeneration', function() {
             expect(uniqueNonces.size).toBe(iterations);
 
             // Check character distribution (should be roughly even for good entropy)
-            const characterCounts: { [key: string]: number } = {};
+            const characterCounts: Record<string, number> = {};
             const allChars = nonces.join('');
 
             for(const character of allChars) {

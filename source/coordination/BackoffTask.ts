@@ -62,7 +62,7 @@ export class BackoffTask<T = unknown> {
             if(this.attemptCount === 0) {
                 backoff = this.initialBackoff;
             }
-            this.attemptCount = this.attemptCount + 1;
+            this.attemptCount += 1;
             try {
                 this.log('debug', `Running`);
                 const result = await this.task();

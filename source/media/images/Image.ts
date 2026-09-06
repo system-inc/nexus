@@ -197,16 +197,15 @@ export function adjustToAspectRatio(coordinates: CoordinatesInterface, aspectRat
             height: coordinates.height,
         };
     }
-    else {
-        // Too tall, adjust height
-        const newHeight = coordinates.width / aspectRatio;
-        return {
-            x: coordinates.x,
-            y: coordinates.y + (coordinates.height - newHeight) / 2,
-            width: coordinates.width,
-            height: newHeight,
-        };
-    }
+
+    // Too tall, adjust height
+    const newHeight = coordinates.width / aspectRatio;
+    return {
+        x: coordinates.x,
+        y: coordinates.y + (coordinates.height - newHeight) / 2,
+        width: coordinates.width,
+        height: newHeight,
+    };
 }
 
 /**

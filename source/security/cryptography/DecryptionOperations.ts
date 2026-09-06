@@ -85,12 +85,11 @@ export async function decryptString(
     const type = parseInt(kind) as EncryptedDataKindType;
 
     if(type == EncryptedDataKind.String) {
-        return await decryptToString(cipherText, key, authenticatedData);
+        return decryptToString(cipherText, key, authenticatedData);
     }
     else if(type == EncryptedDataKind.Buffer) {
-        return await decrypt(cipherText, key, authenticatedData);
+        return decrypt(cipherText, key, authenticatedData);
     }
-    else {
-        throw new Error('Invalid type');
-    }
+
+    throw new Error('Invalid type');
 }

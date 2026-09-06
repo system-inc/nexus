@@ -112,18 +112,18 @@ export interface BaseErrorsInstanceInterface<Declarations extends BaseErrorDecla
      * channel: identifier, then what varies, then what caused it. One
      * vocabulary should not need two calling conventions.
      */
-    error<Identifier extends ThrowableIdentifierType<Declarations>>(
+    error: <Identifier extends ThrowableIdentifierType<Declarations>>(
         identifier: Identifier,
         ...rest: ArgumentsWhenDataType<
             ErrorDataType<Declarations, Identifier>,
             [data: ErrorDataType<Declarations, Identifier>, cause?: unknown],
             [data?: null, cause?: unknown]
         >
-    ): RaisedError;
+    ) => RaisedError;
 
     // Whether an identifier is one this vocabulary declares.
-    declares(identifier: string): identifier is keyof Declarations & string;
+    declares: (identifier: string) => identifier is keyof Declarations & string;
 
     // The declaration for an identifier, for a boundary that needs its status.
-    declarationFor(identifier: keyof Declarations & string): BaseErrorDeclarationInterface;
+    declarationFor: (identifier: keyof Declarations & string) => BaseErrorDeclarationInterface;
 }

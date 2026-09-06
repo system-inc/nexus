@@ -112,7 +112,7 @@ function isIosGenericWebView(userAgent: string): boolean {
     if(!looksIos) return false;
 
     const hasRealBrowserToken = /Safari\/|CriOS\/|FxiOS\/|EdgiOS\/|OPiOS\//.test(userAgent);
-    const hasWebKit = /AppleWebKit\//.test(userAgent);
+    const hasWebKit = userAgent.includes('AppleWebKit/');
     return hasWebKit && !hasRealBrowserToken;
 }
 
@@ -143,7 +143,7 @@ export function parseWebViewUserAgent(userAgent: string | null | undefined): Use
     if(/iPhone|iPad|iPod/.test(raw)) {
         platform = 'iOS';
     }
-    else if(/Android/.test(raw)) {
+    else if(raw.includes('Android')) {
         platform = 'Android';
     }
 

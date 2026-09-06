@@ -9,7 +9,7 @@ export async function sign(
     key: CryptoKey,
     algorithm: AlgorithmIdentifier | RsaPssParams | EcdsaParams,
 ): Promise<string> {
-    if(typeof data == 'string') data = new TextEncoder().encode(data);
+    if(typeof data === 'string') data = new TextEncoder().encode(data);
     const signature = await crypto.subtle.sign(algorithm, key, data);
     return bytesToBase64(signature);
 }
@@ -21,13 +21,13 @@ export async function verify(
     key: CryptoKey,
     algorithm: AlgorithmIdentifier | RsaPssParams | EcdsaParams,
 ): Promise<boolean> {
-    if(typeof data == 'string') data = new TextEncoder().encode(data);
-    return await crypto.subtle.verify(algorithm, key, base64ToBytes(signature), data);
+    if(typeof data === 'string') data = new TextEncoder().encode(data);
+    return crypto.subtle.verify(algorithm, key, base64ToBytes(signature), data);
 }
 
 // Hashes data and returns the hash as a base64 or hex encoded string.
 export async function hash(data: BufferSource | string, format: 'base64' | 'hex'): Promise<string> {
-    if(typeof data == 'string') {
+    if(typeof data === 'string') {
         data = new TextEncoder().encode(data);
     }
     const hash = await crypto.subtle.digest(
@@ -45,5 +45,5 @@ export async function hashObject(
     format: 'base64' | 'hex' = 'base64',
 ): Promise<string> {
     const buffer = objectToBuffer(object);
-    return await hash(buffer, format);
+    return hash(buffer, format);
 }

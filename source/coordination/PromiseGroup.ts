@@ -3,7 +3,7 @@
  * promise in the group resolves.
  */
 export class PromiseGroup<T> {
-    private promises: Set<Promise<T>> = new Set();
+    private promises = new Set<Promise<T>>();
     private waiting: {
         resolve: (value: T) => void;
         reject: (reason?: unknown) => void;

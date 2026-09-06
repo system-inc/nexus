@@ -48,7 +48,7 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
         headers[key.toLowerCase()] = value;
     }
 
-    let cause: BaseErrorDataType | undefined = undefined;
+    let cause;
     const mediaType = response.headers.get(HttpHeaderContentType) || '';
     if(isMediaTypeJson(mediaType)) {
         try {

@@ -15,8 +15,8 @@ import type { JsonType } from '@nexus/source/structured-text/json/types/JsonType
  * @template T - The type to which the JSON value is transformed.
  */
 export interface JsonValueTransformerInterface<T = unknown> {
-    fromJson(jsonValue: unknown): T;
-    toJson(value: T): JsonType;
+    fromJson: (jsonValue: unknown) => T;
+    toJson: (value: T) => JsonType;
 }
 
 /**
@@ -38,9 +38,8 @@ export class DateJsonValueTransformer implements JsonValueTransformerInterface<D
         else if(typeof jsonValue === 'number') {
             return new Date(jsonValue);
         }
-        else {
-            throw new Error(`Invalid date value: ${jsonValue}`);
-        }
+
+        throw new Error(`Invalid date value: ${jsonValue}`);
     }
 
     toJson(date: Date): JsonType {

@@ -64,7 +64,7 @@ export namespace Cookies {
         }
 
         // Try to decrypt the cookie
-        let cookie: string | undefined = undefined;
+        let cookie;
         try {
             const decryptedDeviceCookie = await decryptData(encryptedCookie, encryptionKeyProvider, authenticatedData);
             if(typeof decryptedDeviceCookie !== 'string') {
@@ -96,7 +96,7 @@ export namespace Cookies {
     ): SetCookieOptions {
         const sameSite: SetCookieOptions['sameSite'] = 'None';
         const secure = true;
-        const domain = Cookies.normalizeDomain(options.domain);
+        const domain = normalizeDomain(options.domain);
 
         return {
             name: options.name,

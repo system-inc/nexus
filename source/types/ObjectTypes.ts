@@ -21,19 +21,13 @@ export type RequireAnyType<T, Keys extends keyof T = keyof T> = Pick<T, Exclude<
 export type MutableType<T> = { -readonly [P in keyof T]: T[P] };
 
 // Adds a property to a type T, with property name K, and property value type V.
-export type AddPropertyType<T, K extends string, V> = T & {
-    [P in K]: V;
-};
+export type AddPropertyType<T, K extends string, V> = T & Record<K, V>;
 
 // Adds a property to a type T, with property name K, and property value type V.
-export type AddOptionalPropertyType<T, K extends string, V> = T & {
-    [P in K]: V | undefined;
-};
+export type AddOptionalPropertyType<T, K extends string, V> = T & Record<K, V | undefined>;
 
 // Makes type T able to accept index operator '[]' to access any property.
-export type GenericTrapType<T> = T & {
-    [key: string]: unknown;
-};
+export type GenericTrapType<T> = T & Record<string, unknown>;
 
 /**
  * A method decorator that constrains the signature of the method it decorates.

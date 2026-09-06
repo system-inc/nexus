@@ -183,8 +183,8 @@ export class Decimal {
 
         let exponent = exponentAdjustment;
         while(coefficient % 10n === 0n) {
-            coefficient = coefficient / 10n;
-            exponent = exponent + 1;
+            coefficient /= 10n;
+            exponent += 1;
         }
 
         return { coefficient, exponent };
@@ -208,8 +208,8 @@ export class Decimal {
         let normalizedCoefficient = coefficient;
         let normalizedExponent = exponent;
         while(normalizedCoefficient % 10n === 0n) {
-            normalizedCoefficient = normalizedCoefficient / 10n;
-            normalizedExponent = normalizedExponent + 1;
+            normalizedCoefficient /= 10n;
+            normalizedExponent += 1;
         }
 
         result.coefficient = normalizedCoefficient;
@@ -298,7 +298,7 @@ export class Decimal {
 
         let resultCoefficient = kept;
         if(Decimal.shouldRoundUp(roundingDigit, hasMoreAfterRoundingDigit, kept, sign, rounding)) {
-            resultCoefficient = resultCoefficient + 1n;
+            resultCoefficient += 1n;
         }
 
         return { coefficient: resultCoefficient, exponent: exponent + discardCount };
