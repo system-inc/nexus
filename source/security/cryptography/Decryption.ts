@@ -30,11 +30,11 @@ export async function decryptDictionary<T extends EncryptedDictionaryType>(
 
 // Decrypts an array of encrypted values.
 export async function decryptArray(
-    data: Array<string>,
+    data: string[],
     encryptionKey: CryptoKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
-): Promise<Array<string | ArrayBuffer>> {
-    const outArray: Array<string | ArrayBuffer> = [];
+): Promise<(string | ArrayBuffer)[]> {
+    const outArray: (string | ArrayBuffer)[] = [];
     for(const item of data) {
         outArray.push(await decryptData(item, encryptionKey, authenticatedData));
     }
@@ -72,5 +72,5 @@ export async function decryptData(
         key = encryptionKey;
     }
 
-    return await decryptString(dataToDecrypt, key, authenticatedData);
+    return decryptString(dataToDecrypt, key, authenticatedData);
 }

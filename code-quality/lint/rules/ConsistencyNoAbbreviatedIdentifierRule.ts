@@ -395,8 +395,9 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 if(isQualifiedNameMemberIdentifier(node)) return;
 
                 const isTypePropertyKey = isTypePropertySignatureKeyIdentifier(node);
-                const report = (descriptor: Parameters<typeof context.report>[0]) =>
+                const report = function(descriptor: Parameters<typeof context.report>[0]) {
                     reportWithTypeKeyGuard(isTypePropertyKey, descriptor);
+                };
 
                 // Skip type references — `validators: FormValidateOrFn<T>` refers to an external
                 // type we can't rename. The import itself is already skipped above; this covers
@@ -922,13 +923,13 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 // Suffix checks for the rest of the family — same shape as `Str`.
-                const suffixAbbreviations: Array<{
+                const suffixAbbreviations: {
                     suffix: string;
                     replacement: string;
                     lowerWord: string;
                     upperWord: string;
                     messageId: MessageIdsType;
-                }> = [
+                }[] = [
                     {
                         suffix: 'Val',
                         replacement: 'Value',
@@ -1146,12 +1147,12 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 // Prefix checks for the rest of the family.
-                const prefixAbbreviations: Array<{
+                const prefixAbbreviations: {
                     prefix: string;
                     replacement: string;
                     fullWord: string;
                     messageId: MessageIdsType;
-                }> = [
+                }[] = [
                     { prefix: 'val', replacement: 'value', fullWord: 'value', messageId: 'noVal' },
                     { prefix: 'arr', replacement: 'array', fullWord: 'array', messageId: 'noArr' },
                     { prefix: 'obj', replacement: 'object', fullWord: 'object', messageId: 'noObj' },
@@ -1193,7 +1194,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                  * start of the next word. That is what keeps `Direction` from reading as `Dir`,
                  * `Environment` from reading as `Env`, and `SMS` from reading as anything.
                  */
-                const wordSegmentAbbreviations: Array<{ word: string; replacement: string }> = [
+                const wordSegmentAbbreviations: { word: string; replacement: string }[] = [
                     { word: 'Cwd', replacement: 'WorkingDirectory' },
                     { word: 'Dir', replacement: 'Directory' },
                     { word: 'Env', replacement: 'Environment' },

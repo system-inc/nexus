@@ -181,11 +181,15 @@ describe('PromiseGroup', function() {
             const group = new PromiseGroup<string>();
 
             const fastPromise = new Promise<string>(function(resolve) {
-                setTimeout(() => resolve('fast'), 10);
+                setTimeout(function() {
+                    resolve('fast');
+                }, 10);
             });
 
             const slowPromise = new Promise<string>(function(resolve) {
-                setTimeout(() => resolve('slow'), 50);
+                setTimeout(function() {
+                    resolve('slow');
+                }, 50);
             });
 
             group.add(slowPromise);

@@ -73,7 +73,7 @@ export interface ValidationErrorDataInterface {
 export interface ArgumentValidationErrorDataInterface extends BaseErrorDataInterface {
     readonly identifier: 'ArgumentValidationFailed';
     readonly extensions: Readonly<Record<string, unknown>> & {
-        readonly validationErrors: ReadonlyArray<Readonly<ValidationErrorDataInterface>>;
+        readonly validationErrors: readonly Readonly<ValidationErrorDataInterface>[];
     };
 }
 
@@ -221,7 +221,7 @@ export class BaseError extends Error {
     // Static method: Check if error is a unique constraint validation error
     static isUniqueConstraintError(error: unknown): boolean {
         const validationErrors = BaseError.getValidationErrors(error);
-        return !!validationErrors?.[0]?.constraints?.isUnique;
+        return Boolean(validationErrors?.[0]?.constraints?.isUnique);
     }
 
     // Static method: Check if error is an "already exists" error

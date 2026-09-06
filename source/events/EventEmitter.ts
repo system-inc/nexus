@@ -93,9 +93,9 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
                 // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Rest parameters forwarding an unknown signature, which the language fixes as positional.
                 const result = (handler as (...args: unknown[]) => unknown)(...args);
                 if(result instanceof Promise) {
-                    result.catch((error) =>
-                        console.error(`Error in async event handler for "${String(event)}":`, error),
-                    );
+                    result.catch(function(error) {
+                        console.error(`Error in async event handler for "${String(event)}":`, error);
+                    });
                 }
             }
             catch(error) {

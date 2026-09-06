@@ -158,7 +158,9 @@ describe('DynamicBuffer', function() {
             const data = new Uint8Array([1, 2]);
             buffer.write(data);
 
-            expect(() => buffer.skip(3)).toThrow('not enough data');
+            expect(function() {
+                buffer.skip(3);
+            }).toThrow('not enough data');
         });
 
         it('should handle skipping all data', function() {

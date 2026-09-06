@@ -337,7 +337,9 @@ describe('PromiseBarrier', function() {
             // Slow resolving promise
             barrier.add(
                 new Promise(function(resolve) {
-                    setTimeout(() => resolve('slow'), 50);
+                    setTimeout(function() {
+                        resolve('slow');
+                    }, 50);
                 }),
             );
 
@@ -347,7 +349,9 @@ describe('PromiseBarrier', function() {
             // Promise that resolves after rejection
             barrier.add(
                 new Promise(function(resolve) {
-                    setTimeout(() => resolve('after-reject'), 25);
+                    setTimeout(function() {
+                        resolve('after-reject');
+                    }, 25);
                 }),
             );
 

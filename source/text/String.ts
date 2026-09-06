@@ -159,7 +159,7 @@ export function randomHexIdentifier(length = 16) {
         return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
     };
 
-    for(let characterIndex = 0; characterIndex < length; characterIndex = characterIndex + 4) {
+    for(let characterIndex = 0; characterIndex < length; characterIndex += 4) {
         identifier += fourHexCharacters();
     }
 
@@ -441,7 +441,7 @@ export function hashString(input: string): number {
  * joinStrings(['a', 'b']) // Returns "a, b"
  * joinStrings(undefined) // Returns ""
  */
-export function joinStrings(strings?: string[] | ReadonlyArray<string>, joiner: string = ', '): string {
+export function joinStrings(strings?: string[] | readonly string[], joiner: string = ', '): string {
     if(!strings || strings.length === 0) return '';
     return strings.join(joiner);
 }

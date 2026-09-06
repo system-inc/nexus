@@ -67,7 +67,9 @@ export default createLintRule<[], MessageIdsType>({
                     const value = nodeRecord[key];
 
                     if(Array.isArray(value)) {
-                        value.forEach((child: unknown) => traverse(child as TypeScriptEsTree.Node));
+                        value.forEach(function(child: unknown) {
+                            traverse(child as TypeScriptEsTree.Node);
+                        });
                     }
                     else if(value && typeof value === 'object') {
                         traverse(value as TypeScriptEsTree.Node);

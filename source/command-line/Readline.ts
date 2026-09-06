@@ -8,11 +8,11 @@ export namespace ReadLine {
             output: process.stdout,
         });
 
-        return new Promise((resolve) =>
+        return new Promise(function(resolve) {
             rl.question(query, function(ans) {
                 rl.close();
                 resolve(ans);
-            }),
-        );
+            });
+        });
     }
 }

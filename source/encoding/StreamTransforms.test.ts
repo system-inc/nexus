@@ -149,7 +149,9 @@ describe('StreamTransforms', function() {
 
             const readable = new ReadableStream({
                 start(controller) {
-                    inputs.forEach((input) => controller.enqueue(input));
+                    inputs.forEach(function(input) {
+                        controller.enqueue(input);
+                    });
                     controller.close();
                 },
             });
@@ -223,7 +225,9 @@ describe('StreamTransforms', function() {
 
             const readable = new ReadableStream({
                 start(controller) {
-                    inputs.forEach((input) => controller.enqueue(input));
+                    inputs.forEach(function(input) {
+                        controller.enqueue(input);
+                    });
                     controller.close();
                 },
             });
@@ -334,7 +338,9 @@ describe('StreamTransforms', function() {
 
             const readable = new ReadableStream({
                 start(controller) {
-                    chunks.forEach((chunk) => controller.enqueue(chunk));
+                    chunks.forEach(function(chunk) {
+                        controller.enqueue(chunk);
+                    });
                     controller.close();
                 },
             });
@@ -453,7 +459,9 @@ describe('StreamTransforms', function() {
             // Create readable stream with original data
             const readable = new ReadableStream({
                 start(controller) {
-                    originalData.forEach((data) => controller.enqueue(data));
+                    originalData.forEach(function(data) {
+                        controller.enqueue(data);
+                    });
                     controller.close();
                 },
             });

@@ -338,7 +338,9 @@ describe('TrackedPromise', function() {
             const tracked = TrackedPromiseType.create<string>();
 
             const externalPromise = new Promise<string>(function(resolve) {
-                setTimeout(() => resolve('external value'), 20);
+                setTimeout(function() {
+                    resolve('external value');
+                }, 20);
             });
 
             tracked.resolve(externalPromise);

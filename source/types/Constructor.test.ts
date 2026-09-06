@@ -451,9 +451,9 @@ describe('Constructor', function() {
             const invalidInstance = createInstance<object>('not a constructor');
 
             expect(simpleInstance).toBeInstanceOf(SimpleClass);
-            expect((simpleInstance as SimpleClass).value).toBe('test');
+            expect(simpleInstance!.value).toBe('test');
             expect(complexInstance).toBeInstanceOf(ComplexClass);
-            expect((complexInstance as ComplexClass).name).toBe('Alice');
+            expect(complexInstance!.name).toBe('Alice');
             expect(invalidInstance).toBeNull();
         });
 
@@ -558,9 +558,9 @@ describe('Constructor', function() {
             expect(getMetadata(Date)).toBeUndefined();
 
             // Should throw for non-constructors
-            expect(() => registerMetadata('not a constructor', {})).toThrow(
-                'Can only register metadata for constructors',
-            );
+            expect(function() {
+                registerMetadata('not a constructor', {});
+            }).toThrow('Can only register metadata for constructors');
         });
     });
 });
