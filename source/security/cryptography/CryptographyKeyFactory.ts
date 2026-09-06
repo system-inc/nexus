@@ -3,7 +3,7 @@ import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncodin
 
 // Creates a new key pair for ECDH.
 export async function newKeyPair(): Promise<CryptoKeyPair> {
-    return await crypto.subtle.generateKey(
+    return crypto.subtle.generateKey(
         {
             name: 'ECDH',
             namedCurve: 'P-256',
@@ -15,7 +15,7 @@ export async function newKeyPair(): Promise<CryptoKeyPair> {
 
 // Creates a new AES key.
 export async function newAesKey(): Promise<CryptoKey> {
-    return await crypto.subtle.generateKey(
+    return crypto.subtle.generateKey(
         {
             name: 'AES-GCM',
             length: 128,
@@ -27,7 +27,7 @@ export async function newAesKey(): Promise<CryptoKey> {
 
 // Derives a shared key from a public and private key.
 export async function deriveKey(publicKey: CryptoKey, privateKey: CryptoKey): Promise<CryptoKey> {
-    return await crypto.subtle.deriveKey(
+    return crypto.subtle.deriveKey(
         {
             name: 'ECDH',
             public: publicKey, // The public key of the other party.
@@ -58,7 +58,7 @@ export async function exportKey(key: CryptoKey): Promise<string> {
 // Imports an elliptic curve private key from a base64 encoded string.
 export async function importEcPrivateKey(privateKey: string): Promise<CryptoKey> {
     const buffer = base64ToBytes(privateKey);
-    return await crypto.subtle.importKey(
+    return crypto.subtle.importKey(
         'pkcs8',
         buffer,
         {
@@ -73,7 +73,7 @@ export async function importEcPrivateKey(privateKey: string): Promise<CryptoKey>
 // Imports an elliptic curve public key from a base64 encoded string.
 export async function importEcPublicKey(privateKey: string): Promise<CryptoKey> {
     const buffer = base64ToBytes(privateKey);
-    return await crypto.subtle.importKey(
+    return crypto.subtle.importKey(
         'spki',
         buffer,
         {
@@ -88,7 +88,7 @@ export async function importEcPublicKey(privateKey: string): Promise<CryptoKey> 
 // Imports an AES key from a base64 encoded string.
 export async function importAesKey(privateKey: string): Promise<CryptoKey> {
     const buffer = base64ToBytes(privateKey);
-    return await crypto.subtle.importKey(
+    return crypto.subtle.importKey(
         'raw',
         buffer,
         {
@@ -110,7 +110,7 @@ export async function importAesKey(privateKey: string): Promise<CryptoKey> {
  */
 export async function importHmacKey(privateKey: string | BufferSource): Promise<CryptoKey> {
     const buffer = typeof privateKey === 'string' ? base64ToBytes(privateKey) : privateKey;
-    return await crypto.subtle.importKey(
+    return crypto.subtle.importKey(
         'raw',
         buffer,
         {

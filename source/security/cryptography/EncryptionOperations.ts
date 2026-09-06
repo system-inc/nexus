@@ -49,7 +49,7 @@ export async function encryptString(
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
-    return await encrypt(utf8ToBytes(data), key, authenticatedData);
+    return encrypt(utf8ToBytes(data), key, authenticatedData);
 }
 
 // Encrypts a buffer or string and returns it as a base64 encoded string.
