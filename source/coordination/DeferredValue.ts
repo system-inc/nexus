@@ -12,13 +12,13 @@
  */
 export interface DeferredValueInterface<T> {
     // Gets the value, computing it on the first call.
-    get(): T;
+    get: () => T;
 }
 
 // The same contract for a value whose computation is asynchronous.
 export interface AsynchronousDeferredValueInterface<T> {
     // Gets the value, computing it on the first call.
-    get(): Promise<T>;
+    get: () => Promise<T>;
 }
 
 /**

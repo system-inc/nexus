@@ -32,7 +32,7 @@
  * the same path as a literal string and lands on the same result it always did.
  */
 export interface DecimalStringConvertibleInterface {
-    toString(): string;
+    toString: () => string;
 }
 
 export namespace MonetaryDecimal {

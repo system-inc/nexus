@@ -16,7 +16,7 @@ export interface FileTypeValidatorInterface {
      * @param data The file content as ArrayBuffer
      * @returns Validation result with detected type info
      */
-    validate(mimeType: string, data: ArrayBuffer): Promise<FileValidationResultInterface>;
+    validate: (mimeType: string, data: ArrayBuffer) => Promise<FileValidationResultInterface>;
 }
 
 // Result of file validation.
