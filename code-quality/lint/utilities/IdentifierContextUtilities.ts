@@ -147,6 +147,26 @@ export function isQualifiedNameMemberIdentifier(node: TypeScriptEsTree.Identifie
 }
 
 /*
+ * Helper for `isReactReferencePropertyContext` — true if the parameter
+ * pattern is an ObjectPattern (or an AssignmentPattern wrapping one) that
+ * destructures `ref` shorthand. Ignores deeper nested patterns since React
+ * 19's ref-as-property only ever sits at the top level of the properties
+ * object.
+ */
+function objectPatternHasReferenceShorthand(parameter: TypeScriptEsTree.Node): boolean {
+    let pattern: TypeScriptEsTree.Node = parameter;
+    if(pattern.type === 'AssignmentPattern') pattern = pattern.left;
+    if(pattern.type !== 'ObjectPattern') return false;
+    for(const property of pattern.properties) {
+        if(property.type !== 'Property') continue;
+        if(property.computed) continue;
+        if(property.key.type !== 'Identifier' || property.key.name !== 'ref') continue;
+        return true;
+    }
+    return false;
+}
+
+/*
  * Function — isReactReferencePropertyContext
  * True if this `ref` identifier is participating in React 19's ref-as-property
  * pattern — interface member, destructure shorthand at a function parameter,
@@ -194,26 +214,6 @@ export function isReactReferencePropertyContext(node: TypeScriptEsTree.Identifie
         current = current.parent;
     }
 
-    return false;
-}
-
-/*
- * Helper for `isReactReferencePropertyContext` — true if the parameter
- * pattern is an ObjectPattern (or an AssignmentPattern wrapping one) that
- * destructures `ref` shorthand. Ignores deeper nested patterns since React
- * 19's ref-as-property only ever sits at the top level of the properties
- * object.
- */
-function objectPatternHasReferenceShorthand(parameter: TypeScriptEsTree.Node): boolean {
-    let pattern: TypeScriptEsTree.Node = parameter;
-    if(pattern.type === 'AssignmentPattern') pattern = pattern.left;
-    if(pattern.type !== 'ObjectPattern') return false;
-    for(const property of pattern.properties) {
-        if(property.type !== 'Property') continue;
-        if(property.computed) continue;
-        if(property.key.type !== 'Identifier' || property.key.name !== 'ref') continue;
-        return true;
-    }
     return false;
 }
 

@@ -78,11 +78,6 @@ export function base64UrlToUtf8(base64Url: string): string {
     return new TextDecoder().decode(base64UrlToBytes(base64Url));
 }
 
-// Encodes raw bytes as base64url, without padding.
-export function bytesToBase64Url(input: ArrayBuffer | ArrayBufferView): string {
-    return bytesToBase64(input).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
-
 /**
  * Joins byte arrays end to end into one.
  *
@@ -126,6 +121,11 @@ export function bytesToBase64(input: ArrayBuffer | ArrayBufferView): string {
         binary += String.fromCharCode(byte);
     }
     return btoa(binary);
+}
+
+// Encodes raw bytes as base64url, without padding.
+export function bytesToBase64Url(input: ArrayBuffer | ArrayBufferView): string {
+    return bytesToBase64(input).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
 // Encodes raw bytes into a lowercase hex string.

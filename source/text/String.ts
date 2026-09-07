@@ -25,6 +25,34 @@ export function kebabCaseToPascalCase(string: string): string {
 }
 
 /**
+ * Determines whether a string contains a camelCase boundary.
+ *
+ * The test is a single lowercase-to-uppercase transition, which PascalCase satisfies too. That is
+ * deliberate: callers use this to decide whether to split on capitals, and both spellings want the same
+ * split.
+ *
+ * @example
+ * isCamelCase('ReadyForReview') // Returns true (PascalCase shares the boundary)
+ * isCamelCase('ready for review') // Returns false
+ */
+export function isCamelCase(string: string): boolean {
+    return /[a-z][A-Z]/.test(string);
+}
+
+/**
+ * Determines whether a string is in CONSTANT_CASE: uppercase letters and underscores only.
+ *
+ * Digits and spaces both fail the test, so "ORDER_2" and "ORDER STATUS" are not CONSTANT_CASE.
+ *
+ * @example
+ * isConstantCase('ORDER_STATUS') // Returns true
+ * isConstantCase('OrderStatus') // Returns false
+ */
+export function isConstantCase(string: string): boolean {
+    return /^[A-Z_]+$/.test(string);
+}
+
+/**
  * Converts a string to title case for display, handling small words and acronyms.
  *
  * Unlike `kebabCaseToPascalCase`, this is a display helper and is intentionally lossy: small words
@@ -107,34 +135,6 @@ export function camelCase(string: string): string {
     string = string.charAt(0).toLowerCase() + string.slice(1);
 
     return string;
-}
-
-/**
- * Determines whether a string contains a camelCase boundary.
- *
- * The test is a single lowercase-to-uppercase transition, which PascalCase satisfies too. That is
- * deliberate: callers use this to decide whether to split on capitals, and both spellings want the same
- * split.
- *
- * @example
- * isCamelCase('ReadyForReview') // Returns true (PascalCase shares the boundary)
- * isCamelCase('ready for review') // Returns false
- */
-export function isCamelCase(string: string): boolean {
-    return /[a-z][A-Z]/.test(string);
-}
-
-/**
- * Determines whether a string is in CONSTANT_CASE: uppercase letters and underscores only.
- *
- * Digits and spaces both fail the test, so "ORDER_2" and "ORDER STATUS" are not CONSTANT_CASE.
- *
- * @example
- * isConstantCase('ORDER_STATUS') // Returns true
- * isConstantCase('OrderStatus') // Returns false
- */
-export function isConstantCase(string: string): boolean {
-    return /^[A-Z_]+$/.test(string);
 }
 
 /**

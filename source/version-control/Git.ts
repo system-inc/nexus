@@ -167,6 +167,12 @@ export function getChangedFiles(root: string): string[] {
     return [...files].sort();
 }
 
+// Whether a commit's object is in the local store. `cat-file -e` is the cheap existence check;
+// `rev-parse` would succeed on a ref name that resolves to nothing fetched.
+function commitIsPresentLocally(root: string, commit: string): boolean {
+    return runGitCommand(['cat-file', '-e', `${commit}^{commit}`], root).ok;
+}
+
 /*
  * A file's contents as of `HEAD`, or undefined when `HEAD` has no such file.
  *
@@ -272,12 +278,6 @@ export function getChangedFilesSinceCommit(root: string, baseCommit: string): st
                 .filter(Boolean),
         ),
     ].sort();
-}
-
-// Whether a commit's object is in the local store. `cat-file -e` is the cheap existence check;
-// `rev-parse` would succeed on a ref name that resolves to nothing fetched.
-function commitIsPresentLocally(root: string, commit: string): boolean {
-    return runGitCommand(['cat-file', '-e', `${commit}^{commit}`], root).ok;
 }
 
 export function getFileAtHead(filePath: string, directory: string): string | undefined {

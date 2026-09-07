@@ -5,73 +5,18 @@ import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
 import { HttpStatus, HttpStatusCodeKind } from '@nexus/source/protocols/http/HttpStatus';
 import type { MutableType } from '@nexus/source/types/ObjectTypes';
 
-/**
- * A serializable data representation of a BaseError.
- * Can be used for storage or transmission.
- */
-export class BaseErrorSerializer {
-    readonly error: BaseErrorDataType;
+// Helper to create a basic BaseErrorData object.
+function createBaseErrorData(message: string): BaseErrorDataType {
+    return {
+        name: 'Error',
+        message,
+        statusCode: HttpStatusCodeKind.InternalServerError,
+    };
+}
 
-    constructor(error: unknown) {
-        this.error = normalizeToErrorData(error);
-    }
-
-    /**
-     * Controls `JSON.stringify()` output, and the reason this class is safe to hand
-     * to anything that serializes.
-     *
-     * The name is the language's, not ours: `JSON.stringify` looks for a method spelled
-     * exactly `toJSON` and calls it. Spelled any other way it is never found, and
-     * `this.error` serializes instead, which is the raw error with its stack trace and
-     * whatever SQL or bind variables the message carries. The field is public, so there
-     * is nothing else stopping that.
-     *
-     * @returns Serialized error object safe for client consumption.
-     */
-    toJSON(): BaseErrorDataType {
-        return this.toClientErrorData();
-    }
-
-    /**
-     * Serializes the error to a safe client-facing representation.
-     * Excludes sensitive details like stack traces and sanitizes error messages
-     * to remove potentially sensitive information (e.g., SQL queries, bind variables).
-     *
-     * @returns Sanitized error safe for external consumption.
-     */
-    toClientErrorData(mask: boolean = false): BaseErrorDataType {
-        return this.serializeClientErrorData(mask, new WeakSet());
-    }
-
-    /**
-     * Walks the cause chain, guarding against cycles. `normalizeToErrorData`
-     * only de-cycles causes it rebuilds — an already-`BaseErrorData`-shaped
-     * error is returned as-is, so a cyclic cause chain survives into
-     * serialization and would recurse until the stack overflows. Tracking the
-     * cause objects seen so far breaks the cycle here regardless of shape.
-     */
-    private serializeClientErrorData(mask: boolean, seen: WeakSet<object>): BaseErrorDataType {
-        seen.add(this.error);
-
-        const baseError: MutableType<BaseErrorDataType> = {
-            name: this.error.name,
-            statusCode: this.error.statusCode,
-            message: mask ? HttpStatus.getMessage(this.error.statusCode) : sanitizeErrorMessage(this.error.message),
-            identifier: this.error.identifier,
-        };
-
-        if(this.error.cause) {
-            baseError.cause = seen.has(this.error.cause)
-                ? createBaseErrorData('Circular reference detected in error cause chain')
-                : new BaseErrorSerializer(this.error.cause).serializeClientErrorData(mask, seen);
-        }
-
-        if(this.error.extensions) {
-            baseError.extensions = this.error.extensions;
-        }
-
-        return baseError;
-    }
+// Type guard to validate that an object is a Dictionary<string>
+function isDictionaryOfStrings(object: object): object is DictionaryType<string> {
+    return Object.values(object).every((value) => typeof value === 'string');
 }
 
 /**
@@ -195,31 +140,6 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
     }
 }
 
-// Helper to create a basic BaseErrorData object.
-function createBaseErrorData(message: string): BaseErrorDataType {
-    return {
-        name: 'Error',
-        message,
-        statusCode: HttpStatusCodeKind.InternalServerError,
-    };
-}
-
-// Type guard to validate that an object is a Dictionary<string>
-function isDictionaryOfStrings(object: object): object is DictionaryType<string> {
-    return Object.values(object).every((value) => typeof value === 'string');
-}
-
-/**
- * Sanitizes an error message for client consumption by applying
- * various redaction rules to remove sensitive information.
- *
- * @param message The error message to sanitize
- * @returns The sanitized message safe for client consumption
- */
-function sanitizeErrorMessage(message: string): string {
-    return redactDatabaseErrorMessage(message);
-}
-
 /**
  * Redacts sensitive information from database error messages.
  * Removes SQL queries, bind variables, and other sensitive details while preserving
@@ -243,4 +163,84 @@ function redactDatabaseErrorMessage(message: string): string {
 
     // If we can't parse it, return a generic database error message
     return 'DatabaseError: A database error occurred';
+}
+
+/**
+ * Sanitizes an error message for client consumption by applying
+ * various redaction rules to remove sensitive information.
+ *
+ * @param message The error message to sanitize
+ * @returns The sanitized message safe for client consumption
+ */
+function sanitizeErrorMessage(message: string): string {
+    return redactDatabaseErrorMessage(message);
+}
+
+/**
+ * A serializable data representation of a BaseError.
+ * Can be used for storage or transmission.
+ */
+export class BaseErrorSerializer {
+    readonly error: BaseErrorDataType;
+
+    constructor(error: unknown) {
+        this.error = normalizeToErrorData(error);
+    }
+
+    /**
+     * Controls `JSON.stringify()` output, and the reason this class is safe to hand
+     * to anything that serializes.
+     *
+     * The name is the language's, not ours: `JSON.stringify` looks for a method spelled
+     * exactly `toJSON` and calls it. Spelled any other way it is never found, and
+     * `this.error` serializes instead, which is the raw error with its stack trace and
+     * whatever SQL or bind variables the message carries. The field is public, so there
+     * is nothing else stopping that.
+     *
+     * @returns Serialized error object safe for client consumption.
+     */
+    toJSON(): BaseErrorDataType {
+        return this.toClientErrorData();
+    }
+
+    /**
+     * Serializes the error to a safe client-facing representation.
+     * Excludes sensitive details like stack traces and sanitizes error messages
+     * to remove potentially sensitive information (e.g., SQL queries, bind variables).
+     *
+     * @returns Sanitized error safe for external consumption.
+     */
+    toClientErrorData(mask: boolean = false): BaseErrorDataType {
+        return this.serializeClientErrorData(mask, new WeakSet());
+    }
+
+    /**
+     * Walks the cause chain, guarding against cycles. `normalizeToErrorData`
+     * only de-cycles causes it rebuilds — an already-`BaseErrorData`-shaped
+     * error is returned as-is, so a cyclic cause chain survives into
+     * serialization and would recurse until the stack overflows. Tracking the
+     * cause objects seen so far breaks the cycle here regardless of shape.
+     */
+    private serializeClientErrorData(mask: boolean, seen: WeakSet<object>): BaseErrorDataType {
+        seen.add(this.error);
+
+        const baseError: MutableType<BaseErrorDataType> = {
+            name: this.error.name,
+            statusCode: this.error.statusCode,
+            message: mask ? HttpStatus.getMessage(this.error.statusCode) : sanitizeErrorMessage(this.error.message),
+            identifier: this.error.identifier,
+        };
+
+        if(this.error.cause) {
+            baseError.cause = seen.has(this.error.cause)
+                ? createBaseErrorData('Circular reference detected in error cause chain')
+                : new BaseErrorSerializer(this.error.cause).serializeClientErrorData(mask, seen);
+        }
+
+        if(this.error.extensions) {
+            baseError.extensions = this.error.extensions;
+        }
+
+        return baseError;
+    }
 }

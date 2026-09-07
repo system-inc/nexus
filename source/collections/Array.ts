@@ -46,24 +46,6 @@ export function arrayCompact<T>(array: readonly (T | null | undefined)[]): T[] {
     return array.filter((item): item is T => item !== null && item !== undefined);
 }
 
-/**
- * Gets a random element from the array.
- *
- * If the array is empty then it returns undefined.
- */
-export function arrayGetRandom<T>(array: readonly T[]): T | undefined {
-    return getRandom(array, false);
-}
-
-/**
- * Gets a random element from the array.
- *
- * If the array is empty then it throws an error.
- */
-export function arrayRequireRandom<T>(array: readonly T[]): T {
-    return getRandom(array);
-}
-
 function getRandom<T>(array: readonly T[]): T;
 function getRandom<T>(array: readonly T[], strict: boolean): T | undefined;
 function getRandom<T>(array: readonly T[], strict: boolean = true): T | undefined {
@@ -80,6 +62,24 @@ function getRandom<T>(array: readonly T[], strict: boolean = true): T | undefine
     }
     const randomIndex = Math.floor(Math.random() * array.length);
     return array[randomIndex];
+}
+
+/**
+ * Gets a random element from the array.
+ *
+ * If the array is empty then it returns undefined.
+ */
+export function arrayGetRandom<T>(array: readonly T[]): T | undefined {
+    return getRandom(array, false);
+}
+
+/**
+ * Gets a random element from the array.
+ *
+ * If the array is empty then it throws an error.
+ */
+export function arrayRequireRandom<T>(array: readonly T[]): T {
+    return getRandom(array);
 }
 
 /**

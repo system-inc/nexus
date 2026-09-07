@@ -62,46 +62,6 @@ export function addWeeks(date: Date, amount: number): Date {
     return addDays(date, amount * 7);
 }
 
-/**
- * Adds the specified number of months to a date.
- *
- * Handles month overflow: adding 1 month to Jan 31 yields Feb 28 (or 29 in a leap year)
- * rather than overflowing into March.
- */
-export function addMonths(date: Date, amount: number): Date {
-    const result = cloneDate(date);
-    if(amount === 0) return result;
-
-    const dayOfMonth = result.getDate();
-
-    // Set to the first of the month to avoid overflow during setMonth
-    result.setDate(1);
-    result.setMonth(result.getMonth() + amount);
-
-    // Determine the last day of the target month
-    const lastDayOfTargetMonth = getLastDayOfMonth(result);
-
-    // Clamp to the last day of the target month if the original day exceeds it
-    result.setDate(Math.min(dayOfMonth, lastDayOfTargetMonth));
-
-    return result;
-}
-
-// Adds the specified number of quarters (3-month periods) to a date.
-export function addQuarters(date: Date, amount: number): Date {
-    return addMonths(date, amount * 3);
-}
-
-/**
- * Adds the specified number of years to a date.
- *
- * Delegates to addMonths to correctly handle Feb 29 in leap years — adding 1 year
- * to Feb 29 yields Feb 28.
- */
-export function addYears(date: Date, amount: number): Date {
-    return addMonths(date, amount * 12);
-}
-
 // ================================================================================================
 // Subtract
 // ================================================================================================
@@ -129,21 +89,6 @@ export function subtractDays(date: Date, amount: number): Date {
 // Subtracts the specified number of weeks from a date.
 export function subtractWeeks(date: Date, amount: number): Date {
     return addWeeks(date, -amount);
-}
-
-// Subtracts the specified number of months from a date.
-export function subtractMonths(date: Date, amount: number): Date {
-    return addMonths(date, -amount);
-}
-
-// Subtracts the specified number of quarters from a date.
-export function subtractQuarters(date: Date, amount: number): Date {
-    return addQuarters(date, -amount);
-}
-
-// Subtracts the specified number of years from a date.
-export function subtractYears(date: Date, amount: number): Date {
-    return addYears(date, -amount);
 }
 
 // ================================================================================================
@@ -418,6 +363,61 @@ export function getWeek(date: Date): number {
 export function getLastDayOfMonth(date: Date): number {
     // Day 0 of the next month = last day of the current month
     return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+}
+
+/**
+ * Adds the specified number of months to a date.
+ *
+ * Handles month overflow: adding 1 month to Jan 31 yields Feb 28 (or 29 in a leap year)
+ * rather than overflowing into March.
+ */
+export function addMonths(date: Date, amount: number): Date {
+    const result = cloneDate(date);
+    if(amount === 0) return result;
+
+    const dayOfMonth = result.getDate();
+
+    // Set to the first of the month to avoid overflow during setMonth
+    result.setDate(1);
+    result.setMonth(result.getMonth() + amount);
+
+    // Determine the last day of the target month
+    const lastDayOfTargetMonth = getLastDayOfMonth(result);
+
+    // Clamp to the last day of the target month if the original day exceeds it
+    result.setDate(Math.min(dayOfMonth, lastDayOfTargetMonth));
+
+    return result;
+}
+
+// Adds the specified number of quarters (3-month periods) to a date.
+export function addQuarters(date: Date, amount: number): Date {
+    return addMonths(date, amount * 3);
+}
+
+/**
+ * Adds the specified number of years to a date.
+ *
+ * Delegates to addMonths to correctly handle Feb 29 in leap years — adding 1 year
+ * to Feb 29 yields Feb 28.
+ */
+export function addYears(date: Date, amount: number): Date {
+    return addMonths(date, amount * 12);
+}
+
+// Subtracts the specified number of months from a date.
+export function subtractMonths(date: Date, amount: number): Date {
+    return addMonths(date, -amount);
+}
+
+// Subtracts the specified number of quarters from a date.
+export function subtractQuarters(date: Date, amount: number): Date {
+    return addQuarters(date, -amount);
+}
+
+// Subtracts the specified number of years from a date.
+export function subtractYears(date: Date, amount: number): Date {
+    return addYears(date, -amount);
 }
 
 // Returns true if the given date is the last day of its month.

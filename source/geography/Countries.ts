@@ -7,15 +7,6 @@ export interface CountryInterface {
     longitude: number;
 }
 
-// Function to get a country by name
-export function getCountryByName(countryName: string): CountryInterface | undefined {
-    // Use the filterCountriesByCountryNames function to get the filtered countries
-    const filteredCountries = filterCountriesByCountryNames([countryName]);
-
-    // Return the first country from the filtered countries array
-    return filteredCountries.length > 0 ? filteredCountries[0] : undefined;
-}
-
 // Function to get a country by code
 export function getCountryByCode(countryCode: string): CountryInterface | undefined {
     // Convert the country code to uppercase to ensure case-insensitive matching
@@ -54,6 +45,15 @@ export function filterCountriesByCountryNames(countryNames: string[]): CountryIn
 
     // Return the array of filtered countries
     return filteredCountries;
+}
+
+// Function to get a country by name
+export function getCountryByName(countryName: string): CountryInterface | undefined {
+    // Use the filterCountriesByCountryNames function to get the filtered countries
+    const filteredCountries = filterCountriesByCountryNames([countryName]);
+
+    // Return the first country from the filtered countries array
+    return filteredCountries.length > 0 ? filteredCountries[0] : undefined;
 }
 
 // Function to convert a two–letter ISO-3166 country code to its emoji

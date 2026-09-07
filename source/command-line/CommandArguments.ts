@@ -160,44 +160,6 @@ export function commandArgumentFlags(
 }
 
 /**
- * Returns every argument that is not a `--` flag or a flag's value, preserving
- * order.
- *
- * `flags` is the bag `commandArgumentFlags` returned for this same argument
- * array, and it is required rather than optional on purpose. Without it this
- * function cannot know which tokens a flag already consumed, so `--limit 5` would
- * put "5" back into the positionals and a verb doing `positionals.join(' ')`
- * would silently act on the wrong input. An optional parameter whose absence
- * produces a quietly wrong answer is the same defect this module exists to
- * remove, so the mistake is made unrepresentable instead of merely discouraged.
- *
- * A token sitting immediately after a bare `--flag` is treated as that flag's
- * value and excluded, unless a presence-reading accessor released it. Releases
- * are recorded on the bag rather than applied when this runs, so the result does
- * not depend on whether the verb reads positionals before or after its flags.
- *
- * Use `positionalArgumentsWithoutFlags` for a verb that takes no flags at all.
- */
-export function commandArgumentPositionals(commandArguments: string[], flags: CommandArgumentFlagsType): string[] {
-    // A candidate token belongs to its flag unless a presence reader released it
-    const claimedIndexes = claimedCandidateIndexes(flags);
-
-    const positionals: string[] = [];
-    let flagsEnded = false;
-    for(const [index, argument] of commandArguments.entries()) {
-        // The sentinel is consumed, and every token after it is positional
-        if(!flagsEnded && argument === '--') {
-            flagsEnded = true;
-            continue;
-        }
-        if(!flagsEnded && argument.startsWith('--')) continue;
-        if(!flagsEnded && claimedIndexes.has(index)) continue;
-        positionals.push(argument);
-    }
-    return positionals;
-}
-
-/**
  * Returns every argument that is not a `--` flag, for a verb that reads no flags
  * at all and therefore has no flag bag to consult.
  *
@@ -242,6 +204,44 @@ const claimsByFlagBag = new WeakMap<CommandArgumentFlagsType, CommandArgumentCla
 
 function claimedCandidateIndexes(flags: CommandArgumentFlagsType): Set<number> {
     return claimsByFlagBag.get(flags)?.claimedIndexes ?? new Set<number>();
+}
+
+/**
+ * Returns every argument that is not a `--` flag or a flag's value, preserving
+ * order.
+ *
+ * `flags` is the bag `commandArgumentFlags` returned for this same argument
+ * array, and it is required rather than optional on purpose. Without it this
+ * function cannot know which tokens a flag already consumed, so `--limit 5` would
+ * put "5" back into the positionals and a verb doing `positionals.join(' ')`
+ * would silently act on the wrong input. An optional parameter whose absence
+ * produces a quietly wrong answer is the same defect this module exists to
+ * remove, so the mistake is made unrepresentable instead of merely discouraged.
+ *
+ * A token sitting immediately after a bare `--flag` is treated as that flag's
+ * value and excluded, unless a presence-reading accessor released it. Releases
+ * are recorded on the bag rather than applied when this runs, so the result does
+ * not depend on whether the verb reads positionals before or after its flags.
+ *
+ * Use `positionalArgumentsWithoutFlags` for a verb that takes no flags at all.
+ */
+export function commandArgumentPositionals(commandArguments: string[], flags: CommandArgumentFlagsType): string[] {
+    // A candidate token belongs to its flag unless a presence reader released it
+    const claimedIndexes = claimedCandidateIndexes(flags);
+
+    const positionals: string[] = [];
+    let flagsEnded = false;
+    for(const [index, argument] of commandArguments.entries()) {
+        // The sentinel is consumed, and every token after it is positional
+        if(!flagsEnded && argument === '--') {
+            flagsEnded = true;
+            continue;
+        }
+        if(!flagsEnded && argument.startsWith('--')) continue;
+        if(!flagsEnded && claimedIndexes.has(index)) continue;
+        positionals.push(argument);
+    }
+    return positionals;
 }
 
 /*

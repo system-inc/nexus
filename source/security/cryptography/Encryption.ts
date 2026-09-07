@@ -9,39 +9,6 @@ import type {
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
-// Encrypts a dictionary of plain text values.
-export async function encryptDictionary<T extends PlainTextDictionaryType>(
-    input: T,
-    encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
-    authenticatedData?: AuthenticatedDataType,
-): Promise<EncryptedObjectType<T>> {
-    const out: EncryptedDictionaryType = {};
-    for(const [key, toEncrypt] of Object.entries(input)) {
-        if(Array.isArray(toEncrypt)) {
-            out[key] = await encryptArray(toEncrypt, encryptionKey, authenticatedData);
-        }
-        else {
-            out[key] = await encryptData(toEncrypt, encryptionKey, authenticatedData);
-        }
-    }
-    // We have to cast to any because the type system doesn't understand
-    // that we have added each key from the input to the output so it will match T
-    return out as EncryptedObjectType<T>;
-}
-
-// Encrypts an array of plain text values.
-export async function encryptArray(
-    input: (string | BufferSource)[],
-    encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
-    authenticatedData?: AuthenticatedDataType,
-): Promise<string[]> {
-    const outArray: string[] = [];
-    for(const item of input) {
-        outArray.push(await encryptData(item, encryptionKey, authenticatedData));
-    }
-    return outArray;
-}
-
 // Encrypts a plain text value.
 export async function encryptData(
     data: string | BufferSource,
@@ -70,4 +37,37 @@ export async function encryptData(
 
     const cipherText: string = await encryptToString(data, key, authenticatedData);
     return prefix + cipherText;
+}
+
+// Encrypts an array of plain text values.
+export async function encryptArray(
+    input: (string | BufferSource)[],
+    encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
+    authenticatedData?: AuthenticatedDataType,
+): Promise<string[]> {
+    const outArray: string[] = [];
+    for(const item of input) {
+        outArray.push(await encryptData(item, encryptionKey, authenticatedData));
+    }
+    return outArray;
+}
+
+// Encrypts a dictionary of plain text values.
+export async function encryptDictionary<T extends PlainTextDictionaryType>(
+    input: T,
+    encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
+    authenticatedData?: AuthenticatedDataType,
+): Promise<EncryptedObjectType<T>> {
+    const out: EncryptedDictionaryType = {};
+    for(const [key, toEncrypt] of Object.entries(input)) {
+        if(Array.isArray(toEncrypt)) {
+            out[key] = await encryptArray(toEncrypt, encryptionKey, authenticatedData);
+        }
+        else {
+            out[key] = await encryptData(toEncrypt, encryptionKey, authenticatedData);
+        }
+    }
+    // We have to cast to any because the type system doesn't understand
+    // that we have added each key from the input to the output so it will match T
+    return out as EncryptedObjectType<T>;
 }

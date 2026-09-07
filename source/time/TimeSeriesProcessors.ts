@@ -104,85 +104,6 @@ function sortSpecializedIntervalData(
     return sorted;
 }
 
-// Function to fill missing interval values with zeroes
-export function fillMissingTimeIntervalValuesWithZeroes(
-    data: TimeSeriesRawDataPointInterface[],
-    startDate: Date,
-    endDate: Date,
-    interval: TimeIntervalKindType,
-): TimeSeriesRawDataPointInterface[] {
-    // For specialized intervals (DayOfWeek, HourOfDay, etc.), the backend provides
-    // all buckets, so just return the data sorted in the correct order
-    const specializedIntervals: readonly TimeIntervalKindType[] = [
-        TimeIntervalKind.DayOfWeek,
-        TimeIntervalKind.HourOfDay,
-        TimeIntervalKind.DayOfMonth,
-        TimeIntervalKind.MonthOfYear,
-        TimeIntervalKind.WeekOfYear,
-    ];
-
-    if(specializedIntervals.includes(interval)) {
-        // Sort specialized interval data in correct order
-        return sortSpecializedIntervalData(data, interval);
-    }
-
-    // Check if expected data points would exceed the maximum limit
-    // This prevents browser freezing when trying to generate too many data points
-    const expectedDataPoints = differenceInTimeIntervals(startDate, endDate, interval) + 1;
-    if(exceedsMaximumDataPoints(expectedDataPoints)) {
-        // Return empty array - the chart will show the error state
-        return [];
-    }
-
-    if(!data || data.length === 0) {
-        return generateEmptyDataPoints(startDate, endDate, interval);
-    }
-
-    // Create a map of existing data points
-    const dataMap = new Map<string, number>();
-    data.forEach(function(point) {
-        dataMap.set(String(point.timeIntervalValue), point.total);
-    });
-
-    // Generate all expected intervals
-    const filledData: TimeSeriesRawDataPointInterface[] = [];
-    let currentDate = getTimeIntervalStart(startDate, interval);
-    const endIntervalDate = getTimeIntervalEnd(endDate, interval);
-
-    // Iterate over each interval and fill missing data points with zeroes
-    while(currentDate <= endIntervalDate) {
-        const intervalKey = formatTimeIntervalKey(currentDate, interval);
-        filledData.push({
-            timeIntervalValue: intervalKey,
-            total: dataMap.get(intervalKey) || 0,
-        });
-        currentDate = addTimeInterval(currentDate, interval, 1);
-    }
-
-    return filledData;
-}
-
-// Function to generate empty data points for a date range
-export function generateEmptyDataPoints(
-    startDate: Date,
-    endDate: Date,
-    interval: TimeIntervalKindType,
-): TimeSeriesRawDataPointInterface[] {
-    const dataPoints: TimeSeriesRawDataPointInterface[] = [];
-    let currentDate = getTimeIntervalStart(startDate, interval);
-    const endIntervalDate = getTimeIntervalEnd(endDate, interval);
-
-    while(currentDate <= endIntervalDate) {
-        dataPoints.push({
-            timeIntervalValue: formatTimeIntervalKey(currentDate, interval),
-            total: 0,
-        });
-        currentDate = addTimeInterval(currentDate, interval, 1);
-    }
-
-    return dataPoints;
-}
-
 // Function to get the start of an interval
 export function getTimeIntervalStart(date: Date, interval: TimeIntervalKindType): Date {
     switch(interval) {
@@ -359,6 +280,27 @@ export function formatTimeIntervalKey(date: Date, interval: TimeIntervalKindType
         default:
             return `${year}-${month}-${day}`;
     }
+}
+
+// Function to generate empty data points for a date range
+export function generateEmptyDataPoints(
+    startDate: Date,
+    endDate: Date,
+    interval: TimeIntervalKindType,
+): TimeSeriesRawDataPointInterface[] {
+    const dataPoints: TimeSeriesRawDataPointInterface[] = [];
+    let currentDate = getTimeIntervalStart(startDate, interval);
+    const endIntervalDate = getTimeIntervalEnd(endDate, interval);
+
+    while(currentDate <= endIntervalDate) {
+        dataPoints.push({
+            timeIntervalValue: formatTimeIntervalKey(currentDate, interval),
+            total: 0,
+        });
+        currentDate = addTimeInterval(currentDate, interval, 1);
+    }
+
+    return dataPoints;
 }
 
 // Function to convert raw data to processed format for chart consumption
@@ -567,4 +509,62 @@ export const MaximumDataPoints = 370;
 export function exceedsMaximumDataPoints(dataPointCount: number, maximum?: number): boolean {
     const limit = maximum ?? MaximumDataPoints;
     return dataPointCount > limit;
+}
+
+// Function to fill missing interval values with zeroes
+export function fillMissingTimeIntervalValuesWithZeroes(
+    data: TimeSeriesRawDataPointInterface[],
+    startDate: Date,
+    endDate: Date,
+    interval: TimeIntervalKindType,
+): TimeSeriesRawDataPointInterface[] {
+    // For specialized intervals (DayOfWeek, HourOfDay, etc.), the backend provides
+    // all buckets, so just return the data sorted in the correct order
+    const specializedIntervals: readonly TimeIntervalKindType[] = [
+        TimeIntervalKind.DayOfWeek,
+        TimeIntervalKind.HourOfDay,
+        TimeIntervalKind.DayOfMonth,
+        TimeIntervalKind.MonthOfYear,
+        TimeIntervalKind.WeekOfYear,
+    ];
+
+    if(specializedIntervals.includes(interval)) {
+        // Sort specialized interval data in correct order
+        return sortSpecializedIntervalData(data, interval);
+    }
+
+    // Check if expected data points would exceed the maximum limit
+    // This prevents browser freezing when trying to generate too many data points
+    const expectedDataPoints = differenceInTimeIntervals(startDate, endDate, interval) + 1;
+    if(exceedsMaximumDataPoints(expectedDataPoints)) {
+        // Return empty array - the chart will show the error state
+        return [];
+    }
+
+    if(!data || data.length === 0) {
+        return generateEmptyDataPoints(startDate, endDate, interval);
+    }
+
+    // Create a map of existing data points
+    const dataMap = new Map<string, number>();
+    data.forEach(function(point) {
+        dataMap.set(String(point.timeIntervalValue), point.total);
+    });
+
+    // Generate all expected intervals
+    const filledData: TimeSeriesRawDataPointInterface[] = [];
+    let currentDate = getTimeIntervalStart(startDate, interval);
+    const endIntervalDate = getTimeIntervalEnd(endDate, interval);
+
+    // Iterate over each interval and fill missing data points with zeroes
+    while(currentDate <= endIntervalDate) {
+        const intervalKey = formatTimeIntervalKey(currentDate, interval);
+        filledData.push({
+            timeIntervalValue: intervalKey,
+            total: dataMap.get(intervalKey) || 0,
+        });
+        currentDate = addTimeInterval(currentDate, interval, 1);
+    }
+
+    return filledData;
 }

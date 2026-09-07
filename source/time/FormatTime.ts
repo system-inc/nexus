@@ -146,104 +146,6 @@ export function dateMonthYear(date: Date, localeCode: string = 'en', timeZone?: 
     }).format(date);
 }
 
-// ================================================================================================
-// Date with Contextual Formatting
-// ================================================================================================
-/**
- * Formats a date as "Today", "Yesterday", or the full date.
- *
- * @example
- * dateTodayYesterdayOrDate(new Date()) // Returns: "Today"
- * dateTodayYesterdayOrDate(yesterday)  // Returns: "Yesterday"
- * dateTodayYesterdayOrDate(oldDate)    // en: "Wednesday, March 26" | de: "Mittwoch, 26. März"
- */
-export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
-
-    if(contextualDay === 'Today') {
-        return 'Today';
-    }
-    else if(contextualDay === 'Yesterday') {
-        return 'Yesterday';
-    }
-
-    return getDateTimeFormatter(localeCode, {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        ...(timeZone && { timeZone }),
-    }).format(date);
-}
-
-/**
- * Formats a date showing time if today, otherwise shows the date.
- *
- * @example
- * dateTimeIfTodayOrDate(new Date()) // en: "2:30 PM" (if today)
- * dateTimeIfTodayOrDate(oldDate)    // en: "Jan 15" | de: "15. Jan."
- */
-export function dateTimeIfTodayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
-
-    if(contextualDay === 'Today') {
-        return formatTime(date, localeCode, timeZone);
-    }
-    return getDateTimeFormatter(localeCode, {
-        month: 'short',
-        day: 'numeric',
-        ...(timeZone && { timeZone }),
-    }).format(date);
-}
-
-// ================================================================================================
-// Date and Time Formatting
-// ================================================================================================
-/**
- * Formats a date with ISO date and 12-hour time.
- * The ISO date portion is locale-independent; the time portion is locale-aware.
- *
- * @example
- * dateTimeIso8601(new Date('2025-01-15T14:30:00'))
- * // Returns: "2025-01-15 2:30 PM" (UTC date, local time)
- *
- * dateTimeIso8601(new Date('2025-01-15T14:30:00'), true)
- * // Returns: "2025-01-15 2:30 PM" (local date and time)
- */
-export function dateTimeIso8601(
-    date: Date,
-    useLocalTimezone: boolean = false,
-    localeCode: string = 'en',
-    timeZone?: string,
-): string {
-    let isoDate: string;
-
-    if(useLocalTimezone || timeZone) {
-        if(timeZone) {
-            // Use Intl to get the date parts in the target timezone
-            const parts = new Intl.DateTimeFormat('en-CA', {
-                timeZone,
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-            }).format(date);
-            isoDate = parts;
-        }
-        else {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            isoDate = `${year}-${month}-${day}`;
-        }
-    }
-    else {
-        isoDate = date.toISOString().split('T')[0] || '';
-    }
-
-    const time = formatTime(date, localeCode, timeZone);
-
-    return `${isoDate} ${time}`;
-}
-
 /**
  * Formats a date with weekday, full date, time, and timezone abbreviation.
  *
@@ -303,40 +205,6 @@ export function dateTimeCompact(date: Date, localeCode: string = 'en', timeZone?
 }
 
 /**
- * Formats a date with contextual prefix (Today/Yesterday/Date) and time.
- *
- * @example
- * dateTimeAtTime(new Date())    // "Today at 2:30 PM"
- * dateTimeAtTime(yesterday)     // "Yesterday at 3:45 PM"
- * dateTimeAtTime(oldDate)       // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
- */
-export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
-
-    if(contextualDay === 'Today') {
-        return 'Today at ' + formatTime(date, localeCode, timeZone);
-    }
-    else if(contextualDay === 'Yesterday') {
-        return 'Yesterday at ' + formatTime(date, localeCode, timeZone);
-    }
-
-    return dateTimeCompact(date, localeCode, timeZone);
-}
-
-// ================================================================================================
-// Time Formatting
-// ================================================================================================
-/**
- * Formats a date to show only the time.
- *
- * @example
- * timeOnly(new Date('2025-01-15T14:30:00')) // en: "2:30 PM" | de: "14:30"
- */
-export function timeOnly(date: Date, localeCode: string = 'en', timeZone?: string): string {
-    return formatTime(date, localeCode, timeZone);
-}
-
-/**
  * Formats time with seconds and the long-generic timezone name.
  * Used where precision matters: audit tooltips, log lines, debug views.
  *
@@ -354,28 +222,6 @@ export function timeOnlyWithSecondsAndZone(date: Date, localeCode: string = 'en'
         timeZone: timeZone,
     });
     return formatter.format(date);
-}
-
-/**
- * Formats time with contextual day prefix (Today/Yesterday) if applicable.
- *
- * @example
- * dateTimeTodayOrYesterday(new Date())  // "Today, 2:30 PM"
- * dateTimeTodayOrYesterday(yesterday)   // "Yesterday, 3:45 PM"
- * dateTimeTodayOrYesterday(oldDate)     // en: "2:30 PM" | de: "14:30"
- */
-export function dateTimeTodayOrYesterday(date: Date, localeCode: string = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
-    const time = formatTime(date, localeCode, timeZone);
-
-    if(contextualDay === 'Today') {
-        return 'Today, ' + time;
-    }
-    else if(contextualDay === 'Yesterday') {
-        return 'Yesterday, ' + time;
-    }
-
-    return time;
 }
 
 /**
@@ -775,6 +621,68 @@ export function formatTime(date: Date, localeCode: string, timeZone?: string): s
     }).format(date);
 }
 
+// ================================================================================================
+// Date and Time Formatting
+// ================================================================================================
+/**
+ * Formats a date with ISO date and 12-hour time.
+ * The ISO date portion is locale-independent; the time portion is locale-aware.
+ *
+ * @example
+ * dateTimeIso8601(new Date('2025-01-15T14:30:00'))
+ * // Returns: "2025-01-15 2:30 PM" (UTC date, local time)
+ *
+ * dateTimeIso8601(new Date('2025-01-15T14:30:00'), true)
+ * // Returns: "2025-01-15 2:30 PM" (local date and time)
+ */
+export function dateTimeIso8601(
+    date: Date,
+    useLocalTimezone: boolean = false,
+    localeCode: string = 'en',
+    timeZone?: string,
+): string {
+    let isoDate: string;
+
+    if(useLocalTimezone || timeZone) {
+        if(timeZone) {
+            // Use Intl to get the date parts in the target timezone
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+            }).format(date);
+            isoDate = parts;
+        }
+        else {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            isoDate = `${year}-${month}-${day}`;
+        }
+    }
+    else {
+        isoDate = date.toISOString().split('T')[0] || '';
+    }
+
+    const time = formatTime(date, localeCode, timeZone);
+
+    return `${isoDate} ${time}`;
+}
+
+// ================================================================================================
+// Time Formatting
+// ================================================================================================
+/**
+ * Formats a date to show only the time.
+ *
+ * @example
+ * timeOnly(new Date('2025-01-15T14:30:00')) // en: "2:30 PM" | de: "14:30"
+ */
+export function timeOnly(date: Date, localeCode: string = 'en', timeZone?: string): string {
+    return formatTime(date, localeCode, timeZone);
+}
+
 /**
  * Determines if a date is today, yesterday, or neither.
  * Shared by all contextual date functions.
@@ -794,6 +702,98 @@ export function getContextualDay(date: Date): 'Today' | 'Yesterday' | null {
         return 'Yesterday';
     }
     return null;
+}
+
+// ================================================================================================
+// Date with Contextual Formatting
+// ================================================================================================
+/**
+ * Formats a date as "Today", "Yesterday", or the full date.
+ *
+ * @example
+ * dateTodayYesterdayOrDate(new Date()) // Returns: "Today"
+ * dateTodayYesterdayOrDate(yesterday)  // Returns: "Yesterday"
+ * dateTodayYesterdayOrDate(oldDate)    // en: "Wednesday, March 26" | de: "Mittwoch, 26. März"
+ */
+export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
+    const contextualDay = getContextualDay(date);
+
+    if(contextualDay === 'Today') {
+        return 'Today';
+    }
+    else if(contextualDay === 'Yesterday') {
+        return 'Yesterday';
+    }
+
+    return getDateTimeFormatter(localeCode, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        ...(timeZone && { timeZone }),
+    }).format(date);
+}
+
+/**
+ * Formats a date showing time if today, otherwise shows the date.
+ *
+ * @example
+ * dateTimeIfTodayOrDate(new Date()) // en: "2:30 PM" (if today)
+ * dateTimeIfTodayOrDate(oldDate)    // en: "Jan 15" | de: "15. Jan."
+ */
+export function dateTimeIfTodayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
+    const contextualDay = getContextualDay(date);
+
+    if(contextualDay === 'Today') {
+        return formatTime(date, localeCode, timeZone);
+    }
+    return getDateTimeFormatter(localeCode, {
+        month: 'short',
+        day: 'numeric',
+        ...(timeZone && { timeZone }),
+    }).format(date);
+}
+
+/**
+ * Formats a date with contextual prefix (Today/Yesterday/Date) and time.
+ *
+ * @example
+ * dateTimeAtTime(new Date())    // "Today at 2:30 PM"
+ * dateTimeAtTime(yesterday)     // "Yesterday at 3:45 PM"
+ * dateTimeAtTime(oldDate)       // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
+ */
+export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?: string): string {
+    const contextualDay = getContextualDay(date);
+
+    if(contextualDay === 'Today') {
+        return 'Today at ' + formatTime(date, localeCode, timeZone);
+    }
+    else if(contextualDay === 'Yesterday') {
+        return 'Yesterday at ' + formatTime(date, localeCode, timeZone);
+    }
+
+    return dateTimeCompact(date, localeCode, timeZone);
+}
+
+/**
+ * Formats time with contextual day prefix (Today/Yesterday) if applicable.
+ *
+ * @example
+ * dateTimeTodayOrYesterday(new Date())  // "Today, 2:30 PM"
+ * dateTimeTodayOrYesterday(yesterday)   // "Yesterday, 3:45 PM"
+ * dateTimeTodayOrYesterday(oldDate)     // en: "2:30 PM" | de: "14:30"
+ */
+export function dateTimeTodayOrYesterday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+    const contextualDay = getContextualDay(date);
+    const time = formatTime(date, localeCode, timeZone);
+
+    if(contextualDay === 'Today') {
+        return 'Today, ' + time;
+    }
+    else if(contextualDay === 'Yesterday') {
+        return 'Yesterday, ' + time;
+    }
+
+    return time;
 }
 
 // Format a date based on the format type and locale

@@ -325,6 +325,14 @@ function cronFieldFromString(field: string, minimum: number, maximum: number): C
     return { values, wildcard };
 }
 
+// Maps a cron weekday onto the 0 through 6 range that Date uses, where 7 also means Sunday.
+function normalizeWeekday(weekday: number, cronExpression: string): number {
+    if(weekday < 0 || weekday > 7) {
+        throw new Error(`Invalid cron expression "${cronExpression}": weekday must be 0 through 7.`);
+    }
+    return weekday === 7 ? 0 : weekday;
+}
+
 /**
  * Parses a 5-field cron expression into per-field matchers.
  *
@@ -422,14 +430,6 @@ function parseCronExpressionFields(cronExpression: string): ParsedCronExpression
             nthWeekdays,
         },
     };
-}
-
-// Maps a cron weekday onto the 0 through 6 range that Date uses, where 7 also means Sunday.
-function normalizeWeekday(weekday: number, cronExpression: string): number {
-    if(weekday < 0 || weekday > 7) {
-        throw new Error(`Invalid cron expression "${cronExpression}": weekday must be 0 through 7.`);
-    }
-    return weekday === 7 ? 0 : weekday;
 }
 
 // Number of days in a month, using UTC arithmetic so no local time zone leaks in.

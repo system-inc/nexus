@@ -743,26 +743,6 @@ function isFunctionValuedIdentifier(
 }
 
 /*
- * True when the constant re-binds a PascalCase constructor or namespace from somewhere else, as in
- * `const NativeMap = globalThis.Map` or `const Buffer = NodeBuffer.Buffer`.
- *
- * The name is mirroring an upstream spelling rather than choosing one, and the value is a
- * constructor, so it is `new NativeMap()` at the call site where the capital is conventional. This
- * only fires when the source property is itself PascalCase, so `const total = counts.Sum` is
- * unaffected.
- */
-function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
-    if(!initializer) return false;
-
-    let expression: TypeScriptEsTree.Node = initializer;
-    while(expression.type === 'TSAsExpression' || expression.type === 'TSNonNullExpression') {
-        expression = expression.expression;
-    }
-
-    return anyBranchReadsPascalCaseProperty(expression);
-}
-
-/*
  * True when any branch of the expression reads a PascalCase property.
  *
  * A constructor is rarely reached by a single clean member access. It is picked out of a fallback
@@ -800,6 +780,26 @@ function anyBranchReadsPascalCaseProperty(node: TypeScriptEsTree.Node): boolean 
     if(node.property.type !== 'Identifier') return false;
 
     return /^[A-Z]/.test(node.property.name);
+}
+
+/*
+ * True when the constant re-binds a PascalCase constructor or namespace from somewhere else, as in
+ * `const NativeMap = globalThis.Map` or `const Buffer = NodeBuffer.Buffer`.
+ *
+ * The name is mirroring an upstream spelling rather than choosing one, and the value is a
+ * constructor, so it is `new NativeMap()` at the call site where the capital is conventional. This
+ * only fires when the source property is itself PascalCase, so `const total = counts.Sum` is
+ * unaffected.
+ */
+function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
+    if(!initializer) return false;
+
+    let expression: TypeScriptEsTree.Node = initializer;
+    while(expression.type === 'TSAsExpression' || expression.type === 'TSNonNullExpression') {
+        expression = expression.expression;
+    }
+
+    return anyBranchReadsPascalCaseProperty(expression);
 }
 
 /*

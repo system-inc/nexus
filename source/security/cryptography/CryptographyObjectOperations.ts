@@ -2,28 +2,6 @@
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 
-// Converts an object to a buffer.
-export function objectToBuffer(object: DictionaryType<unknown>): Uint8Array<ArrayBuffer> {
-    if(typeof object !== 'object') {
-        throw new Error('Invalid object');
-    }
-    if(object === null || object === undefined) {
-        throw new Error('Invalid object');
-    }
-    const stringified = stringifyObject(object);
-    return utf8ToBytes(stringified);
-}
-
-export function stringifyObject(object: DictionaryType<unknown>): string {
-    if(typeof object !== 'object') {
-        throw new Error('Invalid object');
-    }
-    if(object === null) {
-        return 'null';
-    }
-    return canonicalStringify(object);
-}
-
 /**
  * Produce an injective canonical string: distinct inputs always produce
  * distinct output. Keys are sorted for stability; values are JSON-encoded so
@@ -54,4 +32,26 @@ function canonicalStringify(value: unknown): string {
         .sort()
         .map((key) => `${JSON.stringify(key)}:${canonicalStringify(record[key])}`);
     return `{${entries.join(',')}}`;
+}
+
+export function stringifyObject(object: DictionaryType<unknown>): string {
+    if(typeof object !== 'object') {
+        throw new Error('Invalid object');
+    }
+    if(object === null) {
+        return 'null';
+    }
+    return canonicalStringify(object);
+}
+
+// Converts an object to a buffer.
+export function objectToBuffer(object: DictionaryType<unknown>): Uint8Array<ArrayBuffer> {
+    if(typeof object !== 'object') {
+        throw new Error('Invalid object');
+    }
+    if(object === null || object === undefined) {
+        throw new Error('Invalid object');
+    }
+    const stringified = stringifyObject(object);
+    return utf8ToBytes(stringified);
 }

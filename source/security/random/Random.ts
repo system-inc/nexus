@@ -2,17 +2,6 @@ export const GeneralRandomCharacterSet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl
 
 export const LowercaseRandomCharacterSet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-export async function generateRandomToken(length: number): Promise<string> {
-    return randomStringFromCharacterSet(length, GeneralRandomCharacterSet);
-}
-
-export async function generateRandomIdentifier(
-    length: number,
-    customizedCharacterSet: string | undefined = undefined,
-): Promise<string> {
-    return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet);
-}
-
 /**
  * Builds a random string by drawing bytes from a CSPRNG
  * (`crypto.getRandomValues`) rather than `Math.random()`, which is not
@@ -44,4 +33,15 @@ function randomStringFromCharacterSet(length: number, characterSet: string): str
         }
     }
     return result;
+}
+
+export async function generateRandomToken(length: number): Promise<string> {
+    return randomStringFromCharacterSet(length, GeneralRandomCharacterSet);
+}
+
+export async function generateRandomIdentifier(
+    length: number,
+    customizedCharacterSet: string | undefined = undefined,
+): Promise<string> {
+    return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet);
 }

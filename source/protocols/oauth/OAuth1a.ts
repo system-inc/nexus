@@ -33,49 +33,6 @@ export interface OAuth1aOptionsInterface {
 }
 
 /**
- * Generates an OAuth 1.0a header string
- *
- * @param options OAuth configuration options
- * @returns A formatted OAuth header string starting with "OAuth"
- */
-export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): Promise<string> {
-    // Generate timestamp (seconds since epoch)
-    const timestamp = Math.floor(Date.now() / 1000).toString();
-
-    // Collect OAuth parameters
-    const nonce = generateNonce();
-    const oauthParameters: Record<string, string> = {
-        oauth_consumer_key: options.consumerKey,
-        oauth_nonce: nonce,
-        oauth_signature_method: 'HMAC-SHA1',
-        oauth_timestamp: timestamp,
-        oauth_token: options.token,
-        oauth_version: '1.0',
-    };
-
-    // Combine all parameters for signature generation
-    const allParameters = { ...oauthParameters, ...(options.parameters || {}) };
-
-    // Generate signature
-    const signature = await generateOAuth1aSignature({
-        method: options.method,
-        url: options.url,
-        parameters: allParameters,
-        consumerSecret: options.consumerSecret,
-        tokenSecret: options.tokenSecret,
-    });
-
-    // Add signature to OAuth parameters
-    oauthParameters.oauth_signature = signature;
-    const sortedParameters = Object.entries(oauthParameters).sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
-
-    // Format OAuth header
-    const header = 'OAuth ' + sortedParameters.map(([key, value]) => `${key}="${rfc3986Encode(value)}"`).join(',');
-
-    return header;
-}
-
-/**
  * Generates the OAuth signature according to OAuth 1.0a spec
  *
  * @param options Parameters for signature generation
@@ -132,4 +89,47 @@ export async function generateOAuth1aSignature(options: {
     // Convert the signature (ArrayBuffer) to base64
     const base64Signature = btoa(String.fromCharCode(...new Uint8Array(signature)));
     return base64Signature;
+}
+
+/**
+ * Generates an OAuth 1.0a header string
+ *
+ * @param options OAuth configuration options
+ * @returns A formatted OAuth header string starting with "OAuth"
+ */
+export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): Promise<string> {
+    // Generate timestamp (seconds since epoch)
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+
+    // Collect OAuth parameters
+    const nonce = generateNonce();
+    const oauthParameters: Record<string, string> = {
+        oauth_consumer_key: options.consumerKey,
+        oauth_nonce: nonce,
+        oauth_signature_method: 'HMAC-SHA1',
+        oauth_timestamp: timestamp,
+        oauth_token: options.token,
+        oauth_version: '1.0',
+    };
+
+    // Combine all parameters for signature generation
+    const allParameters = { ...oauthParameters, ...(options.parameters || {}) };
+
+    // Generate signature
+    const signature = await generateOAuth1aSignature({
+        method: options.method,
+        url: options.url,
+        parameters: allParameters,
+        consumerSecret: options.consumerSecret,
+        tokenSecret: options.tokenSecret,
+    });
+
+    // Add signature to OAuth parameters
+    oauthParameters.oauth_signature = signature;
+    const sortedParameters = Object.entries(oauthParameters).sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
+
+    // Format OAuth header
+    const header = 'OAuth ' + sortedParameters.map(([key, value]) => `${key}="${rfc3986Encode(value)}"`).join(',');
+
+    return header;
 }

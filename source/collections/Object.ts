@@ -1,4 +1,31 @@
 /**
+ * Determines whether a value is a plain object literal, narrowing it for the caller.
+ *
+ * True for `{}` and `Object.create(null)`; false for arrays, class instances, React elements, Dates,
+ * Maps, and null.
+ *
+ * The prototype check is the whole point, and it was bought with a real defect. A looser
+ * `typeof value === 'object'` test recurses into anything object-shaped, which silently broke when
+ * callers passed values a deep merge was never designed for. React elements were the worst of them:
+ * objects carrying internal fields like `$$typeof`, `_owner`, and `props.children`, where walking in
+ * and assigning per key corrupts the metadata React relies on at render. Restricting to genuine
+ * literals keeps every consumer predictable, because anything else is treated as a single opaque value
+ * rather than a bag to descend into.
+ *
+ * Callers parsing JSON can use this freely: every object in parsed JSON is a literal, so the strict
+ * test and a loose one agree there, and the strict one also gets a later Date right.
+ *
+ * @example
+ * isPlainObject({ a: 1 }) // Returns true
+ * isPlainObject(new Date()) // Returns false
+ */
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if(value === null || typeof value !== 'object') return false;
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === null || prototype === Object.prototype;
+}
+
+/**
  * Flattens a nested object into a single level, joining the path segments with dashes.
  *
  * Only plain objects are descended into, so arrays, Dates, and class instances land whole at their
@@ -27,33 +54,6 @@ export function flattenObject(
         }
     }
     return result;
-}
-
-/**
- * Determines whether a value is a plain object literal, narrowing it for the caller.
- *
- * True for `{}` and `Object.create(null)`; false for arrays, class instances, React elements, Dates,
- * Maps, and null.
- *
- * The prototype check is the whole point, and it was bought with a real defect. A looser
- * `typeof value === 'object'` test recurses into anything object-shaped, which silently broke when
- * callers passed values a deep merge was never designed for. React elements were the worst of them:
- * objects carrying internal fields like `$$typeof`, `_owner`, and `props.children`, where walking in
- * and assigning per key corrupts the metadata React relies on at render. Restricting to genuine
- * literals keeps every consumer predictable, because anything else is treated as a single opaque value
- * rather than a bag to descend into.
- *
- * Callers parsing JSON can use this freely: every object in parsed JSON is a literal, so the strict
- * test and a loose one agree there, and the strict one also gets a later Date right.
- *
- * @example
- * isPlainObject({ a: 1 }) // Returns true
- * isPlainObject(new Date()) // Returns false
- */
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-    if(value === null || typeof value !== 'object') return false;
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === null || prototype === Object.prototype;
 }
 
 /**
