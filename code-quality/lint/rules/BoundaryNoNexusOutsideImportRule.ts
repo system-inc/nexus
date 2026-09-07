@@ -2,6 +2,9 @@
 // Disallows imports using project aliases (@project, @structure, @base)
 // from files within libraries/nexus. Nexus must remain self-contained.
 
+// Dependencies - Types
+import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+
 // Rule
 const boundaryNoNexusOutsideImportRule: TypeScriptEsLint.RuleModule<'forbiddenImport'> = {
     meta: {
@@ -82,6 +85,3 @@ const boundaryNoNexusOutsideImportRule: TypeScriptEsLint.RuleModule<'forbiddenIm
 
 // Export - Default
 export default boundaryNoNexusOutsideImportRule;
-
-// Dependencies - Types
-import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';

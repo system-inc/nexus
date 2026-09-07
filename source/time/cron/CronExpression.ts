@@ -102,6 +102,36 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
         return false;
     }
 
+    const isValidNumber = function(value: string) {
+        // Check if it's a valid positive integer (no decimals, no negative signs)
+        return /^\d+$/.test(value) && value !== '';
+    };
+
+    const isNumberInRange = function(value: string | number, minimum: number, maximum: number) {
+        const number = Number(value);
+        return !isNaN(number) && number >= minimum && number <= maximum && Number.isInteger(number);
+    };
+
+    const isValidRange = function(range: string, minimum: number, maximum: number) {
+        if(range === '*') return true; // Allow '*' in step expressions like "*/5"
+        if(range.includes('-')) {
+            // Must have exactly 2 parts for range syntax, which the empty rest proves.
+            const [startText, endText, ...extraDashParts] = range.split('-');
+            if(startText === undefined || endText === undefined || extraDashParts.length > 0) return false;
+
+            const start = Number(startText);
+            const end = Number(endText);
+            return (
+                isValidNumber(startText) &&
+                isValidNumber(endText) &&
+                isNumberInRange(start, minimum, maximum) &&
+                isNumberInRange(end, minimum, maximum) &&
+                start <= end
+            );
+        }
+        return isValidNumber(range) && isNumberInRange(range, minimum, maximum);
+    };
+
     const isValidPart = function(part: string, minimum: number, maximum: number) {
         if(part === '*') return true;
 
@@ -132,36 +162,6 @@ export function cronExpressionIsValid(cronExpression: string): boolean {
             }
             return isValidRange(subPart, minimum, maximum);
         });
-    };
-
-    const isValidRange = function(range: string, minimum: number, maximum: number) {
-        if(range === '*') return true; // Allow '*' in step expressions like "*/5"
-        if(range.includes('-')) {
-            // Must have exactly 2 parts for range syntax, which the empty rest proves.
-            const [startText, endText, ...extraDashParts] = range.split('-');
-            if(startText === undefined || endText === undefined || extraDashParts.length > 0) return false;
-
-            const start = Number(startText);
-            const end = Number(endText);
-            return (
-                isValidNumber(startText) &&
-                isValidNumber(endText) &&
-                isNumberInRange(start, minimum, maximum) &&
-                isNumberInRange(end, minimum, maximum) &&
-                start <= end
-            );
-        }
-        return isValidNumber(range) && isNumberInRange(range, minimum, maximum);
-    };
-
-    const isValidNumber = function(value: string) {
-        // Check if it's a valid positive integer (no decimals, no negative signs)
-        return /^\d+$/.test(value) && value !== '';
-    };
-
-    const isNumberInRange = function(value: string | number, minimum: number, maximum: number) {
-        const number = Number(value);
-        return !isNaN(number) && number >= minimum && number <= maximum && Number.isInteger(number);
     };
 
     // The day-of-month and day-of-week fields additionally accept the

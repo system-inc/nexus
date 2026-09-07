@@ -461,11 +461,11 @@ describe('EventEmitter', function() {
 
         it('should handle handler modification during emission', function() {
             const handler1 = jest.fn();
+            const handler3 = jest.fn();
             const handler2 = jest.fn().mockImplementation(function() {
                 // Remove handler3 during execution (removing handler1 might affect current iteration)
                 emitter.off('simple', handler3);
             });
-            const handler3 = jest.fn();
 
             emitter.on('simple', handler1);
             emitter.on('simple', handler2);

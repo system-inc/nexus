@@ -7,55 +7,6 @@ export interface CountryInterface {
     longitude: number;
 }
 
-// Function to get a country by code
-export function getCountryByCode(countryCode: string): CountryInterface | undefined {
-    // Convert the country code to uppercase to ensure case-insensitive matching
-    const upperCaseCountryCode = countryCode.toUpperCase();
-
-    // Check if the country code exists in the Countries object
-    if(Countries[upperCaseCountryCode]) {
-        return Countries[upperCaseCountryCode];
-    }
-
-    // If not found, return undefined
-    return undefined;
-}
-
-// Function to filter countries by country names
-export function filterCountriesByCountryNames(countryNames: string[]): CountryInterface[] {
-    // Initialize an empty array to store the filtered countries
-    const filteredCountries: CountryInterface[] = [];
-
-    // Convert all input country names to lowercase for case-insensitive comparison
-    const lowerCaseCountryNames = countryNames.map(function(countryName) {
-        return countryName.toLowerCase();
-    });
-
-    // Iterate over each country code in the Countries object
-    for(const countryCode in Countries) {
-        // Get the country object using the country code
-        const country = Countries[countryCode];
-
-        // Check if the country's name (converted to lowercase) is included in the lowerCaseCountryNames array
-        if(country && lowerCaseCountryNames.includes(country.name.toLowerCase())) {
-            // If it is, add the country object to the filteredCountries array
-            filteredCountries.push(country);
-        }
-    }
-
-    // Return the array of filtered countries
-    return filteredCountries;
-}
-
-// Function to get a country by name
-export function getCountryByName(countryName: string): CountryInterface | undefined {
-    // Use the filterCountriesByCountryNames function to get the filtered countries
-    const filteredCountries = filterCountriesByCountryNames([countryName]);
-
-    // Return the first country from the filtered countries array
-    return filteredCountries.length > 0 ? filteredCountries[0] : undefined;
-}
-
 // Function to convert a two–letter ISO-3166 country code to its emoji
 // Regional-indicator symbols start at 0x1F1E6
 export function getCountryEmojiByCountryCode(countryCode: string): string {
@@ -64,32 +15,6 @@ export function getCountryEmojiByCountryCode(countryCode: string): string {
             return String.fromCodePoint(0x1f1e6 + character.charCodeAt(0) - 0x41);
         })
         .join('');
-}
-
-// Function to get a localized country name using Intl.DisplayNames
-export function getLocalizedCountryName(countryCode: string, localeCode: string, fallbackName?: string | null): string {
-    try {
-        const displayNames = new Intl.DisplayNames([localeCode], { type: 'region' });
-        return displayNames.of(countryCode) || fallbackName || countryCode;
-    }
-    catch {
-        return fallbackName || countryCode;
-    }
-}
-
-// Function to get a country emoji by country name
-export function getCountryEmojiByCountryName(countryName?: string | null): string {
-    let countryEmoji = '🌐';
-
-    if(countryName) {
-        const country = getCountryByName(countryName);
-
-        if(country) {
-            countryEmoji = country.emoji;
-        }
-    }
-
-    return countryEmoji;
 }
 
 // Country data
@@ -929,3 +854,78 @@ export const Countries: Record<string, CountryInterface> = {
     ZM: { code: 'ZM', emoji: getCountryEmojiByCountryCode('ZM'), name: 'Zambia', latitude: -15.0, longitude: 30.0 },
     ZW: { code: 'ZW', emoji: getCountryEmojiByCountryCode('ZW'), name: 'Zimbabwe', latitude: -20.0, longitude: 30.0 },
 };
+
+// Function to get a country by code
+export function getCountryByCode(countryCode: string): CountryInterface | undefined {
+    // Convert the country code to uppercase to ensure case-insensitive matching
+    const upperCaseCountryCode = countryCode.toUpperCase();
+
+    // Check if the country code exists in the Countries object
+    if(Countries[upperCaseCountryCode]) {
+        return Countries[upperCaseCountryCode];
+    }
+
+    // If not found, return undefined
+    return undefined;
+}
+
+// Function to filter countries by country names
+export function filterCountriesByCountryNames(countryNames: string[]): CountryInterface[] {
+    // Initialize an empty array to store the filtered countries
+    const filteredCountries: CountryInterface[] = [];
+
+    // Convert all input country names to lowercase for case-insensitive comparison
+    const lowerCaseCountryNames = countryNames.map(function(countryName) {
+        return countryName.toLowerCase();
+    });
+
+    // Iterate over each country code in the Countries object
+    for(const countryCode in Countries) {
+        // Get the country object using the country code
+        const country = Countries[countryCode];
+
+        // Check if the country's name (converted to lowercase) is included in the lowerCaseCountryNames array
+        if(country && lowerCaseCountryNames.includes(country.name.toLowerCase())) {
+            // If it is, add the country object to the filteredCountries array
+            filteredCountries.push(country);
+        }
+    }
+
+    // Return the array of filtered countries
+    return filteredCountries;
+}
+
+// Function to get a country by name
+export function getCountryByName(countryName: string): CountryInterface | undefined {
+    // Use the filterCountriesByCountryNames function to get the filtered countries
+    const filteredCountries = filterCountriesByCountryNames([countryName]);
+
+    // Return the first country from the filtered countries array
+    return filteredCountries.length > 0 ? filteredCountries[0] : undefined;
+}
+
+// Function to get a localized country name using Intl.DisplayNames
+export function getLocalizedCountryName(countryCode: string, localeCode: string, fallbackName?: string | null): string {
+    try {
+        const displayNames = new Intl.DisplayNames([localeCode], { type: 'region' });
+        return displayNames.of(countryCode) || fallbackName || countryCode;
+    }
+    catch {
+        return fallbackName || countryCode;
+    }
+}
+
+// Function to get a country emoji by country name
+export function getCountryEmojiByCountryName(countryName?: string | null): string {
+    let countryEmoji = '🌐';
+
+    if(countryName) {
+        const country = getCountryByName(countryName);
+
+        if(country) {
+            countryEmoji = country.emoji;
+        }
+    }
+
+    return countryEmoji;
+}
