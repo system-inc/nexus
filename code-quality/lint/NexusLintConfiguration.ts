@@ -195,6 +195,22 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-unsafe-return': 'error',
     '@typescript-eslint/restrict-plus-operands': 'error',
 
+    // Operations the type system can prove are being applied to the wrong shape. `delete` on an
+    // array leaves a hole rather than shortening it, so length stops matching contents; `for...in`
+    // over an array walks string keys and inherited properties instead of elements; unary minus on
+    // a non-number produces `NaN` silently
+    '@typescript-eslint/no-array-delete': 'error',
+    '@typescript-eslint/no-for-in-array': 'error',
+    '@typescript-eslint/no-unsafe-unary-minus': 'error',
+
+    // A parameter property already assigns the field, so assigning it again in the constructor body
+    // is either a no-op or a sign the author expected different semantics
+    '@typescript-eslint/no-unnecessary-parameter-property-assignment': 'error',
+
+    // An `export {}` exists to force a file to be a module, which a file with any other export
+    // already is. Left behind, it reads as though something was meant to be exported here
+    '@typescript-eslint/no-useless-empty-export': 'error',
+
     // A binding should mean one thing in one place
     '@typescript-eslint/no-shadow': 'error',
     '@typescript-eslint/no-redeclare': 'error',
@@ -210,8 +226,11 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/init-declarations': 'error',
     'no-undef-init': 'error',
 
-    // Evaluating a string as code, or a URL as a script, is the same mistake twice
-    'no-implied-eval': 'error',
+    // Evaluating a string as code, or a URL as a script, is the same mistake twice. The
+    // `@typescript-eslint` variant of the implied-eval rule replaces the base one: it reads types,
+    // so it catches an alias whose value is `setTimeout` where the base rule only sees the name
+    '@typescript-eslint/no-implied-eval': 'error',
+    'no-eval': 'error',
     'no-new-func': 'error',
     'no-script-url': 'error',
     'no-alert': 'error',
@@ -219,6 +238,25 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-extend-native': 'error',
     'no-restricted-globals': 'error',
     '@typescript-eslint/no-restricted-types': 'error',
+
+    // Removed from the language in strict mode, kept alive by old tutorials. `arguments.callee`
+    // and `arguments.caller` defeat inlining and leak the call stack; the `__iterator__` protocol
+    // predates `Symbol.iterator` and does nothing on a modern runtime
+    'no-caller': 'error',
+    'no-iterator': 'error',
+
+    /*
+     * Comparisons that read as one thing and evaluate as another. `==` runs coercion nobody wrote
+     * down, so `0 == '0'` is true and `null == undefined` is true while `null == 0` is not, and the
+     * exceptions are why the loose form is banned outright rather than case by case; no `== null`
+     * comparison exists in the tree today, so the strict default costs nothing to adopt.
+     * `parseInt` without a radix is the same class: the default is inferred from the string, so a
+     * leading zero or `0x` silently changes the base. Yoda order is the readability half of the
+     * same family, ordering a comparison the way it would be spoken rather than reversed
+     */
+    eqeqeq: 'error',
+    radix: 'error',
+    yoda: 'error',
 
     // The shorter spelling the language already provides
     'operator-assignment': 'error',
