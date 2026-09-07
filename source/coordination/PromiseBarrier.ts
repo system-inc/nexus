@@ -30,9 +30,14 @@ export class PromiseBarrier {
             .catch(() => {});
     }
 
-    async wait(): Promise<void> {
+    /*
+     * Returns a promise on both paths rather than leaning on `async` to wrap the early one. The
+     * contract is unchanged, and callers that reach for `.then` still get a real promise; the
+     * keyword was only papering over a bare `return` in the already-settled case.
+     */
+    wait(): Promise<void> {
         if(this.promises.size === 0) {
-            return;
+            return Promise.resolve();
         }
 
         return new Promise<void>((resolve) => {

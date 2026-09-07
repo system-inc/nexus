@@ -44,7 +44,7 @@ export async function encrypt(
 }
 
 // Encrypts a string and returns it the ciphertext as a Uint8Array.
-export async function encryptString(
+export function encryptString(
     data: string,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,

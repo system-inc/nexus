@@ -34,7 +34,7 @@ export class PromiseGroup<T> {
             });
     }
 
-    async next(): Promise<T> {
+    next(): Promise<T> {
         return new Promise<T>((resolve, reject) => {
             if(this.promises.size === 0) {
                 reject(new Error('No promises in group'));

@@ -12,11 +12,20 @@ export interface FileTypeValidatorInterface {
     /**
      * Validates that the file content matches the claimed MIME type.
      *
+     * The result may be a promise but does not have to be. Magic-byte validation reads an
+     * ArrayBuffer the caller already holds, so every validator shipped here answers
+     * synchronously; requiring a promise would make all three claim an asynchrony none of them
+     * has, and oblige every caller to await a value that is already in hand. The union keeps the
+     * door open for a validator that genuinely needs I/O, without taxing the ones that do not.
+     *
      * @param mimeType The claimed MIME type from Content-Type header
      * @param data The file content as ArrayBuffer
      * @returns Validation result with detected type info
      */
-    validate: (mimeType: string, data: ArrayBuffer) => Promise<FileValidationResultInterface>;
+    validate: (
+        mimeType: string,
+        data: ArrayBuffer,
+    ) => FileValidationResultInterface | Promise<FileValidationResultInterface>;
 }
 
 // Result of file validation.

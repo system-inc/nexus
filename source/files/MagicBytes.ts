@@ -28,7 +28,7 @@ function readFileTypeBrand(bytes: Uint8Array): string {
 export class ImageValidator implements FileTypeValidatorInterface {
     readonly patterns = ['image/*'];
 
-    async validate(mimeType: string, data: ArrayBuffer): Promise<FileValidationResultInterface> {
+    validate(mimeType: string, data: ArrayBuffer): FileValidationResultInterface {
         const bytes = new Uint8Array(data);
 
         if(bytes.length < 12) {
@@ -217,7 +217,7 @@ export class ImageValidator implements FileTypeValidatorInterface {
 export class PdfValidator implements FileTypeValidatorInterface {
     readonly patterns = ['application/pdf'];
 
-    async validate(mimeType: string, data: ArrayBuffer): Promise<FileValidationResultInterface> {
+    validate(mimeType: string, data: ArrayBuffer): FileValidationResultInterface {
         const bytes = new Uint8Array(data);
 
         if(bytes.length < 5) {
@@ -256,7 +256,7 @@ export class PdfValidator implements FileTypeValidatorInterface {
 export class VideoValidator implements FileTypeValidatorInterface {
     readonly patterns = ['video/*'];
 
-    async validate(mimeType: string, data: ArrayBuffer): Promise<FileValidationResultInterface> {
+    validate(mimeType: string, data: ArrayBuffer): FileValidationResultInterface {
         const bytes = new Uint8Array(data);
 
         if(bytes.length < 12) {

@@ -15,7 +15,7 @@ export async function sign(
 }
 
 // Verifies a signature.
-export async function verify(
+export function verify(
     data: BufferSource | string,
     signature: string,
     key: CryptoKey,
@@ -40,10 +40,7 @@ export async function hash(data: BufferSource | string, format: 'base64' | 'hex'
 }
 
 // Hashes an object and returns the hash as a base64 or hex encoded string.
-export async function hashObject(
-    object: DictionaryType<unknown>,
-    format: 'base64' | 'hex' = 'base64',
-): Promise<string> {
+export function hashObject(object: DictionaryType<unknown>, format: 'base64' | 'hex' = 'base64'): Promise<string> {
     const buffer = objectToBuffer(object);
     return hash(buffer, format);
 }

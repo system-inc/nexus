@@ -35,13 +35,19 @@ function randomStringFromCharacterSet(length: number, characterSet: string): str
     return result;
 }
 
-export async function generateRandomToken(length: number): Promise<string> {
+/*
+ * Synchronous, because the CSPRNG behind them is. `crypto.getRandomValues` fills a buffer in
+ * place and returns it; only `crypto.subtle` is promise-based. These were async on the
+ * assumption that all crypto is, which cost every caller an await for nothing and told a reader
+ * there was asynchrony here to find. Callers awaiting a plain value are unaffected.
+ */
+export function generateRandomToken(length: number): string {
     return randomStringFromCharacterSet(length, GeneralRandomCharacterSet);
 }
 
-export async function generateRandomIdentifier(
+export function generateRandomIdentifier(
     length: number,
     customizedCharacterSet: string | undefined = undefined,
-): Promise<string> {
+): string {
     return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet);
 }

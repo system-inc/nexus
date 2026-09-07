@@ -69,7 +69,7 @@ export async function decryptToString(
 }
 
 // Decrypts base64 encoded string data and returns it decrypted as an ArrayBuffer.
-export async function decryptString(
+export function decryptString(
     data: string,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
