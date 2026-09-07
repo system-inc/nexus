@@ -43,27 +43,6 @@ export function transformBytesToJson<JsonType>(): TransformStream<Uint8Array, Js
     const textDecoder = new TextDecoder();
     const colonCharacterCode = ':'.charCodeAt(0);
 
-    return new TransformStream<Uint8Array, JsonType>({
-        transform: function(chunk: Uint8Array, controller: TransformStreamDefaultController<JsonType>) {
-            // Write the chunk to our buffer
-            buffer.write(chunk);
-            // Try to read messages from the buffer
-            read(controller);
-        },
-        flush: function() {
-            if(buffer.length() > 0) {
-                console.error('data left over', buffer.length());
-            }
-        },
-    });
-
-    function read(controller: TransformStreamDefaultController<JsonType>) {
-        // Read messages until we run out of data
-        while(readNext(controller) && buffer.length() > 0) {
-            /* empty */
-        }
-    }
-
     function readNext(controller: TransformStreamDefaultController<JsonType>): boolean {
         // Byte format is <length>:<data>, with length being a string
         // find the length prefix separator (colon)
@@ -99,4 +78,25 @@ export function transformBytesToJson<JsonType>(): TransformStream<Uint8Array, Js
 
         return true;
     }
+
+    function read(controller: TransformStreamDefaultController<JsonType>) {
+        // Read messages until we run out of data
+        while(readNext(controller) && buffer.length() > 0) {
+            /* empty */
+        }
+    }
+
+    return new TransformStream<Uint8Array, JsonType>({
+        transform: function(chunk: Uint8Array, controller: TransformStreamDefaultController<JsonType>) {
+            // Write the chunk to our buffer
+            buffer.write(chunk);
+            // Try to read messages from the buffer
+            read(controller);
+        },
+        flush: function() {
+            if(buffer.length() > 0) {
+                console.error('data left over', buffer.length());
+            }
+        },
+    });
 }
