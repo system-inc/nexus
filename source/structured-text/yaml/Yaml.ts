@@ -203,7 +203,10 @@ function parseBlockSequence(lines: string[]): unknown[] {
     return items;
 }
 
-function parseNestedMapping(lines: string[]): Record<string, unknown> {
+function parseNestedMapping(
+    lines: string[],
+    parseBlock: (blockLines: string[]) => Record<string, unknown>,
+): Record<string, unknown> {
     // Strip a uniform leading indentation across all lines so that this
     // child block parses as if it were top-level.
     const leadingWhitespacePattern = /^(\s*)/;
@@ -218,10 +221,10 @@ function parseNestedMapping(lines: string[]): Record<string, unknown> {
     const dedented = lines.map(function dedent(line) {
         return line.slice(minimumIndent);
     });
-    // parseYamlBlock calls parseNestedMapping for an indented child block, and this returns the
-    // recursion. Each direction has exactly one call site, so either order costs one finding.
-    // eslint-disable-next-line no-use-before-define -- the function declaration is hoisted.
-    return parseYamlBlock(dedented);
+    // The parser for the dedented block arrives as a parameter rather than being named here, so
+    // this function never reaches forward to its own caller. The recursion is real; only one
+    // direction of it needs to be a hard reference.
+    return parseBlock(dedented);
 }
 
 // A frontmatter "block" is a list of lines without the surrounding `---`.
@@ -287,7 +290,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
             root[key] = parseBlockSequence(childLines);
         }
         else {
-            root[key] = parseNestedMapping(childLines);
+            root[key] = parseNestedMapping(childLines, parseYamlBlock);
         }
 
         lineIndex = peekIndex;
