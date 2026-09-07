@@ -321,6 +321,54 @@ function isLocallyDeclaredFunctionReturn(
 }
 
 /*
+ * True when the constant is a singleton whose PascalCase name is already taken by the class it
+ * instantiates, as in `export const networkService = new NetworkService()`.
+ *
+ * The rule's own suggestion is unusable here: renaming to `NetworkService` shadows the class on the
+ * very line that calls it, so the code stops compiling. The camelCase name is not a lapse, it is the
+ * only spelling available, and the convention it breaks was never reachable.
+ *
+ * Matched by comparing the declared name against the constructor being called, so this only fires on
+ * the exact collision. A singleton named for something other than its class is still judged
+ * normally.
+ */
+/*
+ * Built-in constructors whose instances are containers of data rather than objects with behavior.
+ *
+ * `new Map()` and `new Set()` produce a data structure that happens to be read through methods, so
+ * an exported one is exported data and keeps PascalCase. Everything else built with `new` is a class
+ * someone here wrote, which is the case that actually acts.
+ */
+const dataStructureConstructors = new Set([
+    'Map',
+    'Set',
+    'WeakMap',
+    'WeakSet',
+    'Date',
+    'RegExp',
+    'Array',
+    'Int8Array',
+    'Uint8Array',
+    'Uint8ClampedArray',
+    'Int16Array',
+    'Uint16Array',
+    'Int32Array',
+    'Uint32Array',
+    'Float32Array',
+    'Float64Array',
+    'BigInt64Array',
+    'BigUint64Array',
+    'ArrayBuffer',
+    'SharedArrayBuffer',
+    'DataView',
+    'URL',
+    'URLSearchParams',
+    'Headers',
+    'TextEncoder',
+    'TextDecoder',
+]);
+
+/*
  * True when the binding has a declared type that names a class-shaped type.
  *
  * `export const discordClient: Client = ...` and `export const tasksDatabase: TasksSqliteDatabase =
@@ -410,54 +458,6 @@ function isCalledLikeAFunction(
 
     return false;
 }
-
-/*
- * True when the constant is a singleton whose PascalCase name is already taken by the class it
- * instantiates, as in `export const networkService = new NetworkService()`.
- *
- * The rule's own suggestion is unusable here: renaming to `NetworkService` shadows the class on the
- * very line that calls it, so the code stops compiling. The camelCase name is not a lapse, it is the
- * only spelling available, and the convention it breaks was never reachable.
- *
- * Matched by comparing the declared name against the constructor being called, so this only fires on
- * the exact collision. A singleton named for something other than its class is still judged
- * normally.
- */
-/*
- * Built-in constructors whose instances are containers of data rather than objects with behavior.
- *
- * `new Map()` and `new Set()` produce a data structure that happens to be read through methods, so
- * an exported one is exported data and keeps PascalCase. Everything else built with `new` is a class
- * someone here wrote, which is the case that actually acts.
- */
-const dataStructureConstructors = new Set([
-    'Map',
-    'Set',
-    'WeakMap',
-    'WeakSet',
-    'Date',
-    'RegExp',
-    'Array',
-    'Int8Array',
-    'Uint8Array',
-    'Uint8ClampedArray',
-    'Int16Array',
-    'Uint16Array',
-    'Int32Array',
-    'Uint32Array',
-    'Float32Array',
-    'Float64Array',
-    'BigInt64Array',
-    'BigUint64Array',
-    'ArrayBuffer',
-    'SharedArrayBuffer',
-    'DataView',
-    'URL',
-    'URLSearchParams',
-    'Headers',
-    'TextEncoder',
-    'TextDecoder',
-]);
 
 /*
  * True when the constant holds an instance of a class written here.

@@ -6,63 +6,6 @@ export interface LocaleInterface {
     countryCode: string; // Primary country code for flag display
 }
 
-// Function to get a locale by code
-export function getLocaleByCode(localeCode: string): LocaleInterface | undefined {
-    return Locales[localeCode];
-}
-
-// Function to get display name for a locale
-export function getLocaleDisplayName(localeCode: string): string {
-    return Locales[localeCode]?.displayName ?? localeCode;
-}
-
-// Function to get English name for a locale
-export function getLocaleEnglishName(localeCode: string): string {
-    return Locales[localeCode]?.englishName ?? localeCode;
-}
-
-// Function to get country code for a locale
-export function getLocaleCountryCode(localeCode: string): string | undefined {
-    return Locales[localeCode]?.countryCode;
-}
-
-// Function to get display names for a set of locale codes
-export function getLocaleDisplayNames(localeCodes: readonly string[]): Record<string, string> {
-    const result: Record<string, string> = {};
-    for(const code of localeCodes) {
-        result[code] = Locales[code]?.displayName ?? code;
-    }
-    return result;
-}
-
-// Function to get English names for a set of locale codes
-export function getLocaleEnglishNames(localeCodes: readonly string[]): Record<string, string> {
-    const result: Record<string, string> = {};
-    for(const code of localeCodes) {
-        result[code] = Locales[code]?.englishName ?? code;
-    }
-    return result;
-}
-
-// Function to get country codes for a set of locale codes
-export function getLocaleCountryCodes(localeCodes: readonly string[]): Record<string, string> {
-    const result: Record<string, string> = {};
-    for(const code of localeCodes) {
-        const countryCode = Locales[code]?.countryCode;
-        if(countryCode) {
-            result[code] = countryCode;
-        }
-    }
-    return result;
-}
-
-// RTL locale detection
-const rtlLocales = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ckb', 'ug']);
-
-export function isRtlLocale(localeCode: string): boolean {
-    return rtlLocales.has(localeCode);
-}
-
 // Locales - comprehensive locale data
 // Each entry maps a locale code to its native display name, English name, and primary country code
 export const Locales: Record<string, LocaleInterface> = {
@@ -155,3 +98,60 @@ export const Locales: Record<string, LocaleInterface> = {
     'zh-TW': { code: 'zh-TW', displayName: '中文 (繁體)', englishName: 'Chinese Traditional', countryCode: 'TW' },
     zu: { code: 'zu', displayName: 'isiZulu', englishName: 'Zulu', countryCode: 'ZA' },
 };
+
+// Function to get a locale by code
+export function getLocaleByCode(localeCode: string): LocaleInterface | undefined {
+    return Locales[localeCode];
+}
+
+// Function to get display name for a locale
+export function getLocaleDisplayName(localeCode: string): string {
+    return Locales[localeCode]?.displayName ?? localeCode;
+}
+
+// Function to get English name for a locale
+export function getLocaleEnglishName(localeCode: string): string {
+    return Locales[localeCode]?.englishName ?? localeCode;
+}
+
+// Function to get country code for a locale
+export function getLocaleCountryCode(localeCode: string): string | undefined {
+    return Locales[localeCode]?.countryCode;
+}
+
+// Function to get display names for a set of locale codes
+export function getLocaleDisplayNames(localeCodes: readonly string[]): Record<string, string> {
+    const result: Record<string, string> = {};
+    for(const code of localeCodes) {
+        result[code] = Locales[code]?.displayName ?? code;
+    }
+    return result;
+}
+
+// Function to get English names for a set of locale codes
+export function getLocaleEnglishNames(localeCodes: readonly string[]): Record<string, string> {
+    const result: Record<string, string> = {};
+    for(const code of localeCodes) {
+        result[code] = Locales[code]?.englishName ?? code;
+    }
+    return result;
+}
+
+// Function to get country codes for a set of locale codes
+export function getLocaleCountryCodes(localeCodes: readonly string[]): Record<string, string> {
+    const result: Record<string, string> = {};
+    for(const code of localeCodes) {
+        const countryCode = Locales[code]?.countryCode;
+        if(countryCode) {
+            result[code] = countryCode;
+        }
+    }
+    return result;
+}
+
+// RTL locale detection
+const rtlLocales = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ckb', 'ug']);
+
+export function isRtlLocale(localeCode: string): boolean {
+    return rtlLocales.has(localeCode);
+}

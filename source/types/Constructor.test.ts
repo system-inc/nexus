@@ -2,6 +2,10 @@
 import type { ConstructorType, NestedConstructorType } from '@nexus/source/types/ClassTypes';
 import { isConstructor } from '@nexus/source/types/ClassTypes';
 
+// Helper to get GeneratorFunction and AsyncFunction constructors
+const generatorFunction = function*() {}.constructor as ConstructorType;
+const asyncFunction = async function() {}.constructor as ConstructorType;
+
 describe('Constructor', function() {
     // Test classes for constructor testing
     class SimpleClass {
@@ -564,7 +568,3 @@ describe('Constructor', function() {
         });
     });
 });
-
-// Helper to get GeneratorFunction and AsyncFunction constructors
-const generatorFunction = function*() {}.constructor as ConstructorType;
-const asyncFunction = async function() {}.constructor as ConstructorType;

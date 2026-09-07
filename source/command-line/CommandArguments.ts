@@ -84,6 +84,8 @@ function isCandidateFlagValue(argument: string | undefined): argument is string 
     return !argument.startsWith('--');
 }
 
+const claimsByFlagBag = new WeakMap<CommandArgumentFlagsType, CommandArgumentClaimsType>();
+
 // Argument parsing
 
 /**
@@ -199,8 +201,6 @@ type CommandArgumentClaimsType = {
     // Flag name for each candidate index, so a release can find its token
     flagNameByCandidateIndex: Map<number, string>;
 };
-
-const claimsByFlagBag = new WeakMap<CommandArgumentFlagsType, CommandArgumentClaimsType>();
 
 function claimedCandidateIndexes(flags: CommandArgumentFlagsType): Set<number> {
     return claimsByFlagBag.get(flags)?.claimedIndexes ?? new Set<number>();
