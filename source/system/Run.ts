@@ -4,6 +4,7 @@ import * as NodeEvents from 'node:events';
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 
 export namespace Run {
     export interface ProgramOptionsBaseInterface {
@@ -141,8 +142,21 @@ export namespace Run {
                     return;
                 }
                 let partialLine = '';
-                stream.on('data', function(data: Buffer) {
-                    const text = data.toString();
+                /*
+                 * The annotation is doing real work rather than restating something known.
+                 * `ReadableStream.on` carries the loose EventEmitter signature, so `data` arrives
+                 * as `any` and every read through it is unchecked. The previous annotation said
+                 * `Buffer`; this says `Uint8Array`, which is the same object at runtime (a Buffer
+                 * IS a Uint8Array) and is the type that exists on every runtime rather than only
+                 * on Node.
+                 *
+                 * The explicit decode is the point. `Buffer.toString()` returns text but
+                 * `Uint8Array.toString()` returns "72,101,108", so narrowing the annotation alone
+                 * would silently turn every line of subprocess output into comma-separated byte
+                 * numbers while still type-checking. bytesToUtf8 makes the intent unmistakable.
+                 */
+                stream.on('data', function(data: Uint8Array) {
+                    const text = bytesToUtf8(data);
                     output += text;
 
                     // Nobody is inspecting lines, so pass the chunk straight

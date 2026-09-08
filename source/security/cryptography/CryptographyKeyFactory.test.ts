@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import {
     deriveKey,
     exportKey,
@@ -86,7 +87,7 @@ describe('CryptoKeyFactory', function() {
             expect(typeof exported).toBe('string');
             expect(exported.length).toBeGreaterThan(0);
             // Base64 encoded string should be valid
-            expect(() => Buffer.from(exported, 'base64')).not.toThrow();
+            expect(() => base64ToBytes(exported)).not.toThrow();
         });
 
         it('should export private key in PKCS8 format', async function() {
@@ -95,7 +96,7 @@ describe('CryptoKeyFactory', function() {
 
             expect(typeof exported).toBe('string');
             expect(exported.length).toBeGreaterThan(0);
-            expect(() => Buffer.from(exported, 'base64')).not.toThrow();
+            expect(() => base64ToBytes(exported)).not.toThrow();
         });
 
         it('should export AES key in raw format', async function() {
@@ -104,7 +105,7 @@ describe('CryptoKeyFactory', function() {
 
             expect(typeof exported).toBe('string');
             expect(exported.length).toBeGreaterThan(0);
-            expect(() => Buffer.from(exported, 'base64')).not.toThrow();
+            expect(() => base64ToBytes(exported)).not.toThrow();
         });
     });
 
@@ -193,7 +194,7 @@ describe('CryptoKeyFactory', function() {
         it('should import an HMAC key from base64', async function() {
             // Create a sample key material for HMAC
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
 
             const imported = await importHmacKey(keyBase64);
 
@@ -206,7 +207,7 @@ describe('CryptoKeyFactory', function() {
 
         it('should create keys that can sign and verify', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const key = await importHmacKey(keyBase64);
 
             const testData = new TextEncoder().encode('test message');

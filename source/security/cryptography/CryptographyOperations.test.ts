@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { importHmacKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 import { hash, hashObject, sign, verify } from '@nexus/source/security/cryptography/CryptographyOperations';
 
@@ -6,7 +7,7 @@ describe('CryptoOperations', function() {
     describe('sign', function() {
         it('should sign string data with HMAC key', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const data = 'test message';
@@ -14,12 +15,12 @@ describe('CryptoOperations', function() {
 
             expect(typeof signature).toBe('string');
             expect(signature.length).toBeGreaterThan(0);
-            expect(() => Buffer.from(signature, 'base64')).not.toThrow();
+            expect(() => base64ToBytes(signature)).not.toThrow();
         });
 
         it('should sign buffer data with HMAC key', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const data = new TextEncoder().encode('test message');
@@ -31,7 +32,7 @@ describe('CryptoOperations', function() {
 
         it('should produce different signatures for different data', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const signature1 = await sign('message1', hmacKey, 'HMAC');
@@ -42,7 +43,7 @@ describe('CryptoOperations', function() {
 
         it('should produce consistent signatures for same data and key', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const data = 'consistent message';
@@ -56,7 +57,7 @@ describe('CryptoOperations', function() {
     describe('verify', function() {
         it('should verify a valid signature', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const data = 'test message';
@@ -68,11 +69,11 @@ describe('CryptoOperations', function() {
 
         it('should reject an invalid signature', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const data = 'test message';
-            const wrongSignature = Buffer.from('invalid signature').toString('base64');
+            const wrongSignature = bytesToBase64(utf8ToBytes('invalid signature'));
             const isValid = await verify(data, wrongSignature, hmacKey, 'HMAC');
 
             expect(isValid).toBe(false);
@@ -80,7 +81,7 @@ describe('CryptoOperations', function() {
 
         it('should reject signature for modified data', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const originalData = 'original message';
@@ -93,7 +94,7 @@ describe('CryptoOperations', function() {
 
         it('should work with buffer data', async function() {
             const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
-            const keyBase64 = Buffer.from(keyMaterial).toString('base64');
+            const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
             const data = new TextEncoder().encode('test message');
@@ -111,7 +112,7 @@ describe('CryptoOperations', function() {
 
             expect(typeof hashResult).toBe('string');
             expect(hashResult.length).toBeGreaterThan(0);
-            expect(() => Buffer.from(hashResult, 'base64')).not.toThrow();
+            expect(() => base64ToBytes(hashResult)).not.toThrow();
         });
 
         it('should hash string data and return hex', async function() {
@@ -164,7 +165,7 @@ describe('CryptoOperations', function() {
 
             expect(typeof hashResult).toBe('string');
             expect(hashResult.length).toBeGreaterThan(0);
-            expect(() => Buffer.from(hashResult, 'base64')).not.toThrow();
+            expect(() => base64ToBytes(hashResult)).not.toThrow();
         });
 
         it('should hash an object and return hex', async function() {

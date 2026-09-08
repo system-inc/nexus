@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 import { decryptString } from '@nexus/source/security/cryptography/DecryptionOperations';
 import { encrypt, encryptString, encryptToString } from '@nexus/source/security/cryptography/EncryptionOperations';
@@ -45,7 +46,7 @@ describe('EncryptionOperations', function() {
             const encrypted1 = await encrypt(data, testKey);
             const encrypted2 = await encrypt(data, testKey);
 
-            expect(Buffer.from(encrypted1).toString('base64')).not.toBe(Buffer.from(encrypted2).toString('base64'));
+            expect(bytesToBase64(encrypted1)).not.toBe(bytesToBase64(encrypted2));
         });
     });
 
@@ -70,7 +71,7 @@ describe('EncryptionOperations', function() {
             const parts = encrypted.split(':');
             expect(parts).toHaveLength(2);
             expect(parts[0]).toBe(EncryptedDataKind.String.toString());
-            expect(() => Buffer.from(parts[1], 'base64')).not.toThrow();
+            expect(() => base64ToBytes(parts[1] ?? '')).not.toThrow();
         });
 
         it('should encrypt buffer and return base64 with type prefix', async function() {
@@ -83,7 +84,7 @@ describe('EncryptionOperations', function() {
             const parts = encrypted.split(':');
             expect(parts).toHaveLength(2);
             expect(parts[0]).toBe(EncryptedDataKind.Buffer.toString());
-            expect(() => Buffer.from(parts[1], 'base64')).not.toThrow();
+            expect(() => base64ToBytes(parts[1] ?? '')).not.toThrow();
         });
 
         it('should encrypt with authenticated data', async function() {

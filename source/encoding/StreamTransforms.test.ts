@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import {
     readableStreamToBase64,
     transformBytesToJson,
@@ -29,7 +30,7 @@ describe('StreamTransforms', function() {
             });
 
             const result = await readableStreamToBase64(stream);
-            const expected = Buffer.from(testData).toString('base64');
+            const expected = bytesToBase64(utf8ToBytes(testData));
             expect(result).toBe(expected);
         });
 
@@ -46,7 +47,7 @@ describe('StreamTransforms', function() {
             });
 
             const result = await readableStreamToBase64(stream);
-            const expected = Buffer.from(chunks.join('')).toString('base64');
+            const expected = bytesToBase64(utf8ToBytes(chunks.join('')));
             expect(result).toBe(expected);
         });
 
@@ -60,7 +61,7 @@ describe('StreamTransforms', function() {
             });
 
             const result = await readableStreamToBase64(stream);
-            const expected = Buffer.from(binaryData).toString('base64');
+            const expected = bytesToBase64(binaryData);
             expect(result).toBe(expected);
         });
 
@@ -77,7 +78,7 @@ describe('StreamTransforms', function() {
             });
 
             const result = await readableStreamToBase64(stream);
-            const expected = Buffer.from(largeData).toString('base64');
+            const expected = bytesToBase64(largeData);
             expect(result).toBe(expected);
         });
 
@@ -103,7 +104,7 @@ describe('StreamTransforms', function() {
             combined.set(data2, 2);
             combined.set(data3, 7);
             combined.set(data4, 8);
-            const expected = Buffer.from(combined).toString('base64');
+            const expected = bytesToBase64(combined);
             expect(result).toBe(expected);
         });
     });

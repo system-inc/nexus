@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 import { decryptArray, decryptData, decryptDictionary } from '@nexus/source/security/cryptography/Decryption';
 import { encryptArray, encryptData, encryptDictionary } from '@nexus/source/security/cryptography/Encryption';
@@ -19,7 +20,7 @@ describe('Encryption', function() {
         const keyMaterial = crypto.getRandomValues(new Uint8Array(16));
         const exportedKey: ExportedEncryptionKeyInterface = {
             id: 'test-key-1',
-            key: new Secret(Buffer.from(keyMaterial).toString('base64')),
+            key: new Secret(bytesToBase64(keyMaterial)),
             settings: {
                 encrypt: {
                     name: 'AES-GCM',
