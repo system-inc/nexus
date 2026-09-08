@@ -82,7 +82,7 @@ export function decryptString(
         throw new Error('Invalid data');
     }
 
-    const type = parseInt(kind) as EncryptedDataKindType;
+    const type = parseInt(kind, 10) as EncryptedDataKindType;
 
     if(type == EncryptedDataKind.String) {
         return decryptToString(cipherText, key, authenticatedData);

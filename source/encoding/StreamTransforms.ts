@@ -60,7 +60,7 @@ export function transformBytesToJson<JsonType>(): TransformStream<Uint8Array, Js
         if(!match) {
             throw new Error('invalid length prefix');
         }
-        const dataLength = parseInt(prefixString);
+        const dataLength = parseInt(prefixString, 10);
 
         // Check that the complete data is in the buffer
         if(buffer.length() < prefixLength + dataLength) {

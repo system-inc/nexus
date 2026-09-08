@@ -184,8 +184,8 @@ export function timeZoneMenuItems(localeCode: string = 'en'): TimeZoneMenuItemIn
         const offsetMatch = offset.match(/UTC([+-])(\d{1,2})(?::(\d{2}))?/);
         if(offsetMatch) {
             const sign = offsetMatch[1] === '+' ? 1 : -1;
-            const hours = parseInt(offsetMatch[2] || '0');
-            const minutes = parseInt(offsetMatch[3] || '0');
+            const hours = parseInt(offsetMatch[2] || '0', 10);
+            const minutes = parseInt(offsetMatch[3] || '0', 10);
             offsetMinutes = sign * (hours * 60 + minutes);
         }
 
