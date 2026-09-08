@@ -348,5 +348,4 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'max-classes-per-file': 'error',
     'max-nested-callbacks': 'error',
     'no-warning-comments': 'error',
-
 };
