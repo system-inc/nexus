@@ -40,6 +40,18 @@ export function utf8ToBytes(text: string): Uint8Array<ArrayBuffer> {
     return new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>;
 }
 
+/**
+ * How many bytes this text occupies when encoded as UTF-8.
+ *
+ * The replacement for `Buffer.byteLength(text)`, which is the same measurement through a global
+ * that does not exist outside Node. Worth its own name rather than `utf8ToBytes(text).length` at
+ * every call site, because the intent is a measurement rather than a conversion, and callers
+ * counting a size should not have to read an allocation to see that.
+ */
+export function utf8ByteLength(text: string): number {
+    return new TextEncoder().encode(text).length;
+}
+
 export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
