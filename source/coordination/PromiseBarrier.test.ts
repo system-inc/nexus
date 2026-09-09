@@ -1,13 +1,14 @@
 // Dependencies - Nexus
 import { PromiseBarrier } from '@nexus/source/coordination/PromiseBarrier';
+import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 
 describe('PromiseBarrier', function() {
     beforeEach(function() {
-        jest.useFakeTimers();
+        useFakeClock();
     });
 
     afterEach(function() {
-        jest.useRealTimers();
+        useRealClock();
         jest.restoreAllMocks();
     });
 
@@ -37,9 +38,7 @@ describe('PromiseBarrier', function() {
             barrier.add(Promise.resolve(2));
             expect(barrier.size).toBe(2);
 
-            const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeoutPromise;
+            await nextEventLoopTurn();
             expect(barrier.size).toBe(0);
         });
     });
@@ -52,9 +51,7 @@ describe('PromiseBarrier', function() {
             barrier.add(promise);
             expect(barrier.size).toBe(1);
 
-            const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeoutPromise;
+            await nextEventLoopTurn();
             expect(barrier.size).toBe(0);
         });
 
@@ -81,15 +78,11 @@ describe('PromiseBarrier', function() {
             barrier.add(promise);
             expect(barrier.size).toBe(1);
 
-            const timeoutPromise1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeoutPromise1;
+            await nextEventLoopTurn();
             expect(barrier.size).toBe(1); // Still pending
 
             resolvePromise('resolved');
-            const timeoutPromise2 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeoutPromise2;
+            await nextEventLoopTurn();
             expect(barrier.size).toBe(0);
         });
 
@@ -114,9 +107,7 @@ describe('PromiseBarrier', function() {
 
             expect(barrier.size).toBe(4);
 
-            const timeoutPromise = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeoutPromise;
+            await nextEventLoopTurn();
             expect(barrier.size).toBe(0);
         });
     });
@@ -146,15 +137,11 @@ describe('PromiseBarrier', function() {
                 waitResolved = true;
             });
 
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
             expect(waitResolved).toBe(false);
 
             resolve1('test');
-            const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout2;
+            await nextEventLoopTurn();
             expect(waitResolved).toBe(false);
 
             resolve2(42);
@@ -179,15 +166,11 @@ describe('PromiseBarrier', function() {
                 waitResolved = true;
             });
 
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
             expect(waitResolved).toBe(false);
 
             reject1(new Error('error1'));
-            const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout2;
+            await nextEventLoopTurn();
             expect(waitResolved).toBe(false);
 
             reject2(new Error('error2'));
@@ -226,9 +209,7 @@ describe('PromiseBarrier', function() {
             barrier.add(promise2);
 
             resolve1('test');
-            const timeout3 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout3;
+            await nextEventLoopTurn();
             expect(waitResolved).toBe(false);
 
             resolve2(42);
@@ -259,23 +240,17 @@ describe('PromiseBarrier', function() {
             const results: string[] = [];
 
             const operation1 = async function() {
-                const timeout = new Promise((resolve) => setTimeout(resolve, 50));
-                jest.advanceTimersByTime(50);
-                await timeout;
+                await nextEventLoopTurn();
                 results.push('op1');
             };
 
             const operation2 = async function() {
-                const timeout = new Promise((resolve) => setTimeout(resolve, 30));
-                jest.advanceTimersByTime(30);
-                await timeout;
+                await nextEventLoopTurn();
                 results.push('op2');
             };
 
             const operation3 = async function() {
-                const timeout = new Promise((resolve) => setTimeout(resolve, 20));
-                jest.advanceTimersByTime(20);
-                await timeout;
+                await nextEventLoopTurn();
                 results.push('op3');
             };
 

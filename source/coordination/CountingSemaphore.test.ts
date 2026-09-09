@@ -1,13 +1,14 @@
 // Dependencies - Nexus
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
+import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 
 describe('CountingSemaphore', function() {
     beforeEach(function() {
-        jest.useFakeTimers();
+        useFakeClock();
     });
 
     afterEach(function() {
-        jest.useRealTimers();
+        useRealClock();
         jest.restoreAllMocks();
     });
 
@@ -81,9 +82,7 @@ describe('CountingSemaphore', function() {
             });
 
             // Should not acquire immediately
-            const timeout = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout;
+            await nextEventLoopTurn();
             expect(acquired).toBe(false);
 
             // Release to unblock
@@ -110,9 +109,7 @@ describe('CountingSemaphore', function() {
             });
 
             // None should acquire yet
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
             expect(acquired1).toBe(false);
             expect(acquired2).toBe(false);
             expect(acquired3).toBe(false);
@@ -198,14 +195,10 @@ describe('CountingSemaphore', function() {
 
             // Release permits
             semaphore.release();
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
 
             semaphore.release();
-            const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout2;
+            await nextEventLoopTurn();
 
             semaphore.release();
             await Promise.all([acquire1, acquire2, acquire3]);
@@ -228,9 +221,7 @@ describe('CountingSemaphore', function() {
                 maximumConcurrent = Math.max(maximumConcurrent, currentlyRunning);
 
                 // Simulate work
-                const timeout = new Promise((resolve) => setTimeout(resolve, 20));
-                jest.advanceTimersByTime(20);
-                await timeout;
+                await nextEventLoopTurn();
 
                 results.push(id);
                 currentlyRunning--;
@@ -260,9 +251,7 @@ describe('CountingSemaphore', function() {
                 blocked = false;
             });
 
-            const timeout = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout;
+            await nextEventLoopTurn();
             expect(blocked).toBe(true);
 
             // Release to unblock
@@ -289,9 +278,7 @@ describe('CountingSemaphore', function() {
                 }
 
                 criticalSectionActive = true;
-                const timeout = new Promise((resolve) => setTimeout(resolve, 10));
-                jest.advanceTimersByTime(10);
-                await timeout;
+                await nextEventLoopTurn();
                 criticalSectionActive = false;
 
                 semaphore.release();
@@ -324,9 +311,7 @@ describe('CountingSemaphore', function() {
                 acquired = true;
             });
 
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
             expect(acquired).toBe(false);
 
             semaphore.release();
@@ -365,16 +350,12 @@ describe('CountingSemaphore', function() {
                 acquired = true;
             });
 
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
             expect(acquired).toBe(false);
 
             // First release brings count to 0, still not enough
             semaphore.release();
-            const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout2;
+            await nextEventLoopTurn();
             expect(acquired).toBe(false);
 
             // Second release brings count to 1, now acquisition can proceed
@@ -394,9 +375,7 @@ describe('CountingSemaphore', function() {
             // Release them one by one and verify order
             for(let releaseCount = 0; releaseCount < 5; releaseCount++) {
                 semaphore.release();
-                const timeout = new Promise((resolve) => setTimeout(resolve, 10));
-                jest.advanceTimersByTime(10);
-                await timeout;
+                await nextEventLoopTurn();
             }
 
             await Promise.all(waiters);

@@ -1,13 +1,14 @@
 // Dependencies - Nexus
 import { CountdownLatch } from '@nexus/source/coordination/CountdownLatch';
+import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 
 describe('CountdownLatch', function() {
     beforeEach(function() {
-        jest.useFakeTimers();
+        useFakeClock();
     });
 
     afterEach(function() {
-        jest.useRealTimers();
+        useRealClock();
         jest.restoreAllMocks();
     });
 
@@ -82,15 +83,11 @@ describe('CountdownLatch', function() {
             });
 
             // Should not resolve yet
-            const timeout1 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout1;
+            await nextEventLoopTurn();
             expect(resolved).toBe(false);
 
             latch.countDown();
-            const timeout2 = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout2;
+            await nextEventLoopTurn();
             expect(resolved).toBe(false);
 
             latch.countDown(); // Count reaches zero
@@ -116,9 +113,7 @@ describe('CountdownLatch', function() {
             });
 
             // None should resolve yet
-            const timeout = new Promise((resolve) => setTimeout(resolve, 10));
-            jest.advanceTimersByTime(10);
-            await timeout;
+            await nextEventLoopTurn();
             expect(resolved1).toBe(false);
             expect(resolved2).toBe(false);
             expect(resolved3).toBe(false);
@@ -153,25 +148,19 @@ describe('CountdownLatch', function() {
 
             // Simulate three async operations
             const operation1 = async function() {
-                const timeout = new Promise((resolve) => setTimeout(resolve, 50));
-                jest.advanceTimersByTime(50);
-                await timeout;
+                await nextEventLoopTurn();
                 results.push('op1');
                 latch.countDown();
             };
 
             const operation2 = async function() {
-                const timeout = new Promise((resolve) => setTimeout(resolve, 30));
-                jest.advanceTimersByTime(30);
-                await timeout;
+                await nextEventLoopTurn();
                 results.push('op2');
                 latch.countDown();
             };
 
             const operation3 = async function() {
-                const timeout = new Promise((resolve) => setTimeout(resolve, 20));
-                jest.advanceTimersByTime(20);
-                await timeout;
+                await nextEventLoopTurn();
                 results.push('op3');
                 latch.countDown();
             };
@@ -224,9 +213,7 @@ describe('CountdownLatch', function() {
             // Countdown in a separate async context
             const countdown = async function() {
                 for(let countdownIteration = 0; countdownIteration < 5; countdownIteration++) {
-                    const timeout = new Promise((resolve) => setTimeout(resolve, 10));
-                    jest.advanceTimersByTime(10);
-                    await timeout;
+                    await nextEventLoopTurn();
                     latch.countDown();
                 }
             };

@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 import { EventEmitter } from '@nexus/source/events/EventEmitter';
 
 // Define test event interfaces
@@ -217,8 +218,7 @@ describe('EventEmitter', function() {
 
             expect(result).toBe(true);
 
-            // Wait for async handlers to complete
-            await new Promise((resolve) => setTimeout(resolve, 0));
+            await nextEventLoopTurn();
 
             expect(workingHandler).toHaveBeenCalledWith('test');
             expect(rejectingHandler).toHaveBeenCalledWith('test');
@@ -240,8 +240,7 @@ describe('EventEmitter', function() {
             expect(syncHandler).toHaveBeenCalledWith('test');
             expect(asyncHandler).toHaveBeenCalledWith('test');
 
-            // Wait for async handler to complete
-            await new Promise((resolve) => setTimeout(resolve, 0));
+            await nextEventLoopTurn();
         });
     });
 
@@ -327,8 +326,7 @@ describe('EventEmitter', function() {
             expect(asyncHandler).toHaveBeenCalledTimes(1);
             expect(asyncHandler).toHaveBeenCalledWith('test1');
 
-            // Wait for async handler to complete
-            await new Promise((resolve) => setTimeout(resolve, 0));
+            await nextEventLoopTurn();
         });
 
         it('should support method chaining', function() {
