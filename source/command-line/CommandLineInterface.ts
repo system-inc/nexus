@@ -297,7 +297,7 @@ export abstract class CommandLineInterface {
             console.log('Subcommands:');
             for(const [subcommandName, subcommand] of Object.entries(command.subcommands)) {
                 const subcommandUsage = subcommand.usage ? ` ${subcommand.usage}` : '';
-                console.log(`  ${subcommandName}${subcommandUsage}`.padEnd(40) + subcommand.description);
+                console.log(this.formatHelpColumns(`  ${subcommandName}${subcommandUsage}`, 40, subcommand.description));
             }
         }
         console.log('');
@@ -317,7 +317,19 @@ export abstract class CommandLineInterface {
         const aliases = this.aliasesByCommandPath()[commandPath];
         const aliasText = aliases?.length ? ` (${aliases.join(', ')})` : '';
         const usageText = command.usage ? ` ${command.usage}` : '';
-        return `  ${commandPath}${aliasText}${usageText}`.padEnd(52) + command.description;
+        return this.formatHelpColumns(`  ${commandPath}${aliasText}${usageText}`, 52, command.description);
+    }
+
+    /*
+     * A term and its description in two columns. A term too wide for its column puts the description
+     * on the next line at the column's indent, because padEnd pads nothing once the term is already
+     * that wide and the two would otherwise run together with no space between them.
+     */
+    protected formatHelpColumns(term: string, width: number, description: string): string {
+        if(term.length < width) {
+            return term.padEnd(width) + description;
+        }
+        return `${term}\n${' '.repeat(width)}${description}`;
     }
 
     showHelp(): void {
