@@ -306,11 +306,20 @@ export function truncateByCodePoint(string: string, maximumLength: number): stri
  * The ellipsis is counted against the budget, so the result never exceeds `maximumLength`. A
  * maximum below two therefore returns the ellipsis alone, since there is no room for text beside it.
  *
+ * `breakAtWord` backs the cut up to the last space, so prose ends on a whole word instead of
+ * "fixe…". It gives up and cuts mid-word when the last space sits in the first half of the budget,
+ * because one long token (a path, a URL) would otherwise leave almost nothing.
+ *
  * @example
  * truncateToWidth('a very long sentence', 10) // Returns "a very lo…"
+ * truncateToWidth('a very long sentence', 10, { breakAtWord: true }) // Returns "a very…"
  * truncateToWidth('spaced   out\n  text', 40) // Returns "spaced out text"
  */
-export function truncateToWidth(text: string | null | undefined, maximumLength: number): string {
+export function truncateToWidth(
+    text: string | null | undefined,
+    maximumLength: number,
+    options?: { breakAtWord?: boolean },
+): string {
     /*
      * Absent input renders as empty rather than throwing. This sits in display paths where the text
      * is a field off an API response that may simply not be there, and a missing caption should leave
@@ -322,7 +331,18 @@ export function truncateToWidth(text: string | null | undefined, maximumLength: 
 
     const collapsed = text.replace(/\s+/g, ' ').trim();
     if(collapsed.length <= maximumLength) return collapsed;
-    return truncateByCodePoint(collapsed, maximumLength - 1).trimEnd() + '…';
+    const cut = truncateByCodePoint(collapsed, maximumLength - 1);
+    if(options?.breakAtWord) {
+        // A cut that landed right before a space already ends on a whole word.
+        const endsOnWord = collapsed[cut.length] === ' ';
+        const lastSpaceIndex = cut.lastIndexOf(' ');
+        if(!endsOnWord && lastSpaceIndex > cut.length / 2) {
+            // Trailing joiners (a comma, a colon) read as a sentence cut off mid-thought.
+            return cut.slice(0, lastSpaceIndex).replace(/[\s,;:]+$/, '') + '…';
+        }
+        return cut.replace(/[\s,;:]+$/, '') + '…';
+    }
+    return cut.trimEnd() + '…';
 }
 
 /**

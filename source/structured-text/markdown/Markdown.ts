@@ -35,3 +35,40 @@ export function nestMarkdownHeadings(content: string, levels: number): string {
         })
         .join('\n');
 }
+
+/*
+ * Flatten Markdown to plain text for a place that renders none of it: a one-line glance,
+ * a terminal column, a quote embedded inside another Markdown document. The last is the
+ * dangerous one. A quoted fragment carrying a stray fence opens a code block in its host,
+ * and everything down to the host's next fence reads as code: on 2026-09-28 one quote in
+ * a wake briefing's Team section swallowed about 500 lines that way.
+ *
+ * Markers come off and the words inside them stay. Every backtick goes, paired or not,
+ * because a fragment cut mid-span leaves half a pair and plain text never needs one. An
+ * underscore or asterisk is only emphasis at a word's edge, so `snake_case`, `@ahra_os`
+ * and `2*3` are kept. Line breaks are kept too; collapse whitespace afterward if the
+ * result is going on one line.
+ *
+ * @example
+ * plainTextFromMarkdown('## **Done**, see `55025fe` and _why_') // Returns "Done, see 55025fe and why"
+ */
+export function plainTextFromMarkdown(markdown: string): string {
+    return (
+        markdown
+            // Fence lines go whole, language tag and all.
+            .replace(/^ {0,3}(`{3,}|~{3,}).*$/gm, '')
+            // Then every remaining backtick: code spans, and any half a truncation left.
+            .replace(/`+/g, '')
+            // Horizontal rules, before the emphasis passes read `***` as markers.
+            .replace(/^ {0,3}([-*_])( *\1){2,} *$/gm, '')
+            .replace(/^ {0,3}#{1,6}\s+/gm, '')
+            .replace(/^ {0,3}>\s?/gm, '')
+            // An asterisk bullet becomes a dash, so it cannot pair with a later asterisk.
+            .replace(/^(\s*)[*+]\s+/gm, '$1- ')
+            // Links and images keep their text and lose the target.
+            .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+            // Emphasis markers at a word's edge: opening before a non-space, closing after one.
+            .replace(/(?<![\w*])\*{1,3}(?=\S)|(?<=\S)\*{1,3}(?![\w*])/g, '')
+            .replace(/(?<!\w)_{1,3}(?=[^\s_])|(?<=[^\s_])_{1,3}(?!\w)/g, '')
+    );
+}
