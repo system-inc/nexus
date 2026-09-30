@@ -15,6 +15,12 @@
  * than they are typed.
  */
 
+// Dependencies - Nexus
+import { TerminalColor, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
+
+// The space between table columns.
+const tableColumnGap = '  ';
+
 // The blocks a sparkline draws with, lowest to highest.
 const sparklineBlockCharacters = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
 
@@ -122,4 +128,53 @@ export function commandLineInterfaceTrend(values: number[]): string {
         return `down ${changePercent.toFixed(0)}%`;
     }
     return `flat ${changePercent > 0 ? '+' : ''}${changePercent.toFixed(0)}%`;
+}
+
+/**
+ * Text padded with spaces to a visible width, so a colored cell lines up with a plain one. Padding
+ * counts what a person sees, not the color sequences, which is the whole difference from
+ * `padEnd`. Text already at or past the width comes back unchanged, never truncated.
+ */
+export function commandLineInterfacePadVisible(text: string, width: number, alignment: 'Left' | 'Right' = 'Left'): string {
+    const padding = ' '.repeat(Math.max(0, width - terminalVisibleLength(text)));
+    return alignment === 'Right' ? padding + text : text + padding;
+}
+
+// One column of a table: its heading, how to render a row's cell, and which edge it hugs.
+export interface CommandLineInterfaceTableColumnInterface<RowType> {
+    title: string;
+    value: (row: RowType) => string;
+    alignment?: 'Left' | 'Right';
+}
+
+/**
+ * Rows as aligned columns under a dim heading line, returned as one block for the caller to print.
+ *
+ * Widths are measured on visible characters, so cells can carry color freely. A left-aligned last
+ * column is never padded, so a long trailing value does not leave invisible spaces on every line
+ * and trailing whitespace never reaches the terminal. Returned rather than printed, so a caller can
+ * write it where it needs to and a test can read it.
+ */
+export function commandLineInterfaceTable<RowType>(
+    rows: RowType[],
+    columns: CommandLineInterfaceTableColumnInterface<RowType>[],
+): string {
+    const cells = rows.map((row) => columns.map((column) => column.value(row)));
+    const widths = columns.map((column, columnIndex) =>
+        Math.max(terminalVisibleLength(column.title), ...cells.map((rowCells) => terminalVisibleLength(rowCells[columnIndex] ?? ''))),
+    );
+
+    const renderLine = function(values: string[]): string {
+        return values
+            .map(function(value, columnIndex) {
+                const alignment = columns[columnIndex]?.alignment ?? 'Left';
+                const isLastColumn = columnIndex === values.length - 1;
+                if(isLastColumn && alignment === 'Left') return value;
+                return commandLineInterfacePadVisible(value, widths[columnIndex] ?? 0, alignment);
+            })
+            .join(tableColumnGap)
+            .trimEnd();
+    };
+
+    return [TerminalColor.dim(renderLine(columns.map((column) => column.title))), ...cells.map(renderLine)].join('\n');
 }

@@ -49,3 +49,26 @@ export const TerminalColorCode = {
     yellow: `${escape}33m`,
     dim: `${escape}90m`,
 } as const;
+
+/*
+ * Every color sequence: the ones this file writes, and the same `\x1b[` digits-and-semicolons `m`
+ * shape any other program writes. Cursor movement and the other escapes are not colors and are
+ * left alone, because nothing here emits them.
+ */
+// eslint-disable-next-line no-control-regex -- a color sequence begins with the escape character, so matching it is the point
+const terminalColorSequencePattern = /\x1b\[[0-9;]*m/g;
+
+// Text as a person sees it, colors removed: for measuring, and for output a program will parse
+export function terminalPlainText(text: string): string {
+    return text.replace(terminalColorSequencePattern, '');
+}
+
+/*
+ * How many columns text takes on screen, not counting its color sequences, which occupy none. This
+ * is what aligning colored columns needs: a dim value and a plain one of the same visible width
+ * differ by a dozen characters in `.length`. Counts code units, so a character outside the basic
+ * plane, like most emoji, reads as two.
+ */
+export function terminalVisibleLength(text: string): number {
+    return terminalPlainText(text).length;
+}
