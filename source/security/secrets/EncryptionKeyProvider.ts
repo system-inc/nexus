@@ -50,7 +50,7 @@ export class EncryptionKeyProvider {
     // Get an encryption key by its id.
     getEncryptionKey(id: string): EncryptionKey {
         const encryptionKeys = this.getEncryptionKeys();
-        const encryptionKey = encryptionKeys.find((key) => key.id == id);
+        const encryptionKey = encryptionKeys.find((key) => key.id === id);
         if(!encryptionKey) {
             throw new Error('Invalid key: ' + id);
         }

@@ -24,7 +24,7 @@ export class PromiseGroup<T> {
                     waiter.resolve(result);
                 }
             })
-            .catch((error) => {
+            .catch((error: unknown) => {
                 console.error('PromiseGroup: unexpected error in Promise:', error);
                 this.promises.delete(promise);
                 const waiter = this.waiting.shift();

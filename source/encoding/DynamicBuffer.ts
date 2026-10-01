@@ -78,9 +78,9 @@ export class DynamicBuffer {
     }
 
     private grow(newSize: number) {
-        newSize = Math.max(this.buffer.byteLength * 2, newSize);
+        const grownSize = Math.max(this.buffer.byteLength * 2, newSize);
 
-        const newBuffer = new ArrayBuffer(newSize);
+        const newBuffer = new ArrayBuffer(grownSize);
         const newView = new Uint8Array(newBuffer, 0, this.view.length);
         newView.set(this.view);
 

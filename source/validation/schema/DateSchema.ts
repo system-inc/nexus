@@ -20,9 +20,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
         throw new Error('Not a valid date');
     }
 
-    get typeName(): string {
-        return 'date';
-    }
+    readonly typeName = 'date';
 
     // Validator - minimum
     // Ensures date is at or after the specified date. Templates may use

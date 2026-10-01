@@ -88,30 +88,26 @@ export function titleCase(string: string): string {
         });
     };
 
-    // Convert the input string to lowercase for uniformity
-    string = string.toLowerCase();
-
-    // Keep dashes as visible separators so "apple-app-store" reads as "Apple - App - Store"
-    string = string.replaceAll('-', ' - ');
+    // Convert the input string to lowercase for uniformity, and keep dashes as visible
+    // separators so "apple-app-store" reads as "Apple - App - Store"
+    const normalizedString = string.toLowerCase().replaceAll('-', ' - ');
 
     // Check if the input is in CONSTANT_CASE
-    if(isConstantCase(string)) {
+    if(isConstantCase(normalizedString)) {
         // Replace underscores with spaces
-        string = string.replace(/_/g, ' ');
-        return toTitleCase(string);
+        return toTitleCase(normalizedString.replace(/_/g, ' '));
     }
 
     // Check if the input is in camelCase, or PascalCase: the test only needs one
     // lowercase→uppercase boundary, which both have
-    if(isCamelCase(string)) {
+    if(isCamelCase(normalizedString)) {
         // Insert a space before all caps; trim so a PascalCase input's leading
         // capital doesn't leave a leading space ("ReadyForReview" → "Ready For Review")
-        string = string.replace(/([A-Z])/g, ' $1').trim();
-        return toTitleCase(string);
+        return toTitleCase(normalizedString.replace(/([A-Z])/g, ' $1').trim());
     }
 
     // Fallback to handle other cases
-    return toTitleCase(string);
+    return toTitleCase(normalizedString);
 }
 
 /**
@@ -125,16 +121,11 @@ export function titleCase(string: string): string {
  * camelCase('ORDER_STATUS') // Returns "orderStatus"
  */
 export function camelCase(string: string): string {
-    // Convert the input string to title case
-    string = titleCase(string);
-
-    // Replace spaces with empty string
-    string = string.replace(/ /g, '');
+    // Convert the input string to title case, then replace spaces with empty string
+    const joinedTitleCase = titleCase(string).replace(/ /g, '');
 
     // Lowercase the first character
-    string = string.charAt(0).toLowerCase() + string.slice(1);
-
-    return string;
+    return joinedTitleCase.charAt(0).toLowerCase() + joinedTitleCase.slice(1);
 }
 
 /**
@@ -218,9 +209,8 @@ export function slug(string: string | null | undefined, maximumLength: number = 
     }
 
     // Guard against non-number maximumLength (e.g., when called as a transform function with extra args)
-    if(typeof maximumLength !== 'number' || Number.isNaN(maximumLength)) {
-        maximumLength = 160;
-    }
+    const effectiveMaximumLength =
+        typeof maximumLength !== 'number' || Number.isNaN(maximumLength) ? 160 : maximumLength;
 
     // Remove all apostrophes
     let slugText = string.replace(/'/g, '');
@@ -247,7 +237,7 @@ export function slug(string: string | null | undefined, maximumLength: number = 
     slugText = slugText.replace(/\s/g, '-');
 
     // Truncate the slug
-    slugText = slugText.substring(0, maximumLength);
+    slugText = slugText.substring(0, effectiveMaximumLength);
 
     return slugText;
 }
@@ -477,6 +467,53 @@ export function containsWhitespace(input: string): boolean {
     return /\s/.test(input);
 }
 
+// A span of a source string: its text and the character offset where it starts in the source
+export interface StringSegmentInterface {
+    text: string;
+    offset: number;
+}
+
+/**
+ * Splits a string on a separator like `String.split`, keeping where each segment starts.
+ *
+ * The offset is a segment's true identity within its source: two segments with the same text
+ * (two blank lines, two identical words) still start at different offsets, and a segment keeps
+ * its offset when the text after it changes. That makes it the right React key for content
+ * rendered from a split, where the segment's position in the resulting array is not.
+ *
+ * A pattern separator splits on each non-empty match. Unlike `String.split`, its capture groups
+ * are not spliced into the result: every segment is text between separators.
+ *
+ * @example
+ * splitWithOffsets('a\n\nb', '\n') // Returns [{ text: 'a', offset: 0 }, { text: '', offset: 2 }, { text: 'b', offset: 3 }]
+ * splitWithOffsets('a<b>c', /<|>/) // Returns [{ text: 'a', offset: 0 }, { text: 'b', offset: 2 }, { text: 'c', offset: 4 }]
+ */
+export function splitWithOffsets(string: string, separator: string | RegExp): StringSegmentInterface[] {
+    const segments: StringSegmentInterface[] = [];
+
+    if(typeof separator === 'string') {
+        let offset = 0;
+        for(const text of string.split(separator)) {
+            segments.push({ text: text, offset: offset });
+            offset += text.length + separator.length;
+        }
+        return segments;
+    }
+
+    // `matchAll` needs the global flag
+    const globalSeparator = separator.global ? separator : new RegExp(separator.source, separator.flags + 'g');
+    let segmentStart = 0;
+    for(const match of string.matchAll(globalSeparator)) {
+        if(match[0].length === 0) {
+            continue;
+        }
+        segments.push({ text: string.slice(segmentStart, match.index), offset: segmentStart });
+        segmentStart = match.index + match[0].length;
+    }
+    segments.push({ text: string.slice(segmentStart), offset: segmentStart });
+    return segments;
+}
+
 /**
  * Whether a string holds only letters, digits, hyphens, and dots.
  *
@@ -540,10 +577,9 @@ export function pluralize(count: number, singular: string, plural?: string): str
  *   (e.g. `@VerifyMaximumLength`) before calling this.
  */
 
-// Regex built via `new RegExp` from an escape-sequence string so the
-// source code stays readable and lint-friendly. Character classes cover
-// the bidi / zero-width / BOM ranges documented above.
-const unicodeFormatCharacters = new RegExp('[\\u202A-\\u202E\\u2066-\\u2069\\u200B-\\u200F\\uFEFF]', 'g');
+// Written with `\u` escapes so the source holds no invisible characters itself. The character
+// class covers the bidi / zero-width / BOM ranges documented above.
+const unicodeFormatCharacters = /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/g;
 
 export function sanitizeUserText(input: string | null): string | null {
     if(input === null) {

@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { arrayFromLength } from '@nexus/source/collections/Array';
 import { CountdownLatch } from '@nexus/source/coordination/CountdownLatch';
 import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 
@@ -204,7 +205,7 @@ describe('CountdownLatch', function() {
             const waitResults: boolean[] = [];
 
             // Start multiple waiters
-            const waiters = Array.from({ length: 3 }, (_element, waiterIndex) =>
+            const waiters = arrayFromLength(3, (waiterIndex) =>
                 latch.wait().then(function() {
                     waitResults[waiterIndex] = true;
                 }),

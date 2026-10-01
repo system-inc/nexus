@@ -82,6 +82,17 @@ export namespace Run {
         }
     }
 
+    /*
+     * Which overload the caller chose, read from the options rather than asserted.
+     *
+     * `captureOutput: true` is the discriminant between the two option shapes, so checking it
+     * narrows `options` to the capturing shape, and `silent` and `onOutputLine` then read straight
+     * off it with no cast.
+     */
+    function capturesOutput(options: ProgramOptionsBaseInterface): options is ProgramOptionsWithOutputInterface {
+        return 'captureOutput' in options && options.captureOutput === true;
+    }
+
     export async function program(
         command: string,
         commandArguments: string[],
@@ -97,8 +108,7 @@ export namespace Run {
         commandArguments: string[],
         options: ProgramOptionsBaseInterface = {},
     ): Promise<void | string> {
-        const captureOutput = (options as ProgramOptionsWithOutputInterface).captureOutput;
-        const silent = captureOutput && (options as ProgramOptionsWithOutputInterface).silent === true;
+        const silent = capturesOutput(options) && options.silent === true;
         /*
          * `NodeJS.ProcessEnv` is an interface, so any package in the consuming project can widen
          * it, and Next.js does: it redeclares `NODE_ENV` as a required readonly field (its own
@@ -113,7 +123,7 @@ export namespace Run {
 
         // If captureOutput, use pipe (either to capture+print or capture silently)
         // Otherwise, inherit to show output automatically
-        const stdio = captureOutput ? 'pipe' : 'inherit';
+        const stdio = capturesOutput(options) ? 'pipe' : 'inherit';
 
         const child = NodeChildProcess.spawn(command, commandArguments, {
             stdio,
@@ -123,12 +133,8 @@ export namespace Run {
         });
 
         let output = '';
-        // The reach is a cast expression read four times below, and narrowing it once is what
-        // lets the `=== undefined` checks narrow the type for the calls that follow.
-        // eslint-disable-next-line structure/consistency-no-property-alias -- see above
-        const onOutputLine = (options as ProgramOptionsWithOutputInterface).onOutputLine;
 
-        if(captureOutput) {
+        if(capturesOutput(options)) {
             // One reader per stream, each holding its own partial line. A chunk
             // boundary lands wherever the pipe flushed, so the tail of a chunk is
             // usually half a line — it is held here until the rest arrives rather
@@ -146,9 +152,9 @@ export namespace Run {
                  * The annotation is doing real work rather than restating something known.
                  * `ReadableStream.on` carries the loose EventEmitter signature, so `data` arrives
                  * as `any` and every read through it is unchecked. The previous annotation said
-                 * `Buffer`; this says `Uint8Array`, which is the same object at runtime (a Buffer
-                 * IS a Uint8Array) and is the type that exists on every runtime rather than only
-                 * on Node.
+                 * `Buffer`; this says `Uint8Array`, which is the same object at runtime (every
+                 * Buffer is a Uint8Array) and is the type that exists on every runtime rather than
+                 * only on Node.
                  *
                  * The explicit decode is the point. `Buffer.toString()` returns text but
                  * `Uint8Array.toString()` returns "72,101,108", so narrowing the annotation alone
@@ -162,7 +168,7 @@ export namespace Run {
                     // Nobody is inspecting lines, so pass the chunk straight
                     // through. Reassembling lines for a caller that does not
                     // look at them would be work with no reader.
-                    if(onOutputLine === undefined) {
+                    if(options.onOutputLine === undefined) {
                         if(!silent) {
                             write(text);
                         }
@@ -182,7 +188,7 @@ export namespace Run {
                          * the lines it cares about does not accidentally
                          * suppress a verbose run.
                          */
-                        if(onOutputLine(line, streamName) || !silent) {
+                        if(options.onOutputLine(line, streamName) || !silent) {
                             write(line + '\n');
                         }
                     }
@@ -194,21 +200,25 @@ export namespace Run {
                     if(partialLine.length === 0) {
                         return;
                     }
-                    if(onOutputLine === undefined) {
+                    if(options.onOutputLine === undefined) {
                         if(!silent) {
                             write(partialLine);
                         }
                         return;
                     }
-                    if(onOutputLine(partialLine, streamName) || !silent) {
+                    if(options.onOutputLine(partialLine, streamName) || !silent) {
                         write(partialLine + '\n');
                     }
                     partialLine = '';
                 });
             };
 
-            readStream(child.stdout, 'stdout', (text) => process.stdout.write(text));
-            readStream(child.stderr, 'stderr', (text) => process.stderr.write(text));
+            readStream(child.stdout, 'stdout', function(text) {
+                process.stdout.write(text);
+            });
+            readStream(child.stderr, 'stderr', function(text) {
+                process.stderr.write(text);
+            });
         }
 
         const [code, signal] = (await NodeEvents.once(child, 'exit')) as [number | null, NodeJS.Signals | null];
@@ -217,6 +227,6 @@ export namespace Run {
             throw new ProgramError(code, signal, undefined, output);
         }
 
-        return captureOutput ? output : undefined;
+        return capturesOutput(options) ? output : undefined;
     }
 }

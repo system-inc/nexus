@@ -2,7 +2,7 @@
 import { PromiseGroup } from '@nexus/source/coordination/PromiseGroup';
 
 // Mock console.error to test error handling
-const mockConsoleError = jest.fn();
+const mockConsoleError = jest.fn<void, unknown[]>();
 console.error = mockConsoleError;
 
 describe('PromiseGroup', function() {

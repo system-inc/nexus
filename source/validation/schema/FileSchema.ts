@@ -17,9 +17,7 @@ export class FileSchema extends BaseSchema<File, File> {
         return value;
     }
 
-    get typeName(): string {
-        return 'file';
-    }
+    readonly typeName = 'file';
 
     // Getter - allowedMimeTypes
     // Returns the array of allowed MIME types if mimeType() was called

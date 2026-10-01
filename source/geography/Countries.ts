@@ -879,13 +879,10 @@ export function filterCountriesByCountryNames(countryNames: string[]): CountryIn
         return countryName.toLowerCase();
     });
 
-    // Iterate over each country code in the Countries object
-    for(const countryCode in Countries) {
-        // Get the country object using the country code
-        const country = Countries[countryCode];
-
+    // Iterate over each country in the Countries object
+    for(const country of Object.values(Countries)) {
         // Check if the country's name (converted to lowercase) is included in the lowerCaseCountryNames array
-        if(country && lowerCaseCountryNames.includes(country.name.toLowerCase())) {
+        if(lowerCaseCountryNames.includes(country.name.toLowerCase())) {
             // If it is, add the country object to the filteredCountries array
             filteredCountries.push(country);
         }

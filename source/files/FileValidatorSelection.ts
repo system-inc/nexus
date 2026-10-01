@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import type { FileTypeValidatorInterface } from '@nexus/source/files/FileTypeValidator';
-import { ImageValidator } from '@nexus/source/files/MagicBytes';
-import { PdfValidator } from '@nexus/source/files/MagicBytes';
-import { VideoValidator } from '@nexus/source/files/MagicBytes';
+import { ImageValidator } from '@nexus/source/files/ImageValidator';
+import { PdfValidator } from '@nexus/source/files/PdfValidator';
+import { VideoValidator } from '@nexus/source/files/VideoValidator';
 
 /**
  * The file extensions that name an image format.

@@ -16,7 +16,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
 
     // Abstract methods that each schema type must implement
     abstract parse(value: unknown): TOutput;
-    abstract get typeName(): string;
+    abstract readonly typeName: string;
 
     /*
      * Optional getter - only string and array implement this to provide automatic defaults
@@ -83,10 +83,16 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
             return result;
         }
 
-        // Run all validators sequentially
-        for(const validator of this.validators) {
-            const validatorResult = await validator(result.value, path);
-
+        /*
+         * Run all validators concurrently. Every validator runs whatever the others report (none
+         * stops the rest), each reads the same parsed value and returns its own result without
+         * changing that value, so the only order that matters is how errors and successes are listed.
+         * Merging the results in validator order after they all settle keeps that listing unchanged.
+         */
+        const validatorResults = await Promise.all(
+            this.validators.map((validator) => Promise.resolve(validator(result.value, path))),
+        );
+        for(const validatorResult of validatorResults) {
             if(validatorResult.valid === false) {
                 result.valid = false;
             }

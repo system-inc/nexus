@@ -1,5 +1,8 @@
 // Dependencies - Nexus
-import type { TranslationTemplateType } from '@nexus/source/localization/types/TranslationTemplate';
+import type {
+    NonTranslationTemplateObjectType,
+    TranslationTemplateType,
+} from '@nexus/source/localization/types/TranslationTemplate';
 import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
 import type { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { BooleanSchema } from '@nexus/source/validation/schema/BooleanSchema';
@@ -94,11 +97,23 @@ export type SchemaValidationMessageIdentifierType =
  * (`React.isValidElement`), so a compile-time `React.ReactElement` annotation
  * here would be decoration rather than a check.
  *
- * `unknown` is the honest width. It accepts any host's element type, and it
- * forces the renderer to narrow before use, which is exactly the discipline
- * we want at that boundary.
+ * `object` is the honest width. A host renderable is always an object (a React
+ * element is a plain object, and so is every other framework's element), and
+ * the string form of a message is listed separately wherever a message is
+ * accepted, so nothing a caller can legitimately pass falls outside it. It
+ * still forces the renderer to narrow before use, which is the discipline we
+ * want at that boundary.
+ *
+ * The width is load-bearing for the slot check. The message types below are
+ * unions of this type with `TranslationTemplateType<TSlots>`, and a union with
+ * `unknown` collapses to `unknown`, which silently accepted a template with a
+ * misspelled slot. A bare `object` is not enough either, because a branded
+ * template is an intersection whose brand member is itself an object. So the
+ * type is an object that is not a translation template: a template whose slots
+ * do not fit the validator matches neither arm and fails to compile, which is
+ * the guarantee the validator signatures advertise.
  */
-export type RenderableValidationMessageType = unknown;
+export type RenderableValidationMessageType = NonTranslationTemplateObjectType;
 
 // Type - Validator
 // A validator function that can be sync or async and returns validation results

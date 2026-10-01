@@ -81,22 +81,23 @@ export function millisecondsToDayDisplay(milliseconds: number): string {
         return 'less than a minute';
     }
     // Start from days, then hours, then minutes
-    if(milliseconds >= MillisecondsPerDay) {
-        displayString += `${Math.floor(milliseconds / MillisecondsPerDay)} days`;
-        milliseconds %= MillisecondsPerDay;
+    let remainingMilliseconds = milliseconds;
+    if(remainingMilliseconds >= MillisecondsPerDay) {
+        displayString += `${Math.floor(remainingMilliseconds / MillisecondsPerDay)} days`;
+        remainingMilliseconds %= MillisecondsPerDay;
     }
-    if(milliseconds >= MillisecondsPerHour) {
+    if(remainingMilliseconds >= MillisecondsPerHour) {
         if(displayString.length > 0) {
             displayString += ', ';
         }
-        displayString += `${Math.floor(milliseconds / MillisecondsPerHour)} hours`;
-        milliseconds %= MillisecondsPerHour;
+        displayString += `${Math.floor(remainingMilliseconds / MillisecondsPerHour)} hours`;
+        remainingMilliseconds %= MillisecondsPerHour;
     }
-    if(milliseconds >= MillisecondsPerMinute) {
+    if(remainingMilliseconds >= MillisecondsPerMinute) {
         if(displayString.length > 0) {
             displayString += ', ';
         }
-        displayString += `${Math.floor(milliseconds / MillisecondsPerMinute)} minutes`;
+        displayString += `${Math.floor(remainingMilliseconds / MillisecondsPerMinute)} minutes`;
     }
     return displayString;
 }

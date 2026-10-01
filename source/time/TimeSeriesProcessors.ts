@@ -373,10 +373,7 @@ export function calculateOptimalInterval(
 }
 
 // Get the topmost non-zero bar in a stacked chart
-export function getTopBarDataKey<T extends Record<string, number | string>>(
-    dataPoint: T,
-    dataKeys: string[],
-): string | null {
+export function getTopBarDataKey(dataPoint: Record<string, number | string>, dataKeys: string[]): string | null {
     // Iterate dataKeys in reverse (they're rendered bottom-to-top in stacked charts)
     for(let keyIndex = dataKeys.length - 1; keyIndex >= 0; keyIndex--) {
         const dataKey = dataKeys[keyIndex];

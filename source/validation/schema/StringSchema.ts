@@ -30,11 +30,9 @@ export class StringSchema extends BaseSchema<string, string> {
         return value;
     }
 
-    get typeName(): string {
-        return 'string';
-    }
+    readonly typeName = 'string';
 
-    get typeDefault(): string {
+    override get typeDefault(): string {
         return '';
     }
 

@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { arrayFromLength } from '@nexus/source/collections/Array';
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
 import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 
@@ -230,7 +231,7 @@ describe('CountingSemaphore', function() {
             };
 
             // Start 5 concurrent tasks
-            const tasks = Array.from({ length: 5 }, (_element, taskId) => task(taskId));
+            const tasks = arrayFromLength(5, (taskId) => task(taskId));
             await Promise.all(tasks);
 
             expect(maximumConcurrent).toBeLessThanOrEqual(2);

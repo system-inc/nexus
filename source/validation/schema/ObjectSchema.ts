@@ -23,12 +23,10 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
         return value as { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never };
     }
 
-    get typeName(): string {
-        return 'object';
-    }
+    readonly typeName = 'object';
 
     // Override validate to handle per-property validation
-    async validate(
+    override async validate(
         value: unknown,
         path: string[] = [],
     ): Promise<
@@ -66,27 +64,40 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
         const valueObject = value as Record<string, unknown>;
         const outputObject: Record<string, unknown> = {};
 
-        // Validate each property defined in the shape
-        for(const [key, schema] of Object.entries(this.shape)) {
-            const propertyValue = valueObject[key];
-            const propertyResult = await schema.validate(propertyValue, [...path, key]);
+        /*
+         * Validate every property defined in the shape concurrently. Each property's schema reads only
+         * that property's raw input value, never another property's validated output (object-level
+         * validators, which see the whole output, run after this), so the properties are independent.
+         * The results are walked in shape order below, keeping errors, successes and the output's key
+         * order as they were.
+         */
+        const validatedProperties = await Promise.all(
+            Object.entries(this.shape).map(async function([key, schema]) {
+                return { key: key, propertyResult: await schema.validate(valueObject[key], [...path, key]) };
+            }),
+        );
+        for(const validatedProperty of validatedProperties) {
+            outputObject[validatedProperty.key] = validatedProperty.propertyResult.value;
+        }
 
-            if(!propertyResult.valid) {
+        // Run object-level validators if any were added, on the validated output, concurrently, for the
+        // same reasons as BaseSchema.validate.
+        const validatorResults = await Promise.all(
+            this.validators.map((validator) => Promise.resolve(validator(outputObject, path))),
+        );
+
+        // Merge the property results and then the validator results, each in order, so errors and
+        // successes are listed exactly as the one-at-a-time loops listed them.
+        result.value = outputObject as { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never };
+        for(const validatedProperty of validatedProperties) {
+            if(!validatedProperty.propertyResult.valid) {
                 result.valid = false;
             }
 
-            result.errors.push(...propertyResult.errors);
-            result.successes.push(...propertyResult.successes);
-
-            outputObject[key] = propertyResult.value;
+            result.errors.push(...validatedProperty.propertyResult.errors);
+            result.successes.push(...validatedProperty.propertyResult.successes);
         }
-
-        result.value = outputObject as { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never };
-
-        // Run object-level validators if any were added
-        for(const validator of this.validators) {
-            const validatorResult = await validator(result.value, path);
-
+        for(const validatorResult of validatorResults) {
             if(validatorResult.valid === false) {
                 result.valid = false;
             }

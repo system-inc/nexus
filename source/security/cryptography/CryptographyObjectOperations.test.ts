@@ -23,7 +23,7 @@ describe('CryptoObjectOperations', function() {
                 settings: { theme: 'dark', notifications: true },
             };
             expect(stringifyObject(object)).toBe(
-                '{"settings":{"notifications":true,"theme":"dark"},' + '"user":{"age":30,"name":"John"}}',
+                '{"settings":{"notifications":true,"theme":"dark"},"user":{"age":30,"name":"John"}}',
             );
         });
 

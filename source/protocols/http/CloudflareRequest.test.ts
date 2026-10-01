@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
 import { prepareCloudflareRequest } from '@nexus/source/protocols/http/CloudflareRequest';
 
 describe('CloudflareRequest', function() {
@@ -6,7 +7,7 @@ describe('CloudflareRequest', function() {
         let consoleSpy: jest.SpyInstance;
 
         beforeEach(function() {
-            consoleSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+            consoleSpy = jest.spyOn(console, 'warn').mockImplementation(noOperation);
         });
 
         afterEach(function() {

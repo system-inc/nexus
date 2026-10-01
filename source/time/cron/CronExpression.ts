@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { required } from '@nexus/source/errors/Assert';
+
 /**
  * Sentinel that causes a ScheduledExecutable to run on every trigger the
  * worker receives, regardless of which cron actually fired. Not a real cron
@@ -276,7 +279,7 @@ function cronFieldFromString(field: string, minimum: number, maximum: number): C
         const slashParts = subField.split('/');
         if(slashParts.length > 2) throw new Error(`Invalid cron field "${field}": more than one step.`);
 
-        const rangePart = slashParts[0]!;
+        const rangePart = required(slashParts[0], 'Splitting a string always returns at least one part.');
         const stepPart = slashParts[1];
 
         let step = 1;
@@ -294,13 +297,15 @@ function cronFieldFromString(field: string, minimum: number, maximum: number): C
             rangeEnd = maximum;
         }
         else if(rangePart.includes('-')) {
-            const dashParts = rangePart.split('-');
-            if(dashParts.length !== 2) throw new Error(`Invalid cron field "${field}": malformed range.`);
-            if(!/^\d+$/.test(dashParts[0]!) || !/^\d+$/.test(dashParts[1]!)) {
+            const [rangeStartPart, rangeEndPart, ...extraDashParts] = rangePart.split('-');
+            if(rangeStartPart === undefined || rangeEndPart === undefined || extraDashParts.length > 0) {
+                throw new Error(`Invalid cron field "${field}": malformed range.`);
+            }
+            if(!/^\d+$/.test(rangeStartPart) || !/^\d+$/.test(rangeEndPart)) {
                 throw new Error(`Invalid cron field "${field}": range bounds must be numbers.`);
             }
-            rangeStart = Number(dashParts[0]);
-            rangeEnd = Number(dashParts[1]);
+            rangeStart = Number(rangeStartPart);
+            rangeEnd = Number(rangeEndPart);
             if(rangeStart > rangeEnd) throw new Error(`Invalid cron field "${field}": range start exceeds end.`);
         }
         else {
@@ -647,8 +652,8 @@ function timestampsFromWallClockTime(wallClockTime: WallClockTimeInterface, time
  * @returns {number} Milliseconds since the epoch
  */
 function timestampFromWallClockTime(wallClockTime: WallClockTimeInterface, timeZone: string): number {
-    const matching = timestampsFromWallClockTime(wallClockTime, timeZone);
-    if(matching.length > 0) return matching[0]!;
+    const [firstMatchingTimestamp] = timestampsFromWallClockTime(wallClockTime, timeZone);
+    if(firstMatchingTimestamp !== undefined) return firstMatchingTimestamp;
 
     // The wall-clock time fell inside a spring-forward gap, so roll to the end of the gap,
     // which is the latest of the candidate instants
@@ -798,8 +803,14 @@ export function dateFromCronExpression(cronExpression: string, now: number | Dat
     const flooredStartTimestamp = Math.floor(startTimestamp / 60000) * 60000;
 
     // Any hour and minute the expression accepts, used to test a candidate day on its own
-    const firstAcceptedHourForDayTest = parsedCronExpression.hour.values.values().next().value!;
-    const firstAcceptedMinuteForDayTest = parsedCronExpression.minute.values.values().next().value!;
+    const firstAcceptedHourForDayTest = required(
+        parsedCronExpression.hour.values.values().next().value,
+        'Parsing throws on a field that matches nothing, so the hour field holds at least one value.',
+    );
+    const firstAcceptedMinuteForDayTest = required(
+        parsedCronExpression.minute.values.values().next().value,
+        'Parsing throws on a field that matches nothing, so the minute field holds at least one value.',
+    );
 
     if(parsedCronExpression.hour.wildcard) {
         let timestamp = flooredStartTimestamp + 60000;
@@ -879,12 +890,11 @@ export function dateFromCronExpression(cronExpression: string, now: number | Dat
         }
 
         if(wallClockTimeMatchesCronExpression(parsedCronExpression, candidate)) {
-            const matching = timestampsFromWallClockTime(candidate, resolvedTimeZone);
+            // An ambiguous time on fall back fires on its first pass only
+            const [firstMatchingTimestamp] = timestampsFromWallClockTime(candidate, resolvedTimeZone);
 
-            if(matching.length > 0) {
-                // An ambiguous time on fall back fires on its first pass only
-                const timestamp = matching[0]!;
-                if(timestamp > startTimestamp) return new Date(timestamp);
+            if(firstMatchingTimestamp !== undefined) {
+                if(firstMatchingTimestamp > startTimestamp) return new Date(firstMatchingTimestamp);
             }
             else if(!wallClockDayStartsInAGap(candidate, resolvedTimeZone)) {
                 /*

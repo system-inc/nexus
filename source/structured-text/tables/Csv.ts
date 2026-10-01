@@ -76,8 +76,8 @@ export function escapeCsvValue(value: unknown): string {
 // Serialize a list of row objects to RFC 4180 CSV. Column order is taken
 // from `visibleColumnIds` when provided, otherwise from the first row's keys.
 // Returns an empty string when there's nothing to export.
-export function convertRowsToCsv<TRow extends Record<string, unknown>>(
-    rows: readonly TRow[],
+export function convertRowsToCsv(
+    rows: readonly Record<string, unknown>[],
     visibleColumnIds?: readonly string[],
 ): string {
     if(rows.length === 0) return '';

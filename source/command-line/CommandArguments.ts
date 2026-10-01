@@ -350,12 +350,15 @@ export function flagPresent(flags: CommandArgumentFlagsType, key: string): boole
  *
  * Used for complex CLI inputs (targeting specs, ad creatives, etc.) where
  * the caller passes a JSON blob as a single `--key '{"...":"..."}'` argument.
+ *
+ * The result is `unknown` because the operator typed it: valid JSON says nothing about its shape, so the
+ * caller checks the shape it needs.
  */
-export function jsonFlag<ParsedType>(flags: CommandArgumentFlagsType, key: string): ParsedType | undefined {
+export function jsonFlag(flags: CommandArgumentFlagsType, key: string): unknown {
     const raw = claimFlagValue(flags, key);
     if(typeof raw !== 'string') return undefined;
     try {
-        return JSON.parse(raw) as ParsedType;
+        return JSON.parse(raw);
     }
     catch(error) {
         const message = error instanceof Error ? error.message : String(error);

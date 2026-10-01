@@ -12,7 +12,7 @@ export class HttpError extends Error {
     readonly statusCode: number;
 
     // The cause of this error.
-    readonly cause?: BaseErrorDataType;
+    override readonly cause?: BaseErrorDataType;
 
     constructor(
         statusCode: number,
@@ -55,14 +55,19 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
             const responseJson = await response.json();
             cause = new BaseErrorSerializer(responseJson).error;
         }
-        catch {}
+        catch {
+            // A body that does not parse as the JSON it claims leaves the error without a cause; the status still
+            // says what failed.
+        }
     }
     else if(isMediaTypeText(mediaType)) {
         try {
             const responseText = await response.text();
             cause = new BaseErrorSerializer(responseText).error;
         }
-        catch {}
+        catch {
+            // An unreadable body leaves the error without a cause; the status still says what failed.
+        }
     }
 
     return new HttpError(response.status, response.statusText, headers, cause);

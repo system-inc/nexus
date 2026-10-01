@@ -12,11 +12,11 @@ export namespace Cookies {
         if(!domain) {
             return undefined;
         }
-        domain = domain.trim();
-        if(!domain.startsWith('.')) {
-            return `.${domain}`;
+        const trimmedDomain = domain.trim();
+        if(!trimmedDomain.startsWith('.')) {
+            return `.${trimmedDomain}`;
         }
-        return domain;
+        return trimmedDomain;
     }
 
     export function getCookie<T>(
@@ -73,8 +73,11 @@ export namespace Cookies {
             cookie = decryptedDeviceCookie;
         }
         catch(error) {
-            // TODO decide if we want this log or anythign else here
-            console.log(`Error decrypting ${name} cookie: `, error);
+            // A cookie that will not decrypt is expected after an encryption key rotation or
+            // when a client sends a stale or tampered value, so it is treated as absent and
+            // warned about. A cookie that decrypts but will not parse is our own bad data,
+            // which is why the parse failure below logs as an error instead.
+            console.warn(`Error decrypting ${name} cookie: `, error);
         }
 
         if(!cookie) {

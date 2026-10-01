@@ -173,23 +173,20 @@ const httpStatusMap: Record<HttpStatusCodeKindType, HttpStatusInfoType> = {
     },
 };
 
-// A class to handle HTTP status information
-export class HttpStatus {
-    // Get status info by code
-    static getStatusInfo(code: HttpStatusCodeKindType): HttpStatusInfoType {
-        return httpStatusMap[code];
-    }
+// Get status info by code
+export function getHttpStatusInfo(code: HttpStatusCodeKindType): HttpStatusInfoType {
+    return httpStatusMap[code];
+}
 
-    // Get just the message for a given status code
-    static getMessage(code: number): string {
-        /*
-         * A code arriving off the wire need not be one this map knows. Indexing blind used to read
-         * `undefined.message` and throw, which is a worse answer than saying so.
-         */
-        return httpStatusMap[code as HttpStatusCodeKindType]?.message ?? 'Unknown Status';
-    }
+// Get just the message for a given status code
+export function getHttpStatusMessage(code: number): string {
+    /*
+     * A code arriving off the wire need not be one this map knows. Indexing blind used to read
+     * `undefined.message` and throw, which is a worse answer than saying so.
+     */
+    return httpStatusMap[code as HttpStatusCodeKindType]?.message ?? 'Unknown Status';
+}
 
-    static isValidHttpStatus(code: number): boolean {
-        return code in httpStatusMap;
-    }
+export function isValidHttpStatus(code: number): boolean {
+    return code in httpStatusMap;
 }

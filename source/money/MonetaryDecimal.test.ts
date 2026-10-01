@@ -1,5 +1,6 @@
 // Dependencies - Nexus
-import { MonetaryDecimal, MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimal';
+import { MonetaryDecimal } from '@nexus/source/money/MonetaryDecimal';
+import { MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimalTransformer';
 import { Decimal } from '@nexus/source/numbers/Decimal';
 
 describe('MonetaryDecimal', function() {

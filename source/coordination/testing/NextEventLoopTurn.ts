@@ -10,7 +10,7 @@
  *
  * Jest owns it today; install, advance and uninstall are the complete surface these tests use, so
  * swapping runners is one edit here rather than thirty-eight across three files. Scope, stated
- * honestly: this makes the CLOCK swappable, not the suite. The wider nexus tests also reach for
+ * honestly: this makes the clock swappable, not the suite. The wider nexus tests also reach for
  * `fn`, `spyOn` and the mock lifecycle, which are a different surface and a different seam, unbuilt.
  */
 const controlledClock = {
@@ -52,8 +52,8 @@ const turnDurationInMilliseconds = 10;
  * side wakes up in a queue the engine only visits once the current run of code finishes. Awaiting
  * this is the pause that lets it get there.
  *
- * This YIELDS. It makes no claim about what finished, because it cannot know — if a site ever needs
- * two turns, await it twice.
+ * This yields a turn and nothing more. It makes no claim about what finished, because it cannot
+ * know. If a site ever needs two turns, await it twice.
  *
  * Under a frozen clock the vehicle is awkward and that is the whole reason this function exists to
  * hide it: a `setTimeout` never fires unless the clock is told to move, so the timer has to be

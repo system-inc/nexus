@@ -13,9 +13,7 @@ export class BooleanSchema extends BaseSchema<boolean, boolean> {
         return value;
     }
 
-    get typeName(): string {
-        return 'boolean';
-    }
+    readonly typeName = 'boolean';
 
     // Validator - isTrue
     // Ensures the value is true.

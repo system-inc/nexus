@@ -2,7 +2,7 @@
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
 import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
-import { HttpStatus, HttpStatusCodeKind } from '@nexus/source/protocols/http/HttpStatus';
+import { HttpStatusCodeKind, getHttpStatusMessage, isValidHttpStatus } from '@nexus/source/protocols/http/HttpStatus';
 import type { MutableType } from '@nexus/source/types/ObjectTypes';
 
 // Helper to create a basic BaseErrorData object.
@@ -65,17 +65,15 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
         }
 
         // Initialize seen set on first call
-        if(!seen) {
-            seen = new WeakSet();
-        }
+        const visitedObjects = seen ?? new WeakSet<object>();
 
         // Check for circular reference
-        if(seen.has(error)) {
+        if(visitedObjects.has(error)) {
             return createBaseErrorData('Circular reference detected in error cause chain');
         }
 
         // Mark this object as visited
-        seen.add(error);
+        visitedObjects.add(error);
 
         let message: string = 'Unknown Error';
         let name: string = 'Error';
@@ -99,7 +97,7 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
 
         if('statusCode' in error && typeof error.statusCode === 'number') {
             // Validate it's a valid HTTP status code
-            if(HttpStatus.isValidHttpStatus(error.statusCode)) {
+            if(isValidHttpStatus(error.statusCode)) {
                 statusCode = error.statusCode;
             }
         }
@@ -117,7 +115,7 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
 
         if('cause' in error) {
             // Pass seen set to detect circular references in cause chain
-            cause = normalizeToErrorData(error.cause, seen);
+            cause = normalizeToErrorData(error.cause, visitedObjects);
         }
 
         return {
@@ -227,7 +225,7 @@ export class BaseErrorSerializer {
         const baseError: MutableType<BaseErrorDataType> = {
             name: this.error.name,
             statusCode: this.error.statusCode,
-            message: mask ? HttpStatus.getMessage(this.error.statusCode) : sanitizeErrorMessage(this.error.message),
+            message: mask ? getHttpStatusMessage(this.error.statusCode) : sanitizeErrorMessage(this.error.message),
             identifier: this.error.identifier,
         };
 

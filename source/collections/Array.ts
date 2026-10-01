@@ -46,6 +46,26 @@ export function arrayCompact<T>(array: readonly (T | null | undefined)[]): T[] {
     return array.filter((item): item is T => item !== null && item !== undefined);
 }
 
+/**
+ * Builds an array of the given length, each element made from its index.
+ *
+ * The usual spelling is `Array.from({ length }, (_element, index) => ...)`, where the mapper's first
+ * parameter is always `undefined` and exists only to reach the second. Every caller then names the
+ * placeholder, and the tree had spelled it four ways. Here the callback takes the index alone.
+ *
+ * The length follows `Array.from`: a fraction rounds down, a negative length or `NaN` gives an empty
+ * array, and `Infinity` throws a `RangeError` rather than trying to allocate.
+ *
+ * @example
+ * arrayFromLength(3, (index) => index * 2) // Returns [0, 2, 4]
+ * arrayFromLength(0, (index) => index) // Returns []
+ */
+export function arrayFromLength<T>(length: number, elementAtIndex: (index: number) => T): T[] {
+    return Array.from({ length }, function(_element: unknown, index: number) {
+        return elementAtIndex(index);
+    });
+}
+
 function getRandom<T>(array: readonly T[]): T;
 function getRandom<T>(array: readonly T[], strict: boolean): T | undefined;
 function getRandom<T>(array: readonly T[], strict: boolean = true): T | undefined {
@@ -54,7 +74,7 @@ function getRandom<T>(array: readonly T[], strict: boolean = true): T | undefine
             throw new Error('Array cannot be empty when requiring a random element.');
         }
         else {
-            return; // Return undefined if strict is false
+            return undefined; // Return undefined if strict is false
         }
     }
     if(array.length === 1) {

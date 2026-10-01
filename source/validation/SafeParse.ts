@@ -7,7 +7,7 @@
  * @returns The parsed number or the default value
  */
 export function safeParseNumber(value: unknown, defaultValue: number): number {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return defaultValue;
     }
     if(typeof value === 'number') {
@@ -29,7 +29,7 @@ export function safeParseNumber(value: unknown, defaultValue: number): number {
  * @returns The parsed integer or the default value
  */
 export function safeParseInteger(value: unknown, defaultValue: number): number {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return defaultValue;
     }
     if(typeof value === 'number') {
@@ -50,7 +50,7 @@ export function safeParseInteger(value: unknown, defaultValue: number): number {
  * @returns The parsed Date or undefined
  */
 export function safeParseDate(value: unknown): Date | undefined {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return undefined;
     }
     if(value instanceof Date) {
@@ -72,7 +72,7 @@ export function safeParseDate(value: unknown): Date | undefined {
  * @returns The string value or the default value
  */
 export function safeParseString(value: unknown, defaultValue: string): string {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return defaultValue;
     }
     if(typeof value === 'string') {
@@ -89,7 +89,7 @@ export function safeParseString(value: unknown, defaultValue: string): string {
  * @returns The string value or null
  */
 export function safeParseStringOrNull(value: unknown): string | null {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return null;
     }
     if(typeof value === 'string') {
@@ -108,7 +108,7 @@ export function safeParseStringOrNull(value: unknown): string | null {
  * @returns The boolean value or the default value
  */
 export function safeParseBoolean(value: unknown, defaultValue: boolean): boolean {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return defaultValue;
     }
     if(typeof value === 'boolean') {
@@ -139,7 +139,7 @@ export function safeParseBoolean(value: unknown, defaultValue: boolean): boolean
  * @returns The enum value or the default value
  */
 export function safeParseEnum<T extends string>(enumObject: Record<string, T>, value: unknown, defaultValue: T): T {
-    if(value == null) {
+    if(value === null || value === undefined) {
         return defaultValue;
     }
     if(typeof value === 'string') {

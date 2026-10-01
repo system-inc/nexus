@@ -13,9 +13,7 @@ export class NumberSchema extends BaseSchema<number, number> {
         return value;
     }
 
-    get typeName(): string {
-        return 'number';
-    }
+    readonly typeName = 'number';
 
     // Validator - minimum
     // Ensures number is at least the specified value. Templates may use

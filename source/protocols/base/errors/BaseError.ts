@@ -118,11 +118,11 @@ export function isArgumentValidationErrorData(error: unknown): error is Argument
 // Class - BaseError
 // Transport-agnostic error class for Base API errors (GraphQL, RPC, REST, etc.)
 export class BaseError extends Error {
-    readonly name: string;
+    override readonly name: string;
     readonly statusCode: number;
     readonly identifier?: BaseErrorIdentifierType;
-    readonly stack?: string;
-    readonly cause?: BaseError;
+    override readonly stack?: string;
+    override readonly cause?: BaseError;
     readonly extensions?: Readonly<Record<string, unknown>>;
     readonly originalError?: unknown; // Store transport-specific error for debugging
 
@@ -234,7 +234,8 @@ export class BaseError extends Error {
     }
 
     // Static method: Check if error is an "already authenticated" error
-    // TODO: Remove the 403 fallback once base PR #859 ships (409 + ALREADY_AUTHENTICATED error code)
+    // The identifier-less 403 branch is a fallback for backends that answer "already signed in"
+    // with a bare 403 instead of a 409 carrying AlreadyAuthenticated; its removal is tracked as task 0411104
     static isAlreadyAuthenticatedError(error: unknown): error is BaseError {
         if(!(error instanceof BaseError)) return false;
         return (

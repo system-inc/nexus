@@ -6,7 +6,7 @@ describe('BatchingQueue', function() {
 
     beforeEach(function() {
         jest.useFakeTimers();
-        onFlushSpy = jest.fn();
+        onFlushSpy = jest.fn<void, [string[]]>();
     });
 
     afterEach(function() {

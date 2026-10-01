@@ -61,6 +61,17 @@ export type TranslationTemplateType<TSlots extends string = never> = string & {
     readonly [translationSlotsBrand]?: () => TSlots;
 };
 
+/*
+ * Any object that is not a translation template. A branded template is an
+ * intersection, and an intersection is assignable wherever one of its members
+ * is, so its brand object alone would satisfy a plain `object` and smuggle a
+ * template with the wrong slots past a `TranslationTemplateType<TSlots> | object`
+ * union. Pinning the brand to `never` here closes that path: a template's brand
+ * carries a slot function, which `never` refuses, while an ordinary object (a
+ * React element, say) has no brand at all and passes.
+ */
+export type NonTranslationTemplateObjectType = object & { readonly [translationSlotsBrand]?: never };
+
 // Helper - extract the slot union from a TranslationTemplate.
 // `ExtractTranslationSlotsType<TranslationTemplateType<'a' | 'b'>>` → `'a' | 'b'`.
 // `ExtractTranslationSlotsType<string>` → `never`. Plain strings carry no

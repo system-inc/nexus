@@ -20,11 +20,9 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
         return value as TItem[];
     }
 
-    get typeName(): string {
-        return 'array';
-    }
+    readonly typeName = 'array';
 
-    get typeDefault(): TItem[] {
+    override get typeDefault(): TItem[] {
         return [];
     }
 
@@ -46,7 +44,7 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     }
 
     // Override validate to handle per-item validation
-    async validate(value: unknown, path: string[] = []): Promise<SchemaValidationResultInterface<TItem[]>> {
+    override async validate(value: unknown, path: string[] = []): Promise<SchemaValidationResultInterface<TItem[]>> {
         const result: SchemaValidationResultInterface<TItem[]> = {
             valid: true,
             value: [] as TItem[],
@@ -87,29 +85,36 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
         }
 
         const arrayValue = value as unknown[];
-        const validatedArray: TItem[] = [];
 
-        // Validate each item in the array
-        for(let index = 0; index < arrayValue.length; index++) {
-            const item = arrayValue[index];
-            const itemResult = await this.itemSchemaValue.validate(item, [...path, String(index)]);
+        /*
+         * Validate every item concurrently. Each item is validated on its own value at its own path and
+         * no item reads another's result, so only the merge order matters, and the merge below walks the
+         * results in item order. `Array.from` rather than `map` so a hole in a sparse array is still
+         * validated as `undefined`, as the indexed loop this replaces did.
+         */
+        const itemResults = await Promise.all(
+            Array.from(arrayValue, (item, index) => this.itemSchemaValue.validate(item, [...path, String(index)])),
+        );
+        const validatedArray = itemResults.map((itemResult) => itemResult.value);
 
+        // Run array-level validators (like minimumLength, maximumLength) on the validated array
+        // concurrently, for the same reasons as BaseSchema.validate.
+        const validatorResults = await Promise.all(
+            this.validators.map((validator) => Promise.resolve(validator(validatedArray, path))),
+        );
+
+        // Merge the item results and then the validator results, each in order, so errors and
+        // successes are listed exactly as the one-at-a-time loops listed them.
+        result.value = validatedArray;
+        for(const itemResult of itemResults) {
             if(!itemResult.valid) {
                 result.valid = false;
             }
 
             result.errors.push(...itemResult.errors);
             result.successes.push(...itemResult.successes);
-
-            validatedArray.push(itemResult.value);
         }
-
-        result.value = validatedArray;
-
-        // Run array-level validators (like minimumLength, maximumLength)
-        for(const validator of this.validators) {
-            const validatorResult = await validator(result.value, path);
-
+        for(const validatorResult of validatorResults) {
             if(validatorResult.valid === false) {
                 result.valid = false;
             }

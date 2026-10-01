@@ -381,11 +381,6 @@ export class Decimal {
         };
     }
 
-    // The signed coefficient, used where the sign needs to participate in integer arithmetic.
-    private signedCoefficient(): bigint {
-        return this.sign < 0 ? -this.coefficient : this.coefficient;
-    }
-
     /*
      * The base-10 exponent of the leading significant digit, which is what `decimal.js` stores as
      * `e` and what every formatting and rounding decision is expressed against. For 123.45 it is 2.
