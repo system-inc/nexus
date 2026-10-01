@@ -27,7 +27,9 @@ export class PromiseBarrier {
                     this.resolveCallback();
                 }
             })
-            .catch(() => {});
+            .catch(function() {
+                // Swallowed on purpose, for the reason above
+            });
     }
 
     /*

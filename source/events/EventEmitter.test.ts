@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
 import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 import { EventEmitter } from '@nexus/source/events/EventEmitter';
 
@@ -190,7 +191,7 @@ describe('EventEmitter', function() {
                 throw new Error('Handler error');
             });
 
-            const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+            const consoleSpy = jest.spyOn(console, 'error').mockImplementation(noOperation);
 
             emitter.on('simple', workingHandler);
             emitter.on('simple', throwingHandler);
@@ -209,7 +210,7 @@ describe('EventEmitter', function() {
             const workingHandler = jest.fn().mockResolvedValue(undefined);
             const rejectingHandler = jest.fn().mockRejectedValue(new Error('Async error'));
 
-            const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+            const consoleSpy = jest.spyOn(console, 'error').mockImplementation(noOperation);
 
             emitter.on('simple', workingHandler);
             emitter.on('simple', rejectingHandler);
@@ -543,7 +544,10 @@ describe('EventEmitter', function() {
                 }),
             };
 
-            emitter.on('simple', testObject.handler.bind(testObject));
+            // `bind` on a jest mock is `Function.prototype.bind`, typed `any`; a method call keeps the context.
+            emitter.on('simple', function(data) {
+                testObject.handler(data);
+            });
 
             emitter.emit('simple', 'message');
 

@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
 import { PromiseBarrier } from '@nexus/source/coordination/PromiseBarrier';
 import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 
@@ -59,7 +60,7 @@ describe('PromiseBarrier', function() {
             const barrier = new PromiseBarrier();
 
             // Create a promise that's already rejected and catch it
-            const promise = Promise.reject(new Error('test error')).catch(() => {});
+            const promise = Promise.reject(new Error('test error')).catch(noOperation);
 
             barrier.add(promise);
             expect(barrier.size).toBe(1);
@@ -155,8 +156,8 @@ describe('PromiseBarrier', function() {
             const { promise: pendingPromise1, reject: reject1 } = Promise.withResolvers<string>();
             const { promise: pendingPromise2, reject: reject2 } = Promise.withResolvers<number>();
 
-            const promise1 = pendingPromise1.catch(() => {});
-            const promise2 = pendingPromise2.catch(() => {});
+            const promise1 = pendingPromise1.catch(noOperation);
+            const promise2 = pendingPromise2.catch(noOperation);
 
             barrier.add(promise1);
             barrier.add(promise2);
@@ -182,7 +183,7 @@ describe('PromiseBarrier', function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve('success'));
-            barrier.add(Promise.reject(new Error('failure')).catch(() => {}));
+            barrier.add(Promise.reject(new Error('failure')).catch(noOperation));
 
             let waitResolved = false;
             await barrier.wait().then(function() {
@@ -319,7 +320,7 @@ describe('PromiseBarrier', function() {
             );
 
             // Rejecting promise
-            barrier.add(Promise.reject(new Error('rejected')).catch(() => {}));
+            barrier.add(Promise.reject(new Error('rejected')).catch(noOperation));
 
             // Promise that resolves after rejection
             barrier.add(

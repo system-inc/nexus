@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { BackoffTask } from '@nexus/source/coordination/BackoffTask';
+import { neverResolves } from '@nexus/source/coordination/testing/NeverResolves';
 
 // Mock crypto.randomUUID
 Object.defineProperty(global, 'crypto', {
@@ -112,7 +113,7 @@ describe('BackoffTask', function() {
         });
 
         it('should throw error if already running', async function() {
-            const task = jest.fn().mockImplementation(() => new Promise(() => {})); // Never resolves
+            const task = jest.fn().mockImplementation(neverResolves);
             const backoffTask = new BackoffTask(task);
 
             // Purposefully not awaiting to test concurrent run
@@ -183,7 +184,7 @@ describe('BackoffTask', function() {
             const task = jest
                 .fn()
                 .mockRejectedValueOnce(new Error('Attempt 1 failed'))
-                .mockImplementation(() => new Promise(() => {})); // Never resolves
+                .mockImplementation(neverResolves);
 
             const backoffTask = new BackoffTask(task, {
                 maximumAttempts: 3,

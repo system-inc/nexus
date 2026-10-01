@@ -108,6 +108,28 @@ export function createDelayedFunction<T extends (...functionArguments: never[]) 
 }
 
 /**
+ * A function that deliberately does nothing, for the places an API demands a callback and the
+ * honest answer is that there is nothing to do.
+ *
+ * It declares no parameters and returns `void`, which TypeScript lets stand in for any callback that
+ * returns `void`, whatever arguments the caller passes: a subscription cleanup, an event handler that
+ * only exists to drain a stream, a rejection handler that swallows on purpose. One shared, named
+ * function says "nothing, on purpose" where an inline empty function says "maybe unfinished".
+ *
+ * When the reason the callback does nothing is not obvious from the call, say it in a comment above
+ * the call. This function cannot know why its caller has nothing to do.
+ *
+ * @example
+ * // Drain stderr so the child never blocks on a full pipe; the contents are not used
+ * child.stderr.on('data', noOperation);
+ */
+export function noOperation(): void {
+    // Empty by design. Every caller is asking for exactly this: a callback that runs and changes
+    // nothing. The comment is what tells a reader, and the empty-function lint rule, that the
+    // missing body is the behavior rather than a stub someone forgot to fill in.
+}
+
+/**
  * Wraps a function so calls are rate-limited to at most one per interval.
  *
  * The first call in a burst fires immediately and the rest of the window is dropped, which is the

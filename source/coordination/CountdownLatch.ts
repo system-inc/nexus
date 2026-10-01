@@ -9,7 +9,11 @@ export class CountdownLatch {
 
     constructor(initialCount: number) {
         this.count = initialCount;
-        this.resolveFunction = () => {};
+        this.resolveFunction = function() {
+            // A placeholder until the executor below hands over the real resolve. The executor runs
+            // synchronously, so this is never the one called. Written inline rather than borrowed
+            // from Function.ts because the coordination primitives import nothing.
+        };
         this.promise = new Promise<void>((resolve) => {
             this.resolveFunction = resolve;
         });
