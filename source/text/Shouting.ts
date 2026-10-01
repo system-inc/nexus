@@ -73,6 +73,9 @@ const allowedUppercaseTokens = new Set([
     'SID',
     'DTO',
     'NET',
+    // The address resolution protocol, named in prose about how a device finds its neighbors. The
+    // vowel heuristic reads it as a word.
+    'ARP',
 
     // Standards and formats read as nouns in prose, the way SQL and JSON already are. A file
     // format, a spec, or a query language is something a sentence can be about; a literal constant
@@ -251,6 +254,8 @@ const allowedUppercaseTokens = new Set([
     'DOS',
     'ESC',
     'GUI',
+    // A terminal interface, the text-mode sibling of GUI, named the same way.
+    'TUI',
     /*
      * PATH is the one environment variable that is also a place. "On the PATH", "PATH lookup", "it
      * resolves because PATH carries ./node_modules/.bin" are all sentences about where the shell
@@ -271,6 +276,8 @@ const allowedUppercaseTokens = new Set([
     'CSS',
     'HTML',
     'XML',
+    // An XML section that holds raw text, named in prose about escaping it.
+    'CDATA',
     'YAML',
     'CSV',
     'PDF',
@@ -293,6 +300,8 @@ const allowedUppercaseTokens = new Set([
     'HEVC',
     'AAC',
     'RIFF',
+    // Apple's Core Audio Format, the container the macOS speech tools write.
+    'CAF',
     'OGG',
     'YUV',
     'VINT',
@@ -555,6 +564,16 @@ export function maskCodeAndCommands(text: string): string {
      * does not, because the run after the apostrophe contains spaces.
      */
     masked = masked.replace(/'[A-Za-z0-9_.\-/]+'/g, function(match) {
+        return ' '.repeat(match.length);
+    });
+    /*
+     * A quoted all-caps phrase is a literal too, spaces and all: `'RENAME COLUMN'` names an SQL clause.
+     *
+     * Kept apart from the token pattern above so prose stays safe: the run must start and end on a
+     * capital, digit or underscore and hold only capitals and token punctuation, so "the caller's job
+     * and you must NOT" still cannot pair its apostrophe with a later one. Mirrors cohere's shouting.go.
+     */
+    masked = masked.replace(/(?<![A-Za-z0-9])'[A-Z0-9_][A-Z0-9_ .,:=\-/]*[A-Z0-9_]'(?![A-Za-z0-9])/g, function(match) {
         return ' '.repeat(match.length);
     });
     /*
