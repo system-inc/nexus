@@ -349,7 +349,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-unnecessary-boolean-literal-compare': 'error',
     '@typescript-eslint/no-confusing-non-null-assertion': 'error',
     '@typescript-eslint/no-non-null-asserted-nullish-coalescing': 'error',
-    '@typescript-eslint/non-nullable-type-assertion-style': 'error',
+    // Off: its fix writes `x!`, which no-non-null-assertion forbids; the two rules contradicted each other
+    '@typescript-eslint/non-nullable-type-assertion-style': 'off',
     'no-implicit-coercion': 'error',
 
     /*
