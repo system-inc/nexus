@@ -77,7 +77,7 @@ export default createLintRule<[], MessageIdsType>({
             }
 
             function isEventHandlerKeyName(name: string | undefined): boolean {
-                return Boolean(name) && /^on[A-Z]/.test(name);
+                return name !== undefined && /^on[A-Z]/.test(name);
             }
 
             if(node.parent) {
