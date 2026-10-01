@@ -163,7 +163,13 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // Correctness: constructs whose result is silently discarded or never reachable
     'array-callback-return': 'error',
-    'consistent-return': 'error',
+    /*
+     * Off, because it cannot see types. It flags exhaustive switches whose end the checker proves
+     * unreachable, and effects typed `void | Destructor`. TypeScript's noImplicitReturns catches the
+     * real fall-off-the-end bug, and a type-aware rule being built in Cohere enforces `return;` only
+     * in void functions and `return undefined;` everywhere else.
+     */
+    'consistent-return': 'off',
     'no-constructor-return': 'error',
     'no-promise-executor-return': 'error',
     'no-unreachable-loop': 'error',
@@ -176,7 +182,13 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // Async: an await that does nothing, and a promise nobody waits for
     'require-await': 'error',
-    'no-await-in-loop': 'error',
+    /*
+     * Off, because it cannot tell a loop that must be sequential from one that need not be. On ahra
+     * roughly three in four of its findings were pagination, retries, polling, or ordered output, and
+     * a rule that is wrong that often teaches everyone to suppress it unread. Cohere replaces it with
+     * a rule that fires only where the iterations are provably independent.
+     */
+    'no-await-in-loop': 'off',
     'require-atomic-updates': 'error',
     '@typescript-eslint/return-await': 'error',
     '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
@@ -308,7 +320,12 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // A comparison that cannot fail, or an assertion arguing with itself
     'no-self-compare': 'error',
-    'no-eq-null': 'error',
+    /*
+     * Off, because eqeqeq already forbids every `==`, `== null` included, so this rule only reported
+     * the same line a second time. A missing value is written as what its type allows: `=== null`,
+     * `=== undefined`, or both.
+     */
+    'no-eq-null': 'off',
     '@typescript-eslint/no-unnecessary-boolean-literal-compare': 'error',
     '@typescript-eslint/no-confusing-non-null-assertion': 'error',
     '@typescript-eslint/no-non-null-asserted-nullish-coalescing': 'error',
