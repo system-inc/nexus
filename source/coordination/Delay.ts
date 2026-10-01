@@ -41,16 +41,16 @@ export function backoffNext(
     }
 
     // Calculate exponential backoff time (2^attempt * min)
-    let backoff = Math.min(minimumMilliseconds * 2 ** (attempt - 1), maximumMilliseconds);
+    let backoffMilliseconds = Math.min(minimumMilliseconds * 2 ** (attempt - 1), maximumMilliseconds);
 
     // Apply jitter by randomizing between 50% and 100% of the backoff time
     if(jitter) {
-        backoff = Math.floor(backoff * (0.5 + Math.random() * 0.5));
+        backoffMilliseconds = Math.floor(backoffMilliseconds * (0.5 + Math.random() * 0.5));
     }
 
-    backoff = Math.min(Math.max(backoff, minimumMilliseconds), maximumMilliseconds);
+    backoffMilliseconds = Math.min(Math.max(backoffMilliseconds, minimumMilliseconds), maximumMilliseconds);
 
-    return backoff;
+    return backoffMilliseconds;
 }
 
 /**

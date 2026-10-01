@@ -75,8 +75,8 @@ export function titleCase(string: string): string {
     const wordsToUppercase = ['id', 'api', 'url', 'ip'];
 
     // Helper function to perform the title casing, ignoring specific words.
-    const toTitleCase = function(string: string): string {
-        return string.replace(/\w\S*/g, function(word) {
+    const toTitleCase = function(text: string): string {
+        return text.replace(/\w\S*/g, function(word) {
             const lowerWord = word.toLowerCase();
             if(wordsToLowercase.includes(lowerWord)) {
                 return lowerWord;
@@ -223,33 +223,33 @@ export function slug(string: string | null | undefined, maximumLength: number = 
     }
 
     // Remove all apostrophes
-    let slug = string.replace(/'/g, '');
-    slug = slug.replace(/’/g, '');
+    let slugText = string.replace(/'/g, '');
+    slugText = slugText.replace(/’/g, '');
 
     // Remove all quotes
-    slug = slug.replace(/"/g, '');
-    slug = slug.replace(/“/g, '');
-    slug = slug.replace(/”/g, '');
+    slugText = slugText.replace(/"/g, '');
+    slugText = slugText.replace(/“/g, '');
+    slugText = slugText.replace(/”/g, '');
 
     // Replace all non-word characters with a space (Unicode-aware to support non-Latin scripts)
-    slug = slug.replace(/[^\p{L}\p{N}_]/gu, ' ');
+    slugText = slugText.replace(/[^\p{L}\p{N}_]/gu, ' ');
 
     // Replace multiple spaces with a single space
-    slug = slug.replace(/\s+/g, ' ');
+    slugText = slugText.replace(/\s+/g, ' ');
 
     // Trim leading and trailing spaces
-    slug = slug.trim();
+    slugText = slugText.trim();
 
     // Lowercase the slug
-    slug = slug.toLowerCase();
+    slugText = slugText.toLowerCase();
 
     // Replace spaces with hyphens
-    slug = slug.replace(/\s/g, '-');
+    slugText = slugText.replace(/\s/g, '-');
 
     // Truncate the slug
-    slug = slug.substring(0, maximumLength);
+    slugText = slugText.substring(0, maximumLength);
 
-    return slug;
+    return slugText;
 }
 
 /**
@@ -262,8 +262,8 @@ export function slug(string: string | null | undefined, maximumLength: number = 
  * @example
  * slugToTitleCase('ready-for-review') // Returns "Ready For Review"
  */
-export function slugToTitleCase(slug: string): string {
-    return titleCase(slug.replaceAll('-', ' '));
+export function slugToTitleCase(slugText: string): string {
+    return titleCase(slugText.replaceAll('-', ' '));
 }
 
 /**

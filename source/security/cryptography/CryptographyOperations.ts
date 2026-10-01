@@ -30,13 +30,13 @@ export async function hash(data: BufferSource | string, format: 'base64' | 'hex'
     if(typeof data === 'string') {
         data = new TextEncoder().encode(data);
     }
-    const hash = await crypto.subtle.digest(
+    const hashBuffer = await crypto.subtle.digest(
         {
             name: 'SHA-256',
         },
         data,
     );
-    return format === 'hex' ? bytesToHex(hash) : bytesToBase64(hash);
+    return format === 'hex' ? bytesToHex(hashBuffer) : bytesToBase64(hashBuffer);
 }
 
 // Hashes an object and returns the hash as a base64 or hex encoded string.

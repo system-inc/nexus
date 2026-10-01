@@ -164,8 +164,8 @@ export function bytesToScaledUnits(
     const roundingMode = options?.roundingMode ?? 'Round';
 
     // Helper - applyRounding
-    function applyRounding(value: number, decimals: number, mode: 'Floor' | 'Ceil' | 'Round'): number {
-        const multiplier = 10 ** decimals;
+    function applyRounding(value: number, decimalPlaces: number, mode: 'Floor' | 'Ceil' | 'Round'): number {
+        const multiplier = 10 ** decimalPlaces;
 
         switch(mode) {
             case 'Floor':
@@ -183,14 +183,14 @@ export function bytesToScaledUnits(
         value: number,
         unit: UnitNameType,
         style: 'Short' | 'Long' | 'Narrow',
-        decimals: number,
-        trimZeros: boolean,
+        decimalPlaces: number,
+        trimTrailingZeros: boolean,
     ): string {
         // Format the value with specified decimal places
-        let formattedValue = value.toFixed(decimals);
+        let formattedValue = value.toFixed(decimalPlaces);
 
         // Trim trailing zeros if requested
-        if(trimZeros) {
+        if(trimTrailingZeros) {
             formattedValue = parseFloat(formattedValue).toString();
         }
 
