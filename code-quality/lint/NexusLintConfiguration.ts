@@ -290,7 +290,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // The shorter spelling the language already provides
     'operator-assignment': 'error',
-    'logical-assignment-operators': 'error',
+    // `if(!x) x = y` is `x ||= y` too. cohere enforces this, and the two gates must agree.
+    'logical-assignment-operators': ['error', 'always', { enforceForIfStatements: true }],
     'prefer-exponentiation-operator': 'error',
     'prefer-numeric-literals': 'error',
     'prefer-object-spread': 'error',
