@@ -397,12 +397,13 @@ function hasClassTypeAnnotation(node: TypeScriptEsTree.VariableDeclarator): bool
      * looks like (`: Client`, `: TasksSqliteDatabase`), and exclude the suffixes our conventions give
      * to shapes rather than to classes.
      *
-     * Tested loosely against both `null` and `undefined`, because the two parsers spell "absent"
-     * differently: `@typescript-eslint/parser` omits the property, while oxlint sets it to `null`. A
-     * strict `!== undefined` passed under ESLint and rejected every bare annotation under oxlint,
-     * which is how `discordClient` came to be told it should be PascalCase.
+     * Tested against both `null` and `undefined`, though the declared type admits only `undefined`,
+     * because the two parsers spell "absent" differently: `@typescript-eslint/parser` omits the
+     * property, while oxlint sets it to `null`. A lone `!== undefined` passed under ESLint and
+     * rejected every bare annotation under oxlint, which is how `discordClient` came to be told it
+     * should be PascalCase.
      */
-    if(annotation.typeArguments != null) return false;
+    if(annotation.typeArguments !== null && annotation.typeArguments !== undefined) return false;
 
     /*
      * The annotation alone still cannot tell a class from a type alias for a plain object —

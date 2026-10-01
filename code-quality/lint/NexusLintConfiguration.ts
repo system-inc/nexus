@@ -101,7 +101,7 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // `any` is not a type, it is a request to stop checking. Rest arguments are exempt because a
     // wrapper that forwards an unknown signature does not know its own parameters
-    '@typescript-eslint/no-explicit-any': ['error', { ignoreRestArgs: true }],
+    '@typescript-eslint/no-explicit-any': 'error',
 
     // An un-awaited promise swallows its own rejection, so the failure reaches no catch and no log
     '@typescript-eslint/no-floating-promises': 'error',
@@ -125,7 +125,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // An empty block is either a mistake or a decision, and only the second deserves to survive.
     // Catches are exempt because swallowing on purpose is a real choice
-    'no-empty': ['error', { allowEmptyCatch: true }],
+    // An empty catch is a decision, so it says why in a comment; no allowance for silent ones
+    'no-empty': 'error',
 
     // The type-only form erases at build time and states intent, so a later value-position use
     // fails at the import line rather than at the call site. Auto-fixable
@@ -189,14 +190,20 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
      * a rule that fires only where the iterations are provably independent.
      */
     'no-await-in-loop': 'off',
-    'require-atomic-updates': 'error',
+    /*
+     * Off, because it flags any write after an await to something read before it. On ahra none of its 39
+     * findings was a read-modify-write, so none could lose an update. Cohere replaces it with a rule that
+     * fires only when the written value is computed from that same location read before the suspension.
+     */
+    'require-atomic-updates': 'off',
     '@typescript-eslint/return-await': 'error',
     '@typescript-eslint/use-unknown-in-catch-callback-variable': 'error',
 
     // Errors carry a stack and a type; a thrown literal carries neither
     'no-throw-literal': 'error',
     '@typescript-eslint/only-throw-error': 'error',
-    'prefer-promise-reject-errors': 'error',
+    // Off: @typescript-eslint/prefer-promise-reject-errors is the type-aware version of the same rule
+    'prefer-promise-reject-errors': 'off',
     '@typescript-eslint/prefer-promise-reject-errors': 'error',
 
     // `any` reaching a call, a member, or a return is the type system going quiet
@@ -230,7 +237,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-use-before-define': 'error',
     'block-scoped-var': 'error',
     'vars-on-top': 'error',
-    'no-implicit-globals': 'error',
+    // Off: moduleDetection force makes every file a module, so there is no global scope left to leak into
+    'no-implicit-globals': 'off',
     'no-label-var': 'error',
     'no-multi-assign': 'error',
     'no-param-reassign': 'error',
@@ -248,7 +256,17 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-alert': 'error',
     'no-proto': 'error',
     'no-extend-native': 'error',
-    'no-restricted-globals': 'error',
+    // `Buffer` is Node's global and does not exist on Workers, where Nexus also runs, and
+    // @cloudflare/workers-types declares it `any`, so every call through it goes unchecked. The
+    // web-standard byte helpers in encoding/ByteEncoding cover what it was used for
+    'no-restricted-globals': [
+        'error',
+        {
+            name: 'Buffer',
+            message:
+                '`Buffer` is the Node global, and it does not exist on Cloudflare Workers, which is why @cloudflare/workers-types declares it `any`: nothing read through it is checked. Use the byte helpers in @nexus/source/encoding/ByteEncoding instead: utf8ToBytes / bytesToUtf8, base64ToBytes / bytesToBase64, base64UrlToBytes / bytesToBase64Url, hexToBytes / bytesToHex, concatenateBytes, utf8ByteLength, byteView, and `new Uint8Array(length)` for Buffer.alloc. A Buffer a Node API hands back (readFileSync, cipher.update) is already typed; keep using it as the Uint8Array it is..',
+        },
+    ],
     '@typescript-eslint/no-restricted-types': 'error',
 
     // Removed from the language in strict mode, kept alive by old tutorials. `arguments.callee`
@@ -299,6 +317,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-extra-bind': 'error',
     'no-extra-label': 'error',
     'no-labels': 'error',
+    // The base rule from eslint:recommended only sees #private names; the typed extension supersedes it
+    'no-unused-private-class-members': 'off',
     '@typescript-eslint/no-unused-private-class-members': 'error',
     '@typescript-eslint/no-unnecessary-qualifier': 'error',
     '@typescript-eslint/no-unnecessary-type-parameters': 'error',
@@ -332,11 +352,15 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/non-nullable-type-assertion-style': 'error',
     'no-implicit-coercion': 'error',
 
-    // Enums we cannot narrow, and deletes we cannot follow
-    '@typescript-eslint/prefer-enum-initializers': 'error',
-    '@typescript-eslint/prefer-literal-enum-member': 'error',
+    /*
+     * Enums we cannot narrow. The two enum-shape rules are off because consistency-no-enum bans enums,
+     * so they could only ever fire inside fixtures of a banned construct. no-dynamic-delete is off
+     * because it is taste wearing a correctness badge: TypeScript already owns the real hazard.
+     */
+    '@typescript-eslint/prefer-enum-initializers': 'off',
+    '@typescript-eslint/prefer-literal-enum-member': 'off',
     '@typescript-eslint/no-mixed-enums': 'error',
-    '@typescript-eslint/no-dynamic-delete': 'error',
+    '@typescript-eslint/no-dynamic-delete': 'off',
     '@typescript-eslint/no-misused-spread': 'error',
 
     // Control flow that reads as one shape and runs as another
@@ -345,7 +369,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'default-case-last': 'error',
     'guard-for-in': 'error',
     'no-inner-declarations': 'error',
-    'no-loop-func': 'error',
+    // Off: block-scoped let and const already give each iteration its own binding; the bug it guards is a var-era one
+    'no-loop-func': 'off',
     'no-sequences': 'error',
     'no-return-assign': 'error',
     'no-unexpected-multiline': 'error',
@@ -364,5 +389,6 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // Ceilings, so a file or a callback chain stays readable
     'max-classes-per-file': 'error',
     'max-nested-callbacks': 'error',
-    'no-warning-comments': 'error',
+    // decoration lets a JSDoc-style `* TODO:` count too, so no warning comment hides behind a leading star
+    'no-warning-comments': ['error', { decoration: ['*'] }],
 };
