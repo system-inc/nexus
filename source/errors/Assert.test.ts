@@ -1,39 +1,24 @@
 // Dependencies - Nexus
-import { assert } from '@nexus/source/errors/Assert';
+import { assert, required } from '@nexus/source/errors/Assert';
 
 describe('Assert Utilities', function() {
     describe('assert', function() {
         test('should not throw when condition is true', function() {
             expect(function() {
-                assert(true);
+                assert(true, 'True is true.');
             }).not.toThrow();
             expect(function() {
-                assert(1 > 0);
+                assert(1 > 0, 'One is greater than zero.');
             }).not.toThrow();
             expect(function() {
-                assert('hello' === 'hello');
+                assert('hello'.startsWith('he'), 'The literal starts with he.');
             }).not.toThrow();
             expect(function() {
-                assert([1, 2, 3].length === 3);
+                assert([1, 2, 3].length === 3, 'The literal holds three numbers.');
             }).not.toThrow();
         });
 
-        test('should throw with default message when condition is false', function() {
-            expect(function() {
-                assert(false);
-            }).toThrow('Assertion failed');
-            expect(function() {
-                assert(1 > 2);
-            }).toThrow('Assertion failed');
-            expect(function() {
-                assert(('world' as string) === 'hello');
-            }).toThrow('Assertion failed');
-            expect(function() {
-                assert([].length > 0);
-            }).toThrow('Assertion failed');
-        });
-
-        test('should throw with custom message when provided', function() {
+        test('should throw with the message when condition is false', function() {
             expect(function() {
                 assert(false, 'Custom error message');
             }).toThrow('Custom error message');
@@ -41,162 +26,101 @@ describe('Assert Utilities', function() {
                 assert(1 > 2, 'Math is broken');
             }).toThrow('Math is broken');
             expect(function() {
-                assert(false, 'Value should not be null');
-            }).toThrow('Value should not be null');
+                assert(('world' as string) === 'hello', 'The strings differ');
+            }).toThrow('The strings differ');
+            expect(function() {
+                assert([].length > 0, 'The array is empty');
+            }).toThrow('The array is empty');
         });
 
-        test('should handle truthy expressions correctly', function() {
-            expect(function() {
-                assert(1 > 0);
-            }).not.toThrow();
-            expect(function() {
-                assert('test'.length > 0);
-            }).not.toThrow();
-            expect(function() {
-                assert([1].length > 0);
-            }).not.toThrow();
-            expect(function() {
-                assert(typeof {} === 'object');
-            }).not.toThrow();
-            expect(function() {
-                assert(Infinity > 0);
-            }).not.toThrow();
-            expect(function() {
-                assert(-1 < 0);
-            }).not.toThrow();
-        });
-
-        test('should handle falsy expressions correctly', function() {
-            expect(function() {
-                assert(0 > 1);
-            }).toThrow('Assertion failed');
-            expect(function() {
-                assert(''.length > 0);
-            }).toThrow('Assertion failed');
-
-            const nullValue: null | string = null;
-            const undefinedValue: undefined | string = undefined;
-            expect(function() {
-                assert(nullValue === 'test');
-            }).toThrow('Assertion failed');
-            expect(function() {
-                assert(undefinedValue === 'test');
-            }).toThrow('Assertion failed');
-            expect(function() {
-                assert(!isNaN(Number('hello')));
-            }).toThrow('Assertion failed');
-        });
-
-        test('should handle boolean expressions', function() {
-            const object = { value: 42 };
-
-            expect(function() {
-                assert(object.value === 42);
-            }).not.toThrow();
-            expect(function() {
-                assert(object.value !== 42);
-            }).toThrow();
-            expect(function() {
-                assert(object.value > 40);
-            }).not.toThrow();
-            expect(function() {
-                assert(object.value < 40);
-            }).toThrow();
-        });
-
-        test('should handle undefined message parameter', function() {
-            expect(function() {
-                assert(false, undefined);
-            }).toThrow('Assertion failed');
-        });
-
-        test('should handle empty string message', function() {
+        test('should fall back to a generic message when the message is empty', function() {
             expect(function() {
                 assert(false, '');
             }).toThrow('Assertion failed');
         });
 
-        test('should handle multiline custom messages', function() {
+        test('should check truthiness of conditions that are not booleans', function() {
+            expect(function() {
+                assert('text', 'A non-empty string is truthy.');
+            }).not.toThrow();
+            expect(function() {
+                assert({}, 'An object is truthy.');
+            }).not.toThrow();
+            expect(function() {
+                assert(Infinity, 'Infinity is truthy.');
+            }).not.toThrow();
+
+            expect(function() {
+                assert(0, 'Zero is falsy');
+            }).toThrow('Zero is falsy');
+            expect(function() {
+                assert('', 'The empty string is falsy');
+            }).toThrow('The empty string is falsy');
+            expect(function() {
+                assert(null, 'Null is falsy');
+            }).toThrow('Null is falsy');
+            expect(function() {
+                assert(undefined, 'Undefined is falsy');
+            }).toThrow('Undefined is falsy');
+            expect(function() {
+                assert(Number.NaN, 'Not a number is falsy');
+            }).toThrow('Not a number is falsy');
+        });
+
+        test('should narrow a maybe-missing value to present', function() {
+            const values: (string | undefined)[] = ['hello'];
+            const firstValue = values[0];
+            assert(firstValue !== undefined, 'The array literal above holds one string.');
+
+            // This line compiles only because assert narrowed firstValue from `string | undefined` to `string`.
+            const narrowedValue: string = firstValue;
+            expect(narrowedValue.length).toBe(5);
+        });
+
+        test('should narrow a union through a type check', function() {
+            const value: unknown = 'hello';
+            assert(typeof value === 'string', 'The value above is a string literal.');
+
+            // This line compiles only because assert narrowed value from `unknown` to `string`.
+            const narrowedValue: string = value;
+            expect(narrowedValue.toUpperCase()).toBe('HELLO');
+        });
+
+        test('should require a message', function() {
+            // This line compiles only while the message parameter is required: an optional parameter
+            // would admit undefined, and the conditional type would resolve to false.
+            const messageIsRequired: undefined extends Parameters<typeof assert>[1] ? false : true = true;
+            expect(messageIsRequired).toBe(true);
+        });
+
+        test('should throw Error instances with the message', function() {
+            const customMessage = 'Custom assertion error';
+            let caughtError: unknown;
+            try {
+                assert(false, customMessage);
+            }
+            catch(error: unknown) {
+                caughtError = error;
+            }
+            expect(caughtError).toBeInstanceOf(Error);
+            expect((caughtError as Error).message).toBe(customMessage);
+        });
+
+        test('should handle multiline and special character messages', function() {
             const multilineMessage = 'This is a multiline\nerror message\nwith details';
             expect(function() {
                 assert(false, multilineMessage);
             }).toThrow(multilineMessage);
-        });
 
-        test('should handle special characters in custom messages', function() {
             const specialMessage = 'Error: assertion failed! @#$%^&*()';
             expect(function() {
                 assert(false, specialMessage);
             }).toThrow(specialMessage);
         });
 
-        test('should throw Error instances', function() {
-            try {
-                assert(false);
-            }
-            catch(error: unknown) {
-                expect(error).toBeInstanceOf(Error);
-                expect((error as Error).message).toBe('Assertion failed');
-            }
-        });
-
-        test('should throw Error instances with custom message', function() {
-            const customMessage = 'Custom assertion error';
-            try {
-                assert(false, customMessage);
-            }
-            catch(error: unknown) {
-                expect(error).toBeInstanceOf(Error);
-                expect((error as Error).message).toBe(customMessage);
-            }
-        });
-
-        test('should work with complex boolean expressions', function() {
-            const array = [1, 2, 3, 4, 5];
-
+        test('should report the first failing assertion in a loop', function() {
             expect(function() {
-                assert(array.includes(3));
-            }).not.toThrow();
-            expect(function() {
-                assert(array.includes(10));
-            }).toThrow();
-            expect(function() {
-                assert(array.every((x) => x > 0));
-            }).not.toThrow();
-            expect(function() {
-                assert(array.every((x) => x > 3));
-            }).toThrow();
-            expect(function() {
-                assert(array.some((x) => x > 3));
-            }).not.toThrow();
-            expect(function() {
-                assert(array.some((x) => x > 10));
-            }).toThrow();
-        });
-
-        test('should work with function calls returning booleans', function() {
-            const isEven = (value: number) => value % 2 === 0;
-            const isPositive = (value: number) => value > 0;
-
-            expect(function() {
-                assert(isEven(4));
-            }).not.toThrow();
-            expect(function() {
-                assert(isEven(3));
-            }).toThrow();
-            expect(function() {
-                assert(isPositive(5));
-            }).not.toThrow();
-            expect(function() {
-                assert(isPositive(-1));
-            }).toThrow();
-        });
-
-        test('should handle assertions in loops and iterations', function() {
-            const numbers = [1, 2, 3, 4, 5];
-
-            expect(function() {
-                numbers.forEach(function(numberValue) {
+                [1, 2, 3].forEach(function(numberValue) {
                     assert(numberValue > 0, `Number ${numberValue} should be positive`);
                 });
             }).not.toThrow();
@@ -207,87 +131,73 @@ describe('Assert Utilities', function() {
                 });
             }).toThrow('Number -3 should be positive');
         });
+    });
 
-        test('should work with type guards and type checking', function() {
-            const value: unknown = 'hello';
+    describe('required', function() {
+        test('should return the value when it is present', function() {
+            expect(required('hello', 'The literal is a string.')).toBe('hello');
+            expect(required(42, 'The literal is a number.')).toBe(42);
 
-            expect(function() {
-                assert(typeof value === 'string');
-            }).not.toThrow();
-            expect(function() {
-                assert(typeof value === 'number');
-            }).toThrow();
-
-            const object: Record<string, unknown> = { name: 'test' };
-            expect(function() {
-                assert('name' in object);
-            }).not.toThrow();
-            expect(function() {
-                assert('age' in object);
-            }).toThrow();
+            const object = { name: 'test' };
+            expect(required(object, 'The object literal is present.')).toBe(object);
         });
 
-        test('should handle promise-related assertions (synchronous)', function() {
-            const promise = Promise.resolve(42);
-
-            expect(function() {
-                assert(promise instanceof Promise);
-            }).not.toThrow();
-            expect(function() {
-                assert(typeof promise.then === 'function');
-            }).not.toThrow();
+        test('should pass falsy values that are present', function() {
+            expect(required(0, 'Zero is a present number.')).toBe(0);
+            expect(required('', 'The empty string is a present string.')).toBe('');
+            expect(required(false, 'False is a present boolean.')).toBe(false);
+            expect(required(Number.NaN, 'Not a number is a present number.')).toBeNaN();
         });
 
-        test('should work with regex and pattern matching', function() {
-            const email = 'test@example.com';
-            const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        test('should throw with the message when the value is null or undefined', function() {
+            expect(function() {
+                required(null, 'The value was null');
+            }).toThrow('The value was null');
+            expect(function() {
+                required(undefined, 'The value was undefined');
+            }).toThrow('The value was undefined');
 
+            const values: number[] = [];
             expect(function() {
-                assert(emailPattern.test(email));
-            }).not.toThrow();
-            expect(function() {
-                assert(emailPattern.test('invalid-email'));
-            }).toThrow();
+                required(values[0], 'The array has no first element');
+            }).toThrow('The array has no first element');
         });
 
-        test('should handle nested object property assertions', function() {
-            const user = {
-                profile: {
-                    settings: {
-                        notifications: true,
-                    },
-                },
-            };
-
+        test('should fall back to a generic message when the message is empty', function() {
             expect(function() {
-                assert(user.profile.settings.notifications);
-            }).not.toThrow();
-            expect(function() {
-                assert(!user.profile.settings.notifications);
-            }).toThrow();
+                required(undefined, '');
+            }).toThrow('Required value was missing');
         });
 
-        test('should work in practical scenarios', function() {
-            // Configuration validation
-            const configuration = { apiUrl: 'https://api.example.com', timeout: 5000 };
-            expect(function() {
-                assert(configuration.apiUrl.startsWith('https://'), 'API URL must use HTTPS');
-                assert(configuration.timeout > 0, 'Timeout must be positive');
-            }).not.toThrow();
+        test('should throw Error instances with the message', function() {
+            let caughtError: unknown;
+            try {
+                required(undefined, 'The map has no entry for this key');
+            }
+            catch(error: unknown) {
+                caughtError = error;
+            }
+            expect(caughtError).toBeInstanceOf(Error);
+            expect((caughtError as Error).message).toBe('The map has no entry for this key');
+        });
 
-            // Array bounds checking
-            const items = ['a', 'b', 'c'];
-            const index = 1;
-            expect(function() {
-                assert(index >= 0 && index < items.length, `Index ${index} out of bounds`);
-            }).not.toThrow();
+        test('should narrow the returned value to present', function() {
+            const parts = 'alpha-beta'.split('-');
 
-            // State validation
-            const state = { isLoading: false, data: [1, 2, 3] };
-            expect(function() {
-                assert(!state.isLoading, 'Cannot access data while loading');
-                assert(state.data.length > 0, 'Data should not be empty');
-            }).not.toThrow();
+            // This line compiles only because required returns `string`, not `string | undefined`.
+            const firstPart: string = required(parts[0], 'Splitting a string always yields at least one part.');
+            expect(firstPart).toBe('alpha');
+
+            const lookup = new Map<string, number>([['one', 1]]);
+            // This line compiles only because required strips undefined from the map lookup's type.
+            const lookedUpValue: number = required(lookup.get('one'), 'The map literal above holds the key one.');
+            expect(lookedUpValue).toBe(1);
+        });
+
+        test('should require a message', function() {
+            // This line compiles only while the message parameter is required.
+            const messageIsRequired: undefined extends Parameters<typeof required>[1] ? false : true = true;
+            expect(messageIsRequired).toBe(true);
         });
     });
 });
