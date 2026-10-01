@@ -20,18 +20,16 @@ export async function decrypt(
 
     // If data is a string, convert to buffer
     // all string inputs to the system are base64 encoded
-    if(typeof data === 'string') {
-        data = base64ToBytes(data);
-    }
+    const dataBuffer = typeof data === 'string' ? base64ToBytes(data) : data;
 
     // Create views into the buffer, this avoids copying the data
-    if(ArrayBuffer.isView(data)) {
-        iv = new Uint8Array(data.buffer, data.byteOffset, 12);
-        ciphertext = new Uint8Array(data.buffer, data.byteOffset + 12, data.byteLength - 12);
+    if(ArrayBuffer.isView(dataBuffer)) {
+        iv = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset, 12);
+        ciphertext = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset + 12, dataBuffer.byteLength - 12);
     }
     else {
-        iv = new Uint8Array(data, 0, 12);
-        ciphertext = new Uint8Array(data, 12);
+        iv = new Uint8Array(dataBuffer, 0, 12);
+        ciphertext = new Uint8Array(dataBuffer, 12);
     }
 
     const algorithm: AesGcmParams = {
@@ -84,10 +82,10 @@ export function decryptString(
 
     const type = parseInt(kind, 10) as EncryptedDataKindType;
 
-    if(type == EncryptedDataKind.String) {
+    if(type === EncryptedDataKind.String) {
         return decryptToString(cipherText, key, authenticatedData);
     }
-    else if(type == EncryptedDataKind.Buffer) {
+    else if(type === EncryptedDataKind.Buffer) {
         return decrypt(cipherText, key, authenticatedData);
     }
 

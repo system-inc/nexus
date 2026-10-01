@@ -28,13 +28,20 @@ export type AbstractConstructorType<
 export type AnyConstructorType<T = object, A extends unknown[] = any[]> =
     ConstructorType<T, A> | AbstractConstructorType<T, A>;
 
+// True for a prototype object carrying a constructor function. A null prototype has none.
+function isPrototypeWithConstructor(prototype: unknown): boolean {
+    return (
+        typeof prototype === 'object' &&
+        prototype !== null &&
+        'constructor' in prototype &&
+        typeof prototype.constructor === 'function'
+    );
+}
+
 // Determines if a value is a constructor function.
 export function isConstructor(value: unknown): value is ConstructorType {
-    return (
-        typeof value === 'function' &&
-        typeof value.prototype === 'object' &&
-        typeof value.prototype.constructor === 'function'
-    );
+    // `Function.prototype` is typed `any`, so it is handed over as the unknown it really is.
+    return typeof value === 'function' && isPrototypeWithConstructor(value.prototype);
 }
 
 /**
@@ -118,7 +125,7 @@ export function isEnumLike(value: unknown): value is EnumLikeType {
     }
 
     // Only allow plain objects or objects with null prototype
-    const valuePrototype = Object.getPrototypeOf(value);
+    const valuePrototype: unknown = Object.getPrototypeOf(value);
     return valuePrototype === Object.prototype || valuePrototype === null;
 }
 

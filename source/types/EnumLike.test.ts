@@ -4,8 +4,11 @@
  * asserting against object literals and proving nothing about the function under test.
  */
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
+import { assert } from '@nexus/source/errors/Assert';
 import type { EnumLikeType, NestedEnumLikeType } from '@nexus/source/types/ClassTypes';
 import { isEnumLike } from '@nexus/source/types/ClassTypes';
+import { isObjectRecord } from '@nexus/source/validation/Guard';
 
 describe('EnumLike', function() {
     // Test enums and enum-like objects
@@ -254,8 +257,10 @@ describe('EnumLike', function() {
             });
 
             test('functions', function() {
-                const regularFunction = function() {};
-                const arrowFunction = () => {};
+                const regularFunction = function() {
+                    // Empty: only that it is a function is under test
+                };
+                const arrowFunction = () => { /* Empty: only that it is a function is under test */ };
                 expect(isEnumLike(regularFunction)).toBe(false);
                 expect(isEnumLike(arrowFunction)).toBe(false);
             });
@@ -268,7 +273,7 @@ describe('EnumLike', function() {
 
             test('built-in objects with prototypes', function() {
                 expect(isEnumLike(new Date())).toBe(false);
-                expect(isEnumLike(new RegExp('test'))).toBe(false);
+                expect(isEnumLike(/test/)).toBe(false);
                 expect(isEnumLike(new Error('test'))).toBe(false);
                 expect(isEnumLike(new Map())).toBe(false);
                 expect(isEnumLike(new Set())).toBe(false);
@@ -277,20 +282,22 @@ describe('EnumLike', function() {
 
         describe('edge cases', function() {
             test('objects created with Object.create(null)', function() {
-                const nullPrototypeObject = Object.create(null);
-                nullPrototypeObject.KEY = 'value';
+                const nullPrototypeObject: unknown = Object.create(null);
+                assert(isObjectRecord(nullPrototypeObject), 'Object.create(null) always returns an object');
+                nullPrototypeObject['KEY'] = 'value';
                 expect(isEnumLike(nullPrototypeObject)).toBe(true);
             });
 
             test('objects with null prototype but no properties', function() {
-                const emptyNullPrototype = Object.create(null);
+                const emptyNullPrototype: unknown = Object.create(null);
                 expect(isEnumLike(emptyNullPrototype)).toBe(true);
             });
 
             test('objects with custom prototypes', function() {
-                const customPrototype = { customMethod: () => {} };
-                const objectWithCustomPrototype = Object.create(customPrototype);
-                objectWithCustomPrototype.KEY = 'value';
+                const customPrototype = { customMethod: noOperation };
+                const objectWithCustomPrototype: unknown = Object.create(customPrototype);
+                assert(isObjectRecord(objectWithCustomPrototype), 'Object.create always returns an object');
+                objectWithCustomPrototype['KEY'] = 'value';
                 expect(isEnumLike(objectWithCustomPrototype)).toBe(false);
             });
 
@@ -409,17 +416,22 @@ describe('EnumLike', function() {
             });
 
             test('should work with heterogeneous enums', function() {
-                // eslint-disable-next-line nexus/consistency-no-enum -- EnumLike exists to describe a real enum, so the fixtures have to be ones.
-                enum HeterogeneousEnum {
-                    STRING_VALUE = 'string',
-                    NUMERIC_VALUE = 42,
-                    BOOLEAN_VALUE = 1, // TypeScript doesn't support boolean enum values directly
-                }
+                // Exactly the object TypeScript compiles a mixed enum to: the string member has no
+                // reverse mapping and each numeric member does. Written out rather than declared,
+                // because a mixed enum is what no-mixed-enums forbids, and isEnumLike only ever
+                // sees this runtime object
+                const heterogeneousEnum = {
+                    STRING_VALUE: 'string',
+                    NUMERIC_VALUE: 42,
+                    42: 'NUMERIC_VALUE',
+                    BOOLEAN_VALUE: 1,
+                    1: 'BOOLEAN_VALUE',
+                };
 
-                expect(isEnumLike(HeterogeneousEnum)).toBe(true);
-                expect(HeterogeneousEnum.STRING_VALUE).toBe('string');
-                expect(HeterogeneousEnum.NUMERIC_VALUE).toBe(42);
-                expect(HeterogeneousEnum.BOOLEAN_VALUE).toBe(1);
+                expect(isEnumLike(heterogeneousEnum)).toBe(true);
+                expect(heterogeneousEnum.STRING_VALUE).toBe('string');
+                expect(heterogeneousEnum.NUMERIC_VALUE).toBe(42);
+                expect(heterogeneousEnum.BOOLEAN_VALUE).toBe(1);
             });
 
             test('should work with computed enum values', function() {
@@ -477,7 +489,7 @@ describe('EnumLike', function() {
         });
 
         test('should work with generic functions', function() {
-            function getEnumKeys<T extends EnumLikeType>(enumLike: T): string[] {
+            function getEnumKeys(enumLike: EnumLikeType): string[] {
                 return Object.keys(enumLike);
             }
 

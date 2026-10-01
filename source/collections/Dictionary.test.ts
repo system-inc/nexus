@@ -6,6 +6,8 @@ import type {
     RestrictedDictionaryType,
 } from '@nexus/source/collections/Dictionary';
 import { dictionaryFrom } from '@nexus/source/collections/Dictionary';
+import { assert } from '@nexus/source/errors/Assert';
+import { isObjectRecord } from '@nexus/source/validation/Guard';
 
 describe('Dictionary', function() {
     describe('Type Definitions', function() {
@@ -418,9 +420,10 @@ describe('Dictionary', function() {
             });
 
             test('should handle objects created with Object.create(null)', function() {
-                const input = Object.create(null);
-                input.key1 = 'value1';
-                input.key2 = 'value2';
+                const input: unknown = Object.create(null);
+                assert(isObjectRecord(input), 'Object.create(null) always returns an object');
+                input['key1'] = 'value1';
+                input['key2'] = 'value2';
 
                 const result = dictionaryFrom(input);
 

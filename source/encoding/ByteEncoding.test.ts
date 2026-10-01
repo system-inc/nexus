@@ -1,5 +1,12 @@
 // Dependencies - Nexus
-import { base64UrlToBytes, base64UrlToUtf8, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import {
+    base64ToBytes,
+    base64UrlToBytes,
+    base64UrlToUtf8,
+    bytesToBase64,
+    bytesToBase64Url,
+    utf8ToBytes,
+} from '@nexus/source/encoding/ByteEncoding';
 
 describe('base64url', function() {
     // The URL-safe alphabet swaps + for - and / for _. 0xFB 0xFF encodes to
@@ -47,5 +54,26 @@ describe('base64url', function() {
     // base64 encoding, so it is truncated rather than merely unpadded.
     it('rejects a length base64 cannot produce', function() {
         expect(() => base64UrlToBytes('YQAAA'.slice(0, 5))).toThrow();
+    });
+});
+
+describe('base64', function() {
+    // Larger than the chunk the encoder builds its binary string in, and not a multiple of it, so
+    // the join across chunk boundaries and the short last chunk are both exercised.
+    const largeBytes = new Uint8Array(0x8000 * 2 + 7).map(function(_byte, index) {
+        return (index * 31) & 0xff;
+    });
+
+    it('encodes input spanning several chunks the same as one byte at a time', function() {
+        let binary = '';
+        for(const byte of largeBytes) {
+            binary += String.fromCharCode(byte);
+        }
+        expect(bytesToBase64(largeBytes)).toBe(btoa(binary));
+    });
+
+    it('round-trips through base64ToBytes', function() {
+        expect(Array.from(base64ToBytes(bytesToBase64(largeBytes)))).toEqual(Array.from(largeBytes));
+        expect(bytesToBase64(new Uint8Array(0))).toBe('');
     });
 });

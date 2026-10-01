@@ -1,10 +1,17 @@
 // Dependencies - Nexus
+import { assert } from '@nexus/source/errors/Assert';
 import type { ConstructorType, NestedConstructorType } from '@nexus/source/types/ClassTypes';
 import { isConstructor } from '@nexus/source/types/ClassTypes';
+import { isObjectRecord } from '@nexus/source/validation/Guard';
 
-// Helper to get GeneratorFunction and AsyncFunction constructors
-const generatorFunction = function*() {}.constructor as ConstructorType;
-const asyncFunction = async function() {}.constructor as ConstructorType;
+// Helper to get GeneratorFunction and AsyncFunction constructors. The bodies are empty because only
+// each function's constructor is wanted, never the function itself.
+const generatorFunction = function*() {
+    // Empty: read for its constructor, never run
+}.constructor as ConstructorType;
+const asyncFunction = async function() {
+    // Empty: read for its constructor, never run
+}.constructor as ConstructorType;
 
 describe('Constructor', function() {
     // Test classes for constructor testing
@@ -24,8 +31,10 @@ describe('Constructor', function() {
         }
     }
 
+    // A class whose constructor takes nothing. The field is set by the implicit constructor, so the
+    // fixture stays a real class rather than an empty one
     class NoParamClass {
-        constructor() {}
+        readonly kind = 'NoParameters';
     }
 
     class GenericClass<T> {
@@ -246,7 +255,10 @@ describe('Constructor', function() {
                 const runtimeConstructor = function(this: { value: string }, value: string) {
                     (this as { value: string }).value = value;
                 };
-                runtimeConstructor.prototype.method = function() {
+                // `Function.prototype` is typed `any`; read it as an unknown and check it before writing.
+                const runtimePrototype: unknown = runtimeConstructor.prototype;
+                assert(isObjectRecord(runtimePrototype), 'A function expression always carries a prototype object');
+                runtimePrototype['method'] = function(this: { value: string }) {
                     return this.value;
                 };
 
@@ -301,35 +313,44 @@ describe('Constructor', function() {
             });
 
             test('functions without prototype', function() {
-                const noProtoFunction = () => {};
+                const noProtoFunction = () => { /* Empty: only its missing prototype is under test */ };
                 expect(isConstructor(noProtoFunction)).toBe(false);
             });
 
             test('functions with null prototype', function() {
-                function nullProtoFunction() {}
+                function nullProtoFunction() {
+                    // Empty: only its prototype is under test
+                }
                 (nullProtoFunction as { prototype: unknown }).prototype = null;
-                // This will cause a crash due to null.constructor access
-                expect(() => isConstructor(nullProtoFunction)).toThrow();
+                // A null prototype has no constructor to find, so the answer is no rather than a TypeError
+                expect(isConstructor(nullProtoFunction)).toBe(false);
             });
 
             test('functions with non-object prototype', function() {
-                function stringProtoFunction() {}
+                function stringProtoFunction() {
+                    // Empty: only its prototype is under test
+                }
                 (stringProtoFunction as { prototype: unknown }).prototype = 'not an object';
                 expect(isConstructor(stringProtoFunction)).toBe(false);
             });
 
             test('functions with prototype lacking constructor', function() {
-                function noConstructorFunction() {}
+                function noConstructorFunction() {
+                    // Empty: only its prototype is under test
+                }
                 const originalProto: unknown = noConstructorFunction.prototype;
                 // Create object with null prototype to truly lack constructor
-                noConstructorFunction.prototype = Object.create(null);
+                const nullPrototype: unknown = Object.create(null);
+                Object.defineProperty(noConstructorFunction, 'prototype', { value: nullPrototype });
                 expect(isConstructor(noConstructorFunction)).toBe(false);
                 // Restore original for cleanup
                 (noConstructorFunction as { prototype: unknown }).prototype = originalProto;
             });
 
             test('functions with non-function constructor', function() {
-                function badConstructorFunction() {}
+                function badConstructorFunction() {
+                    // Empty: only its prototype is under test
+                }
                 (badConstructorFunction.prototype as { constructor: unknown }).constructor = 'not a function';
                 expect(isConstructor(badConstructorFunction)).toBe(false);
             });
@@ -350,7 +371,7 @@ describe('Constructor', function() {
                 expect(isConstructor({})).toBe(false);
                 expect(isConstructor([])).toBe(false);
                 expect(isConstructor(new Date())).toBe(false);
-                expect(isConstructor(new RegExp('test'))).toBe(false);
+                expect(isConstructor(/test/)).toBe(false);
                 expect(isConstructor(new Map())).toBe(false);
                 expect(isConstructor(new Set())).toBe(false);
             });
@@ -381,8 +402,14 @@ describe('Constructor', function() {
                     (this as { value: string; extra: number }).extra = extra;
                 }
 
-                ChildConstructor.prototype = Object.create(ParentConstructor.prototype);
-                ChildConstructor.prototype.constructor = ChildConstructor;
+                // Chain the child's prototype onto the parent's, keeping its own `constructor`.
+                const parentPrototype: unknown = ParentConstructor.prototype;
+                const childPrototype: unknown = ChildConstructor.prototype;
+                assert(
+                    isObjectRecord(parentPrototype) && isObjectRecord(childPrototype),
+                    'Function declarations always carry a prototype object',
+                );
+                Object.setPrototypeOf(childPrototype, parentPrototype);
 
                 expect(isConstructor(ParentConstructor)).toBe(true);
                 expect(isConstructor(ChildConstructor)).toBe(true);
@@ -399,7 +426,9 @@ describe('Constructor', function() {
             });
 
             test('should handle functions with modified name', function() {
-                function OriginalName() {}
+                function OriginalName() {
+                    // Empty: only its name is under test
+                }
                 Object.defineProperty(OriginalName, 'name', {
                     value: 'ModifiedName',
                 });
@@ -423,7 +452,7 @@ describe('Constructor', function() {
                 ComplexClass,
                 Object,
                 Array,
-                () => {},
+                () => { /* Empty: an arrow function, which is not a constructor */ },
                 'not a constructor',
                 42,
                 {},
@@ -442,22 +471,30 @@ describe('Constructor', function() {
         });
 
         test('should preserve type information after type guard', function() {
-            function createInstance<T>(classType: unknown, ...constructorArguments: unknown[]): T | null {
+            function createInstance(classType: unknown, ...constructorArguments: unknown[]): object | null {
                 if(isConstructor(classType)) {
                     // TypeScript should know classType is Constructor here
-                    return new classType(...constructorArguments) as T;
+                    return new classType(...constructorArguments);
                 }
                 return null;
             }
 
-            const simpleInstance = createInstance<SimpleClass>(SimpleClass, 'test');
-            const complexInstance = createInstance<ComplexClass>(ComplexClass, 'Alice', 30);
-            const invalidInstance = createInstance<object>('not a constructor');
+            const simpleInstance = createInstance(SimpleClass, 'test');
+            const complexInstance = createInstance(ComplexClass, 'Alice', 30);
+            const invalidInstance = createInstance('not a constructor');
 
             expect(simpleInstance).toBeInstanceOf(SimpleClass);
-            expect(simpleInstance!.value).toBe('test');
+            assert(
+                simpleInstance instanceof SimpleClass,
+                'SimpleClass is a constructor, so createInstance builds an instance of it.',
+            );
+            expect(simpleInstance.value).toBe('test');
             expect(complexInstance).toBeInstanceOf(ComplexClass);
-            expect(complexInstance!.name).toBe('Alice');
+            assert(
+                complexInstance instanceof ComplexClass,
+                'ComplexClass is a constructor, so createInstance builds an instance of it.',
+            );
+            expect(complexInstance.name).toBe('Alice');
             expect(invalidInstance).toBeNull();
         });
 

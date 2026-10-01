@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { arrayFromLength } from '@nexus/source/collections/Array';
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import {
     readableStreamToBase64,
@@ -9,7 +10,7 @@ import {
 describe('StreamTransforms', function() {
     describe('readableStreamToBase64', function() {
         it('should convert empty stream to empty base64 string', async function() {
-            const stream = new ReadableStream({
+            const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     controller.close();
                 },
@@ -21,7 +22,7 @@ describe('StreamTransforms', function() {
 
         it('should convert simple text stream to base64', async function() {
             const testData = 'Hello, World!';
-            const stream = new ReadableStream({
+            const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     const encoder = new TextEncoder();
                     controller.enqueue(encoder.encode(testData));
@@ -36,7 +37,7 @@ describe('StreamTransforms', function() {
 
         it('should handle stream with multiple chunks', async function() {
             const chunks = ['Hello', ', ', 'World', '!'];
-            const stream = new ReadableStream({
+            const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     const encoder = new TextEncoder();
                     chunks.forEach(function(chunk) {
@@ -53,7 +54,7 @@ describe('StreamTransforms', function() {
 
         it('should handle binary data stream', async function() {
             const binaryData = new Uint8Array([0, 1, 2, 3, 255, 254, 253]);
-            const stream = new ReadableStream({
+            const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     controller.enqueue(binaryData);
                     controller.close();
@@ -67,7 +68,7 @@ describe('StreamTransforms', function() {
 
         it('should handle large data stream', async function() {
             const largeData = new Uint8Array(10000).fill(42);
-            const stream = new ReadableStream({
+            const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     // Split into multiple chunks
                     for(let chunkStartIndex = 0; chunkStartIndex < largeData.length; chunkStartIndex += 1000) {
@@ -88,7 +89,7 @@ describe('StreamTransforms', function() {
             const data3 = new Uint8Array([8]);
             const data4 = new Uint8Array([9, 10, 11, 12]);
 
-            const stream = new ReadableStream({
+            const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     controller.enqueue(data1);
                     controller.enqueue(data2);
@@ -273,7 +274,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<typeof originalData>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -308,7 +309,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<(typeof objects)[0]>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -346,7 +347,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<typeof originalData>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -379,7 +380,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<typeof originalData>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -400,7 +401,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<Record<string, unknown>>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -419,7 +420,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<Record<string, unknown>>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -441,7 +442,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<Record<string, unknown>>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -469,7 +470,7 @@ describe('StreamTransforms', function() {
 
             // Transform through JSON -> bytes -> JSON
             const jsonToBytes = transformJsonToBytes<(typeof originalData)[0]>();
-            const bytesToJson = transformBytesToJson<(typeof originalData)[0]>();
+            const bytesToJson = transformBytesToJson();
 
             const transformed = readable.pipeThrough(jsonToBytes).pipeThrough(bytesToJson);
 
@@ -516,7 +517,7 @@ describe('StreamTransforms', function() {
             });
 
             const jsonToBytes = transformJsonToBytes<typeof originalData>();
-            const bytesToJson = transformBytesToJson<typeof originalData>();
+            const bytesToJson = transformBytesToJson();
 
             const transformed = readable.pipeThrough(jsonToBytes).pipeThrough(bytesToJson);
 
@@ -529,7 +530,7 @@ describe('StreamTransforms', function() {
 
         it('should handle large objects in round-trip transformation', async function() {
             const largeObject = {
-                data: Array.from({ length: 1000 }, (_element, itemIndex) => ({
+                data: arrayFromLength(1000, (itemIndex) => ({
                     id: itemIndex,
                     name: `Item ${itemIndex}`,
                     description: `This is item number ${itemIndex} with some additional text to make it larger`,
@@ -550,7 +551,7 @@ describe('StreamTransforms', function() {
             });
 
             const jsonToBytes = transformJsonToBytes<typeof largeObject>();
-            const bytesToJson = transformBytesToJson<typeof largeObject>();
+            const bytesToJson = transformBytesToJson();
 
             const transformed = readable.pipeThrough(jsonToBytes).pipeThrough(bytesToJson);
 
@@ -575,7 +576,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<Record<string, unknown>>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -594,7 +595,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<Record<string, unknown>>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -617,7 +618,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson<Record<string, unknown>>();
+            const transform = transformBytesToJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 

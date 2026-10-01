@@ -21,7 +21,7 @@
  */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
     if(value === null || typeof value !== 'object') return false;
-    const prototype = Object.getPrototypeOf(value);
+    const prototype: unknown = Object.getPrototypeOf(value);
     return prototype === null || prototype === Object.prototype;
 }
 
@@ -41,16 +41,14 @@ export function flattenObject(
     parentKey = '',
     result: Record<string, unknown> = {},
 ): Record<string, unknown> {
-    for(const key in object) {
-        if(Object.hasOwn(object, key)) {
-            const newKey = parentKey ? `${parentKey}-${key}` : key;
+    for(const [key, value] of Object.entries(object)) {
+        const newKey = parentKey ? `${parentKey}-${key}` : key;
 
-            if(isPlainObject(object[key])) {
-                flattenObject(object[key] as Record<string, unknown>, newKey, result);
-            }
-            else {
-                result[newKey] = object[key];
-            }
+        if(isPlainObject(value)) {
+            flattenObject(value, newKey, result);
+        }
+        else {
+            result[newKey] = value;
         }
     }
     return result;
@@ -76,16 +74,14 @@ export function mergeDeep<T extends Record<string, unknown>>(
 ): T {
     const result = { ...original } as T;
 
-    for(const key in updates) {
-        const keyAsString = key as string;
-        const updateValue = updates[keyAsString];
-        const originalValue = original[keyAsString];
+    for(const [key, updateValue] of Object.entries<unknown>(updates)) {
+        const originalValue = original[key];
 
         if(isPlainObject(updateValue) && isPlainObject(originalValue)) {
-            Reflect.set(result, keyAsString, mergeDeep(originalValue, updateValue));
+            Reflect.set(result, key, mergeDeep(originalValue, updateValue));
         }
         else {
-            Reflect.set(result, keyAsString, updateValue);
+            Reflect.set(result, key, updateValue);
         }
     }
 
@@ -109,9 +105,7 @@ export function getValueForKeyRecursively(object: Record<string, unknown>, key: 
         return object[key];
     }
 
-    for(const currentKey in object) {
-        const currentValue = object[currentKey];
-
+    for(const currentValue of Object.values(object)) {
         if(typeof currentValue === 'object' && currentValue !== null) {
             const result = getValueForKeyRecursively(currentValue as Record<string, unknown>, key);
             if(result !== undefined) {

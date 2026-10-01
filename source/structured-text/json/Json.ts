@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import type { GuardType } from '@nexus/source/validation/Guard';
+
 /**
  * How an attempt to parse JSON text turned out.
  *
@@ -20,27 +23,63 @@ export type JsonParseOutcomeType<ValueType = unknown> =
  * in JSON at position 42" tells a reader nothing about which of the dozen files in play was the
  * broken one. Passing "report write --blocks-file" turns the message into an answer.
  *
+ * Pass `isValue` (a guard from `validation/Guard`) and the parsed value is checked against it, so it
+ * comes back typed as what it was checked to be. Text that parses but does not match is `Invalid`
+ * too, with a message saying so: to the caller both mean "this is not the thing I asked for". Without
+ * a guard the value is `unknown`, for the caller to narrow.
+ *
  * @example
- * const outcome = parseJson(body, 'webhook payload');
- * if(outcome.outcome === 'Invalid') return respondWithBadRequest(outcome.message);
- * return outcome.value; // Narrowed, no null check
+ * const parseOutcome = parseJson(body, 'webhook payload', isWebhookPayload);
+ * if(parseOutcome.outcome === 'Invalid') return respondWithBadRequest(parseOutcome.message);
+ * return parseOutcome.value; // A WebhookPayloadInterface, checked
  */
-export function parseJson<ValueType = unknown>(text: string, context: string): JsonParseOutcomeType<ValueType> {
+export function parseJson<ValueType = unknown>(
+    text: string,
+    context: string,
+    isValue?: GuardType<ValueType>,
+): JsonParseOutcomeType<ValueType> {
+    let parsed: unknown;
     try {
-        return { outcome: 'Parsed', value: JSON.parse(text) as ValueType };
+        parsed = JSON.parse(text);
     }
     catch(error) {
         const message = error instanceof Error ? error.message : String(error);
         return { outcome: 'Invalid', message: `${context}: not valid JSON (${message})` };
     }
+
+    if(isValue === undefined) {
+        return { outcome: 'Parsed', value: parsed as ValueType };
+    }
+    if(!isValue(parsed)) {
+        return { outcome: 'Invalid', message: `${context}: valid JSON, but not the expected shape` };
+    }
+    return { outcome: 'Parsed', value: parsed };
+}
+
+/**
+ * Parses JSON text that must match a guard, throwing when it is not JSON or not that shape.
+ *
+ * For the boundaries where malformed input means the program cannot go on (a credentials secret, a
+ * file this program wrote itself, a reply from a local tool) and the caller would only rethrow an
+ * `Invalid` outcome. The thrown message names `context`, as `parseJson` does.
+ *
+ * @example
+ * const credentials = parseJsonOrThrow(secretText, 'R2 credentials secret', isR2Credentials);
+ */
+export function parseJsonOrThrow<ValueType>(text: string, context: string, isValue: GuardType<ValueType>): ValueType {
+    const parseOutcome = parseJson(text, context, isValue);
+    if(parseOutcome.outcome === 'Invalid') {
+        throw new Error(parseOutcome.message);
+    }
+    return parseOutcome.value;
 }
 
 /**
  * Serializes a list of row objects to pretty-printed JSON. `visibleColumnIds` restricts the output to
  * just those keys, in that order; without it every key on each row is included.
  */
-export function convertRowsToJson<RowType extends Record<string, unknown>>(
-    rows: readonly RowType[],
+export function convertRowsToJson(
+    rows: readonly Record<string, unknown>[],
     visibleColumnIds?: readonly string[],
 ): string {
     const filtered = visibleColumnIds

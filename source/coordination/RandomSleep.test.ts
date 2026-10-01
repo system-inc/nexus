@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { randomSleep } from '@nexus/source/coordination/Delay';
+import { assert } from '@nexus/source/errors/Assert';
 
 /*
  * Observes the timer rather than mocking `delay`.
@@ -9,7 +10,15 @@ import { randomSleep } from '@nexus/source/coordination/Delay';
  * one level lower: whatever duration `randomSleep` computed is what `delay` hands the timer, so the
  * arithmetic these tests exist to pin is still exactly what is asserted.
  */
-let setTimeoutSpy: jest.SpyInstance;
+// Stubs the timer to fire its callback at once, so the spy records each duration without waiting it out.
+function spyOnSetTimeoutFiringImmediately() {
+    return jest.spyOn(global, 'setTimeout').mockImplementation(function(callback: () => void) {
+        callback();
+        return 0 as unknown as NodeJS.Timeout;
+    } as unknown as typeof setTimeout);
+}
+
+let setTimeoutSpy: ReturnType<typeof spyOnSetTimeoutFiringImmediately>;
 
 describe('randomSleep', function() {
     beforeEach(function() {
@@ -17,10 +26,7 @@ describe('randomSleep', function() {
         // Predictable randomness, so a duration is a fixed function of the arguments.
         jest.spyOn(Math, 'random').mockReturnValue(0.5);
         // Fire the callback immediately, and record the duration it was scheduled with.
-        setTimeoutSpy = jest.spyOn(global, 'setTimeout').mockImplementation(function(callback: () => void) {
-            callback();
-            return 0 as unknown as NodeJS.Timeout;
-        } as unknown as typeof setTimeout);
+        setTimeoutSpy = spyOnSetTimeoutFiringImmediately();
     });
 
     afterEach(function() {
@@ -247,8 +253,7 @@ describe('randomSleep', function() {
         });
 
         it('should resolve to undefined', async function() {
-            const result = await randomSleep(100, 200);
-            expect(result).toBeUndefined();
+            await expect(randomSleep(100, 200)).resolves.toBeUndefined();
         });
     });
 
@@ -259,10 +264,7 @@ describe('randomSleep', function() {
              * sleeps of up to two seconds would take three minutes and prove nothing extra.
              */
             jest.restoreAllMocks();
-            setTimeoutSpy = jest.spyOn(global, 'setTimeout').mockImplementation(function(callback: () => void) {
-                callback();
-                return 0 as unknown as NodeJS.Timeout;
-            } as unknown as typeof setTimeout);
+            setTimeoutSpy = spyOnSetTimeoutFiringImmediately();
         });
 
         it('should produce values within expected range', async function() {
@@ -277,7 +279,9 @@ describe('randomSleep', function() {
 
             // Read the durations back off the timer, which saw every one of them.
             for(const call of setTimeoutSpy.mock.calls) {
-                calls.push(call[1] as number);
+                const duration = call[1];
+                assert(typeof duration === 'number', 'randomSleep always hands the timer a numeric duration');
+                calls.push(duration);
             }
 
             // All values should be within range

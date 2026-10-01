@@ -43,16 +43,14 @@ export async function decryptData(
 }
 
 // Decrypts an array of encrypted values.
-export async function decryptArray(
+// The items decrypt concurrently: each reads its own IV from its own ciphertext and only reads the
+// shared key, so no item depends on another. Results come back in item order.
+export function decryptArray(
     data: string[],
     encryptionKey: CryptoKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<(string | ArrayBuffer)[]> {
-    const outArray: (string | ArrayBuffer)[] = [];
-    for(const item of data) {
-        outArray.push(await decryptData(item, encryptionKey, authenticatedData));
-    }
-    return outArray;
+    return Promise.all(data.map((item) => decryptData(item, encryptionKey, authenticatedData)));
 }
 
 // Decrypts a dictionary of encrypted values.
@@ -61,14 +59,19 @@ export async function decryptDictionary<T extends EncryptedDictionaryType>(
     encryptionKey: CryptoKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<PlainTextObjectType<T>> {
+    // Decrypt every entry concurrently, then assign them in the input's key order so the output's
+    // key order matches the input's.
+    const decryptedEntries = await Promise.all(
+        Object.entries(input).map(async function([key, toEncrypt]) {
+            if(Array.isArray(toEncrypt)) {
+                return { key: key, value: await decryptArray(toEncrypt, encryptionKey, authenticatedData) };
+            }
+            return { key: key, value: await decryptData(toEncrypt, encryptionKey, authenticatedData) };
+        }),
+    );
     const out: PlainTextDictionaryType = {};
-    for(const [key, toEncrypt] of Object.entries(input)) {
-        if(Array.isArray(toEncrypt)) {
-            out[key] = await decryptArray(toEncrypt, encryptionKey, authenticatedData);
-        }
-        else {
-            out[key] = await decryptData(toEncrypt, encryptionKey, authenticatedData);
-        }
+    for(const decryptedEntry of decryptedEntries) {
+        out[decryptedEntry.key] = decryptedEntry.value;
     }
     // We have to cast to any because the type system doesn't understand
     // that we have added each key from the input to the output so it will match T

@@ -2,7 +2,7 @@
 import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
 
-export async function readableStreamToBase64(readableStream: ReadableStream): Promise<string> {
+export async function readableStreamToBase64(readableStream: ReadableStream<Uint8Array>): Promise<string> {
     // Collect the stream chunks into a buffer
     const chunks: Uint8Array[] = [];
     const reader = readableStream.getReader();
@@ -38,12 +38,18 @@ export function transformJsonToBytes<JsonType>() {
     });
 }
 
-export function transformBytesToJson<JsonType>(): TransformStream<Uint8Array, JsonType> {
+/**
+ * Splits a byte stream of `<length>:<json>` frames back into the values `transformJsonToBytes` wrote.
+ *
+ * The values come out `unknown`: the bytes arrived from outside, so the reader checks what each one
+ * is before relying on it, rather than the transform claiming a type it never verified.
+ */
+export function transformBytesToJson(): TransformStream<Uint8Array, unknown> {
     const buffer = new DynamicBuffer();
     const textDecoder = new TextDecoder();
     const colonCharacterCode = ':'.charCodeAt(0);
 
-    function readNext(controller: TransformStreamDefaultController<JsonType>): boolean {
+    function readNext(controller: TransformStreamDefaultController<unknown>): boolean {
         // Byte format is <length>:<data>, with length being a string
         // find the length prefix separator (colon)
         const prefixSeparatorIndex = buffer.findIndex(colonCharacterCode);
@@ -74,20 +80,21 @@ export function transformBytesToJson<JsonType>(): TransformStream<Uint8Array, Js
         // Read the data
         const data = buffer.read(dataLength);
         // Push the message to the stream
-        controller.enqueue(JSON.parse(textDecoder.decode(data)));
+        const frameValue: unknown = JSON.parse(textDecoder.decode(data));
+        controller.enqueue(frameValue);
 
         return true;
     }
 
-    function read(controller: TransformStreamDefaultController<JsonType>) {
+    function read(controller: TransformStreamDefaultController<unknown>) {
         // Read messages until we run out of data
         while(readNext(controller) && buffer.length() > 0) {
             /* empty */
         }
     }
 
-    return new TransformStream<Uint8Array, JsonType>({
-        transform: function(chunk: Uint8Array, controller: TransformStreamDefaultController<JsonType>) {
+    return new TransformStream<Uint8Array, unknown>({
+        transform: function(chunk: Uint8Array, controller: TransformStreamDefaultController<unknown>) {
             // Write the chunk to our buffer
             buffer.write(chunk);
             // Try to read messages from the buffer

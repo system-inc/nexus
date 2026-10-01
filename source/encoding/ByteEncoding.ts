@@ -26,13 +26,7 @@ function toUint8Array(input: ArrayBuffer | ArrayBufferView): Uint8Array {
     return new Uint8Array(input);
 }
 
-/**
- * Decodes a standard base64 string into raw bytes.
- *
- * Stricter than the old `Buffer.from(value, 'base64')`: the input must be
- * standard, well-formed base64 (it does not accept base64url or stray
- * whitespace).
- */
+// Encodes text as UTF-8 bytes. The replacement for `Buffer.from(text)`.
 export function utf8ToBytes(text: string): Uint8Array<ArrayBuffer> {
     // TextEncoder always allocates a fresh (non-shared) ArrayBuffer, so the
     // cast safely narrows the over-broad ArrayBufferLike lib type to the
@@ -52,6 +46,13 @@ export function utf8ByteLength(text: string): number {
     return new TextEncoder().encode(text).length;
 }
 
+/**
+ * Decodes a standard base64 string into raw bytes.
+ *
+ * Stricter than the old `Buffer.from(value, 'base64')`: the input must be
+ * standard, well-formed base64 (it does not accept base64url or stray
+ * whitespace).
+ */
 export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
@@ -125,14 +126,24 @@ export function bytesToAscii(input: ArrayBuffer | ArrayBufferView): string {
     return text;
 }
 
-// Encodes raw bytes into a standard base64 string.
+// How many bytes go to `String.fromCharCode` at once: large enough to keep the call count low on a
+// multi-megabyte image, small enough to stay well under every engine's limit on spread arguments.
+const binaryStringChunkBytes = 0x8000;
+
+/**
+ * Encodes raw bytes into a standard base64 string.
+ *
+ * Builds the binary string a chunk at a time rather than a byte at a time, because callers hand
+ * this whole images and audio files, and one string append per byte made a few megabytes noticeably
+ * slow where the `Buffer` it replaced was native.
+ */
 export function bytesToBase64(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
-    let binary = '';
-    for(const byte of bytes) {
-        binary += String.fromCharCode(byte);
+    const binaryChunks: string[] = [];
+    for(let offset = 0; offset < bytes.length; offset += binaryStringChunkBytes) {
+        binaryChunks.push(String.fromCharCode(...bytes.subarray(offset, offset + binaryStringChunkBytes)));
     }
-    return btoa(binary);
+    return btoa(binaryChunks.join(''));
 }
 
 // Encodes raw bytes as base64url, without padding.

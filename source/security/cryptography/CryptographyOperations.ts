@@ -9,8 +9,8 @@ export async function sign(
     key: CryptoKey,
     algorithm: AlgorithmIdentifier | RsaPssParams | EcdsaParams,
 ): Promise<string> {
-    if(typeof data === 'string') data = new TextEncoder().encode(data);
-    const signature = await crypto.subtle.sign(algorithm, key, data);
+    const dataBuffer = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    const signature = await crypto.subtle.sign(algorithm, key, dataBuffer);
     return bytesToBase64(signature);
 }
 
@@ -21,20 +21,18 @@ export function verify(
     key: CryptoKey,
     algorithm: AlgorithmIdentifier | RsaPssParams | EcdsaParams,
 ): Promise<boolean> {
-    if(typeof data === 'string') data = new TextEncoder().encode(data);
-    return crypto.subtle.verify(algorithm, key, base64ToBytes(signature), data);
+    const dataBuffer = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    return crypto.subtle.verify(algorithm, key, base64ToBytes(signature), dataBuffer);
 }
 
 // Hashes data and returns the hash as a base64 or hex encoded string.
 export async function hash(data: BufferSource | string, format: 'base64' | 'hex'): Promise<string> {
-    if(typeof data === 'string') {
-        data = new TextEncoder().encode(data);
-    }
+    const dataBuffer = typeof data === 'string' ? new TextEncoder().encode(data) : data;
     const hashBuffer = await crypto.subtle.digest(
         {
             name: 'SHA-256',
         },
-        data,
+        dataBuffer,
     );
     return format === 'hex' ? bytesToHex(hashBuffer) : bytesToBase64(hashBuffer);
 }

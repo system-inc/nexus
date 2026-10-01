@@ -40,16 +40,14 @@ export async function encryptData(
 }
 
 // Encrypts an array of plain text values.
-export async function encryptArray(
+// The items encrypt concurrently: each draws its own random IV and only reads the shared key, so no
+// item depends on another. Results come back in item order.
+export function encryptArray(
     input: (string | BufferSource)[],
     encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string[]> {
-    const outArray: string[] = [];
-    for(const item of input) {
-        outArray.push(await encryptData(item, encryptionKey, authenticatedData));
-    }
-    return outArray;
+    return Promise.all(input.map((item) => encryptData(item, encryptionKey, authenticatedData)));
 }
 
 // Encrypts a dictionary of plain text values.
@@ -58,14 +56,19 @@ export async function encryptDictionary<T extends PlainTextDictionaryType>(
     encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<EncryptedObjectType<T>> {
+    // Encrypt every entry concurrently, then assign them in the input's key order so the output's
+    // key order matches the input's.
+    const encryptedEntries = await Promise.all(
+        Object.entries(input).map(async function([key, toEncrypt]) {
+            if(Array.isArray(toEncrypt)) {
+                return { key: key, value: await encryptArray(toEncrypt, encryptionKey, authenticatedData) };
+            }
+            return { key: key, value: await encryptData(toEncrypt, encryptionKey, authenticatedData) };
+        }),
+    );
     const out: EncryptedDictionaryType = {};
-    for(const [key, toEncrypt] of Object.entries(input)) {
-        if(Array.isArray(toEncrypt)) {
-            out[key] = await encryptArray(toEncrypt, encryptionKey, authenticatedData);
-        }
-        else {
-            out[key] = await encryptData(toEncrypt, encryptionKey, authenticatedData);
-        }
+    for(const encryptedEntry of encryptedEntries) {
+        out[encryptedEntry.key] = encryptedEntry.value;
     }
     // We have to cast to any because the type system doesn't understand
     // that we have added each key from the input to the output so it will match T

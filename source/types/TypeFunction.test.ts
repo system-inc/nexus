@@ -8,6 +8,7 @@ import type { EnumLikeType } from '@nexus/source/types/ClassTypes';
 import type {
     ConstructorTypeFunctionType,
     EnumTypeFunctionType,
+    NestedEnumLikeType,
     TypeFunctionType,
 } from '@nexus/source/types/ClassTypes';
 import { typeFunctionUnwrap } from '@nexus/source/types/ClassTypes';
@@ -191,10 +192,12 @@ describe('TypeFunction', function() {
             });
 
             test('should work with very deep nesting', function() {
-                const deeplyNestedFunc: TypeFunctionType = () =>
-                    Array(10)
-                        .fill(null)
-                        .reduce((accumulated) => [accumulated], TestEnum);
+                // TestEnum wrapped in ten levels of array.
+                let deeplyNested: NestedEnumLikeType = TestEnum;
+                for(let depth = 0; depth < 10; depth++) {
+                    deeplyNested = [deeplyNested];
+                }
+                const deeplyNestedFunc: TypeFunctionType = () => deeplyNested;
                 const result = typeFunctionUnwrap(deeplyNestedFunc);
 
                 expect(result).toBe(TestEnum);
