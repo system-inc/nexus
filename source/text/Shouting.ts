@@ -80,6 +80,8 @@ const allowedUppercaseTokens = new Set([
     // Standards and formats read as nouns in prose, the way SQL and JSON already are. A file
     // format, a spec, or a query language is something a sentence can be about; a literal constant
     // is not, so an errno code or an enum member wears backticks instead.
+    // FHIR is the health-records interoperability standard, named in prose about clinical data.
+    'FHIR',
     'JSONC',
     'JSONL',
     'NDJSON',

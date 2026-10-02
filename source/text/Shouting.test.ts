@@ -1,5 +1,20 @@
 // Dependencies - Nexus
-import { maskCodeAndCommands } from '@nexus/source/text/Shouting';
+import { isShoutedToken, maskCodeAndCommands } from '@nexus/source/text/Shouting';
+
+describe('isShoutedToken', function() {
+    // The five acronyms cohere's Go port learned on 2026-10-01 (a4c636e). The two engines read one
+    // list, so a name missing here is a finding ESLint makes and cohere does not.
+    it('reads the acronyms cohere learned as names', function() {
+        for(const acronym of ['ARP', 'CAF', 'CDATA', 'FHIR', 'TUI']) {
+            expect(isShoutedToken(acronym)).toBe(false);
+        }
+    });
+
+    // The control: an ordinary raised word is still shouting, so the case above can fail.
+    it('still reads a raised word as shouting', function() {
+        expect(isShoutedToken('NEVER')).toBe(true);
+    });
+});
 
 describe('maskCodeAndCommands', function() {
     // A quoted all-caps phrase names a literal (an SQL clause, a status), so it is masked like code.
