@@ -221,6 +221,9 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-array-delete': 'error',
     '@typescript-eslint/no-for-in-array': 'error',
     '@typescript-eslint/no-unsafe-unary-minus': 'error',
+    // An enum compared with a raw string or number bypasses the enum's own type, so a renamed member
+    // or a changed value stops matching without a type error
+    '@typescript-eslint/no-unsafe-enum-comparison': 'error',
 
     // A parameter property already assigns the field, so assigning it again in the constructor body
     // is either a no-op or a sign the author expected different semantics
