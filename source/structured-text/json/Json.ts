@@ -76,6 +76,30 @@ export function parseJsonOrThrow<ValueType>(text: string, context: string, isVal
 }
 
 /**
+ * Serializes a value to JSON with every object's keys in sorted order, so two values that differ only in
+ * key order serialize to the same text.
+ *
+ * For comparing structured values by their text. `JSON.stringify` writes keys in insertion order, so
+ * `{"a":1,"b":2}` and `{"b":2,"a":1}` read as different although no consumer of an object can tell
+ * them apart. Array order is kept, because there it is meaning.
+ *
+ * @example
+ * stringifyJsonWithSortedKeys({ b: 2, a: [3, 1] }); // '{"a":[3,1],"b":2}'
+ */
+export function stringifyJsonWithSortedKeys(value: unknown): string {
+    return JSON.stringify(value, function(_key, member: unknown) {
+        if(member === null || typeof member !== 'object' || Array.isArray(member)) {
+            return member;
+        }
+        return Object.fromEntries(
+            Object.entries(member).sort(function([firstKey], [secondKey]) {
+                return firstKey < secondKey ? -1 : firstKey > secondKey ? 1 : 0;
+            }),
+        );
+    });
+}
+
+/**
  * Serializes a list of row objects to pretty-printed JSON. `visibleColumnIds` restricts the output to
  * just those keys, in that order; without it every key on each row is included.
  */

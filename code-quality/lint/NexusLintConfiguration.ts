@@ -421,3 +421,13 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // decoration lets a JSDoc-style `* TODO:` count too, so no warning comment hides behind a leading star
     'no-warning-comments': ['error', { decoration: ['*'] }],
 };
+
+/*
+ * Where cohere and ESLint differ on purpose in this tier, each rule with why.
+ *
+ * The engine parity check (`s l <file> --print-config --linter both`) compares what each engine runs on
+ * a file and fails on any difference not stated here, and on any reason here no difference needs. Only
+ * a rule one engine does not implement belongs here: every other difference is settled by deciding
+ * which side is right, so the two engines agree (#mnmx9s4).
+ */
+export const NexusLintEngineDifferenceReasons: Record<string, string> = {};

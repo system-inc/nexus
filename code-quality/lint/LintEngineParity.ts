@@ -1,0 +1,605 @@
+/*
+ * LintEngineParity — whether cohere and ESLint run the same rules, at the same severity, with the same
+ * options, on a file.
+ *
+ * Each tier holds its house rulings twice: once in a cohere settings file and once in an ESLint
+ * configuration. Nothing compared the two, so a ruling changed in one engine drifted from the other
+ * silently, the same failure the tiers were built to end between projects (#mnmx9s4). This compares
+ * what each engine resolved for a file, rule by rule, rather than the files of configuration, because
+ * a rule's setting is decided by the whole chain of tiers, overrides and twin spellings, and only the
+ * resolvers know the answer.
+ *
+ * # Options are compared after ESLint's defaults, on both sides
+ *
+ * ESLint fills each rule's `meta.defaultOptions` into what it resolves, so `eqeqeq: "error"` prints as
+ * `[2, "always"]`, while cohere prints the options its settings wrote. Compared raw, 47 rules on ahra
+ * differed that agreed. So cohere's settings are handed to ESLint's own config machinery, with ESLint's
+ * own plugins, and compared as ESLint normalizes them: the defaults are applied by the same code on
+ * both sides, and cohere's options are checked against each rule's schema while they are at it.
+ *
+ * # A difference is fixed, or its tier states why
+ *
+ * A rule only one engine implements cannot be made to agree, so the tier says why it differs, in a
+ * table its ESLint configuration exports (ruled by @system_cohere, 2026-10-02). Every other difference
+ * is settled by deciding which side is right. A stated reason that no longer matches a difference is
+ * reported too, so the table cannot outlive what it explains.
+ */
+
+// Dependencies - Node
+import * as NodeChildProcess from 'node:child_process';
+import * as NodePath from 'node:path';
+
+// Dependencies - Third-party
+import { ESLint } from 'eslint';
+
+// Dependencies - Nexus
+import { parseJson, stringifyJsonWithSortedKeys } from '@nexus/source/structured-text/json/Json';
+import { isArray, isObjectRecord, objectGuard, recordGuard } from '@nexus/source/validation/Guard';
+
+// Dependencies - Types
+import type { Linter } from 'eslint';
+
+// How the two engines differ on one rule.
+export type LintEngineDifferenceKindType =
+    // Both engines have the rule and run it at different severities, one of them possibly off.
+    | 'Severity'
+    // Same severity, different options after ESLint's defaults are applied to both.
+    | 'Options'
+    // Cohere runs a rule ESLint has and does not enable.
+    | 'EslintDoesNotEnable'
+    // Cohere runs a rule ESLint has no implementation of.
+    | 'EslintHasNoImplementation'
+    // ESLint runs a rule cohere has no implementation of.
+    | 'CohereHasNoImplementation'
+    // Cohere's options for a rule fail that rule's schema in ESLint, so they cannot be compared.
+    | 'CohereOptionsRejectedByEslint';
+
+// One rule the engines disagree on, with each engine's resolved entry: `[severity, ...options]`.
+export interface LintEngineRuleDifferenceInterface {
+    ruleName: string;
+    kind: LintEngineDifferenceKindType;
+    eslint: unknown[] | undefined;
+    cohere: unknown[] | undefined;
+    // The tier's stated reason, when one is.
+    reason: string | undefined;
+}
+
+// What the comparison found for one file.
+export interface LintEngineFileParityInterface {
+    filePath: string;
+    agreeingRuleCount: number;
+    differences: LintEngineRuleDifferenceInterface[];
+}
+
+export interface LintEngineParityOptionsInterface {
+    projectRoot: string;
+    // The ESLint flat configuration, relative to the project root.
+    eslintConfigurationPath: string;
+    cohereBinaryPath: string;
+    // Cohere's lint settings, relative to the project root. Cohere's own default when absent.
+    cohereConfigurationPath?: string;
+    filePaths: string[];
+    // Rule name to why the engines differ on it, from the tiers' ESLint configurations.
+    statedReasons: Record<string, string>;
+}
+
+export interface LintEngineParityInterface {
+    files: LintEngineFileParityInterface[];
+    // Stated reasons naming a rule no file in this run differs on.
+    unusedReasons: string[];
+}
+
+// A resolved rule entry. Both engines print `[severity, ...options]`, ESLint with a numeric severity.
+type ResolvedRulesType = Record<string, unknown[]>;
+
+// The fields of ESLint's resolved configuration read here; `calculateConfigForFile` is typed `any`.
+const isEslintResolvedConfiguration = objectGuard({
+    rules: recordGuard(isArray),
+    plugins: recordGuard(isObjectRecord),
+});
+
+const isCoherePrintedConfiguration = objectGuard({ rules: recordGuard(isArray) });
+
+// ESLint's name for the plugin holding its core rules, which `plugins` may not be configured with.
+const eslintCorePluginName = '@';
+
+// A rule name no engine registers, planted to prove the comparison can see a rule only cohere runs.
+const plantedRuleName = 'nexus/lint-engine-parity-planted';
+
+/*
+ * A resolved entry's severity as a number: 0 off, 1 warn, 2 error.
+ *
+ * Both engines print numbers today. The string spellings are read too, because a resolver that one
+ * day prints `"error"` would otherwise compare unequal to `2` and report a difference that is not one.
+ */
+function severityOf(entry: unknown[] | undefined): number {
+    const severity = entry?.[0];
+    if(severity === 'error') return 2;
+    if(severity === 'warn') return 1;
+    if(typeof severity === 'number') return severity;
+    return 0;
+}
+
+// The same severity in the type ESLint's configuration takes.
+function eslintSeverityOf(entry: unknown[] | undefined): Linter.Severity {
+    const severity = severityOf(entry);
+    return severity === 2 ? 2 : severity === 1 ? 1 : 0;
+}
+
+function optionsOf(entry: unknown[] | undefined): string {
+    return stringifyJsonWithSortedKeys(entry?.slice(1) ?? []);
+}
+
+/*
+ * The plugin that would hold a rule, and the rule's name inside it.
+ *
+ * A rule name is the plugin's configured name, a slash, then the rule, and a plugin's name can hold a
+ * slash of its own (`@next/next`, `@eslint-community/eslint-comments`), so the longest configured
+ * name that prefixes the rule wins. A name with no configured prefix is a core rule.
+ */
+function eslintPluginRuleOf(
+    ruleName: string,
+    plugins: Record<string, Record<string, unknown>>,
+): { pluginName: string; pluginRuleName: string } {
+    const pluginNames = Object.keys(plugins)
+        .filter(function(pluginName) {
+            return pluginName !== eslintCorePluginName && ruleName.startsWith(`${pluginName}/`);
+        })
+        .sort(function(first, second) {
+            return second.length - first.length;
+        });
+    const [pluginName] = pluginNames;
+    if(pluginName === undefined) {
+        return { pluginName: eslintCorePluginName, pluginRuleName: ruleName };
+    }
+    return { pluginName, pluginRuleName: ruleName.slice(pluginName.length + 1) };
+}
+
+// Whether ESLint, configured with these plugins, has an implementation of the rule.
+function eslintImplements(ruleName: string, plugins: Record<string, Record<string, unknown>>): boolean {
+    const pluginRule = eslintPluginRuleOf(ruleName, plugins);
+    const pluginRules = plugins[pluginRule.pluginName]?.['rules'];
+    return isObjectRecord(pluginRules) && pluginRules[pluginRule.pluginRuleName] !== undefined;
+}
+
+// Runs cohere and returns what it printed, or throws naming the command.
+function runCohere(options: LintEngineParityOptionsInterface, cohereArguments: string[]): string {
+    const environment = { ...process.env };
+    /*
+     * The cohere dispatcher honors `COHERE_BINARY` too, so handing it down while spawning the binary it
+     * names makes the dispatcher resolve to itself and exec in a loop. The binary is already chosen.
+     */
+    delete environment['COHERE_BINARY'];
+
+    const result = NodeChildProcess.spawnSync(options.cohereBinaryPath, cohereArguments, {
+        cwd: options.projectRoot,
+        encoding: 'utf8',
+        env: environment,
+        maxBuffer: 64 * 1024 * 1024,
+    });
+    if(result.status !== 0) {
+        throw new Error(`cohere ${cohereArguments.join(' ')} exited ${result.status ?? 'by signal'}: ${result.stderr}`);
+    }
+    return result.stdout;
+}
+
+/*
+ * Every rule cohere implements, from `cohere --rules`.
+ *
+ * Needed because `--print-config` leaves out a rule nobody configured, as ESLint's does, so a rule
+ * absent from it may be one cohere has and leaves off. Only the registry tells that apart from one
+ * cohere does not have. An empty registry is a failed read, not a cohere with no rules.
+ */
+function readCohereRegisteredRules(options: LintEngineParityOptionsInterface): Set<string> {
+    const registered = new Set(
+        runCohere(options, ['--rules'])
+            .split('\n')
+            .map(function(line) {
+                return line.trim();
+            })
+            .filter(function(line) {
+                return line !== '';
+            }),
+    );
+    if(registered.size === 0) {
+        throw new Error('cohere --rules printed no rules, so nothing can be said about what cohere implements.');
+    }
+    return registered;
+}
+
+// What cohere resolved for a file, read from `cohere --print-config`.
+function readCohereResolvedRules(options: LintEngineParityOptionsInterface, filePath: string): ResolvedRulesType {
+    const output = runCohere(options, [
+        ...(options.cohereConfigurationPath === undefined ? [] : ['--lint-config', options.cohereConfigurationPath]),
+        '--print-config',
+        filePath,
+    ]);
+
+    const parsed = parseJson(output, `cohere --print-config ${filePath}`, isCoherePrintedConfiguration);
+    if(parsed.outcome === 'Invalid') {
+        throw new Error(parsed.message);
+    }
+    return parsed.value.rules;
+}
+
+/*
+ * Lets only ESLint's rejection of a rule's options through, and rethrows anything else.
+ *
+ * ESLint names a schema failure `Key "rules": Key "<rule>": ...`. Any other failure means the
+ * normalizing configuration itself is broken, and reading that as "cohere's options are wrong" turned
+ * one plumbing error into 380 confident findings the first time this ran.
+ */
+function rethrowUnlessSchemaRejection(error: unknown): void {
+    if(!(error instanceof Error) || !error.message.startsWith('Key "rules": Key "')) {
+        throw error;
+    }
+}
+
+/*
+ * Cohere's entries for the rules ESLint implements, normalized by ESLint as its own would be.
+ *
+ * A second ESLint is configured with nothing but the first one's plugins and cohere's rules, and asked
+ * what it resolved. That applies each rule's default options exactly as ESLint applies them to its own
+ * configuration, and validates cohere's options against each rule's schema. A rule whose options fail
+ * the schema is returned separately rather than thrown, so one bad option names itself instead of
+ * hiding every other comparison behind it.
+ */
+async function normalizeCohereRulesThroughEslint(
+    options: LintEngineParityOptionsInterface,
+    filePath: string,
+    cohereRules: ResolvedRulesType,
+    plugins: Record<string, Record<string, unknown>>,
+): Promise<{ normalized: ResolvedRulesType; rejected: Set<string> }> {
+    const pluginsWithoutCore = Object.fromEntries(
+        Object.entries(plugins).filter(function([pluginName]) {
+            return pluginName !== eslintCorePluginName;
+        }),
+    );
+
+    const resolve = async function(rules: ResolvedRulesType): Promise<ResolvedRulesType> {
+        const eslint = new ESLint({
+            cwd: options.projectRoot,
+            overrideConfigFile: true,
+            /*
+             * The file itself as the pattern. ESLint treats a pattern ending in `*` as universal, one
+             * that never by itself makes a file lintable, so `**` + `/*` here resolved nothing at all.
+             */
+            overrideConfig: [
+                {
+                    files: [NodePath.relative(options.projectRoot, filePath)],
+                    plugins: pluginsWithoutCore,
+                    rules: Object.fromEntries(
+                        Object.entries(rules).map(function([ruleName, entry]): [string, Linter.RuleEntry] {
+                            return [ruleName, [eslintSeverityOf(entry), ...entry.slice(1)]];
+                        }),
+                    ),
+                },
+            ],
+        });
+        const resolvedConfiguration: unknown = await eslint.calculateConfigForFile(filePath);
+        if(!isEslintResolvedConfiguration(resolvedConfiguration)) {
+            throw new Error(`ESLint resolved no configuration for ${filePath} from cohere's rules`);
+        }
+        return resolvedConfiguration.rules;
+    };
+
+    const implemented: ResolvedRulesType = Object.fromEntries(
+        Object.entries(cohereRules).filter(function([ruleName]) {
+            return eslintImplements(ruleName, plugins);
+        }),
+    );
+
+    /*
+     * Every rule handed in comes back, normalized or rejected. A configuration that resolved nothing
+     * returned an empty set once, and every comparison against it read as cohere configuring no options.
+     */
+    const accountedFor = function(result: { normalized: ResolvedRulesType; rejected: Set<string> }) {
+        const missing = Object.keys(implemented).filter(function(ruleName) {
+            return !(ruleName in result.normalized) && !result.rejected.has(ruleName);
+        });
+        if(missing.length > 0) {
+            throw new Error(
+                `ESLint normalized ${Object.keys(implemented).length - missing.length} of cohere's ` +
+                    `${Object.keys(implemented).length} rules for ${filePath}; ${missing[0]} and others came back with nothing.`,
+            );
+        }
+        return result;
+    };
+
+    try {
+        return accountedFor({ normalized: await resolve(implemented), rejected: new Set() });
+    }
+    catch(error) {
+        rethrowUnlessSchemaRejection(error);
+        // Some rule's options failed its schema. Resolve each rule alone to find which.
+        const ruleResults = await Promise.all(
+            Object.entries(implemented).map(async function([ruleName, entry]) {
+                try {
+                    return { ruleName, normalized: await resolve({ [ruleName]: entry }) };
+                }
+                catch(ruleError) {
+                    rethrowUnlessSchemaRejection(ruleError);
+                    return { ruleName, normalized: undefined };
+                }
+            }),
+        );
+        const normalized: ResolvedRulesType = {};
+        const rejected = new Set<string>();
+        for(const ruleResult of ruleResults) {
+            if(ruleResult.normalized === undefined) rejected.add(ruleResult.ruleName);
+            else Object.assign(normalized, ruleResult.normalized);
+        }
+        return accountedFor({ normalized, rejected });
+    }
+}
+
+/*
+ * The differences between two resolved rule sets, before any stated reason is applied.
+ *
+ * Pure, so the run can prove it on planted input before trusting its verdict (see
+ * `assertComparisonSeesPlantedDifferences`). A rule absent from a side is off on that side, which is
+ * how both engines treat a rule nobody configured.
+ */
+function compareResolvedRules(
+    eslintRules: ResolvedRulesType,
+    cohereRules: ResolvedRulesType,
+    normalizedCohereRules: ResolvedRulesType,
+    rejectedCohereRules: Set<string>,
+    plugins: Record<string, Record<string, unknown>>,
+    cohereRegisteredRules: Set<string>,
+): { agreeingRuleCount: number; differences: LintEngineRuleDifferenceInterface[] } {
+    const ruleNames = [...new Set([...Object.keys(eslintRules), ...Object.keys(cohereRules)])].sort();
+    const differences: LintEngineRuleDifferenceInterface[] = [];
+    let agreeingRuleCount = 0;
+
+    for(const ruleName of ruleNames) {
+        const eslint = eslintRules[ruleName];
+        const cohere = cohereRules[ruleName];
+        const eslintSeverity = severityOf(eslint);
+        const cohereSeverity = severityOf(cohere);
+        const difference = function(kind: LintEngineDifferenceKindType): void {
+            differences.push({ ruleName, kind, eslint, cohere, reason: undefined });
+        };
+
+        if(eslintSeverity === 0 && cohereSeverity === 0) {
+            agreeingRuleCount++;
+        }
+        else if(!cohereRegisteredRules.has(ruleName)) {
+            difference('CohereHasNoImplementation');
+        }
+        else if(!eslintImplements(ruleName, plugins)) {
+            difference('EslintHasNoImplementation');
+        }
+        else if(rejectedCohereRules.has(ruleName)) {
+            difference('CohereOptionsRejectedByEslint');
+        }
+        else if(eslint === undefined) {
+            difference('EslintDoesNotEnable');
+        }
+        else if(eslintSeverity !== cohereSeverity) {
+            difference('Severity');
+        }
+        else if(optionsOf(eslint) !== optionsOf(normalizedCohereRules[ruleName])) {
+            difference('Options');
+        }
+        else {
+            agreeingRuleCount++;
+        }
+    }
+
+    return { agreeingRuleCount, differences };
+}
+
+/*
+ * Proves the comparison can see each kind of difference on this file's real input, and invents none,
+ * or throws.
+ *
+ * A comparison that reports agreement is only evidence if it could have reported otherwise. Every run
+ * plants three differences into copies of the real resolved sets (a severity flipped, an option added,
+ * a rule only cohere runs) and requires each to come back named with the right kind. A change that
+ * blinded the comparison to one of them would otherwise read as perfect parity, on every project, for
+ * as long as nobody looked.
+ *
+ * The other direction is checked too: ESLint's rules compared with themselves must agree completely.
+ * Without it, a comparison that reported every rule would pass the plants and look thorough.
+ */
+function assertComparisonSeesPlantedDifferences(
+    filePath: string,
+    eslintRules: ResolvedRulesType,
+    cohereRules: ResolvedRulesType,
+    normalizedCohereRules: ResolvedRulesType,
+    plugins: Record<string, Record<string, unknown>>,
+    cohereRegisteredRules: Set<string>,
+): void {
+    const selfComparison = compareResolvedRules(
+        eslintRules,
+        eslintRules,
+        eslintRules,
+        new Set(),
+        plugins,
+        new Set(Object.keys(eslintRules)),
+    );
+    if(selfComparison.differences.length > 0) {
+        throw new Error(
+            `${filePath}: ESLint's rules compared with themselves report ${selfComparison.differences.length} ` +
+                `differences (the first is ${selfComparison.differences[0]?.ruleName}), so the comparison ` +
+                'invents differences and its verdict means nothing.',
+        );
+    }
+
+    // Rules both engines run with the same severity and options, to plant into.
+    const agreeingOnRules = Object.keys(eslintRules).filter(function(ruleName) {
+        return (
+            severityOf(eslintRules[ruleName]) !== 0 &&
+            severityOf(eslintRules[ruleName]) === severityOf(cohereRules[ruleName]) &&
+            optionsOf(eslintRules[ruleName]) === optionsOf(normalizedCohereRules[ruleName])
+        );
+    });
+    const [severityPlant, optionsPlant] = agreeingOnRules;
+    if(severityPlant === undefined || optionsPlant === undefined) {
+        throw new Error(
+            `${filePath}: fewer than two rules agree, so the comparison cannot be proved on this file. ` +
+                'Either the engines resolved almost nothing, or they agree on almost nothing; both need reading.',
+        );
+    }
+
+    const plantedSeverityEntry: unknown[] = [severityOf(cohereRules[severityPlant]) === 2 ? 1 : 2];
+    const plantedEslintRules = {
+        ...eslintRules,
+        [optionsPlant]: [...(eslintRules[optionsPlant] ?? []), { planted: true }],
+    };
+    const plantedCohereRules = { ...cohereRules, [severityPlant]: plantedSeverityEntry, [plantedRuleName]: [2] };
+    const plantedNormalizedRules = { ...normalizedCohereRules, [severityPlant]: plantedSeverityEntry };
+
+    const planted = compareResolvedRules(
+        plantedEslintRules,
+        plantedCohereRules,
+        plantedNormalizedRules,
+        new Set(),
+        plugins,
+        new Set([...cohereRegisteredRules, plantedRuleName]),
+    );
+    const expected: [string, LintEngineDifferenceKindType][] = [
+        [severityPlant, 'Severity'],
+        [optionsPlant, 'Options'],
+        [plantedRuleName, 'EslintHasNoImplementation'],
+    ];
+    for(const [ruleName, kind] of expected) {
+        const found = planted.differences.some(function(difference) {
+            return difference.ruleName === ruleName && difference.kind === kind;
+        });
+        if(!found) {
+            throw new Error(
+                `${filePath}: a planted ${kind} difference on ${ruleName} was not reported, so the comparison ` +
+                    'is blind to that kind and its verdict means nothing.',
+            );
+        }
+    }
+}
+
+/*
+ * Compares what cohere and ESLint resolve for each file.
+ *
+ * Throws when either engine cannot resolve a file, or when ESLint ignores it, rather than reporting the
+ * file as agreeing: a side that resolved nothing agrees with nothing, and the silence would read as
+ * parity.
+ */
+export async function compareLintEngines(
+    options: LintEngineParityOptionsInterface,
+): Promise<LintEngineParityInterface> {
+    const eslint = new ESLint({ cwd: options.projectRoot, overrideConfigFile: options.eslintConfigurationPath });
+    const cohereRegisteredRules = readCohereRegisteredRules(options);
+    const usedReasons = new Set<string>();
+    const files: LintEngineFileParityInterface[] = [];
+
+    for(const filePath of options.filePaths) {
+        const absoluteFilePath = NodePath.resolve(options.projectRoot, filePath);
+        const resolvedConfiguration: unknown = await eslint.calculateConfigForFile(absoluteFilePath);
+        if(!isEslintResolvedConfiguration(resolvedConfiguration)) {
+            throw new Error(
+                `ESLint resolves no configuration for ${filePath}: it ignores the file, so there is nothing to compare.`,
+            );
+        }
+        const cohereRules = readCohereResolvedRules(options, absoluteFilePath);
+        const cohereNormalization = await normalizeCohereRulesThroughEslint(
+            options,
+            absoluteFilePath,
+            cohereRules,
+            resolvedConfiguration.plugins,
+        );
+
+        assertComparisonSeesPlantedDifferences(
+            filePath,
+            resolvedConfiguration.rules,
+            cohereRules,
+            cohereNormalization.normalized,
+            resolvedConfiguration.plugins,
+            cohereRegisteredRules,
+        );
+
+        const comparison = compareResolvedRules(
+            resolvedConfiguration.rules,
+            cohereRules,
+            cohereNormalization.normalized,
+            cohereNormalization.rejected,
+            resolvedConfiguration.plugins,
+            cohereRegisteredRules,
+        );
+        for(const difference of comparison.differences) {
+            difference.reason = options.statedReasons[difference.ruleName];
+            if(difference.reason !== undefined) usedReasons.add(difference.ruleName);
+        }
+        files.push({ filePath, agreeingRuleCount: comparison.agreeingRuleCount, differences: comparison.differences });
+    }
+
+    const unusedReasons = Object.keys(options.statedReasons)
+        .filter(function(ruleName) {
+            return !usedReasons.has(ruleName);
+        })
+        .sort();
+
+    return { files, unusedReasons };
+}
+
+// How a difference reads in the report, one line per rule.
+function describeEntry(entry: unknown[] | undefined): string {
+    if(entry === undefined) return 'not configured';
+    const severityName = ['off', 'warn', 'error'][severityOf(entry)] ?? String(entry[0]);
+    const options = entry.slice(1);
+    return options.length === 0 ? severityName : `${severityName} ${stringifyJsonWithSortedKeys(options)}`;
+}
+
+const differenceKindLabels: Record<LintEngineDifferenceKindType, string> = {
+    Severity: 'severity',
+    Options: 'options',
+    EslintDoesNotEnable: 'eslint has it, does not enable it',
+    EslintHasNoImplementation: 'eslint has no implementation',
+    CohereHasNoImplementation: 'cohere has no implementation',
+    CohereOptionsRejectedByEslint: "cohere's options fail eslint's schema",
+};
+
+/*
+ * The comparison as report lines, and whether it passes.
+ *
+ * It passes when every difference has a stated reason and every stated reason has a difference. A
+ * difference with a reason is still printed, so what the engines disagree on stays visible rather
+ * than becoming a list nobody reads.
+ */
+export function formatLintEngineParity(parity: LintEngineParityInterface): { lines: string[]; passes: boolean } {
+    const lines: string[] = [];
+    let unexplainedCount = 0;
+
+    for(const file of parity.files) {
+        const unexplained = file.differences.filter(function(difference) {
+            return difference.reason === undefined;
+        });
+        const explained = file.differences.filter(function(difference) {
+            return difference.reason !== undefined;
+        });
+        unexplainedCount += unexplained.length;
+
+        lines.push(
+            `⚖️ ${file.filePath}: ${file.agreeingRuleCount} rules agree, ` +
+                `${unexplained.length} differ, ${explained.length} differ for a stated reason`,
+        );
+        for(const difference of unexplained) {
+            lines.push(
+                `   ${difference.ruleName} (${differenceKindLabels[difference.kind]}): ` +
+                    `eslint ${describeEntry(difference.eslint)} | cohere ${describeEntry(difference.cohere)}`,
+            );
+        }
+        for(const difference of explained) {
+            lines.push(
+                `   stated  ${difference.ruleName} (${differenceKindLabels[difference.kind]}): ${difference.reason}`,
+            );
+        }
+    }
+
+    for(const ruleName of parity.unusedReasons) {
+        lines.push(
+            `   a reason is stated for ${ruleName}, and no file here differs on it: remove it, or name a file that does`,
+        );
+    }
+
+    return { lines, passes: unexplainedCount === 0 && parity.unusedReasons.length === 0 };
+}
