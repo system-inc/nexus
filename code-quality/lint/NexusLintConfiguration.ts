@@ -87,6 +87,27 @@ export const NexusJavaScriptAndTypeScriptPlugins = {
  * A JavaScript file linted with these in scope fails at configuration load, not at a line.
  */
 export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[]> = {
+    /*
+     * Core correctness rules stay on in TypeScript, ruled by Kirk on 2026-08-25. typescript-eslint's
+     * `eslint-recommended` turns these off for .ts and .tsx because the type checker reports the same
+     * mistakes, and cohere's Nexus tier keeps them at error. Each one names a runtime fault (a const
+     * reassigned, `this` before `super()`, a call to a non-function), and the two engines must agree
+     * on what runs, so they are on here as they are there (#mnmx9s4).
+     */
+    'constructor-super': 'error',
+    'getter-return': 'error',
+    'no-class-assign': 'error',
+    'no-const-assign': 'error',
+    'no-dupe-class-members': 'error',
+    'no-func-assign': 'error',
+    'no-import-assign': 'error',
+    'no-new-native-nonconstructor': 'error',
+    'no-obj-calls': 'error',
+    'no-setter-return': 'error',
+    'no-this-before-super': 'error',
+    'no-unsafe-negation': 'error',
+    'no-with': 'error',
+
     // Nexus stays self-contained: nothing reaches into its internals, and it reaches into nothing
     'nexus/boundary-no-internal-import': 'error',
     'nexus/boundary-no-nexus-outside-import': 'error',
