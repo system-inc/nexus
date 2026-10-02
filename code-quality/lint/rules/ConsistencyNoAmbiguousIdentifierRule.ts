@@ -5,6 +5,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     isImportSpecifierIdentifier,
+    isReExportedSourceIdentifier,
     isMemberExpressionPropertyIdentifier,
     isObjectLiteralKeyIdentifier,
 } from '@nexus/code-quality/lint/utilities/IdentifierContextUtilities';
@@ -169,6 +170,7 @@ export default createLintRule<[], MessageIdsType>({
                 if(isMemberExpressionPropertyIdentifier(node)) return;
                 if(isObjectLiteralKeyIdentifier(node)) return;
                 if(isImportSpecifierIdentifier(node)) return;
+                if(isReExportedSourceIdentifier(node)) return;
 
                 // Skip TypeScript type property signatures (interface/type property names)
                 if(node.parent && node.parent.type === AST_NODE_TYPES.TSPropertySignature && node.parent.key === node)

@@ -111,6 +111,27 @@ export function isImportSpecifierIdentifier(node: TypeScriptEsTree.Identifier): 
     );
 }
 
+/*
+ * Function — isReExportedSourceIdentifier
+ * True if `node` names another module's export in a re-export, `export { local as exported } from
+ * 'source'`: the `local` side always, and the `exported` side when it repeats the same name. Both
+ * are that module's spelling, exactly like an import specifier. Structure's router re-exports
+ * `useParams as useUrlParameters` from `next/navigation`, and a rename there breaks the re-export.
+ * A renamed `exported` side is this module's own name and is still judged.
+ */
+export function isReExportedSourceIdentifier(node: TypeScriptEsTree.Identifier): boolean {
+    const specifier = node.parent;
+    if(!specifier || specifier.type !== AST_NODE_TYPES.ExportSpecifier) return false;
+    const declaration = specifier.parent;
+    if(!declaration || declaration.type !== AST_NODE_TYPES.ExportNamedDeclaration || !declaration.source) {
+        return false;
+    }
+    if(specifier.local === node) return true;
+    return specifier.local.type === AST_NODE_TYPES.Identifier &&
+        specifier.exported.type === AST_NODE_TYPES.Identifier &&
+        specifier.local.name === specifier.exported.name;
+}
+
 // Function — isReactMemberExpressionIdentifier
 // True if `node`'s parent is a MemberExpression whose object is the
 // `React` identifier (e.g., `React.useState`).

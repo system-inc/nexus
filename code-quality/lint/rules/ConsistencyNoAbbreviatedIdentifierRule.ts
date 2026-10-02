@@ -5,6 +5,7 @@ import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
     isImportSpecifierIdentifier,
+    isReExportedSourceIdentifier,
     isMemberExpressionPropertyIdentifier,
     isQualifiedNameMemberIdentifier,
     resolvesToImportedBinding,
@@ -360,6 +361,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 // Skip imported identifiers (we can't control external library names)
                 if(isImportSpecifierIdentifier(node)) return;
+                if(isReExportedSourceIdentifier(node)) return;
 
                 /*
                  * And skip every reference to one. The specifier check above only recognises the
