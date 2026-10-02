@@ -22,6 +22,9 @@
  * No autofix. The right noun is the judgment this rule exists to demand.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -79,8 +82,8 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // `foo['foo']` is the same stutter, but a computed key is usually a variable, so
                 // only the written-out form is checked.
                 if(node.computed) return;
-                if(node.object.type !== 'Identifier') return;
-                if(node.property.type !== 'Identifier') return;
+                if(node.object.type !== AST_NODE_TYPES.Identifier) return;
+                if(node.property.type !== AST_NODE_TYPES.Identifier) return;
 
                 if(node.object.name !== node.property.name) return;
                 if(!genericNames.has(node.object.name)) return;

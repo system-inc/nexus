@@ -28,6 +28,9 @@
  * a rule cannot make it.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -56,7 +59,7 @@ const thirdPartyRequestFieldNames = new Set(['isLoading', 'isPending', 'isFetchi
 // `boolean` counts.
 function isBooleanAnnotation(annotation: TypeScriptEsTree.TypeNode | undefined): boolean {
     if(!annotation) return false;
-    return annotation.type === 'TSBooleanKeyword';
+    return annotation.type === AST_NODE_TYPES.TSBooleanKeyword;
 }
 
 // Plain identifier keys only, so a computed or string-literal key is skipped.
@@ -65,9 +68,9 @@ function propertyNamesFromMembers(
 ): Map<string, TypeScriptEsTree.TSPropertySignature> {
     const names = new Map<string, TypeScriptEsTree.TSPropertySignature>();
     members.forEach(function(member) {
-        if(member.type !== 'TSPropertySignature') return;
+        if(member.type !== AST_NODE_TYPES.TSPropertySignature) return;
         if(member.computed) return;
-        if(member.key.type !== 'Identifier') return;
+        if(member.key.type !== AST_NODE_TYPES.Identifier) return;
         names.set(member.key.name, member);
     });
     return names;
@@ -161,7 +164,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
 
             const flagProperty = findBooleanOutcomeFlag(members);
             if(flagProperty === null) return;
-            if(flagProperty.key.type !== 'Identifier') return;
+            if(flagProperty.key.type !== AST_NODE_TYPES.Identifier) return;
 
             context.report({
                 node: flagProperty,
@@ -181,7 +184,7 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
             TSTypeAliasDeclaration(node: TypeScriptEsTree.TSTypeAliasDeclaration) {
                 // Only a bare type literal is a struct. A union alias is already
                 // discriminated and is the shape this rule steers toward.
-                if(node.typeAnnotation.type !== 'TSTypeLiteral') return;
+                if(node.typeAnnotation.type !== AST_NODE_TYPES.TSTypeLiteral) return;
                 reportWhenBooleanOutcome(node.typeAnnotation.members, node.id.name, 'type');
             },
         };

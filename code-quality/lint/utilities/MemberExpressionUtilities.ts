@@ -2,6 +2,9 @@
 // simple identifier names, matching `object.property` shapes, and checking
 // for `React.<something>` calls where the property satisfies a predicate.
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
@@ -18,8 +21,8 @@ export interface MemberExpressionNamesInterface {
 // Extract the object and property names from a MemberExpression, when both
 // are simple Identifiers. Computed access and non-Identifier sides yield null.
 export function getMemberExpressionNames(node: TypeScriptEsTree.MemberExpression): MemberExpressionNamesInterface {
-    const objectName = node.object.type === 'Identifier' ? node.object.name : null;
-    const propertyName = !node.computed && node.property.type === 'Identifier' ? node.property.name : null;
+    const objectName = node.object.type === AST_NODE_TYPES.Identifier ? node.object.name : null;
+    const propertyName = !node.computed && node.property.type === AST_NODE_TYPES.Identifier ? node.property.name : null;
 
     return { objectName, propertyName };
 }

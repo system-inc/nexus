@@ -40,6 +40,9 @@
 import * as NodePath from 'node:path';
 import * as NodeProcess from 'node:process';
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
@@ -152,8 +155,8 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
         }
 
         function check(node: TypeScriptEsTree.ImportDeclaration | TypeScriptEsTree.ImportExpression): void {
-            const source = node.type === 'ImportDeclaration' ? node.source : node.source;
-            if(source.type !== 'Literal' || typeof source.value !== 'string') {
+            const source = node.type === AST_NODE_TYPES.ImportDeclaration ? node.source : node.source;
+            if(source.type !== AST_NODE_TYPES.Literal || typeof source.value !== 'string') {
                 return;
             }
             const importPath = source.value;

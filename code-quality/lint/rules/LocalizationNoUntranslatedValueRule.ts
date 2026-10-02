@@ -17,6 +17,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Third-party
 import { parse as parseTypeScript } from '@typescript-eslint/parser';
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
@@ -36,8 +37,8 @@ const minimumLengthToFlag = 4;
 
 // Extract the key name from an AST property key node
 function getKeyName(keyNode: TypeScriptEsTree.Node): string | null {
-    if(keyNode.type === 'Identifier') return keyNode.name;
-    if(keyNode.type === 'Literal') return String(keyNode.value);
+    if(keyNode.type === AST_NODE_TYPES.Identifier) return keyNode.name;
+    if(keyNode.type === AST_NODE_TYPES.Literal) return String(keyNode.value);
     return null;
 }
 
@@ -47,17 +48,17 @@ function extractStringValues(objectExpression: TypeScriptEsTree.ObjectExpression
     const values: [string, string][] = [];
 
     for(const property of objectExpression.properties) {
-        if(property.type !== 'Property') continue;
+        if(property.type !== AST_NODE_TYPES.Property) continue;
 
         const keyName = getKeyName(property.key);
         if(!keyName) continue;
 
         const fullKey = prefix ? `${prefix}.${keyName}` : keyName;
 
-        if(property.value.type === 'Literal' && typeof property.value.value === 'string') {
+        if(property.value.type === AST_NODE_TYPES.Literal && typeof property.value.value === 'string') {
             values.push([fullKey, property.value.value]);
         }
-        else if(property.value.type === 'ObjectExpression') {
+        else if(property.value.type === AST_NODE_TYPES.ObjectExpression) {
             values.push(...extractStringValues(property.value, fullKey));
         }
     }
@@ -91,35 +92,38 @@ function resolveExportedObjectExpression(
 
     // Unwrap `... satisfies Type` and `... as Type` — both are
     // type-only assertions that wrap an expression.
-    if(current.type === 'TSSatisfiesExpression' || current.type === 'TSAsExpression') {
+    if(current.type === AST_NODE_TYPES.TSSatisfiesExpression || current.type === AST_NODE_TYPES.TSAsExpression) {
         current = current.expression;
     }
 
-    if(current.type === 'ObjectExpression') {
+    if(current.type === AST_NODE_TYPES.ObjectExpression) {
         return current;
     }
 
     // Identifier reference — look up the matching `const Name = { ... }`
     // (with optional `as const` / `satisfies` / `as Type` wrapping) in
     // the same file's top-level statements.
-    if(current.type === 'Identifier') {
+    if(current.type === AST_NODE_TYPES.Identifier) {
         const identifierName = current.name;
         for(const statement of programBody) {
-            if(statement.type !== 'VariableDeclaration') continue;
+            if(statement.type !== AST_NODE_TYPES.VariableDeclaration) continue;
             for(const declarator of statement.declarations) {
                 if(
-                    declarator.type !== 'VariableDeclarator' ||
-                    declarator.id.type !== 'Identifier' ||
+                    declarator.type !== AST_NODE_TYPES.VariableDeclarator ||
+                    declarator.id.type !== AST_NODE_TYPES.Identifier ||
                     declarator.id.name !== identifierName ||
                     !declarator.init
                 ) {
                     continue;
                 }
                 let initializer: TypeScriptEsTree.Node = declarator.init;
-                if(initializer.type === 'TSSatisfiesExpression' || initializer.type === 'TSAsExpression') {
+                if(
+                    initializer.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+                    initializer.type === AST_NODE_TYPES.TSAsExpression
+                ) {
                     initializer = initializer.expression;
                 }
-                if(initializer.type === 'ObjectExpression') {
+                if(initializer.type === AST_NODE_TYPES.ObjectExpression) {
                     return initializer;
                 }
             }
@@ -138,7 +142,7 @@ function parseTranslationFile(filePath: string): Map<string, string> | null {
 
         // Find the ExportDefaultDeclaration
         const exportDefault = ast.body.find(function(node) {
-            return node.type === 'ExportDefaultDeclaration';
+            return node.type === AST_NODE_TYPES.ExportDefaultDeclaration;
         }) as TypeScriptEsTree.ExportDefaultDeclaration | undefined;
         if(!exportDefault) return null;
 
@@ -216,14 +220,14 @@ function visitProperties(
     localeCode: string,
 ): void {
     for(const property of objectExpression.properties) {
-        if(property.type !== 'Property') continue;
+        if(property.type !== AST_NODE_TYPES.Property) continue;
 
         const keyName = getKeyName(property.key);
         if(!keyName) continue;
 
         const fullKey = prefix ? `${prefix}.${keyName}` : keyName;
 
-        if(property.value.type === 'Literal' && typeof property.value.value === 'string') {
+        if(property.value.type === AST_NODE_TYPES.Literal && typeof property.value.value === 'string') {
             const localeValue = property.value.value;
             const englishValue = englishValues.get(fullKey);
 
@@ -256,7 +260,7 @@ function visitProperties(
                 });
             }
         }
-        else if(property.value.type === 'ObjectExpression') {
+        else if(property.value.type === AST_NODE_TYPES.ObjectExpression) {
             visitProperties(property.value, fullKey, context, englishValues, localeCode);
         }
     }
@@ -295,7 +299,7 @@ const localizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingT
                 // `satisfies` / `as` assertions, and identifier
                 // references back to a local `const Foo = { ... }`.
                 const program = (node.parent ?? node) as TypeScriptEsTree.Program;
-                const programBody = program.type === 'Program' ? program.body : [];
+                const programBody = program.type === AST_NODE_TYPES.Program ? program.body : [];
                 const objectExpression = resolveExportedObjectExpression(node.declaration, programBody);
                 if(!objectExpression) return;
 

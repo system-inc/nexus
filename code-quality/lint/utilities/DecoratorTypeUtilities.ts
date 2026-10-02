@@ -18,6 +18,7 @@
  */
 
 // Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as TypeScript from 'typescript';
 
 // Dependencies - Types
@@ -99,20 +100,20 @@ export function getDecoratorName(
     const resolveMemberExpression = options.resolveMemberExpression ?? false;
     const fallback = options.fallback ?? null;
 
-    if(decorator.expression.type === 'CallExpression') {
-        if(decorator.expression.callee.type === 'Identifier') {
+    if(decorator.expression.type === AST_NODE_TYPES.CallExpression) {
+        if(decorator.expression.callee.type === AST_NODE_TYPES.Identifier) {
             return decorator.expression.callee.name;
         }
         if(
             resolveMemberExpression &&
-            decorator.expression.callee.type === 'MemberExpression' &&
+            decorator.expression.callee.type === AST_NODE_TYPES.MemberExpression &&
             !decorator.expression.callee.computed &&
-            decorator.expression.callee.property.type === 'Identifier'
+            decorator.expression.callee.property.type === AST_NODE_TYPES.Identifier
         ) {
             return decorator.expression.callee.property.name;
         }
     }
-    if(decorator.expression.type === 'Identifier') {
+    if(decorator.expression.type === AST_NODE_TYPES.Identifier) {
         return decorator.expression.name;
     }
     return fallback;
@@ -140,7 +141,7 @@ export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decora
     const parent = decorator.parent as TypeScriptEsTree.Node | undefined;
     if(!parent) return null;
 
-    if(parent.type === 'TSParameterProperty') {
+    if(parent.type === AST_NODE_TYPES.TSParameterProperty) {
         return parent.parameter;
     }
 
@@ -167,10 +168,10 @@ export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decora
 
     if(!isParameterOfEnclosingFunction) return null;
 
-    if(parent.type === 'Identifier') {
+    if(parent.type === AST_NODE_TYPES.Identifier) {
         return parent;
     }
-    if(parent.type === 'AssignmentPattern' && parent.left.type === 'Identifier') {
+    if(parent.type === AST_NODE_TYPES.AssignmentPattern && parent.left.type === AST_NODE_TYPES.Identifier) {
         return parent.left;
     }
     return null;
@@ -189,8 +190,8 @@ export function hasDecoratorInSet(
 ): boolean {
     if(!node || !node.decorators) return false;
     return node.decorators.some(function(decorator) {
-        if(decorator.expression.type !== 'CallExpression') return false;
-        if(decorator.expression.callee.type !== 'Identifier') return false;
+        if(decorator.expression.type !== AST_NODE_TYPES.CallExpression) return false;
+        if(decorator.expression.callee.type !== AST_NODE_TYPES.Identifier) return false;
         return names.has(decorator.expression.callee.name);
     });
 }
@@ -240,12 +241,16 @@ export function typeIncludesUndefined(type: TypeScript.Type): boolean {
  */
 export function getBooleanOption(callExpression: TypeScriptEsTree.CallExpression, keyName: string): boolean | null {
     for(const argument of callExpression.arguments) {
-        if(argument.type !== 'ObjectExpression') continue;
+        if(argument.type !== AST_NODE_TYPES.ObjectExpression) continue;
         for(const property of argument.properties) {
-            if(property.type !== 'Property' || property.key.type !== 'Identifier' || property.key.name !== keyName) {
+            if(
+                property.type !== AST_NODE_TYPES.Property ||
+                property.key.type !== AST_NODE_TYPES.Identifier ||
+                property.key.name !== keyName
+            ) {
                 continue;
             }
-            if(property.value.type === 'Literal' && typeof property.value.value === 'boolean') {
+            if(property.value.type === AST_NODE_TYPES.Literal && typeof property.value.value === 'boolean') {
                 return property.value.value;
             }
             // Present, but not a boolean literal — signal "skip" to the caller.
@@ -261,9 +266,13 @@ export function getBooleanOption(callExpression: TypeScriptEsTree.CallExpression
 // `defaultValue` on `@SerializableField` (which suppresses the parity check).
 export function hasOption(callExpression: TypeScriptEsTree.CallExpression, keyName: string): boolean {
     for(const argument of callExpression.arguments) {
-        if(argument.type !== 'ObjectExpression') continue;
+        if(argument.type !== AST_NODE_TYPES.ObjectExpression) continue;
         for(const property of argument.properties) {
-            if(property.type === 'Property' && property.key.type === 'Identifier' && property.key.name === keyName) {
+            if(
+                property.type === AST_NODE_TYPES.Property &&
+                property.key.type === AST_NODE_TYPES.Identifier &&
+                property.key.name === keyName
+            ) {
                 return true;
             }
         }

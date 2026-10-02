@@ -11,6 +11,9 @@
  * has to supply a predicate.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
@@ -19,7 +22,7 @@ import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from 
 // guarantees the source is a string literal, but we still defensively check
 // the runtime shape so unusual parser output cannot crash the rule.
 export function getImportDeclarationSource(node: TypeScriptEsTree.ImportDeclaration): string | null {
-    if(node.source && node.source.type === 'Literal' && typeof node.source.value === 'string') {
+    if(node.source && node.source.type === AST_NODE_TYPES.Literal && typeof node.source.value === 'string') {
         return node.source.value;
     }
     return null;
@@ -30,11 +33,11 @@ export function getImportDeclarationSource(node: TypeScriptEsTree.ImportDeclarat
 // null if the callee is not a bare `require` identifier or if the first
 // argument is not a string literal.
 export function getRequireStringArgument(node: TypeScriptEsTree.CallExpression): string | null {
-    if(node.callee.type !== 'Identifier' || node.callee.name !== 'require') {
+    if(node.callee.type !== AST_NODE_TYPES.Identifier || node.callee.name !== 'require') {
         return null;
     }
     const argument = node.arguments[0];
-    if(argument && argument.type === 'Literal' && typeof argument.value === 'string') {
+    if(argument && argument.type === AST_NODE_TYPES.Literal && typeof argument.value === 'string') {
         return argument.value;
     }
     return null;
@@ -45,7 +48,7 @@ export function getRequireStringArgument(node: TypeScriptEsTree.CallExpression):
 // Returns null if the source is not a string literal (e.g., a template
 // string or computed expression).
 export function getImportExpressionStringSource(node: TypeScriptEsTree.ImportExpression): string | null {
-    if(node.source && node.source.type === 'Literal' && typeof node.source.value === 'string') {
+    if(node.source && node.source.type === AST_NODE_TYPES.Literal && typeof node.source.value === 'string') {
         return node.source.value;
     }
     return null;

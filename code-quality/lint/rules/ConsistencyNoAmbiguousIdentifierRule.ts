@@ -1,3 +1,6 @@
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
@@ -42,12 +45,12 @@ export default createLintRule<[], MessageIdsType>({
             func: TypeScriptEsTree.ArrowFunctionExpression | TypeScriptEsTree.FunctionExpression,
         ): boolean {
             const callExpression = func.parent;
-            if(!callExpression || callExpression.type !== 'CallExpression') return false;
+            if(!callExpression || callExpression.type !== AST_NODE_TYPES.CallExpression) return false;
             if(callExpression.arguments[0] !== func) return false;
 
             return (
-                callExpression.callee.type === 'MemberExpression' &&
-                callExpression.callee.property.type === 'Identifier' &&
+                callExpression.callee.type === AST_NODE_TYPES.MemberExpression &&
+                callExpression.callee.property.type === AST_NODE_TYPES.Identifier &&
                 callExpression.callee.property.name === 'sort'
             );
         }
@@ -58,7 +61,10 @@ export default createLintRule<[], MessageIdsType>({
             // Walk up to find the nearest enclosing function
             let current: TypeScriptEsTree.Node | undefined = node.parent;
             while(current) {
-                if(current.type === 'ArrowFunctionExpression' || current.type === 'FunctionExpression') {
+                if(
+                    current.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                    current.type === AST_NODE_TYPES.FunctionExpression
+                ) {
                     return isSortComparatorFunction(current);
                 }
                 current = current.parent;
@@ -81,7 +87,7 @@ export default createLintRule<[], MessageIdsType>({
             }
 
             if(node.parent) {
-                if(node.parent.type === 'CatchClause' && node.parent.param === node) {
+                if(node.parent.type === AST_NODE_TYPES.CatchClause && node.parent.param === node) {
                     suggestedName = 'error';
                     isError = true;
                 }
@@ -90,9 +96,13 @@ export default createLintRule<[], MessageIdsType>({
                     while(current && !isEvent) {
                         const currentParent: TypeScriptEsTree.Node | undefined = current.parent;
 
-                        if(currentParent && currentParent.type === 'Property' && currentParent.value === current) {
+                        if(
+                            currentParent &&
+                            currentParent.type === AST_NODE_TYPES.Property &&
+                            currentParent.value === current
+                        ) {
                             if(
-                                currentParent.key.type === 'Identifier' &&
+                                currentParent.key.type === AST_NODE_TYPES.Identifier &&
                                 isEventHandlerKeyName(currentParent.key.name)
                             ) {
                                 suggestedName = 'event';
@@ -100,12 +110,12 @@ export default createLintRule<[], MessageIdsType>({
                                 break;
                             }
                         }
-                        else if(currentParent && currentParent.type === 'JSXExpressionContainer') {
+                        else if(currentParent && currentParent.type === AST_NODE_TYPES.JSXExpressionContainer) {
                             const jsxParent = currentParent.parent;
                             if(
                                 jsxParent &&
-                                jsxParent.type === 'JSXAttribute' &&
-                                jsxParent.name.type === 'JSXIdentifier' &&
+                                jsxParent.type === AST_NODE_TYPES.JSXAttribute &&
+                                jsxParent.name.type === AST_NODE_TYPES.JSXIdentifier &&
                                 isEventHandlerKeyName(jsxParent.name.name)
                             ) {
                                 suggestedName = 'event';
@@ -115,8 +125,8 @@ export default createLintRule<[], MessageIdsType>({
                         }
                         else if(
                             currentParent &&
-                            currentParent.type === 'VariableDeclarator' &&
-                            currentParent.id.type === 'Identifier' &&
+                            currentParent.type === AST_NODE_TYPES.VariableDeclarator &&
+                            currentParent.id.type === AST_NODE_TYPES.Identifier &&
                             looksLikeHandlerName(currentParent.id.name)
                         ) {
                             suggestedName = 'event';
@@ -124,7 +134,7 @@ export default createLintRule<[], MessageIdsType>({
                             break;
                         }
                         else if(
-                            current.type === 'FunctionDeclaration' &&
+                            current.type === AST_NODE_TYPES.FunctionDeclaration &&
                             current.id &&
                             looksLikeHandlerName(current.id.name)
                         ) {
@@ -161,7 +171,8 @@ export default createLintRule<[], MessageIdsType>({
                 if(isImportSpecifierIdentifier(node)) return;
 
                 // Skip TypeScript type property signatures (interface/type property names)
-                if(node.parent && node.parent.type === 'TSPropertySignature' && node.parent.key === node) return;
+                if(node.parent && node.parent.type === AST_NODE_TYPES.TSPropertySignature && node.parent.key === node)
+                    return;
 
                 // `_` — always banned
                 if(node.name === '_') {

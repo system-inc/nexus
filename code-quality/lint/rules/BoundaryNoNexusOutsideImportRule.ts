@@ -2,6 +2,9 @@
 // Disallows imports using project aliases (@project, @structure, @base)
 // from files within libraries/nexus. Nexus must remain self-contained.
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
 
@@ -48,11 +51,11 @@ const boundaryNoNexusOutsideImportRule: TypeScriptEsLint.RuleModule<'forbiddenIm
             CallExpression(node) {
                 if(!isInNexusLibrary) return;
 
-                if(node.callee.type === 'Identifier' && node.callee.name === 'require') {
+                if(node.callee.type === AST_NODE_TYPES.Identifier && node.callee.name === 'require') {
                     const argument = node.arguments[0];
                     if(
                         argument &&
-                        argument.type === 'Literal' &&
+                        argument.type === AST_NODE_TYPES.Literal &&
                         typeof argument.value === 'string' &&
                         isForbiddenSource(argument.value)
                     ) {
@@ -69,7 +72,7 @@ const boundaryNoNexusOutsideImportRule: TypeScriptEsLint.RuleModule<'forbiddenIm
                 const argument = node.source;
                 if(
                     argument &&
-                    argument.type === 'Literal' &&
+                    argument.type === AST_NODE_TYPES.Literal &&
                     typeof argument.value === 'string' &&
                     isForbiddenSource(argument.value)
                 ) {

@@ -11,6 +11,9 @@
  * Invalid: import * as NodeFileSystem from 'fs';
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { getImportDeclarationSource } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
@@ -149,7 +152,7 @@ export default createLintRule<[], MessageIdsType>({
                 const bare = source.startsWith('node:') ? source.slice(5) : source;
                 const expected = getExpectedAlias(source);
                 const namespaceSpecifier = node.specifiers.find(function(spec) {
-                    return spec.type === 'ImportNamespaceSpecifier';
+                    return spec.type === AST_NODE_TYPES.ImportNamespaceSpecifier;
                 });
 
                 /*
@@ -177,7 +180,8 @@ export default createLintRule<[], MessageIdsType>({
                             for(const specifier of node.specifiers) {
                                 // What each reference to this binding should read after the rewrite.
                                 const replacement =
-                                    specifier.type === 'ImportSpecifier' && specifier.imported.type === 'Identifier'
+                                    specifier.type === AST_NODE_TYPES.ImportSpecifier &&
+                                    specifier.imported.type === AST_NODE_TYPES.Identifier
                                         ? `${expected}.${specifier.imported.name}`
                                         : expected;
 

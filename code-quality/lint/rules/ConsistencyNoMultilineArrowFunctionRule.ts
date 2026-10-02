@@ -1,3 +1,6 @@
+// Dependencies - Third-party
+import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { getMemberExpressionNames } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities';
@@ -37,7 +40,7 @@ export default createLintRule<[], MessageIdsType>({
                 }
 
                 // If we find a ThisExpression, mark as found
-                if(currentNode.type === 'ThisExpression') {
+                if(currentNode.type === AST_NODE_TYPES.ThisExpression) {
                     found = true;
                     return;
                 }
@@ -53,7 +56,10 @@ export default createLintRule<[], MessageIdsType>({
                  * lost the class off `this.interfaceTypeBindings` that way, from a `map` callback
                  * whose own body never writes `this`.
                  */
-                if(currentNode.type === 'FunctionDeclaration' || currentNode.type === 'FunctionExpression') {
+                if(
+                    currentNode.type === AST_NODE_TYPES.FunctionDeclaration ||
+                    currentNode.type === AST_NODE_TYPES.FunctionExpression
+                ) {
                     return;
                 }
 
@@ -99,7 +105,7 @@ export default createLintRule<[], MessageIdsType>({
             // The arrow separating the signature from the body: the last `=>` token before the
             // body, which is the arrow's own however many arrows the signature contains.
             const arrowToken = context.sourceCode.getTokenBefore(node.body, function(token) {
-                return token.type === 'Punctuator' && token.value === '=>';
+                return token.type === AST_TOKEN_TYPES.Punctuator && token.value === '=>';
             });
             if(!arrowToken) return null;
 
@@ -143,7 +149,7 @@ export default createLintRule<[], MessageIdsType>({
 
             // Build the replacement
             let replacementBody = bodyText;
-            if(node.body.type !== 'BlockStatement') {
+            if(node.body.type !== AST_NODE_TYPES.BlockStatement) {
                 // Implicit return - wrap in block with return statement
                 replacementBody = `{ return ${bodyText}; }`;
             }
@@ -157,7 +163,7 @@ export default createLintRule<[], MessageIdsType>({
             // Check for React.forwardRef and React hooks with arrow functions
             CallExpression(node) {
                 // Check if it's a MemberExpression (e.g., React.forwardRef)
-                if(node.callee.type === 'MemberExpression') {
+                if(node.callee.type === AST_NODE_TYPES.MemberExpression) {
                     const { objectName, propertyName } = getMemberExpressionNames(node.callee);
 
                     // Check if it's React.forwardRef or any React hook
@@ -168,7 +174,7 @@ export default createLintRule<[], MessageIdsType>({
                     ) {
                         // Check if the first argument is an arrow function
                         const firstArgument = node.arguments[0];
-                        if(firstArgument && firstArgument.type === 'ArrowFunctionExpression') {
+                        if(firstArgument && firstArgument.type === AST_NODE_TYPES.ArrowFunctionExpression) {
                             context.report({
                                 node: firstArgument,
                                 messageId: 'reactHookArrow',
@@ -184,7 +190,7 @@ export default createLintRule<[], MessageIdsType>({
                     if(propertyName === 'addEventListener') {
                         // Check if the second argument is an arrow function
                         const secondArgument = node.arguments[1];
-                        if(secondArgument && secondArgument.type === 'ArrowFunctionExpression') {
+                        if(secondArgument && secondArgument.type === AST_NODE_TYPES.ArrowFunctionExpression) {
                             context.report({
                                 node: secondArgument,
                                 messageId: 'addEventListenerArrow',
@@ -206,7 +212,7 @@ export default createLintRule<[], MessageIdsType>({
 
                 // Check if it's a single-line implicit return (allowed)
                 // Implicit return = body is not a BlockStatement
-                if(node.body.type !== 'BlockStatement') {
+                if(node.body.type !== AST_NODE_TYPES.BlockStatement) {
                     return;
                 }
 
@@ -225,8 +231,8 @@ export default createLintRule<[], MessageIdsType>({
 
                 // Check if already reported by CallExpression handler
                 // (React hooks, addEventListener, etc.)
-                if(node.parent && node.parent.type === 'CallExpression') {
-                    if(node.parent.callee.type === 'MemberExpression') {
+                if(node.parent && node.parent.type === AST_NODE_TYPES.CallExpression) {
+                    if(node.parent.callee.type === AST_NODE_TYPES.MemberExpression) {
                         const { objectName, propertyName } = getMemberExpressionNames(node.parent.callee);
 
                         // Skip if it's React.forwardRef, React hooks, or addEventListener

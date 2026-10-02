@@ -1,3 +1,6 @@
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
@@ -402,7 +405,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // Skip type references — `validators: FormValidateOrFn<T>` refers to an external
                 // type we can't rename. The import itself is already skipped above; this covers
                 // the usage sites.
-                if(node.parent?.type === 'TSTypeReference' && node.parent.typeName === node) return;
+                if(node.parent?.type === AST_NODE_TYPES.TSTypeReference && node.parent.typeName === node) return;
 
                 // Skip allowed names
                 if(allowedNames.has(node.name)) return;
@@ -531,8 +534,9 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 if(node.name === 'args') {
                     // Skip rest parameters in variadic/framework functions — `...args`
                     if(
-                        node.parent?.type === 'RestElement' ||
-                        (node.parent?.type === 'Identifier' && node.parent?.parent?.type === 'RestElement')
+                        node.parent?.type === AST_NODE_TYPES.RestElement ||
+                        (node.parent?.type === AST_NODE_TYPES.Identifier &&
+                            node.parent?.parent?.type === AST_NODE_TYPES.RestElement)
                     )
                         return;
 

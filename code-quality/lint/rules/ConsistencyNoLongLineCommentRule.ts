@@ -14,6 +14,9 @@
  * would close the block early.
  */
 
+// Dependencies - Third-party
+import { AST_TOKEN_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -139,7 +142,9 @@ export default createLintRule<[OptionsInterface], MessageIdsType>({
 
                 context.sourceCode.getAllComments().forEach(function(comment) {
                     const isFoldable =
-                        comment.type === 'Line' && isOwnLineComment(comment, sourceLines) && !isDirective(comment);
+                        comment.type === AST_TOKEN_TYPES.Line &&
+                        isOwnLineComment(comment, sourceLines) &&
+                        !isDirective(comment);
                     if(!isFoldable) {
                         reportRun(run);
                         run = [];

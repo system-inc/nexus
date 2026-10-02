@@ -3,6 +3,9 @@
 // framework-independent equivalents shipped from `@structure/source/*`.
 // Covers static imports, dynamic imports, and CommonJS `require()`.
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import {
@@ -73,13 +76,15 @@ export default createLintRule<[], MessageIdsType>({
                         // Build named specifiers from the existing import
                         const specifiers: string[] = [];
                         for(const specifier of node.specifiers) {
-                            if(specifier.type === 'ImportDefaultSpecifier') {
+                            if(specifier.type === AST_NODE_TYPES.ImportDefaultSpecifier) {
                                 specifiers.push(specifier.local.name);
                             }
-                            else if(specifier.type === 'ImportSpecifier') {
+                            else if(specifier.type === AST_NODE_TYPES.ImportSpecifier) {
                                 const importedNode = specifier.imported;
                                 const imported =
-                                    importedNode.type === 'Identifier' ? importedNode.name : importedNode.value;
+                                    importedNode.type === AST_NODE_TYPES.Identifier
+                                        ? importedNode.name
+                                        : importedNode.value;
                                 const local = specifier.local.name;
                                 const prefix = specifier.importKind === 'type' ? 'type ' : '';
                                 specifiers.push(

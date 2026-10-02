@@ -9,6 +9,9 @@
  * by a factory like `createComponentTracker`) into a single visitor map.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
@@ -31,9 +34,9 @@ export function findContainingFunction(node: TypeScriptEsTree.Node): FunctionLik
     let ancestor: TypeScriptEsTree.Node | undefined = node.parent;
     while(ancestor) {
         if(
-            ancestor.type === 'FunctionDeclaration' ||
-            ancestor.type === 'FunctionExpression' ||
-            ancestor.type === 'ArrowFunctionExpression'
+            ancestor.type === AST_NODE_TYPES.FunctionDeclaration ||
+            ancestor.type === AST_NODE_TYPES.FunctionExpression ||
+            ancestor.type === AST_NODE_TYPES.ArrowFunctionExpression
         ) {
             return ancestor;
         }
@@ -50,35 +53,35 @@ export function findContainingFunction(node: TypeScriptEsTree.Node): FunctionLik
  * AssignmentExpression. Returns null if no name can be derived.
  */
 export function getFunctionName(node: FunctionLikeNodeType): string | null {
-    if(node.type === 'FunctionDeclaration') {
+    if(node.type === AST_NODE_TYPES.FunctionDeclaration) {
         return node.id ? node.id.name : null;
     }
 
     // FunctionExpression / ArrowFunctionExpression — look at the parent.
     if(!node.parent) return null;
 
-    if(node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier') {
+    if(node.parent.type === AST_NODE_TYPES.VariableDeclarator && node.parent.id.type === AST_NODE_TYPES.Identifier) {
         return node.parent.id.name;
     }
 
-    if(node.parent.type === 'Property' && !node.parent.computed) {
-        if(node.parent.key.type === 'Identifier') return node.parent.key.name;
-        if(node.parent.key.type === 'Literal' && typeof node.parent.key.value === 'string')
+    if(node.parent.type === AST_NODE_TYPES.Property && !node.parent.computed) {
+        if(node.parent.key.type === AST_NODE_TYPES.Identifier) return node.parent.key.name;
+        if(node.parent.key.type === AST_NODE_TYPES.Literal && typeof node.parent.key.value === 'string')
             return node.parent.key.value;
     }
 
-    if(node.parent.type === 'AssignmentExpression') {
-        if(node.parent.left.type === 'Identifier') return node.parent.left.name;
+    if(node.parent.type === AST_NODE_TYPES.AssignmentExpression) {
+        if(node.parent.left.type === AST_NODE_TYPES.Identifier) return node.parent.left.name;
         if(
-            node.parent.left.type === 'MemberExpression' &&
+            node.parent.left.type === AST_NODE_TYPES.MemberExpression &&
             !node.parent.left.computed &&
-            node.parent.left.property.type === 'Identifier'
+            node.parent.left.property.type === AST_NODE_TYPES.Identifier
         ) {
             return node.parent.left.property.name;
         }
     }
 
-    if(node.type === 'FunctionExpression' && node.id) {
+    if(node.type === AST_NODE_TYPES.FunctionExpression && node.id) {
         return node.id.name;
     }
 

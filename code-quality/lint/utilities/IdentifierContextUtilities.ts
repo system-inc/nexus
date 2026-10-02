@@ -11,15 +11,18 @@
  * what kind of file it is looking at, which is a question only the consuming project can answer.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES, TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+
 // Dependencies - Types
-import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Function — isMemberExpressionPropertyIdentifier
 // True if `node` is the property side of a non-computed MemberExpression
 // (i.e., the `foo` in `obj.foo`). Returns false for computed access
 // (`obj[foo]`), where `foo` is a real binding rather than a property name.
 export function isMemberExpressionPropertyIdentifier(node: TypeScriptEsTree.Identifier): boolean {
-    if(!node.parent || node.parent.type !== 'MemberExpression') return false;
+    if(!node.parent || node.parent.type !== AST_NODE_TYPES.MemberExpression) return false;
     if(node.parent.computed) return false;
     if(node.parent.property !== node) return false;
 
@@ -30,7 +33,7 @@ export function isMemberExpressionPropertyIdentifier(node: TypeScriptEsTree.Iden
      * at the old name, which is how `BackoffTask` ended up declaring `maximumBackoff` while
      * reading `this.maximumBackoff`.
      */
-    if(node.parent.object.type === 'ThisExpression') return false;
+    if(node.parent.object.type === AST_NODE_TYPES.ThisExpression) return false;
 
     return true;
 }
@@ -57,7 +60,7 @@ export function resolvesToImportedBinding(
         if(reference.identifier !== node) continue;
         if(!reference.resolved) return false;
         return reference.resolved.defs.some(function(definition) {
-            return definition.type === 'ImportBinding';
+            return definition.type === TypeScriptEsLint.Scope.DefinitionType.ImportBinding;
         });
     }
 
@@ -73,7 +76,7 @@ export function resolvesToImportedBinding(
 // literal (i.e., the `foo` in `{ foo: 1 }`). Returns false for computed
 // keys (`{ [foo]: 1 }`).
 export function isObjectLiteralKeyIdentifier(node: TypeScriptEsTree.Identifier): boolean {
-    if(!node.parent || node.parent.type !== 'Property') return false;
+    if(!node.parent || node.parent.type !== AST_NODE_TYPES.Property) return false;
     if(node.parent.computed) return false;
     return node.parent.key === node;
 }
@@ -87,7 +90,7 @@ export function isObjectLiteralKeyIdentifier(node: TypeScriptEsTree.Identifier):
  * inherit it via type checking.
  */
 export function isTypePropertySignatureKeyIdentifier(node: TypeScriptEsTree.Identifier): boolean {
-    if(!node.parent || node.parent.type !== 'TSPropertySignature') return false;
+    if(!node.parent || node.parent.type !== AST_NODE_TYPES.TSPropertySignature) return false;
     if(node.parent.computed) return false;
     return node.parent.key === node;
 }
@@ -102,9 +105,9 @@ export function isTypePropertySignatureKeyIdentifier(node: TypeScriptEsTree.Iden
 export function isImportSpecifierIdentifier(node: TypeScriptEsTree.Identifier): boolean {
     if(!node.parent) return false;
     return (
-        node.parent.type === 'ImportSpecifier' ||
-        node.parent.type === 'ImportDefaultSpecifier' ||
-        node.parent.type === 'ImportNamespaceSpecifier'
+        node.parent.type === AST_NODE_TYPES.ImportSpecifier ||
+        node.parent.type === AST_NODE_TYPES.ImportDefaultSpecifier ||
+        node.parent.type === AST_NODE_TYPES.ImportNamespaceSpecifier
     );
 }
 
@@ -112,8 +115,8 @@ export function isImportSpecifierIdentifier(node: TypeScriptEsTree.Identifier): 
 // True if `node`'s parent is a MemberExpression whose object is the
 // `React` identifier (e.g., `React.useState`).
 export function isReactMemberExpressionIdentifier(node: TypeScriptEsTree.Identifier): boolean {
-    if(!node.parent || node.parent.type !== 'MemberExpression') return false;
-    return node.parent.object.type === 'Identifier' && node.parent.object.name === 'React';
+    if(!node.parent || node.parent.type !== AST_NODE_TYPES.MemberExpression) return false;
+    return node.parent.object.type === AST_NODE_TYPES.Identifier && node.parent.object.name === 'React';
 }
 
 /*
@@ -124,8 +127,8 @@ export function isReactMemberExpressionIdentifier(node: TypeScriptEsTree.Identif
  * the naming rule.
  */
 export function isReactQualifiedNameIdentifier(node: TypeScriptEsTree.Identifier): boolean {
-    if(!node.parent || node.parent.type !== 'TSQualifiedName') return false;
-    return node.parent.left.type === 'Identifier' && node.parent.left.name === 'React';
+    if(!node.parent || node.parent.type !== AST_NODE_TYPES.TSQualifiedName) return false;
+    return node.parent.left.type === AST_NODE_TYPES.Identifier && node.parent.left.name === 'React';
 }
 
 /*
@@ -142,7 +145,7 @@ export function isReactQualifiedNameIdentifier(node: TypeScriptEsTree.Identifier
  * namespace is ours and its name should read like it.
  */
 export function isQualifiedNameMemberIdentifier(node: TypeScriptEsTree.Identifier): boolean {
-    if(!node.parent || node.parent.type !== 'TSQualifiedName') return false;
+    if(!node.parent || node.parent.type !== AST_NODE_TYPES.TSQualifiedName) return false;
     return node.parent.right === node;
 }
 
@@ -155,12 +158,12 @@ export function isQualifiedNameMemberIdentifier(node: TypeScriptEsTree.Identifie
  */
 function objectPatternHasReferenceShorthand(parameter: TypeScriptEsTree.Node): boolean {
     let pattern: TypeScriptEsTree.Node = parameter;
-    if(pattern.type === 'AssignmentPattern') pattern = pattern.left;
-    if(pattern.type !== 'ObjectPattern') return false;
+    if(pattern.type === AST_NODE_TYPES.AssignmentPattern) pattern = pattern.left;
+    if(pattern.type !== AST_NODE_TYPES.ObjectPattern) return false;
     for(const property of pattern.properties) {
-        if(property.type !== 'Property') continue;
+        if(property.type !== AST_NODE_TYPES.Property) continue;
         if(property.computed) continue;
-        if(property.key.type !== 'Identifier' || property.key.name !== 'ref') continue;
+        if(property.key.type !== AST_NODE_TYPES.Identifier || property.key.name !== 'ref') continue;
         return true;
     }
     return false;
@@ -187,12 +190,12 @@ export function isReactReferencePropertyContext(node: TypeScriptEsTree.Identifie
     if(!node.parent) return false;
 
     // TSPropertySignature key — `ref?: React.Ref<T>` in an interface/type
-    if(node.parent.type === 'TSPropertySignature' && node.parent.key === node && !node.parent.computed) {
+    if(node.parent.type === AST_NODE_TYPES.TSPropertySignature && node.parent.key === node && !node.parent.computed) {
         return true;
     }
 
     // Property key (covers both object literals and destructure patterns)
-    if(node.parent.type === 'Property' && node.parent.key === node && !node.parent.computed) {
+    if(node.parent.type === AST_NODE_TYPES.Property && node.parent.key === node && !node.parent.computed) {
         return true;
     }
 
@@ -203,9 +206,9 @@ export function isReactReferencePropertyContext(node: TypeScriptEsTree.Identifie
     let current: TypeScriptEsTree.Node | undefined = node.parent;
     while(current) {
         if(
-            current.type === 'FunctionDeclaration' ||
-            current.type === 'FunctionExpression' ||
-            current.type === 'ArrowFunctionExpression'
+            current.type === AST_NODE_TYPES.FunctionDeclaration ||
+            current.type === AST_NODE_TYPES.FunctionExpression ||
+            current.type === AST_NODE_TYPES.ArrowFunctionExpression
         ) {
             for(const parameter of current.params) {
                 if(objectPatternHasReferenceShorthand(parameter)) return true;
@@ -232,19 +235,19 @@ export function getEnclosingFunctionName(node: TypeScriptEsTree.Node): string | 
     let current: TypeScriptEsTree.Node | undefined = node.parent;
     while(current) {
         if(
-            current.type === 'FunctionDeclaration' ||
-            current.type === 'FunctionExpression' ||
-            current.type === 'ArrowFunctionExpression'
+            current.type === AST_NODE_TYPES.FunctionDeclaration ||
+            current.type === AST_NODE_TYPES.FunctionExpression ||
+            current.type === AST_NODE_TYPES.ArrowFunctionExpression
         ) {
             // Named function declaration
-            if(current.type === 'FunctionDeclaration' && current.id) {
+            if(current.type === AST_NODE_TYPES.FunctionDeclaration && current.id) {
                 return current.id.name;
             }
             // Arrow or expression assigned to a variable
             if(
                 current.parent &&
-                current.parent.type === 'VariableDeclarator' &&
-                current.parent.id.type === 'Identifier'
+                current.parent.type === AST_NODE_TYPES.VariableDeclarator &&
+                current.parent.id.type === AST_NODE_TYPES.Identifier
             ) {
                 return current.parent.id.name;
             }
@@ -261,10 +264,10 @@ export function getEnclosingFunctionName(node: TypeScriptEsTree.Node): string | 
 export function getEnclosingTypeDeclarationName(node: TypeScriptEsTree.Node): string | null {
     let current: TypeScriptEsTree.Node | undefined = node.parent;
     while(current) {
-        if(current.type === 'TSInterfaceDeclaration' && current.id) {
+        if(current.type === AST_NODE_TYPES.TSInterfaceDeclaration && current.id) {
             return current.id.name;
         }
-        if(current.type === 'TSTypeAliasDeclaration' && current.id) {
+        if(current.type === AST_NODE_TYPES.TSTypeAliasDeclaration && current.id) {
             return current.id.name;
         }
         current = current.parent;

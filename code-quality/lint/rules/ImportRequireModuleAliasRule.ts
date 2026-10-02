@@ -39,6 +39,9 @@
  * cannot see would break the file.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 import { getImportDeclarationSource } from '@nexus/code-quality/lint/utilities/ImportSourceUtilities';
@@ -170,9 +173,9 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
 
                 for(const specifier of node.specifiers) {
                     // Named imports are a different question, and not this rule's.
-                    if(specifier.type === 'ImportSpecifier') continue;
+                    if(specifier.type === AST_NODE_TYPES.ImportSpecifier) continue;
 
-                    const isNamespace = specifier.type === 'ImportNamespaceSpecifier';
+                    const isNamespace = specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier;
                     const actualName = specifier.local.name;
 
                     /*

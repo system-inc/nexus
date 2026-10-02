@@ -1,3 +1,6 @@
+// Dependencies - Third-party
+import { AST_TOKEN_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -26,7 +29,7 @@ export default createLintRule<[], MessageIdsType>({
         function isSingleLineJsDoc(comment: TypeScriptEsTree.Comment): boolean {
             const text = comment.value.trim();
             // Check if it's a JSDoc comment
-            if(comment.type === 'Block' && text.startsWith('*')) {
+            if(comment.type === AST_TOKEN_TYPES.Block && text.startsWith('*')) {
                 const lines: string[] = text.split('\n').map((line: string) => line.trim());
                 // Remove leading and trailing asterisks
                 const cleanLines: string[] = lines

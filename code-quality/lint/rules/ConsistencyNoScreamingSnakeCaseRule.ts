@@ -30,6 +30,9 @@
  * binding in scope), so we report and let the author choose.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -68,24 +71,24 @@ function isProcessEnvironmentAccess(initializer: TypeScriptEsTree.Expression | n
     // Unwrap one level of nullish coalescing or logical-or fallback:
     //   `process.env.FOO ?? 'default'`
     //   `process.env.FOO || 'default'`
-    if(current.type === 'LogicalExpression' && (current.operator === '??' || current.operator === '||')) {
+    if(current.type === AST_NODE_TYPES.LogicalExpression && (current.operator === '??' || current.operator === '||')) {
         current = current.left;
     }
-    if(current.type !== 'MemberExpression') return false;
+    if(current.type !== AST_NODE_TYPES.MemberExpression) return false;
     // Walk leftward to find the root identifier.
     let rootObject: TypeScriptEsTree.Node = current.object;
-    while(rootObject.type === 'MemberExpression') {
+    while(rootObject.type === AST_NODE_TYPES.MemberExpression) {
         rootObject = rootObject.object;
     }
-    if(rootObject.type !== 'Identifier') return false;
+    if(rootObject.type !== AST_NODE_TYPES.Identifier) return false;
     if(rootObject.name !== 'process') return false;
     // Also confirm `.env` appears in the chain.
     let cursor: TypeScriptEsTree.Node = current.object;
-    while(cursor.type === 'MemberExpression') {
-        if(cursor.property.type === 'Identifier' && cursor.property.name === 'env') return true;
+    while(cursor.type === AST_NODE_TYPES.MemberExpression) {
+        if(cursor.property.type === AST_NODE_TYPES.Identifier && cursor.property.name === 'env') return true;
         cursor = cursor.object;
     }
-    if(current.property.type === 'Identifier' && current.property.name === 'env') return true;
+    if(current.property.type === AST_NODE_TYPES.Identifier && current.property.name === 'env') return true;
     return false;
 }
 
@@ -155,7 +158,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
 
         return {
             VariableDeclarator(node: TypeScriptEsTree.VariableDeclarator) {
-                if(node.id.type !== 'Identifier') return;
+                if(node.id.type !== AST_NODE_TYPES.Identifier) return;
                 if(!isScreamingSnakeCase(node.id.name)) return;
                 if(allowSet.has(node.id.name)) return;
                 if(isProcessEnvironmentAccess(node.init)) return;
@@ -163,12 +166,12 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // Only flag `const` declarations. `let`/`var` SCREAMING_SNAKE is
                 // exotic enough to ignore — and the immutability premise of the
                 // rationale doesn't apply.
-                if(node.parent.type !== 'VariableDeclaration') return;
+                if(node.parent.type !== AST_NODE_TYPES.VariableDeclaration) return;
                 if(node.parent.kind !== 'const') return;
 
                 // Determine if exported by checking for an enclosing
                 // ExportNamedDeclaration.
-                const isExported = node.parent.parent?.type === 'ExportNamedDeclaration';
+                const isExported = node.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
 
                 context.report({
                     node: node.id,

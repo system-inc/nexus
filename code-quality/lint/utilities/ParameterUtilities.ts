@@ -6,6 +6,9 @@
  * Both helpers were inline in the Network rules before being lifted here.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
@@ -20,15 +23,15 @@ import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
  * Returns null when no single binding name is available.
  */
 export function getParameterName(parameter: TypeScriptEsTree.Parameter): string | null {
-    if(parameter.type === 'Identifier') {
+    if(parameter.type === AST_NODE_TYPES.Identifier) {
         return parameter.name;
     }
-    if(parameter.type === 'AssignmentPattern') {
-        if(parameter.left.type === 'Identifier') return parameter.left.name;
+    if(parameter.type === AST_NODE_TYPES.AssignmentPattern) {
+        if(parameter.left.type === AST_NODE_TYPES.Identifier) return parameter.left.name;
         return null;
     }
-    if(parameter.type === 'RestElement') {
-        if(parameter.argument.type === 'Identifier') return parameter.argument.name;
+    if(parameter.type === AST_NODE_TYPES.RestElement) {
+        if(parameter.argument.type === AST_NODE_TYPES.Identifier) return parameter.argument.name;
         return null;
     }
     // ObjectPattern, ArrayPattern, TSParameterProperty — no single name.

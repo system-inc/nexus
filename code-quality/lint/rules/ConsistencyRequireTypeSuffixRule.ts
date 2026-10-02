@@ -11,6 +11,9 @@
  * judgment call that depends on what the value represents.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -37,21 +40,21 @@ type MessageIdsType = 'noTypeAliasSuffix' | 'noInterfaceSuffix' | 'noConstEnumSu
 function isConstEnumShape(node: TypeScriptEsTree.VariableDeclarator): boolean {
     const initializer = node.init;
     if(!initializer) return false;
-    if(initializer.type !== 'TSAsExpression') return false;
+    if(initializer.type !== AST_NODE_TYPES.TSAsExpression) return false;
 
     const annotation = initializer.typeAnnotation;
-    if(annotation.type !== 'TSTypeReference') return false;
-    if(annotation.typeName.type !== 'Identifier') return false;
+    if(annotation.type !== AST_NODE_TYPES.TSTypeReference) return false;
+    if(annotation.typeName.type !== AST_NODE_TYPES.Identifier) return false;
     if(annotation.typeName.name !== 'const') return false;
 
-    if(initializer.expression.type !== 'ObjectExpression') return false;
+    if(initializer.expression.type !== AST_NODE_TYPES.ObjectExpression) return false;
     if(initializer.expression.properties.length === 0) return false;
 
     return initializer.expression.properties.every(function(property) {
-        if(property.type !== 'Property') return false;
+        if(property.type !== AST_NODE_TYPES.Property) return false;
         if(property.computed) return false;
-        if(property.key.type !== 'Identifier') return false;
-        if(property.value.type !== 'Literal') return false;
+        if(property.key.type !== AST_NODE_TYPES.Identifier) return false;
+        if(property.value.type !== AST_NODE_TYPES.Literal) return false;
         if(typeof property.value.value !== 'string') return false;
         return property.key.name === property.value.value;
     });
@@ -104,7 +107,7 @@ export default createLintRule<[], MessageIdsType>({
             },
 
             VariableDeclarator(node: TypeScriptEsTree.VariableDeclarator) {
-                if(node.id.type !== 'Identifier') return;
+                if(node.id.type !== AST_NODE_TYPES.Identifier) return;
                 if(!isConstEnumShape(node)) return;
                 if(node.id.name.endsWith('Kind')) return;
 

@@ -40,11 +40,14 @@
  * whether the new name collides with something already in scope. Report, and let the author rename.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES, TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
 // Dependencies - Types
-import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Rule
 type MessageIdsType =
@@ -75,7 +78,7 @@ function isUsedAsJsxElementName(
     node: TypeScriptEsTree.VariableDeclarator,
     scope: TypeScriptEsLint.Scope.Scope,
 ): boolean {
-    if(node.id.type !== 'Identifier') return false;
+    if(node.id.type !== AST_NODE_TYPES.Identifier) return false;
 
     const variable = scope.variables.find(function(scopeVariable) {
         return scopeVariable.name === (node.id as TypeScriptEsTree.Identifier).name;
@@ -87,8 +90,8 @@ function isUsedAsJsxElementName(
 
         // Rendered directly: `<Icon />`.
         if(
-            (reference.identifier.parent.type === 'JSXOpeningElement' ||
-                reference.identifier.parent.type === 'JSXClosingElement') &&
+            (reference.identifier.parent.type === AST_NODE_TYPES.JSXOpeningElement ||
+                reference.identifier.parent.type === AST_NODE_TYPES.JSXClosingElement) &&
             reference.identifier.parent.name === reference.identifier
         ) {
             return true;
@@ -100,8 +103,8 @@ function isUsedAsJsxElementName(
          * the receiver will put it in element position where the casing becomes load-bearing again.
          */
         if(
-            reference.identifier.parent.type === 'JSXExpressionContainer' &&
-            reference.identifier.parent.parent?.type === 'JSXAttribute'
+            reference.identifier.parent.type === AST_NODE_TYPES.JSXExpressionContainer &&
+            reference.identifier.parent.parent?.type === AST_NODE_TYPES.JSXAttribute
         ) {
             return true;
         }
@@ -118,7 +121,7 @@ function isUsedAsJsxElementName(
  * capital is load-bearing: rename it to camelCase and the declaration references itself.
  */
 function shadowsCamelCaseSource(node: TypeScriptEsTree.VariableDeclarator): boolean {
-    if(node.id.type !== 'Identifier') return false;
+    if(node.id.type !== AST_NODE_TYPES.Identifier) return false;
     if(!node.init) return false;
 
     const camelCaseName = node.id.name.charAt(0).toLowerCase() + node.id.name.slice(1);
@@ -127,7 +130,7 @@ function shadowsCamelCaseSource(node: TypeScriptEsTree.VariableDeclarator): bool
     let found = false;
     (function walk(current: TypeScriptEsTree.Node | null | undefined): void {
         if(!current || found) return;
-        if(current.type === 'Identifier' && current.name === camelCaseName) {
+        if(current.type === AST_NODE_TYPES.Identifier && current.name === camelCaseName) {
             found = true;
             return;
         }
@@ -173,16 +176,19 @@ function shadowsCamelCaseSource(node: TypeScriptEsTree.VariableDeclarator): bool
  * runs without type information and every one of these names is written by hand.
  */
 function isReactComponentAnnotation(node: TypeScriptEsTree.VariableDeclarator): boolean {
-    const annotation = node.id.type === 'Identifier' ? node.id.typeAnnotation?.typeAnnotation : undefined;
+    const annotation = node.id.type === AST_NODE_TYPES.Identifier ? node.id.typeAnnotation?.typeAnnotation : undefined;
     if(!annotation) return false;
-    if(annotation.type !== 'TSTypeReference') return false;
+    if(annotation.type !== AST_NODE_TYPES.TSTypeReference) return false;
 
     const componentTypeNames = new Set(['FC', 'FunctionComponent', 'ComponentType', 'VoidFunctionComponent']);
 
     // `FC<P>` on its own, or `React.FC<P>` reached through the namespace.
-    if(annotation.typeName.type === 'Identifier') return componentTypeNames.has(annotation.typeName.name);
+    if(annotation.typeName.type === AST_NODE_TYPES.Identifier) return componentTypeNames.has(annotation.typeName.name);
 
-    if(annotation.typeName.type === 'TSQualifiedName' && annotation.typeName.right.type === 'Identifier') {
+    if(
+        annotation.typeName.type === AST_NODE_TYPES.TSQualifiedName &&
+        annotation.typeName.right.type === AST_NODE_TYPES.Identifier
+    ) {
         return componentTypeNames.has(annotation.typeName.right.name);
     }
 
@@ -191,12 +197,13 @@ function isReactComponentAnnotation(node: TypeScriptEsTree.VariableDeclarator): 
 
 function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
     if(!initializer) return false;
-    if(initializer.type !== 'CallExpression') return false;
+    if(initializer.type !== AST_NODE_TYPES.CallExpression) return false;
 
     const calleeName =
-        initializer.callee.type === 'Identifier'
+        initializer.callee.type === AST_NODE_TYPES.Identifier
             ? initializer.callee.name
-            : initializer.callee.type === 'MemberExpression' && initializer.callee.property.type === 'Identifier'
+            : initializer.callee.type === AST_NODE_TYPES.MemberExpression &&
+                initializer.callee.property.type === AST_NODE_TYPES.Identifier
               ? initializer.callee.property.name
               : '';
 
@@ -206,7 +213,7 @@ function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null
     if(!firstArgument) return false;
 
     // `memo(function MenuSearch(...))` — the wrapped function names the component.
-    if(firstArgument.type === 'FunctionExpression' && firstArgument.id) {
+    if(firstArgument.type === AST_NODE_TYPES.FunctionExpression && firstArgument.id) {
         return /^[A-Z]/.test(firstArgument.id.name);
     }
 
@@ -214,12 +221,12 @@ function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null
      * `useMemo(function () { return function FormNotice(...) {...} }, [])` — the component is what
      * the factory returns, so read one level deeper.
      */
-    if(calleeName === 'useMemo' && firstArgument.type === 'FunctionExpression') {
-        if(firstArgument.body.type !== 'BlockStatement') return false;
+    if(calleeName === 'useMemo' && firstArgument.type === AST_NODE_TYPES.FunctionExpression) {
+        if(firstArgument.body.type !== AST_NODE_TYPES.BlockStatement) return false;
 
         return firstArgument.body.body.some(function(statement) {
-            if(statement.type !== 'ReturnStatement') return false;
-            if(statement.argument?.type !== 'FunctionExpression') return false;
+            if(statement.type !== AST_NODE_TYPES.ReturnStatement) return false;
+            if(statement.argument?.type !== AST_NODE_TYPES.FunctionExpression) return false;
             if(!statement.argument.id) return false;
             return /^[A-Z]/.test(statement.argument.id.name);
         });
@@ -242,12 +249,13 @@ function isReactComponentFactory(initializer: TypeScriptEsTree.Expression | null
  */
 function isFactoryProducedFunction(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
     if(!initializer) return false;
-    if(initializer.type !== 'CallExpression') return false;
+    if(initializer.type !== AST_NODE_TYPES.CallExpression) return false;
 
     const calleeName =
-        initializer.callee.type === 'Identifier'
+        initializer.callee.type === AST_NODE_TYPES.Identifier
             ? initializer.callee.name
-            : initializer.callee.type === 'MemberExpression' && initializer.callee.property.type === 'Identifier'
+            : initializer.callee.type === AST_NODE_TYPES.MemberExpression &&
+                initializer.callee.property.type === AST_NODE_TYPES.Identifier
               ? initializer.callee.property.name
               : '';
 
@@ -279,8 +287,8 @@ function isLocallyDeclaredFunctionReturn(
     scope: TypeScriptEsLint.Scope.Scope,
 ): boolean {
     if(!initializer) return false;
-    if(initializer.type !== 'CallExpression') return false;
-    if(initializer.callee.type !== 'Identifier') return false;
+    if(initializer.type !== AST_NODE_TYPES.CallExpression) return false;
+    if(initializer.callee.type !== AST_NODE_TYPES.Identifier) return false;
 
     const factoryName = initializer.callee.name;
     let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
@@ -292,23 +300,23 @@ function isLocallyDeclaredFunctionReturn(
 
         if(variable) {
             return variable.defs.some(function(definition) {
-                if(definition.type !== 'FunctionName') return false;
+                if(definition.type !== TypeScriptEsLint.Scope.DefinitionType.FunctionName) return false;
 
                 // An explicit function return type: `(): (request: Request) => Response`.
-                if(definition.node.returnType?.typeAnnotation.type === 'TSFunctionType') return true;
+                if(definition.node.returnType?.typeAnnotation.type === AST_NODE_TYPES.TSFunctionType) return true;
 
                 /*
                  * No annotation, so read what the body returns. A factory that returns a function
                  * expression is returning a function whatever its inferred type says.
                  */
                 if(definition.node.returnType) return false;
-                if(definition.node.body?.type !== 'BlockStatement') return false;
+                if(definition.node.body?.type !== AST_NODE_TYPES.BlockStatement) return false;
 
                 return definition.node.body.body.some(function(statement) {
-                    if(statement.type !== 'ReturnStatement') return false;
+                    if(statement.type !== AST_NODE_TYPES.ReturnStatement) return false;
                     return (
-                        statement.argument?.type === 'ArrowFunctionExpression' ||
-                        statement.argument?.type === 'FunctionExpression'
+                        statement.argument?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                        statement.argument?.type === AST_NODE_TYPES.FunctionExpression
                     );
                 });
             });
@@ -381,12 +389,12 @@ const dataStructureConstructors = new Set([
  * gives those suffixes to shapes rather than to classes.
  */
 function hasClassTypeAnnotation(node: TypeScriptEsTree.VariableDeclarator): boolean {
-    if(node.id.type !== 'Identifier') return false;
+    if(node.id.type !== AST_NODE_TYPES.Identifier) return false;
 
     const annotation = node.id.typeAnnotation?.typeAnnotation;
     if(!annotation) return false;
-    if(annotation.type !== 'TSTypeReference') return false;
-    if(annotation.typeName.type !== 'Identifier') return false;
+    if(annotation.type !== AST_NODE_TYPES.TSTypeReference) return false;
+    if(annotation.typeName.type !== AST_NODE_TYPES.Identifier) return false;
 
     /*
      * The annotation only proves a class when it names one that exists in this program. A generic
@@ -411,7 +419,8 @@ function hasClassTypeAnnotation(node: TypeScriptEsTree.VariableDeclarator): bool
      * an instance. An object or array literal on the right is data whatever its annotation says, so
      * the initializer gets the final word.
      */
-    if(node.init?.type === 'ObjectExpression' || node.init?.type === 'ArrayExpression') return false;
+    if(node.init?.type === AST_NODE_TYPES.ObjectExpression || node.init?.type === AST_NODE_TYPES.ArrayExpression)
+        return false;
 
     const typeName = annotation.typeName.name;
     if(!/^[A-Z]/.test(typeName)) return false;
@@ -434,7 +443,7 @@ function isCalledLikeAFunction(
     node: TypeScriptEsTree.VariableDeclarator,
     scope: TypeScriptEsLint.Scope.Scope,
 ): boolean {
-    if(node.id.type !== 'Identifier') return false;
+    if(node.id.type !== AST_NODE_TYPES.Identifier) return false;
 
     const declaredName = node.id.name;
     let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
@@ -448,7 +457,7 @@ function isCalledLikeAFunction(
             return variable.references.some(function(reference) {
                 if(!reference.identifier.parent) return false;
                 return (
-                    reference.identifier.parent.type === 'CallExpression' &&
+                    reference.identifier.parent.type === AST_NODE_TYPES.CallExpression &&
                     reference.identifier.parent.callee === reference.identifier
                 );
             });
@@ -490,7 +499,10 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
      * same kind, whereas `&&` yields the right operand only when the left is truthy and is not a
      * singleton guard.
      */
-    if(node.init.type === 'LogicalExpression' && (node.init.operator === '??' || node.init.operator === '||')) {
+    if(
+        node.init.type === AST_NODE_TYPES.LogicalExpression &&
+        (node.init.operator === '??' || node.init.operator === '||')
+    ) {
         const operands = [node.init.left, node.init.right];
         return operands.some(function(operand) {
             return isClassInstance({ ...node, init: operand } as TypeScriptEsTree.VariableDeclarator, scope);
@@ -498,8 +510,8 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
     }
 
     // The direct form: `new NetworkService()`.
-    if(node.init.type === 'NewExpression') {
-        if(node.init.callee.type !== 'Identifier') return false;
+    if(node.init.type === AST_NODE_TYPES.NewExpression) {
+        if(node.init.callee.type !== AST_NODE_TYPES.Identifier) return false;
         return !dataStructureConstructors.has(node.init.callee.name);
     }
 
@@ -509,7 +521,7 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
      * the same reasoning has to reach it. Resolved only within this file, since following an
      * imported factory needs type information this rule does not have.
      */
-    if(node.init.type === 'CallExpression' && node.init.callee.type === 'Identifier') {
+    if(node.init.type === AST_NODE_TYPES.CallExpression && node.init.callee.type === AST_NODE_TYPES.Identifier) {
         const factoryName = node.init.callee.name;
 
         let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
@@ -520,11 +532,11 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
 
             if(variable) {
                 return variable.defs.some(function(definition) {
-                    if(definition.type !== 'FunctionName') return false;
+                    if(definition.type !== TypeScriptEsLint.Scope.DefinitionType.FunctionName) return false;
 
                     const returnType = definition.node.returnType?.typeAnnotation;
-                    if(returnType?.type !== 'TSTypeReference') return false;
-                    if(returnType.typeName.type !== 'Identifier') return false;
+                    if(returnType?.type !== AST_NODE_TYPES.TSTypeReference) return false;
+                    if(returnType.typeName.type !== AST_NODE_TYPES.Identifier) return false;
 
                     // A class-shaped return type, excluding the built-in containers.
                     return (
@@ -562,20 +574,20 @@ function isDynamicImportBinding(initializer: TypeScriptEsTree.Expression | null 
      * Database(...)`.
      */
     while(
-        expression.type === 'MemberExpression' ||
-        expression.type === 'AwaitExpression' ||
-        expression.type === 'ChainExpression' ||
-        expression.type === 'TSNonNullExpression'
+        expression.type === AST_NODE_TYPES.MemberExpression ||
+        expression.type === AST_NODE_TYPES.AwaitExpression ||
+        expression.type === AST_NODE_TYPES.ChainExpression ||
+        expression.type === AST_NODE_TYPES.TSNonNullExpression
     ) {
         expression =
-            expression.type === 'MemberExpression'
+            expression.type === AST_NODE_TYPES.MemberExpression
                 ? expression.object
-                : expression.type === 'AwaitExpression'
+                : expression.type === AST_NODE_TYPES.AwaitExpression
                   ? expression.argument
                   : expression.expression;
     }
 
-    return expression.type === 'ImportExpression';
+    return expression.type === AST_NODE_TYPES.ImportExpression;
 }
 
 /*
@@ -597,14 +609,17 @@ function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | unde
 
     // Unwrap `as const`, `satisfies`, and parenthesized or type-asserted forms.
     while(
-        expression.type === 'TSAsExpression' ||
-        expression.type === 'TSSatisfiesExpression' ||
-        expression.type === 'TSNonNullExpression'
+        expression.type === AST_NODE_TYPES.TSAsExpression ||
+        expression.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+        expression.type === AST_NODE_TYPES.TSNonNullExpression
     ) {
         expression = expression.expression;
     }
 
-    if(expression.type === 'ArrowFunctionExpression' || expression.type === 'FunctionExpression') {
+    if(
+        expression.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+        expression.type === AST_NODE_TYPES.FunctionExpression
+    ) {
         return true;
     }
 
@@ -613,11 +628,12 @@ function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | unde
      * FormNotice(...) {...} }, [])`. The value is whatever the callback returns, so look through the
      * memo to the callback's own return.
      */
-    if(expression.type === 'CallExpression') {
+    if(expression.type === AST_NODE_TYPES.CallExpression) {
         const calleeName =
-            expression.callee.type === 'Identifier'
+            expression.callee.type === AST_NODE_TYPES.Identifier
                 ? expression.callee.name
-                : expression.callee.type === 'MemberExpression' && expression.callee.property.type === 'Identifier'
+                : expression.callee.type === AST_NODE_TYPES.MemberExpression &&
+                    expression.callee.property.type === AST_NODE_TYPES.Identifier
                   ? expression.callee.property.name
                   : '';
 
@@ -627,29 +643,35 @@ function isFunctionValued(initializer: TypeScriptEsTree.Expression | null | unde
 
             // `useCallback` and `memo` take the function directly.
             if(calleeName !== 'useMemo') {
-                return firstArgument.type === 'ArrowFunctionExpression' || firstArgument.type === 'FunctionExpression';
+                return (
+                    firstArgument.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                    firstArgument.type === AST_NODE_TYPES.FunctionExpression
+                );
             }
 
             // `useMemo` takes a factory, so the function is what that factory returns.
-            if(firstArgument.type !== 'ArrowFunctionExpression' && firstArgument.type !== 'FunctionExpression') {
+            if(
+                firstArgument.type !== AST_NODE_TYPES.ArrowFunctionExpression &&
+                firstArgument.type !== AST_NODE_TYPES.FunctionExpression
+            ) {
                 return false;
             }
 
             // Concise arrow body: `() => function Foo() {}`
             if(
-                firstArgument.body.type === 'ArrowFunctionExpression' ||
-                firstArgument.body.type === 'FunctionExpression'
+                firstArgument.body.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                firstArgument.body.type === AST_NODE_TYPES.FunctionExpression
             ) {
                 return true;
             }
 
             // Block body: find a `return` whose argument is a function.
-            if(firstArgument.body.type === 'BlockStatement') {
+            if(firstArgument.body.type === AST_NODE_TYPES.BlockStatement) {
                 return firstArgument.body.body.some(function(statement) {
-                    if(statement.type !== 'ReturnStatement') return false;
+                    if(statement.type !== AST_NODE_TYPES.ReturnStatement) return false;
                     return (
-                        statement.argument?.type === 'ArrowFunctionExpression' ||
-                        statement.argument?.type === 'FunctionExpression'
+                        statement.argument?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                        statement.argument?.type === AST_NODE_TYPES.FunctionExpression
                     );
                 });
             }
@@ -690,14 +712,14 @@ function isFunctionValuedIdentifier(
      */
     let expression: TypeScriptEsTree.Node = initializer;
     while(
-        expression.type === 'TSAsExpression' ||
-        expression.type === 'TSSatisfiesExpression' ||
-        expression.type === 'TSNonNullExpression'
+        expression.type === AST_NODE_TYPES.TSAsExpression ||
+        expression.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+        expression.type === AST_NODE_TYPES.TSNonNullExpression
     ) {
         expression = expression.expression;
     }
 
-    if(expression.type !== 'Identifier') return false;
+    if(expression.type !== AST_NODE_TYPES.Identifier) return false;
     const identifierName = expression.name;
 
     let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
@@ -709,13 +731,13 @@ function isFunctionValuedIdentifier(
         if(variable) {
             return variable.defs.some(function(definition) {
                 // `function foo() {}`
-                if(definition.type === 'FunctionName') return true;
+                if(definition.type === TypeScriptEsLint.Scope.DefinitionType.FunctionName) return true;
 
                 // `const foo = () => {}` or `const foo = function () {}`
-                if(definition.type === 'Variable') {
+                if(definition.type === TypeScriptEsLint.Scope.DefinitionType.Variable) {
                     return (
-                        definition.node.init?.type === 'ArrowFunctionExpression' ||
-                        definition.node.init?.type === 'FunctionExpression'
+                        definition.node.init?.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                        definition.node.init?.type === AST_NODE_TYPES.FunctionExpression
                     );
                 }
 
@@ -729,7 +751,7 @@ function isFunctionValuedIdentifier(
                  * ProjectRoot` aliases a PascalCase path string and is not a function, so the casing
                  * of the thing being aliased is the available evidence.
                  */
-                if(definition.type === 'ImportBinding') {
+                if(definition.type === TypeScriptEsLint.Scope.DefinitionType.ImportBinding) {
                     return /^[a-z]/.test(identifierName);
                 }
 
@@ -758,27 +780,27 @@ function isFunctionValuedIdentifier(
  */
 function anyBranchReadsPascalCaseProperty(node: TypeScriptEsTree.Node): boolean {
     // Optional access wraps the member expression: `settings.graphQl?.TypedDocumentString`.
-    if(node.type === 'ChainExpression') {
+    if(node.type === AST_NODE_TYPES.ChainExpression) {
         return anyBranchReadsPascalCaseProperty(node.expression);
     }
 
     // `a ?? b` and `a || b` — either side may hold the constructor.
-    if(node.type === 'LogicalExpression') {
+    if(node.type === AST_NODE_TYPES.LogicalExpression) {
         return anyBranchReadsPascalCaseProperty(node.left) || anyBranchReadsPascalCaseProperty(node.right);
     }
 
     // `condition ? a : b` — the condition is a guard, so only the arms matter.
-    if(node.type === 'ConditionalExpression') {
+    if(node.type === AST_NODE_TYPES.ConditionalExpression) {
         return anyBranchReadsPascalCaseProperty(node.consequent) || anyBranchReadsPascalCaseProperty(node.alternate);
     }
 
-    if(node.type === 'TSAsExpression' || node.type === 'TSNonNullExpression') {
+    if(node.type === AST_NODE_TYPES.TSAsExpression || node.type === AST_NODE_TYPES.TSNonNullExpression) {
         return anyBranchReadsPascalCaseProperty(node.expression);
     }
 
-    if(node.type !== 'MemberExpression') return false;
+    if(node.type !== AST_NODE_TYPES.MemberExpression) return false;
     if(node.computed) return false;
-    if(node.property.type !== 'Identifier') return false;
+    if(node.property.type !== AST_NODE_TYPES.Identifier) return false;
 
     return /^[A-Z]/.test(node.property.name);
 }
@@ -796,7 +818,7 @@ function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null |
     if(!initializer) return false;
 
     let expression: TypeScriptEsTree.Node = initializer;
-    while(expression.type === 'TSAsExpression' || expression.type === 'TSNonNullExpression') {
+    while(expression.type === AST_NODE_TYPES.TSAsExpression || expression.type === AST_NODE_TYPES.TSNonNullExpression) {
         expression = expression.expression;
     }
 
@@ -813,18 +835,18 @@ function isPascalCaseReBinding(initializer: TypeScriptEsTree.Expression | null |
  */
 function isReactContextBinding(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
     if(!initializer) return false;
-    if(initializer.type !== 'CallExpression') return false;
+    if(initializer.type !== AST_NODE_TYPES.CallExpression) return false;
 
     // `createContext(...)`
-    if(initializer.callee.type === 'Identifier') {
+    if(initializer.callee.type === AST_NODE_TYPES.Identifier) {
         return initializer.callee.name === 'createContext';
     }
 
     // `React.createContext(...)`
     if(
-        initializer.callee.type === 'MemberExpression' &&
+        initializer.callee.type === AST_NODE_TYPES.MemberExpression &&
         !initializer.callee.computed &&
-        initializer.callee.property.type === 'Identifier'
+        initializer.callee.property.type === AST_NODE_TYPES.Identifier
     ) {
         return initializer.callee.property.name === 'createContext';
     }
@@ -842,23 +864,23 @@ function isReactContextBinding(initializer: TypeScriptEsTree.Expression | null |
  */
 function isConstEnumShape(initializer: TypeScriptEsTree.Expression | null | undefined): boolean {
     if(!initializer) return false;
-    if(initializer.type !== 'TSAsExpression') return false;
+    if(initializer.type !== AST_NODE_TYPES.TSAsExpression) return false;
 
     const annotation = initializer.typeAnnotation;
-    if(annotation.type !== 'TSTypeReference') return false;
-    if(annotation.typeName.type !== 'Identifier') return false;
+    if(annotation.type !== AST_NODE_TYPES.TSTypeReference) return false;
+    if(annotation.typeName.type !== AST_NODE_TYPES.Identifier) return false;
     if(annotation.typeName.name !== 'const') return false;
 
-    if(initializer.expression.type !== 'ObjectExpression') return false;
+    if(initializer.expression.type !== AST_NODE_TYPES.ObjectExpression) return false;
     if(initializer.expression.properties.length === 0) return false;
 
     return initializer.expression.properties.every(function(property) {
-        if(property.type !== 'Property') return false;
+        if(property.type !== AST_NODE_TYPES.Property) return false;
         if(property.computed) return false;
 
         // PascalCase member names are what make this a discriminated value set rather than a lookup
         // table. A table's keys are labels (`small: '...'`), an enum's are members (`Positive: 1`).
-        if(property.key.type !== 'Identifier') return false;
+        if(property.key.type !== AST_NODE_TYPES.Identifier) return false;
         if(!/^[A-Z]/.test(property.key.name)) return false;
 
         /*
@@ -867,10 +889,13 @@ function isConstEnumShape(initializer: TypeScriptEsTree.Expression | null | unde
          * unary minus wraps a negative number, which the parser reports as an expression rather
          * than a literal.
          */
-        if(property.value.type === 'UnaryExpression' && property.value.operator === '-') {
-            return property.value.argument.type === 'Literal' && typeof property.value.argument.value === 'number';
+        if(property.value.type === AST_NODE_TYPES.UnaryExpression && property.value.operator === '-') {
+            return (
+                property.value.argument.type === AST_NODE_TYPES.Literal &&
+                typeof property.value.argument.value === 'number'
+            );
         }
-        if(property.value.type !== 'Literal') return false;
+        if(property.value.type !== AST_NODE_TYPES.Literal) return false;
         if(typeof property.value.value === 'number') return true;
         if(typeof property.value.value !== 'string') return false;
         return property.key.name === property.value.value;
@@ -1084,11 +1109,11 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 // Destructuring binds several names at once and takes most of them from the shape of
                 // the value rather than from a choice the author made, so only a plain identifier is
                 // this rule's business.
-                if(node.id.type !== 'Identifier') return;
+                if(node.id.type !== AST_NODE_TYPES.Identifier) return;
 
                 // `let` and `var` are rebindable, which is the premise the whole convention rests
                 // on. Only `const` carries the immutability that frees its casing to mean scope.
-                if(node.parent.type !== 'VariableDeclaration') return;
+                if(node.parent.type !== AST_NODE_TYPES.VariableDeclaration) return;
                 if(node.parent.kind !== 'const') return;
 
                 /*
@@ -1176,7 +1201,7 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                     return;
                 }
 
-                const isExported = node.parent.parent?.type === 'ExportNamedDeclaration';
+                const isExported = node.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
 
                 if(isExported) {
                     if(isPascalCase(node.id.name)) return;
