@@ -646,4 +646,24 @@ export const AccountModuleErrors = {
      * already authenticated, so it is our state being wrong rather than theirs.
      */
     AccountActiveCredentialMissing: { statusCode: 500 },
+
+    /*
+     * Log-only failures below: reported, never raised. No `statusCode`, because
+     * nothing refused and there is no caller to answer.
+     */
+
+    /**
+     * A JSON column on an authentication session or challenge failed the guard
+     * for the shape it is read as.
+     *
+     * `key` names the column, `scopeData` or `challengeData`. Observe mode
+     * (#f86yqc4): the read still returns the stored value, so nothing refused
+     * and nothing changed for the caller. This row is how a stored shape that
+     * disagrees with its interface becomes visible before anything enforces
+     * it. Reported once per process per entity and key, so `entityId` is the
+     * first row seen, not every row.
+     */
+    AuthenticationDataShapeUnexpected: {
+        data: typeOnly<{ entity: string; entityId: string; key: string }>(),
+    },
 } as const satisfies BaseErrorDeclarationsType;
