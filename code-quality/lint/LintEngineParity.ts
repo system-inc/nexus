@@ -60,6 +60,8 @@ export interface LintEngineRuleDifferenceInterface {
     kind: LintEngineDifferenceKindType;
     eslint: unknown[] | undefined;
     cohere: unknown[] | undefined;
+    // ESLint's own message, when it rejected cohere's options for the rule.
+    rejection: string | undefined;
     // The tier's stated reason, when one is.
     reason: string | undefined;
 }
@@ -223,16 +225,17 @@ function readCohereResolvedRules(options: LintEngineParityOptionsInterface, file
 }
 
 /*
- * Lets only ESLint's rejection of a rule's options through, and rethrows anything else.
+ * ESLint's message when it rejected a rule's options, and rethrows anything else.
  *
  * ESLint names a schema failure `Key "rules": Key "<rule>": ...`. Any other failure means the
  * normalizing configuration itself is broken, and reading that as "cohere's options are wrong" turned
  * one plumbing error into 380 confident findings the first time this ran.
  */
-function rethrowUnlessSchemaRejection(error: unknown): void {
+function schemaRejectionMessage(error: unknown): string {
     if(!(error instanceof Error) || !error.message.startsWith('Key "rules": Key "')) {
         throw error;
     }
+    return error.message;
 }
 
 /*
@@ -249,7 +252,7 @@ async function normalizeCohereRulesThroughEslint(
     filePath: string,
     cohereRules: ResolvedRulesType,
     plugins: Record<string, Record<string, unknown>>,
-): Promise<{ normalized: ResolvedRulesType; rejected: Set<string> }> {
+): Promise<{ normalized: ResolvedRulesType; rejected: Map<string, string> }> {
     const pluginsWithoutCore = Object.fromEntries(
         Object.entries(plugins).filter(function([pluginName]) {
             return pluginName !== eslintCorePluginName;
@@ -293,7 +296,7 @@ async function normalizeCohereRulesThroughEslint(
      * Every rule handed in comes back, normalized or rejected. A configuration that resolved nothing
      * returned an empty set once, and every comparison against it read as cohere configuring no options.
      */
-    const accountedFor = function(result: { normalized: ResolvedRulesType; rejected: Set<string> }) {
+    const accountedFor = function(result: { normalized: ResolvedRulesType; rejected: Map<string, string> }) {
         const missing = Object.keys(implemented).filter(function(ruleName) {
             return !(ruleName in result.normalized) && !result.rejected.has(ruleName);
         });
@@ -307,26 +310,25 @@ async function normalizeCohereRulesThroughEslint(
     };
 
     try {
-        return accountedFor({ normalized: await resolve(implemented), rejected: new Set() });
+        return accountedFor({ normalized: await resolve(implemented), rejected: new Map() });
     }
     catch(error) {
-        rethrowUnlessSchemaRejection(error);
+        schemaRejectionMessage(error);
         // Some rule's options failed its schema. Resolve each rule alone to find which.
         const ruleResults = await Promise.all(
             Object.entries(implemented).map(async function([ruleName, entry]) {
                 try {
-                    return { ruleName, normalized: await resolve({ [ruleName]: entry }) };
+                    return { ruleName, normalized: await resolve({ [ruleName]: entry }), rejection: undefined };
                 }
                 catch(ruleError) {
-                    rethrowUnlessSchemaRejection(ruleError);
-                    return { ruleName, normalized: undefined };
+                    return { ruleName, normalized: undefined, rejection: schemaRejectionMessage(ruleError) };
                 }
             }),
         );
         const normalized: ResolvedRulesType = {};
-        const rejected = new Set<string>();
+        const rejected = new Map<string, string>();
         for(const ruleResult of ruleResults) {
-            if(ruleResult.normalized === undefined) rejected.add(ruleResult.ruleName);
+            if(ruleResult.rejection !== undefined) rejected.set(ruleResult.ruleName, ruleResult.rejection);
             else Object.assign(normalized, ruleResult.normalized);
         }
         return accountedFor({ normalized, rejected });
@@ -344,7 +346,7 @@ function compareResolvedRules(
     eslintRules: ResolvedRulesType,
     cohereRules: ResolvedRulesType,
     normalizedCohereRules: ResolvedRulesType,
-    rejectedCohereRules: Set<string>,
+    rejectedCohereRules: Map<string, string>,
     plugins: Record<string, Record<string, unknown>>,
     cohereRegisteredRules: Set<string>,
 ): { agreeingRuleCount: number; differences: LintEngineRuleDifferenceInterface[] } {
@@ -358,7 +360,14 @@ function compareResolvedRules(
         const eslintSeverity = severityOf(eslint);
         const cohereSeverity = severityOf(cohere);
         const difference = function(kind: LintEngineDifferenceKindType): void {
-            differences.push({ ruleName, kind, eslint, cohere, reason: undefined });
+            differences.push({
+                ruleName,
+                kind,
+                eslint,
+                cohere,
+                rejection: rejectedCohereRules.get(ruleName),
+                reason: undefined,
+            });
         };
 
         if(eslintSeverity === 0 && cohereSeverity === 0) {
@@ -415,7 +424,7 @@ function assertComparisonSeesPlantedDifferences(
         eslintRules,
         eslintRules,
         eslintRules,
-        new Set(),
+        new Map(),
         plugins,
         new Set(Object.keys(eslintRules)),
     );
@@ -455,7 +464,7 @@ function assertComparisonSeesPlantedDifferences(
         plantedEslintRules,
         plantedCohereRules,
         plantedNormalizedRules,
-        new Set(),
+        new Map(),
         plugins,
         new Set([...cohereRegisteredRules, plantedRuleName]),
     );
@@ -587,6 +596,10 @@ export function formatLintEngineParity(parity: LintEngineParityInterface): { lin
                 `   ${difference.ruleName} (${differenceKindLabels[difference.kind]}): ` +
                     `eslint ${describeEntry(difference.eslint)} | cohere ${describeEntry(difference.cohere)}`,
             );
+            // ESLint's message says which option it refused, which neither entry above can show.
+            if(difference.rejection !== undefined) {
+                lines.push(`      eslint says: ${difference.rejection.replace(/\s+/g, ' ')}`);
+            }
         }
         for(const difference of explained) {
             lines.push(

@@ -393,7 +393,12 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-else-return': 'error',
     'no-lonely-if': 'error',
     'default-case-last': 'error',
-    'guard-for-in': 'error',
+    /*
+     * Off, as in cohere, where `nexus/consistency-no-for-in` replaces it by banning `for...in` outright,
+     * guarded or not. ESLint has no implementation of that rule, so it is stated as cohere-only below,
+     * rather than this tier running a weaker check cohere does not (#mnmx9s4). Base ruled the same.
+     */
+    'guard-for-in': 'off',
     'no-inner-declarations': 'error',
     // Off: block-scoped let and const already give each iteration its own binding; the bug it guards is a var-era one
     'no-loop-func': 'off',
@@ -427,7 +432,15 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
  *
  * The engine parity check (`s l <file> --print-config --linter both`) compares what each engine runs on
  * a file and fails on any difference not stated here, and on any reason here no difference needs. Only
- * a rule one engine does not implement belongs here: every other difference is settled by deciding
- * which side is right, so the two engines agree (#mnmx9s4).
+ * a rule one engine cannot run belongs here: every other difference is settled by deciding which side
+ * is right, so the two engines agree (#mnmx9s4).
  */
-export const NexusLintEngineDifferenceReasons: Record<string, string> = {};
+const cohereOnlyReason = "cohere's own rule, with no ESLint implementation to enable";
+export const NexusLintEngineDifferenceReasons: Record<string, string> = {
+    'nexus/concurrency-no-lost-update': cohereOnlyReason,
+    'nexus/consistency-no-for-in': cohereOnlyReason,
+    'nexus/consistency-no-hand-rolled-delay': cohereOnlyReason,
+    'nexus/consistency-no-return-void': cohereOnlyReason,
+    'nexus/consistency-require-return-matching-type': cohereOnlyReason,
+    'nexus/performance-no-independent-await-in-loop': cohereOnlyReason,
+};

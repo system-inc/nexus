@@ -161,6 +161,7 @@
         "no-octal-escape": "error",
         "no-new-func": "error",
         "@typescript-eslint/no-invalid-this": "error",
+        "no-invalid-this": "off",
         "no-script-url": "error",
         "no-undef-init": "error",
         "no-labels": "error",
@@ -284,7 +285,7 @@
         "prefer-exponentiation-operator": "error",
         "default-param-last": "error",
         "prefer-promise-reject-errors": "off",
-        "no-implied-eval": "error",
+        "no-implied-eval": "off",
         "@typescript-eslint/no-unnecessary-type-parameters": "error",
         "prefer-regex-literals": "error",
         "logical-assignment-operators": [
