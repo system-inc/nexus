@@ -508,6 +508,38 @@ export function isShoutedToken(token: string): boolean {
 }
 
 /*
+ * Blank an indented code block, the markdown form of a fence: lines indented four spaces or a tab,
+ * opened after a blank line (or at the start of the text) and running until a line that is not
+ * indented. Without this, a sandbox command posted in a brief as an indented block had its `$HOME`
+ * and `TMPDIR` read as shouting, and the quieted draft lowercased them into a command that no longer
+ * ran, while the same command in a fence survived.
+ *
+ * An indented line straight after a line of prose is a paragraph continuation in CommonMark, not
+ * code, so it is still read; that is what the blank-line condition is for. A block comment's gutter
+ * (` * `) is set aside before the indentation is measured, so a comment's own indentation is never
+ * mistaken for a code block, while an indented block written inside a JSDoc comment is still one.
+ * Mirrors cohere's shouting.go.
+ */
+function maskIndentedCodeBlocks(text: string): string {
+    let previousIsBlank = true;
+    let insideBlock = false;
+    return text
+        .split('\n')
+        .map(function(line) {
+            const content = line.replace(/^[ \t]*\*(?: |\t|$)/, '');
+            if(content.trim() === '') {
+                previousIsBlank = true;
+                return line;
+            }
+            const isIndented = content.startsWith('    ') || content.startsWith('\t');
+            insideBlock = isIndented && (insideBlock || previousIsBlank);
+            previousIsBlank = false;
+            return insideBlock ? ' '.repeat(line.length) : line;
+        })
+        .join('\n');
+}
+
+/*
  * Blank out anything that is code, so nothing inside it is ever read as shouting: fenced blocks,
  * inline backticks, and lines that are plainly a command the reader is meant to run.
  *
@@ -523,6 +555,8 @@ export function maskCodeAndCommands(text: string): string {
     let masked = text.replace(/```[\s\S]*?```/g, function(match) {
         return match.replace(/[^\n]/g, ' ');
     });
+
+    masked = maskIndentedCodeBlocks(masked);
 
     /*
      * Inline backticks, including a pair that wraps across a line.

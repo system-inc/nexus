@@ -27,6 +27,39 @@ describe('maskCodeAndCommands', function() {
         expect(maskCodeAndCommands('RENAME COLUMN here')).toContain('RENAME');
     });
 
+    // An indented code block is code, like a fence: a sandbox command's environment variables
+    // survive byte for byte (#vy055vj). Masking is by position, so the check is that they vanish.
+    it('masks an indented code block after a blank line', function() {
+        const body = 'Run it sandboxed:\n\n    TMPDIR=$HOME/tmp sandbox-exec -f profile.sb node run.mjs\n\tHOME=/x TMPDIR=/y\n';
+        const masked = maskCodeAndCommands(body);
+        expect(masked).not.toContain('TMPDIR');
+        expect(masked).not.toContain('HOME');
+        expect(masked.length).toBe(body.length);
+    });
+
+    // A fence still masks, the control for the indented case.
+    it('still masks a fenced block', function() {
+        expect(maskCodeAndCommands('Run:\n```\nTMPDIR=$HOME/tmp node run.mjs\n```\n')).not.toContain('TMPDIR');
+    });
+
+    // An indented line straight after prose continues the paragraph in CommonMark, so it is still read.
+    it('reads an indented line with no blank line before it as prose', function() {
+        expect(maskCodeAndCommands('This is prose\n    and you must NEVER do it\n')).toContain('NEVER');
+    });
+
+    // Bare capitals in prose around an indented block are still read.
+    it('leaves prose around an indented block visible', function() {
+        expect(maskCodeAndCommands('NEVER skip it:\n\n    HOME=/x run\n\nThen ALWAYS check.\n')).toContain('ALWAYS');
+    });
+
+    // A block comment's own indentation is not a code block: the gutter is set aside first.
+    it('reads an indented block comment line as prose, and an indented block inside it as code', function() {
+        const comment = '*\n     * You must NEVER do this.\n     *\n     *     TMPDIR=/x run\n     ';
+        const masked = maskCodeAndCommands(comment);
+        expect(masked).toContain('NEVER');
+        expect(masked).not.toContain('TMPDIR');
+    });
+
     // An apostrophe in prose must not pair with a later quote and hide the shouting between them.
     it('does not pair prose apostrophes across words', function() {
         expect(maskCodeAndCommands("the caller's job and you must NOT do it'")).toContain('NOT');
