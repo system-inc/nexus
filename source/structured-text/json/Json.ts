@@ -40,6 +40,7 @@ export function parseJson<ValueType = unknown>(
 ): JsonParseOutcomeType<ValueType> {
     let parsed: unknown;
     try {
+        // eslint-disable-next-line no-restricted-properties -- this is the one checked parser the ban sends everyone to
         parsed = JSON.parse(text);
     }
     catch(error) {
