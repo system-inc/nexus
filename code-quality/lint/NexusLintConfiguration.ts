@@ -392,7 +392,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'symbol-description': 'error',
 
     // Ceilings, so a file or a callback chain stays readable
-    'max-classes-per-file': 'error',
+    // A class expression is a value, not a design unit, so it does not count (Kirk, 2026-10-02). cohere
+    // also leaves out classes declared inside a function, which ESLint has no option for; the sites
+    // where the two disagree are recorded in cohere's internal/differential/acknowledged.go.
+    'max-classes-per-file': ['error', { ignoreExpressions: true }],
     'max-nested-callbacks': 'error',
     // decoration lets a JSDoc-style `* TODO:` count too, so no warning comment hides behind a leading star
     'no-warning-comments': ['error', { decoration: ['*'] }],
