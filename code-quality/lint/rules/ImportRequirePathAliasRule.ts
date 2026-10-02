@@ -155,11 +155,10 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
         }
 
         function check(node: TypeScriptEsTree.ImportDeclaration | TypeScriptEsTree.ImportExpression): void {
-            const source = node.type === AST_NODE_TYPES.ImportDeclaration ? node.source : node.source;
-            if(source.type !== AST_NODE_TYPES.Literal || typeof source.value !== 'string') {
+            if(node.source.type !== AST_NODE_TYPES.Literal || typeof node.source.value !== 'string') {
                 return;
             }
-            const importPath = source.value;
+            const importPath = node.source.value;
             if(!importPath.startsWith('.')) {
                 return;
             }
@@ -187,7 +186,7 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
             const inStrictRoot = strictRoots.find((root) => directoryContains(root, importingFile));
             if(inStrictRoot) {
                 context.report({
-                    node: source,
+                    node: node.source,
                     messageId: 'useAliasInStrictRoot',
                     data: { importPath, root: inStrictRoot, suggestion },
                 });
@@ -197,7 +196,7 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
             const levels = (importPath.match(/\.\.\//g) ?? []).length;
             if(levels >= 2) {
                 context.report({
-                    node: source,
+                    node: node.source,
                     messageId: 'useAlias',
                     data: { importPath, levels: String(levels), suggestion },
                 });
