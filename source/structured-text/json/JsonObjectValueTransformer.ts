@@ -1,6 +1,8 @@
 // Dependencies - Nexus
+import { parseJson } from '@nexus/source/structured-text/json/Json';
 import type { JsonValueTransformerInterface } from '@nexus/source/structured-text/json/JsonValueTransformers';
 import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
+import { isObjectRecord } from '@nexus/source/validation/Guard';
 
 /**
  * A transformer for converting between JSON strings and objects.
@@ -8,18 +10,20 @@ import type { JsonType } from '@nexus/source/structured-text/json/types/JsonType
  * Handles query parameters that contain a JSON-encoded object,
  * e.g. `?metadata={"key":"value"}`.
  *
- * Returns null if the value is missing or not valid JSON.
+ * Returns null if the value is missing or is not an object (a JSON array, number, or string included).
+ * Throws, naming the value, if a string value is not valid JSON at all.
  */
 export class JsonObjectValueTransformer implements JsonValueTransformerInterface<Record<string, unknown> | null> {
     fromJson(jsonValue: unknown): Record<string, unknown> | null {
-        if(jsonValue === null || jsonValue === undefined) {
-            return null;
-        }
-        if(typeof jsonValue === 'object' && !Array.isArray(jsonValue)) {
-            return jsonValue as Record<string, unknown>;
+        if(isObjectRecord(jsonValue)) {
+            return jsonValue;
         }
         if(typeof jsonValue === 'string') {
-            return JSON.parse(jsonValue) as Record<string, unknown>;
+            const objectParse = parseJson(jsonValue, 'JSON-encoded object value');
+            if(objectParse.outcome === 'Invalid') {
+                throw new Error(objectParse.message);
+            }
+            return isObjectRecord(objectParse.value) ? objectParse.value : null;
         }
         return null;
     }

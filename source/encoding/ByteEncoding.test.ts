@@ -7,6 +7,7 @@ import {
     bytesToBase64Url,
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
+import { parseJson } from '@nexus/source/structured-text/json/Json';
 
 describe('base64url', function() {
     // The URL-safe alphabet swaps + for - and / for _. 0xFB 0xFF encodes to
@@ -39,9 +40,9 @@ describe('base64url', function() {
     it('reads a JWT header segment', function() {
         // The base64url of {"alg":"ES256","x5c":["one"]} with no padding.
         const header = bytesToBase64Url(utf8ToBytes('{"alg":"ES256","x5c":["one"]}'));
-        expect(JSON.parse(base64UrlToUtf8(header))).toEqual({
-            alg: 'ES256',
-            x5c: ['one'],
+        expect(parseJson(base64UrlToUtf8(header), 'JWT header segment')).toEqual({
+            outcome: 'Parsed',
+            value: { alg: 'ES256', x5c: ['one'] },
         });
     });
 

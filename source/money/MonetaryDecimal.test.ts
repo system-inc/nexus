@@ -2,6 +2,8 @@
 import { MonetaryDecimal } from '@nexus/source/money/MonetaryDecimal';
 import { MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimalTransformer';
 import { Decimal } from '@nexus/source/numbers/Decimal';
+import { parseJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { isString } from '@nexus/source/validation/Guard';
 
 describe('MonetaryDecimal', function() {
     describe('constructor', function() {
@@ -306,7 +308,7 @@ describe('json serialization', function() {
     });
 
     it('should survive a stringify and parse round trip', function() {
-        const parsed = JSON.parse(JSON.stringify(new MonetaryDecimal(12345))) as string;
+        const parsed = parseJsonOrThrow(JSON.stringify(new MonetaryDecimal(12345)), 'serialized amount', isString);
         expect(new MonetaryDecimal(parsed).toString()).toBe('12345');
     });
 });

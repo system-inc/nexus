@@ -5,6 +5,11 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { readPackageJson } from '@nexus/source/system/PackageJson';
+import { isString, objectGuard, optionalGuard } from '@nexus/source/validation/Guard';
+
+const isWorkersFolderSlice = objectGuard({
+    base: optionalGuard(objectGuard({ workersFolder: optionalGuard(isString) })),
+});
 
 describe('PackageJson', function() {
     let rootDirectory: string;
@@ -26,7 +31,7 @@ describe('PackageJson', function() {
     test('should read a valid file and narrow to the requested shape', function() {
         const file = writePackageJson(JSON.stringify({ name: 'example', base: { workersFolder: './workers' } }));
 
-        const readOutcome = readPackageJson<{ base?: { workersFolder?: string } }>(file);
+        const readOutcome = readPackageJson(file, isWorkersFolderSlice);
 
         expect(readOutcome.outcome).toBe('Read');
         if(readOutcome.outcome !== 'Read') throw new Error('unreachable');
@@ -66,11 +71,19 @@ describe('PackageJson', function() {
     });
 
     test('should read a file that parses but holds nothing the caller asked for', function() {
-        // Nothing validates the shape, so an empty object reads successfully and answers undefined.
-        const readOutcome = readPackageJson<{ base?: unknown }>(writePackageJson('{}'));
+        // Every field in the slice is optional, so an empty object passes the guard and answers undefined.
+        const readOutcome = readPackageJson(writePackageJson('{}'), isWorkersFolderSlice);
 
         expect(readOutcome.outcome).toBe('Read');
         if(readOutcome.outcome !== 'Read') throw new Error('unreachable');
         expect(readOutcome.value.base).toBeUndefined();
+    });
+
+    test('should report Invalid when the file parses but is not the shape the guard checks', function() {
+        const readOutcome = readPackageJson(writePackageJson('{"base":{"workersFolder":42}}'), isWorkersFolderSlice);
+
+        expect(readOutcome.outcome).toBe('Invalid');
+        if(readOutcome.outcome !== 'Invalid') throw new Error('unreachable');
+        expect(readOutcome.message).toContain('not the expected shape');
     });
 });

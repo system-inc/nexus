@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { parseJson } from '@nexus/source/structured-text/json/Json';
 import type { GuardType, GuardedType } from '@nexus/source/validation/Guard';
 import {
     arrayGuard,
@@ -103,11 +104,14 @@ describe('objectGuard', function() {
     });
 
     it('narrows an unknown value for the caller', function() {
-        const value: unknown = JSON.parse('{"clientId":"a","port":443}');
-        if(!isCredentials(value)) {
+        const credentialsParse = parseJson('{"clientId":"a","port":443}', 'test credentials');
+        if(credentialsParse.outcome === 'Invalid') {
+            throw new Error(credentialsParse.message);
+        }
+        if(!isCredentials(credentialsParse.value)) {
             throw new Error('expected credentials');
         }
-        expect(value.port + 1).toBe(444);
+        expect(credentialsParse.value.port + 1).toBe(444);
     });
 });
 

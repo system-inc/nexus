@@ -1,10 +1,14 @@
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
 
+// Dependencies - Nexus
+import { parseJson } from '@nexus/source/structured-text/json/Json';
+import type { GuardType } from '@nexus/source/validation/Guard';
+
 /*
  * Reading a `package.json` off disk, once, instead of in twenty places.
  *
- * `JSON.parse(readFileSync(...))` wrapped in a try/catch appears throughout the command line tools,
+ * `JSON.parse` over `readFileSync(...)` wrapped in a try/catch appears throughout the command line tools,
  * and every copy makes the same three decisions again: what to do when the file is missing, what to
  * do when it does not parse, and whether to trust the shape. The copies do not agree. Some swallow
  * the failure and continue, some let it throw, and one names the parsed value `pj`.
@@ -28,16 +32,27 @@ export type PackageJsonReadOutcomeType<ValueType = unknown> =
 /**
  * Reads and parses a `package.json`, reporting the outcome rather than throwing.
  *
- * The type parameter names the slice the caller cares about. Nothing validates that the file
- * actually holds that shape, the same way `JSON.parse` does not: the assertion is the caller saying
- * which fields it intends to read, and every field worth reading is optional in practice.
+ * Pass `isValue`, a guard for the slice the caller reads, and the value comes back checked and typed
+ * as that slice; a file that parses but does not match is `Invalid`, with a message saying so. Every
+ * field worth reading is optional in practice, so the guard is usually a shape of `optionalGuard`s.
+ * Without a guard the value is `unknown`, for the caller to narrow.
  *
  * @example
- * const outcome = readPackageJson<{ base?: { workersFolder?: string } }>(path);
+ * const outcome = readPackageJson(path, objectGuard({
+ *     base: optionalGuard(objectGuard({ workersFolder: optionalGuard(isString) })),
+ * }));
  * if(outcome.outcome !== 'Read') return undefined;
  * return outcome.value.base?.workersFolder;
  */
-export function readPackageJson<ValueType = unknown>(packageJsonFile: string): PackageJsonReadOutcomeType<ValueType> {
+export function readPackageJson(packageJsonFile: string): PackageJsonReadOutcomeType;
+export function readPackageJson<ValueType>(
+    packageJsonFile: string,
+    isValue: GuardType<ValueType>,
+): PackageJsonReadOutcomeType<ValueType>;
+export function readPackageJson<ValueType>(
+    packageJsonFile: string,
+    isValue?: GuardType<ValueType>,
+): PackageJsonReadOutcomeType<ValueType> | PackageJsonReadOutcomeType {
     let fileText: string;
     try {
         fileText = NodeFileSystem.readFileSync(packageJsonFile, 'utf8');
@@ -46,13 +61,10 @@ export function readPackageJson<ValueType = unknown>(packageJsonFile: string): P
         return { outcome: 'Missing' };
     }
 
-    try {
-        return { outcome: 'Read', value: JSON.parse(fileText) as ValueType };
+    // The overloads keep a call without a guard at `unknown`, so the value is only ever typed by a check
+    const parseOutcome = parseJson(fileText, packageJsonFile, isValue);
+    if(parseOutcome.outcome === 'Invalid') {
+        return { outcome: 'Invalid', message: parseOutcome.message };
     }
-    catch(error) {
-        return {
-            outcome: 'Invalid',
-            message: `${packageJsonFile}: not valid JSON (${(error as Error).message})`,
-        };
-    }
+    return { outcome: 'Read', value: parseOutcome.value };
 }

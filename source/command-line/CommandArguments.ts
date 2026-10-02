@@ -35,6 +35,7 @@
  */
 
 // Dependencies - Nexus
+import { parseJson } from '@nexus/source/structured-text/json/Json';
 import { exitProcessWithError } from '@nexus/source/system/Process';
 
 /**
@@ -357,13 +358,11 @@ export function flagPresent(flags: CommandArgumentFlagsType, key: string): boole
 export function jsonFlag(flags: CommandArgumentFlagsType, key: string): unknown {
     const raw = claimFlagValue(flags, key);
     if(typeof raw !== 'string') return undefined;
-    try {
-        return JSON.parse(raw);
+    const flagParse = parseJson(raw, `--${key}`);
+    if(flagParse.outcome === 'Invalid') {
+        throw new Error(flagParse.message);
     }
-    catch(error) {
-        const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`--${key} is not valid JSON: ${message}`, { cause: error });
-    }
+    return flagParse.value;
 }
 
 // Account resolution

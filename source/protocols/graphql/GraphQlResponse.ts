@@ -1,5 +1,15 @@
 // Dependencies - Nexus
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
+import {
+    arrayGuard,
+    isNumber,
+    isObjectRecord,
+    isString,
+    objectGuard,
+    optionalGuard,
+    unionGuard,
+} from '@nexus/source/validation/Guard';
+import type { GuardType } from '@nexus/source/validation/Guard';
 
 /**
  * What a GraphQL endpoint answers with, and how to read an error out of it.
@@ -20,6 +30,30 @@ export interface GraphQlResponseInterface<Data = unknown> {
     data?: Data;
     errors?: GraphQlErrorInterface[];
     error?: GraphQlErrorInterface;
+}
+
+const graphQlErrorGuard: GuardType<GraphQlErrorInterface> = objectGuard({
+    message: isString,
+    path: optionalGuard(arrayGuard(unionGuard(isString, isNumber))),
+    extensions: optionalGuard(isObjectRecord),
+});
+
+const graphQlResponseGuard: GuardType<GraphQlResponseInterface> = objectGuard({
+    errors: optionalGuard(arrayGuard(graphQlErrorGuard)),
+    error: optionalGuard(graphQlErrorGuard),
+});
+
+// Checks one error entry: a message, and the path and extensions a reader may reach for.
+export function isGraphQlError(value: unknown): value is GraphQlErrorInterface {
+    return graphQlErrorGuard(value);
+}
+
+/*
+ * Checks a parsed body for the envelope: an object whose error entries, where present, are errors.
+ * `data` is left `unknown`, for the caller holding the operation's document to read.
+ */
+export function isGraphQlResponse(value: unknown): value is GraphQlResponseInterface {
+    return graphQlResponseGuard(value);
 }
 
 // Whether a response carried an error, or no data at all.
