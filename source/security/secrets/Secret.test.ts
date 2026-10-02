@@ -67,6 +67,7 @@ describe('Secret', function() {
 
         test('spread copies nothing enumerable', function() {
             const secret = new Secret('hunter2');
+            // eslint-disable-next-line @typescript-eslint/no-misused-spread -- spreading the instance is what this test asserts copies nothing
             const spread = { ...secret };
             expect(Object.keys(spread)).toEqual([]);
             expect(JSON.stringify(spread)).toBe('{}');

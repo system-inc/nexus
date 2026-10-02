@@ -5,6 +5,9 @@
  * test helper is a different relationship from a shared primitive, and this folder draws that line.
  */
 
+// Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
+
 /*
  * The fake clock these helpers drive, and the only place the coordination tests name a test runner.
  *
@@ -73,11 +76,10 @@ export function nextEventLoopTurn(): Promise<void> {
     /*
      * Register before advancing. The advance fires everything due in the window synchronously, so a
      * timer registered after it has already missed its window and never fires — the caller's await
-     * would then wait forever, which surfaces as a hung test rather than a failed one.
+     * would then wait forever, which surfaces as a hung test rather than a failed one. delay registers
+     * its timer inside the promise executor, which runs during this call, so the order holds.
      */
-    const turnReached = new Promise<void>(function(resolve) {
-        setTimeout(resolve, turnDurationInMilliseconds);
-    });
+    const turnReached = delay(turnDurationInMilliseconds);
 
     /*
      * Only shove the clock when one is frozen. On a real clock the timer fires on its own, and
