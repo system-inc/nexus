@@ -77,12 +77,14 @@ export function parseJsonOrThrow<ValueType>(text: string, context: string, isVal
     return parseOutcome.value;
 }
 
-// True for a JSON value, checked all the way down: what `JSON.parse` can return.
+// True for a JSON value, checked all the way down: what `JSON.parse` can return. The object case is
+// isJsonObject's line written out rather than a call to it, because the two would otherwise call each
+// other, and no order of declaring them puts each after the one it calls
 export function isJsonValue(value: unknown): value is JsonType {
     if(value === null || isString(value) || isBoolean(value)) return true;
     if(isNumber(value)) return Number.isFinite(value);
     if(isArray(value)) return value.every(isJsonValue);
-    return isJsonObject(value);
+    return isObjectRecord(value) && Object.values(value).every(isJsonValue);
 }
 
 // True for a JSON object, checked all the way down.
