@@ -5,7 +5,7 @@
  */
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
-import { assert } from '@nexus/source/errors/Assert';
+import { assert, required } from '@nexus/source/errors/Assert';
 import type { EnumLikeType, NestedEnumLikeType } from '@nexus/source/types/ClassTypes';
 import { isEnumLike } from '@nexus/source/types/ClassTypes';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
@@ -115,7 +115,8 @@ describe('EnumLike', function() {
                 const deeplyNested: NestedEnumLikeType = [[[testEnumLike]], [NumericEnumLike]];
                 expect(Array.isArray(deeplyNested)).toBe(true);
                 expect(Array.isArray(deeplyNested[0])).toBe(true);
-                expect(Array.isArray((deeplyNested[0] as NestedEnumLikeType[])[0])).toBe(true);
+                const firstLevel = required(deeplyNested[0], 'The fixture nests a first level at index 0.');
+                expect(Array.isArray((firstLevel as NestedEnumLikeType[])[0])).toBe(true);
             });
 
             test('should accept mixed nesting levels', function() {
@@ -260,7 +261,9 @@ describe('EnumLike', function() {
                 const regularFunction = function() {
                     // Empty: only that it is a function is under test
                 };
-                const arrowFunction = () => { /* Empty: only that it is a function is under test */ };
+                // An expression body keeps this an arrow through the formatter; only that it is a
+                // function is under test.
+                const arrowFunction = () => undefined;
                 expect(isEnumLike(regularFunction)).toBe(false);
                 expect(isEnumLike(arrowFunction)).toBe(false);
             });
@@ -508,8 +511,9 @@ describe('EnumLike', function() {
             expect(Array.isArray(nestedStructure)).toBe(true);
             expect(isEnumLike(nestedStructure[0])).toBe(true);
             expect(Array.isArray(nestedStructure[1])).toBe(true);
-            expect(isEnumLike((nestedStructure[1] as NestedEnumLikeType[])[0])).toBe(true);
-            expect(isEnumLike((nestedStructure[1] as NestedEnumLikeType[])[1])).toBe(true);
+            const secondEntry = required(nestedStructure[1], 'The fixture nests a list at index 1.');
+            expect(isEnumLike((secondEntry as NestedEnumLikeType[])[0])).toBe(true);
+            expect(isEnumLike((secondEntry as NestedEnumLikeType[])[1])).toBe(true);
         });
     });
 });

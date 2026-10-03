@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
+import { assert } from '@nexus/source/errors/Assert';
 import { prepareCloudflareRequest } from '@nexus/source/protocols/http/CloudflareRequest';
 
 describe('CloudflareRequest', function() {
@@ -27,7 +28,11 @@ describe('CloudflareRequest', function() {
             expect(result).not.toHaveProperty('cache');
             expect(result.method).toBe('GET');
             expect(result.headers).toBeInstanceOf(Headers);
-            expect((result.headers as Headers).get('Content-Type')).toBe('application/json');
+            assert(
+                result.headers instanceof Headers,
+                'prepareCloudflareRequest wraps given headers in a Headers instance.',
+            );
+            expect(result.headers.get('Content-Type')).toBe('application/json');
             expect(result.body).toBe(JSON.stringify({ test: 'data' }));
             expect(consoleSpy).toHaveBeenCalledWith(
                 'Unsupported `cache` fetch option used in Cloudflare Workers; removed.',
@@ -63,7 +68,11 @@ describe('CloudflareRequest', function() {
             expect(result).not.toHaveProperty('mode');
             expect(result.method).toBe('PUT');
             expect(result.headers).toBeInstanceOf(Headers);
-            expect((result.headers as Headers).get('Authorization')).toBe('Bearer token');
+            assert(
+                result.headers instanceof Headers,
+                'prepareCloudflareRequest wraps given headers in a Headers instance.',
+            );
+            expect(result.headers.get('Authorization')).toBe('Bearer token');
             expect(consoleSpy).toHaveBeenCalledWith(
                 'Unsupported `mode` fetch option used in Cloudflare Workers; removed.',
             );
@@ -85,7 +94,11 @@ describe('CloudflareRequest', function() {
             expect(result).not.toHaveProperty('mode');
             expect(result.method).toBe('DELETE');
             expect(result.headers).toBeInstanceOf(Headers);
-            expect((result.headers as Headers).get('X-Custom')).toBe('header');
+            assert(
+                result.headers instanceof Headers,
+                'prepareCloudflareRequest wraps given headers in a Headers instance.',
+            );
+            expect(result.headers.get('X-Custom')).toBe('header');
 
             expect(consoleSpy).toHaveBeenCalledTimes(3);
             expect(consoleSpy).toHaveBeenCalledWith(
@@ -129,7 +142,11 @@ describe('CloudflareRequest', function() {
             expect(result.method).toBe('PATCH');
             expect(result.body).toBe(JSON.stringify({ update: 'data' }));
             expect(result.headers).toBeInstanceOf(Headers);
-            expect((result.headers as Headers).get('Content-Type')).toBe('application/json');
+            assert(
+                result.headers instanceof Headers,
+                'prepareCloudflareRequest wraps given headers in a Headers instance.',
+            );
+            expect(result.headers.get('Content-Type')).toBe('application/json');
             expect(consoleSpy).not.toHaveBeenCalled();
         });
 
@@ -160,8 +177,12 @@ describe('CloudflareRequest', function() {
 
             expect(result.method).toBe('GET');
             expect(result.headers).toBeInstanceOf(Headers);
-            expect((result.headers as Headers).get('Accept')).toBe('application/json');
-            expect((result.headers as Headers).get('User-Agent')).toBe('test-agent');
+            assert(
+                result.headers instanceof Headers,
+                'prepareCloudflareRequest wraps given headers in a Headers instance.',
+            );
+            expect(result.headers.get('Accept')).toBe('application/json');
+            expect(result.headers.get('User-Agent')).toBe('test-agent');
             expect(result.body).toBeNull();
             expect(result.signal).toBeDefined();
             expect(consoleSpy).not.toHaveBeenCalled();

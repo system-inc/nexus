@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { assert } from '@nexus/source/errors/Assert';
+import { assert, required } from '@nexus/source/errors/Assert';
 import type { ConstructorType, NestedConstructorType } from '@nexus/source/types/ClassTypes';
 import { isConstructor } from '@nexus/source/types/ClassTypes';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
@@ -198,8 +198,9 @@ describe('Constructor', function() {
                 expect(Array.isArray(deeplyNested)).toBe(true);
                 expect(typeof deeplyNested[0]).toBe('function');
                 expect(Array.isArray(deeplyNested[1])).toBe(true);
-                expect(typeof (deeplyNested[1] as NestedConstructorType<object>[])[0]).toBe('function');
-                expect(Array.isArray((deeplyNested[1] as NestedConstructorType<object>[])[1])).toBe(true);
+                const secondLevel = required(deeplyNested[1], 'The fixture nests a second level at index 1.');
+                expect(typeof (secondLevel as NestedConstructorType<object>[])[0]).toBe('function');
+                expect(Array.isArray((secondLevel as NestedConstructorType<object>[])[1])).toBe(true);
             });
 
             test('should work with mixed nesting levels', function() {
@@ -313,7 +314,9 @@ describe('Constructor', function() {
             });
 
             test('functions without prototype', function() {
-                const noProtoFunction = () => { /* Empty: only its missing prototype is under test */ };
+                // An expression body, not an empty block: the formatter breaks `{ /* comment */ }` onto
+                // lines, and a multi-line arrow is rewritten as a function, which has a prototype.
+                const noProtoFunction = () => undefined;
                 expect(isConstructor(noProtoFunction)).toBe(false);
             });
 
@@ -452,7 +455,8 @@ describe('Constructor', function() {
                 ComplexClass,
                 Object,
                 Array,
-                () => { /* Empty: an arrow function, which is not a constructor */ },
+                // An arrow function, which is not a constructor (an expression body keeps it one).
+                () => undefined,
                 'not a constructor',
                 42,
                 {},
