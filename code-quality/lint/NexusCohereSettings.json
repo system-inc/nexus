@@ -4,7 +4,8 @@
         "useTabs": false,
         "semi": true,
         "singleQuote": true,
-        "printWidth": 120
+        "printWidth": 120,
+        "ignore": ["next-env.d.ts", "pnpm-lock.yaml", "*.sqlite", "*.sqlite3", "*.db", "*.db-wal", "*.db-shm"]
     },
     "rules": {
         "@typescript-eslint/await-thenable": "error",
