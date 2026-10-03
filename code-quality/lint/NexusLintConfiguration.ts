@@ -259,6 +259,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-redeclare': 'error',
     '@typescript-eslint/no-dupe-class-members': 'error',
     'no-use-before-define': 'error',
+    // A binding read before its first assignment, like a timer that a finish() closure declared above
+    // it clears, cannot become const without a use before its definition, so prefer-const at its
+    // default would forbid every spelling of two values that reference each other
+    'prefer-const': ['error', { ignoreReadBeforeAssign: true }],
     'block-scoped-var': 'error',
     'vars-on-top': 'error',
     // Off: moduleDetection force makes every file a module, so there is no global scope left to leak into
