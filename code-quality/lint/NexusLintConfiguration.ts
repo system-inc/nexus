@@ -503,15 +503,29 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // where the two disagree are recorded in cohere's internal/differential/acknowledged.go.
     'max-classes-per-file': ['error', { ignoreExpressions: true }],
     'max-nested-callbacks': 'error',
-    // Off until ahra's eleven files over 2,000 lines are split along real seams (#50tpzjq), then on
-    // at error with a maximum of 2,000, counted as raw lines in TypeScript and Swift alike
-    'max-lines': 'off',
+    // No file over 2,000 lines, counted as raw lines in TypeScript and Swift alike (#50tpzjq). Generated
+    // output is exempt, by NexusGeneratedFileConfiguration below
+    'max-lines': ['error', { max: 2000 }],
     // decoration lets a JSDoc-style `* TODO:` count too, so no warning comment hides behind a leading star
     'no-warning-comments': ['error', { decoration: ['*'] }],
 
     // Every suppression says why, after ` -- `, so the next reader can tell a decision from a shortcut.
     // cohere's typescript set enables the same rule and also reads its own `cohere-disable` spellings
     '@eslint-community/eslint-comments/require-description': 'error',
+};
+
+/*
+ * Generated output, named `*.generated.*` beside its generator. It is held to every rule like
+ * hand-written code (#c076xbg) except max-lines: a generator's output is as long as the schema it
+ * prints, so its length measures the schema rather than a seam anyone chose. cohere's Nexus tier
+ * carries the same override, so the engines agree on a generated file. A consumer places this block
+ * after the one that spreads the rules above, so the later block wins.
+ */
+export const NexusGeneratedFileConfiguration = {
+    files: ['**/*.generated.*'],
+    rules: {
+        'max-lines': 'off',
+    },
 };
 
 /*
