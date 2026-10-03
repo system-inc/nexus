@@ -736,6 +736,19 @@ export const BaseErrors = {
         data: typeOnly<{ tableName: string }>(),
     },
 
+    /**
+     * A truncate was refused because its caller did not pass `confirm: true`.
+     *
+     * The flag exists so every full-table wipe spells out its intent at the
+     * call site; the type demands it, and this is the same demand at runtime,
+     * for a caller the type cannot see (JavaScript, or a cast past it). The
+     * table is ours, so it is carried.
+     */
+    OrmTruncateNotConfirmed: {
+        statusCode: 500,
+        data: typeOnly<{ tableName: string }>(),
+    },
+
     /*
      * The ORM query path below. Every one of these is a 500: the schema, the
      * entity metadata, and the query builder all come from our own source, so

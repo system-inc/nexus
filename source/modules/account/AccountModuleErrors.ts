@@ -666,4 +666,19 @@ export const AccountModuleErrors = {
     AuthenticationDataShapeUnexpected: {
         data: typeOnly<{ entity: string; entityId: string; key: string }>(),
     },
+
+    /**
+     * A JSON column on an authentication session or challenge failed the guard
+     * for the shape it is read as, and the read stopped.
+     *
+     * Kirk's ruling on #f86yqc4: these two columns, the registration scope and
+     * the email verification challenge, decide which address an account is
+     * created under or a verification is sent to, so a value of the wrong shape
+     * stops the flow rather than being read past. Our own flow writes both a
+     * few calls earlier, so reaching this means a bug in that writer.
+     */
+    AuthenticationDataShapeInvalid: {
+        statusCode: 500,
+        data: typeOnly<{ entity: string; entityId: string; key: string }>(),
+    },
 } as const satisfies BaseErrorDeclarationsType;
