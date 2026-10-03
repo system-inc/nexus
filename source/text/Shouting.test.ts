@@ -30,7 +30,8 @@ describe('maskCodeAndCommands', function() {
     // An indented code block is code, like a fence: a sandbox command's environment variables
     // survive byte for byte (#vy055vj). Masking is by position, so the check is that they vanish.
     it('masks an indented code block after a blank line', function() {
-        const body = 'Run it sandboxed:\n\n    TMPDIR=$HOME/tmp sandbox-exec -f profile.sb node run.mjs\n\tHOME=/x TMPDIR=/y\n';
+        const body =
+            'Run it sandboxed:\n\n    TMPDIR=$HOME/tmp sandbox-exec -f profile.sb node run.mjs\n\tHOME=/x TMPDIR=/y\n';
         const masked = maskCodeAndCommands(body);
         expect(masked).not.toContain('TMPDIR');
         expect(masked).not.toContain('HOME');

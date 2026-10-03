@@ -297,7 +297,9 @@ export abstract class CommandLineInterface {
             console.log('Subcommands:');
             for(const [subcommandName, subcommand] of Object.entries(command.subcommands)) {
                 const subcommandUsage = subcommand.usage ? ` ${subcommand.usage}` : '';
-                console.log(this.formatHelpColumns(`  ${subcommandName}${subcommandUsage}`, 40, subcommand.description));
+                console.log(
+                    this.formatHelpColumns(`  ${subcommandName}${subcommandUsage}`, 40, subcommand.description),
+                );
             }
         }
         console.log('');

@@ -135,7 +135,11 @@ export function commandLineInterfaceTrend(values: number[]): string {
  * counts what a person sees, not the color sequences, which is the whole difference from
  * `padEnd`. Text already at or past the width comes back unchanged, never truncated.
  */
-export function commandLineInterfacePadVisible(text: string, width: number, alignment: 'Left' | 'Right' = 'Left'): string {
+export function commandLineInterfacePadVisible(
+    text: string,
+    width: number,
+    alignment: 'Left' | 'Right' = 'Left',
+): string {
     const padding = ' '.repeat(Math.max(0, width - terminalVisibleLength(text)));
     return alignment === 'Right' ? padding + text : text + padding;
 }
@@ -161,7 +165,10 @@ export function commandLineInterfaceTable<RowType>(
 ): string {
     const cells = rows.map((row) => columns.map((column) => column.value(row)));
     const widths = columns.map((column, columnIndex) =>
-        Math.max(terminalVisibleLength(column.title), ...cells.map((rowCells) => terminalVisibleLength(rowCells[columnIndex] ?? ''))),
+        Math.max(
+            terminalVisibleLength(column.title),
+            ...cells.map((rowCells) => terminalVisibleLength(rowCells[columnIndex] ?? '')),
+        ),
     );
 
     const renderLine = function(values: string[]): string {

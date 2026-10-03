@@ -127,9 +127,11 @@ export function isReExportedSourceIdentifier(node: TypeScriptEsTree.Identifier):
         return false;
     }
     if(specifier.local === node) return true;
-    return specifier.local.type === AST_NODE_TYPES.Identifier &&
+    return (
+        specifier.local.type === AST_NODE_TYPES.Identifier &&
         specifier.exported.type === AST_NODE_TYPES.Identifier &&
-        specifier.local.name === specifier.exported.name;
+        specifier.local.name === specifier.exported.name
+    );
 }
 
 // Function — isReactMemberExpressionIdentifier

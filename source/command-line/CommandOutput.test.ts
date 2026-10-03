@@ -14,7 +14,9 @@ describe('terminalVisibleLength', function() {
 
 describe('terminalPlainText', function() {
     it('removes every color and keeps the text', function() {
-        expect(terminalPlainText(`${TerminalColor.yellow('⊘')} ${TerminalColor.red('discarding')}`)).toBe('⊘ discarding');
+        expect(terminalPlainText(`${TerminalColor.yellow('⊘')} ${TerminalColor.red('discarding')}`)).toBe(
+            '⊘ discarding',
+        );
     });
 });
 

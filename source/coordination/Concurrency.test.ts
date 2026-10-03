@@ -1,9 +1,5 @@
 // Dependencies - Nexus
-import {
-    runConcurrently,
-    runSequentially,
-    runWithConcurrencyLimit,
-} from '@nexus/source/coordination/Concurrency';
+import { runConcurrently, runSequentially, runWithConcurrencyLimit } from '@nexus/source/coordination/Concurrency';
 
 // Lets every promise callback already queued run, so the test can observe what has started.
 function flushPromiseCallbacks(): Promise<void> {
@@ -117,9 +113,11 @@ describe('Concurrency', function() {
         });
 
         it('resolves to an empty array for no items', async function() {
-            expect(await runWithConcurrencyLimit([], 3, async function() {
-                return 1;
-            })).toEqual([]);
+            expect(
+                await runWithConcurrencyLimit([], 3, async function() {
+                    return 1;
+                }),
+            ).toEqual([]);
         });
 
         it('refuses a limit that is not a positive integer', async function() {
@@ -226,9 +224,11 @@ describe('Concurrency', function() {
         });
 
         it('resolves to an empty array for no items', async function() {
-            expect(await runConcurrently([], async function() {
-                return 1;
-            })).toEqual([]);
+            expect(
+                await runConcurrently([], async function() {
+                    return 1;
+                }),
+            ).toEqual([]);
         });
     });
 });
