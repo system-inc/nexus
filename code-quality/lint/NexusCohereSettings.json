@@ -230,6 +230,7 @@
         "@typescript-eslint/no-extraneous-class": "error",
         "no-unexpected-multiline": "error",
         "max-nested-callbacks": "error",
+        "max-lines": "off",
         "@typescript-eslint/prefer-for-of": "error",
         "prefer-object-has-own": "error",
         "@typescript-eslint/init-declarations": "off",

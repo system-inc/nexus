@@ -431,6 +431,9 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // where the two disagree are recorded in cohere's internal/differential/acknowledged.go.
     'max-classes-per-file': ['error', { ignoreExpressions: true }],
     'max-nested-callbacks': 'error',
+    // Off until ahra's eleven files over 2,000 lines are split along real seams (#50tpzjq), then on
+    // at error with a maximum of 2,000, counted as raw lines in TypeScript and Swift alike
+    'max-lines': 'off',
     // decoration lets a JSDoc-style `* TODO:` count too, so no warning comment hides behind a leading star
     'no-warning-comments': ['error', { decoration: ['*'] }],
 };
