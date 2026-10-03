@@ -1,4 +1,6 @@
 // Dependencies - Nexus
+import type { JsonObjectInterface, JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
+import { isArray, isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
 import type { GuardType } from '@nexus/source/validation/Guard';
 
 /**
@@ -73,6 +75,33 @@ export function parseJsonOrThrow<ValueType>(text: string, context: string, isVal
         throw new Error(parseOutcome.message);
     }
     return parseOutcome.value;
+}
+
+// True for a JSON value, checked all the way down: what `JSON.parse` can return.
+export function isJsonValue(value: unknown): value is JsonType {
+    if(value === null || isString(value) || isBoolean(value)) return true;
+    if(isNumber(value)) return Number.isFinite(value);
+    if(isArray(value)) return value.every(isJsonValue);
+    return isJsonObject(value);
+}
+
+// True for a JSON object, checked all the way down.
+export function isJsonObject(value: unknown): value is JsonObjectInterface {
+    return isObjectRecord(value) && Object.values(value).every(isJsonValue);
+}
+
+/**
+ * The JSON object a value becomes when it is sent as JSON: what `JSON.stringify` writes, read back.
+ *
+ * A `Date` becomes its ISO string and an `undefined` property is dropped, exactly as on the wire. For
+ * typed data going out through a JSON field (a GraphQL `JSON` scalar, a JSON column), so the type says
+ * what the receiver gets rather than a cast saying the data already was JSON.
+ *
+ * @example
+ * jsonObjectFromValue({ at: new Date(0), skipped: undefined }); // { at: '1970-01-01T00:00:00.000Z' }
+ */
+export function jsonObjectFromValue(value: object): JsonObjectInterface {
+    return parseJsonOrThrow(JSON.stringify(value), 'a value sent as JSON', isJsonObject);
 }
 
 /**
