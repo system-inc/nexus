@@ -7,13 +7,14 @@
  *   - resolveDecoratedParameterNode — 4 inline copies with divergent
  *                                 defaulted-parameter handling
  *   - hasRelationDecorator / RelationDecorators
- *   - isNullableType / typeIncludesUndefined (TypeScript TypeFlags predicates)
+ *   - isNullableType / typeIncludesUndefined / typeIncludesNull (TypeScript
+ *     TypeFlags predicates)
  *   - getBooleanOption (tri-state boolean | null) / hasOption
  *
  * The AST-shape helpers (getDecoratorName, resolveDecoratedParameterNode,
  * hasRelationDecorator, getBooleanOption, hasOption) are pure TypeScriptEsTree walks and
  * need no parser services. The type predicates (isNullableType,
- * typeIncludesUndefined) operate on `ts.Type` values obtained from
+ * typeIncludesUndefined, typeIncludesNull) operate on `ts.Type` values obtained from
  * `ESLintUtils.getParserServices(context)` at the rule call site.
  */
 
@@ -54,6 +55,15 @@ const nullableTypeFlags =
  * brand-reading rules — see `anyOrUnknownTypeFlags` below.
  */
 const undefinedTypeFlags = TypeScript.TypeFlags.Undefined | TypeScript.TypeFlags.Any | TypeScript.TypeFlags.Unknown;
+
+/*
+ * Constant — nullTypeFlags
+ * The narrower "includes null" mask: null itself, or any/unknown, which admit
+ * it. Excludes Undefined and Void — `graphql-nullable-parity` requires a
+ * nullable GraphQL input to admit the explicit null a client can send, and
+ * `| undefined` alone does not satisfy.
+ */
+const nullTypeFlags = TypeScript.TypeFlags.Null | TypeScript.TypeFlags.Any | TypeScript.TypeFlags.Unknown;
 
 /*
  * Constant — anyOrUnknownTypeFlags
@@ -218,6 +228,18 @@ export function typeIncludesUndefined(type: TypeScript.Type): boolean {
     if((type.flags & undefinedTypeFlags) !== 0) return true;
     if(type.isUnion()) {
         return type.types.some(typeIncludesUndefined);
+    }
+    return false;
+}
+
+// Function — typeIncludesNull
+// True when the type admits null (or any/unknown), checked recursively across
+// union members. Narrower than isNullableType — `| undefined` alone does not
+// satisfy. Used by `graphql-nullable-parity` on input positions.
+export function typeIncludesNull(type: TypeScript.Type): boolean {
+    if((type.flags & nullTypeFlags) !== 0) return true;
+    if(type.isUnion()) {
+        return type.types.some(typeIncludesNull);
     }
     return false;
 }
