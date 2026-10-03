@@ -1,3 +1,6 @@
+// Dependencies - Third-party
+import EsLintPluginEsLintComments from '@eslint-community/eslint-plugin-eslint-comments';
+
 // Dependencies - Nexus
 import type { LintEngineDifferenceReasonType } from '@nexus/code-quality/lint/LintEngineParity';
 import boundaryNoInternalImportRule from '@nexus/code-quality/lint/rules/BoundaryNoInternalImportRule';
@@ -62,6 +65,7 @@ export const NexusJavaScriptAndTypeScriptPlugins = {
     nexus: {
         rules: nexusPluginRules,
     },
+    '@eslint-community/eslint-comments': EsLintPluginEsLintComments,
 };
 
 /*
@@ -504,6 +508,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'max-lines': 'off',
     // decoration lets a JSDoc-style `* TODO:` count too, so no warning comment hides behind a leading star
     'no-warning-comments': ['error', { decoration: ['*'] }],
+
+    // Every suppression says why, after ` -- `, so the next reader can tell a decision from a shortcut.
+    // cohere's typescript set enables the same rule and also reads its own `cohere-disable` spellings
+    '@eslint-community/eslint-comments/require-description': 'error',
 };
 
 /*
