@@ -262,7 +262,6 @@ export class Decimal {
                 // when exactly one digit position separates the value from the target.
                 significantDigits === 0 ? Number(coefficient.toString()[0]) : 0,
                 discardedAll,
-                0n,
                 sign,
                 rounding,
             );
@@ -278,7 +277,7 @@ export class Decimal {
             if(!sticky) {
                 return { coefficient, exponent };
             }
-            const roundUp = Decimal.shouldRoundUp(0, true, coefficient, sign, rounding);
+            const roundUp = Decimal.shouldRoundUp(0, true, sign, rounding);
             if(roundUp) {
                 // The increment lands one digit below the least significant digit we hold, so the
                 // value has to be shifted to make room for it.
@@ -297,7 +296,7 @@ export class Decimal {
         const hasMoreAfterRoundingDigit = remainder % roundingDigitDivisor !== 0n || sticky;
 
         let resultCoefficient = kept;
-        if(Decimal.shouldRoundUp(roundingDigit, hasMoreAfterRoundingDigit, kept, sign, rounding)) {
+        if(Decimal.shouldRoundUp(roundingDigit, hasMoreAfterRoundingDigit, sign, rounding)) {
             resultCoefficient += 1n;
         }
 
@@ -311,7 +310,6 @@ export class Decimal {
     private static shouldRoundUp(
         roundingDigit: number,
         hasMoreAfterRoundingDigit: boolean,
-        keptCoefficient: bigint,
         sign: 1 | -1,
         rounding: DecimalRoundingType,
     ): boolean {
@@ -341,10 +339,6 @@ export class Decimal {
                 return hasDiscarded && sign > 0;
             }
         }
-
-        // Unreachable, but keeps the exhaustiveness obvious to a reader.
-        void keptCoefficient;
-        return false;
     }
 
     /*
