@@ -5,13 +5,17 @@ import type { JsonType } from '@nexus/source/structured-text/json/types/JsonType
  * The shapes a client sends to ask for a page of rows: how many, in what order, filtered how.
  *
  * Five files carried seven exports, and a caller building a query reaches for all of them at once.
+ *
+ * Every optional field also admits null, because these are nullable on the wire and a client may
+ * send an explicit null where it could have left the field out. A type of `T | undefined` would
+ * tell the reader that null cannot arrive, and a `!== undefined` check would let it through.
  */
 
 export interface PaginationInputInterface {
     itemsPerPage: number;
-    itemIndex?: number;
-    filters?: ColumnFilterInputInterface[];
-    orderBy?: OrderByInputInterface[];
+    itemIndex?: number | null;
+    filters?: ColumnFilterInputInterface[] | null;
+    orderBy?: OrderByInputInterface[] | null;
 }
 
 export const OrderByDirectionKind = {
@@ -22,7 +26,7 @@ export type OrderByDirectionKindType = (typeof OrderByDirectionKind)[keyof typeo
 
 export interface OrderByInputInterface {
     key: string;
-    direction?: OrderByDirectionKindType;
+    direction?: OrderByDirectionKindType | null;
 }
 
 export const ColumnFilterConditionOperatorKind = {
