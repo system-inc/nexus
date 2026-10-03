@@ -113,6 +113,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-unsafe-negation': 'error',
     'no-with': 'error',
 
+    // The formatter strips a byte order mark before printing and puts it back after, so this is the
+    // only gate against one
+    'unicode-bom': 'error',
+
     // Nexus stays self-contained: nothing reaches into its internals, and it reaches into nothing
     'nexus/boundary-no-internal-import': 'error',
     'nexus/boundary-no-nexus-outside-import': 'error',
@@ -562,7 +566,18 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
         reason: "cohere's type checker reports a redeclared let, const or function under // @ts-check (TS2451, TS2300), and no-var forbids the var that TypeScript allows twice",
     },
     'no-unreachable': answeredByTheTypeChecker('TS7027'),
+    'nexus/concurrency-no-check-then-write': cohereOnlyReason,
     'nexus/concurrency-no-lost-update': cohereOnlyReason,
+    'nexus/correctness-no-callback-in-parse-try': cohereOnlyReason,
+    'nexus/correctness-no-collection-misuse': cohereOnlyReason,
+    'nexus/correctness-no-discarded-outcome': cohereOnlyReason,
+    'nexus/correctness-no-discarded-pure-result': cohereOnlyReason,
+    'nexus/correctness-no-global-listener-target-assertion': cohereOnlyReason,
+    'nexus/correctness-no-mock-on-module-namespace': cohereOnlyReason,
+    'nexus/correctness-no-test-on-global-regex': cohereOnlyReason,
+    'nexus/correctness-no-uncleared-race-timeout': cohereOnlyReason,
+    'nexus/correctness-require-child-process-error-listener': cohereOnlyReason,
+    'nexus/security-no-interpolated-shell-command': cohereOnlyReason,
     'nexus/consistency-no-for-in': cohereOnlyReason,
     'nexus/consistency-no-hand-rolled-delay': cohereOnlyReason,
     'nexus/consistency-no-return-void': cohereOnlyReason,
