@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
-import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/Schema';
 
 // Class - DateSchema
 // Schema for validating Date values with date-specific validators

@@ -1,10 +1,10 @@
 // Dependencies - Nexus
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type {
     SchemaValidationResultInterface,
     ValidatorMessageOverridesArgumentType,
 } from '@nexus/source/validation/schema/Schema';
-import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/Schema';
 
 // Class - ArraySchema
 // Schema for validating arrays with item-level validation
