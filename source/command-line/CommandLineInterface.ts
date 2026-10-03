@@ -1,6 +1,9 @@
 // Dependencies - Node
 import * as NodePerfHooks from 'node:perf_hooks';
 
+// Dependencies - Nexus
+import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
+
 /*
  * One node in a command tree. A node with `run` is invocable; a node with only `subcommands` is a
  * namespace the user drills into; a node with both is invocable and has deeper verbs beneath it.
@@ -445,6 +448,9 @@ export abstract class CommandLineInterface {
 // Instantiate and run, with top-level error handling so a rejected promise surfaces as a readable
 // line and a non-zero status rather than an unhandled-rejection trace.
 export function runCommandLineInterface(commandLineInterface: CommandLineInterface): void {
+    // A command prints and then often exits; blocking stdout and stderr is what lets process.exit
+    // deliver everything printed before it through a pipe. See StandardStreams.
+    blockStandardStreams();
     commandLineInterface.run().catch(function(error: unknown) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
         process.exit(1);
