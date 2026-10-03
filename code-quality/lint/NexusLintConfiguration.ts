@@ -267,7 +267,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-multi-assign': 'error',
     'no-param-reassign': 'error',
     'consistent-this': 'error',
-    '@typescript-eslint/init-declarations': 'error',
+    // Off: TypeScript's definite-assignment analysis already refuses a read before assignment. With no
+    // mode the rule checks nothing, and set to always it forces `= undefined` placeholders onto every
+    // try/catch-with-early-return and paired branch assignment, which blinds that analysis
+    '@typescript-eslint/init-declarations': 'off',
     'no-undef-init': 'error',
 
     // Evaluating a string as code, or a URL as a script, is the same mistake twice. The
@@ -291,7 +294,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
                 '`Buffer` is the Node global, and it does not exist on Cloudflare Workers, which is why @cloudflare/workers-types declares it `any`: nothing read through it is checked. Use the byte helpers in @nexus/source/encoding/ByteEncoding instead: utf8ToBytes / bytesToUtf8, base64ToBytes / bytesToBase64, base64UrlToBytes / bytesToBase64Url, hexToBytes / bytesToHex, concatenateBytes, utf8ByteLength, byteView, and `new Uint8Array(length)` for Buffer.alloc. A Buffer a Node API hands back (readFileSync, cipher.update) is already typed; keep using it as the Uint8Array it is..',
         },
     ],
-    '@typescript-eslint/no-restricted-types': 'error',
+    // Off until there is a type to ban: with no ban list the rule checks nothing
+    '@typescript-eslint/no-restricted-types': 'off',
 
     // Removed from the language in strict mode, kept alive by old tutorials. `arguments.callee`
     // and `arguments.caller` defeat inlining and leak the call stack; the `__iterator__` protocol
