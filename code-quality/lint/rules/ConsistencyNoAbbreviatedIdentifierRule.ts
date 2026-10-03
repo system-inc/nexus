@@ -117,6 +117,15 @@ function matchesAnyFilePattern(filename: string, patterns: string[] | undefined)
     });
 }
 
+// True when `node` is the name a rest element binds: `...args` in a parameter list or a destructuring
+// pattern. The second shape is an annotated parameter, whose name nests one level deeper.
+function isRestBindingName(node: TypeScriptEsTree.Node): boolean {
+    return (
+        node.parent?.type === AST_NODE_TYPES.RestElement ||
+        (node.parent?.type === AST_NODE_TYPES.Identifier && node.parent.parent?.type === AST_NODE_TYPES.RestElement)
+    );
+}
+
 // Rule
 type MessageIdsType =
     | 'noProp'
@@ -303,6 +312,38 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
          * `InnoDbMaximumIndexKeyBytes`.
          */
         const allowedSegments = ['InnoDb'];
+
+        /*
+         * Whether every binding of `args` in this file is a rest, `...args` or `[first, ...args]`.
+         *
+         * The rest declaration is exempt below, and its uses have to agree with it: the name was
+         * chosen once, at an exempt site, so reporting `target(...args)` lands the finding away
+         * from where anyone could act on it. Answered for the file rather than per reference, the
+         * same test cohere uses (it has no scope analysis), so the two engines agree finding for
+         * finding: a file that also binds a plain `args` parameter or catch binding keeps reporting
+         * every `args`, erring toward a finding. Computed on the first `args`, so no other file pays.
+         */
+        let argumentsNameRestOnly: boolean | undefined;
+        function isArgumentsNameRestOnly(): boolean {
+            if(argumentsNameRestOnly === undefined) {
+                const definitions =
+                    context.sourceCode.scopeManager?.scopes.flatMap(function(scope) {
+                        return scope.variables
+                            .filter(function(variable) {
+                                return variable.name === 'args';
+                            })
+                            .flatMap(function(variable) {
+                                return variable.defs;
+                            });
+                    }) ?? [];
+                argumentsNameRestOnly =
+                    definitions.length > 0 &&
+                    definitions.every(function(definition) {
+                        return isRestBindingName(definition.name);
+                    });
+            }
+            return argumentsNameRestOnly;
+        }
         function containsAllowedSegment(name: string): boolean {
             return allowedSegments.some(function(segment) {
                 return name.includes(segment);
@@ -534,13 +575,9 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                 }
 
                 if(node.name === 'args') {
-                    // Skip rest parameters in variadic/framework functions — `...args`
-                    if(
-                        node.parent?.type === AST_NODE_TYPES.RestElement ||
-                        (node.parent?.type === AST_NODE_TYPES.Identifier &&
-                            node.parent?.parent?.type === AST_NODE_TYPES.RestElement)
-                    )
-                        return;
+                    // Skip rest parameters in variadic/framework functions — `...args`, and every
+                    // use of a name the file binds only that way
+                    if(isRestBindingName(node) || isArgumentsNameRestOnly()) return;
 
                     report({ node, messageId: 'noArgs' });
                     return;
