@@ -21,6 +21,7 @@ function fileDiffering(filePath: string, ruleNames: string[]): LintEngineFilePar
                 kind: 'CohereHasNoImplementation' as const,
                 eslint: [2],
                 cohere: undefined,
+                settings: undefined,
                 rejection: undefined,
                 reason: undefined,
             };

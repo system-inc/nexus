@@ -23,6 +23,14 @@
  * table its ESLint configuration exports (ruled by @system_cohere, 2026-10-02). Every other difference
  * is settled by deciding which side is right. A stated reason that no longer matches a difference is
  * reported too, so the table cannot outlive what it explains.
+ *
+ * # Settings a plugin reads are compared where each engine keeps them
+ *
+ * A rule can decide with more than its options: eslint-plugin-boundaries reads its elements from
+ * `settings`, and cohere's port of it carries them in the rule's options (see
+ * `cohereOptionsCarryingEslintSettings`). Those values are lifted out of cohere's options and compared
+ * with ESLint's resolved settings, so the rule agrees only when both its options and what it decides
+ * with agree.
  */
 
 // Dependencies - Node
@@ -40,6 +48,7 @@ import {
     isObjectRecord,
     isString,
     objectGuard,
+    optionalGuard,
     recordGuard,
 } from '@nexus/source/validation/Guard';
 
@@ -59,14 +68,20 @@ export type LintEngineDifferenceKindType =
     // ESLint runs a rule cohere has no implementation of.
     | 'CohereHasNoImplementation'
     // Cohere's options for a rule fail that rule's schema in ESLint, so they cannot be compared.
-    | 'CohereOptionsRejectedByEslint';
+    | 'CohereOptionsRejectedByEslint'
+    // Same severity and options, different plugin settings the rule decides with: ESLint's from
+    // `settings`, cohere's from the options that carry them.
+    | 'Settings';
 
 // One rule the engines disagree on, with each engine's resolved entry: `[severity, ...options]`.
 export interface LintEngineRuleDifferenceInterface {
     ruleName: string;
     kind: LintEngineDifferenceKindType;
     eslint: unknown[] | undefined;
+    // Without the options that carry plugin settings, which `settings` holds.
     cohere: unknown[] | undefined;
+    // The plugin settings the rule decides with on each side, for a rule that reads any.
+    settings: { eslint: RuleSettingsType; cohere: RuleSettingsType } | undefined;
     // ESLint's own message, when it rejected cohere's options for the rule.
     rejection: string | undefined;
     // The tier's stated reason, when one is.
@@ -117,11 +132,46 @@ export interface LintEngineParityInterface {
 // A resolved rule entry. Both engines print `[severity, ...options]`, ESLint with a numeric severity.
 type ResolvedRulesType = Record<string, unknown[]>;
 
+// The plugin settings one rule decides with, by ESLint's settings key.
+type RuleSettingsType = Record<string, unknown>;
+
 // The fields of ESLint's resolved configuration read here; `calculateConfigForFile` is typed `any`.
 const isEslintResolvedConfiguration = objectGuard({
     rules: recordGuard(isArray),
     plugins: recordGuard(isObjectRecord),
+    settings: optionalGuard(isObjectRecord),
 });
+
+/*
+ * The rules whose ESLint plugin reads settings that cohere's port takes in the rule's options instead:
+ * every ESLint settings key under `settingsPrefix` is what the rule decides with, and
+ * `optionForSettingsKey` names the option of cohere's that carries each one cohere has.
+ *
+ * eslint-plugin-boundaries reads its elements from `settings["boundaries/elements"]`. Cohere's
+ * configuration has no plugin settings, its overrides carry rules alone, so its port takes them as the
+ * rule's `elements` option, which ESLint's schema refuses. Until this table, that refusal was the
+ * rule's whole comparison, passed on a stated reason, and the elements on neither side were read.
+ *
+ * Comparing the two places the same values live was chosen over teaching cohere to read plugin
+ * settings the way ESLint does. That would give cohere's configuration a `settings` key its overrides
+ * merge, carry it through the port and `--print-config`, and rewrite each tier that enables the rule,
+ * for one rule in one project, and the comparison it leads to is this one: the same values, in the
+ * same order, read from the same resolvers.
+ *
+ * Every key under the prefix is compared, not only the ones cohere carries, so a setting ESLint is
+ * given that the port has no option for (`boundaries/include`, say) differs by name rather than going
+ * unread. `import/resolver`, which the plugin also reads, is not under the prefix and is not compared:
+ * cohere resolves an import through the program's own module resolution, which no setting changes.
+ */
+const cohereOptionsCarryingEslintSettings: Record<
+    string,
+    { settingsPrefix: string; optionForSettingsKey: Record<string, string> }
+> = {
+    'boundaries/dependencies': {
+        settingsPrefix: 'boundaries/',
+        optionForSettingsKey: { 'boundaries/elements': 'elements' },
+    },
+};
 
 const isCoherePrintedConfiguration = objectGuard({ rules: recordGuard(isArray) });
 
@@ -153,6 +203,65 @@ function eslintSeverityOf(entry: unknown[] | undefined): Linter.Severity {
 
 function optionsOf(entry: unknown[] | undefined): string {
     return stringifyJsonWithSortedKeys(entry?.slice(1) ?? []);
+}
+
+/*
+ * Settings compared as values: key order and whitespace do not count, and an array's order does,
+ * since eslint-plugin-boundaries gives a file to the first element whose pattern matches it.
+ */
+function settingsOf(settings: RuleSettingsType | undefined): string {
+    return stringifyJsonWithSortedKeys(settings ?? {});
+}
+
+// The settings each rule that reads them decides with in ESLint: every resolved key under its prefix.
+function eslintRuleSettingsOf(settings: Record<string, unknown> | undefined): Record<string, RuleSettingsType> {
+    return Object.fromEntries(
+        Object.entries(cohereOptionsCarryingEslintSettings).map(function([ruleName, carried]) {
+            const ruleSettings = Object.entries(settings ?? {}).filter(function([settingsKey]) {
+                return settingsKey.startsWith(carried.settingsPrefix);
+            });
+            return [ruleName, Object.fromEntries(ruleSettings)];
+        }),
+    );
+}
+
+/*
+ * Cohere's entries with the options that carry plugin settings lifted out, and the settings they carried.
+ *
+ * The entries are what ESLint's schema judges and what is compared as options; the settings are
+ * compared with ESLint's. A carried option sits in the rule's first options object, where the port
+ * reads it. One cohere does not write is absent from its settings, so ESLint holding that key reads
+ * as a difference rather than as agreement.
+ */
+function liftCohereCarriedSettings(cohereRules: ResolvedRulesType): {
+    rules: ResolvedRulesType;
+    settings: Record<string, RuleSettingsType>;
+} {
+    const rules: ResolvedRulesType = { ...cohereRules };
+    const settings: Record<string, RuleSettingsType> = {};
+
+    for(const [ruleName, carried] of Object.entries(cohereOptionsCarryingEslintSettings)) {
+        const [severity, firstOption, ...otherOptions] = cohereRules[ruleName] ?? [];
+        if(!isObjectRecord(firstOption)) {
+            settings[ruleName] = {};
+            continue;
+        }
+        const carriedOptionNames = Object.values(carried.optionForSettingsKey);
+        const remainingOptions = Object.entries(firstOption).filter(function([optionName]) {
+            return !carriedOptionNames.includes(optionName);
+        });
+        const carriedSettings = Object.entries(carried.optionForSettingsKey)
+            .filter(function([, optionName]) {
+                return Object.hasOwn(firstOption, optionName);
+            })
+            .map(function([settingsKey, optionName]): [string, unknown] {
+                return [settingsKey, firstOption[optionName]];
+            });
+        rules[ruleName] = [severity, Object.fromEntries(remainingOptions), ...otherOptions];
+        settings[ruleName] = Object.fromEntries(carriedSettings);
+    }
+
+    return { rules, settings };
 }
 
 /*
@@ -363,13 +472,16 @@ async function normalizeCohereRulesThroughEslint(
  *
  * Pure, so the run can prove it on planted input before trusting its verdict (see
  * `assertComparisonSeesPlantedDifferences`). A rule absent from a side is off on that side, which is
- * how both engines treat a rule nobody configured.
+ * how both engines treat a rule nobody configured. `cohereRules` are cohere's entries with the options
+ * that carry plugin settings lifted out into `cohereSettings` (see `liftCohereCarriedSettings`).
  */
 function compareResolvedRules(
     eslintRules: ResolvedRulesType,
     cohereRules: ResolvedRulesType,
     normalizedCohereRules: ResolvedRulesType,
     rejectedCohereRules: Map<string, string>,
+    eslintSettings: Record<string, RuleSettingsType>,
+    cohereSettings: Record<string, RuleSettingsType>,
     plugins: Record<string, Record<string, unknown>>,
     cohereRegisteredRules: Set<string>,
 ): { agreeingRuleCount: number; differences: LintEngineRuleDifferenceInterface[] } {
@@ -388,6 +500,9 @@ function compareResolvedRules(
                 kind,
                 eslint,
                 cohere,
+                settings: Object.hasOwn(cohereOptionsCarryingEslintSettings, ruleName)
+                    ? { eslint: eslintSettings[ruleName] ?? {}, cohere: cohereSettings[ruleName] ?? {} }
+                    : undefined,
                 rejection: rejectedCohereRules.get(ruleName),
                 reason: undefined,
             });
@@ -414,6 +529,9 @@ function compareResolvedRules(
         else if(optionsOf(eslint) !== optionsOf(normalizedCohereRules[ruleName])) {
             difference('Options');
         }
+        else if(settingsOf(eslintSettings[ruleName]) !== settingsOf(cohereSettings[ruleName])) {
+            difference('Settings');
+        }
         else {
             agreeingRuleCount++;
         }
@@ -430,7 +548,8 @@ function compareResolvedRules(
  * plants three differences into copies of the real resolved sets (a severity flipped, an option added,
  * a rule only cohere runs) and requires each to come back named with the right kind. A change that
  * blinded the comparison to one of them would otherwise read as perfect parity, on every project, for
- * as long as nobody looked.
+ * as long as nobody looked. On a file where a rule that reads plugin settings agrees, a fourth is
+ * planted, a settings key only cohere carries; a file with no such rule has no settings to blind.
  *
  * The other direction is checked too: ESLint's rules compared with themselves must agree completely.
  * Without it, a comparison that reported every rule would pass the plants and look thorough.
@@ -440,6 +559,8 @@ function assertComparisonSeesPlantedDifferences(
     eslintRules: ResolvedRulesType,
     cohereRules: ResolvedRulesType,
     normalizedCohereRules: ResolvedRulesType,
+    eslintSettings: Record<string, RuleSettingsType>,
+    cohereSettings: Record<string, RuleSettingsType>,
     plugins: Record<string, Record<string, unknown>>,
     cohereRegisteredRules: Set<string>,
 ): void {
@@ -448,6 +569,8 @@ function assertComparisonSeesPlantedDifferences(
         eslintRules,
         eslintRules,
         new Map(),
+        eslintSettings,
+        eslintSettings,
         plugins,
         new Set(Object.keys(eslintRules)),
     );
@@ -467,7 +590,16 @@ function assertComparisonSeesPlantedDifferences(
             optionsOf(eslintRules[ruleName]) === optionsOf(normalizedCohereRules[ruleName])
         );
     });
-    const [severityPlant, optionsPlant] = agreeingOnRules;
+    // A rule that reads plugin settings and agrees on them too, chosen first so no other plant takes it.
+    const settingsPlant = agreeingOnRules.find(function(ruleName) {
+        return (
+            Object.hasOwn(cohereOptionsCarryingEslintSettings, ruleName) &&
+            settingsOf(eslintSettings[ruleName]) === settingsOf(cohereSettings[ruleName])
+        );
+    });
+    const [severityPlant, optionsPlant] = agreeingOnRules.filter(function(ruleName) {
+        return ruleName !== settingsPlant;
+    });
     if(severityPlant === undefined || optionsPlant === undefined) {
         throw new Error(
             `${filePath}: fewer than two rules agree, so the comparison cannot be proved on this file. ` +
@@ -482,12 +614,18 @@ function assertComparisonSeesPlantedDifferences(
     };
     const plantedCohereRules = { ...cohereRules, [severityPlant]: plantedSeverityEntry, [plantedRuleName]: [2] };
     const plantedNormalizedRules = { ...normalizedCohereRules, [severityPlant]: plantedSeverityEntry };
+    const plantedCohereSettings =
+        settingsPlant === undefined
+            ? cohereSettings
+            : { ...cohereSettings, [settingsPlant]: { ...cohereSettings[settingsPlant], [plantedRuleName]: true } };
 
     const planted = compareResolvedRules(
         plantedEslintRules,
         plantedCohereRules,
         plantedNormalizedRules,
         new Map(),
+        eslintSettings,
+        plantedCohereSettings,
         plugins,
         new Set([...cohereRegisteredRules, plantedRuleName]),
     );
@@ -496,6 +634,7 @@ function assertComparisonSeesPlantedDifferences(
         [optionsPlant, 'Options'],
         [plantedRuleName, 'EslintHasNoImplementation'],
     ];
+    if(settingsPlant !== undefined) expected.push([settingsPlant, 'Settings']);
     for(const [ruleName, kind] of expected) {
         const found = planted.differences.some(function(difference) {
             return difference.ruleName === ruleName && difference.kind === kind;
@@ -576,28 +715,33 @@ export async function compareLintEngines(
                 `ESLint resolves no configuration for ${filePath}: it ignores the file, so there is nothing to compare.`,
             );
         }
-        const cohereRules = readCohereResolvedRules(options, absoluteFilePath);
+        const eslintSettings = eslintRuleSettingsOf(resolvedConfiguration.settings);
+        const cohereResolved = liftCohereCarriedSettings(readCohereResolvedRules(options, absoluteFilePath));
         const cohereNormalization = await normalizeCohereRulesThroughEslint(
             options,
             absoluteFilePath,
-            cohereRules,
+            cohereResolved.rules,
             resolvedConfiguration.plugins,
         );
 
         assertComparisonSeesPlantedDifferences(
             filePath,
             resolvedConfiguration.rules,
-            cohereRules,
+            cohereResolved.rules,
             cohereNormalization.normalized,
+            eslintSettings,
+            cohereResolved.settings,
             resolvedConfiguration.plugins,
             cohereRegisteredRules,
         );
 
         const comparison = compareResolvedRules(
             resolvedConfiguration.rules,
-            cohereRules,
+            cohereResolved.rules,
             cohereNormalization.normalized,
             cohereNormalization.rejected,
+            eslintSettings,
+            cohereResolved.settings,
             resolvedConfiguration.plugins,
             cohereRegisteredRules,
         );
@@ -622,7 +766,28 @@ const differenceKindLabels: Record<LintEngineDifferenceKindType, string> = {
     EslintHasNoImplementation: 'eslint has no implementation',
     CohereHasNoImplementation: 'cohere has no implementation',
     CohereOptionsRejectedByEslint: "cohere's options fail eslint's schema",
+    Settings: 'settings it decides with',
 };
+
+// How one plugin setting reads in the report.
+function describeSetting(value: unknown): string {
+    return value === undefined ? 'not set' : stringifyJsonWithSortedKeys(value);
+}
+
+// One line per setting the engines hold differently, ESLint's from `settings`, cohere's from its options.
+function describeSettingsDifferences(settings: { eslint: RuleSettingsType; cohere: RuleSettingsType }): string[] {
+    const settingsKeys = [...new Set([...Object.keys(settings.eslint), ...Object.keys(settings.cohere)])].sort();
+    return settingsKeys
+        .filter(function(settingsKey) {
+            return describeSetting(settings.eslint[settingsKey]) !== describeSetting(settings.cohere[settingsKey]);
+        })
+        .map(function(settingsKey) {
+            return (
+                `      ${settingsKey}: eslint settings ${describeSetting(settings.eslint[settingsKey])} | ` +
+                `cohere options ${describeSetting(settings.cohere[settingsKey])}`
+            );
+        });
+}
 
 /*
  * The comparison as report lines, and whether it passes.
@@ -649,6 +814,13 @@ export function formatLintEngineParity(parity: LintEngineParityInterface): { lin
                 `${unexplained.length} differ, ${explained.length} differ for a stated reason`,
         );
         for(const difference of unexplained) {
+            // A settings difference is between two entries that agree, so the settings that differ are
+            // the line, not the entries.
+            if(difference.kind === 'Settings' && difference.settings !== undefined) {
+                lines.push(`   ${difference.ruleName} (${differenceKindLabels[difference.kind]}):`);
+                lines.push(...describeSettingsDifferences(difference.settings));
+                continue;
+            }
             lines.push(
                 `   ${difference.ruleName} (${differenceKindLabels[difference.kind]}): ` +
                     `eslint ${describeEntry(difference.eslint)} | cohere ${describeEntry(difference.cohere)}`,
