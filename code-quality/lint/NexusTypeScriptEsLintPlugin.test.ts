@@ -101,3 +101,65 @@ void test('a declare field whose type declares its own parameter of the same nam
         ['@typescript-eslint/no-unnecessary-type-parameters'],
     );
 });
+
+void test('a private member its own class reads through another instance is quiet, as in cohere', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            'export class Outer {\n    private secret = 1;\n\n    make(): object {\n        return class {\n            read(): number {\n                const outer = new Outer();\n                return outer.secret;\n            }\n        };\n    }\n}\n',
+        ),
+        [],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export class Amount {\n    private padded(): string {\n        return \'0\';\n    }\n\n    static render(): string {\n        const rounded = new Amount();\n        return rounded.padded();\n    }\n}\n',
+        ),
+        [],
+    );
+});
+
+void test('a private member only written through another instance still reports', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            'export class Box {\n    private value = 0;\n\n    static reset(other: Box): void {\n        other.value = 1;\n    }\n}\n',
+        ),
+        ['@typescript-eslint/no-unused-private-class-members'],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export class Outer {\n    private secret = 1;\n\n    make(): object {\n        return class {\n            secret = 2;\n            read(): number {\n                return this.secret;\n            }\n        };\n    }\n}\n',
+        ),
+        ['@typescript-eslint/no-unused-private-class-members'],
+    );
+});
+
+void test('a type witness is quiet, as in cohere: typeOnly and the exact type-equality idiom', async function() {
+    assert.deepEqual(
+        await reportedRules('export function typeOnly<Shape>(): Shape {\n    return null as unknown as Shape;\n}\n'),
+        [],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export type IsExactlyType<LeftType, RightType> =\n    (<T>() => T extends LeftType ? 1 : 2) extends <T>() => T extends RightType ? 1 : 2 ? true : false;\n',
+        ),
+        [],
+    );
+});
+
+void test('a return-only type parameter that can be a cast still reports', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            'declare const raw: unknown;\nexport function fromEnvironment<CredentialsType>(): CredentialsType {\n    return raw as CredentialsType;\n}\n',
+        ),
+        ['@typescript-eslint/no-unnecessary-type-parameters'],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export class Holder {\n    read<ValueType>(): ValueType {\n        return null as unknown as ValueType;\n    }\n}\n',
+        ),
+        ['@typescript-eslint/no-unnecessary-type-parameters'],
+    );
+    assert.deepEqual(
+        await reportedRules('export function make<ValueType>(input: string): ValueType {\n    console.info(input);\n    return null as unknown as ValueType;\n}\n'),
+        ['@typescript-eslint/no-unnecessary-type-parameters'],
+    );
+});

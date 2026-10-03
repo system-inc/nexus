@@ -28,14 +28,19 @@ import type { TSESLint as TypeScriptEsLintUtilities, TSESTree as TypeScriptEsTre
 type RuleModuleType = TypeScriptEsLintUtilities.RuleModule<string, readonly unknown[]>;
 
 // A rule that runs another rule and drops each report whose node the exemption names
-function ruleWithoutReportsOn(rule: RuleModuleType, isExempt: (node: TypeScriptEsTree.Node) => boolean): RuleModuleType {
+type RuleContextType = Parameters<RuleModuleType['create']>[0];
+
+function ruleWithoutReportsOn(
+    rule: RuleModuleType,
+    isExempt: (node: TypeScriptEsTree.Node, context: RuleContextType) => boolean,
+): RuleModuleType {
     return {
         ...rule,
         create: function(context) {
             const filteringContext = Object.create(context, {
                 report: {
                     value: function(descriptor: TypeScriptEsLintUtilities.ReportDescriptor<string>) {
-                        if('node' in descriptor && isExempt(descriptor.node as TypeScriptEsTree.Node)) {
+                        if('node' in descriptor && isExempt(descriptor.node as TypeScriptEsTree.Node, context)) {
                             return;
                         }
                         context.report(descriptor);
@@ -98,6 +103,194 @@ export function isPhantomBrandParameter(node: TypeScriptEsTree.Node): boolean {
     });
 }
 
+// The child nodes of a node, skipping the parent link and anything that is not a node
+function childNodes(node: TypeScriptEsTree.Node): TypeScriptEsTree.Node[] {
+    const children: TypeScriptEsTree.Node[] = [];
+    for(const [key, value] of Object.entries(node)) {
+        if(key === 'parent') continue;
+        for(const child of Array.isArray(value) ? value : [value]) {
+            if(isNode(child)) children.push(child);
+        }
+    }
+    return children;
+}
+
+// True when an access only stores into the member and never loads it, cohere's enumeration of the
+// write-only shapes: a plain assignment, a compound assignment or an update whose result is discarded, a
+// for-in or for-of target, and a destructuring target
+function accessOnlyWrites(access: TypeScriptEsTree.Node): boolean {
+    if(access.parent === undefined) return false;
+    if(access.parent.type === AST_NODE_TYPES.AssignmentExpression) {
+        if(access.parent.left !== access) return false;
+        return access.parent.operator === '=' || access.parent.parent.type === AST_NODE_TYPES.ExpressionStatement;
+    }
+    if(access.parent.type === AST_NODE_TYPES.UpdateExpression) {
+        return access.parent.parent.type === AST_NODE_TYPES.ExpressionStatement;
+    }
+    if(access.parent.type === AST_NODE_TYPES.ForInStatement || access.parent.type === AST_NODE_TYPES.ForOfStatement) {
+        return access.parent.left === access;
+    }
+    if(access.parent.type === AST_NODE_TYPES.ArrayPattern || access.parent.type === AST_NODE_TYPES.RestElement) {
+        return true;
+    }
+    if(access.parent.type === AST_NODE_TYPES.AssignmentPattern) {
+        return access.parent.left === access;
+    }
+    if(access.parent.type === AST_NODE_TYPES.Property) {
+        return access.parent.value === access && access.parent.parent.type === AST_NODE_TYPES.ObjectPattern;
+    }
+    return false;
+}
+
+/*
+ * True for the name of a private member that its own class body reads through a receiver other than
+ * `this`, as `rounded.toFixedPointStringPadded(places)` inside Decimal reads Decimal's own private method.
+ * The language allows it, and it is a use. typescript-eslint reads a receiver's class from syntax, a
+ * `this`, a `const self = this` or an annotation naming the class, so a receiver whose type is inferred
+ * goes uncounted. cohere counts any receiver the checker resolves to this member anywhere inside the
+ * declaring class's body, a nested class included, and this asks the same. Without type information it
+ * cannot resolve a receiver and exempts nothing
+ */
+function isReadThroughAnotherReceiver(node: TypeScriptEsTree.Node, context: RuleContextType): boolean {
+    const member = node.parent;
+    if(
+        (member?.type !== AST_NODE_TYPES.PropertyDefinition && member?.type !== AST_NODE_TYPES.MethodDefinition) ||
+        member.key !== node ||
+        node.type !== AST_NODE_TYPES.Identifier
+    ) {
+        return false;
+    }
+    const classBody = member.parent;
+    const services = context.sourceCode.parserServices;
+    if(classBody.type !== AST_NODE_TYPES.ClassBody || services?.program === undefined || services.program === null) {
+        return false;
+    }
+    const checker = services.program.getTypeChecker();
+    // Compared by declaration, as cohere compares: a field read through an instance can resolve to a
+    // symbol object other than the declaration's own while naming the same declaration
+    const memberDeclaration = services.esTreeNodeToTSNodeMap.get(member);
+
+    const memberName = node.name;
+    function readsMember(current: TypeScriptEsTree.Node): boolean {
+        if(
+            current.type === AST_NODE_TYPES.MemberExpression &&
+            !current.computed &&
+            current.object.type !== AST_NODE_TYPES.ThisExpression &&
+            current.property.type === AST_NODE_TYPES.Identifier &&
+            current.property.name === memberName &&
+            !accessOnlyWrites(current) &&
+            (checker.getSymbolAtLocation(services.esTreeNodeToTSNodeMap.get(current.property))?.declarations ?? []).includes(
+                memberDeclaration,
+            )
+        ) {
+            return true;
+        }
+        return childNodes(current).some(readsMember);
+    }
+    return childNodes(classBody).some(readsMember);
+}
+
+// True for an expression that carries no data, read through `as`, `<T>`, `!` and `satisfies`, as cohere's
+// yieldsNoValue does: null, undefined or a void expression
+function yieldsNoValue(expression: TypeScriptEsTree.Node): boolean {
+    let current = expression;
+    while(
+        current.type === AST_NODE_TYPES.TSAsExpression ||
+        current.type === AST_NODE_TYPES.TSTypeAssertion ||
+        current.type === AST_NODE_TYPES.TSNonNullExpression ||
+        current.type === AST_NODE_TYPES.TSSatisfiesExpression
+    ) {
+        current = current.expression;
+    }
+    if(current.type === AST_NODE_TYPES.Literal) return current.value === null && current.raw === 'null';
+    if(current.type === AST_NODE_TYPES.UnaryExpression) return current.operator === 'void';
+    return current.type === AST_NODE_TYPES.Identifier && current.name === 'undefined';
+}
+
+// True when a function's body can only hand back null, undefined or nothing: an expression body that
+// yields no value, or a block whose every return does, not counting returns inside nested functions or
+// classes. No body at all, a function type or a declaration, has nothing to read and counts as true
+function bodyNeverYieldsAValue(body: TypeScriptEsTree.Node | null | undefined): boolean {
+    if(body === null || body === undefined) return true;
+    if(body.type !== AST_NODE_TYPES.BlockStatement) return yieldsNoValue(body);
+    function yieldsValue(current: TypeScriptEsTree.Node): boolean {
+        if(
+            current.type === AST_NODE_TYPES.FunctionDeclaration ||
+            current.type === AST_NODE_TYPES.FunctionExpression ||
+            current.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+            current.type === AST_NODE_TYPES.ClassDeclaration ||
+            current.type === AST_NODE_TYPES.ClassExpression
+        ) {
+            return false;
+        }
+        if(current.type === AST_NODE_TYPES.ReturnStatement) {
+            return current.argument !== null && !yieldsNoValue(current.argument);
+        }
+        return childNodes(current).some(yieldsValue);
+    }
+    return !childNodes(body).some(yieldsValue);
+}
+
+const witnessOwnerTypes = new Set<string>([
+    AST_NODE_TYPES.FunctionDeclaration,
+    AST_NODE_TYPES.FunctionExpression,
+    AST_NODE_TYPES.ArrowFunctionExpression,
+    AST_NODE_TYPES.TSDeclareFunction,
+    AST_NODE_TYPES.TSFunctionType,
+    AST_NODE_TYPES.TSConstructorType,
+    AST_NODE_TYPES.TSCallSignatureDeclaration,
+    AST_NODE_TYPES.TSConstructSignatureDeclaration,
+]);
+
+/*
+ * True for a type parameter that is a witness rather than a hidden cast, cohere's ruling of 2026-10-01 as
+ * narrowed on 2026-10-02 (isTypeWitnessParameter in cohere's no_unnecessary_type_parameters.go). Its owner
+ * is a function or function type that is not a method and takes no value parameters, `this` counting as
+ * one; its body, if it has one, never yields a value; and the parameter is referenced only inside the
+ * return type. `typeOnly<Shape>(): Shape` returning null is one, and so is each `<T>() => T extends L ? 1
+ * : 2` in the exact type-equality idiom
+ */
+function isTypeWitnessParameter(node: TypeScriptEsTree.Node): boolean {
+    if(node.type !== AST_NODE_TYPES.TSTypeParameter) return false;
+    const owner = node.parent?.parent;
+    if(owner === undefined || !witnessOwnerTypes.has(owner.type)) return false;
+    const ownerParent = owner.parent;
+    if(
+        ownerParent?.type === AST_NODE_TYPES.MethodDefinition ||
+        ownerParent?.type === AST_NODE_TYPES.TSAbstractMethodDefinition ||
+        (ownerParent?.type === AST_NODE_TYPES.Property && ownerParent.method)
+    ) {
+        return false;
+    }
+    if(!('params' in owner) || owner.params.length > 0) return false;
+    const returnType = 'returnType' in owner ? owner.returnType : undefined;
+    if(returnType === undefined || returnType === null) return false;
+    const body = 'body' in owner ? owner.body : undefined;
+    if(!bodyNeverYieldsAValue(body as TypeScriptEsTree.Node | null | undefined)) return false;
+
+    const parameterName = node.name.name;
+    let insideReturn = false;
+    let outsideReturn = false;
+    function visit(current: TypeScriptEsTree.Node, withinReturn: boolean): void {
+        if(current === body) return;
+        if('typeParameters' in current && current !== owner && current.typeParameters?.type === AST_NODE_TYPES.TSTypeParameterDeclaration) {
+            const shadows = current.typeParameters.params.some(function(parameter) {
+                return parameter.name.name === parameterName;
+            });
+            if(shadows) return;
+        }
+        if(current.type === AST_NODE_TYPES.TSTypeReference && current.typeName.type === AST_NODE_TYPES.Identifier && current.typeName.name === parameterName) {
+            if(withinReturn) insideReturn = true;
+            else outsideReturn = true;
+        }
+        for(const child of childNodes(current)) {
+            visit(child, withinReturn || child === returnType);
+        }
+    }
+    visit(owner, false);
+    return insideReturn && !outsideReturn;
+}
+
 // typescript-eslint types its plugin loosely for compatibility, without its rules, so they are read here
 const typeScriptEsLintRules: Record<string, RuleModuleType> =
     'rules' in TypeScriptEsLint.plugin ? (TypeScriptEsLint.plugin.rules as Record<string, RuleModuleType>) : {};
@@ -119,11 +312,15 @@ export const NexusTypeScriptEsLintPlugin = {
         ...typeScriptEsLintRules,
         'no-unused-private-class-members': ruleWithoutReportsOn(
             typeScriptEsLintRule('no-unused-private-class-members'),
-            isDeclareFieldName,
+            function(node, context) {
+                return isDeclareFieldName(node) || isReadThroughAnotherReceiver(node, context);
+            },
         ),
         'no-unnecessary-type-parameters': ruleWithoutReportsOn(
             typeScriptEsLintRule('no-unnecessary-type-parameters'),
-            isPhantomBrandParameter,
+            function(node) {
+                return isPhantomBrandParameter(node) || isTypeWitnessParameter(node);
+            },
         ),
     },
 };
