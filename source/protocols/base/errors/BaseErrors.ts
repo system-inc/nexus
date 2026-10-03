@@ -479,6 +479,27 @@ export const BaseErrors = {
     // Reporting an unhandled error to the event bus itself threw.
     UnhandledErrorReportFailed: {},
 
+    /**
+     * A promise was rejected with nothing awaiting it, anywhere in the isolate.
+     *
+     * Reported by the isolate's `unhandledrejection` listener, the net under every
+     * other boundary: a rejection after the response was sent, or during module
+     * evaluation before any request. It has no request, container or bus, so the
+     * module-scope log is its only way out. The rejection rides as the error.
+     */
+    IsolateUnhandledRejection: {},
+
+    /**
+     * Writing an unhandled-error envelope threw, so the failure it described went
+     * unwritten.
+     *
+     * Usually because the error was hostile to being read: a throwing `stack`
+     * getter, a revoked Proxy. The envelope writer is the capture path's last
+     * step, so this row is what says a failure happened that the board could not
+     * show. The error that broke the write rides as the error.
+     */
+    UnhandledErrorEnvelopeWriteFailed: {},
+
     // Queue
 
     /**
