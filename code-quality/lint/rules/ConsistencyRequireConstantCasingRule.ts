@@ -41,13 +41,15 @@
  */
 
 // Dependencies - Third-party
-import { AST_NODE_TYPES, TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+import { AST_NODE_TYPES, ESLintUtils as EsLintUtilities, TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { AnyOrUnknownTypeFlags } from '@nexus/code-quality/lint/utilities/DecoratorTypeUtilities';
 
 // Dependencies - Types
-import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+import type { ParserServicesWithTypeInformation, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
 // Rule
 type MessageIdsType =
@@ -326,6 +328,89 @@ function isLocallyDeclaredFunctionReturn(
     }
 
     return false;
+}
+
+// The members of a React element: what `ReactElement` declares and what `JSX.Element` inherits.
+const elementMemberNames = ['type', 'props', 'key'];
+
+/*
+ * True when a call's return type is, or may be, a React element.
+ *
+ * Read from the members rather than from the name `ReactElement`, so it holds for `JSX.Element`,
+ * which extends it, for the `ReactNode` union a `FunctionComponent` or a `memo` result declares, and
+ * for any JSX library typed the same way, without asking where a declaration lives. It only ever
+ * withholds the camelCase exemption, so reading it broadly can keep a report and never adds one: the
+ * constant then falls through to be judged as data, which is what it was before the checker was
+ * asked.
+ *
+ * A return the checker cannot see, `any` or `unknown`, may be an element. That is what a component's
+ * return becomes when the JSX types do not resolve, and counting it as a plain function would tell
+ * every `Object.assign(DialogRoot, {...})` in such a file to become camelCase.
+ */
+function mayReturnAnElement(typeChecker: TypeScript.TypeChecker, returnType: TypeScript.Type): boolean {
+    if((returnType.flags & AnyOrUnknownTypeFlags) !== 0) return true;
+
+    const returnTypeParts = returnType.isUnion() ? returnType.types : [returnType];
+    return returnTypeParts.some(function(part) {
+        if((part.flags & (TypeScript.TypeFlags.Object | TypeScript.TypeFlags.Intersection)) === 0) return false;
+
+        return elementMemberNames.every(function(memberName) {
+            return typeChecker.getPropertyOfType(part, memberName) !== undefined;
+        });
+    });
+}
+
+/*
+ * True when the constant's type says it holds a function: every part of it, once null and undefined
+ * are set aside, can be called and cannot be constructed.
+ *
+ * `export const connectedGraphQlClient = createGraphQlClient({...})` holds a function, and nothing in
+ * its file proves it: the factory is imported and every call is in another module. The rule's other
+ * evidence guesses from the factory, by its name or by its declared return type when it lives in the
+ * same file, and both guesses miss this line. The constant's own type answers for an imported
+ * factory, a local one, an annotation, and a cast alike.
+ *
+ * It only ever exempts a camelCase name, and never requires one. The type cannot see how the value
+ * is used in other files, and a callable applied as `@VerifyEmail` is PascalCase by the decorator's
+ * convention, so a PascalCase callable is judged as the constant it may be rather than told to rename.
+ *
+ * What the type must show, and why each part is there:
+ *
+ *   - A call signature. That is what "a function" means to the checker, and it is the only thing a
+ *     caller of `connectedGraphQlClient(query)` relies on.
+ *   - Properties do not disqualify it. `createGraphQlClient`'s result is a callable that also carries
+ *     a `requestCapturingSetCookie` method, and a function with a property hung on it is a function.
+ *     An object with methods and no call signature is not, and stays a constant.
+ *   - No construct signature. A value that can be built with `new` is a constructor, which keeps the
+ *     capital every reader expects at `new Decimal(...)`, even when it can also be called.
+ *   - Every part of a union. `string | (() => string)` is sometimes a string, so nothing about it is
+ *     reliably a function.
+ *   - No call that returns a React element. A component is a function too, and JSX needs its capital,
+ *     so it is not this clause's business; see `mayReturnAnElement`.
+ *
+ * `any` and `unknown` have no signatures, so they prove nothing here and the syntactic and usage
+ * evidence beside this answers for them.
+ *
+ * This is the same decision cohere's copy of the rule makes, part for part, so the two engines agree
+ * on which constants hold a function.
+ */
+function holdsAFunctionType(
+    parserServices: ParserServicesWithTypeInformation,
+    identifier: TypeScriptEsTree.Identifier,
+): boolean {
+    const typeChecker = parserServices.program.getTypeChecker();
+    const nonNullableType = typeChecker.getNonNullableType(parserServices.getTypeAtLocation(identifier));
+    const typeParts = nonNullableType.isUnion() ? nonNullableType.types : [nonNullableType];
+
+    return typeParts.every(function(part) {
+        const callSignatures = typeChecker.getSignaturesOfType(part, TypeScript.SignatureKind.Call);
+        if(callSignatures.length === 0) return false;
+        if(typeChecker.getSignaturesOfType(part, TypeScript.SignatureKind.Construct).length > 0) return false;
+
+        return !callSignatures.some(function(signature) {
+            return mayReturnAnElement(typeChecker, typeChecker.getReturnTypeOfSignature(signature));
+        });
+    });
 }
 
 /*
@@ -1104,6 +1189,17 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     defaultOptions: [{ frameworkConstantNames: [] }],
     create(context, [options]) {
         const frameworkConstantNames = new Set(options.frameworkConstantNames ?? []);
+
+        /*
+         * The type checker, when this run has one, for the camelCase exemption `holdsAFunctionType`
+         * answers. A run without type information (no `parserOptions.project`, or a parser other
+         * than `@typescript-eslint/parser`) skips only that exemption, so the rule never demands
+         * typed linting.
+         */
+        const parserServices = context.sourceCode.parserServices?.program
+            ? EsLintUtilities.getParserServices(context)
+            : null;
+
         return {
             VariableDeclarator(node: TypeScriptEsTree.VariableDeclarator) {
                 // Destructuring binds several names at once and takes most of them from the shape of
@@ -1181,6 +1277,21 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                     });
                     return;
                 }
+
+                /*
+                 * A camelCase constant whose type is a function is exempt, wherever the value was
+                 * made. This is the evidence an imported factory leaves: `export const
+                 * connectedGraphQlClient = createGraphQlClient({...})` is called by name across the
+                 * tree and nothing in its own file says so.
+                 *
+                 * The type only permits camelCase, it never requires it, so it adds no report and
+                 * leaves every report the evidence above makes. It cannot see how the value is used
+                 * elsewhere: Base's `VerifyEmail` and `GraphQlQuery` are callables from imported
+                 * factories, applied as `@VerifyEmail` in other files, and stay PascalCase. Requiring
+                 * camelCase from the type told 36 of them to rename. Cohere's copy makes the same
+                 * decision at the same point. Without type information this is skipped.
+                 */
+                if(parserServices && isCamelCase(node.id.name) && holdsAFunctionType(parserServices, node.id)) return;
 
                 // An import wearing a `const`. The namespace rule owns this spelling.
                 if(isDynamicImportBinding(node.init)) return;
