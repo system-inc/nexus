@@ -288,9 +288,18 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'no-alert': 'error',
     'no-proto': 'error',
     'no-extend-native': 'error',
-    // `Buffer` is Node's global and does not exist on Workers, where Nexus also runs, and
-    // @cloudflare/workers-types declares it `any`, so every call through it goes unchecked. The
-    // web-standard byte helpers in encoding/ByteEncoding cover what it was used for
+    /*
+     * `Buffer` is Node's global and does not exist on Workers, where Nexus also runs, and
+     * @cloudflare/workers-types declares it `any`, so every call through it goes unchecked. The
+     * web-standard byte helpers in encoding/ByteEncoding cover what it was used for.
+     *
+     * The rest is the confusing-browser-globals list (confusing-browser-globals 1.0.11, the list
+     * create-react-app ships): names like `status`, `name`, `event` and `history` that the
+     * browser declares on `window`, so a bare one that was meant to be a local or a property quietly
+     * reads the window instead of failing. `${status.toLowerCase()}` in WisdomGateItems.ts rendered
+     * `window.status`, which is always empty (#war4qsy). A deliberate read names the window:
+     * `window.history`, `globalThis.self`
+     */
     'no-restricted-globals': [
         'error',
         {
@@ -298,6 +307,64 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
             message:
                 '`Buffer` is the Node global, and it does not exist on Cloudflare Workers, which is why @cloudflare/workers-types declares it `any`: nothing read through it is checked. Use the byte helpers in @nexus/source/encoding/ByteEncoding instead: utf8ToBytes / bytesToUtf8, base64ToBytes / bytesToBase64, base64UrlToBytes / bytesToBase64Url, hexToBytes / bytesToHex, concatenateBytes, utf8ByteLength, byteView, and `new Uint8Array(length)` for Buffer.alloc. A Buffer a Node API hands back (readFileSync, cipher.update) is already typed; keep using it as the Uint8Array it is..',
         },
+        'addEventListener',
+        'blur',
+        'close',
+        'closed',
+        'confirm',
+        'defaultStatus',
+        'defaultstatus',
+        'event',
+        'external',
+        'find',
+        'focus',
+        'frameElement',
+        'frames',
+        'history',
+        'innerHeight',
+        'innerWidth',
+        'length',
+        'location',
+        'locationbar',
+        'menubar',
+        'moveBy',
+        'moveTo',
+        'name',
+        'onblur',
+        'onerror',
+        'onfocus',
+        'onload',
+        'onresize',
+        'onunload',
+        'open',
+        'opener',
+        'opera',
+        'outerHeight',
+        'outerWidth',
+        'pageXOffset',
+        'pageYOffset',
+        'parent',
+        'print',
+        'removeEventListener',
+        'resizeBy',
+        'resizeTo',
+        'screen',
+        'screenLeft',
+        'screenTop',
+        'screenX',
+        'screenY',
+        'scroll',
+        'scrollbars',
+        'scrollBy',
+        'scrollTo',
+        'scrollX',
+        'scrollY',
+        'self',
+        'status',
+        'statusbar',
+        'stop',
+        'toolbar',
+        'top',
     ],
     // Off until there is a type to ban: with no ban list the rule checks nothing
     '@typescript-eslint/no-restricted-types': 'off',
