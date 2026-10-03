@@ -46,23 +46,23 @@ export function getDateTimeFormatter(localeCode: string, options: Intl.DateTimeF
 // Date Formatting
 // ================================================================================================
 /**
- * Formats a date as ISO 8601 format (`YYYY-MM-DD`).
+ * Formats a date as ISO 8601 format (`YYYY-MM-DD`), the calendar day in `timeZone`.
  * This is a machine format and is intentionally locale-independent.
  *
+ * With no `timeZone` it is the UTC day. Pass the zone you mean: `'UTC'`, or `userTimeZone()` for
+ * the local day, since in Utah the UTC day is already tomorrow after 5 or 6 pm.
+ *
  * @example
- * dateIso8601(new Date('2025-01-15T14:30:00'))
+ * dateIso8601(new Date('2025-01-15T14:30:00Z'), 'UTC')
  * // Returns: "2025-01-15"
  */
 export function dateIso8601(date: Date, timeZone?: string): string {
-    if(timeZone) {
-        return new Intl.DateTimeFormat('en-CA', {
-            timeZone,
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }).format(date);
-    }
-    return date.toISOString().split('T')[0] || '';
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone: timeZone ?? 'UTC',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(date);
 }
 
 /**
@@ -451,7 +451,7 @@ export function dateSortable(value: string | null | undefined): string {
     }
 
     const parsed = parseUtcTimestamp(value);
-    return parsed ? parsed.toISOString().substring(0, 10) : value;
+    return parsed ? dateIso8601(parsed, 'UTC') : value;
 }
 
 // ================================================================================================
@@ -629,8 +629,8 @@ export function formatTime(date: Date, localeCode: string, timeZone?: string): s
  * The ISO date portion is locale-independent; the time portion is locale-aware.
  *
  * @example
- * dateTimeIso8601(new Date('2025-01-15T14:30:00'))
- * // Returns: "2025-01-15 2:30 PM" (UTC date, local time)
+ * dateTimeIso8601(new Date('2025-01-15T14:30:00Z'))
+ * // Returns: "2025-01-15 2:30 PM" (UTC date and time)
  *
  * dateTimeIso8601(new Date('2025-01-15T14:30:00'), true)
  * // Returns: "2025-01-15 2:30 PM" (local date and time)
@@ -662,10 +662,12 @@ export function dateTimeIso8601(
         }
     }
     else {
-        isoDate = date.toISOString().split('T')[0] || '';
+        // The UTC day, so the time below is the UTC time too. This branch once paired a UTC date with a
+        // local time, which after 5 or 6 pm in Utah showed tomorrow's date beside tonight's time.
+        isoDate = dateIso8601(date, 'UTC');
     }
 
-    const time = formatTime(date, localeCode, timeZone);
+    const time = formatTime(date, localeCode, useLocalTimezone || timeZone ? timeZone : 'UTC');
 
     return `${isoDate} ${time}`;
 }
