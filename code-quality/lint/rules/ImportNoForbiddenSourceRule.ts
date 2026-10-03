@@ -17,6 +17,27 @@ import {
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
 
+/*
+ * Where each forbidden source's sanctioned wrapper lives. The wrapper imports the forbidden source by
+ * design, so a file there is exempt, and reporting it would also have the fix rewrite the wrapper into
+ * an import of itself. Navigation spans its router directory (its useRouter hook imports Next's own);
+ * Link and Image are single files, since the components beside them must still use the wrappers.
+ * framer-motion has no wrapper, so no file owns it.
+ */
+const forbiddenSourceOwnerPaths: Record<string, string[]> = {
+    'next/navigation': ['/source/router/'],
+    'next/link': ['/source/components/navigation/Link.tsx'],
+    'next/image': ['/source/components/images/Image.tsx'],
+};
+
+// Whether the file is the sanctioned wrapper of a forbidden source.
+function isForbiddenSourceOwner(filename: string, importSource: string): boolean {
+    const normalizedPath = filename.replaceAll('\\', '/');
+    return (forbiddenSourceOwnerPaths[importSource] ?? []).some(function(ownerPath) {
+        return normalizedPath.includes(ownerPath);
+    });
+}
+
 // Rule
 type MessageIdsType =
     'forbiddenNavigationImport' | 'forbiddenLinkImport' | 'forbiddenImageImport' | 'forbiddenMotionImport';
@@ -49,6 +70,7 @@ export default createLintRule<[], MessageIdsType>({
         function checkImportDeclaration(node: TypeScriptEsTree.ImportDeclaration): void {
             const importSource = getImportDeclarationSource(node);
             if(importSource === null) return;
+            if(isForbiddenSourceOwner(context.filename, importSource)) return;
 
             if(importSource === 'next/navigation') {
                 context.report({
@@ -120,6 +142,7 @@ export default createLintRule<[], MessageIdsType>({
             sourceLiteral: TypeScriptEsTree.Node,
             importSource: string,
         ): void {
+            if(isForbiddenSourceOwner(context.filename, importSource)) return;
             if(importSource === 'next/navigation') {
                 context.report({
                     node,
