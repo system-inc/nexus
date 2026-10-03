@@ -18,7 +18,7 @@
  * bare `isVisible` or a lone `succeeded` column on a database row is left alone. Three more shapes
  * are skipped structurally, because they are not ours to name: React properties (`*Properties`),
  * where `isError` is display state; interfaces carrying TanStack's own field set (`isLoading` beside
- * `isError`); and generated files.
+ * `isError`) or every field of a third-party wire envelope (Cloudflare API v4's); and generated files.
  *
  * Telemetry envelopes are exempt by the `allowedTypeNames` option: interfaces carrying timing or cost
  * on both paths, since a failed model call still bills. Splitting those into a union puts the cost in
@@ -54,6 +54,16 @@ const resultCompanionNames = new Set(['error', 'errors', 'message', 'value', 're
 // TanStack Query's own fields. An interface carrying one beside its flag is mirroring a third-party
 // result rather than declaring one, so the naming is not ours.
 const thirdPartyRequestFieldNames = new Set(['isLoading', 'isPending', 'isFetching', 'isRefetching', 'status']);
+
+// Result envelopes another system defines and sends over the wire, each the full field set its
+// documentation gives. An interface carrying every field of one is mirroring that system's result
+// rather than declaring our own. The whole set is required, so a shape of our own that shares a field
+// or two with one is still reported.
+const thirdPartyEnvelopes = [
+    // Every Cloudflare API v4 response, success or failure:
+    // https://developers.cloudflare.com/email-service/api/send-emails/rest-api/
+    { name: 'Cloudflare API v4', fields: ['success', 'errors', 'messages', 'result'] },
+];
 
 // A literal `success: true` arm inside an already-discriminated union is fine, so only a bare
 // `boolean` counts.
@@ -103,6 +113,14 @@ function findBooleanOutcomeFlag(members: TypeScriptEsTree.TypeElement[]): TypeSc
         return thirdPartyRequestFieldNames.has(name);
     });
     if(mirrorsThirdPartyRequest) return null;
+
+    // Mirroring a third-party wire envelope, every one of its documented fields.
+    const mirrorsThirdPartyEnvelope = thirdPartyEnvelopes.some(function(envelope) {
+        return envelope.fields.every(function(field) {
+            return properties.has(field);
+        });
+    });
+    if(mirrorsThirdPartyEnvelope) return null;
 
     // `isSuccess` and `isError` together describe one settled state from two sides, which is the
     // third-party request shape rather than an envelope.
