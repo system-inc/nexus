@@ -30,7 +30,7 @@
  * say so.
  *
  * Named imports are untouched. `import { type Foo } from 'react'` is a different question, owned by
- * `react-import-no-destructuring` for React and left alone elsewhere. This rule only has an opinion
+ * `import-require-react-namespace` for React and left alone elsewhere. This rule only has an opinion
  * once a default or namespace binding exists.
  *
  * Autofixes the binding, because the new name is not a judgment call: the configuration already

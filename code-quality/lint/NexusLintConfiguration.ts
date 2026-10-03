@@ -566,6 +566,6 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/consistency-no-for-in': cohereOnlyReason,
     'nexus/consistency-no-hand-rolled-delay': cohereOnlyReason,
     'nexus/consistency-no-return-void': cohereOnlyReason,
-    'nexus/consistency-require-return-matching-type': cohereOnlyReason,
+    'nexus/consistency-require-matching-return-type': cohereOnlyReason,
     'nexus/performance-no-independent-await-in-loop': cohereOnlyReason,
 };

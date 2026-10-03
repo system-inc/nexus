@@ -162,7 +162,12 @@ function isReadThroughAnotherReceiver(node: TypeScriptEsTree.Node, context: Rule
     }
     const classBody = member.parent;
     const services = context.sourceCode.parserServices;
-    if(classBody.type !== AST_NODE_TYPES.ClassBody || services?.program === undefined || services.program === null) {
+    if(
+        classBody.type !== AST_NODE_TYPES.ClassBody ||
+        services?.program === undefined ||
+        services.program === null ||
+        services.esTreeNodeToTSNodeMap === undefined
+    ) {
         return false;
     }
     const checker = services.program.getTypeChecker();
@@ -171,7 +176,10 @@ function isReadThroughAnotherReceiver(node: TypeScriptEsTree.Node, context: Rule
     const memberDeclaration = services.esTreeNodeToTSNodeMap.get(member);
 
     const memberName = node.name;
-    function readsMember(current: TypeScriptEsTree.Node): boolean {
+    // Walked with a stack in this scope rather than a nested function, so the guard above still narrows
+    // services here. Any order will do: the question is whether some node reads the member
+    const pending = childNodes(classBody);
+    for(let current = pending.pop(); current !== undefined; current = pending.pop()) {
         if(
             current.type === AST_NODE_TYPES.MemberExpression &&
             !current.computed &&
@@ -185,9 +193,9 @@ function isReadThroughAnotherReceiver(node: TypeScriptEsTree.Node, context: Rule
         ) {
             return true;
         }
-        return childNodes(current).some(readsMember);
+        pending.push(...childNodes(current));
     }
-    return childNodes(classBody).some(readsMember);
+    return false;
 }
 
 // True for an expression that carries no data, read through `as`, `<T>`, `!` and `satisfies`, as cohere's
