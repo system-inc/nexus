@@ -4,7 +4,7 @@
  * `EventHandler<T, K>` be assigned in (parameters are contravariant), while
  * `emit` narrows back to a callable signature at the single dispatch site.
  */
-type StoredEventHandlerType = (...args: never[]) => unknown;
+type StoredEventHandlerType = (...handlerArguments: never[]) => unknown;
 
 /**
  * Type definition for event handlers mapped to event names.
@@ -76,7 +76,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
     }
 
     // Emit an event to all registered listeners with proper typing
-    emit<K extends keyof T>(event: K, ...args: T[K] extends void ? [] : [T[K]]): boolean {
+    emit<K extends keyof T>(event: K, ...eventArguments: T[K] extends void ? [] : [T[K]]): boolean {
         const handlers = this.events.get(event);
 
         if(!handlers || handlers.length === 0) {
@@ -90,8 +90,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
             try {
                 // Signatures were erased on storage; narrow back to a callable
                 // to dispatch with this event's argument tuple.
-                // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Rest parameters forwarding an unknown signature, which the language fixes as positional.
-                const result = (handler as (...args: unknown[]) => unknown)(...args);
+                const result = (handler as (...handlerArguments: unknown[]) => unknown)(...eventArguments);
                 if(result instanceof Promise) {
                     result.catch(function(error: unknown) {
                         console.error(`Error in async event handler for "${String(event)}":`, error);

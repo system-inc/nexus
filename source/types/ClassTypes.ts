@@ -10,22 +10,25 @@
 /**
  * A type representing a constructor function that can be used to create instances of a class.
  *
- * The argument default must stay `any[]`: tsyringe's `InjectionToken` is
- * `new (...args: any[]) => T`, and `any` parameters accept neither `never[]`
- * nor `unknown[]` under strict function types, so any other default breaks
- * every DI registration site.
+ * The argument default must stay `any[]`, and the type checker says why. With
+ * `never[]`, no ConstructorType can be passed as tsyringe's InjectionToken,
+ * `new (...args: any[]) => T`, because `any` is not assignable to `never`, and
+ * none can be called with arguments: two dozen sites in Base fail. With
+ * `unknown[]`, no class whose constructor takes typed parameters is a
+ * ConstructorType at all, and nearly a thousand fail.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any[] is the only constructor-argument default compatible with tsyringe's InjectionToken
 export type ConstructorType<T = object, A extends unknown[] = any[]> = new (...args: A) => T;
 
-export type AbstractConstructorType<
-    T = object,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- see Constructor: any[] keeps DI/mixin assignability
-    A extends unknown[] = any[],
-> = abstract new (...args: A) => T;
+/*
+ * An abstract constructor is never called with `new`, so its arguments matter only for what can be
+ * assigned to it, and `never[]` admits every class whatever its constructor takes. Neither this nor
+ * AnyConstructorType can be an InjectionToken, which must be callable with `new`, so the reason
+ * ConstructorType keeps `any[]` does not reach them.
+ */
+export type AbstractConstructorType<T = object, A extends unknown[] = never[]> = abstract new (...args: A) => T;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see Constructor: any[] keeps DI/mixin assignability
-export type AnyConstructorType<T = object, A extends unknown[] = any[]> =
+export type AnyConstructorType<T = object, A extends unknown[] = never[]> =
     ConstructorType<T, A> | AbstractConstructorType<T, A>;
 
 // True for a prototype object carrying a constructor function. A null prototype has none.

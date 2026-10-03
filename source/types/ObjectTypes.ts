@@ -60,8 +60,11 @@ export type RequireOnlyOneType<T, Keys extends keyof T> = {
 export type ExclusiveOrType<T, U> =
     (T & Partial<Record<Exclude<keyof U, keyof T>, never>>) | (U & Partial<Record<Exclude<keyof T, keyof U>, never>>);
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- EmptyInterface is deliberately {} — an empty object type is the whole point of the type
-export type EmptyInterface = {};
+/*
+ * An object with nothing of its own to declare, such as the settings of a module that takes none.
+ * `object` rather than `{}`, which would also admit a string or a number.
+ */
+export type EmptyInterface = object;
 
 // Used to create a type that makes all properties of T optional, except for the ones in K.
 export type PartialWithRequiredType<T, K extends keyof T> = Partial<T> & Pick<T, K>;

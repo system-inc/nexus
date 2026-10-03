@@ -27,7 +27,7 @@ describe('TypeFunction', function() {
     }
 
     // Test enums for enum testing
-    // eslint-disable-next-line nexus/consistency-no-enum -- A real enum is the fixture this asserts against.
+    // eslint-disable-next-line nexus/consistency-no-enum -- Each enum case pairs with an `as const` case below; only a declared enum proves TypeFunctionType accepts one.
     enum TestEnum {
         VALUE1 = 'value1',
         VALUE2 = 'value2',

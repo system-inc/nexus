@@ -149,22 +149,17 @@ export function resolveDecoratedParameterNode(decorator: TypeScriptEsTree.Decora
      * Both a plain Identifier and an AssignmentPattern sit directly in the
      * enclosing function's `params` array. Guard on that membership so we never
      * mistake an unrelated Identifier/AssignmentPattern (e.g. inside the
-     * decorator's own arguments) for the decorated parameter.
-     * `params` is TypeScriptEsTree's own property name, so the cast has to spell it exactly the way the
-     * AST does. Renaming it to `parameters` would describe a property that does not exist and the
-     * membership check below would silently never match. This is the external-grammar case the
-     * abbreviation rule carves out, so it is disabled here rather than obeyed into a bug.
+     * decorator's own arguments) for the decorated parameter. The `in` test
+     * narrows to the node kinds TypeScriptEsTree declares with a `params` array,
+     * so no shape has to be asserted.
      */
-    const grandparent = parent.parent as
-        | (TypeScriptEsTree.Node & {
-              // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- `params` is TypeScript-ESTree's own node property name.
-              params?: TypeScriptEsTree.Parameter[];
-          })
-        | undefined;
+    const grandparent = parent.parent as TypeScriptEsTree.Node | undefined;
     const isParameterOfEnclosingFunction =
         grandparent !== undefined &&
-        Array.isArray(grandparent.params) &&
-        grandparent.params.includes(parent as TypeScriptEsTree.Parameter);
+        'params' in grandparent &&
+        grandparent.params.some(function(parameter) {
+            return parameter === parent;
+        });
 
     if(!isParameterOfEnclosingFunction) return null;
 

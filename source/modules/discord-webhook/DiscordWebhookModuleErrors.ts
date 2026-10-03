@@ -31,7 +31,7 @@ export const DiscordWebhookModuleErrors = {
      * `configName` is the whole diagnosis: it is almost always a worker
      * missing a config another worker has.
      */
-    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Payload key operators grep in logs, and the physical DiscordWebhookMessageLog column it mirrors.
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Base's DiscordWebhookDeliveryService, in its own repository, writes this key; renaming it here alone breaks that build.
     DiscordWebhookConfigNotFound: { data: typeOnly<{ configName: string }>() },
 
     /**
@@ -41,6 +41,6 @@ export const DiscordWebhookModuleErrors = {
      * path stores a synthetic 500 with no error text, so the row that
      * survives says a send failed and cannot say why.
      */
-    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Payload key operators grep in logs, and the physical DiscordWebhookMessageLog column it mirrors.
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Base's DiscordWebhookDeliveryService, in its own repository, writes this key; renaming it here alone breaks that build.
     DiscordWebhookRequestFailed: { data: typeOnly<{ configName: string }>() },
 } as const satisfies BaseErrorDeclarationsType;

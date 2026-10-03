@@ -1,5 +1,4 @@
 // Dependencies - Nexus
-import type { TrackedPromiseType } from '@nexus/source/coordination/TrackedPromise';
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
 
 describe('TrackedPromise', function() {
@@ -439,21 +438,15 @@ describe('TrackedPromise', function() {
             // In a real scenario, we'd check memory usage, but in tests we just ensure no errors
         });
 
-        it('should work correctly after garbage collection scenarios', async function() {
-            let tracked: TrackedPromiseType<string> | null = createTrackedPromise<string>();
-            tracked.resolve('test');
+        it('should settle its promise after the tracker itself is dropped', async function() {
+            // The tracker goes out of scope when this returns, so only its promise is still held.
+            function promiseOfDroppedTracker(): Promise<string> {
+                const tracked = createTrackedPromise<string>();
+                tracked.resolve('test');
+                return tracked.promise;
+            }
 
-            // Holding the reference is the test: `tracked` is nulled below and the promise has
-            // to outlive it.
-            // eslint-disable-next-line structure/consistency-no-property-alias -- see above
-            const promise = tracked.promise;
-            // Deliberately drop the reference to simulate GC; the assignment is
-            // the point of the test, so the dead store is intentional.
-            // eslint-disable-next-line no-useless-assignment -- the reset to null is intentional test setup between cases, not dead
-            tracked = null;
-
-            const result = await promise;
-            expect(result).toBe('test');
+            await expect(promiseOfDroppedTracker()).resolves.toBe('test');
         });
     });
 });
