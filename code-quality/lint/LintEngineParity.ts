@@ -265,6 +265,16 @@ function liftCohereCarriedSettings(cohereRules: ResolvedRulesType): {
 }
 
 /*
+ * An ESLint `files` pattern matching exactly one file: its path relative to the project root, with every
+ * character a glob gives meaning to escaped. Unescaped, a path does not match itself when it holds one,
+ * as a Next.js route's `[entityKey]` (a character class) or `(group)` does. ESLint matches with
+ * minimatch, which reads a backslash-escaped character literally, braces included.
+ */
+export function filesPatternForExactlyTheFile(projectRoot: string, filePath: string): string {
+    return NodePath.relative(projectRoot, filePath).replace(/[\\*?[\](){}!+@]/g, '\\$&');
+}
+
+/*
  * The plugin that would hold a rule, and the rule's name inside it.
  *
  * A rule name is the plugin's configured name, a slash, then the rule, and a plugin's name can hold a
@@ -396,12 +406,13 @@ async function normalizeCohereRulesThroughEslint(
             cwd: options.projectRoot,
             overrideConfigFile: true,
             /*
-             * The file itself as the pattern. ESLint treats a pattern ending in `*` as universal, one
-             * that never by itself makes a file lintable, so `**` + `/*` here resolved nothing at all.
+             * The file itself as the pattern, escaped (see filesPatternForExactlyTheFile). ESLint treats a
+             * pattern ending in `*` as universal, one that never by itself makes a file lintable, so `**`
+             * + `/*` here resolved nothing at all.
              */
             overrideConfig: [
                 {
-                    files: [NodePath.relative(options.projectRoot, filePath)],
+                    files: [filesPatternForExactlyTheFile(options.projectRoot, filePath)],
                     plugins: pluginsWithoutCore,
                     rules: Object.fromEntries(
                         Object.entries(rules).map(function([ruleName, entry]): [string, Linter.RuleEntry] {
