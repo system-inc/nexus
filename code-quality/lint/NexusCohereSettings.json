@@ -1,4 +1,11 @@
 {
+    "format": {
+        "tabWidth": 4,
+        "useTabs": false,
+        "semi": true,
+        "singleQuote": true,
+        "printWidth": 120
+    },
     "rules": {
         "@typescript-eslint/await-thenable": "error",
         "@typescript-eslint/no-array-delete": "error",
