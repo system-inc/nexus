@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import type { LintEngineDifferenceReasonType } from '@nexus/code-quality/lint/LintEngineParity';
 import boundaryNoInternalImportRule from '@nexus/code-quality/lint/rules/BoundaryNoInternalImportRule';
 import boundaryNoNexusOutsideImportRule from '@nexus/code-quality/lint/rules/BoundaryNoNexusOutsideImportRule';
 import boundaryNoProjectImportRule from '@nexus/code-quality/lint/rules/BoundaryNoProjectImportRule';
@@ -447,7 +448,31 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
  * is right, so the two engines agree (#mnmx9s4).
  */
 const cohereOnlyReason = "cohere's own rule, with no ESLint implementation to enable";
-export const NexusLintEngineDifferenceReasons: Record<string, string> = {
+
+/*
+ * ESLint's core rules for JavaScript only. typescript-eslint turns them off for TypeScript because the
+ * compiler reports the same mistakes, and cohere doesn't implement them because its type checker
+ * answers them on JavaScript too: every JavaScript file we own carries `// @ts-check`, and unreachable
+ * code is a compile error. So the engines differ on these on a JavaScript file and agree on a
+ * TypeScript one, and the reason is scoped to match (#na0hgjz).
+ */
+const javaScriptFiles = ['**/*.{js,mjs,cjs,jsx}'];
+function answeredByTheTypeChecker(code: string): LintEngineDifferenceReasonType {
+    return {
+        files: javaScriptFiles,
+        reason: `cohere's type checker reports this on JavaScript under // @ts-check (${code}), so cohere has no rule for it`,
+    };
+}
+
+export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferenceReasonType> = {
+    'no-undef': answeredByTheTypeChecker('TS2304'),
+    'no-dupe-keys': answeredByTheTypeChecker('TS1117'),
+    'no-dupe-args': answeredByTheTypeChecker('TS2300'),
+    'no-redeclare': {
+        files: javaScriptFiles,
+        reason: "cohere's type checker reports a redeclared let, const or function under // @ts-check (TS2451, TS2300), and no-var forbids the var that TypeScript allows twice",
+    },
+    'no-unreachable': answeredByTheTypeChecker('TS7027'),
     'nexus/concurrency-no-lost-update': cohereOnlyReason,
     'nexus/consistency-no-for-in': cohereOnlyReason,
     'nexus/consistency-no-hand-rolled-delay': cohereOnlyReason,

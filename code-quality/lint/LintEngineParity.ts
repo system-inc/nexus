@@ -34,7 +34,14 @@ import { ESLint } from 'eslint';
 
 // Dependencies - Nexus
 import { parseJson, stringifyJsonWithSortedKeys } from '@nexus/source/structured-text/json/Json';
-import { isArray, isObjectRecord, objectGuard, recordGuard } from '@nexus/source/validation/Guard';
+import {
+    arrayGuard,
+    isArray,
+    isObjectRecord,
+    isString,
+    objectGuard,
+    recordGuard,
+} from '@nexus/source/validation/Guard';
 
 // Dependencies - Types
 import type { Linter } from 'eslint';
@@ -66,6 +73,21 @@ export interface LintEngineRuleDifferenceInterface {
     reason: string | undefined;
 }
 
+/*
+ * Why the engines differ on a rule. A string holds for every file. A reason scoped by `files` (globs,
+ * relative to the project root) holds only for files they match: ESLint's JavaScript-only core rules
+ * differ on a .js file and agree on a .ts one, so an unscoped reason for them would read as stale on
+ * every TypeScript-only run, and one that never went stale would excuse a TypeScript difference too.
+ */
+export type LintEngineDifferenceReasonType = string | { files: string[]; reason: string };
+
+const isScopedDifferenceReason = objectGuard({ files: arrayGuard(isString), reason: isString });
+
+// Whether a value read from a configuration module is a reason in either form.
+export function isLintEngineDifferenceReason(value: unknown): value is LintEngineDifferenceReasonType {
+    return isString(value) || isScopedDifferenceReason(value);
+}
+
 // What the comparison found for one file.
 export interface LintEngineFileParityInterface {
     filePath: string;
@@ -82,12 +104,13 @@ export interface LintEngineParityOptionsInterface {
     cohereConfigurationPath?: string;
     filePaths: string[];
     // Rule name to why the engines differ on it, from the tiers' ESLint configurations.
-    statedReasons: Record<string, string>;
+    statedReasons: Record<string, LintEngineDifferenceReasonType>;
 }
 
 export interface LintEngineParityInterface {
     files: LintEngineFileParityInterface[];
-    // Stated reasons naming a rule no file in this run differs on.
+    // Stated reasons this run shows are not needed: an unscoped one no file differs on, or a scoped one
+    // that a file in its scope agrees on.
     unusedReasons: string[];
 }
 
@@ -487,6 +510,51 @@ function assertComparisonSeesPlantedDifferences(
 }
 
 /*
+ * Sets each difference's reason from the stated table, and returns the reasons this run shows are not
+ * needed, sorted.
+ *
+ * An unscoped reason is needed when any file differs on its rule, as before scoping existed. A scoped
+ * one applies only to files its globs match, and is not needed when a file in its scope agrees on the
+ * rule: its claim is that every such file differs. A scoped reason with no file of its scope in the
+ * run says nothing either way, so it is neither applied nor reported.
+ */
+export function applyStatedReasons(
+    files: LintEngineFileParityInterface[],
+    statedReasons: Record<string, LintEngineDifferenceReasonType>,
+): string[] {
+    const usedReasons = new Set<string>();
+    const unusedReasons = new Set<string>();
+
+    for(const [ruleName, stated] of Object.entries(statedReasons)) {
+        const scope = typeof stated === 'string' ? undefined : stated.files;
+        const reason = typeof stated === 'string' ? stated : stated.reason;
+        for(const file of files) {
+            const inScope =
+                scope === undefined ||
+                scope.some(function(glob) {
+                    return NodePath.matchesGlob(file.filePath, glob);
+                });
+            if(!inScope) continue;
+            const difference = file.differences.find(function(candidate) {
+                return candidate.ruleName === ruleName;
+            });
+            if(difference !== undefined) {
+                difference.reason = reason;
+                usedReasons.add(ruleName);
+            }
+            else if(scope !== undefined) {
+                unusedReasons.add(ruleName);
+            }
+        }
+        if(scope === undefined && !usedReasons.has(ruleName)) {
+            unusedReasons.add(ruleName);
+        }
+    }
+
+    return [...unusedReasons].sort();
+}
+
+/*
  * Compares what cohere and ESLint resolve for each file.
  *
  * Throws when either engine cannot resolve a file, or when ESLint ignores it, rather than reporting the
@@ -498,7 +566,6 @@ export async function compareLintEngines(
 ): Promise<LintEngineParityInterface> {
     const eslint = new ESLint({ cwd: options.projectRoot, overrideConfigFile: options.eslintConfigurationPath });
     const cohereRegisteredRules = readCohereRegisteredRules(options);
-    const usedReasons = new Set<string>();
     const files: LintEngineFileParityInterface[] = [];
 
     for(const filePath of options.filePaths) {
@@ -534,20 +601,10 @@ export async function compareLintEngines(
             resolvedConfiguration.plugins,
             cohereRegisteredRules,
         );
-        for(const difference of comparison.differences) {
-            difference.reason = options.statedReasons[difference.ruleName];
-            if(difference.reason !== undefined) usedReasons.add(difference.ruleName);
-        }
         files.push({ filePath, agreeingRuleCount: comparison.agreeingRuleCount, differences: comparison.differences });
     }
 
-    const unusedReasons = Object.keys(options.statedReasons)
-        .filter(function(ruleName) {
-            return !usedReasons.has(ruleName);
-        })
-        .sort();
-
-    return { files, unusedReasons };
+    return { files, unusedReasons: applyStatedReasons(files, options.statedReasons) };
 }
 
 // How a difference reads in the report, one line per rule.
