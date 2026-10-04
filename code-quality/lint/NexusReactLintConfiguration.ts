@@ -108,6 +108,7 @@ export const NexusReactRules: Record<string, unknown> = {
     'react/self-closing-comp': 'error',
     'react/jsx-fragments': 'error',
     'react/jsx-no-useless-fragment': 'error',
+    'react/jsx-curly-brace-presence': 'error',
     'react/jsx-no-comment-textnodes': 'error',
     'react/no-namespace': 'error',
     'react/no-multi-comp': 'error',

@@ -411,6 +411,9 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/prefer-reduce-type-parameter': 'error',
     '@typescript-eslint/prefer-return-this-type': 'error',
     '@typescript-eslint/prefer-function-type': 'error',
+    // A type the initializer already states, said twice; and String#match where RegExp#exec says what it does
+    '@typescript-eslint/no-inferrable-types': 'error',
+    '@typescript-eslint/prefer-regexp-exec': 'error',
     'no-unneeded-ternary': 'error',
     'no-useless-concat': 'error',
     '@typescript-eslint/no-unnecessary-template-expression': 'error',
