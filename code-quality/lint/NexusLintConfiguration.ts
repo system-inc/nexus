@@ -581,6 +581,7 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/correctness-no-mock-on-module-namespace': cohereOnlyReason,
     'nexus/correctness-no-test-on-global-regex': cohereOnlyReason,
     'nexus/correctness-no-uncleared-race-timeout': cohereOnlyReason,
+    'nexus/correctness-require-blocking-standard-streams': cohereOnlyReason,
     'nexus/correctness-require-child-process-error-listener': cohereOnlyReason,
     'nexus/security-no-interpolated-shell-command': cohereOnlyReason,
     'nexus/security-no-interpolated-sql-string': cohereOnlyReason,
