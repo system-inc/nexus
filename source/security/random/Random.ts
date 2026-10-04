@@ -45,9 +45,6 @@ export function generateRandomToken(length: number): string {
     return randomStringFromCharacterSet(length, GeneralRandomCharacterSet);
 }
 
-export function generateRandomIdentifier(
-    length: number,
-    customizedCharacterSet: string | undefined = undefined,
-): string {
+export function generateRandomIdentifier(length: number, customizedCharacterSet?: string): string {
     return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet);
 }
