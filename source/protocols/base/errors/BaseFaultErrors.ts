@@ -123,20 +123,22 @@ export const BaseFaultErrors = {
     /**
      * A relation could not be compiled into a query or hydrated back out.
      *
-     * One identifier for the several ways a relation declaration comes up
-     * short, because they share a cause: the decorators on the two entities do
-     * not agree. `reason` separates them. `NotDeclared` is a property asked for
-     * as a relation that no `@OrmRelation` declares; `TargetMetadataMissing` is
-     * a relation whose target class carries no `@OrmTable`; `InverseMissing` is
-     * a one-to-many whose named inverse is absent or is not a many-to-one on
-     * the target.
+     * One identifier for the several ways a relation comes up short in our own
+     * code, and `reason` separates them. Three are a declaration the decorators
+     * on the two entities do not agree on: `NotDeclared` is a property asked
+     * for as a relation that no `@OrmRelation` declares; `TargetMetadataMissing`
+     * is a relation whose target class carries no `@OrmTable`; `InverseMissing`
+     * is a one-to-many whose named inverse is absent or is not a many-to-one on
+     * the target. `ValueNotObject` is a `where` that gives a relation key
+     * something other than a where-object, null included, since a null
+     * relation has no meaning in a query yet.
      */
     OrmRelationInvalid: {
         statusCode: 500,
         data: typeOnly<{
             entityName: string;
             propertyKey: string;
-            reason: 'NotDeclared' | 'TargetMetadataMissing' | 'InverseMissing';
+            reason: 'NotDeclared' | 'TargetMetadataMissing' | 'InverseMissing' | 'ValueNotObject';
         }>(),
     },
 
