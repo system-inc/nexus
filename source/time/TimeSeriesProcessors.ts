@@ -399,28 +399,28 @@ export function getTopBarDataKey(dataPoint: Record<string, number | string>, dat
 export function convertIntervalValueToDate(timeIntervalValue: string, timeIntervalType: TimeIntervalKindType): Date {
     switch(timeIntervalType) {
         case TimeIntervalKind.Year: {
-            const [, yearText] = (/^(\d{4})$/.exec(timeIntervalValue)) ?? [];
+            const [, yearText] = /^(\d{4})$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined) return new Date(NaN);
             return new Date(parseInt(yearText, 10), 0, 1);
         }
         case TimeIntervalKind.Quarter: {
-            const [, yearText, quarterText] = (/^(\d{4})-Q(\d)$/.exec(timeIntervalValue)) ?? [];
+            const [, yearText, quarterText] = /^(\d{4})-Q(\d)$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined || quarterText === undefined) return new Date(NaN);
             return new Date(parseInt(yearText, 10), (parseInt(quarterText, 10) - 1) * 3, 1);
         }
         case TimeIntervalKind.Month: {
-            const [, yearText, monthText] = (/^(\d{4})-(\d{2})$/.exec(timeIntervalValue)) ?? [];
+            const [, yearText, monthText] = /^(\d{4})-(\d{2})$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined || monthText === undefined) return new Date(NaN);
             return new Date(parseInt(yearText, 10), parseInt(monthText, 10) - 1, 1);
         }
         case TimeIntervalKind.Day: {
-            const [, yearText, monthText, dayText] = (/^(\d{4})-(\d{2})-(\d{2})$/.exec(timeIntervalValue)) ?? [];
+            const [, yearText, monthText, dayText] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined || monthText === undefined || dayText === undefined) return new Date(NaN);
             return new Date(parseInt(yearText, 10), parseInt(monthText, 10) - 1, parseInt(dayText, 10));
         }
         case TimeIntervalKind.Week: {
             // Week interval values are formatted as `YYYY-WWW` (e.g., `2025-W40`)
-            const [, yearText, weekText] = (/^(\d{4})-W(\d{2})$/.exec(timeIntervalValue)) ?? [];
+            const [, yearText, weekText] = /^(\d{4})-W(\d{2})$/.exec(timeIntervalValue) ?? [];
             if(yearText !== undefined && weekText !== undefined) {
                 const year = parseInt(yearText, 10);
                 const week = parseInt(weekText, 10);

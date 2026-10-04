@@ -213,7 +213,7 @@ function parseNestedMapping(
     let minimumIndent = Infinity;
     for(const line of lines) {
         if(line.trim() === '') continue;
-        const [, leadingWhitespace] = (leadingWhitespacePattern.exec(line)) ?? [];
+        const [, leadingWhitespace] = leadingWhitespacePattern.exec(line) ?? [];
         const indent = leadingWhitespace === undefined ? 0 : leadingWhitespace.length;
         if(indent < minimumIndent) minimumIndent = indent;
     }
@@ -245,7 +245,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
         }
 
         // Top-level entry: must be `key:` or `key: value`.
-        const [, key, inlineValue] = (/^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(trimmed)) ?? [];
+        const [, key, inlineValue] = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(trimmed) ?? [];
         if(key === undefined || inlineValue === undefined) {
             // Malformed line — skip it rather than crash.
             lineIndex++;

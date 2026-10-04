@@ -332,7 +332,7 @@ export function parseMoney(input: string): number {
     const cleaned = input.trim().replace(/[$,\s]/g, '');
     // A failed match gives an empty array, so both groups come back undefined and the throw below
     // covers a bad input and a pattern edit that makes a group optional
-    const [, magnitudeText, suffixText] = (/^(-?\d+(?:\.\d+)?)([kKmMbB]?)$/.exec(cleaned)) ?? [];
+    const [, magnitudeText, suffixText] = /^(-?\d+(?:\.\d+)?)([kKmMbB]?)$/.exec(cleaned) ?? [];
     if(magnitudeText === undefined || suffixText === undefined) {
         throw new Error(`Cannot parse amount '${input}'. Use e.g. 10000000, $10,000,000, 10M, 1.3M, or 340k.`);
     }

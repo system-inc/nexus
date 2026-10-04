@@ -94,7 +94,7 @@ function pkcs8DerBytesFromPrivateKey(privateKey: string | ArrayBuffer | Uint8Arr
     }
 
     // The armored body between the PEM header and footer, or nothing if this is not a PKCS#8 key
-    const [, pkcs8Body] = (pkcs8PemPattern.exec(privateKey)) ?? [];
+    const [, pkcs8Body] = pkcs8PemPattern.exec(privateKey) ?? [];
     if(pkcs8Body !== undefined) {
         // Strip all whitespace: PEM bodies are hard-wrapped at 64 columns, and
         // keys that have traveled through JSON often carry literal newlines.

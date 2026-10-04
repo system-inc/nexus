@@ -153,7 +153,7 @@ function redactDatabaseErrorMessage(message: string): string {
     }
 
     // Find the "desc =" portion which contains the user-friendly description
-    const [, description] = (/desc\s*=\s*([^(]+)/.exec(message)) ?? [];
+    const [, description] = /desc\s*=\s*([^(]+)/.exec(message) ?? [];
     if(description !== undefined) {
         // Return a sanitized version with just the error type and description
         return `DatabaseError: ${description.trim()}`;

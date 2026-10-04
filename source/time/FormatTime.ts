@@ -635,12 +635,7 @@ export function formatTime(date: Date, localeCode: string, timeZone?: string): s
  * dateTimeIso8601(new Date('2025-01-15T14:30:00'), true)
  * // Returns: "2025-01-15 2:30 PM" (local date and time)
  */
-export function dateTimeIso8601(
-    date: Date,
-    useLocalTimezone = false,
-    localeCode = 'en',
-    timeZone?: string,
-): string {
+export function dateTimeIso8601(date: Date, useLocalTimezone = false, localeCode = 'en', timeZone?: string): string {
     let isoDate: string;
 
     if(useLocalTimezone || timeZone) {
