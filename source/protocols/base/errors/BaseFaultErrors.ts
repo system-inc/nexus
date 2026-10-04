@@ -664,12 +664,13 @@ export const BaseFaultErrors = {
      * A filter named an operator, or gave it a value, that it cannot use.
      *
      * 400 because both come off the caller's query: `In` and `NotIn` need an
-     * array, and an operator outside the set is one they invented. `operator`
-     * is ours and bounded; the value they sent is not carried.
+     * array, `Like` and `NotLike` need a string, and an operator outside the set
+     * is one they invented. `operator` is ours and bounded; the value they sent
+     * is not carried.
      */
     OrmFilterOperatorInvalid: {
         statusCode: 400,
-        data: typeOnly<{ reason: 'ValueNotArray' | 'OperatorUnknown' }>(),
+        data: typeOnly<{ reason: 'ValueNotArray' | 'ValueNotString' | 'OperatorUnknown' }>(),
     },
     // Runtime bindings
 
