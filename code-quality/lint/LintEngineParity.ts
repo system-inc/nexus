@@ -31,14 +31,25 @@
  * `cohereOptionsCarryingEslintSettings`). Those values are lifted out of cohere's options and compared
  * with ESLint's resolved settings, so the rule agrees only when both its options and what it decides
  * with agree.
+ *
+ * # A directive must name the rule ESLint runs
+ *
+ * ESLint matches a disable directive by exact rule id, so where a Nexus twin replaces a core rule, a
+ * directive naming the core id silences nothing in ESLint and the twin fires. cohere honors both
+ * spellings, the twin's through its plugin-qualified suffix match and the core one because outside users
+ * run core rules with no Nexus, so cohere alone cannot see the mismatch (#004vj72). This can: each file's
+ * directives are read, and one naming a twinned rule's core id while ESLint runs the twin is reported
+ * with the twin id to write.
  */
 
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
+import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Third-party
 import { ESLint } from 'eslint';
+import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
 import { parseJson, stringifyJsonWithSortedKeys } from '@nexus/source/structured-text/json/Json';
@@ -110,6 +121,16 @@ export interface LintEngineFileParityInterface {
     filePath: string;
     agreeingRuleCount: number;
     differences: LintEngineRuleDifferenceInterface[];
+    // Directives naming a twinned rule's core id where ESLint runs the twin, so ESLint ignores them.
+    directivesNamingTheCoreRule: LintEngineTwinDirectiveInterface[];
+}
+
+// A directive that names a twinned rule's core id where ESLint runs the twin, and the id to write.
+export interface LintEngineTwinDirectiveInterface {
+    // One-based.
+    line: number;
+    named: string;
+    twin: string;
 }
 
 export interface LintEngineParityOptionsInterface {
@@ -505,6 +526,98 @@ const eslintTwinOfCohereRule: Record<string, string> = {
     'no-implicit-coercion': 'nexus/no-implicit-coercion',
 };
 
+// The rules a disable or enable directive names, by ESLint's grammar, or null for a comment that is not one.
+// A bare `eslint-disable` or `eslint-enable` counts only in a block comment, as ESLint reads it, and a
+// description after ` -- ` is not a rule.
+function directiveRuleNames(comment: string, isBlock: boolean): string[] | null {
+    const match = /^\s*eslint-(disable-next-line|disable-line|disable|enable)(?=\s|$)([\s\S]*)$/.exec(comment);
+    if(!match) return null;
+    if(!isBlock && (match[1] === 'disable' || match[1] === 'enable')) return null;
+    const ruleText = (match[2] ?? '').split(/\s--\s/)[0] ?? '';
+    return ruleText
+        .split(',')
+        .map(function(ruleName) {
+            return ruleName.trim();
+        })
+        .filter(function(ruleName) {
+            return ruleName !== '';
+        });
+}
+
+// Every comment in a file, read by TypeScript's parser rather than by pattern, so a `//` inside a string
+// or a template is not one. Each child is visited, tokens included, because a comment inside an empty
+// block belongs to the closing brace's trivia and no node's.
+function commentsOf(
+    filePath: string,
+    sourceText: string,
+): { position: number; line: number; text: string; isBlock: boolean }[] {
+    const extension = NodePath.extname(filePath).toLowerCase();
+    const scriptKind =
+        extension === '.tsx'
+            ? TypeScript.ScriptKind.TSX
+            : extension === '.jsx'
+              ? TypeScript.ScriptKind.JSX
+              : extension === '.ts' || extension === '.mts' || extension === '.cts'
+                ? TypeScript.ScriptKind.TS
+                : TypeScript.ScriptKind.JS;
+    const sourceFile = TypeScript.createSourceFile(
+        filePath,
+        sourceText,
+        TypeScript.ScriptTarget.Latest,
+        true,
+        scriptKind,
+    );
+    const comments = new Map<number, { position: number; line: number; text: string; isBlock: boolean }>();
+    function collect(ranges: readonly TypeScript.CommentRange[] | undefined): void {
+        for(const range of ranges ?? []) {
+            comments.set(range.pos, {
+                position: range.pos,
+                line: sourceFile.getLineAndCharacterOfPosition(range.pos).line + 1,
+                text: sourceText.slice(
+                    range.pos + 2,
+                    range.kind === TypeScript.SyntaxKind.MultiLineCommentTrivia ? range.end - 2 : range.end,
+                ),
+                isBlock: range.kind === TypeScript.SyntaxKind.MultiLineCommentTrivia,
+            });
+        }
+    }
+    const pending: TypeScript.Node[] = [sourceFile];
+    for(let node = pending.pop(); node; node = pending.pop()) {
+        collect(TypeScript.getLeadingCommentRanges(sourceText, node.pos));
+        collect(TypeScript.getTrailingCommentRanges(sourceText, node.end));
+        pending.push(...node.getChildren(sourceFile));
+    }
+    return [...comments.values()].sort(function(first, second) {
+        return first.position - second.position;
+    });
+}
+
+/*
+ * The directives in a file that name a twinned rule's core id while ESLint's resolved rules for the file
+ * run the twin. ESLint ignores each of them, so the twin fires where the author meant to silence it.
+ */
+export function findDirectivesNamingTheCoreRule(
+    filePath: string,
+    sourceText: string,
+    eslintRules: ResolvedRulesType,
+): LintEngineTwinDirectiveInterface[] {
+    const found: LintEngineTwinDirectiveInterface[] = [];
+    for(const comment of commentsOf(filePath, sourceText)) {
+        const ruleNames = directiveRuleNames(comment.text, comment.isBlock);
+        if(ruleNames === null) continue;
+        for(const named of ruleNames) {
+            const twin = eslintTwinOfCohereRule[named];
+            if(twin === undefined || severityOf(eslintRules[twin]) === 0) continue;
+            found.push({
+                line: comment.line,
+                named,
+                twin,
+            });
+        }
+    }
+    return found;
+}
+
 /*
  * ESLint's resolved rules with each twin's entry read as the entry for the cohere rule it pairs with, and a
  * difference for each core rule ESLint still enables beside its twin.
@@ -820,6 +933,11 @@ export async function compareLintEngines(
             filePath,
             agreeingRuleCount: comparison.agreeingRuleCount,
             differences: [...pairedEslintRules.differences, ...comparison.differences],
+            directivesNamingTheCoreRule: findDirectivesNamingTheCoreRule(
+                filePath,
+                NodeFileSystem.readFileSync(absoluteFilePath, 'utf8'),
+                resolvedConfiguration.rules,
+            ),
         });
     }
 
@@ -868,13 +986,15 @@ function describeSettingsDifferences(settings: { eslint: RuleSettingsType; coher
 /*
  * The comparison as report lines, and whether it passes.
  *
- * It passes when every difference has a stated reason and every stated reason has a difference. A
+ * It passes when every difference has a stated reason, every stated reason has a difference, and no
+ * directive names a core id ESLint does not run. A
  * difference with a reason is still printed, so what the engines disagree on stays visible rather
  * than becoming a list nobody reads.
  */
 export function formatLintEngineParity(parity: LintEngineParityInterface): { lines: string[]; passes: boolean } {
     const lines: string[] = [];
     let unexplainedCount = 0;
+    let misspelledDirectiveCount = 0;
 
     for(const file of parity.files) {
         const unexplained = file.differences.filter(function(difference) {
@@ -911,6 +1031,13 @@ export function formatLintEngineParity(parity: LintEngineParityInterface): { lin
                 `   stated  ${difference.ruleName} (${differenceKindLabels[difference.kind]}): ${difference.reason}`,
             );
         }
+        for(const directive of file.directivesNamingTheCoreRule) {
+            lines.push(
+                `   line ${directive.line}: a directive names ${directive.named}, which ESLint runs here as ` +
+                    `${directive.twin}, so ESLint ignores it: write ${directive.twin}`,
+            );
+        }
+        misspelledDirectiveCount += file.directivesNamingTheCoreRule.length;
     }
 
     for(const ruleName of parity.unusedReasons) {
@@ -919,5 +1046,8 @@ export function formatLintEngineParity(parity: LintEngineParityInterface): { lin
         );
     }
 
-    return { lines, passes: unexplainedCount === 0 && parity.unusedReasons.length === 0 };
+    return {
+        lines,
+        passes: unexplainedCount === 0 && misspelledDirectiveCount === 0 && parity.unusedReasons.length === 0,
+    };
 }

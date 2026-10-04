@@ -14,6 +14,8 @@ import {
     applyStatedReasons,
     isLintEngineDifferenceReason,
     filesPatternForExactlyTheFile,
+    findDirectivesNamingTheCoreRule,
+    formatLintEngineParity,
     pairEslintTwins,
 } from '@nexus/code-quality/lint/LintEngineParity';
 
@@ -37,6 +39,7 @@ function fileDiffering(filePath: string, ruleNames: string[]): LintEngineFilePar
                 reason: undefined,
             };
         }),
+        directivesNamingTheCoreRule: [],
     };
 }
 
@@ -162,5 +165,103 @@ void test('the core rule enabled beside its twin is a difference of its own', fu
             return [difference.ruleName, difference.kind];
         }),
         [['require-await', 'EslintRunsTheOriginalBesideItsTwin']],
+    );
+});
+
+/*
+ * A directive naming a twinned rule's core id, where ESLint runs the twin, silences nothing in ESLint
+ * (#004vj72). cohere honors both spellings, so only this check sees the mismatch. Each row reads one file's
+ * text against ESLint's resolved rules, the twin on as in every house repo, or off as in a project with
+ * no Nexus.
+ */
+const twinRunning = {
+    'no-use-before-define': [0],
+    'nexus/no-use-before-define': [2],
+    'require-await': [0],
+    'nexus/require-await': [2],
+};
+
+function namedDirectives(sourceText: string, eslintRules: Record<string, unknown[]> = twinRunning): string[] {
+    return findDirectivesNamingTheCoreRule('Thing.ts', sourceText, eslintRules).map(function(directive) {
+        return `${directive.line} ${directive.named} -> ${directive.twin}`;
+    });
+}
+
+void test('a core-spelled directive is reported where ESLint runs the twin, with the twin id to write', function() {
+    const sourceText =
+        'export function run() {\n    // eslint-disable-next-line no-use-before-define -- the cycle cannot run early\n    return later();\n}\n';
+    assert.deepEqual(namedDirectives(sourceText), ['2 no-use-before-define -> nexus/no-use-before-define']);
+});
+
+void test('a twin-spelled directive is not reported', function() {
+    const sourceText =
+        'export function run() {\n    // eslint-disable-next-line nexus/no-use-before-define -- the cycle cannot run early\n    return later();\n}\n';
+    assert.deepEqual(namedDirectives(sourceText), []);
+});
+
+void test('without the twin running, as in a project with no Nexus, a core-spelled directive is right', function() {
+    const sourceText = '// eslint-disable-next-line no-use-before-define\nlater();\n';
+    assert.deepEqual(namedDirectives(sourceText, { 'no-use-before-define': [2] }), []);
+    assert.deepEqual(namedDirectives(sourceText, { 'nexus/no-use-before-define': [0] }), []);
+});
+
+void test("each rule a directive names is read by ESLint's grammar", function() {
+    // Several rules, a description that names a rule, a same-line directive, and a block one.
+    assert.deepEqual(
+        namedDirectives('later(); // eslint-disable-line eqeqeq, require-await -- not no-use-before-define\n'),
+        ['1 require-await -> nexus/require-await'],
+    );
+    assert.deepEqual(namedDirectives('/* eslint-disable no-use-before-define */\nlater();\n'), [
+        '1 no-use-before-define -> nexus/no-use-before-define',
+    ]);
+    // A bare disable in a line comment is no directive to ESLint.
+    assert.deepEqual(namedDirectives('// eslint-disable no-use-before-define\nlater();\n'), []);
+    // Nor is the word without its prefix.
+    assert.deepEqual(namedDirectives('// disable-next-line no-use-before-define\nlater();\n'), []);
+});
+
+void test('a directive-shaped string or template is not a comment', function() {
+    assert.deepEqual(
+        namedDirectives(
+            "const text = '// eslint-disable-next-line no-use-before-define';\nconst other = `/* eslint-disable require-await */`;\n",
+        ),
+        [],
+    );
+});
+
+void test('a directive inside an empty block is read', function() {
+    assert.deepEqual(namedDirectives('function run() {\n    /* eslint-disable require-await */\n}\n'), [
+        '2 require-await -> nexus/require-await',
+    ]);
+});
+
+void test('a directive ESLint ignores fails the comparison and names the twin id to write', function() {
+    const report = formatLintEngineParity({
+        files: [
+            {
+                filePath: 'Thing.ts',
+                agreeingRuleCount: 1,
+                differences: [],
+                directivesNamingTheCoreRule: [
+                    { line: 2, named: 'no-use-before-define', twin: 'nexus/no-use-before-define' },
+                ],
+            },
+        ],
+        unusedReasons: [],
+    });
+    assert.equal(report.passes, false);
+    assert.ok(
+        report.lines.includes(
+            '   line 2: a directive names no-use-before-define, which ESLint runs here as nexus/no-use-before-define, ' +
+                'so ESLint ignores it: write nexus/no-use-before-define',
+        ),
+        report.lines.join('\n'),
+    );
+    assert.equal(
+        formatLintEngineParity({
+            files: [{ filePath: 'Thing.ts', agreeingRuleCount: 1, differences: [], directivesNamingTheCoreRule: [] }],
+            unusedReasons: [],
+        }).passes,
+        true,
     );
 });
