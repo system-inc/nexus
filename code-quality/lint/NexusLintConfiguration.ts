@@ -26,6 +26,7 @@ import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportReq
 import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
 import { LogicalAssignmentOperatorsRule } from '@nexus/code-quality/lint/rules/LogicalAssignmentOperatorsRule';
 import { MaxClassesPerFileRule } from '@nexus/code-quality/lint/rules/MaxClassesPerFileRule';
+import { NoImplicitCoercionRule } from '@nexus/code-quality/lint/rules/NoImplicitCoercionRule';
 import { NoUseBeforeDefineRule } from '@nexus/code-quality/lint/rules/NoUseBeforeDefineRule';
 import { RequireAwaitRule } from '@nexus/code-quality/lint/rules/RequireAwaitRule';
 
@@ -69,6 +70,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'max-classes-per-file': MaxClassesPerFileRule,
     'logical-assignment-operators': LogicalAssignmentOperatorsRule,
     'no-use-before-define': NoUseBeforeDefineRule,
+    'no-implicit-coercion': NoImplicitCoercionRule,
 };
 
 // ESLint JavaScript and TypeScript plugins
@@ -504,7 +506,14 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-non-null-asserted-nullish-coalescing': 'error',
     // Off: its fix writes `x!`, which no-non-null-assertion forbids; the two rules contradicted each other
     '@typescript-eslint/non-nullable-type-assertion-style': 'off',
-    'no-implicit-coercion': 'error',
+    /*
+     * Off, because nexus/no-implicit-coercion runs it in its place: the core rule with cohere's ruling that a
+     * value the checker proves already has the target type is not coerced, so `1 * zoom` with `zoom: number`
+     * is not reported (see NoImplicitCoercionRule.ts). The parity check pairs nexus/no-implicit-coercion with
+     * cohere's no-implicit-coercion, and fails if this one is turned back on.
+     */
+    'no-implicit-coercion': 'off',
+    'nexus/no-implicit-coercion': 'error',
 
     /*
      * Enums we cannot narrow. The two enum-shape rules are off because consistency-no-enum bans enums,

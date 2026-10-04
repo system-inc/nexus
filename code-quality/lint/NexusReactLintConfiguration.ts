@@ -12,6 +12,7 @@ import ReactComponentRequirePropertiesParameterRule from '@nexus/code-quality/li
 import ReactHookNoDestructuringRule from '@nexus/code-quality/lint/rules/ReactHookNoDestructuringRule.ts';
 import ReactHookNoPropertiesInDependenciesRule from '@nexus/code-quality/lint/rules/ReactHookNoPropertiesInDependenciesRule.ts';
 import ReactHookRequireEffectCommentRule from '@nexus/code-quality/lint/rules/ReactHookRequireEffectCommentRule.ts';
+import { ReactIframeMissingSandboxRule } from '@nexus/code-quality/lint/rules/ReactIframeMissingSandboxRule.ts';
 import { atError } from '@nexus/code-quality/lint/utilities/LintRuleSeverityUtilities.ts';
 
 /*
@@ -40,14 +41,20 @@ export const NexusReactStructurePluginRules = {
 };
 
 /*
- * ESLint React plugins. eslint-plugin-react with one rule taught a ruling cohere makes, registered under its
- * own name: react/button-has-type trusts a type the checker proves permitted (see ReactButtonHasTypeRule.ts).
+ * ESLint React plugins. eslint-plugin-react with two rules taught a ruling cohere makes, each registered under
+ * its own name: react/button-has-type trusts a type the checker proves permitted (see ReactButtonHasTypeRule.ts),
+ * and react/iframe-missing-sandbox reports the scripts and same-origin pair only on a frame provably in the
+ * page's own origin (see ReactIframeMissingSandboxRule.ts).
  * Flat config refuses a second plugin object under one name, so this is the only place `react` is registered
  */
 export const NexusReactPlugins = {
     react: {
         ...EsLintPluginReact,
-        rules: { ...EsLintPluginReact.rules, 'button-has-type': ReactButtonHasTypeRule },
+        rules: {
+            ...EsLintPluginReact.rules,
+            'button-has-type': ReactButtonHasTypeRule,
+            'iframe-missing-sandbox': ReactIframeMissingSandboxRule,
+        },
     },
     'react-hooks': EsLintPluginReactHooks,
 };

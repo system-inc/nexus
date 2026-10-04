@@ -501,6 +501,8 @@ const eslintTwinOfCohereRule: Record<string, string> = {
     'logical-assignment-operators': 'nexus/logical-assignment-operators',
     // nexus/no-use-before-define exempts an unorderable cycle that cannot run early (NoUseBeforeDefineRule.ts)
     'no-use-before-define': 'nexus/no-use-before-define',
+    // nexus/no-implicit-coercion skips a value the checker proves already has the target type (NoImplicitCoercionRule.ts)
+    'no-implicit-coercion': 'nexus/no-implicit-coercion',
 };
 
 /*
