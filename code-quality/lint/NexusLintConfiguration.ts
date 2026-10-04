@@ -182,6 +182,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-meaningless-void-operator': 'error',
     '@typescript-eslint/require-array-sort-compare': 'error',
 
+    // A local that only renames a property cuts the value from the object it came from, so a reader scrolls up to
+    // learn its origin. Reach for the property instead; a local is for what the function makes (Reach Over Alias)
+    'nexus/consistency-no-property-alias': 'error',
+
     // Dead bindings are the residue of a refactor nobody finished. A consumer that installs
     // `eslint-plugin-unused-imports` replaces this with that plugin's pair, which reports the same
     // set and autofixes the import half. A name destructured beside a `...rest` is used by being named,
