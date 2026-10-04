@@ -272,13 +272,14 @@ function readFlagWithoutClaiming(flags: CommandArgumentFlagsType, key: string): 
 
 // Typed flag extraction
 
-/**
- * Reads a string flag. Returns `fallback` (or `undefined`) if the key is
- * missing or the underlying value is a bare boolean flag rather than a string.
+/*
+ * Reads a string flag. Returns `fallback` (or `undefined`) if the key is missing, if the underlying
+ * value is a bare boolean flag rather than a string, or if the value is empty: an empty flag is no
+ * flag, so `--name=` reads the same as leaving `--name` out, as it already does for requiredStringFlag.
  */
 export function stringFlag(flags: CommandArgumentFlagsType, key: string, fallback?: string): string | undefined {
     const value = claimFlagValue(flags, key);
-    return typeof value === 'string' ? value : fallback;
+    return typeof value === 'string' && value !== '' ? value : fallback;
 }
 
 /**
