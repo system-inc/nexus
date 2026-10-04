@@ -987,9 +987,8 @@ function describeSettingsDifferences(settings: { eslint: RuleSettingsType; coher
  * The comparison as report lines, and whether it passes.
  *
  * It passes when every difference has a stated reason, every stated reason has a difference, and no
- * directive names a core id ESLint does not run. A
- * difference with a reason is still printed, so what the engines disagree on stays visible rather
- * than becoming a list nobody reads.
+ * directive names a core id ESLint does not run. A difference with a reason is still printed, so what
+ * the engines disagree on stays visible rather than becoming a list nobody reads.
  */
 export function formatLintEngineParity(parity: LintEngineParityInterface): { lines: string[]; passes: boolean } {
     const lines: string[] = [];

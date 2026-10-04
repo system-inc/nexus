@@ -12,6 +12,7 @@ import ConsistencyNoBooleanOutcomeRule from '@nexus/code-quality/lint/rules/Cons
 import ConsistencyNoEnumRule from '@nexus/code-quality/lint/rules/ConsistencyNoEnumRule';
 import ConsistencyNoLongLineCommentRule from '@nexus/code-quality/lint/rules/ConsistencyNoLongLineCommentRule';
 import ConsistencyNoMultilineArrowFunctionRule from '@nexus/code-quality/lint/rules/ConsistencyNoMultilineArrowFunctionRule';
+import ConsistencyNoPropertyAliasRule from '@nexus/code-quality/lint/rules/ConsistencyNoPropertyAliasRule';
 import ConsistencyNoScreamingSnakeCaseRule from '@nexus/code-quality/lint/rules/ConsistencyNoScreamingSnakeCaseRule';
 import ConsistencyNoShoutingRule from '@nexus/code-quality/lint/rules/ConsistencyNoShoutingRule';
 import ConsistencyNoSingleLineJsDocRule from '@nexus/code-quality/lint/rules/ConsistencyNoSingleLineJsDocRule';
@@ -49,6 +50,8 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'consistency-no-enum': ConsistencyNoEnumRule,
     'consistency-no-long-line-comment': ConsistencyNoLongLineCommentRule,
     'consistency-no-multiline-arrow-function': ConsistencyNoMultilineArrowFunctionRule,
+    // Registered here and enabled by the tier that holds it, Structure's today, as cohere:system-inc/structure does.
+    'consistency-no-property-alias': ConsistencyNoPropertyAliasRule,
     'consistency-no-screaming-snake-case': ConsistencyNoScreamingSnakeCaseRule,
     'consistency-no-shouting': ConsistencyNoShoutingRule,
     'consistency-no-single-line-jsdoc': ConsistencyNoSingleLineJsDocRule,
