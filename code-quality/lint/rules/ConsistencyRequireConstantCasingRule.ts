@@ -459,7 +459,66 @@ const dataStructureConstructors = new Set([
     'Headers',
     'TextEncoder',
     'TextDecoder',
+    // A boxed string holds one value and acts on nothing; it is here for the classes that extend it (#w26f1b0).
+    'String',
 ]);
+
+/*
+ * True when a `new X()` callee's class extends a built-in container, directly or through classes of its
+ * own. `class TypedDocumentString extends String` holds one operation's text, so it is data by the same
+ * reason `Map` is, and Structure's GraphQL generator exports one instance per operation (#w26f1b0).
+ *
+ * With type information the class is followed through the checker, so an imported one counts. Without it,
+ * only a class this file declares can be read, through scope. A class that cannot be found is not exempt:
+ * a missed exemption, never an invented finding. cohere's port reads the same heritage the same two ways.
+ */
+function constructsAContainer(
+    callee: TypeScriptEsTree.Identifier,
+    scope: TypeScriptEsLint.Scope.Scope,
+    parserServices: ParserServicesWithTypeInformation | null,
+): boolean {
+    if(parserServices) {
+        const typeChecker = parserServices.program.getTypeChecker();
+        let symbol = typeChecker.getSymbolAtLocation(parserServices.esTreeNodeToTSNodeMap.get(callee));
+        for(let depth = 0; symbol && depth < 16; depth++) {
+            if(symbol.flags & TypeScript.SymbolFlags.Alias) symbol = typeChecker.getAliasedSymbol(symbol);
+            const classDeclaration = symbol.declarations?.find(function(declaration) {
+                return TypeScript.isClassDeclaration(declaration) || TypeScript.isClassExpression(declaration);
+            });
+            if(!classDeclaration || !TypeScript.isClassLike(classDeclaration)) return false;
+            const extendsClause = classDeclaration.heritageClauses?.find(function(clause) {
+                return clause.token === TypeScript.SyntaxKind.ExtendsKeyword;
+            });
+            const base = extendsClause?.types[0]?.expression;
+            if(!base || !TypeScript.isIdentifier(base)) return false;
+            if(dataStructureConstructors.has(base.text)) return true;
+            symbol = typeChecker.getSymbolAtLocation(base);
+        }
+        return false;
+    }
+
+    // The identifier naming the class to read next: the callee, then each class's own superclass.
+    let className: TypeScriptEsTree.Identifier = callee;
+    for(let depth = 0; depth < 16; depth++) {
+        let classDeclaration: TypeScriptEsTree.ClassDeclaration | null = null;
+        for(
+            let currentScope: TypeScriptEsLint.Scope.Scope | null = scope;
+            currentScope && !classDeclaration;
+            currentScope = currentScope.upper
+        ) {
+            const variable = currentScope.set.get(className.name);
+            const definition = variable?.defs.find(function(candidate) {
+                return candidate.node.type === AST_NODE_TYPES.ClassDeclaration;
+            });
+            if(definition) classDeclaration = definition.node as TypeScriptEsTree.ClassDeclaration;
+        }
+        const superClass = classDeclaration?.superClass;
+        if(!superClass || superClass.type !== AST_NODE_TYPES.Identifier) return false;
+        if(dataStructureConstructors.has(superClass.name)) return true;
+        className = superClass;
+    }
+    return false;
+}
 
 /*
  * True when the binding has a declared type that names a class-shaped type.
@@ -573,7 +632,11 @@ function isCalledLikeAFunction(
  *
  * Built-in data structures are excluded by `dataStructureConstructors` above.
  */
-function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeScriptEsLint.Scope.Scope): boolean {
+function isClassInstance(
+    node: TypeScriptEsTree.VariableDeclarator,
+    scope: TypeScriptEsLint.Scope.Scope,
+    parserServices: ParserServicesWithTypeInformation | null,
+): boolean {
     if(!node.init) return false;
 
     /*
@@ -590,14 +653,19 @@ function isClassInstance(node: TypeScriptEsTree.VariableDeclarator, scope: TypeS
     ) {
         const operands = [node.init.left, node.init.right];
         return operands.some(function(operand) {
-            return isClassInstance({ ...node, init: operand } as TypeScriptEsTree.VariableDeclarator, scope);
+            return isClassInstance(
+                { ...node, init: operand } as TypeScriptEsTree.VariableDeclarator,
+                scope,
+                parserServices,
+            );
         });
     }
 
     // The direct form: `new NetworkService()`.
     if(node.init.type === AST_NODE_TYPES.NewExpression) {
         if(node.init.callee.type !== AST_NODE_TYPES.Identifier) return false;
-        return !dataStructureConstructors.has(node.init.callee.name);
+        if(dataStructureConstructors.has(node.init.callee.name)) return false;
+        return !constructsAContainer(node.init.callee, scope, parserServices);
     }
 
     /*
@@ -1301,7 +1369,10 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                  * falling through to the exported/local split below. This is the clause where kind
                  * outranks scope: PascalCase would read as the class rather than the object.
                  */
-                if(isClassInstance(node, context.sourceCode.getScope(node)) || hasClassTypeAnnotation(node)) {
+                if(
+                    isClassInstance(node, context.sourceCode.getScope(node), parserServices) ||
+                    hasClassTypeAnnotation(node)
+                ) {
                     if(isCamelCase(node.id.name)) return;
 
                     context.report({
