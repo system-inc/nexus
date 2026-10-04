@@ -657,6 +657,12 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/correctness-no-global-listener-target-assertion': cohereOnlyReason,
     'nexus/correctness-no-identical-branches': cohereOnlyReason,
     'nexus/correctness-no-import-cycle-load-time-read': cohereOnlyReason,
+    /*
+     * TypeScript's noImplicitReturns (TS7030), answered by asking the checker which function ends are
+     * reachable. ESLint has no way to ask, and a project that wants it there turns the flag on, which is
+     * also what makes cohere's rule stand down.
+     */
+    'nexus/correctness-no-implicit-return': cohereOnlyReason,
     'nexus/correctness-no-leaked-number-render': cohereOnlyReason,
     'nexus/correctness-no-mock-on-module-namespace': cohereOnlyReason,
     'nexus/correctness-no-nullish-stripping-assertion': cohereOnlyReason,
