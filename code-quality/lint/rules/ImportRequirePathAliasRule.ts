@@ -24,6 +24,23 @@
  * correctly wherever it is pasted, and so a reader never has to know which repository they are in
  * to resolve it.
  *
+ * ## Aliases read from the tsconfig
+ *
+ * `aliasesFromTsconfigPaths` adds an alias for every directory the tsconfig's `paths` maps a
+ * wildcard onto, beside any written in `aliases`. A written list is a second copy of what the
+ * tsconfig already says, and the copy is the one that drifts, since the compiler makes a project
+ * update its tsconfig and nothing makes it update this list. Every Structure project spells the
+ * same aliases in the tsconfig it extends, so a library turns the rule on for all of them by reading
+ * that. Off unless asked for, so a config naming no aliases still suggests nothing, and a written
+ * alias wins a tie with a derived one on the same directory.
+ *
+ * Only a wildcard key mapped onto exactly one wildcard target inside the repository becomes an
+ * alias. An exact key names one file; a fallback list reaches its second target only while the first
+ * lacks the file; a wildcard anywhere but a trailing `/*` maps no directory onto a prefix; and a
+ * target outside the repository is not one of its directories. Targets resolve against the directory
+ * of the tsconfig that wrote `paths`, which is how the compiler reads them and where Structure's sit.
+ * cohere's twin reads the same shapes the same way (cohere 1b0ec02, #x6q0dw8).
+ *
  * ## What cannot be aliased
  *
  * A path holding `/internal/` is exempt, because `boundary-no-internal-import` blocks an aliased one
@@ -38,13 +55,16 @@
 
 // Dependencies - Node
 import * as NodePath from 'node:path';
-import * as NodeProcess from 'node:process';
 
 // Dependencies - Third-party
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
+// Dependencies - Nexus
+import { isTypeScriptProgram } from '@nexus/code-quality/lint/utilities/ParserServicesUtilities';
+
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
+import type * as TypeScript from 'typescript';
 
 // The shape a consumer configures: which repository-relative directories map to which alias.
 interface PathAliasOptionsInterface {
@@ -52,6 +72,14 @@ interface PathAliasOptionsInterface {
     readonly aliases?: readonly { readonly directory: string; readonly alias: string }[];
     // Directories where every relative import is reported, not only the deep ones.
     readonly strictRoots?: readonly string[];
+    // Whether to add the aliases the tsconfig's `paths` declares, beside the written ones.
+    readonly aliasesFromTsconfigPaths?: boolean;
+}
+
+// One alias: a repository-relative directory and the name that imports it.
+interface PathAliasInterface {
+    readonly directory: string;
+    readonly alias: string;
 }
 
 type MessageIdsType = 'useAlias' | 'useAliasInStrictRoot';
@@ -90,6 +118,40 @@ function directoryContains(directory: string, repositoryPath: string): boolean {
     return repositoryPath === directory || repositoryPath.startsWith(directory + '/');
 }
 
+/*
+ * The aliases a tsconfig's `paths` declares, as repository-relative directories. The header says
+ * which shapes are left out and why.
+ */
+function aliasesFromCompilerPaths(program: TypeScript.Program, repositoryRoot: string): PathAliasInterface[] {
+    const compilerOptions = program.getCompilerOptions();
+    if(!compilerOptions.paths) return [];
+    // The compiler records the directory of the tsconfig that wrote `paths`, which an extended config's differs from
+    const basePath =
+        typeof compilerOptions['pathsBasePath'] === 'string'
+            ? compilerOptions['pathsBasePath']
+            : program.getCurrentDirectory();
+
+    const aliases: PathAliasInterface[] = [];
+    for(const [pattern, targets] of Object.entries(compilerOptions.paths)) {
+        if(!pattern.endsWith('/*') || targets.length !== 1) continue;
+        const prefix = pattern.slice(0, -'/*'.length);
+        const target = targets[0];
+        if(prefix === '' || prefix.includes('*') || target === undefined || !target.endsWith('/*')) continue;
+        const targetDirectory = target.slice(0, -'/*'.length);
+        if(targetDirectory.includes('*')) continue;
+
+        /*
+         * A target outside the repository needs no check here, unlike in cohere, where an outside path has
+         * no relative spelling and would read as the root. Here it is spelled with a leading `..`, which no
+         * repository path starts with, since an import climbing out of the repository returns before any
+         * alias is consulted.
+         */
+        const directory = NodePath.relative(repositoryRoot, NodePath.resolve(basePath, targetDirectory));
+        aliases.push({ directory: directory === '' ? '.' : directory, alias: prefix });
+    }
+    return aliases;
+}
+
 const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [PathAliasOptionsInterface?]> = {
     meta: {
         type: 'problem',
@@ -122,6 +184,7 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
                         },
                     },
                     strictRoots: { type: 'array', items: { type: 'string' } },
+                    aliasesFromTsconfigPaths: { type: 'boolean' },
                 },
                 additionalProperties: false,
             },
@@ -130,7 +193,17 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
     defaultOptions: [{}],
     create(context) {
         const options = context.options[0] ?? {};
-        const aliases = [...(options.aliases ?? [])]
+        // ESLint's own working directory, which is process.cwd() unless a caller named another
+        const workingDirectory = context.cwd;
+
+        // Written first, so a written alias wins a tie with a derived one: the sort below is stable
+        const services: unknown = context.sourceCode.parserServices;
+        const program: unknown = services instanceof Object && 'program' in services ? services.program : undefined;
+        const derivedAliases =
+            options.aliasesFromTsconfigPaths && isTypeScriptProgram(program)
+                ? aliasesFromCompilerPaths(program, workingDirectory)
+                : [];
+        const aliases = [...(options.aliases ?? []), ...derivedAliases]
             .map(function(entry) {
                 return { ...entry, directory: normalizeConfiguredDirectory(entry.directory) };
             })
@@ -140,7 +213,6 @@ const importRequirePathAliasRule: TypeScriptEsLint.RuleModule<MessageIdsType, [P
             return {};
         }
 
-        const workingDirectory = NodeProcess.cwd();
         const importingFile = NodePath.relative(workingDirectory, context.filename);
 
         // The alias for a repository-relative path, or undefined when no root contains it.
