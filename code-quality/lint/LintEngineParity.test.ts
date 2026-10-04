@@ -14,6 +14,7 @@ import {
     applyStatedReasons,
     isLintEngineDifferenceReason,
     filesPatternForExactlyTheFile,
+    pairEslintTwins,
 } from '@nexus/code-quality/lint/LintEngineParity';
 
 /*
@@ -129,4 +130,37 @@ void test('the exact-file pattern resolves paths holding glob characters, which 
     // The control: the bracketed route named by its bare path resolves no rule, the defect under test.
     const routePath = NodePath.join(projectRoot, 'app/(group)/api/[entityKey]/route.ts');
     assert.equal(await resolvesRule(routePath, NodePath.relative(projectRoot, routePath)), false);
+});
+
+/*
+ * A twin's entry stands for the cohere rule it pairs with (#cn8sthd). The pair is read only by its name, so
+ * each row checks one thing the comparison must still see: the twin carried over, the twin off, and the core
+ * rule turned back on beside it.
+ */
+void test("a twin's entry is compared as ESLint's entry for the cohere rule it pairs with", function() {
+    const paired = pairEslintTwins({ 'require-await': [0], 'nexus/require-await': [2], eqeqeq: [2, 'always'] });
+    assert.deepEqual(paired.rules, { 'require-await': [2], eqeqeq: [2, 'always'] });
+    assert.deepEqual(paired.differences, []);
+});
+
+void test("a twin's options travel with it, so options that differ from cohere's still differ", function() {
+    const paired = pairEslintTwins({ 'nexus/require-await': [2, { planted: true }] });
+    assert.deepEqual(paired.rules['require-await'], [2, { planted: true }]);
+});
+
+void test('a twin turned off leaves the cohere rule off in ESLint, so a cohere rule that is on differs', function() {
+    const paired = pairEslintTwins({ 'require-await': [0], 'nexus/require-await': [0] });
+    assert.deepEqual(paired.rules['require-await'], [0]);
+    assert.equal('nexus/require-await' in paired.rules, false);
+    assert.deepEqual(pairEslintTwins({}).rules, {});
+});
+
+void test('the core rule enabled beside its twin is a difference of its own', function() {
+    const paired = pairEslintTwins({ 'require-await': [2], 'nexus/require-await': [2] });
+    assert.deepEqual(
+        paired.differences.map(function(difference) {
+            return [difference.ruleName, difference.kind];
+        }),
+        [['require-await', 'EslintRunsTheOriginalBesideItsTwin']],
+    );
 });

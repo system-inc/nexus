@@ -71,7 +71,9 @@ export type LintEngineDifferenceKindType =
     | 'CohereOptionsRejectedByEslint'
     // Same severity and options, different plugin settings the rule decides with: ESLint's from
     // `settings`, cohere's from the options that carry them.
-    | 'Settings';
+    | 'Settings'
+    // ESLint runs a core rule beside the twin that is paired to replace it (see eslintTwinOfCohereRule).
+    | 'EslintRunsTheOriginalBesideItsTwin';
 
 // One rule the engines disagree on, with each engine's resolved entry: `[severity, ...options]`.
 export interface LintEngineRuleDifferenceInterface {
@@ -479,6 +481,55 @@ async function normalizeCohereRulesThroughEslint(
 }
 
 /*
+ * cohere's rules that ESLint runs under a twin's name, each pair named once.
+ *
+ * A twin is a core rule taught a ruling cohere makes. ESLint cannot replace a core rule in place, since a
+ * plugin cannot register a bare name, so the twin lives in the nexus plugin and the core rule is turned off
+ * beside it. Without the pair the check would read the core rule as off in ESLint and the twin as a rule
+ * cohere lacks. With it, the twin's entry is compared as ESLint's entry for cohere's rule, so the rule still
+ * differs if the twin is off or its options differ, and ESLint enabling the core rule as well is a
+ * difference of its own: the ruling would then be undone on the ESLint side.
+ *
+ * One named pair per rule, never a pattern: a rename on either side has to be written here to agree.
+ */
+const eslintTwinOfCohereRule: Record<string, string> = {
+    // nexus/require-await carries cohere's promise-contract exemption (RequireAwaitRule.ts, #cn8sthd)
+    'require-await': 'nexus/require-await',
+};
+
+/*
+ * ESLint's resolved rules with each twin's entry read as the entry for the cohere rule it pairs with, and a
+ * difference for each core rule ESLint still enables beside its twin.
+ */
+export function pairEslintTwins(eslintRules: ResolvedRulesType): {
+    rules: ResolvedRulesType;
+    differences: LintEngineRuleDifferenceInterface[];
+} {
+    const rules: ResolvedRulesType = { ...eslintRules };
+    const differences: LintEngineRuleDifferenceInterface[] = [];
+    for(const [cohereRuleName, twinRuleName] of Object.entries(eslintTwinOfCohereRule)) {
+        const original = eslintRules[cohereRuleName];
+        const twin = eslintRules[twinRuleName];
+        delete rules[twinRuleName];
+        if(severityOf(original) !== 0) {
+            differences.push({
+                ruleName: cohereRuleName,
+                kind: 'EslintRunsTheOriginalBesideItsTwin',
+                eslint: original,
+                cohere: undefined,
+                settings: undefined,
+                rejection: undefined,
+                reason: undefined,
+            });
+            continue;
+        }
+        if(twin === undefined) delete rules[cohereRuleName];
+        else rules[cohereRuleName] = twin;
+    }
+    return { rules, differences };
+}
+
+/*
  * The differences between two resolved rule sets, before any stated reason is applied.
  *
  * Pure, so the run can prove it on planted input before trusting its verdict (see
@@ -727,6 +778,7 @@ export async function compareLintEngines(
             );
         }
         const eslintSettings = eslintRuleSettingsOf(resolvedConfiguration.settings);
+        const pairedEslintRules = pairEslintTwins(resolvedConfiguration.rules);
         const cohereResolved = liftCohereCarriedSettings(readCohereResolvedRules(options, absoluteFilePath));
         const cohereNormalization = await normalizeCohereRulesThroughEslint(
             options,
@@ -737,7 +789,7 @@ export async function compareLintEngines(
 
         assertComparisonSeesPlantedDifferences(
             filePath,
-            resolvedConfiguration.rules,
+            pairedEslintRules.rules,
             cohereResolved.rules,
             cohereNormalization.normalized,
             eslintSettings,
@@ -747,7 +799,7 @@ export async function compareLintEngines(
         );
 
         const comparison = compareResolvedRules(
-            resolvedConfiguration.rules,
+            pairedEslintRules.rules,
             cohereResolved.rules,
             cohereNormalization.normalized,
             cohereNormalization.rejected,
@@ -756,7 +808,11 @@ export async function compareLintEngines(
             resolvedConfiguration.plugins,
             cohereRegisteredRules,
         );
-        files.push({ filePath, agreeingRuleCount: comparison.agreeingRuleCount, differences: comparison.differences });
+        files.push({
+            filePath,
+            agreeingRuleCount: comparison.agreeingRuleCount,
+            differences: [...pairedEslintRules.differences, ...comparison.differences],
+        });
     }
 
     return { files, unusedReasons: applyStatedReasons(files, options.statedReasons) };
@@ -778,6 +834,7 @@ const differenceKindLabels: Record<LintEngineDifferenceKindType, string> = {
     CohereHasNoImplementation: 'cohere has no implementation',
     CohereOptionsRejectedByEslint: "cohere's options fail eslint's schema",
     Settings: 'settings it decides with',
+    EslintRunsTheOriginalBesideItsTwin: 'eslint runs the core rule beside the twin that replaces it',
 };
 
 // How one plugin setting reads in the report.

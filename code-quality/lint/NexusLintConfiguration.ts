@@ -24,12 +24,14 @@ import ImportRequireModuleAliasRule from '@nexus/code-quality/lint/rules/ImportR
 import ImportRequireNodeNamespaceRule from '@nexus/code-quality/lint/rules/ImportRequireNodeNamespaceRule';
 import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportRequirePathAliasRule';
 import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
+import { RequireAwaitRule } from '@nexus/code-quality/lint/rules/RequireAwaitRule';
 
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint } from '@typescript-eslint/utils';
+import type { Rule } from 'eslint';
 
-// Nexus plugin rules map
-const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]>> = {
+// Nexus plugin rules map. A rule that wraps one of ESLint's core rules is typed as ESLint types the core rule
+const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, readonly unknown[]> | Rule.RuleModule> = {
     // Boundary
     'boundary-no-internal-import': boundaryNoInternalImportRule,
     'import-require-path-alias': importRequirePathAliasRule,
@@ -58,6 +60,9 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
 
     // Localization
     'localization-no-untranslated-value': localizationNoUntranslatedValueRule,
+
+    // Core rules taught a ruling cohere makes, each paired with cohere's core rule by the engine parity check
+    'require-await': RequireAwaitRule,
 };
 
 // ESLint JavaScript and TypeScript plugins
@@ -212,7 +217,14 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/strict-void-return': 'error',
 
     // Async: an await that does nothing, and a promise nobody waits for
-    'require-await': 'error',
+    /*
+     * Off, because nexus/require-await runs it in its place: the core rule with cohere's contract exemption,
+     * which leaves an async function alone where the position it is written into declares a type that
+     * demands a promise (see RequireAwaitRule.ts). The parity check pairs nexus/require-await with cohere's
+     * require-await, and fails if this one is turned back on.
+     */
+    'require-await': 'off',
+    'nexus/require-await': 'error',
     /*
      * Off, because it cannot tell a loop that must be sequential from one that need not be. On ahra
      * roughly three in four of its findings were pagination, retries, polling, or ordered output, and
