@@ -159,6 +159,12 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // to whatever the default happens to be
     '@typescript-eslint/switch-exhaustiveness-check': 'error',
 
+    // An object that never defined how it reads as text prints "[object Object]" wherever it is stringified or
+    // interpolated, so the log line or message it lands in silently loses the value. `never` is allowed in a
+    // template because an exhaustiveness error message interpolates the value no case could reach
+    '@typescript-eslint/no-base-to-string': 'error',
+    '@typescript-eslint/restrict-template-expressions': ['error', { allowNever: true }],
+
     // Dead bindings are the residue of a refactor nobody finished. A consumer that installs
     // `eslint-plugin-unused-imports` replaces this with that plugin's pair, which reports the same
     // set and autofixes the import half
