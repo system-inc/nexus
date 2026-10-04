@@ -21,12 +21,32 @@ function parseWithCompiler(text: string): unknown {
     return result.config;
 }
 
-// Every `.jsonc` file the repository tracks, submodules included, from the directory the tests run in.
+function gitOutput(gitArguments: string[], directory: string): string {
+    return NodeChildProcess.spawnSync('git', gitArguments, { cwd: directory, encoding: 'utf8' }).stdout.trim();
+}
+
+/*
+ * The outermost repository the tests run inside. Nexus is checked out as a submodule of the project
+ * that consumes it, and tracks no `.jsonc` file of its own, so the listing starts from the top of the
+ * consumer however deep in it the run began.
+ */
+function outermostRepositoryRoot(): string {
+    let repositoryRoot = gitOutput(['rev-parse', '--show-toplevel'], process.cwd());
+    let superprojectRoot = gitOutput(['rev-parse', '--show-superproject-working-tree'], repositoryRoot);
+    while(superprojectRoot !== '') {
+        repositoryRoot = superprojectRoot;
+        superprojectRoot = gitOutput(['rev-parse', '--show-superproject-working-tree'], repositoryRoot);
+    }
+    return repositoryRoot;
+}
+
+// Every `.jsonc` file the outermost repository tracks, submodules included, as absolute paths.
 function trackedJsoncFiles(): string[] {
-    const listing = NodeChildProcess.spawnSync('git', ['ls-files', '--recurse-submodules', '-z', '*.jsonc'], {
-        encoding: 'utf8',
-    });
-    return listing.stdout.split('\0').filter((filePath) => filePath.length > 0);
+    const repositoryRoot = outermostRepositoryRoot();
+    return gitOutput(['ls-files', '--recurse-submodules', '-z', '*.jsonc'], repositoryRoot)
+        .split('\0')
+        .filter((filePath) => filePath.length > 0)
+        .map((filePath) => NodePath.join(repositoryRoot, filePath));
 }
 
 describe('parseJsonc', function() {
@@ -36,7 +56,7 @@ describe('parseJsonc', function() {
         expect(filePaths.length).toBeGreaterThan(0);
 
         for(const filePath of filePaths) {
-            const text = NodeFileSystem.readFileSync(NodePath.resolve(filePath), 'utf8');
+            const text = NodeFileSystem.readFileSync(filePath, 'utf8');
             const parseOutcome = parseJsonc(text, filePath);
             expect({ filePath, parseOutcome }).toEqual({
                 filePath,

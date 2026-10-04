@@ -18,6 +18,10 @@
  * numeric `code` is not one either: that is the shape of a child process exit, whose code is a
  * number, and reading it as an errno string would compare against the wrong kind of value.
  *
+ * Whether the value is an `Error` is asked with `Error.isError`, not `instanceof Error`. An error made
+ * in another realm (a `vm` context, a worker, a test runner's sandbox such as Jest's) is a real `Error`
+ * whose prototype is that realm's, so `instanceof` answers false and a genuine `ENOENT` would be rethrown.
+ *
  * @example
  * try {
  *     NodeFileSystem.unlinkSync(filePath);
@@ -27,7 +31,7 @@
  * }
  */
 export function isErrnoException(value: unknown): value is NodeJS.ErrnoException {
-    if(!(value instanceof Error)) return false;
+    if(!Error.isError(value)) return false;
     if(!('code' in value)) return true;
     return value.code === undefined || typeof value.code === 'string';
 }
