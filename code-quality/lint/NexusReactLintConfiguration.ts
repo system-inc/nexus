@@ -64,6 +64,7 @@ export const NexusReactRules: Record<string, unknown> = {
     'react/jsx-no-target-blank': 'error',
 
     // React correctness: hooks and renders that silently do the wrong thing
+    'react/jsx-key': 'error',
     'react-hooks/preserve-manual-memoization': 'error',
     'react/jsx-no-constructed-context-values': 'error',
     'react/no-unstable-nested-components': 'error',
