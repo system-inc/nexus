@@ -390,8 +390,60 @@ export function accountFlag<AccountKeyType extends string>(
 ): AccountKeyType {
     const raw = claimFlagValue(flags, 'account');
     if(typeof raw !== 'string' || raw.length === 0) return fallback;
-    if((validKeys as readonly string[]).includes(raw)) return raw as AccountKeyType;
+    // The key is found in the list itself, so the result is one of them by construction
+    const validKey = validKeys.find(function(candidate) {
+        return candidate === raw;
+    });
+    if(validKey !== undefined) return validKey;
     throw new Error(`Unknown --account ${raw}. Valid values: ${validKeys.join(', ')}`);
+}
+
+// Choice resolution
+
+/**
+ * Narrows a command argument to one of a fixed set of values, for a flag or a positional whose type is
+ * a literal union. It takes the value rather than a flag bag, so it serves whichever parser read the
+ * argument, and `argumentName` is spelled the way the operator types it: `'--model'` for a flag,
+ * `'rating'` for a positional.
+ *
+ * Usage:
+ *   const qualities = ['Low', 'Medium', 'High'] as const;
+ *   const quality = commandArgumentChoice('--quality', stringFlag(flags, 'quality'), qualities, 'High');
+ *
+ * Behavior:
+ *   - Absent or empty value → returns `fallback`, or `undefined` when none is given.
+ *   - A value matching one of `validValues` without regard to case → returns that value as listed, so
+ *     `--quality high` reads as `'High'`.
+ *   - Anything else → exits naming the valid values, rather than reaching an API as an unchecked string.
+ *
+ * The match comes from `validValues` itself, so the result is one of them by construction.
+ */
+export function commandArgumentChoice<const ValueType extends string>(
+    argumentName: string,
+    value: string | undefined,
+    validValues: readonly ValueType[],
+    fallback: ValueType,
+): ValueType;
+export function commandArgumentChoice<const ValueType extends string>(
+    argumentName: string,
+    value: string | undefined,
+    validValues: readonly ValueType[],
+): ValueType | undefined;
+export function commandArgumentChoice<const ValueType extends string>(
+    argumentName: string,
+    value: string | undefined,
+    validValues: readonly ValueType[],
+    fallback?: ValueType,
+): ValueType | undefined {
+    if(value === undefined || value === '') return fallback;
+    const lowercaseValue = value.toLowerCase();
+    const validValue = validValues.find(function(candidate) {
+        return candidate.toLowerCase() === lowercaseValue;
+    });
+    if(validValue === undefined) {
+        exitProcessWithError(`Unknown ${argumentName} ${value}. Valid values: ${validValues.join(', ')}`);
+    }
+    return validValue;
 }
 
 // Direct argument-array readers
