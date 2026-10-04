@@ -170,11 +170,13 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     /*
      * Code that says less than it appears to. A union naming the same member twice, a destructured name renamed
      * to itself, and a default that can never apply because the type already rules out undefined all add a
-     * reading with nothing behind it. A sort with no comparer sorts numbers as strings, so [10, 9] stays put
+     * reading with nothing behind it, and so does a void on anything but a call, which discards nothing. A sort with
+     * no comparer sorts numbers as strings, so [10, 9] stays put
      */
     '@typescript-eslint/no-duplicate-type-constituents': 'error',
     'no-useless-rename': 'error',
     '@typescript-eslint/no-useless-default-assignment': 'error',
+    '@typescript-eslint/no-meaningless-void-operator': 'error',
     '@typescript-eslint/require-array-sort-compare': 'error',
 
     // Dead bindings are the residue of a refactor nobody finished. A consumer that installs
