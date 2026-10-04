@@ -580,6 +580,7 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/correctness-no-discarded-pure-result': cohereOnlyReason,
     'nexus/correctness-no-global-listener-target-assertion': cohereOnlyReason,
     'nexus/correctness-no-identical-branches': cohereOnlyReason,
+    'nexus/correctness-no-import-cycle-load-time-read': cohereOnlyReason,
     'nexus/correctness-no-leaked-number-render': cohereOnlyReason,
     'nexus/correctness-no-mock-on-module-namespace': cohereOnlyReason,
     'nexus/correctness-no-test-on-global-regex': cohereOnlyReason,
