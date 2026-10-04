@@ -24,6 +24,7 @@ import ImportRequireModuleAliasRule from '@nexus/code-quality/lint/rules/ImportR
 import ImportRequireNodeNamespaceRule from '@nexus/code-quality/lint/rules/ImportRequireNodeNamespaceRule';
 import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportRequirePathAliasRule';
 import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
+import { LogicalAssignmentOperatorsRule } from '@nexus/code-quality/lint/rules/LogicalAssignmentOperatorsRule';
 import { MaxClassesPerFileRule } from '@nexus/code-quality/lint/rules/MaxClassesPerFileRule';
 import { RequireAwaitRule } from '@nexus/code-quality/lint/rules/RequireAwaitRule';
 
@@ -65,6 +66,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     // Core rules taught a ruling cohere makes, each paired with cohere's core rule by the engine parity check
     'require-await': RequireAwaitRule,
     'max-classes-per-file': MaxClassesPerFileRule,
+    'logical-assignment-operators': LogicalAssignmentOperatorsRule,
 };
 
 // ESLint JavaScript and TypeScript plugins
@@ -412,8 +414,14 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // The shorter spelling the language already provides
     'operator-assignment': 'error',
-    // `if(!x) x = y` is `x ||= y` too. cohere enforces this, and the two gates must agree.
-    'logical-assignment-operators': ['error', 'always', { enforceForIfStatements: true }],
+    /*
+     * `if(!x) x = y` is `x ||= y` too. Off, because nexus/logical-assignment-operators runs it in its place:
+     * the core rule, silent inside a function React Compiler compiles, which refuses the shorthand and would
+     * leave the whole component uncompiled (see LogicalAssignmentOperatorsRule.ts). The parity check pairs
+     * it with cohere's logical-assignment-operators, and fails if this one is turned back on.
+     */
+    'logical-assignment-operators': 'off',
+    'nexus/logical-assignment-operators': ['error', 'always', { enforceForIfStatements: true }],
     'prefer-exponentiation-operator': 'error',
     'prefer-numeric-literals': 'error',
     'prefer-object-spread': 'error',

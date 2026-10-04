@@ -497,6 +497,8 @@ const eslintTwinOfCohereRule: Record<string, string> = {
     'require-await': 'nexus/require-await',
     // nexus/max-classes-per-file leaves a class declared inside a function out of the count (MaxClassesPerFileRule.ts)
     'max-classes-per-file': 'nexus/max-classes-per-file',
+    // nexus/logical-assignment-operators is silent inside a compiled React function (LogicalAssignmentOperatorsRule.ts)
+    'logical-assignment-operators': 'nexus/logical-assignment-operators',
 };
 
 /*
