@@ -581,6 +581,7 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/correctness-no-uncleared-race-timeout': cohereOnlyReason,
     'nexus/correctness-require-child-process-error-listener': cohereOnlyReason,
     'nexus/security-no-interpolated-shell-command': cohereOnlyReason,
+    'nexus/security-no-interpolated-sql-string': cohereOnlyReason,
     'nexus/consistency-no-for-in': cohereOnlyReason,
     'nexus/consistency-no-hand-rolled-delay': cohereOnlyReason,
     'nexus/consistency-no-return-void': cohereOnlyReason,
