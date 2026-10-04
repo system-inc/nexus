@@ -26,6 +26,7 @@ import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportReq
 import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
 import { LogicalAssignmentOperatorsRule } from '@nexus/code-quality/lint/rules/LogicalAssignmentOperatorsRule';
 import { MaxClassesPerFileRule } from '@nexus/code-quality/lint/rules/MaxClassesPerFileRule';
+import { NoUseBeforeDefineRule } from '@nexus/code-quality/lint/rules/NoUseBeforeDefineRule';
 import { RequireAwaitRule } from '@nexus/code-quality/lint/rules/RequireAwaitRule';
 
 // Dependencies - Types
@@ -67,6 +68,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'require-await': RequireAwaitRule,
     'max-classes-per-file': MaxClassesPerFileRule,
     'logical-assignment-operators': LogicalAssignmentOperatorsRule,
+    'no-use-before-define': NoUseBeforeDefineRule,
 };
 
 // ESLint JavaScript and TypeScript plugins
@@ -283,7 +285,14 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-shadow': 'error',
     '@typescript-eslint/no-redeclare': 'error',
     '@typescript-eslint/no-dupe-class-members': 'error',
-    'no-use-before-define': 'error',
+    /*
+     * Off, because nexus/no-use-before-define runs it in its place: the core rule with cohere's ruling that a
+     * forward reference in a cycle no ordering can remove, which cannot run before its target exists, is not
+     * reported (see NoUseBeforeDefineRule.ts). The parity check pairs nexus/no-use-before-define with
+     * cohere's no-use-before-define, and fails if this one is turned back on.
+     */
+    'no-use-before-define': 'off',
+    'nexus/no-use-before-define': 'error',
     // A binding read before its first assignment, like a timer that a finish() closure declared above
     // it clears, cannot become const without a use before its definition, so prefer-const at its
     // default would forbid every spelling of two values that reference each other

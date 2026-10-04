@@ -1,5 +1,5 @@
 /*
- * typescript-eslint's plugin, with five of its rules taught where cohere decides differently by ruling.
+ * typescript-eslint's plugin, with seven of its rules taught where cohere decides differently by ruling.
  *
  * A `declare` field emits nothing at runtime. Its job is to make a type nominal, as Base's
  * `declare private readonly __brand: MessageType` ties a binding to its message type, so nothing reading
@@ -17,6 +17,13 @@
  * returned on purpose (cohere's no_confusing_void_expression.md). `@typescript-eslint/prefer-nullish-coalescing`
  * reports no `if` it would turn into `??=` inside a function React Compiler compiles, since the compiler
  * refuses `??=` and the whole function goes uncompiled (cohere's prefer_nullish_coalescing.md, #cn8sthd).
+ *
+ * Three more carry @system_cohere's rulings of 2026-10-03 on Base's tests and api's data classes (#ynneze5,
+ * #p67vev4). `@typescript-eslint/no-misused-spread` does not report an instance whose class puts nothing on
+ * its prototype, since the copy then loses nothing. `@typescript-eslint/no-unused-vars` counts a decorated
+ * class or parameter as used, since the decorator runs with it, and keeps a parameter before a decorated
+ * one. `@typescript-eslint/no-extraneous-class` does not report an empty class that is extended in its file
+ * or only ever handed to a constructor slot, since an empty class is the smallest constructor there is.
  *
  * The rules here run typescript-eslint's own implementation and drop a report only on exactly those
  * shapes, nothing wider. Everything else in the plugin is typescript-eslint's, unchanged.
@@ -329,6 +336,329 @@ function isUndefinedNotVoid(node: TypeScriptEsTree.Node, context: RuleContextTyp
     return (constrainedType.flags & TypeScript.TypeFlags.Void) === 0;
 }
 
+// The checker and the node map off typescript-eslint's parser services, or undefined without type information
+function typeInformation(
+    context: RuleContextType,
+): { checker: TypeScript.TypeChecker; typeScriptNode: (node: TypeScriptEsTree.Node) => TypeScript.Node } | undefined {
+    const services = context.sourceCode.parserServices;
+    if(services?.program === undefined || services.program === null || services.esTreeNodeToTSNodeMap === undefined) {
+        return undefined;
+    }
+    const nodeMap = services.esTreeNodeToTSNodeMap;
+    return {
+        checker: services.program.getTypeChecker(),
+        typeScriptNode: function(node) {
+            return nodeMap.get(node);
+        },
+    };
+}
+
+// True for a declaration inside a `declare` context, a `declare class` or anything in a `declare module` block
+function isInAmbientContext(node: TypeScript.Node): boolean {
+    for(let current: TypeScript.Node | undefined = node; current !== undefined; current = current.parent) {
+        if(
+            TypeScript.canHaveModifiers(current) &&
+            TypeScript.getModifiers(current)?.some(function(modifier) {
+                return modifier.kind === TypeScript.SyntaxKind.DeclareKeyword;
+            }) === true
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// True for a declaration whose implementation the program's own source holds: not ambient, not in a
+// declaration file and not inside a package, as cohere's noMisusedSpreadIsOwnSource asks
+function isOwnSource(declaration: TypeScript.Node): boolean {
+    const sourceFile = declaration.getSourceFile();
+    return (
+        !sourceFile.isDeclarationFile &&
+        !sourceFile.fileName.includes('/node_modules/') &&
+        !isInAmbientContext(declaration)
+    );
+}
+
+// True when the function a decorator applies, `@Name`, `@Name(...)`, `@namespace.Name` or
+// `@namespace.Name(...)`, resolves through any import alias to declarations in the program's own source
+function decoratorIsOwnSource(checker: TypeScript.TypeChecker, decorator: TypeScript.Decorator): boolean {
+    let target: TypeScript.Expression = decorator.expression;
+    while(TypeScript.isParenthesizedExpression(target)) target = target.expression;
+    if(TypeScript.isCallExpression(target)) target = target.expression;
+    while(TypeScript.isParenthesizedExpression(target)) target = target.expression;
+    if(TypeScript.isPropertyAccessExpression(target)) target = target.name;
+    if(!TypeScript.isIdentifier(target)) return false;
+    let symbol = checker.getSymbolAtLocation(target);
+    if(symbol !== undefined && (symbol.flags & TypeScript.SymbolFlags.Alias) !== 0) {
+        symbol = checker.getAliasedSymbol(symbol);
+    }
+    const declarations = symbol?.declarations ?? [];
+    return declarations.length > 0 && declarations.every(isOwnSource);
+}
+
+// True when one class declaration puts nothing on the prototype a spread would drop: no instance method,
+// accessor or auto-accessor, no `#private` member, and every decorator on the class, its members and its
+// constructor parameters our own
+function classDeclarationLosesNothing(checker: TypeScript.TypeChecker, declaration: TypeScript.Declaration): boolean {
+    if(!TypeScript.isClassLike(declaration) || !isOwnSource(declaration)) return false;
+    const decoratorHolders: TypeScript.Node[] = [declaration];
+    for(const member of declaration.members) {
+        const isStatic = (TypeScript.getCombinedModifierFlags(member) & TypeScript.ModifierFlags.Static) !== 0;
+        if(!isStatic) {
+            if(
+                TypeScript.isMethodDeclaration(member) ||
+                TypeScript.isGetAccessorDeclaration(member) ||
+                TypeScript.isSetAccessorDeclaration(member) ||
+                TypeScript.isAutoAccessorPropertyDeclaration(member) ||
+                (member.name !== undefined && TypeScript.isPrivateIdentifier(member.name))
+            ) {
+                return false;
+            }
+        }
+        decoratorHolders.push(member);
+        if(TypeScript.isConstructorDeclaration(member)) decoratorHolders.push(...member.parameters);
+    }
+    return decoratorHolders.every(function(holder) {
+        const decorators = TypeScript.canHaveDecorators(holder) ? TypeScript.getDecorators(holder) : undefined;
+        return (decorators ?? []).every(function(decorator) {
+            return decoratorIsOwnSource(checker, decorator);
+        });
+    });
+}
+
+/*
+ * True when spreading an instance of this class loses nothing, cohere's noMisusedSpreadCopiesCompletely,
+ * by @system_cohere's ruling of 2026-10-03 on api's decorated GraphQL and Serializable data classes
+ * (#ynneze5). The rule's harm is the prototype the copy drops, and a class with nothing on its prototype
+ * loses nothing, so the class and every base in its chain must be classes written in our own source with
+ * only fields, and only our own decorators. One of those decorators could still install a prototype
+ * accessor at runtime, which no type shows; Base's and api's register metadata and define nothing
+ */
+function instanceCopiesCompletely(checker: TypeScript.TypeChecker, type: TypeScript.Type): boolean {
+    const seen = new Set<TypeScript.Symbol>();
+    for(let symbol: TypeScript.Symbol | undefined = type.getSymbol(); symbol !== undefined;) {
+        const declarations = symbol.declarations ?? [];
+        if(
+            seen.has(symbol) ||
+            declarations.length === 0 ||
+            !declarations.every(function(declaration) {
+                return classDeclarationLosesNothing(checker, declaration);
+            })
+        ) {
+            return false;
+        }
+        seen.add(symbol);
+
+        const declaredType = checker.getDeclaredTypeOfSymbol(symbol);
+        if(!declaredType.isClassOrInterface()) return false;
+        const baseTypes = checker.getBaseTypes(declaredType);
+        if(baseTypes.length === 0) return true;
+        // A base that is not a class (a mixin's intersection, an interface) has no class declaration to
+        // read, so the next pass refuses it
+        if(baseTypes.length > 1) return false;
+        symbol = baseTypes[0]?.getSymbol();
+    }
+    return false;
+}
+
+// typescript-eslint's isTypeRecurser: whether a union's or an intersection's constituent satisfies the test
+function someConstituent(type: TypeScript.Type, predicate: (part: TypeScript.Type) => boolean): boolean {
+    if(type.isUnionOrIntersection()) {
+        return type.types.some(function(part) {
+            return someConstituent(part, predicate);
+        });
+    }
+    return predicate(type);
+}
+
+// typescript-eslint's isClassInstance: a type without a construct signature of its own whose symbol is a class
+function isClassInstance(checker: TypeScript.TypeChecker, type: TypeScript.Type): boolean {
+    return someConstituent(type, function(part) {
+        if(part.getConstructSignatures().length > 0) return false;
+        const symbol = part.getSymbol();
+        if(symbol === undefined) return false;
+        return (symbol.declarations ?? []).some(function(declaration) {
+            return checker.getTypeOfSymbolAtLocation(symbol, declaration).getConstructSignatures().length > 0;
+        });
+    });
+}
+
+/*
+ * True for a class-instance spread no-misused-spread reports whose every class-instance constituent copies
+ * completely, which cohere does not report. The type is read as typescript-eslint reads it, constrained,
+ * at the spread's argument. Without type information it exempts nothing
+ */
+function isCompleteInstanceSpread(node: TypeScriptEsTree.Node, context: RuleContextType): boolean {
+    if(node.type !== AST_NODE_TYPES.SpreadElement && node.type !== AST_NODE_TYPES.JSXSpreadAttribute) return false;
+    const information = typeInformation(context);
+    if(information === undefined) return false;
+    const type = information.checker.getTypeAtLocation(information.typeScriptNode(node.argument));
+    const constrainedType = information.checker.getBaseConstraintOfType(type) ?? type;
+    return !someConstituent(constrainedType, function(part) {
+        return isClassInstance(information.checker, part) && !instanceCopiesCompletely(information.checker, part);
+    });
+}
+
+// The decorators an ESTree node carries, for the node kinds that can hold them
+function esTreeDecorators(node: TypeScriptEsTree.Node | undefined): readonly TypeScriptEsTree.Decorator[] {
+    return node !== undefined && 'decorators' in node && Array.isArray(node.decorators) ? node.decorators : [];
+}
+
+// The function whose parameter list holds this parameter, and its position there
+function parameterPosition(
+    identifier: TypeScriptEsTree.Node,
+): { parameters: TypeScriptEsTree.Parameter[]; index: number } | undefined {
+    let parameter: TypeScriptEsTree.Node = identifier;
+    // A default value or a parameter property wraps the name the rule reports on
+    if(parameter.parent?.type === AST_NODE_TYPES.AssignmentPattern && parameter.parent.left === parameter) {
+        parameter = parameter.parent;
+    }
+    if(parameter.parent?.type === AST_NODE_TYPES.TSParameterProperty) parameter = parameter.parent;
+    const owner = parameter.parent;
+    if(owner === undefined || !('params' in owner) || !Array.isArray(owner.params)) return undefined;
+    const parameters = owner.params as TypeScriptEsTree.Parameter[];
+    const index = parameters.indexOf(parameter as TypeScriptEsTree.Parameter);
+    return index === -1 ? undefined : { parameters: parameters, index: index };
+}
+
+/*
+ * True for a name no-unused-vars reports that cohere counts as used, by @system_cohere's ruling of
+ * 2026-10-03 (#ynneze5, cohere 92059a9d and 09100e0d). A class declaration or a parameter carrying a
+ * decorator is used: the decorator runs when the class is defined, with the class or the parameter's
+ * index as its argument, so deleting the declaration changes what runs. And under `args` `after-used`, the
+ * default, a parameter before a decorated one holds that parameter's position, so it is kept as a
+ * parameter before a used one is. It is the decorator, not a naming convention, that exempts
+ */
+function isDecoratedOrShieldedBinding(node: TypeScriptEsTree.Node, context: RuleContextType): boolean {
+    if(node.parent?.type === AST_NODE_TYPES.ClassDeclaration && node.parent.id === node) {
+        return node.parent.decorators.length > 0;
+    }
+    const position = parameterPosition(node);
+    if(position === undefined) return false;
+    if(esTreeDecorators(position.parameters[position.index]).length > 0) return true;
+
+    const [options] = context.options as [unknown];
+    const argumentsSetting = options instanceof Object && 'args' in options ? options.args : 'after-used';
+    if(argumentsSetting !== 'after-used') return false;
+    return position.parameters.slice(position.index + 1).some(function(later) {
+        return esTreeDecorators(later).length > 0;
+    });
+}
+
+/*
+ * True when a reference sits where the compiler expects a constructor: its contextual type, or a member of
+ * it when it is a union, has a construct signature. A contextual type identical to the reference's own
+ * type is inferred from the argument itself, a generic parameter's, and proves nothing, so it doesn't count
+ */
+function isConstructorSlot(checker: TypeScript.TypeChecker, reference: TypeScript.Expression): boolean {
+    const contextualType = checker.getContextualType(reference);
+    if(contextualType === undefined || contextualType === checker.getTypeAtLocation(reference)) return false;
+    const parts = contextualType.isUnion() ? contextualType.types : [contextualType];
+    return parts.some(function(part) {
+        return part.getConstructSignatures().length > 0;
+    });
+}
+
+/*
+ * True when the empty class a binding names does a job no other token could, cohere's
+ * noExtraneousClassEmptyIsLoadBearing: another class in the file extends it, or every value use of it goes
+ * into a position typed as a constructor. A use as a type is not counted either way, and a binding that
+ * leaves the file, by an `export` or an export specifier, is never load-bearing, since a use this cannot
+ * see would decide it. A class nothing references is still reported
+ */
+function isLoadBearingBinding(checker: TypeScript.TypeChecker, name: TypeScript.Identifier): boolean {
+    const symbol = checker.getSymbolAtLocation(name);
+    if(symbol === undefined) return false;
+
+    let extended = false;
+    let escapes = false;
+    let valueUses = 0;
+    let constructorSlots = 0;
+    function visit(node: TypeScript.Node): void {
+        if(escapes) return;
+        if(
+            TypeScript.isExportSpecifier(node) &&
+            node.parent.parent.moduleSpecifier === undefined &&
+            (node.propertyName ?? node.name).text === name.text
+        ) {
+            escapes = true;
+            return;
+        }
+        if(
+            TypeScript.isIdentifier(node) &&
+            node !== name &&
+            node.text === name.text &&
+            checker.getSymbolAtLocation(node) === symbol
+        ) {
+            if(TypeScript.isExportAssignment(node.parent)) {
+                escapes = true;
+                return;
+            }
+            // A class's `extends` is the base shape. An `implements` clause and an interface's `extends` name
+            // the class only as a type, so they count neither way. cohere's checker resolves those to a
+            // symbol other than the class's and so never reaches them; TypeScript's resolves an interface's
+            // `extends` to the class itself, so the clause is told apart by what holds it
+            if(
+                TypeScript.isExpressionWithTypeArguments(node.parent) &&
+                TypeScript.isHeritageClause(node.parent.parent)
+            ) {
+                if(
+                    node.parent.parent.token === TypeScript.SyntaxKind.ExtendsKeyword &&
+                    TypeScript.isClassLike(node.parent.parent.parent)
+                ) {
+                    extended = true;
+                }
+            }
+            else if(!TypeScript.isPartOfTypeNode(node)) {
+                valueUses += 1;
+                if(isConstructorSlot(checker, node)) constructorSlots += 1;
+            }
+        }
+        TypeScript.forEachChild(node, visit);
+    }
+    TypeScript.forEachChild(name.getSourceFile(), visit);
+
+    return !escapes && (extended || (valueUses > 0 && constructorSlots === valueUses));
+}
+
+/*
+ * True for an empty class no-extraneous-class reports that cohere rules load-bearing, by @system_cohere's
+ * ruling of 2026-10-03 (#ynneze5, Base's tests, cohere bb8cea67 and bf19ee8b). The rule reports a named
+ * declaration on its name and a class expression on the class. A declaration is judged by its own binding,
+ * a class expression bound to a variable by that variable's, and any other class expression by its own
+ * position, `{ target: class Target {} }` in a property typed as a constructor
+ */
+function isLoadBearingEmptyClass(node: TypeScriptEsTree.Node, context: RuleContextType): boolean {
+    const information = typeInformation(context);
+    if(information === undefined) return false;
+    const classNode =
+        node.parent?.type === AST_NODE_TYPES.ClassDeclaration && node.parent.id === node ? node.parent : node;
+
+    if(classNode.type === AST_NODE_TYPES.ClassDeclaration) {
+        const exported =
+            classNode.parent.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+            classNode.parent.type === AST_NODE_TYPES.ExportDefaultDeclaration;
+        const name = classNode.id === null ? undefined : information.typeScriptNode(classNode.id);
+        return (
+            !exported &&
+            name !== undefined &&
+            TypeScript.isIdentifier(name) &&
+            isLoadBearingBinding(information.checker, name)
+        );
+    }
+    if(classNode.type !== AST_NODE_TYPES.ClassExpression) return false;
+
+    const declarator = classNode.parent;
+    if(declarator.type === AST_NODE_TYPES.VariableDeclarator && declarator.init === classNode) {
+        if(declarator.id.type !== AST_NODE_TYPES.Identifier) return false;
+        const exported = declarator.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
+        const name = information.typeScriptNode(declarator.id);
+        return !exported && TypeScript.isIdentifier(name) && isLoadBearingBinding(information.checker, name);
+    }
+    const expression = information.typeScriptNode(classNode);
+    return TypeScript.isClassExpression(expression) && isConstructorSlot(information.checker, expression);
+}
+
 // typescript-eslint types its plugin loosely for compatibility, without its rules, so they are read here
 const typeScriptEsLintRules: Record<string, RuleModuleType> =
     'rules' in TypeScriptEsLint.plugin ? (TypeScriptEsLint.plugin.rules as Record<string, RuleModuleType>) : {};
@@ -343,7 +673,7 @@ function typeScriptEsLintRule(name: string): RuleModuleType {
     return rule;
 }
 
-// typescript-eslint's plugin, with five rules taught cohere's rulings
+// typescript-eslint's plugin, with seven rules taught cohere's rulings
 export const NexusTypeScriptEsLintPlugin = {
     ...TypeScriptEsLint.plugin,
     rules: {
@@ -363,7 +693,22 @@ export const NexusTypeScriptEsLintPlugin = {
         'no-misused-spread': ruleWithoutReportsOn(
             typeScriptEsLintRule('no-misused-spread'),
             function(node, context, messageId) {
-                return messageId === 'noStringSpread';
+                return (
+                    messageId === 'noStringSpread' ||
+                    (messageId === 'noClassInstanceSpreadInObject' && isCompleteInstanceSpread(node, context))
+                );
+            },
+        ),
+        'no-unused-vars': ruleWithoutReportsOn(
+            typeScriptEsLintRule('no-unused-vars'),
+            function(node, context, messageId) {
+                return messageId === 'unusedVar' && isDecoratedOrShieldedBinding(node, context);
+            },
+        ),
+        'no-extraneous-class': ruleWithoutReportsOn(
+            typeScriptEsLintRule('no-extraneous-class'),
+            function(node, context, messageId) {
+                return messageId === 'empty' && isLoadBearingEmptyClass(node, context);
             },
         ),
         'prefer-nullish-coalescing': ruleWithoutReportsOn(

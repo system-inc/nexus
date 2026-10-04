@@ -499,6 +499,8 @@ const eslintTwinOfCohereRule: Record<string, string> = {
     'max-classes-per-file': 'nexus/max-classes-per-file',
     // nexus/logical-assignment-operators is silent inside a compiled React function (LogicalAssignmentOperatorsRule.ts)
     'logical-assignment-operators': 'nexus/logical-assignment-operators',
+    // nexus/no-use-before-define exempts an unorderable cycle that cannot run early (NoUseBeforeDefineRule.ts)
+    'no-use-before-define': 'nexus/no-use-before-define',
 };
 
 /*
