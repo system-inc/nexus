@@ -38,6 +38,15 @@ export interface CommandLineInterfaceCommandInterface {
      * success half is declared here.
      */
     successGlyph?: string;
+
+    /*
+     * Whether this run prints its own verdict line, so the exit footer stays out. A command whose child
+     * ends with a footer of its own (cohere's, under `s c`) would otherwise end with two verdicts, and
+     * the second, timing the wrapper rather than the work, is the one a reader trusts last. Read with
+     * the command's arguments, since the answer can turn on them: `--linter eslint` has no footer of
+     * its own to defer to.
+     */
+    printsItsOwnFooter?: (commandArguments: string[]) => boolean;
 }
 
 /*
@@ -229,7 +238,7 @@ export abstract class CommandLineInterface {
         }
 
         if(resolved.command.run) {
-            this.startExitFooter(resolved.command);
+            this.startExitFooter(resolved.command, resolved.remainingArguments);
             await resolved.command.run(resolved.remainingArguments);
             return;
         }
@@ -250,15 +259,16 @@ export abstract class CommandLineInterface {
     }
 
     /*
-     * Arm the success/failure footer for a command that declares a glyph.
+     * Arm the success/failure footer for a command that declares a glyph, unless this run prints its
+     * own (printsItsOwnFooter).
      *
      * This hangs on process 'exit' rather than wrapping the await, because a command that calls
      * process.exit() itself (which several do, to propagate a child process's status) never returns
      * to the dispatcher. The exit hook fires either way, so the footer cannot be skipped by the
      * very failures it exists to report.
      */
-    protected startExitFooter(command: CommandLineInterfaceCommandInterface): void {
-        if(!command.successGlyph) {
+    protected startExitFooter(command: CommandLineInterfaceCommandInterface, commandArguments: string[]): void {
+        if(!command.successGlyph || command.printsItsOwnFooter?.(commandArguments)) {
             return;
         }
 
