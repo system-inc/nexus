@@ -28,8 +28,13 @@ export default createLintRule<[], MessageIdsType>({
         // Helper function to check if a JSDoc comment is just a single-line description
         function isSingleLineJsDoc(comment: TypeScriptEsTree.Comment): boolean {
             const text = comment.value.trim();
-            // Check if it's a JSDoc comment
-            if(comment.type === AST_TOKEN_TYPES.Block && text.startsWith('*')) {
+            /*
+             * A JSDoc comment opens with `/**`, so its value starts with the star itself. Read before
+             * trimming: a plain block whose second line opens ` * `, as `/*` headers across the tree are
+             * written, trims to the same leading star and read as JSDoc (#cn8sthd, six headers on ahra).
+             * cohere's port asks the same question of the opening, `IsJsDoc`.
+             */
+            if(comment.type === AST_TOKEN_TYPES.Block && comment.value.startsWith('*')) {
                 const lines: string[] = text.split('\n').map((line: string) => line.trim());
                 // Remove leading and trailing asterisks
                 const cleanLines: string[] = lines
