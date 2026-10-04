@@ -414,6 +414,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // A type the initializer already states, said twice; and String#match where RegExp#exec says what it does
     '@typescript-eslint/no-inferrable-types': 'error',
     '@typescript-eslint/prefer-regexp-exec': 'error',
+    // One declaration per statement, so each binding reads, moves and deletes on its own line
+    'one-var': ['error', 'never'],
     'no-unneeded-ternary': 'error',
     'no-useless-concat': 'error',
     '@typescript-eslint/no-unnecessary-template-expression': 'error',
