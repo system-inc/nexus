@@ -13,7 +13,7 @@ import TypeScriptEsLint from 'typescript-eslint';
 import { withNexusTypeScriptEsLintPlugin } from '@nexus/code-quality/lint/NexusTypeScriptEsLintPlugin';
 
 /*
- * Each source is linted by ESLint with the two wrapped rules on and type information, as a consumer runs
+ * Each source is linted by ESLint with the four wrapped rules on and type information, as a consumer runs
  * them, and the rule ids it reports are compared. The quiet rows are cohere's exemption; the reporting
  * rows are what the exemption must not reach, so a filter wider than cohere's fails here.
  */
@@ -37,6 +37,8 @@ async function reportedRules(source: string): Promise<string[]> {
                         '@typescript-eslint/no-unused-vars': 'off',
                         '@typescript-eslint/no-unused-private-class-members': 'error',
                         '@typescript-eslint/no-unnecessary-type-parameters': 'error',
+                        '@typescript-eslint/no-misused-spread': 'error',
+                        '@typescript-eslint/no-confusing-void-expression': 'error',
                     },
                 },
             ],
@@ -166,5 +168,63 @@ void test('a return-only type parameter that can be a cast still reports', async
             'export function make<ValueType>(input: string): ValueType {\n    console.info(input);\n    return null as unknown as ValueType;\n}\n',
         ),
         ['@typescript-eslint/no-unnecessary-type-parameters'],
+    );
+});
+
+void test('a string spread is quiet, as in cohere: into an array and into a call', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            "export function latin(text: string): string {\n    return [...text].filter(function(character) {\n        return character.charCodeAt(0) <= 0xff;\n    }).join('');\n}\n",
+        ),
+        [],
+    );
+    assert.deepEqual(
+        await reportedRules('export function show(text: string): void {\n    console.info(...text);\n}\n'),
+        [],
+    );
+});
+
+void test('a spread that loses data still reports: a Map and a Promise into an object', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            'export function copy(values: Map<string, number>): object {\n    return { ...values };\n}\n',
+        ),
+        ['@typescript-eslint/no-misused-spread'],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export function copy(pending: Promise<number>): object {\n    return { ...pending };\n}\n',
+        ),
+        ['@typescript-eslint/no-misused-spread'],
+    );
+});
+
+void test('an undefined-typed expression in a value position is quiet, as in cohere', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            'declare function first<ItemType>(values: ItemType[]): ItemType | undefined;\ndeclare function nothing(): undefined;\nexport async function probe(pending: Promise<undefined>): Promise<unknown[]> {\n    const firstValue = first([]);\n    const settled = await pending;\n    const empty = nothing();\n    return [firstValue, settled, empty];\n}\n',
+        ),
+        [],
+    );
+});
+
+void test('a void-typed expression in a value position still reports, a constrained type parameter included', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            'declare function sideEffect(): void;\nexport function control(): unknown {\n    const result = sideEffect();\n    return result;\n}\n',
+        ),
+        ['@typescript-eslint/no-confusing-void-expression'],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export function run<ResultType extends void>(make: () => ResultType, fallback: ResultType): unknown {\n    const result = make();\n    return [result, fallback];\n}\n',
+        ),
+        ['@typescript-eslint/no-confusing-void-expression'],
+    );
+    assert.deepEqual(
+        await reportedRules(
+            'export async function settle(pending: Promise<void>): Promise<unknown> {\n    const settled = await pending;\n    return settled;\n}\n',
+        ),
+        ['@typescript-eslint/no-confusing-void-expression'],
     );
 });

@@ -1,5 +1,5 @@
 /*
- * typescript-eslint's plugin, with two of its rules taught the exemption cohere makes for a nominal brand.
+ * typescript-eslint's plugin, with four of its rules taught where cohere decides differently by ruling.
  *
  * A `declare` field emits nothing at runtime. Its job is to make a type nominal, as Base's
  * `declare private readonly __brand: MessageType` ties a binding to its message type, so nothing reading
@@ -9,7 +9,14 @@
  * typescript-eslint reports both. That is a difference in what the engines decide, which the parity check
  * cannot see, since both run the rule (#jzhxc0y).
  *
- * The two rules here run typescript-eslint's own implementation and drop a report only on exactly those
+ * Two more follow cohere's rulings the same way (#cn8sthd). `@typescript-eslint/no-misused-spread` reports
+ * no string spread, by Kirk's ruling of 2026-10-01: spread is the correct code-point iteration, and the
+ * rule's only repair, `Array.from(text)`, is the same iteration under another name (cohere's
+ * no_misused_spread.md). `@typescript-eslint/no-confusing-void-expression` reports an expression typed
+ * `void`, not one typed `undefined`: `void` says there is no result, while `undefined` is a value somebody
+ * returned on purpose (cohere's no_confusing_void_expression.md).
+ *
+ * The rules here run typescript-eslint's own implementation and drop a report only on exactly those
  * shapes, nothing wider. Everything else in the plugin is typescript-eslint's, unchanged.
  *
  * Flat config refuses a second plugin object under one name ("Cannot redefine plugin"), so this plugin
@@ -20,6 +27,7 @@
 
 // Dependencies - Third-party
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+import * as TypeScript from 'typescript';
 import TypeScriptEsLint from 'typescript-eslint';
 
 // Dependencies - Types
@@ -27,12 +35,12 @@ import type { TSESLint as TypeScriptEsLintUtilities, TSESTree as TypeScriptEsTre
 
 type RuleModuleType = TypeScriptEsLintUtilities.RuleModule<string, readonly unknown[]>;
 
-// A rule that runs another rule and drops each report whose node the exemption names
+// A rule that runs another rule and drops each report whose node, or message, the exemption names
 type RuleContextType = Parameters<RuleModuleType['create']>[0];
 
 function ruleWithoutReportsOn(
     rule: RuleModuleType,
-    isExempt: (node: TypeScriptEsTree.Node, context: RuleContextType) => boolean,
+    isExempt: (node: TypeScriptEsTree.Node, context: RuleContextType, messageId: string) => boolean,
 ): RuleModuleType {
     return {
         ...rule,
@@ -40,7 +48,10 @@ function ruleWithoutReportsOn(
             const filteringContext = Object.create(context, {
                 report: {
                     value: function(descriptor: TypeScriptEsLintUtilities.ReportDescriptor<string>) {
-                        if('node' in descriptor && isExempt(descriptor.node as TypeScriptEsTree.Node, context)) {
+                        if(
+                            'node' in descriptor &&
+                            isExempt(descriptor.node as TypeScriptEsTree.Node, context, descriptor.messageId)
+                        ) {
                             return;
                         }
                         context.report(descriptor);
@@ -311,6 +322,24 @@ function isTypeWitnessParameter(node: TypeScriptEsTree.Node): boolean {
     return insideReturn && !outsideReturn;
 }
 
+/*
+ * True for an expression typed `undefined` rather than `void`, which is the node no-confusing-void-expression
+ * reports on. The rule asks for `TypeFlags.VoidLike`, void or undefined, of the expression's constrained
+ * type; cohere asks for `TypeFlags.Void` alone, so a report whose type carries no Void flag is one cohere
+ * does not make. Without type information it cannot read the type and exempts nothing
+ */
+function isUndefinedNotVoid(node: TypeScriptEsTree.Node, context: RuleContextType): boolean {
+    const services = context.sourceCode.parserServices;
+    if(services?.program === undefined || services.program === null || services.esTreeNodeToTSNodeMap === undefined) {
+        return false;
+    }
+    const checker = services.program.getTypeChecker();
+    // The constrained type, as typescript-eslint's getConstrainedTypeAtLocation reads it
+    const type = checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
+    const constrainedType = checker.getBaseConstraintOfType(type) ?? type;
+    return (constrainedType.flags & TypeScript.TypeFlags.Void) === 0;
+}
+
 // typescript-eslint types its plugin loosely for compatibility, without its rules, so they are read here
 const typeScriptEsLintRules: Record<string, RuleModuleType> =
     'rules' in TypeScriptEsLint.plugin ? (TypeScriptEsLint.plugin.rules as Record<string, RuleModuleType>) : {};
@@ -325,7 +354,7 @@ function typeScriptEsLintRule(name: string): RuleModuleType {
     return rule;
 }
 
-// typescript-eslint's plugin, with its two brand-blind rules taught cohere's exemption
+// typescript-eslint's plugin, with four rules taught cohere's rulings
 export const NexusTypeScriptEsLintPlugin = {
     ...TypeScriptEsLint.plugin,
     rules: {
@@ -340,6 +369,18 @@ export const NexusTypeScriptEsLintPlugin = {
             typeScriptEsLintRule('no-unnecessary-type-parameters'),
             function(node) {
                 return isPhantomBrandParameter(node) || isTypeWitnessParameter(node);
+            },
+        ),
+        'no-misused-spread': ruleWithoutReportsOn(
+            typeScriptEsLintRule('no-misused-spread'),
+            function(node, context, messageId) {
+                return messageId === 'noStringSpread';
+            },
+        ),
+        'no-confusing-void-expression': ruleWithoutReportsOn(
+            typeScriptEsLintRule('no-confusing-void-expression'),
+            function(node, context) {
+                return isUndefinedNotVoid(node, context);
             },
         ),
     },
