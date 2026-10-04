@@ -209,7 +209,7 @@ export class BaseErrorSerializer {
      * @returns Sanitized error safe for external consumption.
      */
     toClientErrorData(mask = false): BaseErrorDataType {
-        return this.serializeClientErrorData(mask, new WeakSet());
+        return this.serializeClientErrorData(mask, []);
     }
 
     /**
@@ -217,10 +217,11 @@ export class BaseErrorSerializer {
      * only de-cycles causes it rebuilds — an already-`BaseErrorData`-shaped
      * error is returned as-is, so a cyclic cause chain survives into
      * serialization and would recurse until the stack overflows. Tracking the
-     * cause objects seen so far breaks the cycle here regardless of shape.
+     * cause objects seen so far breaks the cycle here regardless of shape. Each level
+     * hands the next the errors above it plus its own.
      */
-    private serializeClientErrorData(mask: boolean, seen: WeakSet<object>): BaseErrorDataType {
-        seen.add(this.error);
+    private serializeClientErrorData(mask: boolean, seenAbove: readonly object[]): BaseErrorDataType {
+        const seen = [...seenAbove, this.error];
 
         const baseError: MutableType<BaseErrorDataType> = {
             name: this.error.name,
@@ -230,7 +231,7 @@ export class BaseErrorSerializer {
         };
 
         if(this.error.cause) {
-            baseError.cause = seen.has(this.error.cause)
+            baseError.cause = seen.includes(this.error.cause)
                 ? createBaseErrorData('Circular reference detected in error cause chain')
                 : new BaseErrorSerializer(this.error.cause).serializeClientErrorData(mask, seen);
         }

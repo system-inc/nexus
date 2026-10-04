@@ -30,22 +30,19 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
  *
  * Only plain objects are descended into, so arrays, Dates, and class instances land whole at their
  * dashed key rather than being torn apart into indices. The dash separator (rather than a dot) is what
- * makes the output usable directly as CSS custom property or data attribute names. `parentKey` and
- * `result` belong to the recursion; callers pass the object alone.
+ * makes the output usable directly as CSS custom property or data attribute names. `parentKey`
+ * belongs to the recursion; callers pass the object alone.
  *
  * @example
  * flattenObject({ color: { text: 'red' }, size: 2 }) // Returns { 'color-text': 'red', size: 2 }
  */
-export function flattenObject(
-    object: Record<string, unknown>,
-    parentKey = '',
-    result: Record<string, unknown> = {},
-): Record<string, unknown> {
+export function flattenObject(object: Record<string, unknown>, parentKey = ''): Record<string, unknown> {
+    const result: Record<string, unknown> = {};
     for(const [key, value] of Object.entries(object)) {
         const newKey = parentKey ? `${parentKey}-${key}` : key;
 
         if(isPlainObject(value)) {
-            flattenObject(value, newKey, result);
+            Object.assign(result, flattenObject(value, newKey));
         }
         else {
             result[newKey] = value;

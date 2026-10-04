@@ -45,46 +45,37 @@ export interface ComponentFileAnalysisInterface {
 // moves to the next file.
 const analysisCache = new WeakMap<TypeScriptEsTree.Program, ComponentFileAnalysisInterface>();
 
-// Helper — collect a component from a FunctionDeclaration if it qualifies.
+// Helper — the component a FunctionDeclaration declares, if it qualifies. Each caller hands
+// over a distinct declaration node, so the same function is never collected twice.
 function collectFromFunctionDeclaration(
     node: TypeScriptEsTree.FunctionDeclaration,
     isExportedNamed: boolean,
     isNested: boolean,
-    out: ComponentDeclarationInterface[],
-): void {
+): ComponentDeclarationInterface[] {
     const functionName = node.id?.name;
-    if(!functionName) return;
-    if(!isComponentName(functionName)) return;
-    if(!isLikelyReactComponent(node)) return;
+    if(!functionName) return [];
+    if(!isComponentName(functionName)) return [];
+    if(!isLikelyReactComponent(node)) return [];
 
-    // Avoid duplicate entries for the same function
-    for(const existing of out) {
-        if(existing.name === functionName && existing.functionNode === node) {
-            // Update export status if needed
-            if(isExportedNamed) {
-                existing.isExportedNamed = true;
-            }
-            return;
-        }
-    }
-
-    out.push({
-        name: functionName,
-        node: node.id ?? node,
-        functionNode: node,
-        isNested,
-        isExportedNamed,
-        isExportedDefault: false,
-    });
+    return [
+        {
+            name: functionName,
+            node: node.id ?? node,
+            functionNode: node,
+            isNested,
+            isExportedNamed,
+            isExportedDefault: false,
+        },
+    ];
 }
 
-// Helper — collect components from a VariableDeclaration's declarators.
+// Helper — the components a VariableDeclaration's declarators declare.
 function collectFromVariableDeclaration(
     node: TypeScriptEsTree.VariableDeclaration,
     isExportedNamed: boolean,
     isNested: boolean,
-    out: ComponentDeclarationInterface[],
-): void {
+): ComponentDeclarationInterface[] {
+    const out: ComponentDeclarationInterface[] = [];
     for(const declarator of node.declarations) {
         if(declarator.id.type !== AST_NODE_TYPES.Identifier) continue;
         if(!isComponentName(declarator.id.name)) continue;
@@ -141,6 +132,7 @@ function collectFromVariableDeclaration(
             });
         }
     }
+    return out;
 }
 
 // Helper — dispatch statement types for collection.
@@ -148,14 +140,14 @@ function collectFromStatement(
     statement: TypeScriptEsTree.Statement | TypeScriptEsTree.ProgramStatement,
     isExportedNamed: boolean,
     isNested: boolean,
-    out: ComponentDeclarationInterface[],
-): void {
+): ComponentDeclarationInterface[] {
     if(statement.type === AST_NODE_TYPES.FunctionDeclaration) {
-        collectFromFunctionDeclaration(statement, isExportedNamed, isNested, out);
+        return collectFromFunctionDeclaration(statement, isExportedNamed, isNested);
     }
-    else if(statement.type === AST_NODE_TYPES.VariableDeclaration) {
-        collectFromVariableDeclaration(statement, isExportedNamed, isNested, out);
+    if(statement.type === AST_NODE_TYPES.VariableDeclaration) {
+        return collectFromVariableDeclaration(statement, isExportedNamed, isNested);
     }
+    return [];
 }
 
 // Function — getComponentFileAnalysis
@@ -172,15 +164,15 @@ export function getComponentFileAnalysis(programNode: TypeScriptEsTree.Program):
 
     // First pass: collect all component declarations and export info
     for(const statement of programNode.body) {
-        collectFromStatement(statement, false, false, components);
+        components.push(...collectFromStatement(statement, false, false));
 
         if(statement.type === AST_NODE_TYPES.ExportNamedDeclaration) {
             if(statement.declaration) {
                 if(statement.declaration.type === AST_NODE_TYPES.FunctionDeclaration) {
-                    collectFromFunctionDeclaration(statement.declaration, true, false, components);
+                    components.push(...collectFromFunctionDeclaration(statement.declaration, true, false));
                 }
                 else if(statement.declaration.type === AST_NODE_TYPES.VariableDeclaration) {
-                    collectFromVariableDeclaration(statement.declaration, true, false, components);
+                    components.push(...collectFromVariableDeclaration(statement.declaration, true, false));
                 }
             }
 
@@ -223,7 +215,7 @@ export function getComponentFileAnalysis(programNode: TypeScriptEsTree.Program):
             else if(statement.declaration.type === AST_NODE_TYPES.FunctionDeclaration && statement.declaration.id) {
                 defaultExportedNames.add(statement.declaration.id.name);
                 // Also collect as a component if it qualifies
-                collectFromFunctionDeclaration(statement.declaration, false, false, components);
+                components.push(...collectFromFunctionDeclaration(statement.declaration, false, false));
             }
         }
     }
