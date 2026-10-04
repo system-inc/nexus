@@ -85,7 +85,7 @@ describe('PromiseGroup', function() {
             results.push(await next2);
             results.push(await next3);
 
-            expect(results.sort()).toEqual([1, 2, 3]);
+            expect(results.toSorted((first, second) => first - second)).toEqual([1, 2, 3]);
             expect(group.size).toBe(0);
         });
 
@@ -173,7 +173,7 @@ describe('PromiseGroup', function() {
 
             const results = await Promise.all([next1Promise, next2Promise, next3Promise]);
 
-            expect(results.sort()).toEqual([1, 2, 3]);
+            expect(results.toSorted((first, second) => first - second)).toEqual([1, 2, 3]);
             expect(group.size).toBe(0);
         });
 
@@ -306,7 +306,7 @@ describe('PromiseGroup', function() {
                 results.push(value);
             }
 
-            expect(results.sort()).toEqual([1, 2, 3, 4, 5]);
+            expect(results.toSorted((first, second) => first - second)).toEqual([1, 2, 3, 4, 5]);
             expect(group.size).toBe(0);
         });
 
@@ -381,7 +381,7 @@ describe('PromiseGroup', function() {
             const result1 = await next1;
             const result2 = await next2;
 
-            expect([result1, result2].sort()).toEqual([1, 2]);
+            expect([result1, result2].toSorted((first, second) => first - second)).toEqual([1, 2]);
         });
 
         it('should handle empty group after all promises consumed', async function() {
