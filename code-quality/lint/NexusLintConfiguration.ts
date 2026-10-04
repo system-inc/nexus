@@ -466,6 +466,10 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'prefer-object-spread': 'error',
     'prefer-object-has-own': 'error',
     'prefer-regex-literals': 'error',
+    // A template says the string's shape in one place; `+` across literals and values makes the reader assemble it
+    'prefer-template': 'error',
+    // `{ value }` for `{ value: value }`. Properties only: methods keep the house's explicit `name: function() {}`
+    'object-shorthand': ['error', 'properties'],
     '@typescript-eslint/prefer-find': 'error',
     '@typescript-eslint/prefer-includes': 'error',
     '@typescript-eslint/prefer-for-of': 'error',
