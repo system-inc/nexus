@@ -640,6 +640,7 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/concurrency-no-lost-update': cohereOnlyReason,
     'nexus/consistency-no-iso-string-date-cut': cohereOnlyReason,
     'nexus/correctness-no-callback-in-parse-try': cohereOnlyReason,
+    'nexus/correctness-no-caller-data-mutation': cohereOnlyReason,
     'nexus/correctness-no-collection-misuse': cohereOnlyReason,
     'nexus/correctness-no-discarded-outcome': cohereOnlyReason,
     'nexus/correctness-no-discarded-pure-result': cohereOnlyReason,
