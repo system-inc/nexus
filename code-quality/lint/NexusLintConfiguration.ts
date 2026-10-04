@@ -583,6 +583,7 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'nexus/correctness-no-import-cycle-load-time-read': cohereOnlyReason,
     'nexus/correctness-no-leaked-number-render': cohereOnlyReason,
     'nexus/correctness-no-mock-on-module-namespace': cohereOnlyReason,
+    'nexus/correctness-no-nullish-stripping-assertion': cohereOnlyReason,
     'nexus/correctness-no-test-on-global-regex': cohereOnlyReason,
     'nexus/correctness-no-uncleared-race-timeout': cohereOnlyReason,
     'nexus/correctness-require-blocking-standard-streams': cohereOnlyReason,
