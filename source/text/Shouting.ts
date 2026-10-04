@@ -540,6 +540,36 @@ function maskIndentedCodeBlocks(text: string): string {
 }
 
 /*
+ * Blank a double-quoted phrase that a comment's reflow split across a line break. A comment wraps like
+ * prose, so `"the caller's job and you must NOT"` can end up with its opening half on one line and its
+ * closing half behind the next line's gutter, and the capitals inside a quote the writer closed then read
+ * as shouting.
+ *
+ * Runs after the one-line pass, which pairs every two quotes sharing a line, so each line holds at most
+ * one quote by now. Only those leftovers pair, and only across one wrap: the leftover on a line with the
+ * leftover on the very next line. Pairing freely across lines would let a stray inch mark (`a 5" board`)
+ * open a span that eats a later quote's opening; confined this way, the pass can only blank text. This is
+ * cohere's `maskWrappedDoubleQuotes` in shouting.go, so both engines read one comment alike (#dhaawhz).
+ */
+function maskWrappedDoubleQuotes(text: string): string {
+    if(!text.includes('\n') || (text.match(/"/g) ?? []).length < 2) return text;
+
+    const lines = text.split('\n');
+    for(let index = 0; index + 1 < lines.length; index++) {
+        const line = lines[index] ?? '';
+        const nextLine = lines[index + 1] ?? '';
+        const opening = line.indexOf('"');
+        if(opening < 0) continue;
+        const closing = nextLine.indexOf('"');
+        if(closing < 0) continue;
+        lines[index] = line.slice(0, opening) + ' '.repeat(line.length - opening);
+        // The closing quote is blanked with the rest, so it cannot also open a pair with the line after it
+        lines[index + 1] = ' '.repeat(closing + 1) + nextLine.slice(closing + 1);
+    }
+    return lines.join('\n');
+}
+
+/*
  * Blank out anything that is code, so nothing inside it is ever read as shouting: fenced blocks,
  * inline backticks, and lines that are plainly a command the reader is meant to run.
  *
@@ -585,6 +615,7 @@ export function maskCodeAndCommands(text: string): string {
     masked = masked.replace(/"[^"\n]*"/g, function(match) {
         return ' '.repeat(match.length);
     });
+    masked = maskWrappedDoubleQuotes(masked);
 
     /*
      * Single-quoted tokens, which are how this codebase writes a string literal.

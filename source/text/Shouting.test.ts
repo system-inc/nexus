@@ -22,6 +22,20 @@ describe('maskCodeAndCommands', function() {
         expect(maskCodeAndCommands("use 'RENAME COLUMN' here")).not.toContain('RENAME');
     });
 
+    // A double-quoted phrase a comment wrapped onto the next line is still a quote, as cohere reads it (#dhaawhz)
+    it('masks a double-quoted phrase that wraps onto the next line', function() {
+        const body = '"the caller\'s job\n * and you must NOT" still cannot pair';
+        const masked = maskCodeAndCommands(body);
+        expect(masked).not.toContain('NOT');
+        expect(masked.length).toBe(body.length);
+    });
+
+    // Only a leftover quote on the very next line pairs, so a stray inch mark opens nothing
+    it('leaves capitals after a stray inch mark visible', function() {
+        expect(maskCodeAndCommands('a 5" board, and then we SHOUT here\nno quote on this line')).toContain('SHOUT');
+        expect(maskCodeAndCommands('a 5" board\nnothing here\nand you must NOT" twice')).toContain('NOT');
+    });
+
     // The same words unquoted are still visible to the shouting check.
     it('leaves bare capitals visible', function() {
         expect(maskCodeAndCommands('RENAME COLUMN here')).toContain('RENAME');
