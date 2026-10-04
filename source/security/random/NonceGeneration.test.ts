@@ -41,7 +41,7 @@ describe('NonceGeneration', function() {
 
             // Split into pairs and check each is 2 characters
             for(let characterIndex = 0; characterIndex < nonce.length; characterIndex += 2) {
-                const hexPair = nonce.substr(characterIndex, 2);
+                const hexPair = nonce.slice(characterIndex, characterIndex + 2);
                 expect(hexPair.length).toBe(2);
                 expect(/^[0-9a-f]{2}$/.test(hexPair)).toBe(true);
             }
