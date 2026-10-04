@@ -558,7 +558,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
      */
     'guard-for-in': 'off',
     'no-inner-declarations': 'error',
-    // Off: block-scoped let and const already give each iteration its own binding; the bug it guards is a var-era one
+    // Off, as in cohere: it can't tell a closure run inside the iteration from one run after it, or a flag shared on
+    // purpose from a stale capture. Of 15 findings across ahra and api, none was a defect, and no-var removes the var form
     'no-loop-func': 'off',
     'no-sequences': 'error',
     'no-return-assign': 'error',
