@@ -408,6 +408,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/prefer-find': 'error',
     '@typescript-eslint/prefer-includes': 'error',
     '@typescript-eslint/prefer-for-of': 'error',
+    // The ternary and if-assignment checks wait on cohere's port (#10kqgs6), so both engines skip them until then
+    '@typescript-eslint/prefer-nullish-coalescing': ['error', { ignoreTernaryTests: true, ignoreIfStatements: true }],
     '@typescript-eslint/prefer-reduce-type-parameter': 'error',
     '@typescript-eslint/prefer-return-this-type': 'error',
     '@typescript-eslint/prefer-function-type': 'error',
