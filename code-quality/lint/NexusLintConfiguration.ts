@@ -425,6 +425,8 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     // predates `Symbol.iterator` and does nothing on a modern runtime
     'no-caller': 'error',
     'no-iterator': 'error',
+    // Every module is already strict, so a 'use strict' directive in one is noise a reader has to rule out
+    strict: 'error',
 
     /*
      * Comparisons that read as one thing and evaluate as another. `==` runs coercion nobody wrote
@@ -457,8 +459,7 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/prefer-find': 'error',
     '@typescript-eslint/prefer-includes': 'error',
     '@typescript-eslint/prefer-for-of': 'error',
-    // The ternary and if-assignment checks wait on cohere's port (#10kqgs6), so both engines skip them until then
-    '@typescript-eslint/prefer-nullish-coalescing': ['error', { ignoreTernaryTests: true, ignoreIfStatements: true }],
+    '@typescript-eslint/prefer-nullish-coalescing': 'error',
     '@typescript-eslint/prefer-reduce-type-parameter': 'error',
     '@typescript-eslint/prefer-return-this-type': 'error',
     '@typescript-eslint/prefer-function-type': 'error',
