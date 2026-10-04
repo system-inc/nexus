@@ -65,9 +65,9 @@ async function reportedMessageIds(source: string, unwrapped = false): Promise<un
 }
 
 /*
- * The rows of cohere's TestIframeMissingSandboxReportsThePairOnlyOnASameOriginFrame, the same sources with
- * the same verdicts, so one ruling is proved in both engines (#p67vev4). Every row is reported by
- * eslint-plugin-react's own rule, so a quiet row is the wrapper's doing and a reporting row is one the
+ * The rows of cohere's TestIframeMissingSandboxIsSilentOnThePairOnlyOnACrossOriginFrame, the same sources
+ * with the same verdicts, so one ruling is proved in both engines (#p67vev4, #3rxx2y9). Every row is reported
+ * by eslint-plugin-react's own rule, so a quiet row is the wrapper's doing and a reporting row is one the
  * origin check must not reach. The first three quiet rows are www's real embeds with the pair added.
  */
 const rows: { name: string; source: string; reports: boolean }[] = [
@@ -123,25 +123,25 @@ const embedSource = \`https://www.youtube-nocookie.com/embed/\${properties.video
     {
         name: 'a plain string proves nothing',
         source: 'declare const url: string;\n<iframe src={url} sandbox="allow-scripts allow-same-origin" />;',
-        reports: false,
+        reports: true,
     },
     {
         name: 'a template with an empty head proves nothing',
         source: `declare const base: string;
 <iframe src={\`\${base}/embed\`} sandbox="allow-scripts allow-same-origin" />;`,
-        reports: false,
+        reports: true,
     },
     {
         name: 'a lone slash head may become protocol relative',
         source: `declare const path: string;
 <iframe src={\`/\${path}\`} sandbox="allow-scripts allow-same-origin" />;`,
-        reports: false,
+        reports: true,
     },
     {
         name: 'a scheme-shaped head with no delimiter yet',
         source: `declare const rest: string;
 <iframe src={\`about\${rest}\`} sandbox="allow-scripts allow-same-origin" />;`,
-        reports: false,
+        reports: true,
     },
     {
         name: 'a union of cross-origin literals',
@@ -157,17 +157,17 @@ const embedSource = \`https://www.youtube-nocookie.com/embed/\${properties.video
     {
         name: 'a spread after a relative src may replace it',
         source: 'declare const props: {};\n<iframe src="/embed.html" {...props} sandbox="allow-scripts allow-same-origin" />;',
-        reports: false,
+        reports: true,
     },
     {
         name: 'a spread with no src may supply one',
         source: 'declare const props: {};\n<iframe {...props} sandbox="allow-scripts allow-same-origin" />;',
-        reports: false,
+        reports: true,
     },
     {
         name: 'a bare src has no readable value',
         source: '<iframe src sandbox="allow-scripts allow-same-origin" />;',
-        reports: false,
+        reports: true,
     },
     {
         name: 'createElement with an https src',
@@ -182,7 +182,7 @@ const embedSource = \`https://www.youtube-nocookie.com/embed/\${properties.video
     {
         name: 'createElement with a spread after src',
         source: 'declare const props: {};\nReact.createElement("iframe", { src: "/embed.html", ...props, sandbox: "allow-scripts allow-same-origin" });',
-        reports: false,
+        reports: true,
     },
     {
         name: 'a relative path',
@@ -276,9 +276,34 @@ const embedSource = \`https://www.youtube-nocookie.com/embed/\${properties.video
         source: 'React.createElement("iframe", { src: "https://a.example/", srcDoc: "<p>hi</p>", sandbox: "allow-scripts allow-same-origin" });',
         reports: true,
     },
+    {
+        name: 'an https template whose head stops before the host is complete',
+        source: `declare const host: string;
+<iframe src={\`https://\${host}/embed\`} sandbox="allow-scripts allow-same-origin" />;`,
+        reports: true,
+    },
+    {
+        name: 'an https template whose head stops inside the host',
+        source: `declare const domain: string;
+<iframe src={\`https://cdn.\${domain}/embed\`} sandbox="allow-scripts allow-same-origin" />;`,
+        reports: true,
+    },
+    {
+        name: 'a const naming a relative path',
+        source: 'const embedSource = \'/embed/player.html\';\n<iframe src={embedSource} sandbox="allow-scripts allow-same-origin" />;',
+        reports: true,
+    },
+    {
+        name: 'a let holding a cross-origin template, which a later write can change',
+        source: `declare const id: string;
+let embedSource = \`https://www.youtube-nocookie.com/embed/\${id}\`;
+embedSource = embedSource + '';
+<iframe src={embedSource} sandbox="allow-scripts allow-same-origin" />;`,
+        reports: true,
+    },
 ];
 
-void test("the scripts and same-origin pair reports only on a frame provably in the page's origin, as in cohere", async function() {
+void test('the scripts and same-origin pair is quiet only on a frame provably loading another origin, as in cohere', async function() {
     await Promise.all(
         rows.map(async function(row) {
             assert.deepEqual(

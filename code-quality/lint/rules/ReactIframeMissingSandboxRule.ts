@@ -6,18 +6,21 @@
  * tokens and a framed document in the framing page's own origin, since only then can the frame's script
  * reach the parent and strip its own `sandbox`. A cross-origin document gets its own origin back from
  * `allow-same-origin`, which is what a YouTube player needs for its own storage, and it can reach nothing of
- * ours whatever its tokens. cohere reports the pair only when the frame is provably same-origin (cohere's
- * react/iframe_missing_sandbox.go). www's HomePagePodcastSection embeds youtube-nocookie.com with the pair,
- * so ESLint reported it and cohere did not (#p67vev4).
+ * ours whatever its tokens. cohere is silent on the pair only when the frame is provably cross-origin, and
+ * reports it when the origin is the page's or unknown, since a dynamic `src` that resolves same-origin is the
+ * case the warning exists for (cohere's react/iframe_missing_sandbox.go, #3rxx2y9). www's
+ * HomePagePodcastSection embeds youtube-nocookie.com with the pair, so ESLint reported it and cohere did not
+ * (#p67vev4).
  *
- * This runs the upstream rule and drops an `invalidCombination` report unless the frame provably shares the
- * page's origin, read in member order as cohere reads it. A `srcDoc` always does, and wins over `src`. No
- * `src` at all is `about:blank`, which inherits the parent. A spread, or any member this cannot name, after
- * the last `src` makes the rendered `src` unknown. A `src` value is decided from its text, a template from
- * its head alone, and anything else from its type's string and template literal constituents, where one
- * same-origin constituent is enough. Without type information a value with no text proves nothing. The
- * invalid-token and missing-attribute reports are upstream's, untouched. NexusReactPlugins registers it in
- * place of the upstream rule under the same name, so the engines compare it as `react/iframe-missing-sandbox`.
+ * This runs the upstream rule and drops an `invalidCombination` report only when the frame provably loads
+ * another origin, read in member order as cohere reads it. A `srcDoc` takes the page's origin and wins over
+ * `src`, no `src` at all is `about:blank`, which inherits it, and a spread, or any member this cannot name,
+ * after the last `src` leaves the rendered `src` unknown: all three report. A `src` value is decided from its
+ * text, a template from its head alone, a `const` from its initializer, and anything else from its type's
+ * string and template literal constituents, every one of which must be cross-origin. Without type
+ * information a value with no text proves nothing. The invalid-token and missing-attribute reports are
+ * upstream's, untouched. NexusReactPlugins registers it in place of the upstream rule under the same name, so
+ * the engines compare it as `react/iframe-missing-sandbox`.
  */
 
 // Dependencies - Third-party
@@ -39,15 +42,29 @@ function isScheme(text: string): boolean {
     return /^[a-z][a-z0-9+.-]*$/u.test(text);
 }
 
+// What URL text proves about the framed document's origin
+type OriginType = 'Same' | 'Cross' | 'Unknown';
+
+// The text after an absolute URL's scheme or a protocol-relative `//`: another origin once its host is
+// complete, which a delimiter proves in a prefix, and unknown before
+function hostOrigin(rest: string, complete: boolean): OriginType {
+    const end = rest.search(/[/?#]/u);
+    const host = end === -1 ? rest : rest.slice(0, end);
+    if(host === '' || (end === -1 && !complete)) return 'Unknown';
+    return 'Cross';
+}
+
 /*
- * Whether URL text provably loads a document in the framing page's origin, cohere's
- * iframeMissingSandboxUrlIsSameOrigin. `complete` is false for a template's head, whose substitution may
- * still change what the text means. A relative reference is same-origin, and so are `about:`, `blob:` and
- * `javascript:`, whose documents inherit their creator's origin. An absolute or protocol-relative URL, a
- * `data:` URL and every other scheme prove nothing. The URL parser drops tabs and newlines, strips leading
- * spaces and controls and reads a backslash as a slash, so the text is normalised the same way first
+ * What URL text proves about the framed document's origin, cohere's iframeMissingSandboxClassifyUrl.
+ * `complete` is false for a template's head, whose substitution may still change what the text means. A
+ * relative reference is the page's origin, and so are `about:`, `blob:` and `javascript:`, whose documents
+ * inherit their creator's. An `http:` or `https:` URL or a protocol-relative `//host` whose host is complete
+ * is another origin, as are a `data:` URL, whose origin is opaque, and every other scheme. A prefix that stops
+ * before that is settled is unknown. The URL parser drops tabs and newlines, strips leading spaces and
+ * controls, reads a backslash as a slash and ignores how many slashes follow a special scheme, so the text is
+ * normalised the same way first
  */
-function urlIsSameOrigin(text: string, complete: boolean): boolean {
+function classifyUrl(text: string, complete: boolean): OriginType {
     // Leading spaces and controls are every character at or below U+0020
     let start = 0;
     while(start < text.length && text.charCodeAt(start) <= 0x20) start += 1;
@@ -56,17 +73,21 @@ function urlIsSameOrigin(text: string, complete: boolean): boolean {
         .toLowerCase()
         .replace(/[\t\n\r]/gu, '')
         .replace(/\\/gu, '/');
-    if(normalized.startsWith('//')) return false;
+    if(normalized.startsWith('//')) return hostOrigin(normalized.slice(2), complete);
     const end = normalized.search(/[:/?#]/u);
     // A bare reference like `embed.html` is relative. A prefix with no delimiter yet is not decided:
     // `${scheme}` may still follow it
-    if(end === -1) return complete;
-    if(normalized[end] === ':' && isScheme(normalized.slice(0, end))) {
-        return ['about', 'blob', 'javascript'].includes(normalized.slice(0, end));
+    if(end === -1) return complete ? 'Same' : 'Unknown';
+    const scheme = normalized.slice(0, end);
+    if(normalized[end] === ':' && isScheme(scheme)) {
+        if(['about', 'blob', 'javascript'].includes(scheme)) return 'Same';
+        if(scheme === 'http' || scheme === 'https')
+            return hostOrigin(normalized.slice(end + 1).replace(/^\/+/u, ''), complete);
+        return 'Cross';
     }
     // A lone slash becomes protocol-relative if the substitution after it starts with another
-    if(normalized === '/') return complete;
-    return true;
+    if(normalized === '/' && !complete) return 'Unknown';
+    return 'Same';
 }
 
 // What an iframe's members say about where its document comes from, gathered in member order
@@ -78,7 +99,7 @@ interface FrameInterface {
     opaqueAfterSource: boolean;
 }
 
-// The upstream rule, with each invalidCombination report dropped on a frame not provably same-origin
+// The upstream rule, with each invalidCombination report dropped on a frame provably loading another origin
 export const ReactIframeMissingSandboxRule: Rule.RuleModule = {
     meta: reactIframeMissingSandbox.meta,
     create: function(context) {
@@ -92,40 +113,66 @@ export const ReactIframeMissingSandboxRule: Rule.RuleModule = {
         const checker =
             isTypeScriptProgram(program) && nodeMap instanceof WeakMap ? program.getTypeChecker() : undefined;
 
-        // Whether a value with no text of its own is typed as some string or template literal that is
-        // same-origin. Without type information it proves nothing
-        function typeIsSameOrigin(value: EsTree.Node): boolean {
-            const node: unknown = nodeMap instanceof WeakMap ? nodeMap.get(value) : undefined;
-            if(checker === undefined || !isTypeScriptNode(node)) return false;
+        // Whether a TypeScript node's text fixes another origin: a string literal, a template's head, or, once,
+        // the initializer of a `const` it names
+        function typeScriptTextIsCrossOrigin(node: TypeScript.Node, followConst: boolean): boolean {
+            if(TypeScript.isStringLiteral(node) || TypeScript.isNoSubstitutionTemplateLiteral(node)) {
+                return classifyUrl(node.text, true) === 'Cross';
+            }
+            if(TypeScript.isTemplateExpression(node)) return classifyUrl(node.head.text, false) === 'Cross';
+            if(followConst && checker !== undefined && TypeScript.isIdentifier(node)) {
+                const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+                if(
+                    declaration !== undefined &&
+                    TypeScript.isVariableDeclaration(declaration) &&
+                    (TypeScript.getCombinedNodeFlags(declaration) & TypeScript.NodeFlags.Const) !== 0 &&
+                    declaration.initializer !== undefined
+                ) {
+                    return typeScriptTextIsCrossOrigin(declaration.initializer, false);
+                }
+            }
+            return false;
+        }
+
+        // Whether every value a `src` with no text of its own can take is a string or template literal type
+        // that fixes another origin. Without type information it proves nothing
+        function typeIsCrossOrigin(node: TypeScript.Node): boolean {
+            if(checker === undefined) return false;
             const type = checker.getTypeAtLocation(node);
-            return (type.isUnion() ? type.types : [type]).some(function(part) {
-                if(part.isStringLiteral()) return urlIsSameOrigin(part.value, true);
+            return (type.isUnion() ? type.types : [type]).every(function(part) {
+                if(part.isStringLiteral()) return classifyUrl(part.value, true) === 'Cross';
                 if((part.flags & TypeScript.TypeFlags.TemplateLiteral) !== 0) {
                     const [head] = (part as TypeScript.TemplateLiteralType).texts;
-                    return head !== undefined && urlIsSameOrigin(head, false);
+                    return head !== undefined && classifyUrl(head, false) === 'Cross';
                 }
                 return false;
             });
         }
 
-        // Whether a `src` value is same-origin: its text when it has one, a template's head, else its type
-        function valueIsSameOrigin(source: EsTree.Node | null): boolean {
+        // Whether a `src` value provably loads another origin: its text when it has one, a template's head, a
+        // `const`'s initializer, else its type
+        function valueIsCrossOrigin(source: EsTree.Node | null): boolean {
             if(source === null) return false;
-            if(source.type === 'Literal')
-                return typeof source.value === 'string' && urlIsSameOrigin(source.value, true);
+            if(source.type === 'Literal') {
+                return typeof source.value === 'string' && classifyUrl(source.value, true) === 'Cross';
+            }
             if(source.type === 'TemplateLiteral') {
                 const head = source.quasis[0]?.value.cooked;
-                return head !== undefined && head !== null && urlIsSameOrigin(head, source.expressions.length === 0);
+                return (
+                    head !== undefined &&
+                    head !== null &&
+                    classifyUrl(head, source.expressions.length === 0) === 'Cross'
+                );
             }
-            return typeIsSameOrigin(source);
+            const node: unknown = nodeMap instanceof WeakMap ? nodeMap.get(source) : undefined;
+            if(!isTypeScriptNode(node)) return false;
+            return typeScriptTextIsCrossOrigin(node, true) || typeIsCrossOrigin(node);
         }
 
-        // Whether the frame the members describe provably shares the framing page's origin
-        function provablySameOrigin(frame: FrameInterface): boolean {
-            if(frame.sourceDocument) return true;
-            if(frame.opaqueAfterSource) return false;
-            if(!frame.sourceSeen) return true;
-            return valueIsSameOrigin(frame.sourceValue);
+        // Whether the frame the members describe provably loads an origin other than the framing page's
+        function provablyCrossOrigin(frame: FrameInterface): boolean {
+            if(frame.sourceDocument || frame.opaqueAfterSource || !frame.sourceSeen) return false;
+            return valueIsCrossOrigin(frame.sourceValue);
         }
 
         // The frame a JSX opening element's attributes describe. A spread may supply `src` or `srcDoc`
@@ -216,7 +263,7 @@ export const ReactIframeMissingSandboxRule: Rule.RuleModule = {
                     ) {
                         const node = descriptor.node as Rule.Node;
                         const frame = node.type === 'CallExpression' ? propertiesFrame(node) : jsxFrame(node);
-                        if(!provablySameOrigin(frame)) return;
+                        if(provablyCrossOrigin(frame)) return;
                     }
                     context.report(descriptor);
                 },
