@@ -211,7 +211,7 @@ describe('randomSleep', function() {
             let callCount = 0;
 
             jest.spyOn(Math, 'random').mockImplementation(function() {
-                return randomValues[callCount++] || 0.5;
+                return randomValues[callCount++] ?? 0.5;
             });
 
             await randomSleep(1000, 2000);
@@ -232,7 +232,7 @@ describe('randomSleep', function() {
             let callCount = 0;
 
             jest.spyOn(Math, 'random').mockImplementation(function() {
-                return randomValues[callCount++] || 0.5;
+                return randomValues[callCount++] ?? 0.5;
             });
 
             const promises = [randomSleep(100, 300), randomSleep(100, 300), randomSleep(100, 300)];

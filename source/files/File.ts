@@ -224,7 +224,7 @@ export function bytesToScaledUnits(
 
     // Handle zero bytes case
     if(bytes === 0) {
-        const zeroUnit = forceUnit || minimumUnit;
+        const zeroUnit = forceUnit ?? minimumUnit;
         return formatOutput(0, zeroUnit, unitStyle, decimals, trimZeros);
     }
 

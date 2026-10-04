@@ -198,7 +198,7 @@ export abstract class CommandLineInterface {
 
     async run(): Promise<void> {
         const commandLineArguments = this.expandAliases(process.argv.slice(2));
-        const commandIdentifier = commandLineArguments[0] || '';
+        const commandIdentifier = commandLineArguments[0] ?? '';
 
         // Help
         if(

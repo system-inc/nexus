@@ -905,10 +905,16 @@ export function getCountryByName(countryName: string): CountryInterface | undefi
 export function getLocalizedCountryName(countryCode: string, localeCode: string, fallbackName?: string | null): string {
     try {
         const displayNames = new Intl.DisplayNames([localeCode], { type: 'region' });
-        return displayNames.of(countryCode) || fallbackName || countryCode;
+        // An empty display name or fallback name means unset, so the next one in line is tried.
+        return (
+            [displayNames.of(countryCode), fallbackName].find(
+                (value) => value !== undefined && value !== null && value !== '',
+            ) ?? countryCode
+        );
     }
     catch {
-        return fallbackName || countryCode;
+        // An empty fallback name means unset, so the code itself is shown.
+        return fallbackName === undefined || fallbackName === null || fallbackName === '' ? countryCode : fallbackName;
     }
 }
 

@@ -25,7 +25,7 @@ export function isValidUsername(value: string): boolean {
     }
 
     // Cannot have more than one period
-    if((value.match(/\./g) || []).length > 1) {
+    if((value.match(/\./g) ?? []).length > 1) {
         return false;
     }
 

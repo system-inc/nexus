@@ -49,7 +49,7 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
     }
 
     let cause;
-    const mediaType = response.headers.get(HttpHeaderContentType) || '';
+    const mediaType = response.headers.get(HttpHeaderContentType) ?? '';
     if(isMediaTypeJson(mediaType)) {
         try {
             const responseJson = await response.json();

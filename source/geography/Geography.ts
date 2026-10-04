@@ -43,8 +43,10 @@ export function getClosestAvailableCountryUsingCountryCode(
      * Both can come back undefined. `defaultCountryCode` looks like a checked key, but `Countries` is
      * a `Record<string, ...>`, so `keyof typeof Countries` is just `string` and any code type-checks.
      */
+    // An empty country code means unset, so the default stands in for it.
     const referenceCountry: CountryInterface | undefined =
-        (countryCodeInput && getCountryByCode(countryCodeInput)) || getCountryByCode(defaultCountryCode);
+        (countryCodeInput === undefined || countryCodeInput === '' ? undefined : getCountryByCode(countryCodeInput)) ??
+        getCountryByCode(defaultCountryCode);
 
     // The tuple guarantees a head, so the scan below always has a country to start from
     const [firstAvailableCountry, ...remainingAvailableCountries] = availableCountries;

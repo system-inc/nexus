@@ -58,7 +58,7 @@ export function isGraphQlResponse(value: unknown): value is GraphQlResponseInter
 
 // Whether a response carried an error, or no data at all.
 export function hasGraphQlErrors(response: GraphQlResponseInterface): boolean {
-    return Boolean(response.errors || response.error || !response.data);
+    return Boolean(response.errors) || Boolean(response.error) || !response.data;
 }
 
 /**

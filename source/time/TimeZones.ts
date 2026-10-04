@@ -17,7 +17,7 @@ export function timeZoneOffset(timeZone: string): string {
     const offset =
         parts.find(function(part) {
             return part.type === 'timeZoneName';
-        })?.value || '';
+        })?.value ?? '';
 
     // Convert GMT to UTC and ensure +0 for consistency
     if(offset === 'GMT') {
@@ -36,7 +36,9 @@ export function timeZoneOffset(timeZone: string): string {
 export function formatTimeZoneName(timeZone: string): string {
     // Get the city part (after the last slash)
     const parts = timeZone.split('/');
-    const city = parts[parts.length - 1] || timeZone;
+    const lastPart = parts.at(-1);
+    // An empty last segment (a trailing slash) means no city, so the whole identifier stands in.
+    const city = lastPart === undefined || lastPart === '' ? timeZone : lastPart;
     // Replace underscores with spaces
     return city.replace(/_/g, ' ');
 }
@@ -78,11 +80,11 @@ export function timeZoneAbbreviation(timeZone: string): string {
         timeZoneName: 'short',
     });
     const parts = formatter.formatToParts(new Date());
-    return (
-        parts.find(function(part) {
-            return part.type === 'timeZoneName';
-        })?.value || timeZone
-    );
+    const timeZoneNamePart = parts.find(function(part) {
+        return part.type === 'timeZoneName';
+    });
+    // An empty name means Intl gave nothing usable, so the identifier stands in.
+    return timeZoneNamePart === undefined || timeZoneNamePart.value === '' ? timeZone : timeZoneNamePart.value;
 }
 
 /**
@@ -100,11 +102,13 @@ export function localizedTimeZoneName(timeZone: string, localeCode = 'en'): stri
         timeZoneName: 'long',
     });
     const parts = formatter.formatToParts(new Date());
-    return (
-        parts.find(function(part) {
-            return part.type === 'timeZoneName';
-        })?.value || formatTimeZoneFullPath(timeZone)
-    );
+    const timeZoneNamePart = parts.find(function(part) {
+        return part.type === 'timeZoneName';
+    });
+    // An empty name means Intl gave nothing usable, so the readable identifier stands in.
+    return timeZoneNamePart === undefined || timeZoneNamePart.value === ''
+        ? formatTimeZoneFullPath(timeZone)
+        : timeZoneNamePart.value;
 }
 
 // Map IANA region prefixes to UN M49 continent codes for localization
@@ -184,8 +188,8 @@ export function timeZoneMenuItems(localeCode = 'en'): TimeZoneMenuItemInterface[
         const offsetMatch = /UTC([+-])(\d{1,2})(?::(\d{2}))?/.exec(offset);
         if(offsetMatch) {
             const sign = offsetMatch[1] === '+' ? 1 : -1;
-            const hours = parseInt(offsetMatch[2] || '0', 10);
-            const minutes = parseInt(offsetMatch[3] || '0', 10);
+            const hours = parseInt(offsetMatch[2] ?? '0', 10);
+            const minutes = parseInt(offsetMatch[3] ?? '0', 10);
             offsetMinutes = sign * (hours * 60 + minutes);
         }
 

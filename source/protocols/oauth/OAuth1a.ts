@@ -113,7 +113,7 @@ export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): P
     };
 
     // Combine all parameters for signature generation
-    const allParameters = { ...oauthParameters, ...(options.parameters || {}) };
+    const allParameters = { ...oauthParameters, ...(options.parameters ?? {}) };
 
     // Generate signature
     const signature = await generateOAuth1aSignature({

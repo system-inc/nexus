@@ -65,7 +65,7 @@ describe('NonceGeneration', function() {
             const allChars = nonces.join('');
 
             for(const character of allChars) {
-                characterCounts[character] = (characterCounts[character] || 0) + 1;
+                characterCounts[character] = (characterCounts[character] ?? 0) + 1;
             }
 
             // Should have all 16 hex characters represented

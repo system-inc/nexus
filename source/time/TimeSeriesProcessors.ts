@@ -325,7 +325,7 @@ export function mergeTimeSeriesData(
     dataSeries.forEach(function({ key, data }) {
         data.forEach(function(point) {
             const label = String(point.timeIntervalValue);
-            const existing = mergedMap.get(label) || { label };
+            const existing = mergedMap.get(label) ?? { label };
             existing[key] = point.total;
             mergedMap.set(label, existing);
         });
@@ -558,7 +558,7 @@ export function fillMissingTimeIntervalValuesWithZeroes(
         const intervalKey = formatTimeIntervalKey(currentDate, interval);
         filledData.push({
             timeIntervalValue: intervalKey,
-            total: dataMap.get(intervalKey) || 0,
+            total: dataMap.get(intervalKey) ?? 0,
         });
         currentDate = addTimeInterval(currentDate, interval, 1);
     }
