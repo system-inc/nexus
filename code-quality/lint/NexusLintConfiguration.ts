@@ -167,6 +167,16 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     '@typescript-eslint/no-base-to-string': 'error',
     '@typescript-eslint/restrict-template-expressions': ['error', { allowNever: true }],
 
+    /*
+     * Code that says less than it appears to. A union naming the same member twice, a destructured name renamed
+     * to itself, and a default that can never apply because the type already rules out undefined all add a
+     * reading with nothing behind it. A sort with no comparer sorts numbers as strings, so [10, 9] stays put
+     */
+    '@typescript-eslint/no-duplicate-type-constituents': 'error',
+    'no-useless-rename': 'error',
+    '@typescript-eslint/no-useless-default-assignment': 'error',
+    '@typescript-eslint/require-array-sort-compare': 'error',
+
     // Dead bindings are the residue of a refactor nobody finished. A consumer that installs
     // `eslint-plugin-unused-imports` replaces this with that plugin's pair, which reports the same
     // set and autofixes the import half
