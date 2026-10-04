@@ -470,6 +470,12 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'prefer-template': 'error',
     // `{ value }` for `{ value: value }`. Properties only: methods keep the house's explicit `name: function() {}`
     'object-shorthand': ['error', 'properties'],
+    /*
+     * `record.key` where `record['key']` says the same. The typed rule runs in place of the core one, so a protected
+     * member reached through brackets, which TypeScript allows from a subclass or a test, is not reported.
+     */
+    'dot-notation': 'off',
+    '@typescript-eslint/dot-notation': ['error', { allowProtectedClassPropertyAccess: true }],
     '@typescript-eslint/prefer-find': 'error',
     '@typescript-eslint/prefer-includes': 'error',
     '@typescript-eslint/prefer-for-of': 'error',
