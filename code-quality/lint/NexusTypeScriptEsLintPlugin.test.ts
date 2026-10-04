@@ -67,21 +67,24 @@ void test('a declare brand and the type parameter it carries are quiet, as in co
         [],
     );
     assert.deepEqual(
-        await reportedRules('export class DatabaseBinding {\n    declare private readonly __database: \'Database\';\n}\n'),
+        await reportedRules(
+            "export class DatabaseBinding {\n    declare private readonly __database: 'Database';\n}\n",
+        ),
         [],
     );
 });
 
 void test('an ordinary unused private member still reports', async function() {
-    assert.deepEqual(
-        await reportedRules('export class Holder {\n    private readonly unused = 1;\n}\n'),
-        ['@typescript-eslint/no-unused-private-class-members'],
-    );
+    assert.deepEqual(await reportedRules('export class Holder {\n    private readonly unused = 1;\n}\n'), [
+        '@typescript-eslint/no-unused-private-class-members',
+    ]);
 });
 
 void test('a type parameter an ordinary property carries still reports', async function() {
     assert.deepEqual(
-        await reportedRules('export class Holder<ValueType> {\n    readonly value: ValueType | undefined = undefined;\n}\n'),
+        await reportedRules(
+            'export class Holder<ValueType> {\n    readonly value: ValueType | undefined = undefined;\n}\n',
+        ),
         ['@typescript-eslint/no-unnecessary-type-parameters'],
     );
 });
@@ -111,7 +114,7 @@ void test('a private member its own class reads through another instance is quie
     );
     assert.deepEqual(
         await reportedRules(
-            'export class Amount {\n    private padded(): string {\n        return \'0\';\n    }\n\n    static render(): string {\n        const rounded = new Amount();\n        return rounded.padded();\n    }\n}\n',
+            "export class Amount {\n    private padded(): string {\n        return '0';\n    }\n\n    static render(): string {\n        const rounded = new Amount();\n        return rounded.padded();\n    }\n}\n",
         ),
         [],
     );
@@ -159,7 +162,9 @@ void test('a return-only type parameter that can be a cast still reports', async
         ['@typescript-eslint/no-unnecessary-type-parameters'],
     );
     assert.deepEqual(
-        await reportedRules('export function make<ValueType>(input: string): ValueType {\n    console.info(input);\n    return null as unknown as ValueType;\n}\n'),
+        await reportedRules(
+            'export function make<ValueType>(input: string): ValueType {\n    console.info(input);\n    return null as unknown as ValueType;\n}\n',
+        ),
         ['@typescript-eslint/no-unnecessary-type-parameters'],
     );
 });

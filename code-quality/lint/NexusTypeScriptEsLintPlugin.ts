@@ -65,7 +65,11 @@ function isNode(value: unknown): value is TypeScriptEsTree.Node {
 
 // True when a type annotation references the type parameter of this name
 function typeNamesParameter(node: TypeScriptEsTree.Node, parameterName: string): boolean {
-    if(node.type === AST_NODE_TYPES.TSTypeReference && node.typeName.type === AST_NODE_TYPES.Identifier && node.typeName.name === parameterName) {
+    if(
+        node.type === AST_NODE_TYPES.TSTypeReference &&
+        node.typeName.type === AST_NODE_TYPES.Identifier &&
+        node.typeName.name === parameterName
+    ) {
         return true;
     }
     if('typeParameters' in node && node.typeParameters?.type === AST_NODE_TYPES.TSTypeParameterDeclaration) {
@@ -187,9 +191,9 @@ function isReadThroughAnotherReceiver(node: TypeScriptEsTree.Node, context: Rule
             current.property.type === AST_NODE_TYPES.Identifier &&
             current.property.name === memberName &&
             !accessOnlyWrites(current) &&
-            (checker.getSymbolAtLocation(services.esTreeNodeToTSNodeMap.get(current.property))?.declarations ?? []).includes(
-                memberDeclaration,
-            )
+            (
+                checker.getSymbolAtLocation(services.esTreeNodeToTSNodeMap.get(current.property))?.declarations ?? []
+            ).includes(memberDeclaration)
         ) {
             return true;
         }
@@ -281,13 +285,21 @@ function isTypeWitnessParameter(node: TypeScriptEsTree.Node): boolean {
     let outsideReturn = false;
     function visit(current: TypeScriptEsTree.Node, withinReturn: boolean): void {
         if(current === body) return;
-        if('typeParameters' in current && current !== owner && current.typeParameters?.type === AST_NODE_TYPES.TSTypeParameterDeclaration) {
+        if(
+            'typeParameters' in current &&
+            current !== owner &&
+            current.typeParameters?.type === AST_NODE_TYPES.TSTypeParameterDeclaration
+        ) {
             const shadows = current.typeParameters.params.some(function(parameter) {
                 return parameter.name.name === parameterName;
             });
             if(shadows) return;
         }
-        if(current.type === AST_NODE_TYPES.TSTypeReference && current.typeName.type === AST_NODE_TYPES.Identifier && current.typeName.name === parameterName) {
+        if(
+            current.type === AST_NODE_TYPES.TSTypeReference &&
+            current.typeName.type === AST_NODE_TYPES.Identifier &&
+            current.typeName.name === parameterName
+        ) {
             if(withinReturn) insideReturn = true;
             else outsideReturn = true;
         }
