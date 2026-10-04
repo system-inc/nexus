@@ -11,15 +11,15 @@
  * Nexus holds two kinds of test, and this gate is half of it. The `node:test` files cannot load under
  * Jest's CommonJS emit (they read `import.meta`), so they run under node instead:
  *
- *     node --import tsx --test <nexus>/code-quality/**\/*.test.ts <nexus>/source/**\/*.node.test.ts
+ *     node --import tsx --test <nexus>/**\/*.node.test.ts
  *
- * Those are every test under code-quality/, which is why Jest's roots stop at source/, and any test in
- * source/ named `*.node.test.ts`, which is why that suffix is ignored below.
+ * A test that imports `node:test` is named `*.node.test.ts`, wherever in Nexus it lives. The suffix is
+ * the whole contract: Jest ignores it below, and a consumer whose Jest walks into Nexus needs that one
+ * pattern and nothing that names a directory.
  */
 const nexusTestConfiguration = {
     // This file's directory is code-quality/test, so Nexus's root is two levels up.
     rootDir: '../..',
-    roots: ['<rootDir>/source'],
     testEnvironment: 'node',
     // Integration suites need a live harness and node:test files need node, so neither runs here.
     testPathIgnorePatterns: ['/node_modules/', '\\.integration\\.test\\.ts$', '\\.node\\.test\\.ts$'],
