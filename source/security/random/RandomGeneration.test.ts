@@ -121,9 +121,11 @@ describe('RandomGeneration', function() {
             }
         });
 
-        it('rejects a charset longer than a byte can index', async function() {
+        it('rejects a charset longer than a byte can index', function() {
             const tooLong = 'a'.repeat(257);
-            await expect(generateRandomIdentifier(4, tooLong)).rejects.toThrow(RangeError);
+            expect(function() {
+                generateRandomIdentifier(4, tooLong);
+            }).toThrow(RangeError);
         });
     });
 });
