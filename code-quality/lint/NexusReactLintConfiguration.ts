@@ -4,6 +4,7 @@ import EsLintPluginReactHooks from 'eslint-plugin-react-hooks';
 
 // Dependencies - Nexus
 import type { LintEngineDifferenceReasonType } from '@nexus/code-quality/lint/LintEngineParity';
+import ReactComponentNoDisplayNameRule from '@nexus/code-quality/lint/rules/ReactComponentNoDisplayNameRule.ts';
 import ReactComponentNoSeparateNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentNoSeparateNamedExportRule.ts';
 import ReactComponentRequireNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentRequireNamedExportRule.ts';
 import ReactComponentRequirePropertiesParameterRule from '@nexus/code-quality/lint/rules/ReactComponentRequirePropertiesParameterRule.ts';
@@ -28,6 +29,7 @@ import { atError } from '@nexus/code-quality/lint/utilities/LintRuleSeverityUtil
  * rather than registering two.
  */
 export const NexusReactStructurePluginRules = {
+    'react-component-no-display-name': ReactComponentNoDisplayNameRule,
     'react-component-no-separate-named-export': ReactComponentNoSeparateNamedExportRule,
     'react-component-require-named-export': ReactComponentRequireNamedExportRule,
     'react-component-require-properties-parameter': ReactComponentRequirePropertiesParameterRule,
