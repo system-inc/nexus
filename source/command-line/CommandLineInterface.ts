@@ -167,8 +167,8 @@ export abstract class CommandLineInterface {
         }
 
         return {
-            command: command,
-            pathSegments: pathSegments,
+            command,
+            pathSegments,
             remainingArguments: commandLineArguments.slice(argumentIndex),
         };
     }

@@ -518,7 +518,7 @@ function parameterPosition(
     if(owner === undefined || !('params' in owner) || !Array.isArray(owner.params)) return undefined;
     const parameters = owner.params as TypeScriptEsTree.Parameter[];
     const index = parameters.indexOf(parameter as TypeScriptEsTree.Parameter);
-    return index === -1 ? undefined : { parameters: parameters, index: index };
+    return index === -1 ? undefined : { parameters, index };
 }
 
 /*

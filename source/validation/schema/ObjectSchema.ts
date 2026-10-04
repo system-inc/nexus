@@ -73,7 +73,7 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
          */
         const validatedProperties = await Promise.all(
             Object.entries(this.shape).map(async function([key, schema]) {
-                return { key: key, propertyResult: await schema.validate(valueObject[key], [...path, key]) };
+                return { key, propertyResult: await schema.validate(valueObject[key], [...path, key]) };
             }),
         );
         for(const validatedProperty of validatedProperties) {

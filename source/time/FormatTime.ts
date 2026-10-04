@@ -219,7 +219,7 @@ export function timeOnlyWithSecondsAndZone(date: Date, localeCode = 'en', timeZo
         second: '2-digit',
         hour12: undefined,
         timeZoneName: 'longGeneric',
-        timeZone: timeZone,
+        timeZone,
     });
     return formatter.format(date);
 }
@@ -570,7 +570,7 @@ export function timeZoneLabel(timeZone: string): string {
  */
 export function timeOnlyFromTimeZone(timeZone: string, localeCode = 'en'): string {
     return getDateTimeFormatter(localeCode, {
-        timeZone: timeZone,
+        timeZone,
         hour: 'numeric',
         minute: '2-digit',
     }).format(new Date());
@@ -587,7 +587,7 @@ export function timeOnlyFromTimeZone(timeZone: string, localeCode = 'en'): strin
 export function timeZoneOffsetLabel(timeZone: string): string {
     const now = new Date();
     const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone: timeZone,
+        timeZone,
         timeZoneName: 'longOffset',
     }).formatToParts(now);
 

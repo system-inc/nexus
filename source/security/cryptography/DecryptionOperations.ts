@@ -34,7 +34,7 @@ export async function decrypt(
 
     const algorithm: AesGcmParams = {
         name: 'AES-GCM',
-        iv: iv,
+        iv,
     };
     // Secret<string> is an object, so check it before the generic
     // `typeof === 'object'` branch below.

@@ -61,9 +61,9 @@ export async function encryptDictionary<T extends PlainTextDictionaryType>(
     const encryptedEntries = await Promise.all(
         Object.entries(input).map(async function([key, toEncrypt]) {
             if(Array.isArray(toEncrypt)) {
-                return { key: key, value: await encryptArray(toEncrypt, encryptionKey, authenticatedData) };
+                return { key, value: await encryptArray(toEncrypt, encryptionKey, authenticatedData) };
             }
-            return { key: key, value: await encryptData(toEncrypt, encryptionKey, authenticatedData) };
+            return { key, value: await encryptData(toEncrypt, encryptionKey, authenticatedData) };
         }),
     );
     const out: EncryptedDictionaryType = {};

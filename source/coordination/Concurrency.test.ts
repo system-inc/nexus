@@ -30,8 +30,8 @@ function createControlledOperation() {
     }
 
     return {
-        operation: operation,
-        started: started,
+        operation,
+        started,
         resolve(item: number): void {
             releases.get(item)?.resolve(`result ${item}`);
         },

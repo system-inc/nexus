@@ -146,7 +146,7 @@ function renderThroughIntl(
     try {
         return new Intl.NumberFormat(options?.locale ?? 'en-US', {
             style: 'currency',
-            currency: currency,
+            currency,
             minimumFractionDigits: fractionDigits.minimum,
             maximumFractionDigits: fractionDigits.maximum,
         }).format(amountInMoney);

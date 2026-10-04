@@ -94,7 +94,7 @@ function exactDecimalFromValue(value: number | string | DecimalStringConvertible
     const explicitExponent = match[4] === undefined ? 0 : Number(match[4]);
 
     const mantissa = sign * BigInt(`${integerDigits}${fractionDigits}` || '0');
-    return { mantissa: mantissa, exponent: explicitExponent - fractionDigits.length };
+    return { mantissa, exponent: explicitExponent - fractionDigits.length };
 }
 
 // Ten raised to a non negative integer power, as a `BigInt`.

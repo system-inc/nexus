@@ -51,7 +51,7 @@ export async function runWithConcurrencyLimit<Item, Result>(
                 results[index] = await operation(item, index);
             }
             catch(error) {
-                firstFailure ??= { error: error };
+                firstFailure ??= { error };
                 return;
             }
             entry = pendingEntries.next();

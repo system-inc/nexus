@@ -96,7 +96,7 @@ describe('jsonObjectFromValue', function() {
             jsonObjectFromValue({
                 at: new Date(0),
                 skipped: undefined,
-                height: height,
+                height,
                 list: [1, undefined],
             }),
         ).toEqual({

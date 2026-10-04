@@ -105,11 +105,11 @@ export namespace Cookies {
             name: options.name,
             value: options.value,
             maximumAge: options.maximumAge,
-            secure: secure,
-            sameSite: sameSite,
+            secure,
+            sameSite,
             httpOnly: true,
             partitioned: options.partitioned,
-            domain: domain,
+            domain,
             path: '/',
         };
     }

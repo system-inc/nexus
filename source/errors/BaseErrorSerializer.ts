@@ -124,7 +124,7 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
             statusCode,
             stack,
             identifier,
-            extensions: extensions,
+            extensions,
             cause,
         };
     }

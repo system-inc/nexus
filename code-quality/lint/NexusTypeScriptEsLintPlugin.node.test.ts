@@ -628,13 +628,12 @@ void test('a decorated class or parameter is used, and shields the parameters be
             };
             const source = registeringDecorators + row.source;
             assert.equal(
-                (await reportsOf('@typescript-eslint/no-unused-vars', source, { unwrapped: true, rules: rules }))
-                    .length,
+                (await reportsOf('@typescript-eslint/no-unused-vars', source, { unwrapped: true, rules })).length,
                 row.unwrapped,
                 `${row.name}: typescript-eslint's own rule`,
             );
             assert.deepEqual(
-                await reportsOf('@typescript-eslint/no-unused-vars', source, { rules: rules }),
+                await reportsOf('@typescript-eslint/no-unused-vars', source, { rules }),
                 Array.from({ length: row.wrapped }, function() {
                     return '@typescript-eslint/no-unused-vars';
                 }),
@@ -764,14 +763,14 @@ void test('an empty class that is a base, or only ever a constructor, is load-be
                 (
                     await reportsOf('@typescript-eslint/no-extraneous-class', row.source, {
                         unwrapped: true,
-                        rules: rules,
+                        rules,
                     })
                 ).length,
                 row.upstream ?? 1,
                 `${row.name}: typescript-eslint's own rule must report here, or the row proves nothing`,
             );
             assert.deepEqual(
-                await reportsOf('@typescript-eslint/no-extraneous-class', row.source, { rules: rules }),
+                await reportsOf('@typescript-eslint/no-extraneous-class', row.source, { rules }),
                 row.reported ? ['@typescript-eslint/no-extraneous-class'] : [],
                 row.name,
             );

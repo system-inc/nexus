@@ -22,7 +22,7 @@ export async function encrypt(
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const algorithm: AesGcmParams = {
         name: 'AES-GCM',
-        iv: iv,
+        iv,
     };
     // Secret<string> is an object, so check it before the generic
     // `typeof === 'object'` branch below.

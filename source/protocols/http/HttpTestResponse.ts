@@ -43,7 +43,7 @@ export function createHttpTestResponse(options: HttpTestResponseOptions = {}): R
         // so a fixture cannot accidentally claim a 500 is fine. A test that
         // genuinely needs the two to disagree passes `ok` explicitly.
         ok: options.ok ?? (status >= 200 && status < 300),
-        status: status,
+        status,
         statusText: options.statusText ?? '',
     };
 
@@ -119,5 +119,5 @@ export interface HttpTestResponseOptions {
  * here, is more honest than nine bodies of dead code.
  */
 export function createHttpTestHeaders(get: (name: string) => string | null): Headers {
-    return { get: get } as Headers;
+    return { get } as Headers;
 }

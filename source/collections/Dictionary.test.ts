@@ -361,7 +361,7 @@ describe('Dictionary', function() {
             test('should handle objects with undefined and null values', function() {
                 const input = {
                     defined: 'value',
-                    undefined: undefined,
+                    undefined,
                     null: null,
                 };
                 const result = dictionaryFrom(input);

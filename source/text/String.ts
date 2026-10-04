@@ -497,7 +497,7 @@ export function splitWithOffsets(string: string, separator: string | RegExp): St
     if(typeof separator === 'string') {
         let offset = 0;
         for(const text of string.split(separator)) {
-            segments.push({ text: text, offset: offset });
+            segments.push({ text, offset });
             offset += text.length + separator.length;
         }
         return segments;
