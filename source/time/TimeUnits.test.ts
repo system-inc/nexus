@@ -286,7 +286,7 @@ describe('Time', function() {
             // Extract timezone offset from result. The captures are asserted rather
             // than tested with `if`, so a result that fails to match fails the test
             // instead of skipping the three expectations below.
-            const [, sign, hoursText, minutesText] = result.match(/([+-])(\d{2}):(\d{2})$/) ?? [];
+            const [, sign, hoursText, minutesText] = (/([+-])(\d{2}):(\d{2})$/.exec(result)) ?? [];
             expect(sign).toBeDefined();
             expect(hoursText).toBeDefined();
             expect(minutesText).toBeDefined();

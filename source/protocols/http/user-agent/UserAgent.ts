@@ -89,7 +89,7 @@ function parseNativeAppDetails(details: string | undefined): {
     let operatingSystemVersion: string | null = null;
 
     if(osPart) {
-        const [, operatingSystemName, matchedVersion] = osPart.match(/^(iOS|iPadOS|Android)\s+([\d.]+)/i) ?? [];
+        const [, operatingSystemName, matchedVersion] = (/^(iOS|iPadOS|Android)\s+([\d.]+)/i.exec(osPart)) ?? [];
         if(operatingSystemName !== undefined) {
             platform = operatingSystemName.toLowerCase() === 'android' ? 'Android' : 'iOS';
             operatingSystemVersion = matchedVersion ?? null;
@@ -149,7 +149,7 @@ export function parseWebViewUserAgent(userAgent: string | null | undefined): Use
 
     // Native-app shell first. Highest priority since it's strictly more specific than third-party patterns.
     // A failed match gives an empty array, so the captures read as undefined and fall through
-    const [, matchedName, version, matchedDetails] = raw.match(nativeAppPattern) ?? [];
+    const [, matchedName, version, matchedDetails] = (nativeAppPattern.exec(raw)) ?? [];
     if(matchedName !== undefined && version !== undefined) {
         const name = matchedName.trim();
         const details = parseNativeAppDetails(matchedDetails);

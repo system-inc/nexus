@@ -68,7 +68,7 @@ export function arrayFromLength<T>(length: number, elementAtIndex: (index: numbe
 
 function getRandom<T>(array: readonly T[]): T;
 function getRandom<T>(array: readonly T[], strict: boolean): T | undefined;
-function getRandom<T>(array: readonly T[], strict: boolean = true): T | undefined {
+function getRandom<T>(array: readonly T[], strict = true): T | undefined {
     if(array.length === 0) {
         if(strict) {
             throw new Error('Array cannot be empty when requiring a random element.');

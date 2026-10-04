@@ -54,7 +54,7 @@ export function millisecondsToScaledUnits(
  * localizedMonthNames('en', 'short')  // ["Jan", "Feb", ..., "Dec"]
  * localizedMonthNames('de')           // ["Januar", "Februar", ..., "Dezember"]
  */
-export function localizedMonthNames(localeCode: string = 'en', style: 'long' | 'short' = 'long'): string[] {
+export function localizedMonthNames(localeCode = 'en', style: 'long' | 'short' = 'long'): string[] {
     const formatter = getDateTimeFormatter(localeCode, { month: style });
     return arrayFromLength(12, function(index) {
         return formatter.format(new Date(2026, index, 1));
@@ -69,7 +69,7 @@ export function localizedMonthNames(localeCode: string = 'en', style: 'long' | '
  * localizedDayNames('en', 'short')   // ["Sun", "Mon", ..., "Sat"]
  * localizedDayNames('en', 'narrow')  // ["S", "M", ..., "S"]
  */
-export function localizedDayNames(localeCode: string = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string[] {
+export function localizedDayNames(localeCode = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string[] {
     const formatter = getDateTimeFormatter(localeCode, { weekday: style });
     // Jan 4, 2026 is a Sunday
     return arrayFromLength(7, function(index) {
@@ -86,7 +86,7 @@ export function localizedDayNames(localeCode: string = 'en', style: 'long' | 'sh
  * dayName(new Date(2026, 0, 4), 'de')    // "Sonntag"
  * dayName(new Date(2026, 0, 4), 'en', 'short')  // "Sun"
  */
-export function dayName(date: Date, localeCode: string = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string {
+export function dayName(date: Date, localeCode = 'en', style: 'long' | 'short' | 'narrow' = 'long'): string {
     return getDateTimeFormatter(localeCode, { weekday: style }).format(date);
 }
 
@@ -97,7 +97,7 @@ export function dayName(date: Date, localeCode: string = 'en', style: 'long' | '
  * monthName(1)        // "January"
  * monthName(6, 'de')  // "Juni"
  */
-export function monthName(month: number, localeCode: string = 'en'): string {
+export function monthName(month: number, localeCode = 'en'): string {
     return getDateTimeFormatter(localeCode, { month: 'long' }).format(new Date(2026, month - 1, 1));
 }
 
@@ -108,7 +108,7 @@ export function monthName(month: number, localeCode: string = 'en'): string {
  * monthAbbreviation(1)        // "Jan"
  * monthAbbreviation(6, 'de')  // "Jun."
  */
-export function monthAbbreviation(month: number, localeCode: string = 'en'): string {
+export function monthAbbreviation(month: number, localeCode = 'en'): string {
     return getDateTimeFormatter(localeCode, { month: 'short' }).format(new Date(2026, month - 1, 1));
 }
 

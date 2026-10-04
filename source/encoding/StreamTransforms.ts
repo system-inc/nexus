@@ -63,7 +63,7 @@ export function transformBytesToJson(): TransformStream<Uint8Array, unknown> {
         // only peek at the prefix, incase we need to wait for all the data to arrive
         const prefixString = textDecoder.decode(buffer.peek(prefixSeparatorIndex));
         const prefixLength = prefixString.length + 1;
-        const match = prefixString.match(/^\d+$/);
+        const match = /^\d+$/.exec(prefixString);
         if(!match) {
             throw new Error('invalid length prefix');
         }

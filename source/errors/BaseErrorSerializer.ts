@@ -75,8 +75,8 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
         // Mark this object as visited
         visitedObjects.add(error);
 
-        let message: string = 'Unknown Error';
-        let name: string = 'Error';
+        let message = 'Unknown Error';
+        let name = 'Error';
         let statusCode: number = HttpStatusCodeKind.InternalServerError;
         let stack: string | undefined;
         let identifier: string | undefined;
@@ -153,7 +153,7 @@ function redactDatabaseErrorMessage(message: string): string {
     }
 
     // Find the "desc =" portion which contains the user-friendly description
-    const [, description] = message.match(/desc\s*=\s*([^(]+)/) ?? [];
+    const [, description] = (/desc\s*=\s*([^(]+)/.exec(message)) ?? [];
     if(description !== undefined) {
         // Return a sanitized version with just the error type and description
         return `DatabaseError: ${description.trim()}`;
@@ -208,7 +208,7 @@ export class BaseErrorSerializer {
      *
      * @returns Sanitized error safe for external consumption.
      */
-    toClientErrorData(mask: boolean = false): BaseErrorDataType {
+    toClientErrorData(mask = false): BaseErrorDataType {
         return this.serializeClientErrorData(mask, new WeakSet());
     }
 

@@ -2,7 +2,7 @@ export class DynamicBuffer {
     buffer: ArrayBuffer;
     view: Uint8Array;
 
-    constructor(initialSize: number = 1024) {
+    constructor(initialSize = 1024) {
         this.buffer = new ArrayBuffer(initialSize);
         this.view = new Uint8Array(this.buffer.slice(0, 0));
     }

@@ -23,7 +23,7 @@ describe('Constructor', function() {
         constructor(
             public name: string,
             public age: number,
-            public active: boolean = true,
+            public active = true,
         ) {}
 
         method() {

@@ -1,9 +1,9 @@
 // A class to measure different time intervals.
 export class StopWatch {
-    private startTime: number = 0;
-    private stopTime: number = 0;
+    private startTime = 0;
+    private stopTime = 0;
     private splits: { name: string; time: number }[] = [];
-    private lastSplit: string = 'end';
+    private lastSplit = 'end';
 
     /**
      * Creates a new instance of a StopWatch.

@@ -31,7 +31,7 @@ export function backoffNext(
     attempt: number,
     minimumMilliseconds: number = defaultInitialBackoff,
     maximumMilliseconds: number = defaultMaximumBackoff,
-    jitter: boolean = true,
+    jitter = true,
 ): number {
     if(attempt < 1) {
         throw new Error('Attempt number must be at least 1.');
@@ -66,7 +66,7 @@ export function backoff(
     attempt: number,
     minimumMilliseconds: number = defaultInitialBackoff,
     maximumMilliseconds: number = defaultMaximumBackoff,
-    jitter: boolean = true,
+    jitter = true,
 ): Promise<void> {
     return delay(backoffNext(attempt, minimumMilliseconds, maximumMilliseconds, jitter));
 }
@@ -75,7 +75,7 @@ export function backoff(
  * Awaits a promise for a random amount of time between the specified
  * minimum and maximum values (in milliseconds).
  */
-export function randomSleep(minimumMilliseconds: number = 100, maximumMilliseconds: number = 10000): Promise<void> {
+export function randomSleep(minimumMilliseconds = 100, maximumMilliseconds = 10000): Promise<void> {
     const duration = Math.random() * (maximumMilliseconds - minimumMilliseconds) + minimumMilliseconds;
     return delay(duration);
 }

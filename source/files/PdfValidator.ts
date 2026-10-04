@@ -22,7 +22,7 @@ export class PdfValidator implements FileTypeValidatorInterface {
         // Optionally check for PDF version (e.g., %PDF-1.4, %PDF-2.0)
         const versionBytes = bytes.slice(5, 8);
         const version = new TextDecoder().decode(versionBytes);
-        const versionMatch = version.match(/^(\d\.\d)/);
+        const versionMatch = /^(\d\.\d)/.exec(version);
 
         if(!versionMatch) {
             // Some PDFs might not have a standard version format immediately

@@ -4,7 +4,7 @@
 export function isIpV4Address(value: string): boolean {
     // Check if the string matches IPv4 pattern
     const ipv4Regex = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
-    const match = value.match(ipv4Regex);
+    const match = ipv4Regex.exec(value);
 
     if(!match) {
         return false;

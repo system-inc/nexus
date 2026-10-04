@@ -58,7 +58,7 @@ export function parseInternationalNumber(internationalString: string): number {
  * formatLargeNumber(19270912) // Returns "19.3M"
  * formatLargeNumber(500) // Returns "500"
  */
-export function formatLargeNumber(value: number, decimals: number = 1): string {
+export function formatLargeNumber(value: number, decimals = 1): string {
     if(value >= 1000000000000) {
         return `${(value / 1000000000000).toFixed(decimals)}T`;
     }
@@ -152,7 +152,7 @@ export function numberCompact(value: number | null | undefined): string {
  * crash in a display path is not. The sign is left off so a caller can place it, or use the value in
  * a column header that carries the unit once.
  */
-export function numberPercent(numerator: number, denominator: number, fractionDigits: number = 2): string {
+export function numberPercent(numerator: number, denominator: number, fractionDigits = 2): string {
     if(!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
         return (0).toFixed(fractionDigits);
     }

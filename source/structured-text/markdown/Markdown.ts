@@ -8,7 +8,7 @@
 // Strip the leading H1 heading from markdown content to avoid duplicate titles
 // when the title is already rendered by the page component
 export function stripLeadingH1(content: string): string {
-    const match = content.match(/^\s*#\s+[^\n]+\n?/);
+    const match = /^\s*#\s+[^\n]+\n?/.exec(content);
     if(match) {
         return content.slice(match[0].length);
     }
@@ -28,7 +28,7 @@ export function nestMarkdownHeadings(content: string, levels: number): string {
         .map(function(line) {
             if(/^ {0,3}(```|~~~)/.test(line)) insideFence = !insideFence;
             if(insideFence) return line;
-            const match = line.match(/^( {0,3})(#{1,6})(\s.*)?$/);
+            const match = /^( {0,3})(#{1,6})(\s.*)?$/.exec(line);
             if(!match) return line;
             const depth = Math.min(6, (match[2] ?? '').length + levels);
             return `${match[1] ?? ''}${'#'.repeat(depth)}${match[3] ?? ''}`;

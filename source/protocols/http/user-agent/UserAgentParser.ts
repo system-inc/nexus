@@ -108,7 +108,7 @@ export function parseUserAgent(userAgent: string | null): UserAgentAttributesInt
     // This part can be customized based on known patterns for your apps
     // Example: CustomApp/1.0.0
     const appRegex = /(\w+)\/(\d+\.\d+\.\d+)/;
-    const appMatch = userAgent.match(appRegex);
+    const appMatch = appRegex.exec(userAgent);
     if(appMatch) {
         info.clientCategory = ClientCategoryKind.App;
         info.clientName = appMatch[1];

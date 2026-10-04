@@ -32,7 +32,7 @@ const durationUnits = ['years', 'months', 'weeks', 'days', 'hours', 'minutes', '
  * @throws RangeError when the string is not a well-formed duration.
  */
 export function parseDuration(durationString: string): DurationComponentsInterface {
-    const matches = durationString.replace(/,/g, '.').match(durationPattern);
+    const matches = durationPattern.exec(durationString.replace(/,/g, '.'));
     if(!matches) {
         throw new RangeError(`invalid duration: ${durationString}`);
     }
@@ -144,7 +144,7 @@ export function minutesToIso8601Duration(minutes: number): string {
  * iso8601DurationToMinutes("PT90S")   // Returns: 2 (ceiling of 1.5)
  */
 export function iso8601DurationToMinutes(duration: string): number {
-    const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    const match = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(duration);
     if(!match) {
         return 60; // Default to 1 hour
     }
@@ -169,8 +169,8 @@ export function iso8601DurationToMinutes(duration: string): number {
  * iso8601DurationHumanReadable("PT1H30M")  // Returns: "1 hour 30 minutes"
  * iso8601DurationHumanReadable("PT1M30S")  // Returns: "1 minute 30 seconds"
  */
-export function iso8601DurationHumanReadable(duration: string, localeCode: string = 'en'): string {
-    const match = duration.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+export function iso8601DurationHumanReadable(duration: string, localeCode = 'en'): string {
+    const match = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(duration);
     if(!match) {
         return duration;
     }

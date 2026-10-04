@@ -121,7 +121,7 @@ export function startOfDay(date: Date): Date {
  *
  * @param weekStartsOn - The day the week starts on (0 = Sunday, 1 = Monday, etc.). Defaults to 0 (Sunday).
  */
-export function startOfWeek(date: Date, weekStartsOn: number = 0): Date {
+export function startOfWeek(date: Date, weekStartsOn = 0): Date {
     const result = cloneDate(date);
     const day = result.getDay();
     const difference = (day < weekStartsOn ? 7 : 0) + day - weekStartsOn;
@@ -194,7 +194,7 @@ export function endOfDay(date: Date): Date {
  *
  * @param weekStartsOn - The day the week starts on (0 = Sunday, 1 = Monday, etc.). Defaults to 0 (Sunday).
  */
-export function endOfWeek(date: Date, weekStartsOn: number = 0): Date {
+export function endOfWeek(date: Date, weekStartsOn = 0): Date {
     const result = cloneDate(date);
     const day = result.getDay();
     const difference = (day < weekStartsOn ? -7 : 0) + 6 - (day - weekStartsOn);

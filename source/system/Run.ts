@@ -76,7 +76,7 @@ export namespace Run {
              * text matters most: it was being captured into a local and thrown away, so a silent
              * caller reporting the failure had nothing but "Process exited with code 1" to show.
              */
-            public readonly output: string = '',
+            public readonly output = '',
         ) {
             super(message ?? `Process exited with code ${code}`);
         }

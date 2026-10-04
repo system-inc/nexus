@@ -31,9 +31,9 @@ export class BackoffTask<T = unknown> {
     private readonly initialBackoff: number;
     private readonly logLevel: BackoffTaskLogLevelType;
 
-    private isRunning: boolean = false;
-    private isInterrupted: boolean = false;
-    private attemptCount: number = 0;
+    private isRunning = false;
+    private isInterrupted = false;
+    private attemptCount = 0;
     private currentDelay: BackoffTaskDelayInterface | null = null;
 
     constructor(task: BackoffTaskType<T>, options?: BackoffTaskOptions) {

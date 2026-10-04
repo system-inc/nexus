@@ -92,7 +92,7 @@ export function timeZoneAbbreviation(timeZone: string): string {
  * localizedTimeZoneName('America/Denver', 'ko')  // "미 산지 하계 표준시"
  * localizedTimeZoneName('Asia/Tokyo', 'ja')       // "日本標準時"
  */
-export function localizedTimeZoneName(timeZone: string, localeCode: string = 'en'): string {
+export function localizedTimeZoneName(timeZone: string, localeCode = 'en'): string {
     if(timeZone === 'UTC') return 'UTC';
 
     const formatter = new Intl.DateTimeFormat(localeCode, {
@@ -129,7 +129,7 @@ const ianaRegionToM49: Record<string, string> = {
  * localizedTimeZonePath('America/Denver', 'ko')  // "아메리카 대륙 / Denver"
  * localizedTimeZonePath('Asia/Tokyo', 'ja')       // "アジア / Tokyo"
  */
-export function localizedTimeZonePath(timeZone: string, localeCode: string = 'en'): string {
+export function localizedTimeZonePath(timeZone: string, localeCode = 'en'): string {
     const parts = timeZone.split('/');
     // A zone needs a region and a city, so anything shorter comes back as it arrived
     const [ianaRegion] = parts;
@@ -170,7 +170,7 @@ export interface TimeZoneMenuItemInterface {
  * @param localeCode - Locale for localizing timezone names (default: 'en')
  * @returns {TimeZoneMenuItemInterface[]} Array of time zone options with value and display label
  */
-export function timeZoneMenuItems(localeCode: string = 'en'): TimeZoneMenuItemInterface[] {
+export function timeZoneMenuItems(localeCode = 'en'): TimeZoneMenuItemInterface[] {
     // Get all IANA time zones and add UTC (which is not included by default)
     const timeZones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 
@@ -181,7 +181,7 @@ export function timeZoneMenuItems(localeCode: string = 'en'): TimeZoneMenuItemIn
 
         // Parse offset for sorting (e.g., "UTC-5" -> -5, "UTC+9" -> 9)
         let offsetMinutes = 0;
-        const offsetMatch = offset.match(/UTC([+-])(\d{1,2})(?::(\d{2}))?/);
+        const offsetMatch = /UTC([+-])(\d{1,2})(?::(\d{2}))?/.exec(offset);
         if(offsetMatch) {
             const sign = offsetMatch[1] === '+' ? 1 : -1;
             const hours = parseInt(offsetMatch[2] || '0', 10);

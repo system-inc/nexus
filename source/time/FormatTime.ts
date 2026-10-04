@@ -72,7 +72,7 @@ export function dateIso8601(date: Date, timeZone?: string): string {
  * dateFull(new Date('2025-01-15'))
  * // en: "January 15, 2025" | de: "15. Januar 2025" | ja: "2025年1月15日"
  */
-export function dateFull(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateFull(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
@@ -88,7 +88,7 @@ export function dateFull(date: Date, localeCode: string = 'en', timeZone?: strin
  * dateCompact(new Date('2025-01-15'))
  * // en: "Jan 15, 2025" | de: "15. Jan. 2025" | ja: "2025/01/15"
  */
-export function dateCompact(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateCompact(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'short',
@@ -104,7 +104,7 @@ export function dateCompact(date: Date, localeCode: string = 'en', timeZone?: st
  * dateWeekday(new Date('2025-01-15'))
  * // en: "Wednesday, January 15, 2025" | de: "Mittwoch, 15. Januar 2025"
  */
-export function dateWeekday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateWeekday(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         weekday: 'long',
         year: 'numeric',
@@ -121,7 +121,7 @@ export function dateWeekday(date: Date, localeCode: string = 'en', timeZone?: st
  * dateWeekdayCompact(new Date('2025-01-15'))
  * // en: "Wed, Jan 15, 2025" | de: "Mi., 15. Jan. 2025"
  */
-export function dateWeekdayCompact(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateWeekdayCompact(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         weekday: 'short',
         month: 'short',
@@ -138,7 +138,7 @@ export function dateWeekdayCompact(date: Date, localeCode: string = 'en', timeZo
  * dateMonthYear(new Date('2025-01-15'))
  * // en: "January 2025" | de: "Januar 2025" | ja: "2025年1月"
  */
-export function dateMonthYear(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateMonthYear(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
@@ -153,7 +153,7 @@ export function dateMonthYear(date: Date, localeCode: string = 'en', timeZone?: 
  * dateTimeWeekday(new Date('2026-03-19T21:20:00Z'))
  * // en: "Thursday, March 19, 2026 at 3:20 PM MDT"
  */
-export function dateTimeWeekday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeWeekday(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         weekday: 'long',
         year: 'numeric',
@@ -174,7 +174,7 @@ export function dateTimeWeekday(date: Date, localeCode: string = 'en', timeZone?
  * dateTimeFull(new Date('2025-01-15T14:30:00'))
  * // en: "January 15, 2025 at 2:30 PM" | de: "15. Januar 2025 um 14:30"
  */
-export function dateTimeFull(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeFull(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
@@ -193,7 +193,7 @@ export function dateTimeFull(date: Date, localeCode: string = 'en', timeZone?: s
  * dateTimeCompact(new Date('2025-01-15T14:30:00'))
  * // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
  */
-export function dateTimeCompact(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeCompact(date: Date, localeCode = 'en', timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         month: 'short',
         day: 'numeric',
@@ -212,7 +212,7 @@ export function dateTimeCompact(date: Date, localeCode: string = 'en', timeZone?
  * timeOnlyWithSecondsAndZone(new Date('2025-01-15T14:30:45'))
  * // en: "2:30:45 PM Mountain Time" | de: "14:30:45 Mountain-Zeit"
  */
-export function timeOnlyWithSecondsAndZone(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function timeOnlyWithSecondsAndZone(date: Date, localeCode = 'en', timeZone?: string): string {
     const formatter = getDateTimeFormatter(localeCode, {
         hour: 'numeric',
         minute: '2-digit',
@@ -312,8 +312,8 @@ export function scaleMillisecondsToUnit(absoluteMilliseconds: number): {
  */
 export function timeFromNow(
     millisecondsSinceUnixEpoch: number,
-    abbreviated: boolean = false,
-    localeCode: string = 'en',
+    abbreviated = false,
+    localeCode = 'en',
     options?: { twoUnits?: boolean },
 ): string {
     const delta = new Date().getTime() - millisecondsSinceUnixEpoch;
@@ -568,7 +568,7 @@ export function timeZoneLabel(timeZone: string): string {
  * @example
  * timeOnlyFromTimeZone("America/New_York")  // en: "2:30 PM" | de: "14:30"
  */
-export function timeOnlyFromTimeZone(timeZone: string, localeCode: string = 'en'): string {
+export function timeOnlyFromTimeZone(timeZone: string, localeCode = 'en'): string {
     return getDateTimeFormatter(localeCode, {
         timeZone: timeZone,
         hour: 'numeric',
@@ -637,8 +637,8 @@ export function formatTime(date: Date, localeCode: string, timeZone?: string): s
  */
 export function dateTimeIso8601(
     date: Date,
-    useLocalTimezone: boolean = false,
-    localeCode: string = 'en',
+    useLocalTimezone = false,
+    localeCode = 'en',
     timeZone?: string,
 ): string {
     let isoDate: string;
@@ -681,7 +681,7 @@ export function dateTimeIso8601(
  * @example
  * timeOnly(new Date('2025-01-15T14:30:00')) // en: "2:30 PM" | de: "14:30"
  */
-export function timeOnly(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function timeOnly(date: Date, localeCode = 'en', timeZone?: string): string {
     return formatTime(date, localeCode, timeZone);
 }
 
@@ -717,7 +717,7 @@ export function getContextualDay(date: Date): 'Today' | 'Yesterday' | null {
  * dateTodayYesterdayOrDate(yesterday)  // Returns: "Yesterday"
  * dateTodayYesterdayOrDate(oldDate)    // en: "Wednesday, March 26" | de: "Mittwoch, 26. März"
  */
-export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTodayYesterdayOrDate(date: Date, localeCode = 'en', timeZone?: string): string {
     const contextualDay = getContextualDay(date);
 
     if(contextualDay === 'Today') {
@@ -742,7 +742,7 @@ export function dateTodayYesterdayOrDate(date: Date, localeCode: string = 'en', 
  * dateTimeIfTodayOrDate(new Date()) // en: "2:30 PM" (if today)
  * dateTimeIfTodayOrDate(oldDate)    // en: "Jan 15" | de: "15. Jan."
  */
-export function dateTimeIfTodayOrDate(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeIfTodayOrDate(date: Date, localeCode = 'en', timeZone?: string): string {
     const contextualDay = getContextualDay(date);
 
     if(contextualDay === 'Today') {
@@ -763,7 +763,7 @@ export function dateTimeIfTodayOrDate(date: Date, localeCode: string = 'en', tim
  * dateTimeAtTime(yesterday)     // "Yesterday at 3:45 PM"
  * dateTimeAtTime(oldDate)       // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
  */
-export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeAtTime(date: Date, localeCode = 'en', timeZone?: string): string {
     const contextualDay = getContextualDay(date);
 
     if(contextualDay === 'Today') {
@@ -784,7 +784,7 @@ export function dateTimeAtTime(date: Date, localeCode: string = 'en', timeZone?:
  * dateTimeTodayOrYesterday(yesterday)   // "Yesterday, 3:45 PM"
  * dateTimeTodayOrYesterday(oldDate)     // en: "2:30 PM" | de: "14:30"
  */
-export function dateTimeTodayOrYesterday(date: Date, localeCode: string = 'en', timeZone?: string): string {
+export function dateTimeTodayOrYesterday(date: Date, localeCode = 'en', timeZone?: string): string {
     const contextualDay = getContextualDay(date);
     const time = formatTime(date, localeCode, timeZone);
 

@@ -203,7 +203,7 @@ export function uppercaseFirstCharacter(string: string): string {
  * slug("Kirk's Kingdom!") // Returns "kirks-kingdom"
  * slug('こんにちは 世界') // Returns "こんにちは-世界"
  */
-export function slug(string: string | null | undefined, maximumLength: number = 160): string {
+export function slug(string: string | null | undefined, maximumLength = 160): string {
     if(!string) {
         return '';
     }
@@ -451,7 +451,7 @@ export function hashString(input: string): number {
  * joinStrings(['a', 'b']) // Returns "a, b"
  * joinStrings(undefined) // Returns ""
  */
-export function joinStrings(strings?: string[] | readonly string[], joiner: string = ', '): string {
+export function joinStrings(strings?: string[] | readonly string[], joiner = ', '): string {
     if(!strings || strings.length === 0) return '';
     return strings.join(joiner);
 }
