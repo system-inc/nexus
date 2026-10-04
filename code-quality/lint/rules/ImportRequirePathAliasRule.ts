@@ -127,8 +127,8 @@ function aliasesFromCompilerPaths(program: TypeScript.Program, repositoryRoot: s
     if(!compilerOptions.paths) return [];
     // The compiler records the directory of the tsconfig that wrote `paths`, which an extended config's differs from
     const basePath =
-        typeof compilerOptions['pathsBasePath'] === 'string'
-            ? compilerOptions['pathsBasePath']
+        typeof compilerOptions.pathsBasePath === 'string'
+            ? compilerOptions.pathsBasePath
             : program.getCurrentDirectory();
 
     const aliases: PathAliasInterface[] = [];

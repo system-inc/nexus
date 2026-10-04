@@ -561,14 +561,14 @@ function wallClockTimeFromTimestamp(timestamp: number, timeZone: string): WallCl
     }
 
     // Years before year 1 come back as a BC era, which has to flip the sign to stay comparable
-    const year = Number(partValues['year']);
+    const year = Number(partValues.year);
 
     return {
-        year: partValues['era'] === 'BC' ? -(year - 1) : year,
-        month: Number(partValues['month']),
-        day: Number(partValues['day']),
-        hour: Number(partValues['hour']),
-        minute: Number(partValues['minute']),
+        year: partValues.era === 'BC' ? -(year - 1) : year,
+        month: Number(partValues.month),
+        day: Number(partValues.day),
+        hour: Number(partValues.hour),
+        minute: Number(partValues.minute),
     };
 }
 

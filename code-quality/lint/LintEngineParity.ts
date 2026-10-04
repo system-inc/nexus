@@ -325,7 +325,7 @@ function eslintPluginRuleOf(
 // Whether ESLint, configured with these plugins, has an implementation of the rule.
 function eslintImplements(ruleName: string, plugins: Record<string, Record<string, unknown>>): boolean {
     const pluginRule = eslintPluginRuleOf(ruleName, plugins);
-    const pluginRules = plugins[pluginRule.pluginName]?.['rules'];
+    const pluginRules = plugins[pluginRule.pluginName]?.rules;
     return isObjectRecord(pluginRules) && pluginRules[pluginRule.pluginRuleName] !== undefined;
 }
 
@@ -336,7 +336,7 @@ function runCohere(options: LintEngineParityOptionsInterface, cohereArguments: s
      * The cohere dispatcher honors `COHERE_BINARY` too, so handing it down while spawning the binary it
      * names makes the dispatcher resolve to itself and exec in a loop. The binary is already chosen.
      */
-    delete environment['COHERE_BINARY'];
+    delete environment.COHERE_BINARY;
 
     const result = NodeChildProcess.spawnSync(options.cohereBinaryPath, cohereArguments, {
         cwd: options.projectRoot,

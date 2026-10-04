@@ -259,7 +259,7 @@ describe('Constructor', function() {
                 // `Function.prototype` is typed `any`; read it as an unknown and check it before writing.
                 const runtimePrototype: unknown = runtimeConstructor.prototype;
                 assert(isObjectRecord(runtimePrototype), 'A function expression always carries a prototype object');
-                runtimePrototype['method'] = function(this: { value: string }) {
+                runtimePrototype.method = function(this: { value: string }) {
                     return this.value;
                 };
 

@@ -287,7 +287,7 @@ describe('EnumLike', function() {
             test('objects created with Object.create(null)', function() {
                 const nullPrototypeObject: unknown = Object.create(null);
                 assert(isObjectRecord(nullPrototypeObject), 'Object.create(null) always returns an object');
-                nullPrototypeObject['KEY'] = 'value';
+                nullPrototypeObject.KEY = 'value';
                 expect(isEnumLike(nullPrototypeObject)).toBe(true);
             });
 
@@ -300,7 +300,7 @@ describe('EnumLike', function() {
                 const customPrototype = { customMethod: noOperation };
                 const objectWithCustomPrototype: unknown = Object.create(customPrototype);
                 assert(isObjectRecord(objectWithCustomPrototype), 'Object.create always returns an object');
-                objectWithCustomPrototype['KEY'] = 'value';
+                objectWithCustomPrototype.KEY = 'value';
                 expect(isEnumLike(objectWithCustomPrototype)).toBe(false);
             });
 
@@ -415,7 +415,7 @@ describe('EnumLike', function() {
                 expect(isEnumLike(StringEnum)).toBe(true);
                 expect(StringEnum.RED).toBe('red');
                 // String enums don't have reverse mapping
-                expect((StringEnum as Record<string, unknown>)['red']).toBeUndefined();
+                expect((StringEnum as Record<string, unknown>).red).toBeUndefined();
             });
 
             test('should work with heterogeneous enums', function() {

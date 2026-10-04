@@ -422,8 +422,8 @@ describe('Dictionary', function() {
             test('should handle objects created with Object.create(null)', function() {
                 const input: unknown = Object.create(null);
                 assert(isObjectRecord(input), 'Object.create(null) always returns an object');
-                input['key1'] = 'value1';
-                input['key2'] = 'value2';
+                input.key1 = 'value1';
+                input.key2 = 'value2';
 
                 const result = dictionaryFrom(input);
 

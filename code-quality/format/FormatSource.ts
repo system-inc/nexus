@@ -56,7 +56,7 @@ export class FormatSourceError extends Error {
  * The project is the working directory, where a generator is run from, as it was for Prettier.
  */
 function cohereCandidatePaths(): string[] {
-    const pathCandidates = (process.env['PATH'] ?? '')
+    const pathCandidates = (process.env.PATH ?? '')
         .split(NodePath.delimiter)
         .filter(function(pathDirectory) {
             return pathDirectory !== '';
