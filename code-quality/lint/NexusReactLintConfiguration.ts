@@ -52,6 +52,18 @@ export const NexusReactPlugins = {
     'react-hooks': EsLintPluginReactHooks,
 };
 
+/*
+ * ESLint React settings. eslint-plugin-react reads the React version to decide which APIs count as
+ * deprecated or available, and guesses (with a warning) when none is given. The version is the lowest
+ * release any consumer installs (ahra, www and api are on 19.2, www-ahra-ai on 19.3), so no rule assumes an
+ * API a consumer lacks. 'detect' would follow each consumer, but eslint-plugin-react 7.37.5 detects through
+ * context.getFilename, which ESLint 10 removed, so it throws while loading the first React rule. Raise this
+ * when every consumer is past it, and switch to 'detect' once the plugin ships an ESLint 10 compatible release.
+ */
+export const NexusReactSettings = {
+    react: { version: '19.2' },
+};
+
 // ESLint React rules, the same rulings as cohere:react
 export const NexusReactRules: Record<string, unknown> = {
     ...EsLintPluginReact.configs['jsx-runtime'].rules,
