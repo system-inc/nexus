@@ -24,6 +24,7 @@ import ImportRequireModuleAliasRule from '@nexus/code-quality/lint/rules/ImportR
 import ImportRequireNodeNamespaceRule from '@nexus/code-quality/lint/rules/ImportRequireNodeNamespaceRule';
 import importRequirePathAliasRule from '@nexus/code-quality/lint/rules/ImportRequirePathAliasRule';
 import localizationNoUntranslatedValueRule from '@nexus/code-quality/lint/rules/LocalizationNoUntranslatedValueRule';
+import { MaxClassesPerFileRule } from '@nexus/code-quality/lint/rules/MaxClassesPerFileRule';
 import { RequireAwaitRule } from '@nexus/code-quality/lint/rules/RequireAwaitRule';
 
 // Dependencies - Types
@@ -63,6 +64,7 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
 
     // Core rules taught a ruling cohere makes, each paired with cohere's core rule by the engine parity check
     'require-await': RequireAwaitRule,
+    'max-classes-per-file': MaxClassesPerFileRule,
 };
 
 // ESLint JavaScript and TypeScript plugins
@@ -521,10 +523,15 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
     'symbol-description': 'error',
 
     // Ceilings, so a file or a callback chain stays readable
-    // A class expression is a value, not a design unit, so it does not count (Kirk, 2026-10-02). cohere
-    // also leaves out classes declared inside a function, which ESLint has no option for; the sites
-    // where the two disagree are recorded in cohere's internal/differential/acknowledged.go.
-    'max-classes-per-file': ['error', { ignoreExpressions: true }],
+    /*
+     * Off, because nexus/max-classes-per-file runs it in its place: the core rule with cohere's ruling that a
+     * class declared inside a function, a test's fixture, is not a design unit and does not count (see
+     * MaxClassesPerFileRule.ts). A class expression is a value, not a design unit, so it does not count
+     * either (Kirk, 2026-10-02), through the core rule's own option. The parity check pairs
+     * nexus/max-classes-per-file with cohere's max-classes-per-file, and fails if this one is turned back on.
+     */
+    'max-classes-per-file': 'off',
+    'nexus/max-classes-per-file': ['error', { ignoreExpressions: true }],
     'max-nested-callbacks': 'error',
     // No file over 2,000 lines, counted as raw lines in TypeScript and Swift alike (#50tpzjq). Generated
     // output is exempt, by NexusGeneratedFileConfiguration below

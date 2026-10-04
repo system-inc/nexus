@@ -495,6 +495,8 @@ async function normalizeCohereRulesThroughEslint(
 const eslintTwinOfCohereRule: Record<string, string> = {
     // nexus/require-await carries cohere's promise-contract exemption (RequireAwaitRule.ts, #cn8sthd)
     'require-await': 'nexus/require-await',
+    // nexus/max-classes-per-file leaves a class declared inside a function out of the count (MaxClassesPerFileRule.ts)
+    'max-classes-per-file': 'nexus/max-classes-per-file',
 };
 
 /*

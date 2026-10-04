@@ -19,32 +19,15 @@
  */
 
 // Dependencies - Third-party
-import * as EsLintUseAtYourOwnRisk from 'eslint/use-at-your-own-risk';
 import * as TypeScript from 'typescript';
+
+// Dependencies - Nexus
+import { esLintCoreRule } from '@nexus/code-quality/lint/utilities/EsLintCoreRuleUtilities';
 
 // Dependencies - Types
 import type { Rule } from 'eslint';
 
-// Whether a value is a rule module: something with a `create` that ESLint can run
-function isRuleModule(value: unknown): value is Rule.RuleModule {
-    return value instanceof Object && 'create' in value && typeof value.create === 'function';
-}
-
-/*
- * The core rule, refused at load if ESLint stops shipping it under this name, since a missing rule would
- * leave this one silently reporting nothing. ESLint offers no other way to reach a core rule's
- * implementation than its `builtinRules` map, which typescript-eslint's own extension rules read too.
- *
- * Read by name off the module and checked, rather than imported by name, because the map is marked
- * deprecated in some ESLint releases and not others: a suppression for that warning is needed in one
- * consumer and reported as unused in the next (api's ESLint, #cn8sthd). Reading it this way names no
- * deprecated symbol, so it reads the same under every release.
- */
-const builtinRules: unknown = Reflect.get(EsLintUseAtYourOwnRisk, 'builtinRules');
-const coreRequireAwait: unknown = builtinRules instanceof Map ? builtinRules.get('require-await') : undefined;
-if(!isRuleModule(coreRequireAwait)) {
-    throw new Error('ESLint has no core rule named require-await, so nexus/require-await has nothing to run');
-}
+const coreRequireAwait = esLintCoreRule('require-await', 'nexus/require-await');
 
 // The parts of each type in a union, or the type alone
 function unionTypeParts(type: TypeScript.Type): TypeScript.Type[] {
