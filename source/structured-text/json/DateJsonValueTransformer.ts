@@ -22,7 +22,7 @@ export class DateJsonValueTransformer implements JsonValueTransformerInterface<D
             return new Date(jsonValue);
         }
 
-        throw new Error(`Invalid date value: ${jsonValue}`);
+        throw new Error(`Invalid date value: ${JSON.stringify(jsonValue)}`);
     }
 
     toJson(date: Date): JsonType {

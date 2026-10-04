@@ -32,6 +32,7 @@ describe('Secret', function() {
 
         test('template literal renders [redacted]', function() {
             const secret = new Secret('hunter2');
+            // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- interpolating a Secret is what this test proves redacts
             expect(`value=${secret}`).toBe('value=[redacted]');
         });
 

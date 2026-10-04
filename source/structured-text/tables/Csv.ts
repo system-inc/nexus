@@ -6,6 +6,9 @@
  * mapping on top of these primitives.
  */
 
+// Dependencies - Nexus
+import { asString } from '@nexus/source/text/String';
+
 /*
  * Parse RFC 4180 CSV text into rows of cells, the inverse of convertRowsToCsv. A quoted cell may hold
  * commas, doubled quotes, and newlines; an unquoted cell is taken verbatim. CRLF and LF both end a
@@ -69,8 +72,7 @@ export function parseCsv(text: string): string[][] {
 // which RFC 4180 allows.
 export function escapeCsvValue(value: unknown): string {
     if(value === null || value === undefined) return '';
-    const stringValue = typeof value === 'object' ? JSON.stringify(value) : String(value);
-    return `"${stringValue.replaceAll('"', '""')}"`;
+    return `"${asString(value).replaceAll('"', '""')}"`;
 }
 
 // Serialize a list of row objects to RFC 4180 CSV. Column order is taken

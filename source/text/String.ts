@@ -370,9 +370,12 @@ export function stripLoneSurrogates(string: string): string {
  */
 export function asString(value: unknown): string {
     if(value === null || value === undefined) return '';
-    if(typeof value === 'number' && !isFinite(value)) return '';
-    if(typeof value === 'object') return JSON.stringify(value);
-    return String(value);
+    if(typeof value === 'string') return value;
+    if(typeof value === 'number') return isFinite(value) ? String(value) : '';
+    if(typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+    // A symbol or a function has a toString of its own, which is what String() would call.
+    if(typeof value === 'symbol' || typeof value === 'function') return value.toString();
+    return JSON.stringify(value);
 }
 
 /**
