@@ -4,6 +4,7 @@ import EsLintPluginReactHooks from 'eslint-plugin-react-hooks';
 
 // Dependencies - Nexus
 import type { LintEngineDifferenceReasonType } from '@nexus/code-quality/lint/LintEngineParity';
+import { ReactButtonHasTypeRule } from '@nexus/code-quality/lint/rules/ReactButtonHasTypeRule.ts';
 import ReactComponentNoDisplayNameRule from '@nexus/code-quality/lint/rules/ReactComponentNoDisplayNameRule.ts';
 import ReactComponentNoSeparateNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentNoSeparateNamedExportRule.ts';
 import ReactComponentRequireNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentRequireNamedExportRule.ts';
@@ -38,9 +39,16 @@ export const NexusReactStructurePluginRules = {
     'react-hook-require-effect-comment': ReactHookRequireEffectCommentRule,
 };
 
-// ESLint React plugins
+/*
+ * ESLint React plugins. eslint-plugin-react with one rule taught a ruling cohere makes, registered under its
+ * own name: react/button-has-type trusts a type the checker proves permitted (see ReactButtonHasTypeRule.ts).
+ * Flat config refuses a second plugin object under one name, so this is the only place `react` is registered
+ */
 export const NexusReactPlugins = {
-    react: EsLintPluginReact,
+    react: {
+        ...EsLintPluginReact,
+        rules: { ...EsLintPluginReact.rules, 'button-has-type': ReactButtonHasTypeRule },
+    },
     'react-hooks': EsLintPluginReactHooks,
 };
 

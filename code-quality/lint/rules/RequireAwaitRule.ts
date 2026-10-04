@@ -23,6 +23,7 @@ import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
 import { esLintCoreRule } from '@nexus/code-quality/lint/utilities/EsLintCoreRuleUtilities';
+import { isTypeScriptNode, isTypeScriptProgram } from '@nexus/code-quality/lint/utilities/ParserServicesUtilities';
 
 // Dependencies - Types
 import type { Rule } from 'eslint';
@@ -79,16 +80,6 @@ function containingFunctionOf(node: TypeScript.Node): TypeScript.SignatureDeclar
         if(TypeScript.isFunctionLike(current)) return current;
     }
     return undefined;
-}
-
-// Whether a value read off the parser services is the TypeScript program typescript-eslint attaches
-function isTypeScriptProgram(value: unknown): value is TypeScript.Program {
-    return value instanceof Object && 'getTypeChecker' in value && typeof value.getTypeChecker === 'function';
-}
-
-// Whether a value read from typescript-eslint's node map is a TypeScript node
-function isTypeScriptNode(value: unknown): value is TypeScript.Node {
-    return value instanceof Object && 'kind' in value && typeof value.kind === 'number' && 'parent' in value;
 }
 
 // The types standing in for each of a generic signature's type parameters, fixed by something other than
