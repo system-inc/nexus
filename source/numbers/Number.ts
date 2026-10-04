@@ -103,7 +103,7 @@ export function scientificNotation(value: bigint): string {
             return superscriptDigits[digit];
         })
         .join('');
-    const mantissa = string[0] + '.' + string.slice(1, 3);
+    const mantissa = `${string[0]}.${string.slice(1, 3)}`;
     return `${mantissa} \u00D7 10${superExponent}`;
 }
 
@@ -133,13 +133,13 @@ export function numberCompact(value: number | null | undefined): string {
 
     const magnitude = Math.abs(value);
     if(magnitude >= 1_000_000_000) {
-        return (value / 1_000_000_000).toFixed(1) + 'B';
+        return `${(value / 1_000_000_000).toFixed(1)}B`;
     }
     if(magnitude >= 1_000_000) {
-        return (value / 1_000_000).toFixed(1) + 'M';
+        return `${(value / 1_000_000).toFixed(1)}M`;
     }
     if(magnitude >= 1_000) {
-        return (value / 1_000).toFixed(1) + 'K';
+        return `${(value / 1_000).toFixed(1)}K`;
     }
     return String(value);
 }

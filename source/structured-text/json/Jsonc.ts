@@ -141,5 +141,5 @@ export function parseJsonc<ValueType = unknown>(text: string, context: string): 
  * moment one exists, someone uses it and the annotations quietly vanish.
  */
 export function stringifyJsonc(value: unknown): string {
-    return JSON.stringify(value, undefined, 4) + '\n';
+    return `${JSON.stringify(value, undefined, 4)}\n`;
 }

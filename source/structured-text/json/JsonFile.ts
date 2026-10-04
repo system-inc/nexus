@@ -114,7 +114,7 @@ export function writeJsonFile(
         if(!NodeFileSystem.existsSync(directory)) {
             NodeFileSystem.mkdirSync(directory, { recursive: true });
         }
-        NodeFileSystem.writeFileSync(path, JSON.stringify(value, null, 4) + '\n', {
+        NodeFileSystem.writeFileSync(path, `${JSON.stringify(value, null, 4)}\n`, {
             encoding: 'utf8',
             ...(options?.mode === undefined ? {} : { mode: options.mode }),
         });

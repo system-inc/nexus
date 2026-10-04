@@ -452,7 +452,7 @@ export function convertIntervalValueToDate(timeIntervalValue: string, timeInterv
              */
             return new Date(0, 0, (parseInt(timeIntervalValue, 10) - 1) * 7 + 1);
         default:
-            throw new Error('Invalid interval type: ' + timeIntervalValue);
+            throw new Error(`Invalid interval type: ${timeIntervalValue}`);
     }
 }
 

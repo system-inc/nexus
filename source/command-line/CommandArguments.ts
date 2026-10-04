@@ -451,7 +451,7 @@ export function commandArgumentChoice<const ValueType extends string>(
 // Reads a flag's value in either `--flag value` or `--flag=value` form.
 export function commandArgumentFlagValue(commandArguments: string[], flag: string): string | undefined {
     const equalsForm = commandArguments.find(function(argument) {
-        return argument.startsWith(flag + '=');
+        return argument.startsWith(`${flag}=`);
     });
     if(equalsForm) return equalsForm.slice(flag.length + 1);
     const index = commandArguments.indexOf(flag);

@@ -15,7 +15,7 @@ export async function decryptData(
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string | ArrayBuffer> {
     if(typeof data !== 'string') {
-        throw new Error('Unsupported type: ' + typeof data);
+        throw new Error(`Unsupported type: ${typeof data}`);
     }
 
     let dataToDecrypt: string;
@@ -32,7 +32,7 @@ export async function decryptData(
         const storageKey = encryptionKey.getEncryptionKey(keyId);
         key = await storageKey.aesKey;
         // Reassemble the data
-        dataToDecrypt = kind + ':' + cipherText;
+        dataToDecrypt = `${kind}:${cipherText}`;
     }
     else {
         dataToDecrypt = data;

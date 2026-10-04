@@ -51,7 +51,7 @@ export function parseUtcTimestamp(value: string | number | null | undefined): Da
     // SQLite, and PlanetScale all serialize `datetime`/`timestamp` columns
     // this way when the stored value is UTC.
     const spaceSeparatedUtcPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/;
-    const normalized = spaceSeparatedUtcPattern.test(value) ? value.replace(' ', 'T') + 'Z' : value;
+    const normalized = spaceSeparatedUtcPattern.test(value) ? `${value.replace(' ', 'T')}Z` : value;
 
     const date = new Date(normalized);
     return isNaN(date.getTime()) ? null : date;

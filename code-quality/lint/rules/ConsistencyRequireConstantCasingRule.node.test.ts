@@ -57,7 +57,7 @@ async function reportedMessageIds(files: Record<string, string>, typed: boolean)
         // text, which no other message of the rule has, and anything else keeps its rule and text.
         return result.messages.map(function(message) {
             if(message.message.includes('holds an instance and should be camelCase')) return 'requireCamelCaseInstance';
-            return (message.ruleId ?? '') + ': ' + message.message;
+            return `${message.ruleId ?? ''}: ${message.message}`;
         });
     }
     finally {
@@ -73,7 +73,7 @@ const typedDocument =
 const sameFileRows: { name: string; source: string; expected: string[] }[] = [
     {
         name: 'a same-file class extending String',
-        source: typedDocument + "export const AccountDocument = new TypedDocumentString<1, 2>('query { a }');\n",
+        source: `${typedDocument}export const AccountDocument = new TypedDocumentString<1, 2>('query { a }');\n`,
         expected: [],
     },
     {
@@ -99,10 +99,10 @@ const sameFileRows: { name: string; source: string; expected: string[] }[] = [
 ];
 
 for(const row of sameFileRows) {
-    void test('typed, ' + row.name, async function() {
+    void test(`typed, ${row.name}`, async function() {
         assert.deepEqual(await reportedMessageIds({ 'Subject.ts': row.source }, true), row.expected);
     });
-    void test('untyped, ' + row.name, async function() {
+    void test(`untyped, ${row.name}`, async function() {
         assert.deepEqual(await reportedMessageIds({ 'Subject.ts': row.source }, false), row.expected);
     });
 }

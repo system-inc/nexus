@@ -177,7 +177,7 @@ export function isUuid(string: string): boolean {
  * truncateUuid('0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d') // Returns "0b76...4f1d"
  */
 export function truncateUuid(string: string): string {
-    return string.substring(0, 4) + '...' + string.substring(32);
+    return `${string.substring(0, 4)}...${string.substring(32)}`;
 }
 
 /**
@@ -328,11 +328,11 @@ export function truncateToWidth(
         const lastSpaceIndex = cut.lastIndexOf(' ');
         if(!endsOnWord && lastSpaceIndex > cut.length / 2) {
             // Trailing joiners (a comma, a colon) read as a sentence cut off mid-thought.
-            return cut.slice(0, lastSpaceIndex).replace(/[\s,;:]+$/, '') + '…';
+            return `${cut.slice(0, lastSpaceIndex).replace(/[\s,;:]+$/, '')}…`;
         }
-        return cut.replace(/[\s,;:]+$/, '') + '…';
+        return `${cut.replace(/[\s,;:]+$/, '')}…`;
     }
-    return cut.trimEnd() + '…';
+    return `${cut.trimEnd()}…`;
 }
 
 /**
@@ -504,7 +504,7 @@ export function splitWithOffsets(string: string, separator: string | RegExp): St
     }
 
     // `matchAll` needs the global flag
-    const globalSeparator = separator.global ? separator : new RegExp(separator.source, separator.flags + 'g');
+    const globalSeparator = separator.global ? separator : new RegExp(separator.source, `${separator.flags}g`);
     let segmentStart = 0;
     for(const match of string.matchAll(globalSeparator)) {
         if(match[0].length === 0) {

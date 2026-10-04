@@ -107,16 +107,15 @@ const contractRows: { name: string; source: string }[] = [
     {
         name: 'a generic return read from its typed position',
         source:
-            useMemoPrelude +
-            'const items: { label: string; onSelected: () => Promise<void> }[] = useMemo(function () {\n' +
-            '    return [{ label: "Export", onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n',
+            `${useMemoPrelude}const items: { label: string; onSelected: () => Promise<void> }[] = ` +
+            `useMemo(function () {\n` +
+            `    return [{ label: "Export", onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n`,
     },
     {
         name: 'a factory whose return type is annotated',
         source:
-            useMemoPrelude +
-            'const items = useMemo(function (): { onSelected: () => Promise<void> }[] {\n' +
-            '    return [{ onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n',
+            `${useMemoPrelude}const items = useMemo(function (): { onSelected: () => Promise<void> }[] {\n` +
+            `    return [{ onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n`,
     },
     {
         name: 'a class method implementing an interface member that returns a promise',
@@ -173,16 +172,14 @@ const reportingRows: { name: string; source: string }[] = [
     {
         name: 'useMemo over an object literal, whose T the callback itself inferred',
         source:
-            useMemoPrelude +
-            'const items = useMemo(function () {\n' +
-            '    return [{ label: "Export", onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n',
+            `${useMemoPrelude}const items = useMemo(function () {\n` +
+            `    return [{ label: "Export", onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n`,
     },
     {
         name: 'a typed position that does not declare the member',
         source:
-            useMemoPrelude +
-            'const items: { label: string }[] = useMemo(function () {\n' +
-            '    return [{ label: "Export", onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n',
+            `${useMemoPrelude}const items: { label: string }[] = useMemo(function () {\n` +
+            `    return [{ label: "Export", onSelected: async function () { exportFile(); } }];\n}, []);\nvoid items;\n`,
     },
     {
         name: 'a class method with no interface',

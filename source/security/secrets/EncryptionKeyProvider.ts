@@ -52,7 +52,7 @@ export class EncryptionKeyProvider {
         const encryptionKeys = this.getEncryptionKeys();
         const encryptionKey = encryptionKeys.find((key) => key.id === id);
         if(!encryptionKey) {
-            throw new Error('Invalid key: ' + id);
+            throw new Error(`Invalid key: ${id}`);
         }
         return encryptionKey;
     }

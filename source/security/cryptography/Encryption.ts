@@ -16,7 +16,7 @@ export async function encryptData(
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string> {
     if(typeof data !== 'string' && !(data instanceof ArrayBuffer) && !ArrayBuffer.isView(data)) {
-        throw new Error('Unsupported type: ' + typeof data);
+        throw new Error(`Unsupported type: ${typeof data}`);
     }
 
     let prefix = '';
@@ -24,11 +24,11 @@ export async function encryptData(
 
     if(encryptionKey instanceof EncryptionKeyProvider) {
         const serverKey = encryptionKey.getPreferredEncryptionKey();
-        prefix = serverKey.id + ':';
+        prefix = `${serverKey.id}:`;
         key = await serverKey.aesKey;
     }
     else if(encryptionKey instanceof EncryptionKey) {
-        prefix = encryptionKey.id + ':';
+        prefix = `${encryptionKey.id}:`;
         key = await encryptionKey.aesKey;
     }
     else {

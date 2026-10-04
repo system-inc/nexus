@@ -115,7 +115,7 @@ function normalizeConfiguredDirectory(directory: string): string {
  */
 function directoryContains(directory: string, repositoryPath: string): boolean {
     if(directory === '') return true;
-    return repositoryPath === directory || repositoryPath.startsWith(directory + '/');
+    return repositoryPath === directory || repositoryPath.startsWith(`${directory}/`);
 }
 
 /*

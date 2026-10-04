@@ -71,8 +71,7 @@ const properties = "interface ButtonProperties { type?: 'button' | 'submit' | 'r
 const silentRows: { name: string; source: string }[] = [
     {
         name: 'Button.tsx, a defaulted prop typed as the three literals',
-        source:
-            properties + "function Button({ type = 'button' }: ButtonProperties) { return <button type={type} />; }\n",
+        source: `${properties}function Button({ type = 'button' }: ButtonProperties) { return <button type={type} />; }\n`,
     },
     { name: 'a single literal const', source: "const kind = 'submit' as const;\nconst a = <button type={kind} />;\n" },
     {
@@ -93,7 +92,7 @@ const silentRows: { name: string; source: string }[] = [
 const reportingRows: { name: string; source: string; options: object }[] = [
     {
         name: 'the same prop with no default can be undefined',
-        source: properties + 'function Button({ type }: ButtonProperties) { return <button type={type} />; }\n',
+        source: `${properties}function Button({ type }: ButtonProperties) { return <button type={type} />; }\n`,
         options: {},
     },
     { name: 'a string', source: 'declare const kind: string;\nconst a = <button type={kind} />;\n', options: {} },
@@ -105,8 +104,7 @@ const reportingRows: { name: string; source: string; options: object }[] = [
     { name: 'any', source: 'declare const kind: any;\nconst a = <button type={kind} />;\n', options: {} },
     {
         name: 'a valid union with a member the config forbids',
-        source:
-            properties + "function Button({ type = 'button' }: ButtonProperties) { return <button type={type} />; }\n",
+        source: `${properties}function Button({ type = 'button' }: ButtonProperties) { return <button type={type} />; }\n`,
         options: { reset: false },
     },
     {

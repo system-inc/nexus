@@ -189,7 +189,7 @@ export namespace Run {
                          * suppress a verbose run.
                          */
                         if(options.onOutputLine(line, streamName) || !silent) {
-                            write(line + '\n');
+                            write(`${line}\n`);
                         }
                     }
                 });
@@ -207,7 +207,7 @@ export namespace Run {
                         return;
                     }
                     if(options.onOutputLine(partialLine, streamName) || !silent) {
-                        write(partialLine + '\n');
+                        write(`${partialLine}\n`);
                     }
                     partialLine = '';
                 });

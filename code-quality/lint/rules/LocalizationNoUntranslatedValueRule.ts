@@ -255,7 +255,7 @@ function visitProperties(
                     data: {
                         key: fullKey,
                         locale: localeCode,
-                        value: englishValue.length > 40 ? englishValue.substring(0, 40) + '...' : englishValue,
+                        value: englishValue.length > 40 ? `${englishValue.substring(0, 40)}...` : englishValue,
                     },
                 });
             }

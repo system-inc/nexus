@@ -110,7 +110,7 @@ function getExpectedAlias(source: string): string {
     // Abbreviated module name overrides
     const moduleNameOverride = moduleNameMap[bare];
     if(moduleNameOverride) {
-        return 'Node' + moduleNameOverride;
+        return `Node${moduleNameOverride}`;
     }
     // General PascalCase conversion ('child_process' → 'NodeChildProcess')
     const pascal = bare
@@ -119,7 +119,7 @@ function getExpectedAlias(source: string): string {
             return part.charAt(0).toUpperCase() + part.slice(1);
         })
         .join('');
-    return 'Node' + pascal;
+    return `Node${pascal}`;
 }
 
 // Rule

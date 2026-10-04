@@ -662,22 +662,22 @@ const loadBearingRows: { name: string; source: string; reported: boolean; upstre
     },
     {
         name: 'a constructor-typed parameter',
-        source: constructorSlots + 'class Token {}\nregister(Token);\n',
+        source: `${constructorSlots}class Token {}\nregister(Token);\n`,
         reported: false,
     },
     {
         name: 'a set of constructors',
-        source: constructorSlots + 'class Unrelated {}\nscope.has(Unrelated);\n',
+        source: `${constructorSlots}class Unrelated {}\nscope.has(Unrelated);\n`,
         reported: false,
     },
     {
         name: 'every one of several uses is a constructor slot',
-        source: constructorSlots + 'class Token {}\nregister(Token);\nscope.has(Token);\n',
+        source: `${constructorSlots}class Token {}\nregister(Token);\nscope.has(Token);\n`,
         reported: false,
     },
     {
         name: 'a use as a type does not count against it',
-        source: constructorSlots + 'class Token {}\nregister(Token);\ndeclare const typed: Token;\n',
+        source: `${constructorSlots}class Token {}\nregister(Token);\ndeclare const typed: Token;\n`,
         reported: false,
     },
     {
@@ -687,25 +687,25 @@ const loadBearingRows: { name: string; source: string; reported: boolean; upstre
     },
     {
         name: 'a const-bound class expression handed only to constructor slots',
-        source: constructorSlots + 'const token = class Token {};\nregister(token);\n',
+        source: `${constructorSlots}const token = class Token {};\nregister(token);\n`,
         reported: false,
     },
     { name: 'nothing references it', source: 'class Foo {}\n', reported: true },
     { name: 'a value use that wants no constructor', source: 'class Token {}\nconsole.log(Token);\n', reported: true },
     {
         name: 'one use in a constructor slot and one that is not',
-        source: constructorSlots + 'class Token {}\nregister(Token);\nconst alias = Token;\nconsole.log(alias);\n',
+        source: `${constructorSlots}class Token {}\nregister(Token);\nconst alias = Token;\nconsole.log(alias);\n`,
         reported: true,
     },
     { name: 'instantiated, which needs no class', source: 'class Foo {}\nconsole.log(new Foo());\n', reported: true },
     {
         name: 'exported, so uses elsewhere decide it',
-        source: constructorSlots + 'export class Token {}\nregister(Token);\n',
+        source: `${constructorSlots}export class Token {}\nregister(Token);\n`,
         reported: true,
     },
     {
         name: 'exported by a specifier',
-        source: constructorSlots + 'class Token {}\nregister(Token);\nexport { Token };\n',
+        source: `${constructorSlots}class Token {}\nregister(Token);\nexport { Token };\n`,
         reported: true,
     },
     {
@@ -715,13 +715,13 @@ const loadBearingRows: { name: string; source: string; reported: boolean; upstre
     },
     {
         name: 'a let-bound class expression that is reassigned, since the write wants no constructor',
-        source: constructorSlots + 'let token = class Token {};\nregister(token);\ntoken = class Other {};\n',
+        source: `${constructorSlots}let token = class Token {};\nregister(token);\ntoken = class Other {};\n`,
         reported: true,
         upstream: 2,
     },
     {
         name: 'a const-bound class expression also used otherwise',
-        source: constructorSlots + 'const token = class {};\nregister(token);\nconsole.log(token);\n',
+        source: `${constructorSlots}const token = class {};\nregister(token);\nconsole.log(token);\n`,
         reported: true,
     },
     {
@@ -731,19 +731,19 @@ const loadBearingRows: { name: string; source: string; reported: boolean; upstre
     },
     {
         name: 'an exported const-bound class expression',
-        source: constructorSlots + 'export const token = class {};\nregister(token);\n',
+        source: `${constructorSlots}export const token = class {};\nregister(token);\n`,
         reported: true,
     },
     {
         name: 'a generic parameter, whose contextual type is inferred from the class itself',
         source:
-            constructorSlots +
-            "declare function rename<Target>(target: Target, name: string): Target;\nclass Token {}\nrename(Token, 'renamed');\n",
+            `${constructorSlots}declare function rename<Target>(target: Target, name: string): Target;\n` +
+            `class Token {}\nrename(Token, 'renamed');\n`,
         reported: true,
     },
     {
         name: "a generic constrained to a constructor, which inference can't tell apart",
-        source: constructorSlots + 'class Token {}\nkey(Token);\n',
+        source: `${constructorSlots}class Token {}\nkey(Token);\n`,
         reported: true,
     },
     {

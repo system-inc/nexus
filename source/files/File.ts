@@ -219,7 +219,7 @@ export function bytesToScaledUnits(
         }
 
         // Add space for Short and Long styles
-        return formattedValue + ' ' + unitString;
+        return `${formattedValue} ${unitString}`;
     }
 
     // Handle zero bytes case

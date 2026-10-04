@@ -11,7 +11,7 @@ import type { Secret } from '@nexus/source/security/secrets/Secret';
 function rfc3986Encode(value: string): string {
     return encodeURIComponent(value).replace(
         /[!'()*]/g,
-        (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase(),
+        (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
     );
 }
 
@@ -129,7 +129,8 @@ export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): P
     const sortedParameters = Object.entries(oauthParameters).sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
 
     // Format OAuth header
-    const header = 'OAuth ' + sortedParameters.map(([key, value]) => `${key}="${rfc3986Encode(value)}"`).join(',');
+    const headerParameters = sortedParameters.map(([key, value]) => `${key}="${rfc3986Encode(value)}"`).join(',');
+    const header = `OAuth ${headerParameters}`;
 
     return header;
 }

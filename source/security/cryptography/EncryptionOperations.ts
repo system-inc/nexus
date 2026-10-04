@@ -61,11 +61,11 @@ export async function encryptToString(
     let prefix = '';
     let ciphertext: ArrayBuffer;
     if(typeof data === 'string') {
-        prefix += EncryptedDataKind.String.toString() + ':';
+        prefix += `${EncryptedDataKind.String.toString()}:`;
         ciphertext = await encryptString(data, key, authenticatedData);
     }
     else {
-        prefix += EncryptedDataKind.Buffer.toString() + ':';
+        prefix += `${EncryptedDataKind.Buffer.toString()}:`;
         ciphertext = await encrypt(data, key, authenticatedData);
     }
     return prefix + bytesToBase64(ciphertext);

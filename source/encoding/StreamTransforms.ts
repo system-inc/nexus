@@ -33,7 +33,7 @@ export function transformJsonToBytes<JsonType>() {
         transform(chunk: JsonType, controller: TransformStreamDefaultController<Uint8Array>) {
             const json = JSON.stringify(chunk);
             const data = textEnoder.encode(json);
-            controller.enqueue(textEnoder.encode(data.length.toString() + ':'));
+            controller.enqueue(textEnoder.encode(`${data.length.toString()}:`));
             controller.enqueue(data);
         },
     });

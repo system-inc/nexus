@@ -115,7 +115,7 @@ export class Decimal {
         }
         else if(typeof value === 'number') {
             if(!Number.isFinite(value)) {
-                throw new Error('[DecimalError] Invalid argument: ' + String(value));
+                throw new Error(`[DecimalError] Invalid argument: ${String(value)}`);
             }
             // Negative zero is preserved here the same way `decimal.js` preserves it.
             if(value === 0) {
@@ -130,7 +130,7 @@ export class Decimal {
             text = value;
         }
         else {
-            throw new Error('[DecimalError] Invalid argument: ' + String(value));
+            throw new Error(`[DecimalError] Invalid argument: ${String(value)}`);
         }
 
         let sign: 1 | -1 = 1;
@@ -144,7 +144,7 @@ export class Decimal {
         }
 
         if(!decimalStringPattern.test(body)) {
-            throw new Error('[DecimalError] Invalid argument: ' + text);
+            throw new Error(`[DecimalError] Invalid argument: ${text}`);
         }
 
         const parsed = Decimal.parseDecimalString(body);
@@ -676,7 +676,7 @@ export class Decimal {
 
         const isZero = this.coefficient === 0n;
         const showMinus = this.sign < 0 && (keepNegativeZero || !isZero);
-        return showMinus ? '-' + body : body;
+        return showMinus ? `-${body}` : body;
     }
 
     // The unsigned fixed-point rendering, with no padding beyond what the value itself carries.
@@ -693,18 +693,18 @@ export class Decimal {
 
         const fractionLength = -this.exponent;
         if(fractionLength >= digits.length) {
-            return '0.' + '0'.repeat(fractionLength - digits.length) + digits;
+            return `0.${'0'.repeat(fractionLength - digits.length)}${digits}`;
         }
 
         const pointIndex = digits.length - fractionLength;
-        return digits.slice(0, pointIndex) + '.' + digits.slice(pointIndex);
+        return `${digits.slice(0, pointIndex)}.${digits.slice(pointIndex)}`;
     }
 
     // The unsigned exponential rendering, in the `d.ddde+n` shape `decimal.js` produces.
     private toExponentialString(): string {
         const digits = this.coefficient.toString();
         const leading = this.leadingExponent();
-        const mantissa = digits.length > 1 ? digits[0] + '.' + digits.slice(1) : digits;
+        const mantissa = digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits;
         return mantissa + (leading < 0 ? 'e' : 'e+') + String(leading);
     }
 
@@ -724,14 +724,14 @@ export class Decimal {
         }
 
         if(!Number.isInteger(decimalPlaces) || decimalPlaces < 0) {
-            throw new Error('[DecimalError] Invalid argument: ' + String(decimalPlaces));
+            throw new Error(`[DecimalError] Invalid argument: ${String(decimalPlaces)}`);
         }
 
         const rounded = this.roundToDecimalPlaces(decimalPlaces);
 
         let body: string;
         if(rounded.coefficient === 0n) {
-            body = decimalPlaces > 0 ? '0.' + '0'.repeat(decimalPlaces) : '0';
+            body = decimalPlaces > 0 ? `0.${'0'.repeat(decimalPlaces)}` : '0';
         }
         else {
             body = rounded.toFixedPointStringPadded(decimalPlaces);
@@ -739,7 +739,7 @@ export class Decimal {
 
         // The minus comes from the pre-rounding value, so -0.001 at 2 places is '-0.00'.
         const showMinus = this.sign < 0 && this.coefficient !== 0n;
-        return showMinus ? '-' + body : body;
+        return showMinus ? `-${body}` : body;
     }
 
     // Fixed-point rendering padded out to exactly `decimalPlaces` fractional digits.
@@ -752,7 +752,7 @@ export class Decimal {
         }
 
         if(pointIndex === -1) {
-            return plain + '.' + '0'.repeat(decimalPlaces);
+            return `${plain}.${'0'.repeat(decimalPlaces)}`;
         }
 
         const existing = plain.length - pointIndex - 1;
@@ -773,7 +773,7 @@ export class Decimal {
         }
 
         if(!Number.isInteger(decimalPlaces) || decimalPlaces < 0) {
-            throw new Error('[DecimalError] Invalid argument: ' + String(decimalPlaces));
+            throw new Error(`[DecimalError] Invalid argument: ${String(decimalPlaces)}`);
         }
 
         return this.roundToDecimalPlaces(decimalPlaces);
@@ -854,7 +854,7 @@ export class Decimal {
         const upper = maximum instanceof Decimal ? maximum : new Decimal(maximum);
 
         if(lower.comparedTo(upper) > 0) {
-            throw new Error('[DecimalError] Invalid argument: ' + upper.toString());
+            throw new Error(`[DecimalError] Invalid argument: ${upper.toString()}`);
         }
 
         if(this.comparedTo(lower) < 0) {

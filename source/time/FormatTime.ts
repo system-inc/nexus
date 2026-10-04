@@ -762,10 +762,10 @@ export function dateTimeAtTime(date: Date, localeCode = 'en', timeZone?: string)
     const contextualDay = getContextualDay(date);
 
     if(contextualDay === 'Today') {
-        return 'Today at ' + formatTime(date, localeCode, timeZone);
+        return `Today at ${formatTime(date, localeCode, timeZone)}`;
     }
     else if(contextualDay === 'Yesterday') {
-        return 'Yesterday at ' + formatTime(date, localeCode, timeZone);
+        return `Yesterday at ${formatTime(date, localeCode, timeZone)}`;
     }
 
     return dateTimeCompact(date, localeCode, timeZone);
@@ -784,10 +784,10 @@ export function dateTimeTodayOrYesterday(date: Date, localeCode = 'en', timeZone
     const time = formatTime(date, localeCode, timeZone);
 
     if(contextualDay === 'Today') {
-        return 'Today, ' + time;
+        return `Today, ${time}`;
     }
     else if(contextualDay === 'Yesterday') {
-        return 'Yesterday, ' + time;
+        return `Yesterday, ${time}`;
     }
 
     return time;
