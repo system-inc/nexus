@@ -573,6 +573,7 @@ export const NexusLintEngineDifferenceReasons: Record<string, LintEngineDifferen
     'no-unreachable': answeredByTheTypeChecker('TS7027'),
     'nexus/concurrency-no-check-then-write': cohereOnlyReason,
     'nexus/concurrency-no-lost-update': cohereOnlyReason,
+    'nexus/consistency-no-iso-string-date-cut': cohereOnlyReason,
     'nexus/correctness-no-callback-in-parse-try': cohereOnlyReason,
     'nexus/correctness-no-collection-misuse': cohereOnlyReason,
     'nexus/correctness-no-discarded-outcome': cohereOnlyReason,
