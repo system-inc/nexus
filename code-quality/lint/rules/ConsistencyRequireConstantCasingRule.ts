@@ -1221,6 +1221,31 @@ function toCamelCase(name: string): string {
     );
 }
 
+/*
+ * True when a local `export { X }` or `export { X as Y }` clause names this binding. That exports it
+ * exactly as the modifier does, so its spelling crosses files. `export { X as default }` does not
+ * count, since an importer names a default whatever it likes, and a clause with `from` names another
+ * module's binding. Matched through the binding's own references, so a same-spelled inner constant
+ * is never the exported one.
+ */
+function isExportedByLocalClause(
+    node: TypeScriptEsTree.VariableDeclarator,
+    scope: TypeScriptEsLint.Scope.Scope,
+): boolean {
+    if(node.id.type !== AST_NODE_TYPES.Identifier) return false;
+    const variable = scope.set.get(node.id.name);
+    if(!variable) return false;
+    return variable.references.some(function(reference) {
+        const specifier = reference.identifier.parent;
+        if(specifier?.type !== AST_NODE_TYPES.ExportSpecifier || specifier.local !== reference.identifier) return false;
+        if(specifier.parent.type !== AST_NODE_TYPES.ExportNamedDeclaration || specifier.parent.source !== null)
+            return false;
+        const exportedName =
+            specifier.exported.type === AST_NODE_TYPES.Identifier ? specifier.exported.name : specifier.exported.value;
+        return exportedName !== 'default';
+    });
+}
+
 export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
     name: 'consistency-require-constant-casing',
     meta: {
@@ -1383,7 +1408,9 @@ export default createLintRule<[RuleOptionsInterface], MessageIdsType>({
                     return;
                 }
 
-                const isExported = node.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration;
+                const isExported =
+                    node.parent.parent?.type === AST_NODE_TYPES.ExportNamedDeclaration ||
+                    isExportedByLocalClause(node, context.sourceCode.getScope(node));
 
                 if(isExported) {
                     if(isPascalCase(node.id.name)) return;

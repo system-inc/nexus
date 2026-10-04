@@ -143,3 +143,46 @@ void test('an imported class extending a class of ours reports with types', asyn
         ['requireCamelCaseInstance'],
     );
 });
+
+/*
+ * A local `export { X }` clause exports the binding as the modifier does, so its spelling crosses files and
+ * PascalCase is right. cohere's port counts the clause (exportedNamesOf), and ESLint read it as file-local
+ * until #cn8sthd, which put four of ahra's constants under requireCamelCaseLocal (TaskList.tsx:61,
+ * MapProjection.ts:5, GoogleAdsClient.ts:57, OllamaApi.ts:51). `as default` and a same-spelled inner
+ * constant are not the exported binding, and still report.
+ */
+const exportClauseRows: { name: string; source: string; expected: string[] }[] = [
+    {
+        name: 'a PascalCase constant exported through a clause',
+        source: "const PriorityOrder: string[] = ['Sort', 'Now'];\nexport { PriorityOrder };\n",
+        expected: [],
+    },
+    {
+        name: 'a PascalCase constant exported through a clause under another name',
+        source: 'const DegreesToRadians = Math.PI / 180;\nexport { DegreesToRadians as Radians };\n',
+        expected: [],
+    },
+    {
+        name: 'a PascalCase constant exported only as the default',
+        source: 'const DefaultOnly = 1;\nexport { DefaultOnly as default };\n',
+        expected: ['DefaultOnly'],
+    },
+    {
+        name: 'a same-spelled inner constant beside a clause-exported one',
+        source: 'const Shadowed = 1;\nexport { Shadowed };\nexport function read(): number {\n    const Shadowed = 2;\n    return Shadowed;\n}\n',
+        expected: ['Shadowed'],
+    },
+];
+
+for(const row of exportClauseRows) {
+    void test(`constant-casing on ${row.name}`, async function() {
+        // Each finding named by the constant it reports, which is what separates the two binding rows
+        const reported = await reportedMessageIds({ 'Subject.ts': row.source }, false);
+        assert.deepEqual(
+            reported.map(function(message) {
+                return /Constant "(\w+)" is file-local/.exec(message)?.[1] ?? message;
+            }),
+            row.expected,
+        );
+    });
+}
