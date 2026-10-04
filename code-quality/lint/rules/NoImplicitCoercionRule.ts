@@ -24,16 +24,16 @@ import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
 import { esLintCoreRule } from '@nexus/code-quality/lint/utilities/EsLintCoreRuleUtilities';
+import type { EsTreeNodeType } from '@nexus/code-quality/lint/utilities/EsTreeNodeTypes';
 import { isTypeScriptNode, isTypeScriptProgram } from '@nexus/code-quality/lint/utilities/ParserServicesUtilities';
 
 // Dependencies - Types
 import type { Rule } from 'eslint';
-import type * as EsTree from 'estree';
 
 const coreNoImplicitCoercion = esLintCoreRule('no-implicit-coercion', 'nexus/no-implicit-coercion');
 
 // Upstream's isNumeric: a numeric literal, or a call to Number, parseInt or parseFloat
-function isNumeric(node: EsTree.Node): boolean {
+function isNumeric(node: EsTreeNodeType): boolean {
     if(node.type === 'Literal') return typeof node.value === 'number';
     return (
         node.type === 'CallExpression' &&
@@ -43,7 +43,7 @@ function isNumeric(node: EsTree.Node): boolean {
 }
 
 // Whether a node is an empty string, a literal or a template literal with no substitutions and empty text
-function isEmptyString(node: EsTree.Node): boolean {
+function isEmptyString(node: EsTreeNodeType): boolean {
     if(node.type === 'Literal') return node.value === '';
     return node.type === 'TemplateLiteral' && node.expressions.length === 0 && node.quasis[0]?.value.cooked === '';
 }
@@ -53,7 +53,7 @@ function isEmptyString(node: EsTree.Node): boolean {
  * for an arm that is never dropped. `* 1` names the side upstream's getNonNumericOperand names: the right
  * unless it is numeric or itself a binary expression, else the left
  */
-function coercedOperand(node: EsTree.Node): { operand: EsTree.Node; flags: TypeScript.TypeFlags } | undefined {
+function coercedOperand(node: EsTreeNodeType): { operand: EsTreeNodeType; flags: TypeScript.TypeFlags } | undefined {
     if(node.type === 'UnaryExpression') {
         if(node.operator === '!' && node.argument.type === 'UnaryExpression' && node.argument.operator === '!') {
             return { operand: node.argument.argument, flags: TypeScript.TypeFlags.BooleanLike };
@@ -108,7 +108,7 @@ export const NoImplicitCoercionRule: Rule.RuleModule = {
          * intersection with a part that does. The constraint is read so `T extends number` counts as the
          * number it is at run time
          */
-        function isAlready(operand: EsTree.Node, flags: TypeScript.TypeFlags): boolean {
+        function isAlready(operand: EsTreeNodeType, flags: TypeScript.TypeFlags): boolean {
             const node: unknown = nodeMap instanceof WeakMap ? nodeMap.get(operand) : undefined;
             if(!isTypeScriptNode(node)) return false;
             const type = checker.getTypeAtLocation(node);
@@ -129,7 +129,8 @@ export const NoImplicitCoercionRule: Rule.RuleModule = {
         const filteringContext = Object.create(context, {
             report: {
                 value: function(descriptor: Rule.ReportDescriptor): void {
-                    const coerced = 'node' in descriptor ? coercedOperand(descriptor.node as EsTree.Node) : undefined;
+                    const coerced =
+                        'node' in descriptor ? coercedOperand(descriptor.node as EsTreeNodeType) : undefined;
                     if(coerced !== undefined && isAlready(coerced.operand, coerced.flags)) return;
                     context.report(descriptor);
                 },

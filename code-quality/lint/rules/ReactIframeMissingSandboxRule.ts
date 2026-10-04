@@ -28,11 +28,11 @@ import EsLintPluginReact from 'eslint-plugin-react';
 import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
+import type { EsTreeNodeOfKindType, EsTreeNodeType } from '@nexus/code-quality/lint/utilities/EsTreeNodeTypes';
 import { isTypeScriptNode, isTypeScriptProgram } from '@nexus/code-quality/lint/utilities/ParserServicesUtilities';
 
 // Dependencies - Types
 import type { Rule } from 'eslint';
-import type * as EsTree from 'estree';
 
 const reactIframeMissingSandbox = EsLintPluginReact.rules['iframe-missing-sandbox'];
 
@@ -95,7 +95,7 @@ interface FrameInterface {
     sourceDocument: boolean;
     sourceSeen: boolean;
     // The last `src`'s value, or null when it is present and unreadable, as a bare `<iframe src />`
-    sourceValue: EsTree.Node | null;
+    sourceValue: EsTreeNodeType | null;
     opaqueAfterSource: boolean;
 }
 
@@ -151,7 +151,7 @@ export const ReactIframeMissingSandboxRule: Rule.RuleModule = {
 
         // Whether a `src` value provably loads another origin: its text when it has one, a template's head, a
         // `const`'s initializer, else its type
-        function valueIsCrossOrigin(source: EsTree.Node | null): boolean {
+        function valueIsCrossOrigin(source: EsTreeNodeType | null): boolean {
             if(source === null) return false;
             if(source.type === 'Literal') {
                 return typeof source.value === 'string' && classifyUrl(source.value, true) === 'Cross';
@@ -207,7 +207,7 @@ export const ReactIframeMissingSandboxRule: Rule.RuleModule = {
                         'type' in sourceValue &&
                         sourceValue.type !== 'JSXEmptyExpression';
                     frame.sourceSeen = true;
-                    frame.sourceValue = readable ? (sourceValue as EsTree.Node) : null;
+                    frame.sourceValue = readable ? (sourceValue as EsTreeNodeType) : null;
                     frame.opaqueAfterSource = false;
                 }
                 else if(name === 'srcDoc' || name === 'srcdoc') {
@@ -219,7 +219,7 @@ export const ReactIframeMissingSandboxRule: Rule.RuleModule = {
 
         // The frame a createElement call's props object describes. A quoted `src` key supplies `src` as surely
         // as a bare one, and a computed key, a spread, a getter or a method named `src` is opaque
-        function propertiesFrame(call: EsTree.CallExpression): FrameInterface {
+        function propertiesFrame(call: EsTreeNodeOfKindType<'CallExpression'>): FrameInterface {
             const frame: FrameInterface = {
                 sourceDocument: false,
                 sourceSeen: false,
