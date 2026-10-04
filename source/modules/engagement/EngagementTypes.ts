@@ -48,7 +48,8 @@ export interface EngagementEventDataInterface {
     postalCode?: string;
     regionCode?: string;
     tlsVersion?: string;
-    isEUCountry?: boolean;
+    // Cloudflare's `cf.isEUCountry` is the string `'1'` for an EU country and absent otherwise
+    isEUCountry?: '1';
     clientTcpRtt?: number;
     eventContext?: {
         visitId?: string;
