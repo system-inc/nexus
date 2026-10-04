@@ -179,8 +179,9 @@ export const NexusJavaScriptAndTypeScriptRules: Record<string, string | unknown[
 
     // Dead bindings are the residue of a refactor nobody finished. A consumer that installs
     // `eslint-plugin-unused-imports` replaces this with that plugin's pair, which reports the same
-    // set and autofixes the import half
-    '@typescript-eslint/no-unused-vars': 'error',
+    // set and autofixes the import half. A name destructured beside a `...rest` is used by being named,
+    // since naming it is what keeps it out of the rest
+    '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
 
     // An empty block is either a mistake or a decision, and only the second deserves to survive.
     // Catches are exempt because swallowing on purpose is a real choice
