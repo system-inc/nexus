@@ -1,5 +1,5 @@
 /*
- * typescript-eslint's plugin, with four of its rules taught where cohere decides differently by ruling.
+ * typescript-eslint's plugin, with five of its rules taught where cohere decides differently by ruling.
  *
  * A `declare` field emits nothing at runtime. Its job is to make a type nominal, as Base's
  * `declare private readonly __brand: MessageType` ties a binding to its message type, so nothing reading
@@ -14,7 +14,9 @@
  * rule's only repair, `Array.from(text)`, is the same iteration under another name (cohere's
  * no_misused_spread.md). `@typescript-eslint/no-confusing-void-expression` reports an expression typed
  * `void`, not one typed `undefined`: `void` says there is no result, while `undefined` is a value somebody
- * returned on purpose (cohere's no_confusing_void_expression.md).
+ * returned on purpose (cohere's no_confusing_void_expression.md). `@typescript-eslint/prefer-nullish-coalescing`
+ * reports no `if` it would turn into `??=` inside a function React Compiler compiles, since the compiler
+ * refuses `??=` and the whole function goes uncompiled (cohere's prefer_nullish_coalescing.md, #cn8sthd).
  *
  * The rules here run typescript-eslint's own implementation and drop a report only on exactly those
  * shapes, nothing wider. Everything else in the plugin is typescript-eslint's, unchanged.
@@ -29,6 +31,10 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 import * as TypeScript from 'typescript';
 import TypeScriptEsLint from 'typescript-eslint';
+
+// Dependencies - Nexus
+import { childNodes, isNode } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities';
+import { isInsideComponentOrHook } from '@nexus/code-quality/lint/utilities/ReactCompilerUtilities';
 
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLintUtilities, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
@@ -67,11 +73,6 @@ function ruleWithoutReportsOn(
 export function isDeclareFieldName(node: TypeScriptEsTree.Node): boolean {
     const member = node.parent;
     return member?.type === AST_NODE_TYPES.PropertyDefinition && member.declare && member.key === node;
-}
-
-// True for an ESTree node, as opposed to a token list, a location or a primitive on one
-function isNode(value: unknown): value is TypeScriptEsTree.Node {
-    return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
 }
 
 // True when a type annotation references the type parameter of this name
@@ -116,18 +117,6 @@ export function isPhantomBrandParameter(node: TypeScriptEsTree.Node): boolean {
             typeNamesParameter(member.typeAnnotation.typeAnnotation, parameterName)
         );
     });
-}
-
-// The child nodes of a node, skipping the parent link and anything that is not a node
-function childNodes(node: TypeScriptEsTree.Node): TypeScriptEsTree.Node[] {
-    const children: TypeScriptEsTree.Node[] = [];
-    for(const [key, value] of Object.entries(node)) {
-        if(key === 'parent') continue;
-        for(const child of Array.isArray(value) ? value : [value]) {
-            if(isNode(child)) children.push(child);
-        }
-    }
-    return children;
 }
 
 // True when an access only stores into the member and never loads it, cohere's enumeration of the
@@ -354,7 +343,7 @@ function typeScriptEsLintRule(name: string): RuleModuleType {
     return rule;
 }
 
-// typescript-eslint's plugin, with four rules taught cohere's rulings
+// typescript-eslint's plugin, with five rules taught cohere's rulings
 export const NexusTypeScriptEsLintPlugin = {
     ...TypeScriptEsLint.plugin,
     rules: {
@@ -375,6 +364,12 @@ export const NexusTypeScriptEsLintPlugin = {
             typeScriptEsLintRule('no-misused-spread'),
             function(node, context, messageId) {
                 return messageId === 'noStringSpread';
+            },
+        ),
+        'prefer-nullish-coalescing': ruleWithoutReportsOn(
+            typeScriptEsLintRule('prefer-nullish-coalescing'),
+            function(node, context, messageId) {
+                return messageId === 'preferNullishOverAssignment' && isInsideComponentOrHook(node);
             },
         ),
         'no-confusing-void-expression': ruleWithoutReportsOn(

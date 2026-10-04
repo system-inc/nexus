@@ -13,25 +13,35 @@ import TypeScriptEsLint from 'typescript-eslint';
 import { withNexusTypeScriptEsLintPlugin } from '@nexus/code-quality/lint/NexusTypeScriptEsLintPlugin';
 
 /*
- * Each source is linted by ESLint with the four wrapped rules on and type information, as a consumer runs
+ * Each source is linted by ESLint with the five wrapped rules on and type information, as a consumer runs
  * them, and the rule ids it reports are compared. The quiet rows are cohere's exemption; the reporting
- * rows are what the exemption must not reach, so a filter wider than cohere's fails here.
+ * rows are what the exemption must not reach, so a filter wider than cohere's fails here. A source can be
+ * linted as a .tsx file, and through typescript-eslint's own plugin in place of this one, which is how a
+ * quiet row is shown to be the wrapper's doing rather than a shape the rule never reported.
  */
-async function reportedRules(source: string): Promise<string[]> {
+async function reportedRules(
+    source: string,
+    options: { fileName?: string; unwrapped?: boolean } = {},
+): Promise<string[]> {
+    const fileName = options.fileName ?? 'Subject.ts';
     const directory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-brand-'));
     try {
         NodeFileSystem.writeFileSync(
             NodePath.join(directory, 'tsconfig.json'),
-            JSON.stringify({ compilerOptions: { strict: true, target: 'ES2022', module: 'ESNext', types: [] } }),
+            JSON.stringify({
+                compilerOptions: { strict: true, target: 'ES2022', module: 'ESNext', jsx: 'preserve', types: [] },
+            }),
         );
-        NodeFileSystem.writeFileSync(NodePath.join(directory, 'Subject.ts'), source);
+        NodeFileSystem.writeFileSync(NodePath.join(directory, fileName), source);
         const esLint = new ESLint({
             cwd: directory,
             overrideConfigFile: true,
             overrideConfig: [
-                ...withNexusTypeScriptEsLintPlugin(TypeScriptEsLint.configs.recommended),
+                ...(options.unwrapped === true
+                    ? TypeScriptEsLint.configs.recommended
+                    : withNexusTypeScriptEsLintPlugin(TypeScriptEsLint.configs.recommended)),
                 {
-                    files: ['**/*.ts'],
+                    files: ['**/*.ts', '**/*.tsx'],
                     languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: directory } },
                     rules: {
                         '@typescript-eslint/no-unused-vars': 'off',
@@ -39,11 +49,15 @@ async function reportedRules(source: string): Promise<string[]> {
                         '@typescript-eslint/no-unnecessary-type-parameters': 'error',
                         '@typescript-eslint/no-misused-spread': 'error',
                         '@typescript-eslint/no-confusing-void-expression': 'error',
+                        '@typescript-eslint/prefer-nullish-coalescing': [
+                            'error',
+                            { ignoreTernaryTests: false, ignoreIfStatements: false },
+                        ],
                     },
                 },
             ],
         });
-        const [result] = await esLint.lintFiles(['Subject.ts']);
+        const [result] = await esLint.lintFiles([fileName]);
         assert.ok(result, 'ESLint returned no result for the subject file');
         assert.deepEqual(
             result.messages.filter(function(message) {
@@ -226,5 +240,126 @@ void test('a void-typed expression in a value position still reports, a constrai
             'export async function settle(pending: Promise<void>): Promise<unknown> {\n    const settled = await pending;\n    return settled;\n}\n',
         ),
         ['@typescript-eslint/no-confusing-void-expression'],
+    );
+});
+
+/*
+ * The rows cohere's prefer_nullish_coalescing_ternary_test.go runs, shared verbatim, so one table proves
+ * the ruling in both engines (#cn8sthd). Each source holds one `if` the rule turns into `??=`, and
+ * `compiled` says whether React Compiler compiles the function holding it. Three are the sites the
+ * waves rewrote, in their long form; the rest pin where the compiled region ends.
+ */
+const compiledRows: { name: string; source: string; compiled: boolean }[] = [
+    {
+        name: 'a component',
+        source: "export function Badge(properties: { label: string | null }) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return <span>{label}</span>;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'an async callback inside a component, as SecretRow',
+        source: "import React from 'react';\ndeclare function reveal(): Promise<string | null>;\nexport function SecretRow(properties: { revealed: string | null }) {\n    const onCopy = React.useCallback(async function() {\n        let value: string | null = properties.revealed;\n        if(value === null) {\n            value = await reveal();\n        }\n        return value;\n    }, [properties.revealed]);\n    return <button onClick={onCopy}>copy</button>;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'an effect callback inside a provider, as WebSocketViaSharedWorkerProviderInternal',
+        source: "import React from 'react';\ndeclare function createMonitor(): object;\nexport function WebSocketProviderInternal(properties: { children: React.ReactNode }) {\n    const monitorReference: { current: object | null } = React.useRef(null);\n    React.useEffect(function() {\n        if(monitorReference.current === null) {\n            monitorReference.current = createMonitor();\n        }\n    }, []);\n    return <>{properties.children}</>;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'a hook body',
+        source: "import React from 'react';\nexport function useStart(initial: number | null) {\n    const [count] = React.useState(0);\n    let start = initial;\n    if(start === null) start = count;\n    return start;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'a hook named with a digit after use',
+        source: "import { useState } from 'react';\nexport function use2Things(initial: number | null) {\n    const [count] = useState(0);\n    let start = initial;\n    if(start === null) start = count;\n    return start;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'a component inside a component-named function with no evidence of its own',
+        source: "export function Outer() {\n    const Inner = (properties: { label: string | null }) => {\n        let label = properties.label;\n        if(label === null) label = 'none';\n        return <span>{label}</span>;\n    };\n    return Inner;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'a component that takes a ref second',
+        source: "export function Field(properties: { label: string | null }, forwardedRef: unknown) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return <span ref={forwardedRef}>{label}</span>;\n}\n",
+        compiled: true,
+    },
+    {
+        name: 'a helper outside any component',
+        source: "export function normalize(stored: string | null) {\n    let label = stored;\n    if(label === null) label = 'none';\n    return label;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a hook-named function that calls no hook and writes no JSX',
+        source: "export function useLabel(stored: string | null) {\n    let label = stored;\n    if(label === null) label = 'none';\n    return label;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component-named function with no JSX and no hooks',
+        source: "export function Defaults(properties: { label: string | null }) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return label;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component inside a bare block',
+        source: "{\n    function Badge(properties: { label: string | null }) {\n        let label = properties.label;\n        if(label === null) label = 'none';\n        return <span>{label}</span>;\n    }\n    console.info(Badge);\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component inside a function whose name claims nothing',
+        source: "export function plainOuter() {\n    const Inner = (properties: { label: string | null }) => {\n        let label = properties.label;\n        if(label === null) label = 'none';\n        return <span>{label}</span>;\n    };\n    return Inner;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component wrapped in a call, which names nothing',
+        source: "declare function memo<Type>(component: Type): Type;\nexport const Badge = memo(function(properties: { label: string | null }) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return <span>{label}</span>;\n});\n",
+        compiled: false,
+    },
+    {
+        name: 'a component name with a non-ASCII capital',
+        source: "export function Émile(properties: { label: string | null }) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return <span>{label}</span>;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component whose props are annotated as a primitive',
+        source: "export function Badge(text: string) {\n    let label: string | null = text.length > 0 ? text : null;\n    if(label === null) label = 'none';\n    return <span>{label}</span>;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component whose second parameter is not a ref',
+        source: "export function Badge(properties: { label: string | null }, other: unknown) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return <span>{label}{String(other)}</span>;\n}\n",
+        compiled: false,
+    },
+    {
+        name: 'a component whose only JSX is inside a closure',
+        source: "export function Badge(properties: { label: string | null }) {\n    let label = properties.label;\n    if(label === null) label = 'none';\n    return () => <span>{label}</span>;\n}\n",
+        compiled: false,
+    },
+];
+
+void test('an if prefer-nullish would turn into ??= is quiet inside a compiled function, as in cohere', async function() {
+    await Promise.all(
+        compiledRows.map(async function(row) {
+            assert.deepEqual(
+                await reportedRules(row.source, { fileName: 'Subject.tsx', unwrapped: true }),
+                ['@typescript-eslint/prefer-nullish-coalescing'],
+                `${row.name}: typescript-eslint's own rule must report here, or the row proves nothing`,
+            );
+            assert.deepEqual(
+                await reportedRules(row.source, { fileName: 'Subject.tsx' }),
+                row.compiled ? [] : ['@typescript-eslint/prefer-nullish-coalescing'],
+                row.name,
+            );
+        }),
+    );
+});
+
+void test('a ternary prefer-nullish would turn into ?? still reports inside a component', async function() {
+    assert.deepEqual(
+        await reportedRules(
+            "export function Badge(properties: { label: string | null }) {\n    const label = properties.label !== null ? properties.label : 'none';\n    return <span>{label}</span>;\n}\n",
+            { fileName: 'Subject.tsx' },
+        ),
+        ['@typescript-eslint/prefer-nullish-coalescing'],
     );
 });

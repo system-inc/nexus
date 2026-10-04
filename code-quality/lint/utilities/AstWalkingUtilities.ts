@@ -22,6 +22,27 @@ export type FunctionLikeNodeType =
     | TypeScriptEsTree.FunctionExpression
     | TypeScriptEsTree.ArrowFunctionExpression;
 
+// Function — isNode
+// True for an ESTree node, as opposed to a token list, a location or a
+// primitive on one.
+export function isNode(value: unknown): value is TypeScriptEsTree.Node {
+    return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
+}
+
+// Function — childNodes
+// The child nodes of a node, skipping the parent link and anything that is
+// not a node.
+export function childNodes(node: TypeScriptEsTree.Node): TypeScriptEsTree.Node[] {
+    const children: TypeScriptEsTree.Node[] = [];
+    for(const [key, value] of Object.entries(node)) {
+        if(key === 'parent') continue;
+        for(const child of Array.isArray(value) ? value : [value]) {
+            if(isNode(child)) children.push(child);
+        }
+    }
+    return children;
+}
+
 // Precompiled regular expressions
 const hookNameRegex = /^use[A-Z]/;
 const componentNameRegex = /^[A-Z]/;
