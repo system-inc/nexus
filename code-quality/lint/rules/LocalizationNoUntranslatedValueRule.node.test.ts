@@ -147,6 +147,39 @@ void test('localization-no-untranslated-value does not call a set with en.a miss
     );
 });
 
+// A helper in a set is not locale data, so it misses no English and copies none, with or without en.ts beside
+// it; Structure kept a TranslationTemplate.ts type brand here (#xt9hkse, cohere's
+// TestLocalizationNoUntranslatedValueLeavesAHelperInASetQuiet)
+for(const helperName of [
+    'TranslationTemplate.ts',
+    'locales.ts',
+    'AccountTranslations.ts',
+    'AccountInterface.ts',
+    'helpers.ts',
+]) {
+    void test(`localization-no-untranslated-value leaves the helper ${helperName} quiet in a set`, function() {
+        const subject = `translations/${helperName}`;
+        assert.deepEqual(reportedMessageIds({ [subject]: copiedFromEnglish }, subject), []);
+        assert.deepEqual(
+            reportedMessageIds({ 'translations/en.ts': englishTranslations, [subject]: copiedFromEnglish }, subject),
+            [],
+        );
+    });
+}
+
+// A locale code with a region or script subtag is still a locale: zh-TW is in our sets, pt-BR and zh_Hant are
+// the other spellings, and ckb is a three-letter code
+for(const localeCode of ['zh-TW', 'pt-BR', 'zh_Hant', 'ckb']) {
+    void test(`localization-no-untranslated-value recognizes ${localeCode}`, function() {
+        const subject = `translations/${localeCode}.ts`;
+        assert.deepEqual(
+            reportedMessageIds({ 'translations/en.ts': englishTranslations, [subject]: copiedFromEnglish }, subject),
+            ['identicalToSource'],
+        );
+        assert.deepEqual(reportedMessageIds({ [subject]: copiedFromEnglish }, subject), ['missingEnglishSibling']);
+    });
+}
+
 // A file named like a locale outside a translations directory is ordinary code, so it stays quiet; the
 // control above (a set with no English table) proves the same content reports inside one
 for(const relativePath of ['source/fr.ts', 'translations-archive/fr.ts', 'locales/fr.ts', 'translations/index.ts']) {

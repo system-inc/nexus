@@ -7,7 +7,7 @@
  * Supports arbitrarily nested translation objects (2-level, 3-level, etc.)
  *
  * Only applies to files inside _translations/ or translations/ directories
- * that are not en.ts, index.ts, locales.ts, or *Translations.ts files.
+ * whose name is a locale code other than en (ar.ts, zh-TW.ts, zh_Hant.ts).
  * Reads the sibling en.ts file via the TypeScript AST parser to compare values.
  * A file with no English sibling, neither en.ts nor en.a, gets one finding at
  * its start naming both, rather than reading as clean (#techtr1).
@@ -38,6 +38,11 @@ const englishValuesCache = new Map<string, Map<string, string> | null>();
 
 // Minimum string length to flag as untranslated (short strings like "on", "is" are often the same)
 const minimumLengthToFlag = 4;
+
+// A translation file's name without its extension: a two- or three-letter language code, then any region or
+// script subtags. Recognizing locale data by its own name keeps a helper in a translations directory, such as
+// a TranslationTemplate.ts type brand, out of the rule; the same pattern as cohere's localeCodeStem (#xt9hkse)
+const localeCodeStemPattern = /^[a-z]{2,3}(?:[-_][A-Za-z0-9]+)*$/u;
 
 // Extract the key name from an AST property key node
 function getKeyName(keyNode: TypeScriptEsTree.Node): string | null {
@@ -181,17 +186,9 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
     // Must be a .ts file
     if(!fileName.endsWith('.ts')) return null;
 
-    // Must not be en.ts, index.ts, locales.ts, or a type definition file
-    if(
-        fileName === 'en.ts' ||
-        fileName === 'index.ts' ||
-        fileName === 'locales.ts' ||
-        fileName.endsWith('Translations.ts') ||
-        fileName.endsWith('TranslationsType.ts') ||
-        fileName.endsWith('Interface.ts')
-    ) {
-        return null;
-    }
+    // Must be named for a locale other than English, the basis of the comparison
+    const localeCode = fileName.slice(0, -'.ts'.length);
+    if(localeCode === 'en' || !localeCodeStemPattern.test(localeCode)) return null;
 
     // Must be inside a _translations/ or translations/ directory (at any depth)
     const directory = NodePath.dirname(normalizedPath);
@@ -200,9 +197,6 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
         return part === '_translations' || part === 'translations';
     });
     if(!isInTranslationsDirectory) return null;
-
-    // Extract locale code from filename (e.g., "ar" from "ar.ts")
-    const localeCode = fileName.replace('.ts', '');
 
     return {
         localeCode,
