@@ -9,6 +9,8 @@
  * Only applies to files inside _translations/ or translations/ directories
  * that are not en.ts, index.ts, locales.ts, or *Translations.ts files.
  * Reads the sibling en.ts file via the TypeScript AST parser to compare values.
+ * A file with no English sibling, neither en.ts nor en.a, gets one finding at
+ * its start naming both, rather than reading as clean (#techtr1).
  */
 
 // Dependencies - Node
@@ -27,6 +29,8 @@ interface TranslationFileInterface {
     localeCode: string;
     translationsDirectory: string;
 }
+type LocalizationNoUntranslatedValueMessageIdType =
+    'missingEnglishSibling' | 'missingTranslation' | 'identicalToSource';
 
 // Cache for parsed English translation values (keyed by directory path)
 // Each entry maps dot-separated key paths to their English string values
@@ -197,10 +201,6 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
     });
     if(!isInTranslationsDirectory) return null;
 
-    // The en.ts sibling must exist in the same directory
-    const enFilePath = NodePath.join(directory, 'en.ts');
-    if(!NodeFileSystem.existsSync(enFilePath)) return null;
-
     // Extract locale code from filename (e.g., "ar" from "ar.ts")
     const localeCode = fileName.replace('.ts', '');
 
@@ -210,12 +210,23 @@ function getTranslationFileInfo(filePath: string): TranslationFileInterface | nu
     };
 }
 
+// The English table's base names in the order cohere looks them up (#kwt1htp): ESLint lints `.ts`, so en.ts
+// first, then an Adamic set's en.a
+const englishSiblingBaseNames = ['en.ts', 'en.a'] as const;
+
+// Whether either English table sits in the translations directory
+function hasEnglishSibling(translationsDirectory: string): boolean {
+    return englishSiblingBaseNames.some(function(baseName) {
+        return NodeFileSystem.existsSync(NodePath.join(translationsDirectory, baseName));
+    });
+}
+
 // Recursively visit all string literal properties in an ObjectExpression,
 // building dot-separated key paths and reporting violations.
 function visitProperties(
     objectExpression: TypeScriptEsTree.ObjectExpression,
     prefix: string,
-    context: TypeScriptEsLint.RuleContext<'missingTranslation' | 'identicalToSource', []>,
+    context: TypeScriptEsLint.RuleContext<LocalizationNoUntranslatedValueMessageIdType, []>,
     englishValues: Map<string, string>,
     localeCode: string,
 ): void {
@@ -267,7 +278,7 @@ function visitProperties(
 }
 
 // Rule
-const localizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingTranslation' | 'identicalToSource'> = {
+const localizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<LocalizationNoUntranslatedValueMessageIdType> = {
     meta: {
         type: 'problem',
         docs: {
@@ -275,6 +286,8 @@ const localizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingT
                 'Enforce that locale translation files contain actual translations, not empty or copy-pasted English strings.',
         },
         messages: {
+            missingEnglishSibling:
+                "This translation file has no English table beside it: neither {{expected}} nor {{alternative}} is in its directory, so none of its values are checked, and an untranslated set reads as clean. Add the set's {{expected}}, or move this file into the set it translates.",
             missingTranslation: "Translation for '{{key}}' is empty. Provide a '{{locale}}' translation.",
             identicalToSource:
                 "Translation for '{{key}}' is identical to English (\"{{value}}\"). Translate it for the '{{locale}}' locale.",
@@ -288,6 +301,20 @@ const localizationNoUntranslatedValueRule: TypeScriptEsLint.RuleModule<'missingT
 
         // Only apply to locale translation files
         if(!fileInfo) return {};
+
+        // A file with no English table reads as clean unless it is reported, so it gets one finding at its
+        // start rather than a finding per key (#techtr1)
+        if(!hasEnglishSibling(fileInfo.translationsDirectory)) {
+            context.report({
+                loc: { line: 1, column: 0 },
+                messageId: 'missingEnglishSibling',
+                data: {
+                    expected: englishSiblingBaseNames[0],
+                    alternative: englishSiblingBaseNames[1],
+                },
+            });
+            return {};
+        }
 
         // Load English values for comparison
         const englishValues = getEnglishValues(fileInfo.translationsDirectory);
