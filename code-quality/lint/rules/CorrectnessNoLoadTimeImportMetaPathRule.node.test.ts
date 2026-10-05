@@ -55,12 +55,36 @@ const reportingRows: { name: string; source: string; reports: string[] }[] = [
         source: "import * as NodePath from 'node:path';\nexport const Generated = NodePath.join(import.meta.dirname, 'a.ts');\n",
         reports: ['import.meta.dirname'],
     },
-    { name: 'a bare read into a constant', source: 'const directory = import.meta.dirname;\n', reports: ['import.meta.dirname'] },
-    { name: 'filename into a constant', source: 'export const file = import.meta.filename;\n', reports: ['import.meta.filename'] },
-    { name: "a top-level call's argument", source: 'console.log(import.meta.dirname);\n', reports: ['import.meta.dirname'] },
-    { name: 'a top-level statement', source: 'if (import.meta.dirname) { run(); }\n', reports: ['import.meta.dirname'] },
-    { name: 'an element access', source: "const directory = import.meta['dirname'];\n", reports: ["import.meta['dirname']"] },
-    { name: 'parenthesized meta', source: 'const directory = (import.meta).dirname;\n', reports: ['(import.meta).dirname'] },
+    {
+        name: 'a bare read into a constant',
+        source: 'const directory = import.meta.dirname;\n',
+        reports: ['import.meta.dirname'],
+    },
+    {
+        name: 'filename into a constant',
+        source: 'export const file = import.meta.filename;\n',
+        reports: ['import.meta.filename'],
+    },
+    {
+        name: "a top-level call's argument",
+        source: 'console.log(import.meta.dirname);\n',
+        reports: ['import.meta.dirname'],
+    },
+    {
+        name: 'a top-level statement',
+        source: 'if (import.meta.dirname) { run(); }\n',
+        reports: ['import.meta.dirname'],
+    },
+    {
+        name: 'an element access',
+        source: "const directory = import.meta['dirname'];\n",
+        reports: ["import.meta['dirname']"],
+    },
+    {
+        name: 'parenthesized meta',
+        source: 'const directory = (import.meta).dirname;\n',
+        reports: ['(import.meta).dirname'],
+    },
     {
         name: 'a function invoked on the spot',
         source: 'const directory = (() => import.meta.dirname)();\n',
@@ -71,8 +95,16 @@ const reportingRows: { name: string; source: string; reports: string[] }[] = [
         source: 'const directory = (function() { return import.meta.dirname; })();\n',
         reports: ['import.meta.dirname'],
     },
-    { name: 'a static field', source: 'class Paths { static root = import.meta.dirname; }\n', reports: ['import.meta.dirname'] },
-    { name: 'a static block', source: 'class Paths { static { register(import.meta.dirname); } }\n', reports: ['import.meta.dirname'] },
+    {
+        name: 'a static field',
+        source: 'class Paths { static root = import.meta.dirname; }\n',
+        reports: ['import.meta.dirname'],
+    },
+    {
+        name: 'a static block',
+        source: 'class Paths { static { register(import.meta.dirname); } }\n',
+        reports: ['import.meta.dirname'],
+    },
     {
         name: 'a computed method name, evaluated when the class is defined',
         source: 'class Paths { [import.meta.filename]() {} }\n',
@@ -117,11 +149,17 @@ const quietRows: { name: string; source: string }[] = [
     { name: 'a method', source: 'class Paths { root() { return import.meta.dirname; } }\n' },
     { name: 'an object method', source: 'const paths = { root() { return import.meta.dirname; } };\n' },
     { name: 'a getter', source: 'class Paths { get root() { return import.meta.dirname; } }\n' },
-    { name: 'a constructor', source: 'class Paths { root: string; constructor() { this.root = import.meta.dirname; } }\n' },
+    {
+        name: 'a constructor',
+        source: 'class Paths { root: string; constructor() { this.root = import.meta.dirname; } }\n',
+    },
     { name: 'an instance field', source: 'class Paths { root = import.meta.dirname; }\n' },
     { name: 'a parameter default', source: 'function root(directory = import.meta.dirname) { return directory; }\n' },
     { name: 'a callback passed along', source: "process.on('exit', () => console.log(import.meta.dirname));\n" },
-    { name: 'a declared function called at load', source: 'function root() { return import.meta.dirname; }\nroot();\n' },
+    {
+        name: 'a declared function called at load',
+        source: 'function root() { return import.meta.dirname; }\nroot();\n',
+    },
     {
         name: 'the main-module guard',
         source:
@@ -131,7 +169,10 @@ const quietRows: { name: string; source: string }[] = [
     { name: 'the guard, plain', source: 'if (process.argv[1] === import.meta.filename) { main(); }\n' },
     { name: 'the guard, reversed', source: 'if (import.meta.filename !== process.argv[1]) { help(); }\n' },
     { name: 'the guard, loose equality', source: 'if (process.argv[1] == import.meta.filename) { main(); }\n' },
-    { name: 'the guard, through realpath', source: 'if (realpathSync(process.argv[1]) === import.meta.filename) { main(); }\n' },
+    {
+        name: 'the guard, through realpath',
+        source: 'if (realpathSync(process.argv[1]) === import.meta.filename) { main(); }\n',
+    },
     { name: 'url, which a bundle keeps', source: "const here = new URL('.', import.meta.url);\n" },
     { name: 'another meta property', source: 'const environment = import.meta.env;\n' },
     { name: 'new.target is not import', source: 'function Paths() { return new.target; }\n' },
