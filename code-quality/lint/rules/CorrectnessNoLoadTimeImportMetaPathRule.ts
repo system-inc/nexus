@@ -26,6 +26,9 @@
  * the constant, which one expression cannot decide.
  */
 
+// Dependencies - Third-party
+import { AST_NODE_TYPES } from '@typescript-eslint/utils';
+
 // Dependencies - Nexus
 import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
 
@@ -38,12 +41,12 @@ type MessageIdsType = 'loadTimeImportMetaPath';
 // The property a member expression reads, when the syntax settles it
 function accessedName(member: TypeScriptEsTree.MemberExpression): string | undefined {
     if(!member.computed) {
-        return member.property.type === 'Identifier' ? member.property.name : undefined;
+        return member.property.type === AST_NODE_TYPES.Identifier ? member.property.name : undefined;
     }
-    if(member.property.type === 'Literal' && typeof member.property.value === 'string') {
+    if(member.property.type === AST_NODE_TYPES.Literal && typeof member.property.value === 'string') {
         return member.property.value;
     }
-    if(member.property.type === 'TemplateLiteral' && member.property.expressions.length === 0) {
+    if(member.property.type === AST_NODE_TYPES.TemplateLiteral && member.property.expressions.length === 0) {
         return member.property.quasis[0]?.value.cooked ?? undefined;
     }
     return undefined;
@@ -52,11 +55,11 @@ function accessedName(member: TypeScriptEsTree.MemberExpression): string | undef
 // Whether a node is `process.argv[N]`
 function isProcessArgument(node: TypeScriptEsTree.Node): boolean {
     return (
-        node.type === 'MemberExpression' &&
+        node.type === AST_NODE_TYPES.MemberExpression &&
         node.computed &&
-        node.object.type === 'MemberExpression' &&
+        node.object.type === AST_NODE_TYPES.MemberExpression &&
         accessedName(node.object) === 'argv' &&
-        node.object.object.type === 'Identifier' &&
+        node.object.object.type === AST_NODE_TYPES.Identifier &&
         node.object.object.name === 'process'
     );
 }
@@ -64,7 +67,7 @@ function isProcessArgument(node: TypeScriptEsTree.Node): boolean {
 // Whether `import.meta.filename` is one side of an equality with `process.argv[N]`, or a call taking it
 function isMainModuleGuard(access: TypeScriptEsTree.MemberExpression): boolean {
     const comparison = access.parent;
-    if(comparison.type !== 'BinaryExpression') {
+    if(comparison.type !== AST_NODE_TYPES.BinaryExpression) {
         return false;
     }
     if(!['===', '!==', '==', '!='].includes(comparison.operator)) {
@@ -75,7 +78,7 @@ function isMainModuleGuard(access: TypeScriptEsTree.MemberExpression): boolean {
         return true;
     }
     return (
-        other.type === 'CallExpression' &&
+        other.type === AST_NODE_TYPES.CallExpression &&
         other.arguments.some(function(argument) {
             return isProcessArgument(argument);
         })
@@ -99,37 +102,38 @@ function runsAtLoad(expression: TypeScriptEsTree.Node): boolean {
     let child: TypeScriptEsTree.Node = expression;
     let parent: TypeScriptEsTree.Node | undefined = expression.parent;
     while(parent) {
-        switch(parent.type) {
-            case 'Decorator':
-                // A decorator runs when its class is defined, whatever it decorates, so the climb resumes
-                // at that class and a method's body does not count as deferring a parameter's decorator
-                while(parent.parent && parent.parent.type !== 'ClassDeclaration' && parent.parent.type !== 'ClassExpression') {
-                    parent = parent.parent;
-                }
-                break;
-
-            case 'PropertyDefinition':
-                // An instance field's initializer runs at construction; a static one, and any field's
-                // computed name, when the class is defined
-                if(!parent.static && child === parent.value) {
-                    return false;
-                }
-                break;
-
-            case 'FunctionDeclaration':
-                if(isDeferredPart(parent, child)) {
-                    return false;
-                }
-                break;
-
-            case 'FunctionExpression':
-            case 'ArrowFunctionExpression': {
-                // A function invoked on the spot runs wherever its call does
-                const invokedOnTheSpot = parent.parent.type === 'CallExpression' && parent.parent.callee === parent;
-                if(isDeferredPart(parent, child) && !invokedOnTheSpot) {
-                    return false;
-                }
-                break;
+        if(parent.type === AST_NODE_TYPES.Decorator) {
+            // A decorator runs when its class is defined, whatever it decorates, so the climb resumes at
+            // that class and a method's body does not count as deferring a parameter's decorator
+            while(
+                parent.parent &&
+                parent.parent.type !== AST_NODE_TYPES.ClassDeclaration &&
+                parent.parent.type !== AST_NODE_TYPES.ClassExpression
+            ) {
+                parent = parent.parent;
+            }
+        }
+        else if(parent.type === AST_NODE_TYPES.PropertyDefinition) {
+            // An instance field's initializer runs at construction; a static one, and any field's
+            // computed name, when the class is defined
+            if(!parent.static && child === parent.value) {
+                return false;
+            }
+        }
+        else if(parent.type === AST_NODE_TYPES.FunctionDeclaration) {
+            if(isDeferredPart(parent, child)) {
+                return false;
+            }
+        }
+        else if(
+            parent.type === AST_NODE_TYPES.FunctionExpression ||
+            parent.type === AST_NODE_TYPES.ArrowFunctionExpression
+        ) {
+            // A function invoked on the spot runs wherever its call does
+            const invokedOnTheSpot =
+                parent.parent.type === AST_NODE_TYPES.CallExpression && parent.parent.callee === parent;
+            if(isDeferredPart(parent, child) && !invokedOnTheSpot) {
+                return false;
             }
         }
         child = parent;
@@ -161,7 +165,7 @@ export default createLintRule<[], MessageIdsType>({
                     return;
                 }
                 const access = node.parent;
-                if(access.type !== 'MemberExpression' || access.object !== node) {
+                if(access.type !== AST_NODE_TYPES.MemberExpression || access.object !== node) {
                     return;
                 }
                 const name = accessedName(access);

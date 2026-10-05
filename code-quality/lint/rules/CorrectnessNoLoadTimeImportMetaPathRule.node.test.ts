@@ -139,13 +139,13 @@ const quietRows: { name: string; source: string }[] = [
     { name: 'the words in a string', source: "const message = 'import.meta.dirname at module scope';\n" },
 ];
 
-test('a path read while the module loads is reported, with its exact text', function() {
+void test('a path read while the module loads is reported, with its exact text', function() {
     for(const row of reportingRows) {
         assert.deepEqual(reportedTexts(row.source), row.reports, row.name);
     }
 });
 
-test('a path read when called, and the main-module guard, are quiet', function() {
+void test('a path read when called, and the main-module guard, are quiet', function() {
     for(const row of quietRows) {
         assert.deepEqual(reportedTexts(row.source), [], row.name);
     }
