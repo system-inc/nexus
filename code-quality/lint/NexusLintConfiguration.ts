@@ -20,6 +20,7 @@ import ConsistencyNoStutteringNameRule from '@nexus/code-quality/lint/rules/Cons
 import ConsistencyNoUtilsFolderRule from '@nexus/code-quality/lint/rules/ConsistencyNoUtilsFolderRule';
 import ConsistencyRequireConstantCasingRule from '@nexus/code-quality/lint/rules/ConsistencyRequireConstantCasingRule';
 import ConsistencyRequireTypeSuffixRule from '@nexus/code-quality/lint/rules/ConsistencyRequireTypeSuffixRule';
+import CorrectnessNoLoadTimeImportMetaPathRule from '@nexus/code-quality/lint/rules/CorrectnessNoLoadTimeImportMetaPathRule';
 import ImportNoForbiddenSourceRule from '@nexus/code-quality/lint/rules/ImportNoForbiddenSourceRule';
 import ImportRequireModuleAliasRule from '@nexus/code-quality/lint/rules/ImportRequireModuleAliasRule';
 import ImportRequireNodeNamespaceRule from '@nexus/code-quality/lint/rules/ImportRequireNodeNamespaceRule';
@@ -59,6 +60,9 @@ const nexusPluginRules: Record<string, TypeScriptEsLint.RuleModule<string, reado
     'consistency-no-utils-folder': ConsistencyNoUtilsFolderRule,
     'consistency-require-constant-casing': ConsistencyRequireConstantCasingRule,
     'consistency-require-type-suffix': ConsistencyRequireTypeSuffixRule,
+
+    // Correctness. Registered here and enabled by Structure's Next section, as cohere:next does.
+    'correctness-no-load-time-import-meta-path': CorrectnessNoLoadTimeImportMetaPathRule,
 
     // Import
     'import-no-forbidden-source': ImportNoForbiddenSourceRule,
