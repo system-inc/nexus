@@ -43,7 +43,7 @@ type MessageIdsType = 'noDisplayNameAssignment';
 const wrappersThatProduceAnonymousComponents = new Set(['memo', 'forwardRef']);
 
 // The base classes a class component extends, bare or on `React`
-const componentBaseClassNames = new Set(['Component', 'PureComponent']);
+const reactComponentBaseClasses = new Set(['Component', 'PureComponent']);
 
 // A component's name starts with an uppercase letter, as cohere's IsLikelyComponentName reads it
 const componentNameRegex = /^\p{Lu}/u;
@@ -62,7 +62,7 @@ function isWrappedAnonymousComponentInitializer(initializer: TypeScriptEsTree.Ex
 }
 
 function isComponentBaseClassName(name: string): boolean {
-    return componentBaseClassNames.has(name);
+    return reactComponentBaseClasses.has(name);
 }
 
 // A class extending `Component` or `PureComponent`, bare or on `React` (`Foo.Component` is somebody else's class)
