@@ -458,12 +458,17 @@ export function dateSortable(value: string | null | undefined): string {
 // Duration Formatting
 // ================================================================================================
 /**
- * Converts milliseconds to a colon-separated duration string. Minutes and seconds always appear;
- * larger units are prepended only when non-zero.
+ * Converts milliseconds to a clock-style duration. Under an hour it reads `m:ss`, under a day
+ * `h:mm:ss`, with every unit after the first padded to two digits. A day or more puts labeled units
+ * in front of a clock that always shows hours, so `3d 0:02:05` cannot be misread as three hours.
+ * Years (365 days) and months (30 days) are labeled the same way, and a labeled unit that is zero is
+ * left out because its label already says which unit is which.
  *
  * @example
- * timeDuration(3661000) // Returns: "1:1:01" (1 hour, 1 minute, 1 second)
- * timeDuration(5000)    // Returns: "0:05" (5 seconds)
+ * timeDuration(5000)      // Returns: "0:05"
+ * timeDuration(754000)    // Returns: "12:34"
+ * timeDuration(3661000)   // Returns: "1:01:01"
+ * timeDuration(259325000) // Returns: "3d 0:02:05"
  */
 export function timeDuration(milliseconds: number): string {
     const seconds = Math.floor(milliseconds / 1000);
@@ -483,18 +488,20 @@ export function timeDuration(milliseconds: number): string {
     const minutes = Math.floor(remainingAfterHours / 60);
     const remainingSeconds = remainingAfterHours % 60;
 
-    const parts = [];
+    const labeledUnits = [];
+    if(years > 0) labeledUnits.push(`${years}y`);
+    if(months > 0) labeledUnits.push(`${months}mo`);
+    if(days > 0) labeledUnits.push(`${days}d`);
 
-    if(years > 0) parts.push(`${years}`);
-    if(months > 0) parts.push(`${months}`);
-    if(days > 0) parts.push(`${days}`);
-    if(hours > 0) parts.push(`${hours}`);
+    // The clock's first unit stands bare and every unit after it is padded. Hours join the clock
+    // whenever they are non-zero or a labeled unit is in front, so the clock never shifts meaning.
+    const paddedSeconds = String(remainingSeconds).padStart(2, '0');
+    const clock =
+        hours > 0 || labeledUnits.length > 0
+            ? `${hours}:${String(minutes).padStart(2, '0')}:${paddedSeconds}`
+            : `${minutes}:${paddedSeconds}`;
 
-    // Always show minutes and seconds
-    parts.push(`${minutes}`);
-    parts.push(`${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`);
-
-    return parts.join(':');
+    return [...labeledUnits, clock].join(' ');
 }
 
 /**

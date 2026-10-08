@@ -7,6 +7,7 @@ import {
     formatDateMonthYear,
     formatDateShort,
     formatDateTimestamp,
+    timeDuration,
 } from '@nexus/source/time/FormatTime';
 
 describe('FormatDate', function() {
@@ -457,5 +458,37 @@ describe('FormatDate', function() {
             expect(utcShort).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
             expect(sydneyShort).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
         });
+    });
+});
+
+describe('timeDuration', function() {
+    // Seconds per unit, so each case reads as the duration it names
+    const minute = 60;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+
+    it('reads m:ss under an hour', function() {
+        expect(timeDuration(5 * 1000)).toBe('0:05');
+        expect(timeDuration((12 * minute + 34) * 1000)).toBe('12:34');
+    });
+
+    it('pads every unit after the first under a day', function() {
+        expect(timeDuration((hour + minute + 1) * 1000)).toBe('1:01:01');
+        expect(timeDuration((hour + 2 * minute + 15) * 1000)).toBe('1:02:15');
+    });
+
+    it('labels days and keeps the clock at h:mm:ss', function() {
+        expect(timeDuration((3 * day + 4 * hour + 2 * minute + 5) * 1000)).toBe('3d 4:02:05');
+    });
+
+    it('keeps a zero hour once days are present, so the duration cannot read as hours', function() {
+        expect(timeDuration((3 * day + 2 * minute + 5) * 1000)).toBe('3d 0:02:05');
+        expect(timeDuration(3 * day * 1000)).toBe('3d 0:00:00');
+    });
+
+    it('labels years and months, and leaves out a labeled unit that is zero', function() {
+        // 400 days: one 365-day year, one 30-day month, five days
+        expect(timeDuration(400 * day * 1000)).toBe('1y 1mo 5d 0:00:00');
+        expect(timeDuration((365 * day + hour) * 1000)).toBe('1y 1:00:00');
     });
 });
