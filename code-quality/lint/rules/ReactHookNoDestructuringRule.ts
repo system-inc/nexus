@@ -2,9 +2,9 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Nexus
-import { isInsideCustomHook } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities.ts';
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule.ts';
-import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities.ts';
+import { isInsideCustomHook } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities';
 
 // Rule
 type MessageIdsType = 'noDestructuringInHook';

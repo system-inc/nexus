@@ -4,16 +4,16 @@ import EsLintPluginReactHooks from 'eslint-plugin-react-hooks';
 
 // Dependencies - Nexus
 import type { LintEngineDifferenceReasonType } from '@nexus/code-quality/lint/LintEngineParity';
-import { ReactButtonHasTypeRule } from '@nexus/code-quality/lint/rules/ReactButtonHasTypeRule.ts';
-import ReactComponentNoDisplayNameRule from '@nexus/code-quality/lint/rules/ReactComponentNoDisplayNameRule.ts';
-import ReactComponentNoSeparateNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentNoSeparateNamedExportRule.ts';
-import ReactComponentRequireNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentRequireNamedExportRule.ts';
-import ReactComponentRequirePropertiesParameterRule from '@nexus/code-quality/lint/rules/ReactComponentRequirePropertiesParameterRule.ts';
-import ReactHookNoDestructuringRule from '@nexus/code-quality/lint/rules/ReactHookNoDestructuringRule.ts';
-import ReactHookNoPropertiesInDependenciesRule from '@nexus/code-quality/lint/rules/ReactHookNoPropertiesInDependenciesRule.ts';
-import ReactHookRequireEffectCommentRule from '@nexus/code-quality/lint/rules/ReactHookRequireEffectCommentRule.ts';
-import { ReactIframeMissingSandboxRule } from '@nexus/code-quality/lint/rules/ReactIframeMissingSandboxRule.ts';
-import { atError } from '@nexus/code-quality/lint/utilities/LintRuleSeverityUtilities.ts';
+import { ReactButtonHasTypeRule } from '@nexus/code-quality/lint/rules/ReactButtonHasTypeRule';
+import ReactComponentNoDisplayNameRule from '@nexus/code-quality/lint/rules/ReactComponentNoDisplayNameRule';
+import ReactComponentNoSeparateNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentNoSeparateNamedExportRule';
+import ReactComponentRequireNamedExportRule from '@nexus/code-quality/lint/rules/ReactComponentRequireNamedExportRule';
+import ReactComponentRequirePropertiesParameterRule from '@nexus/code-quality/lint/rules/ReactComponentRequirePropertiesParameterRule';
+import ReactHookNoDestructuringRule from '@nexus/code-quality/lint/rules/ReactHookNoDestructuringRule';
+import ReactHookNoPropertiesInDependenciesRule from '@nexus/code-quality/lint/rules/ReactHookNoPropertiesInDependenciesRule';
+import ReactHookRequireEffectCommentRule from '@nexus/code-quality/lint/rules/ReactHookRequireEffectCommentRule';
+import { ReactIframeMissingSandboxRule } from '@nexus/code-quality/lint/rules/ReactIframeMissingSandboxRule';
+import { atError } from '@nexus/code-quality/lint/utilities/LintRuleSeverityUtilities';
 
 /*
  * The React tier, the ESLint twin of cohere:react.

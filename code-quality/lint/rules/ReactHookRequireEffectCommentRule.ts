@@ -2,9 +2,9 @@
 import { AST_NODE_TYPES, AST_TOKEN_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Nexus
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule.ts';
-import { isReactMethodCall } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities.ts';
-import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities.ts';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { isReactMethodCall } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities';
+import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities';
 
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';

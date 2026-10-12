@@ -12,8 +12,8 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Nexus
-import { isReactMethodCall } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities.ts';
-import { isComponentName, isLikelyReactComponent } from '@nexus/code-quality/lint/utilities/ReactDetectionUtilities.ts';
+import { isReactMethodCall } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities';
+import { isComponentName, isLikelyReactComponent } from '@nexus/code-quality/lint/utilities/ReactDetectionUtilities';
 
 // Dependencies - Types
 import type { TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';

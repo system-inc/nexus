@@ -2,10 +2,10 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Nexus
-import type { FunctionLikeNodeType } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities.ts';
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule.ts';
-import { isLikelyReactComponent } from '@nexus/code-quality/lint/utilities/ReactDetectionUtilities.ts';
-import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities.ts';
+import type { FunctionLikeNodeType } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { isLikelyReactComponent } from '@nexus/code-quality/lint/utilities/ReactDetectionUtilities';
+import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities';
 
 // Rule
 type MessageIdsType = 'usePropertiesNotProps';

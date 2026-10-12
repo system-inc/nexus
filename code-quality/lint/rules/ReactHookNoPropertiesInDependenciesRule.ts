@@ -2,10 +2,10 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Nexus
-import { isInsideComponent } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities.ts';
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule.ts';
-import { isReactMethodCall } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities.ts';
-import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities.ts';
+import { isInsideComponent } from '@nexus/code-quality/lint/utilities/AstWalkingUtilities';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { isReactMethodCall } from '@nexus/code-quality/lint/utilities/MemberExpressionUtilities';
+import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities';
 
 // Rule
 type MessageIdsType = 'extractPropertiesFirst';

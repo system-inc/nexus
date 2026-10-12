@@ -2,9 +2,9 @@
 import { AST_NODE_TYPES } from '@typescript-eslint/utils';
 
 // Dependencies - Nexus
-import { getComponentFileAnalysis } from '@nexus/code-quality/lint/utilities/ComponentFileAnalysisUtilities.ts';
-import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule.ts';
-import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities.ts';
+import { getComponentFileAnalysis } from '@nexus/code-quality/lint/utilities/ComponentFileAnalysisUtilities';
+import { createLintRule } from '@nexus/code-quality/lint/utilities/CreateLintRule';
+import { getReactFileContext } from '@nexus/code-quality/lint/utilities/ReactFileContextUtilities';
 
 // Dependencies - Types
 import type { TSESLint as TypeScriptEsLint, TSESTree as TypeScriptEsTree } from '@typescript-eslint/utils';
