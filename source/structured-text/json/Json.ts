@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import type { JsonObjectInterface, JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
 import { isArray, isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
-import { type CheckableType, type CheckedType, guardFromCheckable } from '@nexus/source/validation/Guard';
+import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 /**
  * How an attempt to parse JSON text turned out.
@@ -35,17 +35,11 @@ export type JsonParseOutcomeType<ValueType = unknown> =
  * if(parseOutcome.outcome === 'Invalid') return respondWithBadRequest(parseOutcome.message);
  * return parseOutcome.value; // A WebhookPayloadInterface, checked
  */
-export function parseJson<ValueType = unknown>(text: string, context: string): JsonParseOutcomeType<ValueType>;
-export function parseJson<Checkable extends CheckableType<unknown>>(
+export function parseJson<ValueType = unknown>(
     text: string,
     context: string,
-    isValue: Checkable,
-): JsonParseOutcomeType<CheckedType<Checkable>>;
-export function parseJson(
-    text: string,
-    context: string,
-    isValue?: CheckableType<unknown>,
-): JsonParseOutcomeType<unknown> {
+    isValue?: CheckableType<ValueType>,
+): JsonParseOutcomeType<ValueType> {
     let parsed: unknown;
     try {
         // eslint-disable-next-line no-restricted-properties -- this is the one checked parser the ban sends everyone to
@@ -57,7 +51,7 @@ export function parseJson(
     }
 
     if(isValue === undefined) {
-        return { outcome: 'Parsed', value: parsed };
+        return { outcome: 'Parsed', value: parsed as ValueType };
     }
     if(!guardFromCheckable(isValue)(parsed)) {
         return { outcome: 'Invalid', message: `${context}: valid JSON, but not the expected shape` };
@@ -75,11 +69,11 @@ export function parseJson(
  * @example
  * const credentials = parseJsonOrThrow(secretText, 'R2 credentials secret', isR2Credentials);
  */
-export function parseJsonOrThrow<Checkable extends CheckableType<unknown>>(
+export function parseJsonOrThrow<ValueType>(
     text: string,
     context: string,
-    isValue: Checkable,
-): CheckedType<Checkable> {
+    isValue: CheckableType<ValueType>,
+): ValueType {
     const parseOutcome = parseJson(text, context, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         throw new Error(parseOutcome.message);

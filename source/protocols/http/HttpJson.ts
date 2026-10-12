@@ -11,7 +11,7 @@
 // Dependencies - Nexus
 import { httpErrorFromResponse } from '@nexus/source/protocols/http/HttpError';
 import { type JsonParseOutcomeType, parseJson } from '@nexus/source/structured-text/json/Json';
-import type { CheckableType, CheckedType } from '@nexus/source/validation/Guard';
+import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /**
  * A response's JSON body as the schema's shape.
@@ -23,11 +23,11 @@ import type { CheckableType, CheckedType } from '@nexus/source/validation/Guard'
  * @example
  * const data = await readJsonResponse(response, AssigneeSuggestionsSchema);
  */
-export async function readJsonResponse<Checkable extends CheckableType<unknown>>(
+export async function readJsonResponse<ValueType>(
     response: Response,
-    isValue: Checkable,
+    isValue: CheckableType<ValueType>,
     context?: string,
-): Promise<CheckedType<Checkable>> {
+): Promise<ValueType> {
     if(!response.ok) {
         throw await httpErrorFromResponse(response);
     }
@@ -52,9 +52,9 @@ export async function readJsonResponse<Checkable extends CheckableType<unknown>>
  * const bodyOutcome = await readJsonRequest(request, RenameBodySchema);
  * if(bodyOutcome.outcome === 'Invalid') return NextResponse.json({ error: bodyOutcome.message }, { status: 400 });
  */
-export async function readJsonRequest<Checkable extends CheckableType<unknown>>(
+export async function readJsonRequest<ValueType>(
     request: Request,
-    isValue: Checkable,
-): Promise<JsonParseOutcomeType<CheckedType<Checkable>>> {
+    isValue: CheckableType<ValueType>,
+): Promise<JsonParseOutcomeType<ValueType>> {
     return parseJson(await request.text(), 'request body', isValue);
 }

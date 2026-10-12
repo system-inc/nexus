@@ -4,7 +4,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
-import type { CheckableType, CheckedType } from '@nexus/source/validation/Guard';
+import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /**
  * How an attempt to read and parse a JSON file turned out.
@@ -36,17 +36,11 @@ export type JsonFileReadOutcomeType<ValueType = unknown> =
  * if(outcome.outcome === 'Invalid') exitWithError(outcome.message);
  * return outcome.value; // Checked against isBlocks, no null check
  */
-export function readJsonFile<ValueType = unknown>(path: string, context: string): JsonFileReadOutcomeType<ValueType>;
-export function readJsonFile<Checkable extends CheckableType<unknown>>(
+export function readJsonFile<ValueType = unknown>(
     path: string,
     context: string,
-    isValue: Checkable,
-): JsonFileReadOutcomeType<CheckedType<Checkable>>;
-export function readJsonFile(
-    path: string,
-    context: string,
-    isValue?: CheckableType<unknown>,
-): JsonFileReadOutcomeType<unknown> {
+    isValue?: CheckableType<ValueType>,
+): JsonFileReadOutcomeType<ValueType> {
     let text: string;
     try {
         text = NodeFileSystem.readFileSync(path, 'utf8');
@@ -60,10 +54,7 @@ export function readJsonFile(
     }
 
     // Widen the parse outcome into the read outcome, which names one more way this can go
-    const parseOutcome =
-        isValue === undefined
-            ? parseJson(text, `${context}: ${path}`)
-            : parseJson(text, `${context}: ${path}`, isValue);
+    const parseOutcome = parseJson<ValueType>(text, `${context}: ${path}`, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }

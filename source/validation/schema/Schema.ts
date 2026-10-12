@@ -3,10 +3,11 @@ import type {
     NonTranslationTemplateObjectType,
     TranslationTemplateType,
 } from '@nexus/source/localization/types/TranslationTemplate';
-import type { GuardLiteralType } from '@nexus/source/validation/Guard';
+import type { GuardLiteralType, GuardType } from '@nexus/source/validation/Guard';
 import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
 import type { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { BooleanSchema } from '@nexus/source/validation/schema/BooleanSchema';
+import { CustomSchema } from '@nexus/source/validation/schema/CustomSchema';
 import { DateSchema } from '@nexus/source/validation/schema/DateSchema';
 import { FileSchema } from '@nexus/source/validation/schema/FileSchema';
 import { LiteralSchema } from '@nexus/source/validation/schema/LiteralSchema';
@@ -272,6 +273,11 @@ export const Schema = {
     // Any value at all, typed unknown, for a field carried without being read
     unknown: function(): UnknownSchema {
         return new UnknownSchema();
+    },
+
+    // A value only a guard of its own can recognize, typed as the guard narrows: Schema.custom(isSqliteBlob, 'blob')
+    custom: function<TValue>(guard: GuardType<TValue>, typeName?: string): CustomSchema<TValue> {
+        return new CustomSchema(guard, typeName);
     },
 
     // Complex types

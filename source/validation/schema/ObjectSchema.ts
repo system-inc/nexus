@@ -1,10 +1,6 @@
 // Dependencies - Nexus
 import { isObjectRecord } from '@nexus/source/validation/Guard';
-import {
-    BaseSchema,
-    type OptionalSchemaInterface,
-    type SchemaOutputType,
-} from '@nexus/source/validation/schema/BaseSchema';
+import { BaseSchema, type OptionalSchema, type SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
 import type { SchemaValidationResultInterface } from '@nexus/source/validation/schema/Schema';
 
 // Type - ObjectShape
@@ -15,22 +11,27 @@ export type ObjectShapeType = Record<string, BaseSchema<unknown>>;
 type FlattenedObjectType<ObjectType> = { [Key in keyof ObjectType]: ObjectType[Key] };
 
 /*
- * The object a shape of schemas describes: a key whose schema is `.optional()` is an optional key (`key?:`),
- * because a JSON object says "absent" by leaving the key out, and every other key is required. Its keys are the
+ * The object a shape of schemas describes: a key whose schema admits undefined (an `.optional()` one, or
+ * `Schema.unknown()`) is an optional key (`key?:`), because a JSON object says "absent" by leaving the key out,
+ * and every other key is required. Its keys are the
  * shape's keys, so generic code over any shape names them as `keyof Shape`, which the compiler can follow,
  * rather than through this type's key remapping, which it cannot.
  */
 export type ObjectSchemaOutputType<Shape extends ObjectShapeType> = FlattenedObjectType<
     {
-        [Key in keyof Shape as Shape[Key] extends OptionalSchemaInterface ? never : Key]: SchemaOutputType<Shape[Key]>;
+        [Key in keyof Shape as undefined extends SchemaOutputType<Shape[Key]> ? never : Key]: SchemaOutputType<
+            Shape[Key]
+        >;
     } & {
-        [Key in keyof Shape as Shape[Key] extends OptionalSchemaInterface ? Key : never]?: SchemaOutputType<Shape[Key]>;
+        [Key in keyof Shape as undefined extends SchemaOutputType<Shape[Key]> ? Key : never]?: SchemaOutputType<
+            Shape[Key]
+        >;
     }
 >;
 
-// The shape `partial()` returns: every field's schema marked optional
+// The shape `partial()` returns: every field's schema made optional
 export type PartialObjectShapeType<Shape extends ObjectShapeType> = {
-    [Key in keyof Shape]: Shape[Key] & OptionalSchemaInterface;
+    [Key in keyof Shape]: OptionalSchema<Shape[Key]>;
 };
 
 // Class - ObjectSchema
@@ -78,11 +79,6 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
             errors: [],
             successes: [],
         };
-
-        // Handle optional fields
-        if(this.isOptionalValue && (value === undefined || value === null)) {
-            return result;
-        }
 
         // Type check
         try {

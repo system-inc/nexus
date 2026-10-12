@@ -38,7 +38,7 @@ export class StringSchema extends BaseSchema<string, string> {
 
     // An empty string counts as "empty" — so .optional() skips validation and a
     // required string rejects it. Matches the type default: '' means "not provided."
-    protected override isEmpty(value: unknown): boolean {
+    override isEmptyInput(value: unknown): boolean {
         return value === undefined || value === null || value === '';
     }
 

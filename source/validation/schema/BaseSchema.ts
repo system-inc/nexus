@@ -1,4 +1,6 @@
+/* eslint-disable max-classes-per-file -- OptionalSchema and NullableSchema live here because BaseSchema's optional() and nullable() construct them, and in modules of their own each would import BaseSchema while BaseSchema imported it, so whether the base class existed when they extended it would depend on which module a program loaded first */
 // Dependencies - Nexus
+import type { GuardType } from '@nexus/source/validation/Guard';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type {
     ValidatorType,
@@ -9,11 +11,12 @@ import type {
 /*
  * A schema is one declaration read two ways.
  *
- * `check(value)` asks whether a value is of the schema's type, synchronously, the way data arriving from
- * outside the compiler's view is read: a response body, a request body, a file, a row. A present value of
- * the right type passes, so an empty string is a string and an empty array is an array. Absent passes only
- * when the schema is `.optional()`, and null only when it is `.nullable()`. Synchronous validators such as
- * `minimumLength` run too; async ones (`uniqueness`, `addAsyncValidator`) need the network and do not.
+ * `check` asks whether a value is of the schema's type, synchronously, the way data arriving from outside the
+ * compiler's view is read: a response body, a request body, a file, a row. A present value of the right type
+ * passes, so an empty string is a string and an empty array is an array. Absent passes only an `.optional()`
+ * schema, and null only a `.nullable()` one. Synchronous validators such as `minimumLength` run too; async ones
+ * (`uniqueness`, `addAsyncValidator`) need the network and do not. `check` is a guard function, bound to its
+ * schema, so it goes anywhere a guard does: `rows.filter(FinanceLedgerRowSchema.check)`.
  *
  * `validate(value)` asks whether a form field's input is acceptable, asynchronously, with every error and
  * success reported for the form to render. There an empty string or array means the user entered nothing:
@@ -23,30 +26,8 @@ import type {
  * shape's one declaration and the type cannot drift from what is checked.
  */
 
-// Brands that exist only in the type system, marking a schema `.optional()` or `.nullable()` added
-declare const optionalSchemaBrand: unique symbol;
-declare const nullableSchemaBrand: unique symbol;
-
-// A schema that admits an absent value, so its output includes `undefined` and an object's key for it is optional
-export interface OptionalSchemaInterface {
-    readonly [optionalSchemaBrand]: true;
-}
-
-// A schema that admits null, so its output includes `null`
-export interface NullableSchemaInterface {
-    readonly [nullableSchemaBrand]: true;
-}
-
-/*
- * The type a schema checks and produces, with `undefined` and `null` where its modifiers admit them.
- * Read from `parse` alone rather than by matching the whole class, because the class's `check` is typed by
- * this very type, and matching it would ask the compiler to resolve this type inside itself.
- */
-export type SchemaOutputType<Schema> = Schema extends { parse: (value: unknown) => infer Output }
-    ? | Output
-      | (Schema extends OptionalSchemaInterface ? undefined : never)
-      | (Schema extends NullableSchemaInterface ? null : never)
-    : never;
+// The type a schema checks and produces
+export type SchemaOutputType<Schema> = Schema extends { parse: (value: unknown) => infer Output } ? Output : never;
 
 // A validator as a schema holds it: async ones are skipped by `check`, which cannot wait
 interface SchemaValidatorInterface {
@@ -57,8 +38,6 @@ interface SchemaValidatorInterface {
 // Class - BaseSchema
 // Abstract base class for all schema types providing validation orchestration and common modifiers
 export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
-    protected isOptionalValue = false;
-    protected isNullableValue = false;
     protected validators: readonly SchemaValidatorInterface[] = [];
     protected defaultValue?: TOutput;
 
@@ -77,12 +56,25 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         return undefined;
     }
 
-    // Per-type "empty" definition used by both the optional-skip and required-fail paths.
-    // Default: undefined or null. String and Array override to also treat '' and [] as empty —
-    // which unifies the required/optional semantics across primitives and containers so that
-    // .optional() works consistently for every schema type.
-    protected isEmpty(value: unknown): boolean {
+    /*
+     * Whether a form treats this input as not entered: undefined or null, and for strings and arrays also '' and
+     * []. A required field rejects such an input as "required", and an optional one skips its validators. Public
+     * because the optional wrapper asks the schema it wraps.
+     */
+    isEmptyInput(value: unknown): boolean {
         return value === undefined || value === null;
+    }
+
+    // The schema this one wraps, all the way in: itself, unless it is an optional or nullable wrapper
+    // eslint-disable-next-line @typescript-eslint/prefer-return-this-type -- a wrapper returns the schema it wraps, which is not this
+    get unwrapped(): BaseSchema<unknown> {
+        return this;
+    }
+
+    // Whether this schema admits an absent value, which a form's label shows as "optional"
+    // eslint-disable-next-line @typescript-eslint/class-literal-property-style -- a getter so the wrappers can override it, NullableSchema by asking the schema it wraps
+    get isOptional(): boolean {
+        return false;
     }
 
     /*
@@ -102,8 +94,8 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         return next;
     }
 
-    // Whether a present, non-null value has this schema's structure. A type's own parse decides by default;
-    // a container overrides this to check each item or property with `check`.
+    // Whether a value has this schema's structure. A type's own parse decides by default; a container or a
+    // wrapper overrides this to check each item, property or inner schema with its `check`.
     protected checkStructure(value: unknown): boolean {
         try {
             this.parse(value);
@@ -115,32 +107,27 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     }
 
     /**
-     * Whether a value is of this schema's type, synchronously, narrowing it when it is.
-     *
-     * Absent passes only an optional schema and null only a nullable one. Then the structure is checked
-     * and every synchronous validator run; async validators are skipped, since a check cannot wait on the
-     * network. See the top of this file for how this reads a value differently from `validate`.
+     * The guard for this schema's type: true when a value has the schema's structure and passes every
+     * synchronous validator, narrowing it to the schema's output. Async validators are skipped, since a check
+     * cannot wait on the network. Bound to this schema, so it can be passed on as a plain function.
      *
      * @example
      * if(RedditApiErrorResponseSchema.check(body)) return body.message;
+     * const rows = values.filter(FinanceLedgerRowSchema.check);
      */
-    check(value: unknown): value is TOutput {
-        if(value === undefined) {
-            return this.isOptionalValue;
-        }
-        if(value === null && this.isNullableValue) {
-            return true;
-        }
-        if(!this.checkStructure(value)) {
-            return false;
-        }
-        return this.validators.every(function(schemaValidator) {
-            if(schemaValidator.isAsync) {
-                return true;
+    get check(): GuardType<TOutput> {
+        return (value: unknown): value is TOutput => {
+            if(!this.checkStructure(value)) {
+                return false;
             }
-            const validatorResult = schemaValidator.validator(value, []);
-            return validatorResult instanceof Promise || validatorResult.valid !== false;
-        });
+            return this.validators.every(function(schemaValidator) {
+                if(schemaValidator.isAsync) {
+                    return true;
+                }
+                const validatorResult = schemaValidator.validator(value, []);
+                return validatorResult instanceof Promise || validatorResult.valid !== false;
+            });
+        };
     }
 
     // Validate - Main validation orchestration
@@ -152,19 +139,9 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
             successes: [],
         };
 
-        // Handle optional fields - allow any "empty" value (per-type: undefined/null for
-        // primitives, also '' for strings, also [] for arrays). Empty → skip validation.
-        if(this.isOptionalValue && this.isEmpty(value)) {
-            return result;
-        }
-
-        // Handle nullable fields - allow null
-        if(this.isNullableValue && value === null) {
-            return result;
-        }
-
-        // Required validation - if not optional and value is empty, fail
-        if(!this.isOptionalValue && this.isEmpty(value)) {
+        // An input the form reads as not entered fails a required field. An optional field never gets here,
+        // since its wrapper answers an empty input itself.
+        if(this.isEmptyInput(value)) {
             result.valid = false;
             result.errors.push({
                 path,
@@ -217,35 +194,20 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
 
     /*
      * Modifier - optional
-     * This schema, admitting an absent value: `check` passes undefined, `validate` skips an empty value, and
-     * the output type gains `undefined` (an object's key for it becomes optional). A new schema, so the
-     * concrete subclass is kept and chaining goes on, e.g. Schema.string().optional().emailAddress().
-     *
-     * The return type does three jobs. The widened BaseSchema comes first so a call to `check` resolves to its
-     * signature and narrows to `TOutput | undefined`. `this` keeps the subclass's own methods. The brand lets
-     * SchemaOutputType and an object's key see the modifier, since they read the output from `parse`, whose
-     * last signature is the subclass's own. Typing `check` by `this` instead would make an optional schema
-     * unassignable to the plain one it came from, which every form's shape relies on.
+     * This schema, admitting an absent value: `check` passes undefined, `validate` skips an empty input, and the
+     * output type gains `undefined`, which makes an object's key for it optional. A wrapper around this schema,
+     * so it goes last: Schema.string().emailAddress().optional().
      */
-    optional(): BaseSchema<TInput, TOutput | undefined> & this & OptionalSchemaInterface {
-        const next = this.copy();
-        next.isOptionalValue = true;
-        // The widened output and the brand exist only in the type system; the flag just set is what they record
-        return next as BaseSchema<TInput, TOutput | undefined> & this & OptionalSchemaInterface;
-    }
-
-    // Public getter - isOptional
-    get isOptional(): boolean {
-        return this.isOptionalValue;
+    optional(): OptionalSchema<this> {
+        // eslint-disable-next-line no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
+        return new OptionalSchema(this);
     }
 
     // Modifier - nullable
-    // This schema, admitting null, with `null` added to its output type. A new schema, as optional() returns.
-    nullable(): BaseSchema<TInput, TOutput | null> & this & NullableSchemaInterface {
-        const next = this.copy();
-        next.isNullableValue = true;
-        // The widened output and the brand exist only in the type system; the flag just set is what they record
-        return next as BaseSchema<TInput, TOutput | null> & this & NullableSchemaInterface;
+    // This schema, admitting null, with `null` added to its output type. A wrapper, like optional(), so it goes last.
+    nullable(): NullableSchema<this> {
+        // eslint-disable-next-line no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
+        return new NullableSchema(this);
     }
 
     // Modifier - default
@@ -472,5 +434,124 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 ],
             };
         });
+    }
+}
+
+/*
+ * Class - OptionalSchema
+ * A schema that admits an absent value as well as whatever the schema it wraps admits. `.optional()` returns
+ * one. It lives beside BaseSchema because `optional()` constructs it, and a module of its own would import
+ * BaseSchema while BaseSchema imported it.
+ */
+export class OptionalSchema<TInnerSchema extends BaseSchema<unknown>> extends BaseSchema<
+    SchemaOutputType<TInnerSchema> | undefined
+> {
+    readonly typeName: string;
+
+    constructor(readonly innerSchema: TInnerSchema) {
+        super();
+        this.typeName = innerSchema.typeName;
+    }
+
+    parse(value: unknown): SchemaOutputType<TInnerSchema> | undefined {
+        if(value === undefined) {
+            return undefined;
+        }
+        // The inner schema's parse produces its own output, which is what SchemaOutputType names
+        return this.innerSchema.parse(value) as SchemaOutputType<TInnerSchema>;
+    }
+
+    override get typeDefault(): SchemaOutputType<TInnerSchema> | undefined {
+        // The inner schema's default is its own output, which is what SchemaOutputType names
+        return this.innerSchema.getDefault() as SchemaOutputType<TInnerSchema> | undefined;
+    }
+
+    override isEmptyInput(value: unknown): boolean {
+        return this.innerSchema.isEmptyInput(value);
+    }
+
+    override get unwrapped(): BaseSchema<unknown> {
+        return this.innerSchema.unwrapped;
+    }
+
+    override get isOptional(): boolean {
+        return true;
+    }
+
+    protected override checkStructure(value: unknown): boolean {
+        return value === undefined || this.innerSchema.check(value);
+    }
+
+    // An input the form reads as not entered is accepted as it is; anything else is the inner schema's to judge
+    override async validate(
+        value: unknown,
+        path: string[] = [],
+    ): Promise<SchemaValidationResultInterface<SchemaOutputType<TInnerSchema> | undefined>> {
+        if(this.innerSchema.isEmptyInput(value)) {
+            return { valid: true, value: undefined, errors: [], successes: [] };
+        }
+        // The inner schema's result carries its own output, which is what SchemaOutputType names
+        return (await this.innerSchema.validate(value, path)) as SchemaValidationResultInterface<
+            SchemaOutputType<TInnerSchema>
+        >;
+    }
+}
+
+/*
+ * Class - NullableSchema
+ * A schema that admits null as well as whatever the schema it wraps admits. `.nullable()` returns one. It lives
+ * beside BaseSchema for the reason OptionalSchema does.
+ */
+export class NullableSchema<
+    TInnerSchema extends BaseSchema<unknown>,
+> extends BaseSchema<SchemaOutputType<TInnerSchema> | null> {
+    readonly typeName: string;
+
+    constructor(readonly innerSchema: TInnerSchema) {
+        super();
+        this.typeName = innerSchema.typeName;
+    }
+
+    parse(value: unknown): SchemaOutputType<TInnerSchema> | null {
+        if(value === null) {
+            return null;
+        }
+        // The inner schema's parse produces its own output, which is what SchemaOutputType names
+        return this.innerSchema.parse(value) as SchemaOutputType<TInnerSchema>;
+    }
+
+    override get typeDefault(): SchemaOutputType<TInnerSchema> | null | undefined {
+        // The inner schema's default is its own output, which is what SchemaOutputType names
+        return this.innerSchema.getDefault() as SchemaOutputType<TInnerSchema> | undefined;
+    }
+
+    override isEmptyInput(value: unknown): boolean {
+        return this.innerSchema.isEmptyInput(value);
+    }
+
+    override get unwrapped(): BaseSchema<unknown> {
+        return this.innerSchema.unwrapped;
+    }
+
+    override get isOptional(): boolean {
+        return this.innerSchema.isOptional;
+    }
+
+    protected override checkStructure(value: unknown): boolean {
+        return value === null || this.innerSchema.check(value);
+    }
+
+    // Null is accepted as it is; anything else is the inner schema's to judge
+    override async validate(
+        value: unknown,
+        path: string[] = [],
+    ): Promise<SchemaValidationResultInterface<SchemaOutputType<TInnerSchema> | null>> {
+        if(value === null) {
+            return { valid: true, value: null, errors: [], successes: [] };
+        }
+        // The inner schema's result carries its own output, which is what SchemaOutputType names
+        return (await this.innerSchema.validate(value, path)) as SchemaValidationResultInterface<
+            SchemaOutputType<TInnerSchema>
+        >;
     }
 }

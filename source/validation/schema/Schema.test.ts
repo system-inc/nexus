@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
 import type { SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
 import { Schema } from '@nexus/source/validation/schema/Schema';
 
@@ -53,7 +54,7 @@ describe('the type a schema derives', function() {
                 status: 'Posted' | 'Pending';
                 tags: string[];
                 totals: Record<string, number>;
-                metadata: unknown;
+                metadata?: unknown;
             }
         > = true;
         expect(isLedgerRowType).toBe(true);
@@ -144,6 +145,50 @@ describe('check', function() {
     });
 });
 
+describe('check is a guard', function() {
+    it('goes anywhere a guard does, bound to its schema', function() {
+        const values: unknown[] = ['a', 1, 'b', null];
+        const strings = values.filter(Schema.string().check);
+        const isStrings: IsExactlyType<typeof strings, string[]> = true;
+        expect(isStrings).toBe(true);
+        expect(strings).toEqual(['a', 'b']);
+    });
+
+    it('keeps a modifier in the type it narrows to', function() {
+        const values: unknown[] = ['a', 1, null];
+        const nullableStrings = values.filter(Schema.string().nullable().check);
+        const isNullableStrings: IsExactlyType<typeof nullableStrings, (string | null)[]> = true;
+        expect(isNullableStrings).toBe(true);
+        expect(nullableStrings).toEqual(['a', null]);
+    });
+
+    it('wraps a guard no schema can express', function() {
+        const isBlob = function(value: unknown): value is Uint8Array {
+            return value instanceof Uint8Array;
+        };
+        const rowSchema = Schema.object({ id: Schema.string(), thumbnail: Schema.custom(isBlob, 'blob').nullable() });
+        expect(rowSchema.check({ id: 'a', thumbnail: new Uint8Array(2) })).toBe(true);
+        expect(rowSchema.check({ id: 'a', thumbnail: null })).toBe(true);
+        expect(rowSchema.check({ id: 'a', thumbnail: 'not bytes' })).toBe(false);
+    });
+});
+
+describe('modifiers go last, and wrap', function() {
+    it('ends the chain: a subclass method cannot follow optional', function() {
+        // optional() wraps the string schema, so its own validators are behind the wrapper, in type and at runtime
+        const optionalName = Schema.string().optional();
+        const hasEmailAddress: 'emailAddress' extends keyof typeof optionalName ? true : false = false;
+        expect(hasEmailAddress).toBe(false);
+        expect('emailAddress' in optionalName).toBe(false);
+    });
+
+    it('lets a form see through the wrapper', function() {
+        const attachments = Schema.array(Schema.file().maximumSizeInBytes(10)).optional();
+        expect(attachments.isOptional).toBe(true);
+        expect(attachments.unwrapped).toBeInstanceOf(ArraySchema);
+    });
+});
+
 describe('modifiers return a new schema', function() {
     it('leaves the schema they were called on unchanged', function() {
         const name = Schema.string();
@@ -168,7 +213,7 @@ describe('validate, for a form', function() {
         const requiredResult = await Schema.string().validate('');
         expect(requiredResult.valid).toBe(false);
         expect(requiredResult.errors[0]?.identifier).toBe('required');
-        const optionalResult = await Schema.string().optional().emailAddress().validate('');
+        const optionalResult = await Schema.string().emailAddress().optional().validate('');
         expect(optionalResult.valid).toBe(true);
     });
 

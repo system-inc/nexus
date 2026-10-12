@@ -3,7 +3,7 @@ import * as NodeFileSystem from 'node:fs';
 
 // Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
-import type { CheckableType, CheckedType } from '@nexus/source/validation/Guard';
+import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /*
  * Reading a `package.json` off disk, once, instead of in twenty places.
@@ -45,11 +45,14 @@ export type PackageJsonReadOutcomeType<ValueType = unknown> =
  * return outcome.value.base?.workersFolder;
  */
 export function readPackageJson(packageJsonFile: string): PackageJsonReadOutcomeType;
-export function readPackageJson<Checkable extends CheckableType<unknown>>(
+export function readPackageJson<ValueType>(
     packageJsonFile: string,
-    isValue: Checkable,
-): PackageJsonReadOutcomeType<CheckedType<Checkable>>;
-export function readPackageJson(packageJsonFile: string, isValue?: CheckableType<unknown>): PackageJsonReadOutcomeType {
+    isValue: CheckableType<ValueType>,
+): PackageJsonReadOutcomeType<ValueType>;
+export function readPackageJson<ValueType>(
+    packageJsonFile: string,
+    isValue?: CheckableType<ValueType>,
+): PackageJsonReadOutcomeType<ValueType> | PackageJsonReadOutcomeType {
     let fileText: string;
     try {
         fileText = NodeFileSystem.readFileSync(packageJsonFile, 'utf8');
@@ -59,8 +62,7 @@ export function readPackageJson(packageJsonFile: string, isValue?: CheckableType
     }
 
     // The overloads keep a call without a guard at `unknown`, so the value is only ever typed by a check
-    const parseOutcome =
-        isValue === undefined ? parseJson(fileText, packageJsonFile) : parseJson(fileText, packageJsonFile, isValue);
+    const parseOutcome = parseJson(fileText, packageJsonFile, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }

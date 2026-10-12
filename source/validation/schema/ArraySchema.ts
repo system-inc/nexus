@@ -51,7 +51,7 @@ export class ArraySchema<TItemSchema extends BaseSchema<unknown>> extends BaseSc
      * For nested arrays (like a CheckboxGrid storing number[][]), empty also means
      * every row is empty, so a [[]] form value is not empty (one non-undefined row).
      */
-    protected override isEmpty(value: unknown): boolean {
+    override isEmptyInput(value: unknown): boolean {
         return value === undefined || value === null || (Array.isArray(value) && value.length === 0);
     }
 
@@ -73,14 +73,9 @@ export class ArraySchema<TItemSchema extends BaseSchema<unknown>> extends BaseSc
             successes: [],
         };
 
-        // Handle optional fields — empty array counts as "not provided" (same isEmpty rule
-        // used by BaseSchema; kept in sync here because ArraySchema overrides validate).
-        if(this.isOptionalValue && this.isEmpty(value)) {
-            return result;
-        }
-
-        // Required validation — empty array fails (matches BaseSchema's unified rule).
-        if(!this.isOptionalValue && this.isEmpty(value)) {
+        // An empty array is an input the form reads as not entered, which a required array rejects. An optional
+        // array never gets here, since its wrapper answers an empty input itself.
+        if(this.isEmptyInput(value)) {
             result.valid = false;
             result.errors.push({
                 path,
