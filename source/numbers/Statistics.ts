@@ -56,6 +56,22 @@ export function percentile(
     return Math.round(baseValue + fractionalPart * (nextValue - baseValue));
 }
 
+/*
+ * Function - median
+ * The middle value of `values`: the middle element for an odd count, the average of the two middles
+ * for an even one. Null for an empty dataset, since no middle exists (calculateSummaryStatistics
+ * reports 0 there, for its all-numbers bundle). Sorts a copy; input is not mutated.
+ */
+export function median(values: readonly number[]): number | null {
+    if(values.length === 0) return null;
+    const sorted = values.toSorted(function(left, right) {
+        return left - right;
+    });
+    const middle = Math.floor(sorted.length / 2);
+    const upperMiddle = sorted[middle] ?? 0;
+    return sorted.length % 2 === 1 ? upperMiddle : ((sorted[middle - 1] ?? 0) + upperMiddle) / 2;
+}
+
 // Compute the mode set. Returns every value tied at maximum frequency, ascending. Empty
 // when no value repeats — by statistical convention, "every value once" has no mode.
 function calculateMode(values: readonly number[]): SummaryStatisticsInterface['mode'] {
@@ -130,16 +146,6 @@ export function calculateSummaryStatistics(values: readonly number[]): SummarySt
     const range = maximum - minimum;
     const average = Math.round((sum / count) * 100) / 100;
 
-    // Median: middle element for odd counts, average of the two middles for even counts.
-    let median: number;
-    if(count % 2 === 0) {
-        const lowerMiddle = sorted[count / 2 - 1] ?? 0;
-        const upperMiddle = sorted[count / 2] ?? 0;
-        median = (lowerMiddle + upperMiddle) / 2;
-    }
-    else {
-        median = sorted[Math.floor(count / 2)] ?? 0;
-    }
 
     // Variance via squared deviations from the mean, rounded to two decimals on the stddev.
     const variance =
@@ -162,7 +168,8 @@ export function calculateSummaryStatistics(values: readonly number[]): SummarySt
         maximum,
         range,
         average,
-        median,
+        // Count is at least 1 here, so a middle exists.
+        median: median(sorted) ?? 0,
         mode: calculateMode(sorted),
         standardDeviation,
         standardDeviationMessage: describeSpread(standardDeviation, average),
