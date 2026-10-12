@@ -6,12 +6,60 @@ import type {
     ValidatorMessageOverridesArgumentType,
 } from '@nexus/source/validation/schema/Schema';
 
+/*
+ * A schema is one declaration read two ways.
+ *
+ * `check(value)` asks whether a value is of the schema's type, synchronously, the way data arriving from
+ * outside the compiler's view is read: a response body, a request body, a file, a row. A present value of
+ * the right type passes, so an empty string is a string and an empty array is an array. Absent passes only
+ * when the schema is `.optional()`, and null only when it is `.nullable()`. Synchronous validators such as
+ * `minimumLength` run too; async ones (`uniqueness`, `addAsyncValidator`) need the network and do not.
+ *
+ * `validate(value)` asks whether a form field's input is acceptable, asynchronously, with every error and
+ * success reported for the form to render. There an empty string or array means the user entered nothing:
+ * a required field rejects it as "required", and an optional one skips its validators.
+ *
+ * The type a schema checks is its output, taken with `SchemaOutputType<typeof schema>`, so the schema is the
+ * shape's one declaration and the type cannot drift from what is checked.
+ */
+
+// Brands that exist only in the type system, marking a schema `.optional()` or `.nullable()` added
+declare const optionalSchemaBrand: unique symbol;
+declare const nullableSchemaBrand: unique symbol;
+
+// A schema that admits an absent value, so its output includes `undefined` and an object's key for it is optional
+export interface OptionalSchemaInterface {
+    readonly [optionalSchemaBrand]: true;
+}
+
+// A schema that admits null, so its output includes `null`
+export interface NullableSchemaInterface {
+    readonly [nullableSchemaBrand]: true;
+}
+
+/*
+ * The type a schema checks and produces, with `undefined` and `null` where its modifiers admit them.
+ * Read from `parse` alone rather than by matching the whole class, because the class's `check` is typed by
+ * this very type, and matching it would ask the compiler to resolve this type inside itself.
+ */
+export type SchemaOutputType<Schema> = Schema extends { parse: (value: unknown) => infer Output }
+    ? | Output
+      | (Schema extends OptionalSchemaInterface ? undefined : never)
+      | (Schema extends NullableSchemaInterface ? null : never)
+    : never;
+
+// A validator as a schema holds it: async ones are skipped by `check`, which cannot wait
+interface SchemaValidatorInterface {
+    validator: ValidatorType;
+    isAsync: boolean;
+}
+
 // Class - BaseSchema
 // Abstract base class for all schema types providing validation orchestration and common modifiers
 export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     protected isOptionalValue = false;
     protected isNullableValue = false;
-    protected validators: ValidatorType[] = [];
+    protected validators: readonly SchemaValidatorInterface[] = [];
     protected defaultValue?: TOutput;
 
     // Abstract methods that each schema type must implement
@@ -35,6 +83,64 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     // .optional() works consistently for every schema type.
     protected isEmpty(value: unknown): boolean {
         return value === undefined || value === null;
+    }
+
+    /*
+     * A copy of this schema, so a modifier or validator returns a new schema and leaves this one as it was.
+     * A schema is shared freely (a row schema inside a page schema, inside a response schema), and a
+     * modifier that changed it in place would change it everywhere it is used.
+     */
+    protected copy(): this {
+        const next = Object.create(Reflect.getPrototypeOf(this)) as this;
+        return Object.assign(next, this);
+    }
+
+    // This schema with one more validator, run by `validate` and, unless async, by `check`
+    protected withValidator(validator: ValidatorType, isAsync = false): this {
+        const next = this.copy();
+        next.validators = [...this.validators, { validator, isAsync }];
+        return next;
+    }
+
+    // Whether a present, non-null value has this schema's structure. A type's own parse decides by default;
+    // a container overrides this to check each item or property with `check`.
+    protected checkStructure(value: unknown): boolean {
+        try {
+            this.parse(value);
+            return true;
+        }
+        catch {
+            return false;
+        }
+    }
+
+    /**
+     * Whether a value is of this schema's type, synchronously, narrowing it when it is.
+     *
+     * Absent passes only an optional schema and null only a nullable one. Then the structure is checked
+     * and every synchronous validator run; async validators are skipped, since a check cannot wait on the
+     * network. See the top of this file for how this reads a value differently from `validate`.
+     *
+     * @example
+     * if(RedditApiErrorResponseSchema.check(body)) return body.message;
+     */
+    check(value: unknown): value is TOutput {
+        if(value === undefined) {
+            return this.isOptionalValue;
+        }
+        if(value === null && this.isNullableValue) {
+            return true;
+        }
+        if(!this.checkStructure(value)) {
+            return false;
+        }
+        return this.validators.every(function(schemaValidator) {
+            if(schemaValidator.isAsync) {
+                return true;
+            }
+            const validatorResult = schemaValidator.validator(value, []);
+            return validatorResult instanceof Promise || validatorResult.valid !== false;
+        });
     }
 
     // Validate - Main validation orchestration
@@ -90,7 +196,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
          * Merging the results in validator order after they all settle keeps that listing unchanged.
          */
         const validatorResults = await Promise.all(
-            this.validators.map((validator) => Promise.resolve(validator(result.value, path))),
+            this.validators.map((schemaValidator) => Promise.resolve(schemaValidator.validator(result.value, path))),
         );
         for(const validatorResult of validatorResults) {
             if(validatorResult.valid === false) {
@@ -109,13 +215,23 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         return result;
     }
 
-    // Modifier - optional
-    // Flags this schema as optional (BaseSchema.isEmpty values skip validation).
-    // Returns `this` so callers keep the concrete subclass and can continue chaining
-    // type-specific validators, e.g. Schema.string().optional().emailAddress().
-    optional(): this {
-        this.isOptionalValue = true;
-        return this;
+    /*
+     * Modifier - optional
+     * This schema, admitting an absent value: `check` passes undefined, `validate` skips an empty value, and
+     * the output type gains `undefined` (an object's key for it becomes optional). A new schema, so the
+     * concrete subclass is kept and chaining goes on, e.g. Schema.string().optional().emailAddress().
+     *
+     * The return type does three jobs. The widened BaseSchema comes first so a call to `check` resolves to its
+     * signature and narrows to `TOutput | undefined`. `this` keeps the subclass's own methods. The brand lets
+     * SchemaOutputType and an object's key see the modifier, since they read the output from `parse`, whose
+     * last signature is the subclass's own. Typing `check` by `this` instead would make an optional schema
+     * unassignable to the plain one it came from, which every form's shape relies on.
+     */
+    optional(): BaseSchema<TInput, TOutput | undefined> & this & OptionalSchemaInterface {
+        const next = this.copy();
+        next.isOptionalValue = true;
+        // The widened output and the brand exist only in the type system; the flag just set is what they record
+        return next as BaseSchema<TInput, TOutput | undefined> & this & OptionalSchemaInterface;
     }
 
     // Public getter - isOptional
@@ -124,18 +240,20 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     }
 
     // Modifier - nullable
-    // Flags this schema as nullable (null passes validation). Returns `this` for the
-    // same chain-preservation reasons as optional().
-    nullable(): this {
-        this.isNullableValue = true;
-        return this;
+    // This schema, admitting null, with `null` added to its output type. A new schema, as optional() returns.
+    nullable(): BaseSchema<TInput, TOutput | null> & this & NullableSchemaInterface {
+        const next = this.copy();
+        next.isNullableValue = true;
+        // The widened output and the brand exist only in the type system; the flag just set is what they record
+        return next as BaseSchema<TInput, TOutput | null> & this & NullableSchemaInterface;
     }
 
     // Modifier - default
-    // Sets the default value for this field
+    // This schema with a default value for the field, as a new schema
     default(value: TOutput): this {
-        this.defaultValue = value;
-        return this;
+        const next = this.copy();
+        next.defaultValue = value;
+        return next;
     }
 
     // Method - getDefault
@@ -146,11 +264,6 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
             return this.defaultValue;
         }
         return this.typeDefault;
-    }
-
-    // Protected helper to add validators
-    protected addValidator(identifier: string, validator: ValidatorType): void {
-        this.validators.push(validator);
     }
 
     /*
@@ -167,15 +280,14 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
      * the schema owns sequencing, the empty/optional short-circuit, and the
      * result shape. `validate()` already awaits every validator, so an async
      * one needs no special handling — the only thing that was ever missing
-     * was a public way to supply it.
+     * was a public way to supply it. `check()` skips it, since it cannot wait.
      *
      * The validator returns a partial result, so the identifiers it emits
      * must come from `SchemaValidationMessageIdentifierType`. Emitting an
      * unregistered one fails to compile, exactly as it would for a built-in.
      */
     addAsyncValidator(validator: ValidatorType): this {
-        this.addValidator('async', validator);
-        return this;
+        return this.withValidator(validator, true);
     }
 
     /*
@@ -198,7 +310,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     is(expectedValue: TOutput, messages?: ValidatorMessageOverridesArgumentType<'value' | 'expectedValue'>): this;
     is(expectedValue: TOutput, messages?: ValidatorMessageOverridesArgumentType<'value' | 'expectedValue'>): unknown {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('is', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             if(value !== expectedValue) {
                 return {
                     valid: false,
@@ -221,7 +333,6 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 ],
             };
         });
-        return this;
     }
 
     // Validator - not
@@ -229,7 +340,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     // `{value}` and `{forbiddenValue}` slots.
     not(forbiddenValue: TOutput, messages?: ValidatorMessageOverridesArgumentType<'value' | 'forbiddenValue'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('not', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             if(value === forbiddenValue) {
                 return {
                     valid: false,
@@ -257,7 +368,6 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 ],
             };
         });
-        return this;
     }
 
     /*
@@ -284,7 +394,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         messages?: ValidatorMessageOverridesArgumentType<'value' | 'allowedValues' | 'allowedValuesText'>,
     ): unknown {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('in', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const allowedValuesText = allowedValues
                 .map(function(allowedValue) {
                     return JSON.stringify(allowedValue);
@@ -304,7 +414,6 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 successes: [{ path, identifier: 'in', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     /*
@@ -322,7 +431,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         messages?: ValidatorMessageOverridesArgumentType<'value' | 'forbiddenValues'>,
     ): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('notIn', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const parameters = { value, forbiddenValues };
             if(forbiddenValues.includes(value as TOutput)) {
                 return {
@@ -337,7 +446,6 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 successes: [{ path, identifier: 'notIn', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - satisfies
@@ -348,7 +456,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         messages?: ValidatorMessageOverridesArgumentType<'value'>,
     ): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('satisfies', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             if(!validationFunction(value as TOutput)) {
                 return {
                     valid: false,
@@ -364,6 +472,5 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 ],
             };
         });
-        return this;
     }
 }

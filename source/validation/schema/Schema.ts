@@ -3,14 +3,19 @@ import type {
     NonTranslationTemplateObjectType,
     TranslationTemplateType,
 } from '@nexus/source/localization/types/TranslationTemplate';
+import type { GuardLiteralType } from '@nexus/source/validation/Guard';
 import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
 import type { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { BooleanSchema } from '@nexus/source/validation/schema/BooleanSchema';
 import { DateSchema } from '@nexus/source/validation/schema/DateSchema';
 import { FileSchema } from '@nexus/source/validation/schema/FileSchema';
+import { LiteralSchema } from '@nexus/source/validation/schema/LiteralSchema';
 import { NumberSchema } from '@nexus/source/validation/schema/NumberSchema';
 import { ObjectSchema, type ObjectShapeType } from '@nexus/source/validation/schema/ObjectSchema';
+import { RecordSchema } from '@nexus/source/validation/schema/RecordSchema';
 import { StringSchema } from '@nexus/source/validation/schema/StringSchema';
+import { UnionSchema } from '@nexus/source/validation/schema/UnionSchema';
+import { UnknownSchema } from '@nexus/source/validation/schema/UnknownSchema';
 
 /*
  * Type - SchemaValidationMessageIdentifier
@@ -233,25 +238,18 @@ export interface SchemaValidationResultInterface<T = unknown> {
 }
 
 /*
- * ============================================================================
- * Type helpers — extract runtime type information from schema instances
- * ============================================================================
- * Pure type-level operations that compose naturally in generics.
- * SchemaOutput<typeof s> is what the schema produces after validation (the common case).
- * SchemaInput<typeof s> is what it accepts before parsing (useful when parse transforms).
+ * Schema - Main Namespace Export
+ * The primary API for defining validation schemas. A schema is the shape's one declaration: take its type with
+ * `SchemaOutputType<typeof schema>` (from BaseSchema), check a value with `schema.check(value)`, and validate a
+ * form field with `schema.validate(value)`.
  *
- * Usage:
- *   const userSchema = Schema.object({ email: Schema.string(), age: Schema.number() });
- *   type User = SchemaOutput<typeof userSchema>;  // { email: string; age: number }
- *
- *   function validate<S extends BaseSchema>(s: S, value: SchemaOutput<S>) { ... }
+ * @example
+ * export const RedditApiErrorResponseSchema = Schema.object({
+ *     error: Schema.union(Schema.number(), Schema.string()),
+ *     message: Schema.string(),
+ * }).partial();
+ * export type RedditApiErrorResponseType = SchemaOutputType<typeof RedditApiErrorResponseSchema>;
  */
-
-export type SchemaOutputType<S> = S extends BaseSchema<unknown, infer Output> ? Output : never;
-export type SchemaInputType<S> = S extends BaseSchema<infer Input, unknown> ? Input : never;
-
-// Schema - Main Namespace Export
-// The primary API for defining validation schemas
 export const Schema = {
     // Primitive types
     string: function(): StringSchema {
@@ -266,13 +264,35 @@ export const Schema = {
         return new BooleanSchema();
     },
 
+    // Exactly one of the given values, typed as their union
+    literal: function<const TValues extends readonly GuardLiteralType[]>(...values: TValues): LiteralSchema<TValues> {
+        return new LiteralSchema(values);
+    },
+
+    // Any value at all, typed unknown, for a field carried without being read
+    unknown: function(): UnknownSchema {
+        return new UnknownSchema();
+    },
+
     // Complex types
-    array: function<T>(itemSchema: BaseSchema<T>): ArraySchema<T> {
+    array: function<TItemSchema extends BaseSchema<unknown>>(itemSchema: TItemSchema): ArraySchema<TItemSchema> {
         return new ArraySchema(itemSchema);
     },
 
     object: function<T extends ObjectShapeType>(shape: T): ObjectSchema<T> {
         return new ObjectSchema(shape);
+    },
+
+    // An object used as a map: any string keys, every value passing one schema
+    record: function<TValueSchema extends BaseSchema<unknown>>(valueSchema: TValueSchema): RecordSchema<TValueSchema> {
+        return new RecordSchema(valueSchema);
+    },
+
+    // A value passing any one of the given schemas, typed as the union of theirs
+    union: function<const TMembers extends readonly BaseSchema<unknown>[]>(
+        ...members: TMembers
+    ): UnionSchema<TMembers> {
+        return new UnionSchema(members);
     },
 
     date: function(): DateSchema {
@@ -282,15 +302,5 @@ export const Schema = {
     // Special types
     file: function(): FileSchema {
         return new FileSchema();
-    },
-
-    // Utility functions — flag a schema as optional/nullable; returns the same schema
-    // instance so subclass-specific methods remain chainable afterwards.
-    optional: function<S extends BaseSchema>(schemaInstance: S): S {
-        return schemaInstance.optional();
-    },
-
-    nullable: function<S extends BaseSchema>(schemaInstance: S): S {
-        return schemaInstance.nullable();
     },
 };

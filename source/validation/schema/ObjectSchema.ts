@@ -1,42 +1,80 @@
 // Dependencies - Nexus
-import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { isObjectRecord } from '@nexus/source/validation/Guard';
+import {
+    BaseSchema,
+    type OptionalSchemaInterface,
+    type SchemaOutputType,
+} from '@nexus/source/validation/schema/BaseSchema';
 import type { SchemaValidationResultInterface } from '@nexus/source/validation/schema/Schema';
 
 // Type - ObjectShape
 // Shape definition for object schemas - a record of field names to their schemas
 export type ObjectShapeType = Record<string, BaseSchema<unknown>>;
 
+// One object type rather than the intersection of two, so a hover or an error shows the fields themselves
+type FlattenedObjectType<ObjectType> = { [Key in keyof ObjectType]: ObjectType[Key] };
+
+/*
+ * The object a shape of schemas describes: a key whose schema is `.optional()` is an optional key (`key?:`),
+ * because a JSON object says "absent" by leaving the key out, and every other key is required. Its keys are the
+ * shape's keys, so generic code over any shape names them as `keyof Shape`, which the compiler can follow,
+ * rather than through this type's key remapping, which it cannot.
+ */
+export type ObjectSchemaOutputType<Shape extends ObjectShapeType> = FlattenedObjectType<
+    {
+        [Key in keyof Shape as Shape[Key] extends OptionalSchemaInterface ? never : Key]: SchemaOutputType<Shape[Key]>;
+    } & {
+        [Key in keyof Shape as Shape[Key] extends OptionalSchemaInterface ? Key : never]?: SchemaOutputType<Shape[Key]>;
+    }
+>;
+
+// The shape `partial()` returns: every field's schema marked optional
+export type PartialObjectShapeType<Shape extends ObjectShapeType> = {
+    [Key in keyof Shape]: Shape[Key] & OptionalSchemaInterface;
+};
+
 // Class - ObjectSchema
 // Schema for validating objects with per-property validation
 export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
-    { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never },
-    { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never }
+    ObjectSchemaOutputType<T>,
+    ObjectSchemaOutputType<T>
 > {
     constructor(public shape: T) {
         super();
     }
 
-    parse(value: unknown): { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never } {
+    parse(value: unknown): ObjectSchemaOutputType<T> {
         if(typeof value !== 'object' || value === null || Array.isArray(value)) {
             throw new Error('Not an object');
         }
-        return value as { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never };
+        return value as ObjectSchemaOutputType<T>;
     }
 
     readonly typeName = 'object';
+
+    /*
+     * An object whose every listed property passes its schema's check, an absent key read as undefined.
+     * Properties the shape does not list are allowed and left out of the type, the way an API response
+     * carries fields a caller never reads. Only own properties are read, so a key such as `constructor` is
+     * never satisfied by `Object.prototype`.
+     */
+    protected override checkStructure(value: unknown): boolean {
+        if(!isObjectRecord(value)) {
+            return false;
+        }
+        return Object.entries(this.shape).every(function([key, fieldSchema]) {
+            return fieldSchema.check(Object.hasOwn(value, key) ? value[key] : undefined);
+        });
+    }
 
     // Override validate to handle per-property validation
     override async validate(
         value: unknown,
         path: string[] = [],
-    ): Promise<
-        SchemaValidationResultInterface<{ [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never }>
-    > {
-        const result: SchemaValidationResultInterface<{
-            [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never;
-        }> = {
+    ): Promise<SchemaValidationResultInterface<ObjectSchemaOutputType<T>>> {
+        const result: SchemaValidationResultInterface<ObjectSchemaOutputType<T>> = {
             valid: true,
-            value: {} as { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never },
+            value: {} as ObjectSchemaOutputType<T>,
             errors: [],
             successes: [],
         };
@@ -83,12 +121,12 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
         // Run object-level validators if any were added, on the validated output, concurrently, for the
         // same reasons as BaseSchema.validate.
         const validatorResults = await Promise.all(
-            this.validators.map((validator) => Promise.resolve(validator(outputObject, path))),
+            this.validators.map((schemaValidator) => Promise.resolve(schemaValidator.validator(outputObject, path))),
         );
 
         // Merge the property results and then the validator results, each in order, so errors and
         // successes are listed exactly as the one-at-a-time loops listed them.
-        result.value = outputObject as { [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never };
+        result.value = outputObject as ObjectSchemaOutputType<T>;
         for(const validatedProperty of validatedProperties) {
             if(!validatedProperty.propertyResult.valid) {
                 result.valid = false;
@@ -116,7 +154,7 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
 
     // Method - getDefaults
     // Returns an object with default values for all fields in the schema
-    getDefaults(): Partial<{ [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never }> {
+    getDefaults(): Partial<ObjectSchemaOutputType<T>> {
         const defaults: Record<string, unknown> = {};
 
         for(const [key, fieldSchema] of Object.entries(this.shape)) {
@@ -126,7 +164,7 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
             }
         }
 
-        return defaults as Partial<{ [K in keyof T]: T[K] extends BaseSchema<unknown, infer O> ? O : never }>;
+        return defaults as Partial<ObjectSchemaOutputType<T>>;
     }
 
     // Method - merge
@@ -135,5 +173,19 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
     merge<U extends ObjectShapeType>(schemaOrShape: ObjectSchema<U> | U): ObjectSchema<T & U> {
         const additionalShape = schemaOrShape instanceof ObjectSchema ? schemaOrShape.shape : schemaOrShape;
         return new ObjectSchema({ ...this.shape, ...additionalShape } as T & U);
+    }
+
+    /*
+     * Method - partial
+     * A new object schema whose every field is optional, for a shape where any key may be absent, such as a
+     * vendor's error envelope. Says it once instead of on every field.
+     */
+    partial(): ObjectSchema<PartialObjectShapeType<T>> {
+        const partialShape: ObjectShapeType = {};
+        for(const [key, fieldSchema] of Object.entries(this.shape)) {
+            partialShape[key] = fieldSchema.optional();
+        }
+        // Built key by key from this shape with each field made optional, which is what the type says
+        return new ObjectSchema(partialShape as PartialObjectShapeType<T>);
     }
 }

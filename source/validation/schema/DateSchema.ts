@@ -22,12 +22,18 @@ export class DateSchema extends BaseSchema<Date, Date> {
 
     readonly typeName = 'date';
 
+    // A valid Date instance only. parse turns a form's ISO string into a Date, but a check narrows rather than
+    // converts, and a string is not a Date: a date in JSON is a string, checked with Schema.string().
+    protected override checkStructure(value: unknown): boolean {
+        return value instanceof Date && !isNaN(value.getTime());
+    }
+
     // Validator - minimum
     // Ensures date is at or after the specified date. Templates may use
     // `{value}` and `{minimumDate}` slots.
     minimum(minimumDate: Date, messages?: ValidatorMessageOverridesArgumentType<'value' | 'minimumDate'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimum', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue, minimumDate };
             if(dateValue.getTime() < minimumDate.getTime()) {
@@ -43,7 +49,6 @@ export class DateSchema extends BaseSchema<Date, Date> {
                 successes: [{ path, identifier: 'dateMinimum', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - maximum
@@ -51,7 +56,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
     // `{value}` and `{maximumDate}` slots.
     maximum(maximumDate: Date, messages?: ValidatorMessageOverridesArgumentType<'value' | 'maximumDate'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximum', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue, maximumDate };
             if(dateValue.getTime() > maximumDate.getTime()) {
@@ -67,14 +72,13 @@ export class DateSchema extends BaseSchema<Date, Date> {
                 successes: [{ path, identifier: 'dateMaximum', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - past
     // Ensures date is in the past.
     past(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('past', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
             if(dateValue.getTime() >= Date.now()) {
@@ -90,14 +94,13 @@ export class DateSchema extends BaseSchema<Date, Date> {
                 successes: [{ path, identifier: 'past', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - future
     // Ensures date is in the future.
     future(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('future', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
             if(dateValue.getTime() <= Date.now()) {
@@ -113,6 +116,5 @@ export class DateSchema extends BaseSchema<Date, Date> {
                 successes: [{ path, identifier: 'future', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 }

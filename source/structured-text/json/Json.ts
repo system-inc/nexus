@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import type { JsonObjectInterface, JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
 import { isArray, isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
-import type { GuardType } from '@nexus/source/validation/Guard';
+import { type CheckableType, type CheckedType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 /**
  * How an attempt to parse JSON text turned out.
@@ -25,7 +25,7 @@ export type JsonParseOutcomeType<ValueType = unknown> =
  * in JSON at position 42" tells a reader nothing about which of the dozen files in play was the
  * broken one. Passing "report write --blocks-file" turns the message into an answer.
  *
- * Pass `isValue` (a guard from `validation/Guard`) and the parsed value is checked against it, so it
+ * Pass `isValue` (a schema, or a guard from `validation/Guard`) and the parsed value is checked against it, so it
  * comes back typed as what it was checked to be. Text that parses but does not match is `Invalid`
  * too, with a message saying so: to the caller both mean "this is not the thing I asked for". Without
  * a guard the value is `unknown`, for the caller to narrow.
@@ -35,11 +35,17 @@ export type JsonParseOutcomeType<ValueType = unknown> =
  * if(parseOutcome.outcome === 'Invalid') return respondWithBadRequest(parseOutcome.message);
  * return parseOutcome.value; // A WebhookPayloadInterface, checked
  */
-export function parseJson<ValueType = unknown>(
+export function parseJson<ValueType = unknown>(text: string, context: string): JsonParseOutcomeType<ValueType>;
+export function parseJson<Checkable extends CheckableType<unknown>>(
     text: string,
     context: string,
-    isValue?: GuardType<ValueType>,
-): JsonParseOutcomeType<ValueType> {
+    isValue: Checkable,
+): JsonParseOutcomeType<CheckedType<Checkable>>;
+export function parseJson(
+    text: string,
+    context: string,
+    isValue?: CheckableType<unknown>,
+): JsonParseOutcomeType<unknown> {
     let parsed: unknown;
     try {
         // eslint-disable-next-line no-restricted-properties -- this is the one checked parser the ban sends everyone to
@@ -51,9 +57,9 @@ export function parseJson<ValueType = unknown>(
     }
 
     if(isValue === undefined) {
-        return { outcome: 'Parsed', value: parsed as ValueType };
+        return { outcome: 'Parsed', value: parsed };
     }
-    if(!isValue(parsed)) {
+    if(!guardFromCheckable(isValue)(parsed)) {
         return { outcome: 'Invalid', message: `${context}: valid JSON, but not the expected shape` };
     }
     return { outcome: 'Parsed', value: parsed };
@@ -69,7 +75,11 @@ export function parseJson<ValueType = unknown>(
  * @example
  * const credentials = parseJsonOrThrow(secretText, 'R2 credentials secret', isR2Credentials);
  */
-export function parseJsonOrThrow<ValueType>(text: string, context: string, isValue: GuardType<ValueType>): ValueType {
+export function parseJsonOrThrow<Checkable extends CheckableType<unknown>>(
+    text: string,
+    context: string,
+    isValue: Checkable,
+): CheckedType<Checkable> {
     const parseOutcome = parseJson(text, context, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         throw new Error(parseOutcome.message);

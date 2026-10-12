@@ -45,9 +45,8 @@ export class FileSchema extends BaseSchema<File, File> {
         allowedTypes: string[],
         messages?: ValidatorMessageOverridesArgumentType<'value' | 'allowedTypes' | 'allowedTypesText'>,
     ): this {
-        this.mimeTypesValue = allowedTypes;
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('mimeType', function(value: unknown, path) {
+        const next = this.withValidator(function(value: unknown, path) {
             const fileValue = value as File;
             const allowedTypesText = allowedTypes.join(', ');
             const parameters = { value: fileValue.type, allowedTypes, allowedTypesText };
@@ -64,7 +63,9 @@ export class FileSchema extends BaseSchema<File, File> {
                 successes: [{ path, identifier: 'mimeType', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
+        // The bound is kept on the new schema, which the form's file input reads
+        next.mimeTypesValue = allowedTypes;
+        return next;
     }
 
     // Validator - maximumSizeInBytes
@@ -72,9 +73,8 @@ export class FileSchema extends BaseSchema<File, File> {
     // Templates may use `{value}` (the file's size in bytes) and `{bytes}`
     // slots.
     maximumSizeInBytes(bytes: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'bytes'>): this {
-        this.maximumSizeInBytesValue = bytes;
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximumSizeInBytes', function(value: unknown, path) {
+        const next = this.withValidator(function(value: unknown, path) {
             const fileValue = value as File;
             const parameters = { value: fileValue.size, bytes };
             if(fileValue.size > bytes) {
@@ -90,16 +90,17 @@ export class FileSchema extends BaseSchema<File, File> {
                 successes: [{ path, identifier: 'maximumSizeInBytes', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
+        // The bound is kept on the new schema, which the form's file input reads
+        next.maximumSizeInBytesValue = bytes;
+        return next;
     }
 
     // Validator - minimumSizeInBytes
     // Ensures file size is at least the specified number of bytes. Templates
     // may use `{value}` and `{bytes}` slots.
     minimumSizeInBytes(bytes: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'bytes'>): this {
-        this.minimumSizeInBytesValue = bytes;
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimumSizeInBytes', function(value: unknown, path) {
+        const next = this.withValidator(function(value: unknown, path) {
             const fileValue = value as File;
             const parameters = { value: fileValue.size, bytes };
             if(fileValue.size < bytes) {
@@ -115,6 +116,8 @@ export class FileSchema extends BaseSchema<File, File> {
                 successes: [{ path, identifier: 'minimumSizeInBytes', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
+        // The bound is kept on the new schema, which the form's file input reads
+        next.minimumSizeInBytesValue = bytes;
+        return next;
     }
 }

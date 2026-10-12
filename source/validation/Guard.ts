@@ -38,11 +38,39 @@
  * `| undefined`), which a form schema's types do not need to.
  */
 
+// Dependencies - Nexus
+import type { SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
+
 // A function that checks a value and, when it returns true, narrows it to `ValueType`.
 export type GuardType<ValueType> = (value: unknown) => value is ValueType;
 
 // The type a guard narrows to.
 export type GuardedType<Guard> = Guard extends (value: unknown) => value is infer ValueType ? ValueType : never;
+
+/*
+ * Whatever can check a value and narrow it: a guard function, or an object with a `check` method, which is
+ * what a schema is. A reader of unknown data (parseJson, readJsonResponse) takes either, so a caller passes
+ * the shape's schema itself: `readJsonResponse(response, RedditApiErrorResponseSchema)`.
+ */
+export type CheckableType<ValueType> = GuardType<ValueType> | { check: (value: unknown) => value is ValueType };
+
+/*
+ * The type a checkable narrows to: a guard's own, or a schema's output. A schema's is read through
+ * SchemaOutputType, which sees `.optional()` and `.nullable()`, rather than from its `check` signature,
+ * which a modified schema carries twice and inference would read from the one without the modifier.
+ */
+export type CheckedType<Checkable> =
+    Checkable extends GuardType<infer ValueType> ? ValueType : SchemaOutputType<Checkable>;
+
+// A checkable as a guard function, for code that calls it
+export function guardFromCheckable<ValueType>(checkable: CheckableType<ValueType>): GuardType<ValueType> {
+    if(typeof checkable === 'function') {
+        return checkable;
+    }
+    return function(value: unknown): value is ValueType {
+        return checkable.check(value);
+    };
+}
 
 // The guards an object guard checks, by property name.
 export type GuardShapeType = Record<string, GuardType<unknown>>;

@@ -4,7 +4,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
-import type { GuardType } from '@nexus/source/validation/Guard';
+import type { CheckableType, CheckedType } from '@nexus/source/validation/Guard';
 
 /**
  * How an attempt to read and parse a JSON file turned out.
@@ -26,7 +26,7 @@ export type JsonFileReadOutcomeType<ValueType = unknown> =
  * `context` names the caller's intent so the message points at the right thing rather than at a bare
  * path.
  *
- * Pass `isValue` (a guard from `validation/Guard`) and the parsed value is checked against it, as
+ * Pass `isValue` (a schema, or a guard from `validation/Guard`) and the parsed value is checked against it, as
  * `parseJson` does: a file that parses but is not that shape is `Invalid`, and the value comes back
  * typed as what it was checked to be. Prefer it to a type argument, which states a shape unchecked.
  *
@@ -36,11 +36,17 @@ export type JsonFileReadOutcomeType<ValueType = unknown> =
  * if(outcome.outcome === 'Invalid') exitWithError(outcome.message);
  * return outcome.value; // Checked against isBlocks, no null check
  */
-export function readJsonFile<ValueType = unknown>(
+export function readJsonFile<ValueType = unknown>(path: string, context: string): JsonFileReadOutcomeType<ValueType>;
+export function readJsonFile<Checkable extends CheckableType<unknown>>(
     path: string,
     context: string,
-    isValue?: GuardType<ValueType>,
-): JsonFileReadOutcomeType<ValueType> {
+    isValue: Checkable,
+): JsonFileReadOutcomeType<CheckedType<Checkable>>;
+export function readJsonFile(
+    path: string,
+    context: string,
+    isValue?: CheckableType<unknown>,
+): JsonFileReadOutcomeType<unknown> {
     let text: string;
     try {
         text = NodeFileSystem.readFileSync(path, 'utf8');
@@ -54,7 +60,10 @@ export function readJsonFile<ValueType = unknown>(
     }
 
     // Widen the parse outcome into the read outcome, which names one more way this can go
-    const parseOutcome = parseJson(text, `${context}: ${path}`, isValue);
+    const parseOutcome =
+        isValue === undefined
+            ? parseJson(text, `${context}: ${path}`)
+            : parseJson(text, `${context}: ${path}`, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }

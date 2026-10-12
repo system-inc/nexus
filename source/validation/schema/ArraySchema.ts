@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { BaseSchema, type SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type {
     SchemaValidationResultInterface,
@@ -7,23 +7,41 @@ import type {
 } from '@nexus/source/validation/schema/Schema';
 
 // Class - ArraySchema
-// Schema for validating arrays with item-level validation
-export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
-    constructor(private itemSchemaValue: BaseSchema<TItem>) {
+// Schema for validating arrays with item-level validation. Typed by its item schema rather than the item
+// type, so an item schema's modifiers (a nullable item) reach the array's output.
+export class ArraySchema<TItemSchema extends BaseSchema<unknown>> extends BaseSchema<
+    SchemaOutputType<TItemSchema>[],
+    SchemaOutputType<TItemSchema>[]
+> {
+    constructor(private itemSchemaValue: TItemSchema) {
         super();
     }
 
-    parse(value: unknown): TItem[] {
+    parse(value: unknown): SchemaOutputType<TItemSchema>[] {
         if(!Array.isArray(value)) {
             throw new Error('Not an array.');
         }
-        return value as TItem[];
+        return value as SchemaOutputType<TItemSchema>[];
     }
 
     readonly typeName = 'array';
 
-    override get typeDefault(): TItem[] {
+    override get typeDefault(): SchemaOutputType<TItemSchema>[] {
         return [];
+    }
+
+    // An array whose every item passes the item schema's check, a hole read as undefined
+    protected override checkStructure(value: unknown): boolean {
+        if(!Array.isArray(value)) {
+            return false;
+        }
+        // for-of reads a hole in a sparse array as undefined, which the item schema then judges
+        for(const item of value) {
+            if(!this.itemSchemaValue.check(item)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /*
@@ -39,15 +57,18 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
 
     // Getter - itemSchema
     // Returns the schema used for validating array items
-    get itemSchema(): BaseSchema<TItem> {
+    get itemSchema(): TItemSchema {
         return this.itemSchemaValue;
     }
 
     // Override validate to handle per-item validation
-    override async validate(value: unknown, path: string[] = []): Promise<SchemaValidationResultInterface<TItem[]>> {
-        const result: SchemaValidationResultInterface<TItem[]> = {
+    override async validate(
+        value: unknown,
+        path: string[] = [],
+    ): Promise<SchemaValidationResultInterface<SchemaOutputType<TItemSchema>[]>> {
+        const result: SchemaValidationResultInterface<SchemaOutputType<TItemSchema>[]> = {
             valid: true,
-            value: [] as TItem[],
+            value: [],
             errors: [],
             successes: [],
         };
@@ -95,12 +116,13 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
         const itemResults = await Promise.all(
             Array.from(arrayValue, (item, index) => this.itemSchemaValue.validate(item, [...path, String(index)])),
         );
-        const validatedArray = itemResults.map((itemResult) => itemResult.value);
+        // Each item's validated value, which its schema's output type describes
+        const validatedArray = itemResults.map((itemResult) => itemResult.value as SchemaOutputType<TItemSchema>);
 
         // Run array-level validators (like minimumLength, maximumLength) on the validated array
         // concurrently, for the same reasons as BaseSchema.validate.
         const validatorResults = await Promise.all(
-            this.validators.map((validator) => Promise.resolve(validator(validatedArray, path))),
+            this.validators.map((schemaValidator) => Promise.resolve(schemaValidator.validator(validatedArray, path))),
         );
 
         // Merge the item results and then the validator results, each in order, so errors and
@@ -137,8 +159,8 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // slots.
     minimumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimumLength', function(value: unknown, path) {
-            const arrayValue = value as TItem[];
+        return this.withValidator(function(value: unknown, path) {
+            const arrayValue = value as unknown[];
             const parameters = { value: arrayValue.length, length };
             if(arrayValue.length < length) {
                 return {
@@ -153,7 +175,6 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
                 successes: [{ path, identifier: 'arrayMinimumLength', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - maximumLength
@@ -161,8 +182,8 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // may use `{value}` and `{length}` slots.
     maximumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximumLength', function(value: unknown, path) {
-            const arrayValue = value as TItem[];
+        return this.withValidator(function(value: unknown, path) {
+            const arrayValue = value as unknown[];
             const parameters = { value: arrayValue.length, length };
             if(arrayValue.length > length) {
                 return {
@@ -177,7 +198,6 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
                 successes: [{ path, identifier: 'arrayMaximumLength', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - exactLength
@@ -185,8 +205,8 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
     // may use `{value}` and `{length}` slots.
     exactLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('exactLength', function(value: unknown, path) {
-            const arrayValue = value as TItem[];
+        return this.withValidator(function(value: unknown, path) {
+            const arrayValue = value as unknown[];
             const parameters = { value: arrayValue.length, length };
             if(arrayValue.length !== length) {
                 return {
@@ -201,15 +221,14 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
                 successes: [{ path, identifier: 'arrayExactLength', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - notEmpty
     // Ensures array has at least one item.
     notEmpty(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('notEmpty', function(value: unknown, path) {
-            const arrayValue = value as TItem[];
+        return this.withValidator(function(value: unknown, path) {
+            const arrayValue = value as unknown[];
             const parameters = { value: arrayValue.length };
             if(arrayValue.length === 0) {
                 return {
@@ -224,6 +243,5 @@ export class ArraySchema<TItem> extends BaseSchema<TItem[], TItem[]> {
                 successes: [{ path, identifier: 'arrayNotEmpty', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 }

@@ -3,7 +3,7 @@ import * as NodeFileSystem from 'node:fs';
 
 // Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
-import type { GuardType } from '@nexus/source/validation/Guard';
+import type { CheckableType, CheckedType } from '@nexus/source/validation/Guard';
 
 /*
  * Reading a `package.json` off disk, once, instead of in twenty places.
@@ -32,27 +32,24 @@ export type PackageJsonReadOutcomeType<ValueType = unknown> =
 /**
  * Reads and parses a `package.json`, reporting the outcome rather than throwing.
  *
- * Pass `isValue`, a guard for the slice the caller reads, and the value comes back checked and typed
+ * Pass `isValue`, a schema for the slice the caller reads, and the value comes back checked and typed
  * as that slice; a file that parses but does not match is `Invalid`, with a message saying so. Every
- * field worth reading is optional in practice, so the guard is usually a shape of `optionalGuard`s.
- * Without a guard the value is `unknown`, for the caller to narrow.
+ * field worth reading is optional in practice, so the schema is usually `.partial()`.
+ * Without one the value is `unknown`, for the caller to narrow.
  *
  * @example
- * const outcome = readPackageJson(path, objectGuard({
- *     base: optionalGuard(objectGuard({ workersFolder: optionalGuard(isString) })),
- * }));
+ * const outcome = readPackageJson(path, Schema.object({
+ *     base: Schema.object({ workersFolder: Schema.string() }).partial(),
+ * }).partial());
  * if(outcome.outcome !== 'Read') return undefined;
  * return outcome.value.base?.workersFolder;
  */
 export function readPackageJson(packageJsonFile: string): PackageJsonReadOutcomeType;
-export function readPackageJson<ValueType>(
+export function readPackageJson<Checkable extends CheckableType<unknown>>(
     packageJsonFile: string,
-    isValue: GuardType<ValueType>,
-): PackageJsonReadOutcomeType<ValueType>;
-export function readPackageJson<ValueType>(
-    packageJsonFile: string,
-    isValue?: GuardType<ValueType>,
-): PackageJsonReadOutcomeType<ValueType> | PackageJsonReadOutcomeType {
+    isValue: Checkable,
+): PackageJsonReadOutcomeType<CheckedType<Checkable>>;
+export function readPackageJson(packageJsonFile: string, isValue?: CheckableType<unknown>): PackageJsonReadOutcomeType {
     let fileText: string;
     try {
         fileText = NodeFileSystem.readFileSync(packageJsonFile, 'utf8');
@@ -62,7 +59,8 @@ export function readPackageJson<ValueType>(
     }
 
     // The overloads keep a call without a guard at `unknown`, so the value is only ever typed by a check
-    const parseOutcome = parseJson(fileText, packageJsonFile, isValue);
+    const parseOutcome =
+        isValue === undefined ? parseJson(fileText, packageJsonFile) : parseJson(fileText, packageJsonFile, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }

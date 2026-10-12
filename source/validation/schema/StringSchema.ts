@@ -47,7 +47,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // Templates may use `{value}` and `{length}` slots.
     minimumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('minimumLength', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue, length };
             if(stringValue.length < length) {
@@ -63,7 +63,6 @@ export class StringSchema extends BaseSchema<string, string> {
                 successes: [{ path, identifier: 'stringMinimumLength', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - maximumLength
@@ -71,7 +70,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // Templates may use `{value}` and `{length}` slots.
     maximumLength(length: number, messages?: ValidatorMessageOverridesArgumentType<'value' | 'length'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('maximumLength', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue, length };
             if(stringValue.length > length) {
@@ -87,7 +86,6 @@ export class StringSchema extends BaseSchema<string, string> {
                 successes: [{ path, identifier: 'stringMaximumLength', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - emailAddress
@@ -95,7 +93,7 @@ export class StringSchema extends BaseSchema<string, string> {
     // may use `{value}` slot.
     emailAddress(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('emailAddress', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(!isValidEmailAddress(stringValue)) {
@@ -111,7 +109,6 @@ export class StringSchema extends BaseSchema<string, string> {
                 successes: [{ path, identifier: 'emailAddress', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 
     // Validator - username
@@ -119,100 +116,94 @@ export class StringSchema extends BaseSchema<string, string> {
     // single internal period.
     username(currentUsername?: string): this {
         // Username must meet length requirements
-        this.minimumLength(3);
-        this.maximumLength(32);
+        return this.minimumLength(3)
+            .maximumLength(32)
+            .withValidator(function(value: unknown, path) {
+                const stringValue = value as string;
+                const parameters = { value: stringValue };
+                // If this is the current username, only show that message
+                if(currentUsername && stringValue === currentUsername) {
+                    return {
+                        valid: true,
+                        errors: [],
+                        successes: [{ path, identifier: 'currentUsername', parameters }],
+                    };
+                }
 
-        this.addValidator('username', function(value: unknown, path) {
-            const stringValue = value as string;
-            const parameters = { value: stringValue };
-            // If this is the current username, only show that message
-            if(currentUsername && stringValue === currentUsername) {
+                if(!isValidUsername(stringValue)) {
+                    return {
+                        valid: false,
+                        errors: [{ path, identifier: 'username', parameters }],
+                        successes: [],
+                    };
+                }
+
                 return {
                     valid: true,
                     errors: [],
-                    successes: [{ path, identifier: 'currentUsername', parameters }],
+                    successes: [{ path, identifier: 'username', parameters }],
                 };
-            }
-
-            if(!isValidUsername(stringValue)) {
-                return {
-                    valid: false,
-                    errors: [{ path, identifier: 'username', parameters }],
-                    successes: [],
-                };
-            }
-
-            return {
-                valid: true,
-                errors: [],
-                successes: [{ path, identifier: 'username', parameters }],
-            };
-        });
-
-        return this;
+            });
     }
 
     // Validator - password
     // Validates password strength: 8-128 chars, uppercase, number, special character
     password(): this {
-        this.minimumLength(8);
-        this.maximumLength(128);
-
-        // Check for uppercase letter
-        this.addValidator('passwordUppercase', function(value: unknown, path) {
-            const stringValue = value as string;
-            const parameters = { value: stringValue };
-            if(!/[A-Z]/.test(stringValue)) {
-                return {
-                    valid: false,
-                    errors: [{ path, identifier: 'passwordUppercase', parameters }],
-                    successes: [],
-                };
-            }
-            return {
-                valid: true,
-                errors: [],
-                successes: [{ path, identifier: 'passwordUppercase', parameters }],
-            };
-        });
-
-        // Check for number
-        this.addValidator('passwordNumber', function(value: unknown, path) {
-            const stringValue = value as string;
-            const parameters = { value: stringValue };
-            if(!/[0-9]/.test(stringValue)) {
-                return {
-                    valid: false,
-                    errors: [{ path, identifier: 'passwordNumber', parameters }],
-                    successes: [],
-                };
-            }
-            return {
-                valid: true,
-                errors: [],
-                successes: [{ path, identifier: 'passwordNumber', parameters }],
-            };
-        });
-
-        // Check for special character
-        this.addValidator('passwordSpecial', function(value: unknown, path) {
-            const stringValue = value as string;
-            const parameters = { value: stringValue };
-            if(!/[^a-zA-Z0-9]/.test(stringValue)) {
-                return {
-                    valid: false,
-                    errors: [{ path, identifier: 'passwordSpecial', parameters }],
-                    successes: [],
-                };
-            }
-            return {
-                valid: true,
-                errors: [],
-                successes: [{ path, identifier: 'passwordSpecial', parameters }],
-            };
-        });
-
-        return this;
+        return (
+            this.minimumLength(8)
+                .maximumLength(128)
+                // Check for uppercase letter
+                .withValidator(function(value: unknown, path) {
+                    const stringValue = value as string;
+                    const parameters = { value: stringValue };
+                    if(!/[A-Z]/.test(stringValue)) {
+                        return {
+                            valid: false,
+                            errors: [{ path, identifier: 'passwordUppercase', parameters }],
+                            successes: [],
+                        };
+                    }
+                    return {
+                        valid: true,
+                        errors: [],
+                        successes: [{ path, identifier: 'passwordUppercase', parameters }],
+                    };
+                })
+                // Check for number
+                .withValidator(function(value: unknown, path) {
+                    const stringValue = value as string;
+                    const parameters = { value: stringValue };
+                    if(!/[0-9]/.test(stringValue)) {
+                        return {
+                            valid: false,
+                            errors: [{ path, identifier: 'passwordNumber', parameters }],
+                            successes: [],
+                        };
+                    }
+                    return {
+                        valid: true,
+                        errors: [],
+                        successes: [{ path, identifier: 'passwordNumber', parameters }],
+                    };
+                })
+                // Check for special character
+                .withValidator(function(value: unknown, path) {
+                    const stringValue = value as string;
+                    const parameters = { value: stringValue };
+                    if(!/[^a-zA-Z0-9]/.test(stringValue)) {
+                        return {
+                            valid: false,
+                            errors: [{ path, identifier: 'passwordSpecial', parameters }],
+                            successes: [],
+                        };
+                    }
+                    return {
+                        valid: true,
+                        errors: [],
+                        successes: [{ path, identifier: 'passwordSpecial', parameters }],
+                    };
+                })
+        );
     }
 
     /*
@@ -233,7 +224,7 @@ export class StringSchema extends BaseSchema<string, string> {
         checkFunction: (value: string) => Promise<UniquenessOutcomeType>,
         skipFunction?: (value: string) => boolean,
     ): this {
-        this.addValidator('uniqueness', async function(value: unknown, path) {
+        return this.withValidator(async function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
 
@@ -285,16 +276,14 @@ export class StringSchema extends BaseSchema<string, string> {
 
             // An outcome the caller could not classify is not a failure.
             return { valid: true, errors: [], successes: [] };
-        });
-
-        return this;
+        }, true);
     }
 
     // Validator - notEmpty
     // Ensures string is not empty (has at least one character).
     notEmpty(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
-        this.addValidator('notEmpty', function(value: unknown, path) {
+        return this.withValidator(function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
             if(stringValue.length === 0) {
@@ -310,6 +299,5 @@ export class StringSchema extends BaseSchema<string, string> {
                 successes: [{ path, identifier: 'stringNotEmpty', message: overrides.successMessage, parameters }],
             };
         });
-        return this;
     }
 }
