@@ -174,20 +174,6 @@ function commitIsPresentLocally(root: string, commit: string): boolean {
 }
 
 /*
- * A file's contents as of `HEAD`, or undefined when `HEAD` has no such file.
- *
- * The point is to read the committed version of something the working tree may have since
- * rewritten. A generated artifact is the motivating case: comparing a freshly generated file
- * against the copy on disk proves nothing, because the same run just wrote that copy. The
- * committed ancestor is the only version anyone else could have.
- *
- * Undefined covers every "there is no committed ancestor" case together — a newly added file, a
- * path outside the repository, a detached or empty `HEAD`, git unavailable — because callers treat
- * them identically: there is no prior version, so there is nothing to compare against.
- *
- * The path is resolved relative to its own repository, so this works unchanged inside a submodule.
- * `git show HEAD:<path>` takes a repository-relative path, and an absolute one from the caller
- * would silently miss.
  * Every file that differs between `baseCommit` and `HEAD`, across the repository and its
  * submodules, or undefined when that question cannot be answered honestly.
  *
@@ -280,6 +266,22 @@ export function getChangedFilesSinceCommit(root: string, baseCommit: string): st
     ].sort();
 }
 
+/*
+ * A file's contents as of `HEAD`, or undefined when `HEAD` has no such file.
+ *
+ * The point is to read the committed version of something the working tree may have since
+ * rewritten. A generated artifact is the motivating case: comparing a freshly generated file
+ * against the copy on disk proves nothing, because the same run just wrote that copy. The
+ * committed ancestor is the only version anyone else could have.
+ *
+ * Undefined covers every "there is no committed ancestor" case together — a newly added file, a
+ * path outside the repository, a detached or empty `HEAD`, git unavailable — because callers treat
+ * them identically: there is no prior version, so there is nothing to compare against.
+ *
+ * The path is resolved relative to its own repository, so this works unchanged inside a submodule.
+ * `git show HEAD:<path>` takes a repository-relative path, and an absolute one from the caller
+ * would silently miss.
+ */
 export function getFileAtHead(filePath: string, directory: string): string | undefined {
     const repositoryRoot = runGitCommand(['rev-parse', '--show-toplevel'], directory).stdout;
     if(repositoryRoot.length === 0) {
@@ -297,4 +299,137 @@ export function getFileAtHead(filePath: string, directory: string): string | und
         return undefined;
     }
     return result.stdout;
+}
+
+// The files and directories git keeps while an operation is stopped partway. Each is resolved
+// through `git rev-parse --git-path` rather than joined onto `.git`, because a submodule or a
+// linked worktree keeps its git directory somewhere else.
+const operationInProgressMarkers = [
+    { gitPath: 'MERGE_HEAD', description: 'a merge is in progress' },
+    { gitPath: 'REBASE_HEAD', description: 'a rebase is in progress' },
+    { gitPath: 'rebase-merge', description: 'a rebase is in progress' },
+    { gitPath: 'rebase-apply', description: 'a rebase or am is in progress' },
+    { gitPath: 'CHERRY_PICK_HEAD', description: 'a cherry-pick is in progress' },
+    { gitPath: 'REVERT_HEAD', description: 'a revert is in progress' },
+    { gitPath: 'BISECT_LOG', description: 'a bisect is in progress' },
+];
+
+// How many paths to name per kind of change before summarizing the rest as a count
+const maximumHazardPathsNamed = 5;
+
+// Function to summarize one kind of change as "3 unresolved conflicts: a, b, c"
+function describeHazardPaths(label: string, paths: string[]): string {
+    const named = paths.slice(0, maximumHazardPathsNamed).join(', ');
+    const remainder =
+        paths.length > maximumHazardPathsNamed ? `, and ${paths.length - maximumHazardPathsNamed} more` : '';
+    return `${paths.length} ${label}: ${named}${remainder}`;
+}
+
+/*
+ * Every reason it would be unsafe to run a checkout or pull in a repository: uncommitted or untracked
+ * changes, unresolved conflicts, an operation stopped partway, or not being a repository at all. An
+ * empty array means the tree is clean and at rest. It fails closed: anything it cannot read counts as
+ * a reason. It only ever reads.
+ *
+ * For a script that reaches into another repository (Structure's `s gu` checks out and pulls inside
+ * the API, nexus and base checkouts). A checkout or pull run over someone's in-progress work drags it
+ * onto another branch, or fails halfway and leaves the tree worse than it found it.
+ *
+ * Status is read as porcelain v2, because runGitCommand trims its output and every v1 line can open
+ * with a space (` M file`) that trimming would eat from the first line. A v2 line opens with its kind,
+ * `1` or `2` for a change, `u` for an unmerged path, `?` for an untracked one, so trimming cannot
+ * reach a field. Untracked files count: a new file someone has not added yet is in-progress work too.
+ * Unresolved conflicts are read from status, not only from MERGE_HEAD, because a stash pop or a
+ * `checkout --merge` leaves conflicts with no marker at all.
+ *
+ * `excludedPathspecs` leaves paths out of the change check, for output the calling script itself
+ * writes into that repository and is about to write again, so its own exhaust never blocks its next
+ * run. It never excludes anything from the operation-in-progress check.
+ */
+export function listWorkingTreeHazards(repositoryDirectory: string, excludedPathspecs: string[] = []): string[] {
+    if(!NodeFileSystem.existsSync(repositoryDirectory)) {
+        return ['the directory does not exist'];
+    }
+    if(!runGitCommand(['rev-parse', '--git-dir'], repositoryDirectory).ok) {
+        return ['it is not a git repository'];
+    }
+
+    const hazards: string[] = [];
+
+    const status = runGitCommand(
+        [
+            'status',
+            '--porcelain=v2',
+            '--untracked-files=all',
+            '--',
+            '.',
+            ...excludedPathspecs.map(function(pathspec) {
+                return `:(exclude)${pathspec}`;
+            }),
+        ],
+        repositoryDirectory,
+    );
+    if(!status.ok) {
+        hazards.push('git status could not be read');
+    }
+    else {
+        const unmergedPaths: string[] = [];
+        const untrackedPaths: string[] = [];
+        const changedPaths: string[] = [];
+        for(const line of status.stdout.split('\n')) {
+            const fields = line.split(' ');
+            // The path follows a fixed number of fields for each kind of line, and may hold spaces itself
+            if(fields[0] === '1') {
+                changedPaths.push(fields.slice(8).join(' '));
+            }
+            else if(fields[0] === '2') {
+                // A rename or copy: the new path, then a tab, then the path it came from
+                changedPaths.push(fields.slice(9).join(' ').split('\t')[0] ?? '');
+            }
+            else if(fields[0] === 'u') {
+                unmergedPaths.push(fields.slice(10).join(' '));
+            }
+            else if(fields[0] === '?') {
+                untrackedPaths.push(line.slice(2));
+            }
+        }
+        if(unmergedPaths.length > 0) {
+            hazards.push(describeHazardPaths('unresolved conflicts', unmergedPaths));
+        }
+        if(changedPaths.length > 0) {
+            hazards.push(describeHazardPaths('uncommitted changes', changedPaths));
+        }
+        if(untrackedPaths.length > 0) {
+            hazards.push(describeHazardPaths('untracked files', untrackedPaths));
+        }
+    }
+
+    // Operations stopped partway, which can hold a tree that reads clean (a merge with nothing left to
+    // resolve, a rebase paused at an edit step). One rev-parse answers every marker, one resolved path
+    // per line, in the order asked.
+    const markers = runGitCommand(
+        [
+            'rev-parse',
+            ...operationInProgressMarkers.flatMap(function(marker) {
+                return ['--git-path', marker.gitPath];
+            }),
+        ],
+        repositoryDirectory,
+    );
+    if(!markers.ok) {
+        hazards.push('the git directory could not be read');
+    }
+    else {
+        const markerPaths = markers.stdout.split('\n');
+        const descriptions = new Set<string>();
+        operationInProgressMarkers.forEach(function(marker, markerIndex) {
+            const markerPath = markerPaths[markerIndex];
+            if(markerPath && NodeFileSystem.existsSync(NodePath.resolve(repositoryDirectory, markerPath))) {
+                descriptions.add(marker.description);
+            }
+        });
+        hazards.push(...descriptions);
+    }
+
+    return hazards;
 }
