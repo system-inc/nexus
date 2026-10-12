@@ -17,6 +17,7 @@
 
 // Dependencies - Nexus
 import { TerminalColor, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
+import { timeFromNow } from '@nexus/source/time/FormatTime';
 
 // The space between table columns.
 const tableColumnGap = '  ';
@@ -184,4 +185,14 @@ export function commandLineInterfaceTable<RowType>(
     };
 
     return [TerminalColor.dim(renderLine(columns.map((column) => column.title))), ...cells.map(renderLine)].join('\n');
+}
+
+// A value as indented JSON on its own lines, for a command's `--json` output
+export function commandLineInterfaceJson(value: unknown): void {
+    console.log(JSON.stringify(value, null, 2));
+}
+
+// How long ago a moment was, compact ("3h"), or empty when there is no moment to measure
+export function commandLineInterfaceAge(date: Date | null): string {
+    return date ? timeFromNow(date.getTime(), true) : '';
 }

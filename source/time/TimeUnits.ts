@@ -16,8 +16,8 @@ export function unixTimeToDate(unixTime: number | null | undefined): Date | null
     return new Date(unixTime * MillisecondsPerSecond);
 }
 
-// Converts an ISO date string to a Date object, returning null if the input is null.
-export function dateFromString(value: string | null): Date | null {
+// Converts an ISO date string to a Date object, returning null when there is no string (null, undefined or empty).
+export function dateFromString(value: string | null | undefined): Date | null {
     return value ? new Date(value) : null;
 }
 
