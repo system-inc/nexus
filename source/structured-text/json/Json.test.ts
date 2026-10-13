@@ -6,12 +6,13 @@ import {
     parseJson,
     parseJsonOrThrow,
 } from '@nexus/source/structured-text/json/Json';
-import { isNumber, isString, objectGuard } from '@nexus/source/validation/Guard';
+import { isString } from '@nexus/source/validation/Guard';
+import { Schema } from '@nexus/source/validation/schema/Schema';
 
-const isPoint = objectGuard({ x: isNumber, y: isNumber });
+const pointSchema = Schema.object({ x: Schema.number(), y: Schema.number() });
 
 describe('parseJson', function() {
-    it('parses text into an unknown value when given no guard', function() {
+    it('parses text into an unknown value when given no schema', function() {
         const parseOutcome = parseJson('{"x":1}', 'point');
         expect(parseOutcome).toEqual({ outcome: 'Parsed', value: { x: 1 } });
     });
@@ -24,17 +25,17 @@ describe('parseJson', function() {
         }
     });
 
-    it('returns the checked value when the parsed JSON matches the guard', function() {
-        const parseOutcome = parseJson('{"x":1,"y":2}', 'point', isPoint);
+    it('returns the checked value when the parsed JSON matches the schema', function() {
+        const parseOutcome = parseJson('{"x":1,"y":2}', 'point', pointSchema);
         expect(parseOutcome.outcome).toBe('Parsed');
         if(parseOutcome.outcome === 'Parsed') {
-            // Typed by the guard: reading `x` as a number compiles with no cast.
+            // Typed by the schema: reading `x` as a number compiles with no cast.
             expect(parseOutcome.value.x + parseOutcome.value.y).toBe(3);
         }
     });
 
-    it('is invalid when the JSON parses but does not match the guard', function() {
-        const parseOutcome = parseJson('{"x":1,"y":"2"}', 'point', isPoint);
+    it('is invalid when the JSON parses but does not match the schema', function() {
+        const parseOutcome = parseJson('{"x":1,"y":"2"}', 'point', pointSchema);
         expect(parseOutcome).toEqual({ outcome: 'Invalid', message: 'point: valid JSON, but not the expected shape' });
     });
 });

@@ -28,19 +28,26 @@ export type JsonFileReadOutcomeType<ValueType = unknown> =
  *
  * Pass `isValue` (a schema, or a guard from `validation/Guard`) and the parsed value is checked against it, as
  * `parseJson` does: a file that parses but is not that shape is `Invalid`, and the value comes back
- * typed as what it was checked to be. Prefer it to a type argument, which states a shape unchecked.
+ * typed as what it was checked to be. Without one the value is `unknown`; there is no type argument to
+ * state a shape unchecked.
  *
  * @example
- * const outcome = readJsonFile(path, 'report write --blocks-file', isBlocks);
+ * const outcome = readJsonFile(path, 'report write --blocks-file', ReportBlocksSchema);
  * if(outcome.outcome === 'Unreadable') return seedEmptyBlocks();
  * if(outcome.outcome === 'Invalid') exitWithError(outcome.message);
- * return outcome.value; // Checked against isBlocks, no null check
+ * return outcome.value; // Checked against ReportBlocksSchema, no null check
  */
-export function readJsonFile<ValueType = unknown>(
+export function readJsonFile(path: string, context: string): JsonFileReadOutcomeType;
+export function readJsonFile<ValueType>(
+    path: string,
+    context: string,
+    isValue: CheckableType<ValueType>,
+): JsonFileReadOutcomeType<ValueType>;
+export function readJsonFile<ValueType>(
     path: string,
     context: string,
     isValue?: CheckableType<ValueType>,
-): JsonFileReadOutcomeType<ValueType> {
+): JsonFileReadOutcomeType<ValueType> | JsonFileReadOutcomeType {
     let text: string;
     try {
         text = NodeFileSystem.readFileSync(path, 'utf8');
@@ -53,8 +60,12 @@ export function readJsonFile<ValueType = unknown>(
         };
     }
 
-    // Widen the parse outcome into the read outcome, which names one more way this can go
-    const parseOutcome = parseJson<ValueType>(text, `${context}: ${path}`, isValue);
+    // Widen the parse outcome into the read outcome, which names one more way this can go. The overloads keep a
+    // call without a check at `unknown`, so the value is only ever typed by one
+    const parseOutcome =
+        isValue === undefined
+            ? parseJson(text, `${context}: ${path}`)
+            : parseJson(text, `${context}: ${path}`, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }

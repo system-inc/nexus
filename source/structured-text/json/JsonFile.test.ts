@@ -5,9 +5,9 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { readJsonFile } from '@nexus/source/structured-text/json/JsonFile';
-import { isNumber, objectGuard } from '@nexus/source/validation/Guard';
+import { Schema } from '@nexus/source/validation/schema/Schema';
 
-const isCounter = objectGuard({ count: isNumber });
+const counterSchema = Schema.object({ count: Schema.number() });
 
 describe('readJsonFile', function() {
     let rootDirectory: string;
@@ -26,18 +26,18 @@ describe('readJsonFile', function() {
         return file;
     }
 
-    it('returns the value checked against the guard', function() {
-        const readOutcome = readJsonFile(writeFile('{"count":2}'), 'counter', isCounter);
+    it('returns the value checked against the schema', function() {
+        const readOutcome = readJsonFile(writeFile('{"count":2}'), 'counter', counterSchema);
         expect(readOutcome.outcome).toBe('Parsed');
         if(readOutcome.outcome === 'Parsed') {
-            // Typed by the guard: arithmetic on `count` compiles with no cast.
+            // Typed by the schema: arithmetic on `count` compiles with no cast.
             expect(readOutcome.value.count + 1).toBe(3);
         }
     });
 
-    it('is Invalid when the file parses but is not the guarded shape', function() {
+    it('is Invalid when the file parses but is not the shape the schema checks', function() {
         const file = writeFile('{"count":"two"}');
-        const readOutcome = readJsonFile(file, 'counter', isCounter);
+        const readOutcome = readJsonFile(file, 'counter', counterSchema);
         expect(readOutcome).toEqual({
             outcome: 'Invalid',
             message: `counter: ${file}: valid JSON, but not the expected shape`,
@@ -46,7 +46,7 @@ describe('readJsonFile', function() {
 
     it('is Invalid when the file is not JSON, and Unreadable when it is absent', function() {
         const absentFile = NodePath.join(rootDirectory, 'absent.json');
-        expect(readJsonFile(writeFile('{'), 'counter', isCounter).outcome).toBe('Invalid');
-        expect(readJsonFile(absentFile, 'counter', isCounter).outcome).toBe('Unreadable');
+        expect(readJsonFile(writeFile('{'), 'counter', counterSchema).outcome).toBe('Invalid');
+        expect(readJsonFile(absentFile, 'counter', counterSchema).outcome).toBe('Unreadable');
     });
 });

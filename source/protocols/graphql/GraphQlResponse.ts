@@ -1,15 +1,7 @@
 // Dependencies - Nexus
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
-import {
-    arrayGuard,
-    isNumber,
-    isObjectRecord,
-    isString,
-    objectGuard,
-    optionalGuard,
-    unionGuard,
-} from '@nexus/source/validation/Guard';
 import type { GuardType } from '@nexus/source/validation/Guard';
+import { Schema } from '@nexus/source/validation/schema/Schema';
 
 /**
  * What a GraphQL endpoint answers with, and how to read an error out of it.
@@ -32,16 +24,20 @@ export interface GraphQlResponseInterface<Data = unknown> {
     error?: GraphQlErrorInterface;
 }
 
-const graphQlErrorGuard: GuardType<GraphQlErrorInterface> = objectGuard({
-    message: isString,
-    path: optionalGuard(arrayGuard(unionGuard(isString, isNumber))),
-    extensions: optionalGuard(isObjectRecord),
+const graphQlErrorSchema = Schema.object({
+    message: Schema.string(),
+    path: Schema.array(Schema.union(Schema.string(), Schema.number())).optional(),
+    extensions: Schema.record(Schema.unknown()).optional(),
 });
 
-const graphQlResponseGuard: GuardType<GraphQlResponseInterface> = objectGuard({
-    errors: optionalGuard(arrayGuard(graphQlErrorGuard)),
-    error: optionalGuard(graphQlErrorGuard),
+const graphQlResponseSchema = Schema.object({
+    errors: Schema.array(graphQlErrorSchema).optional(),
+    error: graphQlErrorSchema.optional(),
 });
+
+// Each schema's check annotated with the interface callers name, so the compiler holds the two together
+const graphQlErrorGuard: GuardType<GraphQlErrorInterface> = graphQlErrorSchema.check;
+const graphQlResponseGuard: GuardType<GraphQlResponseInterface> = graphQlResponseSchema.check;
 
 // Checks one error entry: a message, and the path and extensions a reader may reach for.
 export function isGraphQlError(value: unknown): value is GraphQlErrorInterface {

@@ -28,18 +28,25 @@ export type JsonParseOutcomeType<ValueType = unknown> =
  * Pass `isValue` (a schema, or a guard from `validation/Guard`) and the parsed value is checked against it, so it
  * comes back typed as what it was checked to be. Text that parses but does not match is `Invalid`
  * too, with a message saying so: to the caller both mean "this is not the thing I asked for". Without
- * a guard the value is `unknown`, for the caller to narrow.
+ * one the value is `unknown`, for the caller to narrow. There is no type argument to state a shape
+ * instead: the overloads type the value only by a check.
  *
  * @example
- * const parseOutcome = parseJson(body, 'webhook payload', isWebhookPayload);
+ * const parseOutcome = parseJson(body, 'webhook payload', WebhookPayloadSchema);
  * if(parseOutcome.outcome === 'Invalid') return respondWithBadRequest(parseOutcome.message);
- * return parseOutcome.value; // A WebhookPayloadInterface, checked
+ * return parseOutcome.value; // A WebhookPayloadType, checked
  */
-export function parseJson<ValueType = unknown>(
+export function parseJson(text: string, context: string): JsonParseOutcomeType;
+export function parseJson<ValueType>(
+    text: string,
+    context: string,
+    isValue: CheckableType<ValueType>,
+): JsonParseOutcomeType<ValueType>;
+export function parseJson<ValueType>(
     text: string,
     context: string,
     isValue?: CheckableType<ValueType>,
-): JsonParseOutcomeType<ValueType> {
+): JsonParseOutcomeType<ValueType> | JsonParseOutcomeType {
     let parsed: unknown;
     try {
         // eslint-disable-next-line no-restricted-properties -- this is the one checked parser the ban sends everyone to
@@ -51,7 +58,7 @@ export function parseJson<ValueType = unknown>(
     }
 
     if(isValue === undefined) {
-        return { outcome: 'Parsed', value: parsed as ValueType };
+        return { outcome: 'Parsed', value: parsed };
     }
     if(!guardFromCheckable(isValue)(parsed)) {
         return { outcome: 'Invalid', message: `${context}: valid JSON, but not the expected shape` };

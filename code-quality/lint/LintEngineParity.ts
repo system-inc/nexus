@@ -53,15 +53,8 @@ import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
 import { parseJson, stringifyJsonWithSortedKeys } from '@nexus/source/structured-text/json/Json';
-import {
-    arrayGuard,
-    isArray,
-    isObjectRecord,
-    isString,
-    objectGuard,
-    optionalGuard,
-    recordGuard,
-} from '@nexus/source/validation/Guard';
+import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
+import { Schema } from '@nexus/source/validation/schema/Schema';
 
 // Dependencies - Types
 import type { Linter } from 'eslint';
@@ -109,11 +102,11 @@ export interface LintEngineRuleDifferenceInterface {
  */
 export type LintEngineDifferenceReasonType = string | { files: string[]; reason: string };
 
-const isScopedDifferenceReason = objectGuard({ files: arrayGuard(isString), reason: isString });
+const scopedDifferenceReasonSchema = Schema.object({ files: Schema.array(Schema.string()), reason: Schema.string() });
 
 // Whether a value read from a configuration module is a reason in either form.
 export function isLintEngineDifferenceReason(value: unknown): value is LintEngineDifferenceReasonType {
-    return isString(value) || isScopedDifferenceReason(value);
+    return isString(value) || scopedDifferenceReasonSchema.check(value);
 }
 
 // What the comparison found for one file.
@@ -159,10 +152,10 @@ type ResolvedRulesType = Record<string, unknown[]>;
 type RuleSettingsType = Record<string, unknown>;
 
 // The fields of ESLint's resolved configuration read here; `calculateConfigForFile` is typed `any`.
-const isEslintResolvedConfiguration = objectGuard({
-    rules: recordGuard(isArray),
-    plugins: recordGuard(isObjectRecord),
-    settings: optionalGuard(isObjectRecord),
+const eslintResolvedConfigurationSchema = Schema.object({
+    rules: Schema.record(Schema.array(Schema.unknown())),
+    plugins: Schema.record(Schema.record(Schema.unknown())),
+    settings: Schema.record(Schema.unknown()).optional(),
 });
 
 /*
@@ -196,7 +189,7 @@ const cohereOptionsCarryingEslintSettings: Record<
     },
 };
 
-const isCoherePrintedConfiguration = objectGuard({ rules: recordGuard(isArray) });
+const coherePrintedConfigurationSchema = Schema.object({ rules: Schema.record(Schema.array(Schema.unknown())) });
 
 // ESLint's name for the plugin holding its core rules, which `plugins` may not be configured with.
 const eslintCorePluginName = '@';
@@ -382,7 +375,7 @@ function readCohereResolvedRules(options: LintEngineParityOptionsInterface, file
         filePath,
     ]);
 
-    const parsed = parseJson(output, `cohere --print-config ${filePath}`, isCoherePrintedConfiguration);
+    const parsed = parseJson(output, `cohere --print-config ${filePath}`, coherePrintedConfigurationSchema);
     if(parsed.outcome === 'Invalid') {
         throw new Error(parsed.message);
     }
@@ -446,7 +439,7 @@ async function normalizeCohereRulesThroughEslint(
             ],
         });
         const resolvedConfiguration: unknown = await eslint.calculateConfigForFile(filePath);
-        if(!isEslintResolvedConfiguration(resolvedConfiguration)) {
+        if(!eslintResolvedConfigurationSchema.check(resolvedConfiguration)) {
             throw new Error(`ESLint resolved no configuration for ${filePath} from cohere's rules`);
         }
         return resolvedConfiguration.rules;
@@ -893,7 +886,7 @@ export async function compareLintEngines(
     for(const filePath of options.filePaths) {
         const absoluteFilePath = NodePath.resolve(options.projectRoot, filePath);
         const resolvedConfiguration: unknown = await eslint.calculateConfigForFile(absoluteFilePath);
-        if(!isEslintResolvedConfiguration(resolvedConfiguration)) {
+        if(!eslintResolvedConfigurationSchema.check(resolvedConfiguration)) {
             throw new Error(
                 `ESLint resolves no configuration for ${filePath}: it ignores the file, so there is nothing to compare.`,
             );

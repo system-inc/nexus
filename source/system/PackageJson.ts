@@ -62,7 +62,8 @@ export function readPackageJson<ValueType>(
     }
 
     // The overloads keep a call without a guard at `unknown`, so the value is only ever typed by a check
-    const parseOutcome = parseJson(fileText, packageJsonFile, isValue);
+    const parseOutcome =
+        isValue === undefined ? parseJson(fileText, packageJsonFile) : parseJson(fileText, packageJsonFile, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }
