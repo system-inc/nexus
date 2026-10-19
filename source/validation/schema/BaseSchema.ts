@@ -1,4 +1,4 @@
-/* eslint-disable max-classes-per-file -- OptionalSchema and NullableSchema live here because BaseSchema's optional() and nullable() construct them, and in modules of their own each would import BaseSchema while BaseSchema imported it, so whether the base class existed when they extended it would depend on which module a program loaded first */
+/* eslint-disable nexus/max-classes-per-file -- OptionalSchema and NullableSchema live here because BaseSchema's optional() and nullable() construct them, and in modules of their own each would import BaseSchema while BaseSchema imported it, so whether the base class existed when they extended it would depend on which module a program loaded first */
 // Dependencies - Nexus
 import type { GuardType } from '@nexus/source/validation/Guard';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
@@ -199,14 +199,14 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
      * so it goes last: Schema.string().emailAddress().optional().
      */
     optional(): OptionalSchema<this> {
-        // eslint-disable-next-line no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
+        // eslint-disable-next-line nexus/no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
         return new OptionalSchema(this);
     }
 
     // Modifier - nullable
     // This schema, admitting null, with `null` added to its output type. A wrapper, like optional(), so it goes last.
     nullable(): NullableSchema<this> {
-        // eslint-disable-next-line no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
+        // eslint-disable-next-line nexus/no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
         return new NullableSchema(this);
     }
 
