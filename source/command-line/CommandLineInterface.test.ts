@@ -59,14 +59,4 @@ describe('CommandLineInterface exit footer', function() {
         };
         expect(await exitListenersAddedBy(command, ['check'])).toBe(0);
     });
-
-    it('asks with the arguments after the command path, so the answer can turn on them', async function() {
-        const printsItsOwnFooter = jest.fn(function(commandArguments: string[]) {
-            return !commandArguments.includes('--linter');
-        });
-        const command = { description: 'check', successGlyph: '💎', run: jest.fn(), printsItsOwnFooter };
-        expect(await exitListenersAddedBy(command, ['check'])).toBe(0);
-        expect(await exitListenersAddedBy(command, ['check', '--linter', 'eslint'])).toBe(1);
-        expect(printsItsOwnFooter.mock.calls).toEqual([[[]], [['--linter', 'eslint']]]);
-    });
 });

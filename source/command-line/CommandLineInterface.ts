@@ -42,11 +42,9 @@ export interface CommandLineInterfaceCommandInterface {
     /*
      * Whether this run prints its own verdict line, so the exit footer stays out. A command whose child
      * ends with a footer of its own (cohere's, under `s c`) would otherwise end with two verdicts, and
-     * the second, timing the wrapper rather than the work, is the one a reader trusts last. Read with
-     * the command's arguments, since the answer can turn on them: `--linter eslint` has no footer of
-     * its own to defer to.
+     * the second, timing the wrapper rather than the work, is the one a reader trusts last.
      */
-    printsItsOwnFooter?: (commandArguments: string[]) => boolean;
+    printsItsOwnFooter?: () => boolean;
 }
 
 /*
@@ -238,7 +236,7 @@ export abstract class CommandLineInterface {
         }
 
         if(resolved.command.run) {
-            this.startExitFooter(resolved.command, resolved.remainingArguments);
+            this.startExitFooter(resolved.command);
             await resolved.command.run(resolved.remainingArguments);
             return;
         }
@@ -267,8 +265,8 @@ export abstract class CommandLineInterface {
      * to the dispatcher. The exit hook fires either way, so the footer cannot be skipped by the
      * very failures it exists to report.
      */
-    protected startExitFooter(command: CommandLineInterfaceCommandInterface, commandArguments: string[]): void {
-        if(!command.successGlyph || command.printsItsOwnFooter?.(commandArguments)) {
+    protected startExitFooter(command: CommandLineInterfaceCommandInterface): void {
+        if(!command.successGlyph || command.printsItsOwnFooter?.()) {
             return;
         }
 
