@@ -2,11 +2,13 @@
 import { BatchingQueue } from '@nexus/source/coordination/BatchingQueue';
 
 describe('BatchingQueue', function() {
-    let onFlushSpy: jest.MockedFunction<(items: string[]) => void>;
+    // A mock with no implementation returns undefined, so its type says so. Typed `=> void`, it would be
+    // passed where the queue reads the return, and void may hide a value (adamic/no-void-widening)
+    let onFlushSpy: jest.MockedFunction<(items: string[]) => undefined>;
 
     beforeEach(function() {
         jest.useFakeTimers();
-        onFlushSpy = jest.fn<void, [string[]]>();
+        onFlushSpy = jest.fn<undefined, [string[]]>();
     });
 
     afterEach(function() {
