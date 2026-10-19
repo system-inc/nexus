@@ -146,7 +146,6 @@ export function calculateSummaryStatistics(values: readonly number[]): SummarySt
     const range = maximum - minimum;
     const average = Math.round((sum / count) * 100) / 100;
 
-
     // Variance via squared deviations from the mean, rounded to two decimals on the stddev.
     const variance =
         sorted.reduce(function(accumulator, current) {
