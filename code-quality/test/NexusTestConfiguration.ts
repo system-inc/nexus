@@ -19,6 +19,7 @@
  */
 const nexusTestConfiguration = {
     // This file's directory is code-quality/test, so Nexus's root is two levels up.
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Jest's option, which Jest's own Config type would declare, but Nexus installs nothing and ahra has no Jest
     rootDir: '../..',
     testEnvironment: 'node',
     // Integration suites need a live harness and node:test files need node, so neither runs here.
@@ -41,6 +42,7 @@ const nexusTestConfiguration = {
                     moduleResolution: 'node',
                     ignoreDeprecations: '6.0',
                     isolatedModules: true,
+                    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- the tsconfig compiler option ts-jest passes through, spelled as tsconfig.json spells it
                     rootDir: '.',
                 },
             },
