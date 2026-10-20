@@ -318,12 +318,12 @@ describe('Dictionary', function() {
             test('should handle objects with object values', function() {
                 const input = {
                     user: { name: 'Alice', age: 30 },
-                    config: { timeout: 5000, retries: 3 },
+                    configuration: { timeout: 5000, retries: 3 },
                 };
                 const result = dictionaryFrom(input);
 
                 expect(result.user).toEqual({ name: 'Alice', age: 30 });
-                expect(result.config).toEqual({ timeout: 5000, retries: 3 });
+                expect(result.configuration).toEqual({ timeout: 5000, retries: 3 });
             });
 
             test('should handle nested objects', function() {
@@ -409,14 +409,14 @@ describe('Dictionary', function() {
                     set value(value: string) {
                         this._value = value;
                     },
-                    regularProp: 'regular',
+                    regularProperty: 'regular',
                 };
 
                 const result = dictionaryFrom(input);
 
                 expect(result._value).toBe('internal');
                 expect(result.value).toBe('internal');
-                expect(result.regularProp).toBe('regular');
+                expect(result.regularProperty).toBe('regular');
             });
 
             test('should handle objects created with Object.create(null)', function() {
