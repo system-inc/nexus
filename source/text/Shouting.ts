@@ -327,6 +327,12 @@ const allowedUppercaseTokens = new Set([
     'OS',
     'CPU',
     'GPU',
+    // The processor architecture, named the way CPU is: "the ARM builders", "an ARM and x86 pair". The
+    // guard refused a brief naming the kingdom's arm64 build machines, and rewording around a real name is
+    // the failure this list exists to prevent.
+    'ARM',
+    // A cathode ray tube, the screen an old terminal glows on, named in prose about how a thing looks.
+    'CRT',
     'RAM',
     'SSD',
     'WAL',
