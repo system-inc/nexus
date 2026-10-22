@@ -501,12 +501,51 @@ export interface ShoutedPassageInterface {
     kind: 'Banner' | 'Inline';
 }
 
+/*
+ * A hyphen-joined run of capitals is read whole before it is read by segment.
+ *
+ * Splitting on the hyphen was right for a compound word and wrong for an identifier. Prose here cites
+ * fact ids constantly, `F-PROMISE-13` and `F-RULES`, and split apart those surrendered `PROMISE` and
+ * `RULES`, which carry vowels and read as a raised voice in a sentence that was only naming a fact.
+ * Whole, the run shows its shape: a digit anywhere, or a segment of a single letter, is the mark of a
+ * code rather than a word, so `F-HW`, `X-RAY` and `BEN-UNG-00-001` are identifiers. `LOAD-BEARING`
+ * and `MUST-HAVE` have neither, so they are still split and judged a segment at a time, exactly as
+ * before, and still shout. A run with no hyphen is one token and is judged as it always was.
+ */
+const uppercaseRunPattern = /\b[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*\b/g;
+const uppercaseTokenPattern = /\b[A-Z][A-Z0-9_]*\b/g;
+
+// Is this hyphenated run an identifier: a digit anywhere, or a segment one letter long?
+function isHyphenatedIdentifier(run: string): boolean {
+    if(!run.includes('-')) return false;
+    if(/[0-9]/.test(run)) return true;
+    return run.split('-').some(function(segment) {
+        return segment.length === 1;
+    });
+}
+
+/*
+ * The uppercase tokens in a masked text that are candidates for the shouting verdict, in order.
+ *
+ * A hyphenated identifier contributes nothing; every other run contributes the same tokens the plain
+ * `\b[A-Z][A-Z0-9_]*\b` read always gave it, so the lint rule and the manners check can read through
+ * this and agree with `findShoutedPassages` about hyphens.
+ */
+export function findUppercaseTokens(maskedText: string): string[] {
+    return (maskedText.match(uppercaseRunPattern) ?? []).flatMap(function(run) {
+        if(isHyphenatedIdentifier(run)) return [];
+        return run.match(uppercaseTokenPattern) ?? [];
+    });
+}
+
 // Is this uppercase token shouting, or a legitimate acronym or identifier?
 export function isShoutedToken(token: string): boolean {
     if(allowedUppercaseTokens.has(token)) return false;
     if(currencyCodes.has(token)) return false;
     // Digits or underscores mean an identifier, never a shout: C1, H3, DATABASE_URL.
     if(/[0-9_]/.test(token)) return false;
+    // A hyphenated run passed whole follows the run rule above: `F-RULES` is an id, `MUST-HAVE` a shout.
+    if(isHyphenatedIdentifier(token)) return false;
     if(token.length < 2) return false;
     if(token.length === 2) return shoutedTwoLetterWords.has(token);
     // A vowel is the tell of a pronounceable word; a consonant cluster is an acronym.
@@ -705,7 +744,7 @@ export function findShoutedPassages(body: string): ShoutedPassageInterface[] {
 
     for(let index = 0; index < maskedLines.length; index++) {
         const maskedLine = maskedLines[index] ?? '';
-        const tokens = (maskedLine.match(/\b[A-Z][A-Z0-9_]*\b/g) ?? []).filter(isShoutedToken);
+        const tokens = findUppercaseTokens(maskedLine).filter(isShoutedToken);
         if(tokens.length === 0) continue;
         // A line whose letters are all uppercase, carrying more than one shouted word, is a banner.
         const letters = maskedLine.replace(/[^A-Za-z]/g, '');
@@ -731,7 +770,9 @@ export function quietToken(token: string, isBanner: boolean, atSentenceStart: bo
      * A token carrying a digit or an internal hyphen is a compound or an identifier, not a word:
      * `BEN-UNG-00-001` is a product code and `LOAD-BEARING` is one hyphenated adjective. Lowering
      * either by word produces `Ben-UNG-00-001` and `Load-BEARING`, which corrupt a real value and
-     * mangle a real word. Leave them for a reader to backtick or rewrite.
+     * mangle a real word. Leave them for a reader to backtick or rewrite. This is the same line the
+     * run rule draws above: an identifier like `BEN-UNG-00-001` is never reported as shouting at all,
+     * and a shouted compound like `LOAD-BEARING` is reported but is not this function's to lower.
      */
     if(/[0-9]/.test(token)) return token;
     if(token.includes('-')) return token;

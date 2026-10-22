@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { isShoutedToken, maskCodeAndCommands } from '@nexus/source/text/Shouting';
+import { findShoutedPassages, isShoutedToken, maskCodeAndCommands } from '@nexus/source/text/Shouting';
 
 describe('isShoutedToken', function() {
     // The five acronyms cohere's Go port learned on 2026-10-01 (a4c636e). The two engines read one
@@ -13,6 +13,42 @@ describe('isShoutedToken', function() {
     // The control: an ordinary raised word is still shouting, so the case above can fail.
     it('still reads a raised word as shouting', function() {
         expect(isShoutedToken('NEVER')).toBe(true);
+    });
+
+    // A hyphenated run passed whole is judged by the run rule, so the verdict matches the passage reader.
+    it('reads a hyphenated run with a digit or a one-letter segment as an identifier', function() {
+        for(const identifier of ['F-PROMISE-13', 'F-RULES', 'F-HW', 'X-RAY', 'BEN-UNG-00-001']) {
+            expect(isShoutedToken(identifier)).toBe(false);
+        }
+        expect(isShoutedToken('MUST-HAVE')).toBe(true);
+    });
+});
+
+describe('findShoutedPassages', function() {
+    // A fact id cited in prose is an identifier, not a raised voice: a digit or a one-letter segment marks it.
+    it('reads hyphenated identifiers in a sentence as names', function() {
+        for(const identifier of ['F-PROMISE-13', 'F-RULES', 'F-HW', 'F-STORY-07', 'BEN-UNG-00-001']) {
+            expect(findShoutedPassages(`This rests on ${identifier} and nothing else.`)).toEqual([]);
+        }
+    });
+
+    // A hyphenated compound with neither mark is still a word, split and read a segment at a time.
+    it('still reads a hyphenated compound as shouting', function() {
+        expect(findShoutedPassages('That is a LOAD-BEARING wall.')[0]?.tokens).toEqual(['LOAD', 'BEARING']);
+        expect(findShoutedPassages('This one is MUST-HAVE for launch.')[0]?.tokens).toEqual(['MUST', 'HAVE']);
+    });
+
+    // Both on one line: only the compound is reported, and the identifier's segments never appear.
+    it('reports only the shouted compound beside an identifier', function() {
+        const passages = findShoutedPassages('Per F-PROMISE-13 this is LOAD-BEARING.');
+        expect(passages).toHaveLength(1);
+        expect(passages[0]?.tokens).toEqual(['LOAD', 'BEARING']);
+        expect(passages[0]?.kind).toBe('Inline');
+    });
+
+    // The control: with no hyphen the word stands alone and is judged as it always was.
+    it('still reads a bare word as shouting', function() {
+        expect(findShoutedPassages('We PROMISE it works.')[0]?.tokens).toEqual(['PROMISE']);
     });
 });
 
