@@ -22,6 +22,14 @@ describe('isShoutedToken', function() {
         }
         expect(isShoutedToken('MUST-HAVE')).toBe(true);
     });
+
+    // An ampersand joins a run the way a hyphen does, so a company's initials read whole as a name.
+    it('reads an ampersand run with a one-letter segment as a name', function() {
+        for(const name of ['AT&T', 'R&D', 'Q&A', 'P&G']) {
+            expect(isShoutedToken(name)).toBe(false);
+        }
+        expect(isShoutedToken('ROCK&ROLL')).toBe(true);
+    });
 });
 
 describe('findShoutedPassages', function() {
@@ -44,6 +52,17 @@ describe('findShoutedPassages', function() {
         expect(passages).toHaveLength(1);
         expect(passages[0]?.tokens).toEqual(['LOAD', 'BEARING']);
         expect(passages[0]?.kind).toBe('Inline');
+    });
+
+    // A company named in a task title is a name, not a raised voice.
+    it('reads an ampersand name in a sentence as a name', function() {
+        expect(findShoutedPassages('Cancel the unused AT&T lines, then file the R&D notes.')).toEqual([]);
+    });
+
+    // The control: words joined with no single letter are still split, and still shout.
+    it('still reads ampersand-joined words as shouting', function() {
+        expect(findShoutedPassages('That was pure ROCK&ROLL tonight.')[0]?.tokens).toEqual(['ROCK', 'ROLL']);
+        expect(findShoutedPassages('Meet me AT the door.')[0]?.tokens).toEqual(['AT']);
     });
 
     // The control: with no hyphen the word stands alone and is judged as it always was.

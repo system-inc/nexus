@@ -502,7 +502,7 @@ export interface ShoutedPassageInterface {
 }
 
 /*
- * A hyphen-joined run of capitals is read whole before it is read by segment.
+ * A run of capitals joined by a hyphen or an ampersand is read whole before it is read by segment.
  *
  * Splitting on the hyphen was right for a compound word and wrong for an identifier. Prose here cites
  * fact ids constantly, `F-PROMISE-13` and `F-RULES`, and split apart those surrendered `PROMISE` and
@@ -510,16 +510,21 @@ export interface ShoutedPassageInterface {
  * Whole, the run shows its shape: a digit anywhere, or a segment of a single letter, is the mark of a
  * code rather than a word, so `F-HW`, `X-RAY` and `BEN-UNG-00-001` are identifiers. `LOAD-BEARING`
  * and `MUST-HAVE` have neither, so they are still split and judged a segment at a time, exactly as
- * before, and still shout. A run with no hyphen is one token and is judged as it always was.
+ * before, and still shout. A run with no join is one token and is judged as it always was.
+ *
+ * The ampersand is the same shape in a company's name. `AT&T` split apart surrendered `AT`, which is
+ * a shouted two-letter word on its own, and the guard refused a task about a phone bill. Read whole,
+ * the one-letter `T` marks it a name, as it does `R&D`, `Q&A` and `P&G`, while a joined pair of words
+ * with no single letter is still split and still shouts.
  */
-const uppercaseRunPattern = /\b[A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*\b/g;
+const uppercaseRunPattern = /\b[A-Z][A-Z0-9_]*(?:[-&][A-Z0-9_]+)*\b/g;
 const uppercaseTokenPattern = /\b[A-Z][A-Z0-9_]*\b/g;
 
-// Is this hyphenated run an identifier: a digit anywhere, or a segment one letter long?
-function isHyphenatedIdentifier(run: string): boolean {
-    if(!run.includes('-')) return false;
+// Is this joined run an identifier: a digit anywhere, or a segment one letter long?
+function isJoinedIdentifier(run: string): boolean {
+    if(!/[-&]/.test(run)) return false;
     if(/[0-9]/.test(run)) return true;
-    return run.split('-').some(function(segment) {
+    return run.split(/[-&]/).some(function(segment) {
         return segment.length === 1;
     });
 }
@@ -527,13 +532,13 @@ function isHyphenatedIdentifier(run: string): boolean {
 /*
  * The uppercase tokens in a masked text that are candidates for the shouting verdict, in order.
  *
- * A hyphenated identifier contributes nothing; every other run contributes the same tokens the plain
+ * A joined identifier contributes nothing; every other run contributes the same tokens the plain
  * `\b[A-Z][A-Z0-9_]*\b` read always gave it, so the lint rule and the manners check can read through
- * this and agree with `findShoutedPassages` about hyphens.
+ * this and agree with `findShoutedPassages` about hyphens and ampersands.
  */
 export function findUppercaseTokens(maskedText: string): string[] {
     return (maskedText.match(uppercaseRunPattern) ?? []).flatMap(function(run) {
-        if(isHyphenatedIdentifier(run)) return [];
+        if(isJoinedIdentifier(run)) return [];
         return run.match(uppercaseTokenPattern) ?? [];
     });
 }
@@ -544,8 +549,8 @@ export function isShoutedToken(token: string): boolean {
     if(currencyCodes.has(token)) return false;
     // Digits or underscores mean an identifier, never a shout: C1, H3, DATABASE_URL.
     if(/[0-9_]/.test(token)) return false;
-    // A hyphenated run passed whole follows the run rule above: `F-RULES` is an id, `MUST-HAVE` a shout.
-    if(isHyphenatedIdentifier(token)) return false;
+    // A joined run passed whole follows the run rule above: `F-RULES` and `AT&T` are names, `MUST-HAVE` a shout.
+    if(isJoinedIdentifier(token)) return false;
     if(token.length < 2) return false;
     if(token.length === 2) return shoutedTwoLetterWords.has(token);
     // A vowel is the tell of a pronounceable word; a consonant cluster is an acronym.
