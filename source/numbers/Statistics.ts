@@ -27,12 +27,15 @@ export interface SummaryStatisticsInterface {
  * from the dataset (the one at `Math.floor(length * fraction)` after sorting). Pass
  * `'Interpolated'` for linear interpolation between adjacent samples, rounded to an integer
  * (matches `numpy.percentile` / `scipy.stats.scoreatpercentile`) — better for charts where
- * you want a smooth answer instead of a stepped one. Returns 0 for an empty dataset.
+ * you want a smooth answer instead of a stepped one. Pass `'NearestRank'` for the textbook
+ * nearest-rank rule, the smallest value with at least `fraction` of the dataset at or below it
+ * (`sorted[ceil(length * fraction) - 1]`): p50 of 1..10 is 5 and p90 is 9, where `'FloorIndex'`
+ * gives 6 and 10. Returns 0 for an empty dataset.
  */
 export function percentile(
     values: readonly number[],
     fraction: number,
-    mode: 'FloorIndex' | 'Interpolated' = 'FloorIndex',
+    mode: 'FloorIndex' | 'Interpolated' | 'NearestRank' = 'FloorIndex',
 ): number {
     if(values.length === 0) return 0;
 
@@ -42,6 +45,11 @@ export function percentile(
 
     if(mode === 'FloorIndex') {
         const index = Math.min(sorted.length - 1, Math.floor(sorted.length * fraction));
+        return sorted[index] ?? 0;
+    }
+
+    if(mode === 'NearestRank') {
+        const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * fraction) - 1));
         return sorted[index] ?? 0;
     }
 
