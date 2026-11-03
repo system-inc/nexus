@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { backoffNext } from '@nexus/source/coordination/Delay';
+import { backoffNext, delay, waitUntil } from '@nexus/source/coordination/Delay';
 
 describe('backoffNext', function() {
     beforeEach(function() {
@@ -122,5 +122,71 @@ describe('backoffNext', function() {
             // Backoff = 2000, jitter = 0.5 + 0.8 * 0.5 = 0.9, result = Math.floor(2000 * 0.9) = 1800
             expect(result2).toBe(1800);
         });
+    });
+});
+
+describe('waitUntil', function() {
+    it('resolves with the first truthy value the condition returns', async function() {
+        let asks = 0;
+        const value = await waitUntil(
+            function() {
+                asks += 1;
+                return asks >= 3 ? `ready after ${asks}` : undefined;
+            },
+            { intervalInMilliseconds: 1 },
+        );
+        expect(value).toBe('ready after 3');
+    });
+
+    it('awaits an async condition', async function() {
+        let asks = 0;
+        const value = await waitUntil(
+            async function() {
+                asks += 1;
+                // A real await, so the condition genuinely settles later than it is called.
+                await delay(1);
+                return asks >= 2;
+            },
+            { intervalInMilliseconds: 1 },
+        );
+        expect(value).toBe(true);
+    });
+
+    it('rejects on timeout, naming the wait, rather than giving up silently', async function() {
+        const startedAt = Date.now();
+        await expect(
+            waitUntil(
+                function() {
+                    return false;
+                },
+                { timeoutInMilliseconds: 40, intervalInMilliseconds: 5, description: 'the gate to open' },
+            ),
+        ).rejects.toThrow('Timed out after 40 ms waiting for the gate to open');
+        expect(Date.now() - startedAt).toBeGreaterThanOrEqual(40);
+    });
+
+    it('asks once more at the deadline, so a condition true by then is heard', async function() {
+        const deadlineAt = Date.now() + 30;
+        const value = await waitUntil(
+            function() {
+                return Date.now() >= deadlineAt;
+            },
+            { timeoutInMilliseconds: 30, intervalInMilliseconds: 1_000 },
+        );
+        expect(value).toBe(true);
+    });
+
+    it('rejects with the condition own error when it throws, without asking again', async function() {
+        let asks = 0;
+        await expect(
+            waitUntil(
+                function() {
+                    asks += 1;
+                    throw new Error('the condition broke');
+                },
+                { timeoutInMilliseconds: 1_000, intervalInMilliseconds: 1 },
+            ),
+        ).rejects.toThrow('the condition broke');
+        expect(asks).toBe(1);
     });
 });
