@@ -81,6 +81,41 @@ export function base64UrlToBytes(base64Url: string): Uint8Array<ArrayBuffer> {
     return base64ToBytes(remainder === 0 ? base64 : base64 + '='.repeat(4 - remainder));
 }
 
+// The unpadded base64url alphabet, in value order, so a character's index is its six bits.
+const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const canonicalBase64UrlPattern = /^[A-Za-z0-9_-]*$/;
+
+/**
+ * Decodes a base64url string only when it is the one canonical spelling of its bytes, answering
+ * null for anything else rather than throwing.
+ *
+ * base64UrlToBytes is lenient, as most decoders are: it accepts padding, and it ignores the unused
+ * low bits of the last character, so "AA" and "AB" decode to the same byte. Where a value is a
+ * credential (a token compared or looked up as text), that leniency gives one secret many
+ * spellings. This accepts exactly what bytesToBase64Url writes: the URL-safe alphabet only, no `=`,
+ * no length base64 cannot produce, and the last character's unused bits zero. It is a separate
+ * function rather than an option so a call site states which contract it holds, and its null
+ * return makes the caller handle the refusal.
+ *
+ * @example
+ * canonicalBase64UrlToBytes('AA')   // Returns: Uint8Array [0]
+ * canonicalBase64UrlToBytes('AB')   // Returns: null (a nonzero unused bit)
+ * canonicalBase64UrlToBytes('AA==') // Returns: null (padding)
+ * canonicalBase64UrlToBytes('A*')   // Returns: null (outside the alphabet)
+ */
+export function canonicalBase64UrlToBytes(base64Url: string): Uint8Array<ArrayBuffer> | null {
+    if(!canonicalBase64UrlPattern.test(base64Url)) return null;
+    const remainder = base64Url.length % 4;
+    if(remainder === 1) return null;
+    if(remainder !== 0) {
+        // Two trailing characters carry one byte and leave four bits unused; three carry two and leave two.
+        const lastValue = base64UrlAlphabet.indexOf(base64Url.charAt(base64Url.length - 1));
+        const unusedBitMask = remainder === 2 ? 0b1111 : 0b11;
+        if((lastValue & unusedBitMask) !== 0) return null;
+    }
+    return base64UrlToBytes(base64Url);
+}
+
 /**
  * Decodes a base64url string into text, reading the bytes as UTF-8.
  *

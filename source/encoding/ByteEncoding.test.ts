@@ -2,6 +2,7 @@
 import {
     base64ToBytes,
     base64UrlToBytes,
+    canonicalBase64UrlToBytes,
     base64UrlToUtf8,
     bytesToBase64,
     bytesToBase64Url,
@@ -76,5 +77,36 @@ describe('base64', function() {
     it('round-trips through base64ToBytes', function() {
         expect(Array.from(base64ToBytes(bytesToBase64(largeBytes)))).toEqual(Array.from(largeBytes));
         expect(bytesToBase64(new Uint8Array(0))).toBe('');
+    });
+});
+
+describe('canonicalBase64UrlToBytes', function() {
+    it('decodes exactly what bytesToBase64Url writes, at every length', function() {
+        for(let length = 0; length <= 6; length++) {
+            const bytes = new Uint8Array(length);
+            for(let index = 0; index < length; index++) bytes[index] = (index * 37 + 251) % 256;
+            const encoded = bytesToBase64Url(bytes);
+            expect(Array.from(canonicalBase64UrlToBytes(encoded) ?? [-1])).toEqual(Array.from(bytes));
+        }
+    });
+
+    it('refuses a nonzero unused bit, so one byte has one spelling', function() {
+        expect(Array.from(canonicalBase64UrlToBytes('AA') ?? [-1])).toEqual([0]);
+        expect(canonicalBase64UrlToBytes('AB')).toBeNull();
+        // Two characters leave four unused bits, so a set bit above the lowest two is refused too.
+        expect(canonicalBase64UrlToBytes('AE')).toBeNull();
+        // Three characters leave two unused bits.
+        expect(Array.from(canonicalBase64UrlToBytes('AAA') ?? [-1])).toEqual([0, 0]);
+        expect(canonicalBase64UrlToBytes('AAB')).toBeNull();
+        // The lenient decoder reads both spellings as the same byte, which is the gap this closes.
+        expect(Array.from(base64UrlToBytes('AB'))).toEqual([0]);
+    });
+
+    it('refuses padding, characters outside the URL-safe alphabet, and a length base64 cannot produce', function() {
+        expect(canonicalBase64UrlToBytes('AA==')).toBeNull();
+        expect(canonicalBase64UrlToBytes('A*')).toBeNull();
+        expect(canonicalBase64UrlToBytes('+/8')).toBeNull();
+        expect(canonicalBase64UrlToBytes('AA A')).toBeNull();
+        expect(canonicalBase64UrlToBytes('AAAAA')).toBeNull();
     });
 });
