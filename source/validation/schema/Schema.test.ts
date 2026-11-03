@@ -257,3 +257,38 @@ describe('a schema as a reader takes it', function() {
         }
     });
 });
+
+describe('exact', function() {
+    const frameSchema = Schema.object({ kind: Schema.string(), count: Schema.number().optional() });
+
+    it('refuses a stray key in check, where the default schema lets it pass', function() {
+        const strayFrame = { kind: 'tick', count: 1, extra: true };
+        expect(frameSchema.check(strayFrame)).toBe(true);
+        expect(frameSchema.exact().check(strayFrame)).toBe(false);
+    });
+
+    it('accepts exactly the listed keys, an optional one absent', function() {
+        expect(frameSchema.exact().check({ kind: 'tick', count: 1 })).toBe(true);
+        expect(frameSchema.exact().check({ kind: 'tick' })).toBe(true);
+    });
+
+    it('reads only own keys, so an inherited one is not stray', function() {
+        const inherited = Object.create({ inheritedKey: 1 }) as Record<string, unknown>;
+        inherited.kind = 'tick';
+        expect(frameSchema.exact().check(inherited)).toBe(true);
+    });
+
+    it('throws from validate rather than quietly accepting a key exact refuses', async function() {
+        await expect(frameSchema.exact().validate({ kind: 'tick', extra: true })).rejects.toThrow(
+            'An exact object schema is checked with check()',
+        );
+        // The lenient schema still validates as it always did.
+        expect((await frameSchema.validate({ kind: 'tick', extra: true })).valid).toBe(true);
+    });
+
+    it('returns a new schema and leaves the original lenient', function() {
+        const exactSchema = frameSchema.exact();
+        expect(exactSchema).not.toBe(frameSchema);
+        expect(frameSchema.check({ kind: 'tick', extra: true })).toBe(true);
+    });
+});

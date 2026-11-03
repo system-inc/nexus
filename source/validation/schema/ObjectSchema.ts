@@ -40,8 +40,16 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
     ObjectSchemaOutputType<T>,
     ObjectSchemaOutputType<T>
 > {
+    // Whether keys the shape does not list are refused (see exact). Off by default.
+    protected isExact = false;
+
     constructor(public shape: T) {
         super();
+    }
+
+    // The keys of value this shape does not list, in their order. Only own properties count, as in checkStructure.
+    private unexpectedKeys(value: Record<string, unknown>): string[] {
+        return Object.keys(value).filter((key) => !Object.hasOwn(this.shape, key));
     }
 
     parse(value: unknown): ObjectSchemaOutputType<T> {
@@ -56,11 +64,14 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
     /*
      * An object whose every listed property passes its schema's check, an absent key read as undefined.
      * Properties the shape does not list are allowed and left out of the type, the way an API response
-     * carries fields a caller never reads. Only own properties are read, so a key such as `constructor` is
-     * never satisfied by `Object.prototype`.
+     * carries fields a caller never reads, unless the schema is exact. Only own properties are read, so a
+     * key such as `constructor` is never satisfied by `Object.prototype`.
      */
     protected override checkStructure(value: unknown): boolean {
         if(!isObjectRecord(value)) {
+            return false;
+        }
+        if(this.isExact && this.unexpectedKeys(value).length > 0) {
             return false;
         }
         return Object.entries(this.shape).every(function([key, fieldSchema]) {
@@ -93,6 +104,15 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
                 parameters: { typeName: 'object', receivedType },
             });
             return result;
+        }
+
+        /*
+         * An exact schema is checked, not validated. Naming a stray key in validate's errors needs an
+         * identifier with copy in every locale, and the wire bodies exact() is for are checked, never
+         * rendered. Throwing keeps validate from quietly accepting a key exact() refuses.
+         */
+        if(this.isExact) {
+            throw new Error('An exact object schema is checked with check(), not validated with validate()');
         }
 
         const valueObject = value as Record<string, unknown>;
@@ -169,6 +189,19 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
     merge<U extends ObjectShapeType>(schemaOrShape: ObjectSchema<U> | U): ObjectSchema<T & U> {
         const additionalShape = schemaOrShape instanceof ObjectSchema ? schemaOrShape.shape : schemaOrShape;
         return new ObjectSchema({ ...this.shape, ...additionalShape } as T & U);
+    }
+
+    /*
+     * Method - exact
+     * A copy whose check refuses an object holding any key the shape does not list. For a message whose
+     * fields are a contract both sides keep, such as a body another service marshals, where a stray key
+     * means the two sides disagree and should not pass quietly. It is for check only: validate on an exact
+     * schema throws (see validate). merge and partial build new schemas, so call exact last.
+     */
+    exact(): this {
+        const next = this.copy();
+        next.isExact = true;
+        return next;
     }
 
     /*
