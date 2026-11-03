@@ -87,7 +87,12 @@ describe('readRequestText', function() {
     }
 
     function streamingRequest(body: ReadableStream<Uint8Array>, headers: HeadersInit = {}): Request {
-        return new Request('https://example.com/route', { method: 'POST', body, headers, duplex: 'half' } as RequestInit);
+        return new Request('https://example.com/route', {
+            method: 'POST',
+            body,
+            headers,
+            duplex: 'half',
+        } as RequestInit);
     }
 
     it('reads a body within the cap, multi-byte characters intact', async function() {
