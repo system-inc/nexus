@@ -1,5 +1,10 @@
 // Dependencies - Nexus
-import { runConcurrently, runSequentially, runWithConcurrencyLimit } from '@nexus/source/coordination/Concurrency';
+import {
+    runConcurrently,
+    runSequentially,
+    runSequentiallyWhile,
+    runWithConcurrencyLimit,
+} from '@nexus/source/coordination/Concurrency';
 
 // Lets every promise callback already queued run, so the test can observe what has started.
 function flushPromiseCallbacks(): Promise<void> {
@@ -182,6 +187,91 @@ describe('Concurrency', function() {
 
             expect(await outcome).toBe('second failed');
             expect(controlled.started).toEqual([1, 2]);
+        });
+    });
+
+    describe('runSequentiallyWhile', function() {
+        it('asks before each item, in order, with the results so far, and runs one at a time', async function() {
+            const controlled = createControlledOperation();
+            const asked: [number, string[]][] = [];
+            const running = runSequentiallyWhile([1, 2, 3], controlled.operation, function(index, resultsSoFar) {
+                asked.push([index, [...resultsSoFar]]);
+                return true;
+            });
+            await flushPromiseCallbacks();
+            expect(controlled.started).toEqual([1]);
+
+            controlled.resolve(1);
+            await flushPromiseCallbacks();
+            expect(controlled.started).toEqual([1, 2]);
+
+            controlled.resolve(2);
+            await flushPromiseCallbacks();
+            controlled.resolve(3);
+
+            expect(await running).toEqual({ results: ['result 1', 'result 2', 'result 3'], stopped: false });
+            expect(asked).toEqual([
+                [0, []],
+                [1, ['result 1']],
+                [2, ['result 1', 'result 2']],
+            ]);
+            expect(controlled.largestInFlight()).toBe(1);
+        });
+
+        it('stops before the item it is told not to run, never starting it or any after it', async function() {
+            const controlled = createControlledOperation();
+            const running = runSequentiallyWhile([1, 2, 3, 4], controlled.operation, function(index) {
+                return index < 2;
+            });
+            await flushPromiseCallbacks();
+            controlled.resolve(1);
+            await flushPromiseCallbacks();
+            controlled.resolve(2);
+
+            expect(await running).toEqual({ results: ['result 1', 'result 2'], stopped: true });
+            expect(controlled.started).toEqual([1, 2]);
+        });
+
+        it('stops at the first failure, asking nothing after it', async function() {
+            const controlled = createControlledOperation();
+            const asked: number[] = [];
+            const outcome = runSequentiallyWhile([1, 2, 3], controlled.operation, function(index) {
+                asked.push(index);
+                return true;
+            }).then(
+                function() {
+                    return 'resolved';
+                },
+                function(error: unknown) {
+                    return error instanceof Error ? error.message : 'not an error';
+                },
+            );
+            await flushPromiseCallbacks();
+
+            controlled.resolve(1);
+            await flushPromiseCallbacks();
+            controlled.reject(2, new Error('second failed'));
+
+            expect(await outcome).toBe('second failed');
+            expect(controlled.started).toEqual([1, 2]);
+            expect(asked).toEqual([0, 1]);
+        });
+
+        it('resolves to no results, not stopped, for no items, never asking', async function() {
+            const asked: number[] = [];
+            expect(
+                await runSequentiallyWhile(
+                    [],
+                    async function() {
+                        return 1;
+                    },
+                    function(index) {
+                        asked.push(index);
+                        return false;
+                    },
+                ),
+            ).toEqual({ results: [], stopped: false });
+            expect(asked).toEqual([]);
         });
     });
 

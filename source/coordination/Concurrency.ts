@@ -5,6 +5,7 @@
  * `runWithConcurrencyLimit` is the primitive the other two are built on. `runSequentially` is a limit of
  * one, for work whose order is the point: creation order a server can observe, one physical device, a
  * rate limit that allows no overlap. `runConcurrently` is a limit of every item, for independent work.
+ * `runSequentiallyWhile` is `runSequentially` that may stop early, asked before each item whether to go on.
  *
  * All three share one failure contract, and it is the reason to reach for them over a hand-written loop
  * or a bare `Promise.all`. When an operation rejects, no item that has not started yet is started, every
@@ -99,4 +100,50 @@ export function runConcurrently<Item, Result>(
     operation: (item: Item, index: number) => Promise<Result>,
 ): Promise<Result[]> {
     return runWithConcurrencyLimit(items, Math.max(items.length, 1), operation);
+}
+
+/**
+ * What `runSequentiallyWhile` ran: the results of the items it ran, in item order, and whether it stopped
+ * before the last item because `shouldContinue` answered false.
+ */
+export interface SequentialRunOutcomeInterface<Result> {
+    results: Result[];
+    stopped: boolean;
+}
+
+/**
+ * Runs `operation` over the items one at a time, in item order, as `runSequentially` does, and asks
+ * `shouldContinue` before each item whether to go on. When it answers false, that item and every item after
+ * it never start, and the call resolves to the results so far with `stopped` true. It is never asked when
+ * there are no items, and an outcome that ran every item has `stopped` false.
+ *
+ * The failure contract is the same as its siblings': a rejection starts nothing after the failing item, and
+ * the returned promise rejects with its error, with nothing it started still running. Reach for it when the
+ * order is the point and the work may stop early on a budget or an answer: a round that reads at most what
+ * its time allows, a search that ends at the first match.
+ *
+ * @example
+ * const started = Date.now();
+ * // At least one log, then only while the round's budget lasts
+ * const read = await runSequentiallyWhile(logs, readLog, (index) => index === 0 || Date.now() - started < budget);
+ */
+export async function runSequentiallyWhile<Item, Result>(
+    items: readonly Item[],
+    operation: (item: Item, index: number) => Promise<Result>,
+    shouldContinue: (index: number, resultsSoFar: readonly Result[]) => boolean,
+): Promise<SequentialRunOutcomeInterface<Result>> {
+    const results: Result[] = [];
+    // One iterator walked by one worker, as runWithConcurrencyLimit's queue is, so each item starts only
+    // after the one before it settled.
+    const pendingEntries = items.entries();
+    let entry = pendingEntries.next();
+    while(!entry.done) {
+        const [index, item] = entry.value;
+        if(!shouldContinue(index, results)) {
+            return { results, stopped: true };
+        }
+        results.push(await operation(item, index));
+        entry = pendingEntries.next();
+    }
+    return { results, stopped: false };
 }
