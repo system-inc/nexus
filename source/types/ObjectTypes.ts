@@ -48,7 +48,7 @@ export type SignatureMethodDecoratorType<T> = (
 
 // Creates a type by extracting all the public properties of type T.
 export type PropertyInterface<T> = {
-    [K in keyof T as T[K] extends (...args: never[]) => unknown ? never : K]: T[K];
+    [K in keyof T as T[K] extends (...functionArguments: never[]) => unknown ? never : K]: T[K];
 };
 
 export type RequireOnlyOneType<T, Keys extends keyof T> = {

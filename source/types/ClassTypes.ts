@@ -18,7 +18,7 @@
  * ConstructorType at all, and nearly a thousand fail.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any[] is the only constructor-argument default compatible with tsyringe's InjectionToken
-export type ConstructorType<T = object, A extends unknown[] = any[]> = new (...args: A) => T;
+export type ConstructorType<T = object, A extends unknown[] = any[]> = new (...constructorArguments: A) => T;
 
 /*
  * An abstract constructor is never called with `new`, so its arguments matter only for what can be
@@ -26,7 +26,9 @@ export type ConstructorType<T = object, A extends unknown[] = any[]> = new (...a
  * AnyConstructorType can be an InjectionToken, which must be callable with `new`, so the reason
  * ConstructorType keeps `any[]` does not reach them.
  */
-export type AbstractConstructorType<T = object, A extends unknown[] = never[]> = abstract new (...args: A) => T;
+export type AbstractConstructorType<T = object, A extends unknown[] = never[]> = abstract new (
+    ...constructorArguments: A
+) => T;
 
 export type AnyConstructorType<T = object, A extends unknown[] = never[]> =
     ConstructorType<T, A> | AbstractConstructorType<T, A>;

@@ -8,5 +8,5 @@
 // Represents an abstract amount of work that can be executed.
 export interface ExecutableInterface<T extends unknown[] = []> {
     // Performs the work of the executable.
-    execute: (...args: T) => void | Promise<void>;
+    execute: (...executeArguments: T) => void | Promise<void>;
 }
