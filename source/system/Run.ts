@@ -112,7 +112,7 @@ export namespace Run {
         /*
          * `NodeJS.ProcessEnv` is an interface, so any package in the consuming project can widen
          * it, and Next.js does: it redeclares `NODE_ENV` as a required readonly field (its own
-         * source marks that a TODO). A caller of this function should not have to supply
+         * source marks that with a `TODO`). A caller of this function should not have to supply
          * NODE_ENV to spawn a child, so the public option stays a plain dictionary and the
          * narrowing happens here, at the one place the value crosses into Node's typings.
          *
