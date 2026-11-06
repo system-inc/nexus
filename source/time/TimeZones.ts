@@ -206,11 +206,11 @@ export function timeZoneMenuItems(localeCode = 'en'): TimeZoneMenuItemInterface[
     });
 
     // Sort by offset, then alphabetically by localized name
-    optionsWithOffset.sort(function(a, b) {
-        if(a.offsetMinutes !== b.offsetMinutes) {
-            return a.offsetMinutes - b.offsetMinutes;
+    optionsWithOffset.sort(function(left, right) {
+        if(left.offsetMinutes !== right.offsetMinutes) {
+            return left.offsetMinutes - right.offsetMinutes;
         }
-        return a.localizedName.localeCompare(b.localizedName, localeCode);
+        return left.localizedName.localeCompare(right.localizedName, localeCode);
     });
 
     // Return without the sorting helper fields

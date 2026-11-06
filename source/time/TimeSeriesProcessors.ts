@@ -56,9 +56,9 @@ function sortSpecializedIntervalData(
         case TimeIntervalKind.DayOfWeek: {
             // Sunday through Saturday. English, because these values arrive from the backend
             const dayOrder = localizedDayNames();
-            sorted.sort(function(a, b) {
-                const aIndex = dayOrder.indexOf(String(a.timeIntervalValue));
-                const bIndex = dayOrder.indexOf(String(b.timeIntervalValue));
+            sorted.sort(function(left, right) {
+                const aIndex = dayOrder.indexOf(String(left.timeIntervalValue));
+                const bIndex = dayOrder.indexOf(String(right.timeIntervalValue));
                 return aIndex - bIndex;
             });
             break;
@@ -66,9 +66,9 @@ function sortSpecializedIntervalData(
         case TimeIntervalKind.MonthOfYear: {
             // January through December, English for the same reason as the days above
             const monthOrder = localizedMonthNames();
-            sorted.sort(function(a, b) {
-                const aValue = String(a.timeIntervalValue);
-                const bValue = String(b.timeIntervalValue);
+            sorted.sort(function(left, right) {
+                const aValue = String(left.timeIntervalValue);
+                const bValue = String(right.timeIntervalValue);
                 // Handle both numeric (1-12) and string (January-December) formats
                 const aIndex = isNaN(Number(aValue)) ? monthOrder.indexOf(aValue) : Number(aValue) - 1;
                 const bIndex = isNaN(Number(bValue)) ? monthOrder.indexOf(bValue) : Number(bValue) - 1;
@@ -80,8 +80,8 @@ function sortSpecializedIntervalData(
         case TimeIntervalKind.DayOfMonth:
         case TimeIntervalKind.WeekOfYear: {
             // Sort numerically
-            sorted.sort(function(a, b) {
-                return Number(a.timeIntervalValue) - Number(b.timeIntervalValue);
+            sorted.sort(function(left, right) {
+                return Number(left.timeIntervalValue) - Number(right.timeIntervalValue);
             });
             break;
         }

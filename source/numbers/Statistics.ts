@@ -39,8 +39,8 @@ export function percentile(
 ): number {
     if(values.length === 0) return 0;
 
-    const sorted = [...values].sort(function(a, b) {
-        return a - b;
+    const sorted = [...values].sort(function(left, right) {
+        return left - right;
     });
 
     if(mode === 'FloorIndex') {
@@ -102,8 +102,8 @@ function calculateMode(values: readonly number[]): SummaryStatisticsInterface['m
     for(const [value, frequency] of frequencyMap) {
         if(frequency === maximumFrequency) modeValues.push(value);
     }
-    modeValues.sort(function(a, b) {
-        return a - b;
+    modeValues.sort(function(left, right) {
+        return left - right;
     });
 
     return { values: modeValues, frequency: maximumFrequency };
@@ -125,8 +125,8 @@ function describeSpread(standardDeviation: number, average: number): string {
 // Computes the standard descriptive-statistics bundle for a numeric dataset. Sorts a copy
 // internally; input is not mutated. Returns sensible zeros for an empty dataset.
 export function calculateSummaryStatistics(values: readonly number[]): SummaryStatisticsInterface {
-    const sorted = [...values].sort(function(a, b) {
-        return a - b;
+    const sorted = [...values].sort(function(left, right) {
+        return left - right;
     });
     const count = sorted.length;
 
