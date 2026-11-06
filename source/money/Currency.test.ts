@@ -119,12 +119,12 @@ describe('FormatCurrency', function() {
             });
 
             it('should handle Infinity gracefully', function() {
-                const resultPos = formatCurrency(Infinity);
-                const resultNeg = formatCurrency(-Infinity);
-                expect(typeof resultPos).toBe('string');
-                expect(typeof resultNeg).toBe('string');
-                expect(resultPos).toContain('∞');
-                expect(resultNeg).toContain('∞');
+                const resultPositive = formatCurrency(Infinity);
+                const resultNegative = formatCurrency(-Infinity);
+                expect(typeof resultPositive).toBe('string');
+                expect(typeof resultNegative).toBe('string');
+                expect(resultPositive).toContain('∞');
+                expect(resultNegative).toContain('∞');
             });
 
             it('should handle undefined options', function() {
