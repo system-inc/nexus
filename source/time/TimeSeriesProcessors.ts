@@ -343,7 +343,7 @@ export function mergeTimeSeriesData(
 export function calculateOptimalInterval(
     startDate: Date,
     endDate: Date,
-    MaximumDataPoints = 999,
+    maximumDataPoints = 999,
 ): TimeIntervalKindType {
     const minutes = differenceInMinutes(endDate, startDate);
     const hours = differenceInHours(endDate, startDate);
@@ -352,19 +352,19 @@ export function calculateOptimalInterval(
     const years = differenceInYears(endDate, startDate);
 
     // Choose the finest interval that stays within the data point limit
-    if(minutes <= MaximumDataPoints && minutes <= 360) {
+    if(minutes <= maximumDataPoints && minutes <= 360) {
         return TimeIntervalKind.Minute;
     }
-    if(hours <= MaximumDataPoints && hours <= 72) {
+    if(hours <= maximumDataPoints && hours <= 72) {
         return TimeIntervalKind.Hour;
     }
-    if(days <= MaximumDataPoints && days <= 90) {
+    if(days <= maximumDataPoints && days <= 90) {
         return TimeIntervalKind.Day;
     }
-    if(months <= MaximumDataPoints && months <= 36) {
+    if(months <= maximumDataPoints && months <= 36) {
         return TimeIntervalKind.Month;
     }
-    if(years <= MaximumDataPoints && years <= 10) {
+    if(years <= maximumDataPoints && years <= 10) {
         return TimeIntervalKind.Year;
     }
 

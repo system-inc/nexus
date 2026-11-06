@@ -429,13 +429,13 @@ describe('Constructor', function() {
             });
 
             test('should handle functions with modified name', function() {
-                function OriginalName() {
+                function originalName() {
                     // Empty: only its name is under test
                 }
-                Object.defineProperty(OriginalName, 'name', {
+                Object.defineProperty(originalName, 'name', {
                     value: 'ModifiedName',
                 });
-                expect(isConstructor(OriginalName)).toBe(true);
+                expect(isConstructor(originalName)).toBe(true);
             });
 
             test('should handle native constructors with unusual properties', function() {
