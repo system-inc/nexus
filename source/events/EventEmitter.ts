@@ -107,9 +107,9 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
 
     // Add a one-time event listener that will be automatically removed after being called
     once<K extends keyof T>(event: K, handler: EventHandlerType<T, K>): this {
-        const onceHandler: EventHandlerType<T, K> = (event_) => {
+        const onceHandler: EventHandlerType<T, K> = (payload) => {
             this.off(event, onceHandler);
-            return handler(event_);
+            return handler(payload);
         };
 
         return this.on(event, onceHandler);

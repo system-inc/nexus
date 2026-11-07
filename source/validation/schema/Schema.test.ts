@@ -95,7 +95,7 @@ describe('check', function() {
     });
 
     it('rejects a missing required key, admits a missing optional one', function() {
-        const { id: _id, ...withoutId } = validLedgerRow;
+        const { id, ...withoutId } = validLedgerRow;
         expect(ledgerRowSchema.check(withoutId)).toBe(false);
         expect(ledgerRowSchema.check({ ...validLedgerRow, note: 'kept' })).toBe(true);
         expect(ledgerRowSchema.check({ ...validLedgerRow, note: 7 })).toBe(false);

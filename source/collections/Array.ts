@@ -61,7 +61,7 @@ export function arrayCompact<T>(array: readonly (T | null | undefined)[]): T[] {
  * arrayFromLength(0, (index) => index) // Returns []
  */
 export function arrayFromLength<T>(length: number, elementAtIndex: (index: number) => T): T[] {
-    return Array.from({ length }, function(_element: unknown, index: number) {
+    return Array.from({ length }, function(element: unknown, index: number) {
         return elementAtIndex(index);
     });
 }

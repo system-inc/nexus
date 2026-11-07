@@ -129,7 +129,7 @@ export function jsonObjectFromValue(value: object): JsonObjectInterface {
  * stringifyJsonWithSortedKeys({ b: 2, a: [3, 1] }); // '{"a":[3,1],"b":2}'
  */
 export function stringifyJsonWithSortedKeys(value: unknown): string {
-    return JSON.stringify(value, function(_key, member: unknown) {
+    return JSON.stringify(value, function(key, member: unknown) {
         if(member === null || typeof member !== 'object' || Array.isArray(member)) {
             return member;
         }

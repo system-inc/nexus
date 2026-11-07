@@ -34,7 +34,7 @@ describe('FreeFilePath', function() {
         test('should give every one of many concurrent saves its own file', async function() {
             // Probing for a free name and writing it after hands several of these the same name, and
             // the later writes replace the earlier ones. Claiming the name in the write cannot.
-            const contents = Array.from({ length: 20 }, (_element, index) => `save ${index}`);
+            const contents = Array.from({ length: 20 }, (element, index) => `save ${index}`);
 
             const paths = await Promise.all(contents.map((content) => writeFileAtFreePath(indexedPath, 0, content)));
 

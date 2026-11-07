@@ -81,7 +81,7 @@ describe('parseJsonc', function() {
         ['a comma inside a string beside a bracket', '{ "a": ",]", "b": ",}" }'],
         ['a file of nothing but comments', '// emptied out\n/* nothing left */\n'],
         ['an empty file', ''],
-    ])('reads %s as the compiler does', function(_description, text) {
+    ])('reads %s as the compiler does', function(description, text) {
         expect(parseJsonc(text, 'case')).toEqual({ outcome: 'Parsed', value: parseWithCompiler(text) });
     });
 

@@ -79,7 +79,7 @@ describe('TimeMath', function() {
             ['endOfMonth', (date) => endOfMonth(date)],
         ];
 
-        it.each(cases)('%s leaves its input alone', function(_name, operation) {
+        it.each(cases)('%s leaves its input alone', function(name, operation) {
             const original = new Date(2026, 2, 15, 13, 45, 30, 500);
             const before = original.getTime();
 
@@ -137,7 +137,7 @@ describe('TimeMath', function() {
             ['years', addYears, subtractYears],
         ] as [string, (date: Date, amount: number) => Date, (date: Date, amount: number) => Date][])(
             'subtracting %s equals adding the negation',
-            function(_unit, add, subtract) {
+            function(unit, add, subtract) {
                 expect(subtract(date, 3)).toEqual(add(date, -3));
             },
         );

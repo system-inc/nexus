@@ -62,7 +62,7 @@ describe('base64url', function() {
 describe('base64', function() {
     // Larger than the chunk the encoder builds its binary string in, and not a multiple of it, so
     // the join across chunk boundaries and the short last chunk are both exercised.
-    const largeBytes = new Uint8Array(0x8000 * 2 + 7).map(function(_byte, index) {
+    const largeBytes = new Uint8Array(0x8000 * 2 + 7).map(function(byte, index) {
         return (index * 31) & 0xff;
     });
 
