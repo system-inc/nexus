@@ -2,6 +2,7 @@
 import {
     commandArgumentChoice,
     commandArgumentFlags,
+    optionalStringFlag,
     requiredStringFlag,
     stringFlag,
 } from '@nexus/source/command-line/CommandArguments';
@@ -26,6 +27,36 @@ describe('stringFlag', function() {
         expect(function() {
             requiredStringFlag(commandArgumentFlags(['--name=']), 'name');
         }).toThrow('Missing required --name <value>');
+    });
+});
+
+describe('optionalStringFlag', function() {
+    it('reads a flag given a value, in either form', function() {
+        expect(optionalStringFlag(commandArgumentFlags(['--cpc', '2.50']), 'cpc')).toBe('2.50');
+        expect(optionalStringFlag(commandArgumentFlags(['--cpc=2.50']), 'cpc')).toBe('2.50');
+    });
+
+    it('returns undefined when the flag is left out', function() {
+        expect(optionalStringFlag(commandArgumentFlags(['--status', 'ENABLED']), 'cpc')).toBeUndefined();
+    });
+
+    it('refuses a bare flag rather than reading it as true or as absent', function() {
+        expect(function() {
+            optionalStringFlag(commandArgumentFlags(['--cpc']), 'cpc');
+        }).toThrow('--cpc was given without a value, pass --cpc <value>');
+        expect(function() {
+            optionalStringFlag(commandArgumentFlags(['--cpc', '--status', 'ENABLED']), 'cpc');
+        }).toThrow('--cpc was given without a value, pass --cpc <value>');
+    });
+
+    it('refuses an empty flag the same way', function() {
+        expect(function() {
+            optionalStringFlag(commandArgumentFlags(['--cpc=']), 'cpc');
+        }).toThrow('--cpc was given without a value, pass --cpc <value>');
+    });
+
+    it('reads a flag named like an object prototype member as left out', function() {
+        expect(optionalStringFlag(commandArgumentFlags([]), 'constructor')).toBeUndefined();
     });
 });
 

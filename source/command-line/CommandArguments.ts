@@ -293,6 +293,22 @@ export function requiredStringFlag(flags: CommandArgumentFlagsType, key: string)
 }
 
 /**
+ * Reads an optional string flag that must carry a value whenever it appears. Returns `undefined` when
+ * the flag is left out, and throws a descriptive error when it is given bare or empty.
+ *
+ * Use this for a flag a command can run without but cannot act on half-given: a bare `--cpc` as the
+ * last argument means the operator meant to set a bid and lost the amount, which `stringFlag` would
+ * read as no flag at all and the command would run without it.
+ */
+export function optionalStringFlag(flags: CommandArgumentFlagsType, key: string): string | undefined {
+    const value = stringFlag(flags, key);
+    if(value === undefined && Object.hasOwn(flags, key)) {
+        throw new Error(`--${key} was given without a value, pass --${key} <value>`);
+    }
+    return value;
+}
+
+/**
  * Reads a number flag, falling back to `fallback` when the key is missing,
  * not a string, or not a finite number.
  */
