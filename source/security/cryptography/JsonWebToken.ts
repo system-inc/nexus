@@ -37,6 +37,7 @@ export type JsonWebTokenAlgorithmType = 'ES256' | 'RS256';
 export interface JsonWebTokenHeaderInterface {
     alg: JsonWebTokenAlgorithmType;
     kid?: string; // key id (APNs, and most OIDC providers, require this)
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- RFC 7515's header parameter, a wire key the token carries as-is
     typ?: string; // optional, defaults to 'JWT' when omitted
     [customField: string]: string | undefined;
 }
