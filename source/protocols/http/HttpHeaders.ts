@@ -9,6 +9,8 @@ export const HttpHeaderUserAgent = 'user-agent';
 export const HttpHeaderCookie = 'cookie';
 export const HttpHeaderSetCookie = 'set-cookie';
 export const HttpHeaderCacheControl = 'cache-control';
+export const HttpHeaderETag = 'etag';
+export const HttpHeaderIfNoneMatch = 'if-none-match';
 export const HttpHeaderConnection = 'connection';
 
 export const CloudflareHeaderCountry = 'cf-ipcountry';
