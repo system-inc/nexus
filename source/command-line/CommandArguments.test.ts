@@ -5,6 +5,7 @@ import {
     optionalStringFlag,
     requiredStringFlag,
     stringFlag,
+    unknownCommandArgumentFlag,
 } from '@nexus/source/command-line/CommandArguments';
 
 describe('stringFlag', function() {
@@ -85,5 +86,29 @@ describe('commandArgumentChoice', function() {
         expect(error).toHaveBeenCalledWith('Unknown --quality Ultra. Valid values: Low, Medium, High');
         exit.mockRestore();
         error.mockRestore();
+    });
+});
+
+describe('unknownCommandArgumentFlag', function() {
+    const knownFlags = ['--json', '--task'];
+
+    it('answers null when every flag is known, a word that is no flag passed over', function() {
+        expect(unknownCommandArgumentFlag(['proof', '--task', 'b8hgwg6', '--json'], knownFlags)).toBeNull();
+        expect(unknownCommandArgumentFlag([], knownFlags)).toBeNull();
+    });
+
+    it('matches a --flag=value by its flag', function() {
+        expect(unknownCommandArgumentFlag(['--task=b8hgwg6'], knownFlags)).toBeNull();
+        expect(unknownCommandArgumentFlag(['--stat=Queued'], knownFlags)).toBe('--stat');
+    });
+
+    it('answers the first unknown flag, whether first or later', function() {
+        expect(unknownCommandArgumentFlag(['--stat', 'Queued', '--json'], knownFlags)).toBe('--stat');
+        expect(unknownCommandArgumentFlag(['--json', '--task', 'x', '--folow', '--quite'], knownFlags)).toBe('--folow');
+    });
+
+    it('reads nothing after a bare --, which is body', function() {
+        expect(unknownCommandArgumentFlag(['--json', '--', 'go', 'test', '--count=1'], knownFlags)).toBeNull();
+        expect(unknownCommandArgumentFlag(['--stat', '--', '--json'], knownFlags)).toBe('--stat');
     });
 });

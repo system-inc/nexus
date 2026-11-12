@@ -501,33 +501,47 @@ export function commandArgumentPositionalValues(commandArguments: string[], valu
 }
 
 /*
+ * The first `--flag` a verb does not know, or null when it knows every one: the reading
+ * rejectUnknownCommandArgumentFlags exits on, for a verb that answers an unknown flag its own way
+ * (an exit code of its own, its usage line) instead of exiting the process.
+ *
+ * Scanning stops at the first bare `--`, since everything after the sentinel is body. A word that
+ * doesn't start with `--` is passed over, and a `--flag=value` is matched by its flag alone.
+ */
+export function unknownCommandArgumentFlag(commandArguments: string[], knownFlags: string[]): string | null {
+    for(const argument of commandArguments) {
+        if(argument === '--') return null;
+        if(!argument.startsWith('--')) continue;
+        // Split a `--flag=value` down to the flag name before matching
+        const flagName = argument.includes('=') ? argument.slice(0, argument.indexOf('=')) : argument;
+        if(!knownFlags.includes(flagName)) return flagName;
+    }
+    return null;
+}
+
+/*
  * Rejects a leading `--flag` the verb does not know, guarding against silent flag-swallow.
  *
  * Without this, commandArgumentPositionalValues drops an unrecognized flag and lets its value fall
  * through into the positionals, so a fat-fingered `--text-file /tmp/x.md` becomes literal message
  * body and is delivered with zero signal.
  *
- * Scanning stops at the first bare `--`, since everything after the sentinel is body. A message that
- * must start with `--` passes it after the sentinel or via --body-file. Call this before
- * commandArgumentPositionalValues, and list every flag the verb accepts in `knownFlags`.
+ * The flag is read by unknownCommandArgumentFlag, so a message that must start with `--` passes it
+ * after the sentinel or via --body-file. Call this before commandArgumentPositionalValues, and list
+ * every flag the verb accepts in `knownFlags`.
  */
 export function rejectUnknownCommandArgumentFlags(
     commandArguments: string[],
     knownFlags: string[],
     verb: string,
 ): void {
-    for(const argument of commandArguments) {
-        if(argument === '--') break;
-        if(!argument.startsWith('--')) continue;
-        // Split a `--flag=value` down to the flag name before matching
-        const flagName = argument.includes('=') ? argument.slice(0, argument.indexOf('=')) : argument;
-        if(knownFlags.includes(flagName)) continue;
-        exitProcessWithError(
-            `${verb}: unknown flag '${flagName}' — valid flags: ${knownFlags.join(', ')}. ` +
-                `(If this is meant as message text, pass the body via --body-file <path>, ` +
-                `or put a bare -- before it to end flag parsing.)`,
-        );
-    }
+    const flagName = unknownCommandArgumentFlag(commandArguments, knownFlags);
+    if(flagName === null) return;
+    exitProcessWithError(
+        `${verb}: unknown flag '${flagName}' — valid flags: ${knownFlags.join(', ')}. ` +
+            `(If this is meant as message text, pass the body via --body-file <path>, ` +
+            `or put a bare -- before it to end flag parsing.)`,
+    );
 }
 
 // Resolves an enum value ignoring case and punctuation, so `message`, `tool-call`, and `toolcall`
