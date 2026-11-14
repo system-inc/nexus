@@ -1,0 +1,75 @@
+// Dependencies - Node
+import * as NodeAssert from 'node:assert/strict';
+import { test } from 'node:test';
+
+// Dependencies - Nexus
+import {
+    bigIntToBytes,
+    bytesToBigInt,
+    bytesToHex,
+    hexToBytes,
+    latin1ToBytes,
+} from '@nexus/source/encoding/ByteEncoding';
+import type { RecursiveLengthPrefixItemType } from '@nexus/source/encoding/RecursiveLengthPrefix';
+import { recursiveLengthPrefixDecode, recursiveLengthPrefixEncode } from '@nexus/source/encoding/RecursiveLengthPrefix';
+
+// Dependencies - Local Components
+import invalidRlpTests from './fixtures/EthereumInvalidRlpTest.json' with { type: 'json' };
+import rlpTests from './fixtures/EthereumRlpTest.json' with { type: 'json' };
+
+/*
+ * The fixtures are the Ethereum Foundation's shared client tests, `RLPTests/rlptest.json` and
+ * `RLPTests/invalidRLPTest.json` at `https://github.com/ethereum/tests/tree/c67e485ff8b5be9abc8ad15345ec21aa22e290d9/RLPTests`.
+ * In the valid set a string input is its characters as bytes, a JSON number is an integer, a string
+ * starting with # is a big integer in decimal, and an array is a list. The invalid set is encodings
+ * every client must refuse to decode.
+ */
+
+// A test input as the item it stands for.
+function itemOf(input: unknown): RecursiveLengthPrefixItemType {
+    if(typeof input === 'number') {
+        return bigIntToBytes(BigInt(input));
+    }
+    if(typeof input === 'string') {
+        return input.startsWith('#') ? bigIntToBytes(BigInt(input.slice(1))) : latin1ToBytes(input);
+    }
+    if(Array.isArray(input)) {
+        return input.map(itemOf);
+    }
+    throw new Error(`Unexpected RLP test input ${String(input)}`);
+}
+
+// An item as nested hex, so two items compare by value.
+function hexTree(item: RecursiveLengthPrefixItemType): unknown {
+    return item instanceof Uint8Array ? bytesToHex(item) : item.map(hexTree);
+}
+
+void test('every encoding in ethereum/tests rlptest.json, and each decodes back to its item', function() {
+    const entries = Object.entries(rlpTests);
+    NodeAssert.equal(entries.length, 28);
+    for(const [name, rlpTest] of entries) {
+        const item = itemOf(rlpTest.in);
+        const encoded = recursiveLengthPrefixEncode(item);
+        NodeAssert.equal(`0x${bytesToHex(encoded)}`, rlpTest.out.toLowerCase(), name);
+        NodeAssert.deepEqual(hexTree(recursiveLengthPrefixDecode(encoded)), hexTree(item), name);
+    }
+});
+
+void test('every encoding in ethereum/tests invalidRLPTest.json is refused', function() {
+    const entries = Object.entries(invalidRlpTests);
+    NodeAssert.equal(entries.length, 26);
+    for(const [name, invalidTest] of entries) {
+        const hex = invalidTest.out.replace(/^0x/, '');
+        NodeAssert.throws(() => recursiveLengthPrefixDecode(hexToBytes(hex)), RangeError, name);
+    }
+});
+
+void test('integers are minimal big-endian bytes, and zero is the empty string', function() {
+    NodeAssert.equal(bytesToHex(bigIntToBytes(0n)), '');
+    NodeAssert.equal(bytesToHex(bigIntToBytes(0x0400n)), '0400');
+    NodeAssert.equal(bytesToHex(bigIntToBytes(1n, 4)), '00000001');
+    NodeAssert.equal(bytesToBigInt(new Uint8Array()), 0n);
+    NodeAssert.equal(bytesToBigInt(hexToBytes('00ff')), 255n);
+    NodeAssert.throws(() => bigIntToBytes(256n, 1), RangeError);
+    NodeAssert.throws(() => bigIntToBytes(-1n), RangeError);
+});

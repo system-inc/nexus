@@ -220,6 +220,39 @@ export function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
     return bytes;
 }
 
+/*
+ * Reads bytes as one unsigned big-endian integer. Empty bytes read as zero, which is how the
+ * length-prefixed and fixed-width formats that carry integers this way (RLP, a 32-byte curve scalar)
+ * spell zero.
+ */
+export function bytesToBigInt(input: ArrayBuffer | ArrayBufferView): bigint {
+    const hex = bytesToHex(input);
+    return hex === '' ? 0n : BigInt(`0x${hex}`);
+}
+
+/*
+ * Writes a non-negative integer as unsigned big-endian bytes, the inverse of bytesToBigInt. With a
+ * length, the bytes are left-padded with zeros to exactly that many, and a value too wide for it
+ * throws rather than losing its high bytes. Without one, the bytes are as few as hold the value, and
+ * zero is no bytes at all.
+ */
+export function bigIntToBytes(value: bigint, length?: number): Uint8Array<ArrayBuffer> {
+    if(value < 0n) {
+        throw new RangeError(`bigIntToBytes takes a non-negative integer, got ${value}`);
+    }
+    let hex = value === 0n ? '' : value.toString(16);
+    if(hex.length % 2 === 1) {
+        hex = `0${hex}`;
+    }
+    if(length !== undefined) {
+        if(hex.length > length * 2) {
+            throw new RangeError(`${value} does not fit in ${length} bytes`);
+        }
+        hex = hex.padStart(length * 2, '0');
+    }
+    return hexToBytes(hex);
+}
+
 /**
  * Decodes raw bytes as UTF-8 text — the inverse of {@link utf8ToBytes},
  * and the replacement for `buffer.toString('utf8')`.
