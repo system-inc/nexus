@@ -239,8 +239,11 @@ export function secp256k1PointsToAffine(points: readonly Secp256k1PointInterface
     return affinePoints;
 }
 
-// The point with this x whose y has the given parity (0 even, 1 odd), or null when x is not on the curve.
-function pointFromX(x: bigint, yParity: number): Secp256k1PointInterface | null {
+/*
+ * The point with this x whose y has the given parity (0 even, 1 odd), or null when x is not on the
+ * curve. `BIP-340`'s lift_x is this with parity 0.
+ */
+export function secp256k1PointFromX(x: bigint, yParity: number): Secp256k1PointInterface | null {
     if(x >= Secp256k1FieldPrime) {
         return null;
     }
@@ -270,7 +273,7 @@ export function secp256k1PointFromBytes(bytes: Uint8Array): Secp256k1PointInterf
         return { x, y, z: 1n };
     }
     if(bytes.length === 33 && (bytes[0] === 0x02 || bytes[0] === 0x03)) {
-        const point = pointFromX(bytesToBigInt(bytes.subarray(1)), bytes[0] === 0x03 ? 1 : 0);
+        const point = secp256k1PointFromX(bytesToBigInt(bytes.subarray(1)), bytes[0] === 0x03 ? 1 : 0);
         if(point === null) {
             throw new RangeError('Those bytes are not a point on secp256k1.');
         }
@@ -469,7 +472,7 @@ export function secp256k1RecoverPublicKey(
     if(signature.recovery !== 0 && signature.recovery !== 1) {
         throw new RangeError(`A recovery id is 0 or 1, not ${signature.recovery}.`);
     }
-    const noncePoint = pointFromX(signature.r, signature.recovery);
+    const noncePoint = secp256k1PointFromX(signature.r, signature.recovery);
     if(noncePoint === null) {
         throw new RangeError('That signature names no point on secp256k1.');
     }
