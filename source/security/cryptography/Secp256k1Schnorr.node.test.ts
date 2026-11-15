@@ -4,11 +4,7 @@ import { test } from 'node:test';
 
 // Dependencies - Nexus
 import { bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
-import {
-    schnorrPublicKey,
-    schnorrSign,
-    schnorrVerify,
-} from '@nexus/source/security/cryptography/Secp256k1Schnorr';
+import { schnorrPublicKey, schnorrSign, schnorrVerify } from '@nexus/source/security/cryptography/Secp256k1Schnorr';
 
 // Dependencies - Local Components
 import bip340 from './fixtures/Bip340TestVectors.json' with { type: 'json' };
@@ -23,7 +19,11 @@ import bip340 from './fixtures/Bip340TestVectors.json' with { type: 'json' };
 void test('every BIP-340 signing vector signs to the published signature and public key', function() {
     for(const vector of bip340.vectors.filter((candidate) => candidate.secretKey !== '')) {
         const privateKey = hexToBytes(vector.secretKey);
-        NodeAssert.equal(bytesToHex(schnorrPublicKey(privateKey)).toUpperCase(), vector.publicKey, `vector ${vector.index}`);
+        NodeAssert.equal(
+            bytesToHex(schnorrPublicKey(privateKey)).toUpperCase(),
+            vector.publicKey,
+            `vector ${vector.index}`,
+        );
         const signature = schnorrSign(hexToBytes(vector.message), privateKey, hexToBytes(vector.auxiliaryRandom));
         NodeAssert.equal(bytesToHex(signature).toUpperCase(), vector.signature, `vector ${vector.index}`);
     }

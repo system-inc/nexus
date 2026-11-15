@@ -141,7 +141,10 @@ export function schnorrSign(
     const challenge = scalarModulo(
         bytesToBigInt(sha256Tagged('BIP0340/challenge', nonceXBytes, publicKeyBytes, message)),
     );
-    const signature = concatenateBytes([nonceXBytes, bigIntToBytes(scalarModulo(nonce + challenge * signingScalar), 32)]);
+    const signature = concatenateBytes([
+        nonceXBytes,
+        bigIntToBytes(scalarModulo(nonce + challenge * signingScalar), 32),
+    ]);
     if(!schnorrVerify(signature, message, publicKeyBytes)) {
         throw new RangeError('The BIP-340 signature did not verify. Nothing was returned.');
     }

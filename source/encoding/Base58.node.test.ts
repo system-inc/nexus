@@ -3,12 +3,7 @@ import * as NodeAssert from 'node:assert/strict';
 import { test } from 'node:test';
 
 // Dependencies - Nexus
-import {
-    base58CheckDecode,
-    base58CheckEncode,
-    base58Decode,
-    base58Encode,
-} from '@nexus/source/encoding/Base58';
+import { base58CheckDecode, base58CheckEncode, base58Decode, base58Encode } from '@nexus/source/encoding/Base58';
 import { bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 
 // Dependencies - Local Components
