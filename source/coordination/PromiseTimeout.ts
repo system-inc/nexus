@@ -1,0 +1,38 @@
+/*
+ * A deadline on a promise someone else started.
+ *
+ * `waitUntil` in `Delay.ts` next door gives up on a condition it keeps asking; this gives up on one
+ * promise it can only wait for, such as a lookup or a request with no timeout of its own. The work
+ * itself isn't cancelled, since a promise can't be: a caller that owns a way to stop it (an
+ * `AbortController`, a resolver's `cancel`) stops it once the timeout rejects.
+ */
+
+/**
+ * Settles as the promise settles, with its value or its own error, unless the timeout passes first, in
+ * which case it rejects saying what it was waiting for. Its timer is cleared the moment the promise
+ * settles, so a promise that answers in time leaves nothing behind to hold the process open.
+ *
+ * @example
+ * const addresses = await promiseWithTimeout(resolver.resolve4(name), 5_000, `the DNS seed ${name}`);
+ */
+export function promiseWithTimeout<Value>(
+    promise: Promise<Value>,
+    timeoutInMilliseconds: number,
+    description: string,
+): Promise<Value> {
+    if(!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0) {
+        throw new RangeError(
+            `timeoutInMilliseconds must be a finite number of at least 0, got ${timeoutInMilliseconds}`,
+        );
+    }
+    return new Promise(function(resolve, reject) {
+        const timer = setTimeout(function() {
+            reject(new Error(`Timed out after ${timeoutInMilliseconds} ms waiting for ${description}`));
+        }, timeoutInMilliseconds);
+        promise
+            .finally(function() {
+                clearTimeout(timer);
+            })
+            .then(resolve, reject);
+    });
+}

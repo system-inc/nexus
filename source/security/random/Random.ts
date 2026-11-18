@@ -48,3 +48,50 @@ export function generateRandomToken(length: number): string {
 export function generateRandomIdentifier(length: number, customizedCharacterSet?: string): string {
     return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet);
 }
+
+/**
+ * Returns a uniformly random integer from 0 up to, not including, count, drawn from a CSPRNG
+ * (`crypto.getRandomValues`).
+ *
+ * Uses rejection sampling over 32-bit words, as randomStringFromCharacterSet does over bytes: a word
+ * at or above the largest multiple of count is drawn again, since `word % count` alone would favor the
+ * smaller results. Count is from 1 to 2^32, the most a 32-bit word can choose among.
+ *
+ * @example
+ * const index = randomIntegerBelow(items.length);
+ */
+export function randomIntegerBelow(count: number): number {
+    if(!Number.isInteger(count) || count < 1 || count > 0x1_0000_0000) {
+        throw new RangeError(`count must be an integer from 1 to 2^32, got ${count}`);
+    }
+    // Largest multiple of count representable in a 32-bit word; words at or above it are rejected.
+    const limit = Math.floor(0x1_0000_0000 / count) * count;
+    const word = new Uint32Array(1);
+    for(;;) {
+        crypto.getRandomValues(word);
+        const value = word[0] ?? 0;
+        if(value < limit) {
+            return value % count;
+        }
+    }
+}
+
+/**
+ * Returns a copy of the items in a uniformly random order, every ordering equally likely, drawn from a
+ * CSPRNG through randomIntegerBelow. The input is left as it was.
+ *
+ * The inside-out Fisher-Yates shuffle: each item in turn takes a random position among those filled so
+ * far, and whatever held that position moves to the end. `splice` does both in one call: it puts the
+ * item at the chosen position and hands back what was there, which `push` appends; when the chosen
+ * position is the end itself, nothing was there and the item simply lands at the end.
+ *
+ * @example
+ * const order = randomShuffled(peers);
+ */
+export function randomShuffled<Item>(items: readonly Item[]): Item[] {
+    const result: Item[] = [];
+    items.forEach(function(item, index) {
+        result.push(...result.splice(randomIntegerBelow(index + 1), 1, item));
+    });
+    return result;
+}
