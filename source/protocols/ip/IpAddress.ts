@@ -31,6 +31,27 @@ export function isIpAddress(value: string): boolean {
     return isIpV4Address(value) || isIpV6Address(value);
 }
 
+/*
+ * The broadcast address of the IPv4 network an address sits on: the address with every host bit set, the host bits
+ * being the ones its netmask leaves clear. 10.10.102.1 under 255.255.0.0 broadcasts on 10.10.255.255. Throws when
+ * either isn't an IPv4 address.
+ */
+export function ipV4BroadcastAddress(address: string, netmask: string): string {
+    if(!isIpV4Address(address) || !isIpV4Address(netmask)) {
+        throw new Error(`"${address}" under "${netmask}" isn't an IPv4 address and netmask.`);
+    }
+    const netmaskOctets = netmask.split('.').map(Number);
+    return address
+        .split('.')
+        .map(function(octet, index) {
+            // Both were checked as four octets above, so a missing mask octet can't happen; 255 would keep the
+            // address octet as it is if it somehow did
+            const netmaskOctet = netmaskOctets[index] ?? 255;
+            return Number(octet) | (~netmaskOctet & 0xff);
+        })
+        .join('.');
+}
+
 /**
  * Checks if an IP address is in a private/internal network range
  * This includes:
