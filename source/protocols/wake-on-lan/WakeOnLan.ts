@@ -96,10 +96,7 @@ export class WakeOnLanSender {
      * The addresses default to every local broadcast and the port to the discard port; a caller names its own to
      * reach one network only, or a test its own loopback listener.
      */
-    static async open(
-        macAddress: string,
-        options?: { addresses?: string[]; port?: number },
-    ): Promise<WakeOnLanSender> {
+    static async open(macAddress: string, options?: { addresses?: string[]; port?: number }): Promise<WakeOnLanSender> {
         const magicPacket = wakeOnLanMagicPacket(macAddress);
         const socket = NodeDgram.createSocket('udp4');
         await new Promise<void>(function(resolve, reject) {
@@ -128,16 +125,16 @@ export class WakeOnLanSender {
             this.addresses.map(
                 (address) =>
                     new Promise<{ address: string; error: Error | null }>((resolve) => {
-                    // Node refuses a bad port or address by throwing here rather than through the callback
-                    try {
-                        this.socket.send(this.magicPacket, this.port, address, function(error) {
-                            resolve({ address, error: error === null ? null : errorFromUnknown(error) });
-                        });
-                    }
-                    catch(error) {
-                        resolve({ address, error: errorFromUnknown(error) });
-                    }
-                }),
+                        // Node refuses a bad port or address by throwing here rather than through the callback
+                        try {
+                            this.socket.send(this.magicPacket, this.port, address, function(error) {
+                                resolve({ address, error: error === null ? null : errorFromUnknown(error) });
+                            });
+                        }
+                        catch(error) {
+                            resolve({ address, error: errorFromUnknown(error) });
+                        }
+                    }),
             ),
         );
         return {
