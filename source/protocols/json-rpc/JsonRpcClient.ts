@@ -107,7 +107,6 @@ export class JsonRpcClient {
         isResult: CheckableType<ResultType>,
     ): Promise<ResultType> {
         const identifier = this.nextIdentifier++;
-        // cohere-disable-next-line structure/network-no-direct-fetch -- Nexus sits below Structure's NetworkService and can't import it; this client carries its own timeout and retry
         const response = await fetch(this.url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },

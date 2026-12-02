@@ -25,14 +25,14 @@ export function promiseWithTimeout<Value>(
             `timeoutInMilliseconds must be a finite number of at least 0, got ${timeoutInMilliseconds}`,
         );
     }
-    return new Promise(function(resolve, reject) {
-        const timer = setTimeout(function() {
+    // A promise's executor runs at once, so the timer is set before the race starts and the finally can clear it
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>(function(resolveNever, reject) {
+        timer = setTimeout(function() {
             reject(new Error(`Timed out after ${timeoutInMilliseconds} ms waiting for ${description}`));
         }, timeoutInMilliseconds);
-        promise
-            .finally(function() {
-                clearTimeout(timer);
-            })
-            .then(resolve, reject);
+    });
+    return Promise.race([promise, timeout]).finally(function() {
+        clearTimeout(timer);
     });
 }
