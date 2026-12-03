@@ -752,9 +752,11 @@ export const BaseFaultErrors = {
      * middleware returning a `Response` on a path that can only carry a throw;
      * `ResolverMetadataMissing` is an operation reaching the middleware with no
      * entry in the metadata storage, which means the resolver was never
-     * collected.
+     * collected. `ResolverNotConstructor` and `RequestContextMissing` are the
+     * resolver container being handed something it cannot build from: a
+     * resolver that is not a class, or resolver data with no request context.
      *
-     * 500 for all three: the schema, the middleware, and the resolver registry
+     * 500 for all of them: the schema, the middleware, and the resolver registry
      * are ours, so a caller cannot send a query that makes any of them right.
      * The field name is carried for the metadata case because it is the name we
      * declared, and it is the whole diagnosis.
@@ -762,7 +764,12 @@ export const BaseFaultErrors = {
     GraphQlWiringInvalid: {
         statusCode: 500,
         data: typeOnly<{
-            reason: 'NoResolvers' | 'MiddlewareReturnedResponse' | 'ResolverMetadataMissing';
+            reason:
+                | 'NoResolvers'
+                | 'MiddlewareReturnedResponse'
+                | 'ResolverMetadataMissing'
+                | 'ResolverNotConstructor'
+                | 'RequestContextMissing';
             fieldName: string | null;
         }>(),
     },
