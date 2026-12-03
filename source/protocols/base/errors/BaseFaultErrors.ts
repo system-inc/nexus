@@ -204,6 +204,20 @@ export const BaseFaultErrors = {
     },
 
     /**
+     * A column transformer was handed a value that is not the shape it converts.
+     *
+     * The ORM hands a transformer the raw database value on the way in and the entity's property
+     * value on the way out, neither checked against the transformer's types, so the transformer
+     * checks it. A transformer is shared and never learns its table or column, so this names the
+     * transformer and the direction; the ORM raises it as the cause of {@link OrmColumnTransformFailed},
+     * which adds the table and column.
+     */
+    OrmColumnValueShapeInvalid: {
+        statusCode: 500,
+        data: typeOnly<{ transformerName: string; direction: 'FromDatabase' | 'ToDatabase' }>(),
+    },
+
+    /**
      * A conditional mutation was given conditions that address every row.
      *
      * 422 rather than 500, and the one exception to the note above: nothing is
@@ -1000,6 +1014,19 @@ export const BaseFaultErrors = {
      * of here.
      */
     QueueProcessorContainerMissing: { statusCode: 500 },
+
+    /**
+     * A queue processor was handed a message payload that is not the shape it processes.
+     *
+     * The consumer keys processors by message type and hands each one the payload as it came off the
+     * queue, so a processor checks it before acting. Raised rather than acknowledged, so the platform
+     * retries the message and then sends it to the queue's dead-letter queue, where it can be read,
+     * instead of dropping it unseen.
+     */
+    QueueMessagePayloadInvalid: {
+        statusCode: 500,
+        data: typeOnly<{ messageType: string }>(),
+    },
 
     // ORM declarations and lifecycle
 
