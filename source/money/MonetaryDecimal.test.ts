@@ -398,6 +398,16 @@ describe('MonetaryDecimalTransformer', function() {
             expect(result?.toNumber()).toBe(999999999);
         });
 
+        it('should read a numeric column a driver hands back as a number', function() {
+            expect(transformer.from(12345)?.toNumber()).toBe(12345);
+        });
+
+        it('should refuse a raw value that is no kind of amount', function() {
+            expect(function() {
+                transformer.from({ cents: 12345 });
+            }).toThrow('MonetaryDecimalTransformer reads only a number, a numeric string or a bigint');
+        });
+
         it('should throw error for non-integer strings', function() {
             expect(() => transformer.from('123.45')).toThrow('MonetaryDecimal can only accept integer[cent] values');
         });
@@ -406,6 +416,14 @@ describe('MonetaryDecimalTransformer', function() {
             expect(() => transformer.from('invalid')).toThrow();
             expect(() => transformer.from('abc123')).toThrow();
             expect(() => transformer.from('')).toThrow();
+        });
+    });
+
+    describe('what the transformer refuses to write', function() {
+        it('should refuse an entity value that is not a MonetaryDecimal, rather than write its text', function() {
+            expect(function() {
+                transformer.to({ cents: 12345 });
+            }).toThrow('MonetaryDecimalTransformer writes only a MonetaryDecimal');
         });
     });
 
