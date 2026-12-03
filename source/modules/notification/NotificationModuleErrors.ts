@@ -145,6 +145,19 @@ export const NotificationModuleErrors = {
     },
 
     /**
+     * A channel driver was handed a destination or a notification that is not its channel's shape.
+     *
+     * The notification service keys drivers by channel and hands each one the destination settings
+     * read from storage and the notification its composer built, so a driver checks both before it
+     * sends. A wrong shape is a fault on our side, a stored row or a composer that disagrees with the
+     * channel, never the caller's, so it carries a 500 and names which input failed.
+     */
+    NotificationChannelInputInvalid: {
+        statusCode: 500,
+        data: typeOnly<{ channelType: string; input: 'Destination' | 'Notification' }>(),
+    },
+
+    /**
      * A destination was resolved but is switched off.
      *
      * Not a fault and not a caller mistake: the account turned the destination
