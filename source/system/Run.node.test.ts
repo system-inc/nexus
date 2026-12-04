@@ -88,11 +88,18 @@ function grandchildSource(goPath: string, answerPath: string): string {
     ].join('\n');
 }
 
-// A child that starts the grandchild with its own standard output, says the grandchild started, then runs the rest.
-function childStartingGrandchild(goPath: string, answerPath: string, rest: string): string {
+// A child that starts the grandchild holding one of its own output streams, standard output unless told otherwise, says
+// the grandchild started, then runs the rest.
+function childStartingGrandchild(
+    goPath: string,
+    answerPath: string,
+    rest: string,
+    held: Run.OutputStreamType = 'stdout',
+): string {
+    const stdio = held === 'stdout' ? ['ignore', 'inherit', 'ignore'] : ['ignore', 'ignore', 'inherit'];
     return [
         `const NodeChildProcess = require('node:child_process');`,
-        `NodeChildProcess.spawn(process.execPath, ['-e', ${JSON.stringify(grandchildSource(goPath, answerPath))}], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`,
+        `NodeChildProcess.spawn(process.execPath, ['-e', ${JSON.stringify(grandchildSource(goPath, answerPath))}], { stdio: ${JSON.stringify(stdio)} }).unref();`,
         `process.stdout.write('started\\n');`,
         rest,
     ].join('\n');
@@ -239,6 +246,30 @@ void test('output a grandchild holds open past the bound is let go and said', as
         output: collected.output,
         heldOutputBoundMilliseconds: 300,
     });
+    NodeAssert.deepEqual(end, { code: 0, signal: null, heldOutput: true });
+    NodeAssert.equal(collected.standardOutput(), 'started\n');
+    NodeAssert.ok(Date.now() - startedAt < 5000);
+
+    // Let the grandchild end on its own.
+    NodeFileSystem.writeFileSync(goPath, 'go');
+    NodeAssert.equal(await waitForFile(answerPath), 'alive');
+});
+
+void test('standard error a grandchild holds open past the bound is let go too', async function() {
+    const goPath = NodePath.join(temporaryDirectory, 'held-error-go');
+    const answerPath = NodePath.join(temporaryDirectory, 'held-error-answer');
+    const collected = collectOutput();
+    const startedAt = Date.now();
+    const end = await Run.runChild(
+        process.execPath,
+        ['-e', childStartingGrandchild(goPath, answerPath, '', 'stderr')],
+        {
+            environment: {},
+            standardInput: new Uint8Array(0),
+            output: collected.output,
+            heldOutputBoundMilliseconds: 300,
+        },
+    );
     NodeAssert.deepEqual(end, { code: 0, signal: null, heldOutput: true });
     NodeAssert.equal(collected.standardOutput(), 'started\n');
     NodeAssert.ok(Date.now() - startedAt < 5000);
