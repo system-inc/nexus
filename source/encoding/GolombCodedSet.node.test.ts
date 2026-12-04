@@ -13,7 +13,7 @@ import {
     golombRiceDecode,
     golombRiceEncode,
 } from '@nexus/source/encoding/GolombCodedSet';
-import { sipHash24 } from '@nexus/source/security/cryptography/SipHash';
+import { sipHash24 } from '@nexus/source/encoding/hashing/SipHash';
 
 /*
  * The examples here are worked by hand from `BIP-158`'s "Golomb-Coded Sets" section, bit by bit. The

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 // Dependencies - Nexus
 import { byteView, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sipHash24 } from '@nexus/source/security/cryptography/SipHash';
+import { sipHash24 } from '@nexus/source/encoding/hashing/SipHash';
 
 // Dependencies - Local Components
 import sipHashVectors from './fixtures/SipHashReferenceVectors.json' with { type: 'json' };

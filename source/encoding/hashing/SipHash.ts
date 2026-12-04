@@ -8,6 +8,10 @@
  * rounds per 8-byte little-endian message word, a last word holding the leftover bytes and the
  * message length's low byte, then 0xff into the third word and four more rounds.
  *
+ * It lives under encoding, not security, because no adversary exists where it is used: a filter's key
+ * is its block's hash, which anyone can read, so the hash only addresses content. security/cryptography
+ * stays the folder where every import guards a secret.
+ *
  * Each 64-bit word is held as two 32-bit halves, as Keccak.ts holds its lanes, so the rounds run on
  * plain numbers rather than BigInt. A light client hashes every wallet script once per block it
  * checks, tens of thousands of blocks over, so the hash is on its hot path. Only the result is a
