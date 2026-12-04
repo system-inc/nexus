@@ -16,7 +16,7 @@
  * what belongs at the junction.
  *
  * Pure data, no imports. Projects can still inject their own pricing table over it via
- * ProjectSettings.localization.currencyPrices; this is the default every project starts from.
+ * Project.localization.currencyPrices; this is the default every project starts from.
  */
 
 // Interface - CurrencyInterface
