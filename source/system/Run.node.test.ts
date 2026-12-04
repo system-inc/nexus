@@ -1,0 +1,327 @@
+// Dependencies - Node
+import * as NodeAssert from 'node:assert/strict';
+import * as NodeFileSystem from 'node:fs';
+import * as NodeOperatingSystem from 'node:os';
+import * as NodePath from 'node:path';
+import { after, test } from 'node:test';
+
+// Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { Run } from '@nexus/source/system/Run';
+
+/*
+ * These run real children, each a Node process started with `-e`, because what the layer promises
+ * (which variables a child sees, what it reads, which process a stop reaches) is only true of a
+ * real process. Nothing here reaches past this machine.
+ */
+const temporaryDirectory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'run-'));
+
+after(function() {
+    NodeFileSystem.rmSync(temporaryDirectory, { recursive: true, force: true });
+});
+
+// Collects what a child writes on its two streams.
+function collectOutput(): {
+    output: Run.ChildOutputInterface;
+    standardOutput: () => string;
+    standardError: () => string;
+} {
+    const standardOutputChunks: Uint8Array[] = [];
+    const standardErrorChunks: Uint8Array[] = [];
+    return {
+        output: {
+            standardOutput: function(bytes) {
+                standardOutputChunks.push(bytes);
+            },
+            standardError: function(bytes) {
+                standardErrorChunks.push(bytes);
+            },
+        },
+        standardOutput: function() {
+            return standardOutputChunks
+                .map(function(chunk) {
+                    return bytesToUtf8(chunk);
+                })
+                .join('');
+        },
+        standardError: function() {
+            return standardErrorChunks
+                .map(function(chunk) {
+                    return bytesToUtf8(chunk);
+                })
+                .join('');
+        },
+    };
+}
+
+// Waits until a file exists, for at most a few seconds, so a test hears from a process it can't wait on directly.
+async function waitForFile(path: string): Promise<string> {
+    for(let attempt = 0; attempt < 200; attempt++) {
+        if(NodeFileSystem.existsSync(path)) {
+            return NodeFileSystem.readFileSync(path, 'utf8');
+        }
+        await delay(25);
+    }
+    throw new Error(`${path} never appeared`);
+}
+
+/*
+ * Every child and grandchild here ends on its own within a few seconds, even when a test fails
+ * before it would have let it go, so a failing run never leaves a process behind and the test
+ * never has to signal one it did not start.
+ */
+const lifetimeMilliseconds = 5000;
+
+// A grandchild that holds its parent's standard output open, then writes `alive` to the answer file once the test
+// writes the go file, and exits.
+function grandchildSource(goPath: string, answerPath: string): string {
+    return [
+        `const NodeFileSystem = require('node:fs');`,
+        `const timer = setInterval(function() {`,
+        `    if(NodeFileSystem.existsSync(${JSON.stringify(goPath)})) {`,
+        `        NodeFileSystem.writeFileSync(${JSON.stringify(answerPath)}, 'alive');`,
+        `        process.exit(0);`,
+        `    }`,
+        `}, 20);`,
+        `setTimeout(() => process.exit(0), ${lifetimeMilliseconds});`,
+    ].join('\n');
+}
+
+// A child that starts the grandchild with its own standard output, says the grandchild started, then runs the rest.
+function childStartingGrandchild(goPath: string, answerPath: string, rest: string): string {
+    return [
+        `const NodeChildProcess = require('node:child_process');`,
+        `NodeChildProcess.spawn(process.execPath, ['-e', ${JSON.stringify(grandchildSource(goPath, answerPath))}], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`,
+        `process.stdout.write('started\\n');`,
+        rest,
+    ].join('\n');
+}
+
+void test("a child sees exactly the variables it is handed, and none of this process's own", async function() {
+    process.env.RUN_TEST_PARENT_ONLY = 'parent';
+    try {
+        const collected = collectOutput();
+        const end = await Run.runChild(
+            process.execPath,
+            [
+                '-e',
+                'process.stdout.write(String(process.env.RUN_TEST_GIVEN) + "," + String(process.env.RUN_TEST_PARENT_ONLY))',
+            ],
+            {
+                environment: { RUN_TEST_GIVEN: 'given' },
+                standardInput: new Uint8Array(0),
+                output: collected.output,
+                heldOutputBoundMilliseconds: 1000,
+            },
+        );
+        NodeAssert.equal(end.code, 0);
+        NodeAssert.equal(collected.standardOutput(), 'given,undefined');
+    }
+    finally {
+        delete process.env.RUN_TEST_PARENT_ONLY;
+    }
+});
+
+void test('a child reads the bytes it is handed, then the end of its input', async function() {
+    const collected = collectOutput();
+    const end = await Run.runChild(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], {
+        environment: {},
+        standardInput: utf8ToBytes('handed in\n'),
+        output: collected.output,
+        heldOutputBoundMilliseconds: 1000,
+    });
+    NodeAssert.equal(end.code, 0);
+    NodeAssert.equal(collected.standardOutput(), 'handed in\n');
+});
+
+void test("empty input ends at once, so a child reading it never waits on this process's own", async function() {
+    const collected = collectOutput();
+    const end = await Run.runChild(
+        process.execPath,
+        ['-e', 'process.stdin.resume(); process.stdin.on("end", () => process.stdout.write("ended"))'],
+        {
+            environment: {},
+            standardInput: new Uint8Array(0),
+            output: collected.output,
+            heldOutputBoundMilliseconds: 1000,
+        },
+    );
+    NodeAssert.equal(end.code, 0);
+    NodeAssert.equal(collected.standardOutput(), 'ended');
+});
+
+void test('a failing exit is answered with its code and its words, never thrown', async function() {
+    const collected = collectOutput();
+    const end = await Run.runChild(process.execPath, ['-e', 'process.stderr.write("broke"); process.exit(3)'], {
+        environment: {},
+        directory: temporaryDirectory,
+        standardInput: new Uint8Array(0),
+        output: collected.output,
+        heldOutputBoundMilliseconds: 1000,
+    });
+    NodeAssert.deepEqual(end, { code: 3, signal: null, heldOutput: false });
+    NodeAssert.equal(collected.standardError(), 'broke');
+});
+
+void test('a program that cannot be started rejects', async function() {
+    await NodeAssert.rejects(
+        Run.runChild(NodePath.join(temporaryDirectory, 'no-such-program'), [], {
+            environment: {},
+            standardInput: new Uint8Array(0),
+            output: collectOutput().output,
+            heldOutputBoundMilliseconds: 1000,
+        }),
+        { code: 'ENOENT' },
+    );
+});
+
+void test('a stop sends its signal to the child, which a child trapping the polite one cannot ignore', async function() {
+    const stop = new AbortController();
+    const collected = collectOutput();
+    const child = Run.startChild(
+        process.execPath,
+        [
+            '-e',
+            `process.on("SIGTERM", () => {}); process.stdout.write("ready\\n"); setTimeout(() => {}, ${lifetimeMilliseconds})`,
+        ],
+        {
+            environment: {},
+            standardInput: new Uint8Array(0),
+            output: collected.output,
+            stop: stop.signal,
+            stopSignal: 'SIGKILL',
+        },
+    );
+    while(!collected.standardOutput().includes('ready')) {
+        await delay(10);
+    }
+    stop.abort();
+    NodeAssert.deepEqual(await child.exited, { code: null, signal: 'SIGKILL' });
+});
+
+void test('a stop reaches only the child its spawn returned, never the grandchild it started', async function() {
+    const goPath = NodePath.join(temporaryDirectory, 'stop-go');
+    const answerPath = NodePath.join(temporaryDirectory, 'stop-answer');
+    const stop = new AbortController();
+    const collected = collectOutput();
+    const child = Run.startChild(
+        process.execPath,
+        ['-e', childStartingGrandchild(goPath, answerPath, `setTimeout(() => {}, ${lifetimeMilliseconds});`)],
+        {
+            environment: {},
+            standardInput: new Uint8Array(0),
+            output: collected.output,
+            stop: stop.signal,
+            stopSignal: 'SIGKILL',
+        },
+    );
+    while(!collected.standardOutput().includes('started')) {
+        await delay(10);
+    }
+    stop.abort();
+    NodeAssert.deepEqual(await child.exited, { code: null, signal: 'SIGKILL' });
+
+    // The grandchild still holds the output open, and answers once asked: the stop never reached it.
+    NodeFileSystem.writeFileSync(goPath, 'go');
+    NodeAssert.equal(await waitForFile(answerPath), 'alive');
+    await child.outputEnded;
+});
+
+void test('output a grandchild holds open past the bound is let go and said', async function() {
+    const goPath = NodePath.join(temporaryDirectory, 'held-go');
+    const answerPath = NodePath.join(temporaryDirectory, 'held-answer');
+    const collected = collectOutput();
+    const startedAt = Date.now();
+    const end = await Run.runChild(process.execPath, ['-e', childStartingGrandchild(goPath, answerPath, '')], {
+        environment: {},
+        standardInput: new Uint8Array(0),
+        output: collected.output,
+        heldOutputBoundMilliseconds: 300,
+    });
+    NodeAssert.deepEqual(end, { code: 0, signal: null, heldOutput: true });
+    NodeAssert.equal(collected.standardOutput(), 'started\n');
+    NodeAssert.ok(Date.now() - startedAt < 5000);
+
+    // Let the grandchild end on its own.
+    NodeFileSystem.writeFileSync(goPath, 'go');
+    NodeAssert.equal(await waitForFile(answerPath), 'alive');
+});
+
+void test('output that ends within the bound is all read, and nothing is said held', async function() {
+    const collected = collectOutput();
+    const end = await Run.runChild(process.execPath, ['-e', 'process.stdout.write("a".repeat(1 << 20))'], {
+        environment: {},
+        standardInput: new Uint8Array(0),
+        output: collected.output,
+        heldOutputBoundMilliseconds: 5000,
+    });
+    NodeAssert.deepEqual(end, { code: 0, signal: null, heldOutput: false });
+    NodeAssert.equal(collected.standardOutput().length, 1 << 20);
+});
+
+void test('a run answers once its output ends, so words a grandchild writes after the child exits are kept', async function() {
+    const collected = collectOutput();
+    const grandchild = 'setTimeout(() => process.stdout.write("late\\n"), 200)';
+    const child = [
+        `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`,
+        `process.stdout.write('early\\n');`,
+    ].join('\n');
+    const end = await Run.runChild(process.execPath, ['-e', child], {
+        environment: {},
+        standardInput: new Uint8Array(0),
+        output: collected.output,
+        heldOutputBoundMilliseconds: 5000,
+    });
+    NodeAssert.deepEqual(end, { code: 0, signal: null, heldOutput: false });
+    NodeAssert.equal(collected.standardOutput(), 'early\nlate\n');
+});
+
+void test('program captures what a child says, lines and the last unended one included', async function() {
+    const lines: string[] = [];
+    const output = await Run.program(process.execPath, ['-e', 'process.stdout.write("one\\ntwo\\nthree")'], {
+        captureOutput: true,
+        silent: true,
+        onOutputLine: function(line) {
+            lines.push(line);
+            return false;
+        },
+    });
+    NodeAssert.equal(output, 'one\ntwo\nthree');
+    // Wait a turn for the stream's close, which can follow the exit.
+    await delay(50);
+    NodeAssert.deepEqual(lines, ['one', 'two', 'three']);
+});
+
+void test('program throws on a failing exit, carrying what was captured', async function() {
+    await NodeAssert.rejects(
+        Run.program(process.execPath, ['-e', 'process.stdout.write("said"); process.exit(2)'], {
+            captureOutput: true,
+            silent: true,
+        }),
+        function(error: unknown) {
+            NodeAssert.ok(error instanceof Run.ProgramError);
+            NodeAssert.equal(error.code, 2);
+            NodeAssert.equal(error.output, 'said');
+            return true;
+        },
+    );
+});
+
+void test("program hands the child this process's variables when it is given none", async function() {
+    process.env.RUN_TEST_INHERITED = 'inherited';
+    try {
+        const output = await Run.program(
+            process.execPath,
+            ['-e', 'process.stdout.write(process.env.RUN_TEST_INHERITED ?? "")'],
+            {
+                captureOutput: true,
+                silent: true,
+            },
+        );
+        NodeAssert.equal(output, 'inherited');
+    }
+    finally {
+        delete process.env.RUN_TEST_INHERITED;
+    }
+});
