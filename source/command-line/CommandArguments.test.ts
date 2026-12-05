@@ -6,8 +6,9 @@ import {
     commandArgumentsUsage,
     declareCommandArguments,
     optionalStringFlag,
+    readCommandArguments,
+    refuseCommandArguments,
     requiredStringFlag,
-    strictCommandArguments,
     stringFlag,
     unknownCommandArgumentFlag,
 } from '@nexus/source/command-line/CommandArguments';
@@ -117,7 +118,7 @@ describe('unknownCommandArgumentFlag', function() {
     });
 });
 
-// A command that posts, declaring one flag of each shape the strict reader reads.
+// A command that posts, declaring one flag of each shape the reader reads.
 const postArguments = declareCommandArguments({
     subject: 'post',
     flags: [
@@ -144,7 +145,7 @@ const postUsage =
 
 // What a run of post refuses, or a failed test naming what it read instead.
 function postProblem(commandArguments: string[]): string {
-    const read = strictCommandArguments(commandArguments, postArguments);
+    const read = readCommandArguments(commandArguments, postArguments);
     if(read.outcome === 'Read') {
         throw new Error(`post read ${JSON.stringify(commandArguments)} when it should have refused it`);
     }
@@ -153,12 +154,12 @@ function postProblem(commandArguments: string[]): string {
 
 // What a run of post read, or a failed test naming its refusal.
 function postRead(commandArguments: string[]) {
-    const read = strictCommandArguments(commandArguments, postArguments);
+    const read = readCommandArguments(commandArguments, postArguments);
     if(read.outcome === 'Refused') throw new Error(read.problem);
     return read;
 }
 
-describe('strictCommandArguments', function() {
+describe('readCommandArguments', function() {
     it('reads each declared flag as its kind, in either form', function() {
         const read = postRead([
             'kirk',
@@ -197,7 +198,7 @@ describe('strictCommandArguments', function() {
     });
 
     it('types the read from the declarations, and gives flags only to a run that read', function() {
-        const read = strictCommandArguments(['kirk', '--limit', '5'], postArguments);
+        const read = readCommandArguments(['kirk', '--limit', '5'], postArguments);
         // @ts-expect-error a run's flags are reached only once its outcome says it read
         expect(read.flags).toBeDefined();
         if(read.outcome === 'Refused') throw new Error(read.problem);
@@ -207,7 +208,7 @@ describe('strictCommandArguments', function() {
     });
 
     it('answers a refusal with its problem alone, never with flags beside it', function() {
-        const read = strictCommandArguments(['kirk', '--fast', '--note', 'kept'], postArguments);
+        const read = readCommandArguments(['kirk', '--fast', '--note', 'kept'], postArguments);
         expect(read.outcome).toBe('Refused');
         expect(Object.keys(read)).toEqual(['outcome', 'problem']);
     });
@@ -254,7 +255,7 @@ describe('strictCommandArguments', function() {
     });
 });
 
-describe('strictCommandArguments values', function() {
+describe('readCommandArguments values', function() {
     it('refuses a value flag given none, or an empty one', function() {
         expect(postProblem(['kirk', '--note'])).toBe(`--note needs a value. ${postUsage}`);
         expect(postProblem(['kirk', '--note', ''])).toBe(`--note was given an empty value. ${postUsage}`);
@@ -329,7 +330,7 @@ describe('strictCommandArguments values', function() {
     });
 });
 
-describe('strictCommandArguments positionals', function() {
+describe('readCommandArguments positionals', function() {
     it('reads named positionals, a variadic last one taking the rest', function() {
         expect(postRead(['kirk', 'hello', '-5', 'degrees']).positionals).toEqual({
             account: 'kirk',
@@ -371,28 +372,28 @@ describe('strictCommandArguments positionals', function() {
             flags: [],
             positionals: [{ name: 'file', help: 'a file sent', variadic: true, minimum: 2, maximum: 3 }],
         });
-        expect(strictCommandArguments(['a'], copyArguments)).toEqual({
+        expect(readCommandArguments(['a'], copyArguments)).toEqual({
             outcome: 'Read',
             flags: {},
             positionals: { from: 'a', to: undefined },
             passThrough: [],
         });
-        expect(strictCommandArguments(['a', 'b', 'c'], copyArguments)).toEqual({
+        expect(readCommandArguments(['a', 'b', 'c'], copyArguments)).toEqual({
             outcome: 'Refused',
             problem: 'copy doesn\'t take the argument "c". Usage: copy <from> [<to>]',
         });
-        expect(strictCommandArguments(['a'], filesArguments)).toEqual({
+        expect(readCommandArguments(['a'], filesArguments)).toEqual({
             outcome: 'Refused',
             problem: 'send needs at least 2 <file>. Usage: send <file>...',
         });
-        expect(strictCommandArguments(['a', 'b', 'c', 'd'], filesArguments)).toEqual({
+        expect(readCommandArguments(['a', 'b', 'c', 'd'], filesArguments)).toEqual({
             outcome: 'Refused',
             problem: 'send doesn\'t take the argument "d". Usage: send <file>...',
         });
     });
 });
 
-describe('strictCommandArguments required flags and pass-through', function() {
+describe('readCommandArguments required flags and pass-through', function() {
     const jobArguments = declareCommandArguments({
         subject: 'job',
         flags: [{ name: 'box', help: 'the box it runs on', takes: 'Text', required: true }],
@@ -400,7 +401,7 @@ describe('strictCommandArguments required flags and pass-through', function() {
     });
 
     it('hands everything after -- on, unread, as its own list', function() {
-        const read = strictCommandArguments(['--box', 'Sun1', '--', 'df', '-h', '--box', 'x', '--'], jobArguments);
+        const read = readCommandArguments(['--box', 'Sun1', '--', 'df', '-h', '--box', 'x', '--'], jobArguments);
         expect(read).toEqual({
             outcome: 'Read',
             flags: { box: 'Sun1' },
@@ -410,18 +411,18 @@ describe('strictCommandArguments required flags and pass-through', function() {
     });
 
     it('refuses a required flag or a required pass-through left out', function() {
-        expect(strictCommandArguments(['--', 'df'], jobArguments)).toEqual({
+        expect(readCommandArguments(['--', 'df'], jobArguments)).toEqual({
             outcome: 'Refused',
             problem: 'job needs --box <text>. Usage: job --box <text> -- <command>...',
         });
-        expect(strictCommandArguments(['--box', 'Sun1', '--'], jobArguments)).toEqual({
+        expect(readCommandArguments(['--box', 'Sun1', '--'], jobArguments)).toEqual({
             outcome: 'Refused',
             problem: 'job needs <command>, given after --. Usage: job --box <text> -- <command>...',
         });
     });
 });
 
-describe('strictCommandArguments secrets', function() {
+describe('readCommandArguments secrets', function() {
     const setArguments = declareCommandArguments({
         subject: 'set',
         flags: [
@@ -436,26 +437,26 @@ describe('strictCommandArguments secrets', function() {
     const setUsage = 'Usage: set <key> <value> [--pin <integer>] [--token <text>]...';
 
     it('never quotes a secret value in a refusal', function() {
-        expect(strictCommandArguments(['k', 'v', '--pin', 'sk_123'], setArguments)).toEqual({
+        expect(readCommandArguments(['k', 'v', '--pin', 'sk_123'], setArguments)).toEqual({
             outcome: 'Refused',
             problem: `--pin takes a whole number. ${setUsage}`,
         });
-        expect(strictCommandArguments(['k', 'v', '--token', 'sk_1', '--token', 'sk_1'], setArguments)).toEqual({
+        expect(readCommandArguments(['k', 'v', '--token', 'sk_1', '--token', 'sk_1'], setArguments)).toEqual({
             outcome: 'Refused',
             problem: `--token was given the same value twice. ${setUsage}`,
         });
-        expect(strictCommandArguments(['k', 'v', '--pin', '-sk_1'], setArguments)).toEqual({
+        expect(readCommandArguments(['k', 'v', '--pin', '-sk_1'], setArguments)).toEqual({
             outcome: 'Refused',
             problem: `--pin needs a value, and the next argument starts with a dash; give it as --pin=<value>. ${setUsage}`,
         });
     });
 
     it('names an argument it refuses by its place, where the command keeps a secret', function() {
-        expect(strictCommandArguments(['KEY', 'sk_live_1234', 'extra'], setArguments)).toEqual({
+        expect(readCommandArguments(['KEY', 'sk_live_1234', 'extra'], setArguments)).toEqual({
             outcome: 'Refused',
             problem: `set doesn't take its 3rd argument. ${setUsage}`,
         });
-        expect(strictCommandArguments(['KEY', '--sk_live_1234'], setArguments)).toEqual({
+        expect(readCommandArguments(['KEY', '--sk_live_1234'], setArguments)).toEqual({
             outcome: 'Refused',
             problem: `set doesn't take its 2nd argument, a flag it doesn't declare. ${setUsage}`,
         });
@@ -471,15 +472,15 @@ describe('strictCommandArguments secrets', function() {
             positionals: [{ name: 'value', help: 'what it keeps', secret: true }],
         });
         const noteUsage = 'Usage: note <value> [--limit <integer>] [--dry-run]';
-        expect(strictCommandArguments(['v', '--limit', 'sk_1'], noteArguments)).toEqual({
+        expect(readCommandArguments(['v', '--limit', 'sk_1'], noteArguments)).toEqual({
             outcome: 'Refused',
             problem: `--limit takes a whole number. ${noteUsage}`,
         });
-        expect(strictCommandArguments(['v', '--dry-run=sk_1'], noteArguments)).toEqual({
+        expect(readCommandArguments(['v', '--dry-run=sk_1'], noteArguments)).toEqual({
             outcome: 'Refused',
             problem: `--dry-run takes no value, and was given one. ${noteUsage}`,
         });
-        expect(strictCommandArguments(['v', '--limit', '--sk_1'], noteArguments)).toEqual({
+        expect(readCommandArguments(['v', '--limit', '--sk_1'], noteArguments)).toEqual({
             outcome: 'Refused',
             problem: `--limit needs a value, and the next argument is a flag; a value spelled like a flag is given as --limit=<value>. ${noteUsage}`,
         });
@@ -490,11 +491,11 @@ describe('strictCommandArguments secrets', function() {
             subject: 'unlock',
             flags: [{ name: 'pin', help: 'the pin it unlocks with', takes: 'Integer', secret: true }],
         });
-        expect(strictCommandArguments(['--pin', 'sk_1'], unlockArguments)).toEqual({
+        expect(readCommandArguments(['--pin', 'sk_1'], unlockArguments)).toEqual({
             outcome: 'Refused',
             problem: '--pin takes a whole number. Usage: unlock [--pin <integer>]',
         });
-        expect(strictCommandArguments(['sk_1'], unlockArguments)).toEqual({
+        expect(readCommandArguments(['sk_1'], unlockArguments)).toEqual({
             outcome: 'Refused',
             problem: "unlock doesn't take its 1st argument. Usage: unlock [--pin <integer>]",
         });
@@ -600,5 +601,107 @@ describe('commandArgumentsHelp', function() {
                 '  -- <command>...    the command the box runs',
             ].join('\n'),
         );
+    });
+});
+
+describe('readCommandArguments typed positionals', function() {
+    const priceArguments = declareCommandArguments({
+        subject: 'price',
+        flags: [],
+        positionals: [
+            { name: 'amount', help: 'how much', takes: 'Number' },
+            { name: 'count', help: 'how many', takes: 'Integer' },
+            { name: 'interval', help: 'how often', takes: 'Choice', choices: ['Month', 'Year'] },
+            { name: 'note', help: 'a note, or empty for none', emptyAllowed: true },
+            { name: 'ratings', help: 'each rating', takes: 'Integer', variadic: true, optional: true },
+        ],
+    });
+    const priceUsage = 'Usage: price <amount> <count> <interval> <note> [<ratings>...]';
+
+    it('reads each positional as its kind, a variadic one as a list of it', function() {
+        const read = readCommandArguments(['79.99', '3', 'month', 'kept', '5', '-1'], priceArguments);
+        if(read.outcome === 'Refused') throw new Error(read.problem);
+        expect(read.positionals).toEqual({
+            amount: 79.99,
+            count: 3,
+            interval: 'Month',
+            note: 'kept',
+            ratings: [5, -1],
+        });
+        expect<number>(read.positionals.amount).toBe(79.99);
+        expect<'Month' | 'Year'>(read.positionals.interval).toBe('Month');
+        expect<readonly number[]>(read.positionals.ratings).toEqual([5, -1]);
+    });
+
+    it('takes a negative number where a positional takes a number', function() {
+        const read = readCommandArguments(['-2.5', '-4', 'Year', 'n'], priceArguments);
+        expect(read).toMatchObject({ outcome: 'Read', positionals: { amount: -2.5, count: -4 } });
+    });
+
+    it('refuses a positional that is not its kind, naming the kind, and never falls back', function() {
+        expect(readCommandArguments(['$120', '3', 'Month', 'n'], priceArguments)).toEqual({
+            outcome: 'Refused',
+            problem: `<amount> takes a number, and was given "$120". ${priceUsage}`,
+        });
+        expect(readCommandArguments(['12abc', '3', 'Month', 'n'], priceArguments)).toEqual({
+            outcome: 'Refused',
+            problem: `<amount> takes a number, and was given "12abc". ${priceUsage}`,
+        });
+        expect(readCommandArguments(['1', '2.5', 'Month', 'n'], priceArguments)).toEqual({
+            outcome: 'Refused',
+            problem: `<count> takes a whole number, and was given "2.5". ${priceUsage}`,
+        });
+        expect(readCommandArguments(['1', '2', 'Week', 'n'], priceArguments)).toEqual({
+            outcome: 'Refused',
+            problem: `<interval> takes one of Month, Year, and was given "Week". ${priceUsage}`,
+        });
+        expect(readCommandArguments(['1', '2', 'Year', 'n', 'five'], priceArguments)).toEqual({
+            outcome: 'Refused',
+            problem: `<ratings> takes a whole number, and was given "five". ${priceUsage}`,
+        });
+    });
+
+    it('reads an empty positional where it allows one, and refuses one anywhere else', function() {
+        expect(readCommandArguments(['1', '2', 'Year', ''], priceArguments)).toMatchObject({
+            outcome: 'Read',
+            positionals: { note: '' },
+        });
+        expect(readCommandArguments(['', '2', 'Year', 'n'], priceArguments)).toEqual({
+            outcome: 'Refused',
+            problem: `price was given an empty argument. ${priceUsage}`,
+        });
+    });
+
+    it('refuses a positional declaration whose kind could not be read', function() {
+        expect(function() {
+            declareCommandArguments({
+                subject: 'price',
+                flags: [],
+                positionals: [{ name: 'interval', help: 'how often', takes: 'Choice', choices: [] }],
+            });
+        }).toThrow('price declares <interval> a choice with no choices');
+        expect(function() {
+            declareCommandArguments({
+                subject: 'price',
+                flags: [],
+                positionals: [{ name: 'amount', help: 'how much', takes: 'Number', emptyAllowed: true }],
+            });
+        }).toThrow('price declares <amount> empty allowed, which only a positional taking text has');
+        expect(function() {
+            declareCommandArguments({
+                subject: 'price',
+                flags: [],
+                positionals: [{ name: 'note', help: 'a note', choices: ['A'] }],
+            });
+        }).toThrow('price declares <note> choices, which only a positional taking a choice has');
+    });
+});
+
+describe('refuseCommandArguments', function() {
+    it("refuses after the read in the reader's own words, ending with the usage line", function() {
+        expect(refuseCommandArguments(postArguments, '--title needs --note beside it')).toEqual({
+            outcome: 'Refused',
+            problem: `--title needs --note beside it. ${postUsage}`,
+        });
     });
 });
