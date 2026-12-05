@@ -41,6 +41,7 @@
 // Dependencies - Nexus
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 import { exitProcessWithError } from '@nexus/source/system/Process';
+import { editDistance } from '@nexus/source/text/String';
 
 /**
  * The canonical shape of a parsed flag bag.
@@ -572,7 +573,11 @@ export interface CommandArgumentFlagDeclarationInterface {
     readonly required?: boolean;
     // The flag may be given more than once, its values read in the order given, each value once.
     readonly repeatable?: boolean;
-    // The flag may be given alone, reading as true, or with a value: `--out` or `--out file.json`.
+    /*
+     * The flag may be given alone, reading as true, or with its value in the = form: `--out` or `--out=file.json`.
+     * Given alone it never takes the word after it, which then reads as whatever it is, so `--out notes` can't be
+     * read two ways.
+     */
     readonly valueOptional?: boolean;
     // A 'Text' flag may be given an empty value, read as '', for a flag where empty means to clear what it names.
     readonly emptyAllowed?: boolean;
@@ -840,14 +845,14 @@ export function declareCommandArguments<const Declaration extends CommandArgumen
 
 // Help
 
-// A flag as usage and help name it: `--dry-run`, `--note <text>`, `--quality Low|High`, `--out [<path>]`.
+// A flag as usage and help name it: `--dry-run`, `--note <text>`, `--quality Low|High`, `--out[=<path>]`.
 function commandArgumentFlagTerm(flag: CommandArgumentFlagDeclarationInterface): string {
     if(flag.takes === 'Nothing') return `--${flag.name}`;
     const value =
         flag.valueName === undefined && flag.takes === 'Choice'
             ? (flag.choices ?? []).join('|')
             : `<${flag.valueName ?? flag.takes.toLowerCase()}>`;
-    return flag.valueOptional === true ? `--${flag.name} [${value}]` : `--${flag.name} ${value}`;
+    return flag.valueOptional === true ? `--${flag.name}[=${value}]` : `--${flag.name} ${value}`;
 }
 
 // A positional as usage and help name it: `<account>`, or `<words>...` for a variadic one.
@@ -916,38 +921,6 @@ function ordinal(count: number): string {
     return `${String(count)}${suffixes[count % 10] ?? 'th'}`;
 }
 
-// How many single letters added, removed, replaced, or two neighbors swapped, turn one text into the other.
-function editDistance(from: string, to: string): number {
-    const width = to.length + 1;
-    // The distance from the first rowIndex letters of `from` to the first columnIndex letters of `to`, row by row
-    const distances: number[] = [];
-    const at = function(rowIndex: number, columnIndex: number): number {
-        return distances[rowIndex * width + columnIndex] ?? 0;
-    };
-    for(let rowIndex = 0; rowIndex <= from.length; rowIndex++) {
-        for(let columnIndex = 0; columnIndex <= to.length; columnIndex++) {
-            if(rowIndex === 0 || columnIndex === 0) {
-                distances.push(rowIndex + columnIndex);
-                continue;
-            }
-            const replaced = from[rowIndex - 1] === to[columnIndex - 1] ? 0 : 1;
-            let distance = Math.min(
-                at(rowIndex - 1, columnIndex) + 1,
-                at(rowIndex, columnIndex - 1) + 1,
-                at(rowIndex - 1, columnIndex - 1) + replaced,
-            );
-            const swapped =
-                rowIndex > 1 &&
-                columnIndex > 1 &&
-                from[rowIndex - 1] === to[columnIndex - 2] &&
-                from[rowIndex - 2] === to[columnIndex - 1];
-            if(swapped) distance = Math.min(distance, at(rowIndex - 2, columnIndex - 2) + 1);
-            distances.push(distance);
-        }
-    }
-    return at(from.length, to.length);
-}
-
 /*
  * The declared flag a person most likely meant by a name the command doesn't take, or undefined when none is close:
  * one a letter or two away (one for a short name), or the only one the name begins.
@@ -977,21 +950,19 @@ function commandArgumentsProblem(
 }
 
 /*
- * The value a flag takes in the space form, from the argument after it: the argument as given, undefined when the
- * flag's value is optional and the argument isn't one, or a refusal. A flag-shaped argument or a bare `--` is never a
- * value, and one starting with a dash is only where the value is free text or a number the flag takes. `quotable` is
- * false for a command that keeps a secret, whose refusals quote nothing typed.
+ * The value a flag takes in the space form, from the argument after it: the argument as given, undefined for a flag
+ * whose value is optional (given alone, it takes nothing), or a refusal. A flag-shaped argument or a bare `--` is
+ * never a value, and one starting with a dash is only where the value is free text or a number the flag takes.
+ * `quotable` is false for a command that keeps a secret, whose refusals quote nothing typed.
  */
 function flagTextAfter(
     flag: CommandArgumentFlagDeclarationInterface,
     next: string | undefined,
     quotable: boolean,
 ): CommandArgumentFlagTextType {
-    if(next === undefined) {
-        return flag.valueOptional === true ? { text: undefined } : { refusal: `--${flag.name} needs a value` };
-    }
+    if(flag.valueOptional === true) return { text: undefined };
+    if(next === undefined) return { refusal: `--${flag.name} needs a value` };
     if(next === '--' || flagShapedPattern.test(next)) {
-        if(flag.valueOptional === true) return { text: undefined };
         // A flag by its name alone, since whatever follows its `=` may be anything
         const named = quotable ? `the flag ${JSON.stringify(next.split('=')[0])}` : 'a flag';
         return {
@@ -1000,7 +971,6 @@ function flagTextAfter(
     }
     const numberTaken = (flag.takes === 'Number' || flag.takes === 'Integer') && numberPattern.test(next);
     if(next.startsWith('-') && flag.dashAllowed !== true && !numberTaken) {
-        if(flag.valueOptional === true) return { text: undefined };
         const named = quotable ? ` ${JSON.stringify(next)}` : '';
         const form = quotable ? next : '<value>';
         return {

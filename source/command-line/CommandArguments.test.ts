@@ -140,7 +140,7 @@ const postArguments = declareCommandArguments({
 // The usage line every refusal of a post ends with.
 const postUsage =
     'Usage: post <account> [<words>...] [--note <text>] [--dry-run] [--limit <integer>] [--ratio <number>] ' +
-    '[--quality Low|Medium|High] [--tag <text>]... [--out [<path>]] [--reason <text>] [--title <text>]';
+    '[--quality Low|Medium|High] [--tag <text>]... [--out[=<path>]] [--reason <text>] [--title <text>]';
 
 // What a run of post refuses, or a failed test naming what it read instead.
 function postProblem(commandArguments: string[]): string {
@@ -316,11 +316,16 @@ describe('strictCommandArguments values', function() {
         );
     });
 
-    it('reads a flag whose value is optional alone, with a value, and in the = form', function() {
+    it('reads a flag whose value is optional alone, or given its value in the = form', function() {
         expect(postRead(['kirk', '--out']).flags.out).toBe(true);
-        expect(postRead(['kirk', '--out', 'post.json']).flags.out).toBe('post.json');
         expect(postRead(['kirk', '--out=post.json']).flags.out).toBe('post.json');
         expect(postRead(['kirk', '--out', '--dry-run']).flags).toMatchObject({ out: true, 'dry-run': true });
+    });
+
+    it('never takes the word after a flag whose value is optional, so that word reads as what it is', function() {
+        const read = postRead(['kirk', '--out', 'hello']);
+        expect(read.flags.out).toBe(true);
+        expect(read.positionals.words).toEqual(['hello']);
     });
 });
 
