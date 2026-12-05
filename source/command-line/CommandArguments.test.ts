@@ -479,6 +479,34 @@ describe('strictCommandArguments secrets', function() {
             problem: `--limit needs a value, and the next argument is a flag; a value spelled like a flag is given as --limit=<value>. ${noteUsage}`,
         });
     });
+
+    it('keeps a secret whether a flag or a positional declares it', function() {
+        const unlockArguments = declareCommandArguments({
+            subject: 'unlock',
+            flags: [{ name: 'pin', help: 'the pin it unlocks with', takes: 'Integer', secret: true }],
+        });
+        expect(strictCommandArguments(['--pin', 'sk_1'], unlockArguments)).toEqual({
+            outcome: 'Refused',
+            problem: '--pin takes a whole number. Usage: unlock [--pin <integer>]',
+        });
+        expect(strictCommandArguments(['sk_1'], unlockArguments)).toEqual({
+            outcome: 'Refused',
+            problem: "unlock doesn't take its 1st argument. Usage: unlock [--pin <integer>]",
+        });
+    });
+
+    it('says a secret in the help by its name alone, since the help reads only the declaration', function() {
+        expect(commandArgumentsHelp(setArguments)).toBe(
+            [
+                setUsage,
+                '',
+                '  <key>                the name it is kept under',
+                '  <value>              what it keeps',
+                '  --pin <integer>      the pin it unlocks with',
+                '  --token <text>...    a token it holds',
+            ].join('\n'),
+        );
+    });
 });
 
 describe('declareCommandArguments', function() {
