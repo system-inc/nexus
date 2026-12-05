@@ -14,11 +14,11 @@ import type { RecursiveLengthPrefixItemType } from '@nexus/source/encoding/Recur
 import { recursiveLengthPrefixDecode, recursiveLengthPrefixEncode } from '@nexus/source/encoding/RecursiveLengthPrefix';
 
 // Dependencies - Local Components
-import invalidRlpTests from './fixtures/EthereumInvalidRlpTest.json' with { type: 'json' };
-import rlpTests from './fixtures/EthereumRlpTest.json' with { type: 'json' };
+import invalidRlpTests from './tests/EthereumInvalidRlpTest.json' with { type: 'json' };
+import rlpTests from './tests/EthereumRlpTest.json' with { type: 'json' };
 
 /*
- * The fixtures are the Ethereum Foundation's shared client tests, `RLPTests/rlptest.json` and
+ * The two vector files in tests/ are the Ethereum Foundation's shared client tests, `RLPTests/rlptest.json` and
  * `RLPTests/invalidRLPTest.json` at `https://github.com/ethereum/tests/tree/c67e485ff8b5be9abc8ad15345ec21aa22e290d9/RLPTests`.
  * In the valid set a string input is its characters as bytes, a JSON number is an integer, a string
  * starting with # is a big integer in decimal, and an array is a list. The invalid set is encodings

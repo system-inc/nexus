@@ -7,8 +7,8 @@ import { base58CheckDecode, base58CheckEncode, base58Decode, base58Encode } from
 import { bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 
 // Dependencies - Local Components
-import coreBase58 from './fixtures/BitcoinCoreBase58EncodeDecode.json' with { type: 'json' };
-import coreKeyIoBase58 from './fixtures/BitcoinCoreKeyIoValidBase58.json' with { type: 'json' };
+import coreBase58 from './tests/BitcoinCoreBase58EncodeDecode.json' with { type: 'json' };
+import coreKeyIoBase58 from './tests/BitcoinCoreKeyIoValidBase58.json' with { type: 'json' };
 
 /*
  * BitcoinCoreBase58EncodeDecode.json is Bitcoin Core's `src/test/data/base58_encode_decode.json` at

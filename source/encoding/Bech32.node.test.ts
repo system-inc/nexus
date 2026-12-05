@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { bech32ConvertBits, bech32Decode, bech32Encode } from '@nexus/source/encoding/Bech32';
 
 // Dependencies - Local Components
-import vectors from './fixtures/Bech32TestVectors.json' with { type: 'json' };
+import vectors from './tests/Bech32TestVectors.json' with { type: 'json' };
 
 /*
  * Bech32TestVectors.json holds the "Test vectors" sections of `BIP-173` (Bech32) and `BIP-350` (Bech32m) at
