@@ -2,6 +2,18 @@
 import * as NodePerfHooks from 'node:perf_hooks';
 
 // Dependencies - Nexus
+import type {
+    CommandArgumentsAcceptedType,
+    CommandArgumentsDeclarationInterface,
+} from '@nexus/source/command-line/CommandArguments';
+import {
+    commandArgumentsHelp,
+    commandArgumentsUsage,
+    declareCommandArguments,
+    readCommandArguments,
+    refuseCommandArguments,
+} from '@nexus/source/command-line/CommandArguments';
+import { exitProcessWithError } from '@nexus/source/system/Process';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 
 /*
@@ -23,6 +35,12 @@ export interface CommandLineInterfaceCommandInterface {
     usage?: string;
     subcommands?: Record<string, CommandLineInterfaceCommandInterface>;
     run?: (commandArguments: string[]) => void | Promise<void>;
+
+    /*
+     * What the command takes, on a command made with declaredCommand: its usage line and its help are written from
+     * this, and its run reads its arguments against it before anything else.
+     */
+    arguments?: CommandArgumentsDeclarationInterface;
 
     /*
      * Printed inside the exit footer's parentheses next to the elapsed time, when this command
@@ -306,7 +324,10 @@ export abstract class CommandLineInterface {
 
         console.log('');
         console.log(`${commandPath}: ${command.description}`);
-        if(command.usage) {
+        if(command.arguments) {
+            console.log(commandArgumentsHelp(command.arguments));
+        }
+        else if(command.usage) {
             console.log(`Usage: ${this.identifier} ${commandPath} ${command.usage}`);
         }
 
@@ -458,6 +479,49 @@ export abstract class CommandLineInterface {
     protected printJson(data: unknown): void {
         console.log(JSON.stringify(data, null, 2));
     }
+}
+
+// A command as declaredCommand takes it: what it takes, and a run handed the read and a way to refuse after it.
+export interface DeclaredCommandInterface<Declaration extends CommandArgumentsDeclarationInterface> extends Omit<
+    CommandLineInterfaceCommandInterface,
+    'usage' | 'run' | 'arguments'
+> {
+    arguments: Declaration;
+    /*
+     * Runs once every argument was read. `refuse` ends the run with a refusal in the reader's own words and usage line,
+     * for what only the command can judge: a flag that needs another beside it, an amount that must be more than 0.
+     */
+    run: (read: CommandArgumentsAcceptedType<Declaration>, refuse: (sentence: string) => never) => void | Promise<void>;
+}
+
+/*
+ * A command that reads its arguments against its declaration, the declaration written beside it. The read, the
+ * refusal and the help happen here and in the dispatcher's help, so a command's run sees only arguments it takes,
+ * typed from the declaration, and its usage line and help can't drift from what it reads. A refusal prints and exits
+ * 1, before the run starts. The declaration is checked as the command is made, so one no person could call throws as
+ * its module loads.
+ */
+export function declaredCommand<const Declaration extends CommandArgumentsDeclarationInterface>(
+    command: DeclaredCommandInterface<Declaration>,
+): CommandLineInterfaceCommandInterface & {
+    usage: string;
+    arguments: Declaration;
+    run: (commandArguments: string[]) => Promise<void>;
+} {
+    const declaration = declareCommandArguments(command.arguments);
+    const refuse = function(sentence: string): never {
+        exitProcessWithError(refuseCommandArguments(declaration, sentence).problem);
+    };
+    return {
+        ...command,
+        usage: commandArgumentsUsage(declaration),
+        arguments: declaration,
+        run: async function(commandArguments: string[]) {
+            const read = readCommandArguments(commandArguments, declaration);
+            if(read.outcome === 'Refused') exitProcessWithError(read.problem);
+            await command.run(read, refuse);
+        },
+    };
 }
 
 // Instantiate and run, with top-level error handling so a rejected promise surfaces as a readable

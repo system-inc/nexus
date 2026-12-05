@@ -2,6 +2,8 @@
 import {
     CommandLineInterface,
     type CommandLineInterfaceCommandInterface,
+    type DeclaredCommandInterface,
+    declaredCommand,
 } from '@nexus/source/command-line/CommandLineInterface';
 
 // A CLI with one command, run as though typed at a shell with the given arguments.
@@ -87,5 +89,94 @@ describe('CommandLineInterface help', function() {
     it('hands on a -h or --help after --, which belongs to the command after it', async function() {
         expect(await runArgumentsOrHelp(['check', '--', 'df', '-h', '/'])).toEqual(['--', 'df', '-h', '/']);
         expect(await runArgumentsOrHelp(['check', '--', 'tool', '--help'])).toEqual(['--', 'tool', '--help']);
+    });
+});
+
+// What `check` takes, as a command carrying its declaration declares it.
+const checkArguments = {
+    subject: 'test check',
+    flags: [{ name: 'limit', help: 'at most this many', takes: 'Integer' }],
+    positionals: [{ name: 'name', help: 'who is checked' }],
+} as const;
+
+// Runs `check` as though typed at a shell, its process exit thrown so a refusal ends the run where a test sees it.
+async function runDeclared(
+    commandLineArguments: string[],
+    run: DeclaredCommandInterface<typeof checkArguments>['run'],
+): Promise<{ printed: string[]; refused: string[]; exitCodes: string[] }> {
+    const printed: string[] = [];
+    const refused: string[] = [];
+    const exitCodes: string[] = [];
+    const log = jest.spyOn(console, 'log').mockImplementation(function(line: unknown) {
+        printed.push(String(line));
+    });
+    const error = jest.spyOn(console, 'error').mockImplementation(function(line: unknown) {
+        refused.push(String(line));
+    });
+    const exit = jest.spyOn(process, 'exit').mockImplementation(function(code) {
+        exitCodes.push(String(code));
+        throw new Error(`exit ${String(code)}`);
+    });
+    const argumentsBefore = process.argv;
+    process.argv = ['node', 'test', ...commandLineArguments];
+    try {
+        await new TestCommandLineInterface(
+            declaredCommand({ description: 'check', arguments: checkArguments, run }),
+        ).run();
+    }
+    catch(caught) {
+        if(!(caught instanceof Error) || caught.message !== 'exit 1') throw caught;
+    }
+    finally {
+        process.argv = argumentsBefore;
+        log.mockRestore();
+        error.mockRestore();
+        exit.mockRestore();
+    }
+    return { printed, refused, exitCodes };
+}
+
+// A run for a test where the run must never be reached.
+function unreachableRun(): void {
+    throw new Error('the run was reached');
+}
+
+describe('declaredCommand', function() {
+    const checkUsage = 'Usage: test check <name> [--limit <integer>]';
+
+    it('hands its run the read, typed from the declaration', async function() {
+        const reads: { name: string; limit: number | undefined }[] = [];
+        await runDeclared(['check', 'kirk', '--limit', '5'], function(read) {
+            reads.push({ name: read.positionals.name, limit: read.flags.limit });
+        });
+        expect(reads).toEqual([{ name: 'kirk', limit: 5 }]);
+    });
+
+    it("refuses what the declaration does not take, in the reader's words, and never runs", async function() {
+        const { refused, exitCodes } = await runDeclared(['check', 'kirk', '--limt', '5'], unreachableRun);
+        expect(exitCodes).toEqual(['1']);
+        expect(refused).toEqual([`test check doesn't take the flag "--limt". Did you mean --limit? ${checkUsage}`]);
+    });
+
+    it('lets its run refuse after the read, in the same words and with the same usage line', async function() {
+        const { refused, exitCodes } = await runDeclared(['check', 'kirk', '--limit', '0'], function(read, refuse) {
+            if(read.flags.limit !== undefined && read.flags.limit < 1) refuse('--limit is 1 or more');
+        });
+        expect(refused).toEqual([`--limit is 1 or more. ${checkUsage}`]);
+        expect(exitCodes).toEqual(['1']);
+    });
+
+    it('writes its usage line and its help from the declaration', async function() {
+        const command = declaredCommand({ description: 'check', arguments: checkArguments, run: unreachableRun });
+        expect(command.usage).toBe('<name> [--limit <integer>]');
+        const { printed } = await runDeclared(['check', '--help'], unreachableRun);
+        expect(printed).toEqual([
+            '',
+            'check: check',
+            [checkUsage, '', '  <name>               who is checked', '  --limit <integer>    at most this many'].join(
+                '\n',
+            ),
+            '',
+        ]);
     });
 });
