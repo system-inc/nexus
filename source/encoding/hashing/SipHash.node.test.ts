@@ -7,7 +7,7 @@ import { byteView, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sipHash24 } from '@nexus/source/encoding/hashing/SipHash';
 
 // Dependencies - Local Components
-import sipHashVectors from './fixtures/SipHashReferenceVectors.json' with { type: 'json' };
+import sipHashVectors from './tests/SipHashReferenceVectors.json' with { type: 'json' };
 
 /*
  * SipHashReferenceVectors.json is `vectors_sip64` from the reference implementation's vectors.h at
