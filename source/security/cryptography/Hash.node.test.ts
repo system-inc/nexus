@@ -14,7 +14,7 @@ import {
 } from '@nexus/source/security/cryptography/Hash';
 
 // Dependencies - Local Components
-import rfc4231 from './fixtures/Rfc4231HmacSha512.json' with { type: 'json' };
+import rfc4231 from './tests/Rfc4231HmacSha512.json' with { type: 'json' };
 
 /*
  * `RIPEMD-160`'s own test vectors, from the table on its authors' page,

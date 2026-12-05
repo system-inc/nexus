@@ -7,7 +7,7 @@ import { bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { schnorrPublicKey, schnorrSign, schnorrVerify } from '@nexus/source/security/cryptography/Secp256k1Schnorr';
 
 // Dependencies - Local Components
-import bip340 from './fixtures/Bip340TestVectors.json' with { type: 'json' };
+import bip340 from './tests/Bip340TestVectors.json' with { type: 'json' };
 
 /*
  * Bip340TestVectors.json is `BIP-340`'s `test-vectors.csv` at bitcoin/bips commit

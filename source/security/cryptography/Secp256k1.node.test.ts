@@ -26,8 +26,8 @@ import {
 } from '@nexus/source/security/cryptography/Secp256k1';
 
 // Dependencies - Local Components
-import bitcoinjsEcdsa from './fixtures/BitcoinjsEcdsa.json' with { type: 'json' };
-import wycheproofBitcoin from './fixtures/WycheproofEcdsaSecp256k1Sha256BitcoinTest.json' with { type: 'json' };
+import bitcoinjsEcdsa from './tests/BitcoinjsEcdsa.json' with { type: 'json' };
+import wycheproofBitcoin from './tests/WycheproofEcdsaSecp256k1Sha256BitcoinTest.json' with { type: 'json' };
 
 function sha256(bytes: Uint8Array): Uint8Array {
     return new Uint8Array(NodeCrypto.createHash('sha256').update(bytes).digest());

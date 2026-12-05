@@ -8,7 +8,7 @@ import { bytesToHex, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/Byte
 import { keccak256 } from '@nexus/source/security/cryptography/Keccak';
 
 // Dependencies - Local Components
-import keccakKnownAnswers from './fixtures/KeccakShortMessageKnownAnswers.json' with { type: 'json' };
+import keccakKnownAnswers from './tests/KeccakShortMessageKnownAnswers.json' with { type: 'json' };
 
 /*
  * The Keccak team's own known answers for Keccak[r=1088, c=512] with a 256-bit output, the original
