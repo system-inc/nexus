@@ -606,3 +606,46 @@ export function sanitizeUserText(input: string | null): string | null {
         .trim();
     return cleaned.length > 0 ? cleaned : null;
 }
+
+/**
+ * How many single characters added, removed or replaced, or two neighbors swapped, turn one string
+ * into the other: the optimal string alignment distance, which counts a swapped pair as one edit
+ * because that is the slip a person's fingers make most.
+ *
+ * Compares UTF-16 code units, so it suits identifiers and flag names rather than arbitrary text.
+ *
+ * @example
+ * editDistance('dryrun', 'dry-run') // Returns 1
+ * editDistance('recrod', 'record') // Returns 1
+ * editDistance('fast', 'note') // Returns 4
+ */
+export function editDistance(from: string, to: string): number {
+    const width = to.length + 1;
+    // The distance from the first rowIndex letters of `from` to the first columnIndex letters of `to`, row by row
+    const distances: number[] = [];
+    const at = function(rowIndex: number, columnIndex: number): number {
+        return distances[rowIndex * width + columnIndex] ?? 0;
+    };
+    for(let rowIndex = 0; rowIndex <= from.length; rowIndex++) {
+        for(let columnIndex = 0; columnIndex <= to.length; columnIndex++) {
+            if(rowIndex === 0 || columnIndex === 0) {
+                distances.push(rowIndex + columnIndex);
+                continue;
+            }
+            const replaced = from[rowIndex - 1] === to[columnIndex - 1] ? 0 : 1;
+            let distance = Math.min(
+                at(rowIndex - 1, columnIndex) + 1,
+                at(rowIndex, columnIndex - 1) + 1,
+                at(rowIndex - 1, columnIndex - 1) + replaced,
+            );
+            const swapped =
+                rowIndex > 1 &&
+                columnIndex > 1 &&
+                from[rowIndex - 1] === to[columnIndex - 2] &&
+                from[rowIndex - 2] === to[columnIndex - 1];
+            if(swapped) distance = Math.min(distance, at(rowIndex - 2, columnIndex - 2) + 1);
+            distances.push(distance);
+        }
+    }
+    return at(from.length, to.length);
+}

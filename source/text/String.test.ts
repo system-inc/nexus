@@ -11,6 +11,7 @@ import {
     toScreamingSnakeCase,
     uppercaseFirstCharacter,
     sanitizeUserText,
+    editDistance,
 } from '@nexus/source/text/String';
 
 describe('pluralize', function() {
@@ -409,5 +410,29 @@ describe('sanitizeUserText', function() {
             const attack = `${bom}Happy birthday${bidiRlo}\r\nBcc: attacker@evil.com\x00`;
             expect(sanitizeUserText(attack)).toBe('Happy birthday\nBcc: attacker@evil.com');
         });
+    });
+});
+
+describe('editDistance', function() {
+    it('counts nothing between equal strings, and every character against an empty one', function() {
+        expect(editDistance('record', 'record')).toBe(0);
+        expect(editDistance('', 'note')).toBe(4);
+        expect(editDistance('note', '')).toBe(4);
+    });
+
+    it('counts one for a character added, removed or replaced', function() {
+        expect(editDistance('dryrun', 'dry-run')).toBe(1);
+        expect(editDistance('dry-run', 'dryrun')).toBe(1);
+        expect(editDistance('json', 'jsan')).toBe(1);
+    });
+
+    it('counts two swapped neighbors as one edit', function() {
+        expect(editDistance('recrod', 'record')).toBe(1);
+        expect(editDistance('ab', 'ba')).toBe(1);
+    });
+
+    it('counts unlike strings by every edit between them', function() {
+        expect(editDistance('fast', 'note')).toBe(4);
+        expect(editDistance('kitten', 'sitting')).toBe(3);
     });
 });
