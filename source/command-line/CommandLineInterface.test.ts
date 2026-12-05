@@ -60,3 +60,32 @@ describe('CommandLineInterface exit footer', function() {
         expect(await exitListenersAddedBy(command, ['check'])).toBe(0);
     });
 });
+
+// What a command's run was handed, or null when the dispatcher printed help instead of running it.
+async function runArgumentsOrHelp(commandLineArguments: string[]): Promise<string[] | null> {
+    const run = jest.fn<undefined, [string[]]>();
+    const argumentsBefore = process.argv;
+    const log = jest.spyOn(console, 'log').mockReturnValue(undefined);
+    process.argv = ['node', 'test', ...commandLineArguments];
+    try {
+        await new TestCommandLineInterface({ description: 'check', run }).run();
+    }
+    finally {
+        process.argv = argumentsBefore;
+        log.mockRestore();
+    }
+    const [handed] = run.mock.calls;
+    return handed === undefined ? null : handed[0];
+}
+
+describe('CommandLineInterface help', function() {
+    it('prints help for --help or -h given among the arguments', async function() {
+        expect(await runArgumentsOrHelp(['check', '--help'])).toBeNull();
+        expect(await runArgumentsOrHelp(['check', 'a', '-h'])).toBeNull();
+    });
+
+    it('hands on a -h or --help after --, which belongs to the command after it', async function() {
+        expect(await runArgumentsOrHelp(['check', '--', 'df', '-h', '/'])).toEqual(['--', 'df', '-h', '/']);
+        expect(await runArgumentsOrHelp(['check', '--', 'tool', '--help'])).toEqual(['--', 'tool', '--help']);
+    });
+});

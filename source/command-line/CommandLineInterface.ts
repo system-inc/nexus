@@ -226,11 +226,18 @@ export abstract class CommandLineInterface {
         }
 
         /*
-         * `--help` or `-h` anywhere in the remaining arguments prints usage instead of routing into
-         * run(), where the flag would be ignored at best and treated as data at worst. Checked
-         * against what is left after the path walk, so `<binary> a b --help` documents `a b`.
+         * `--help` or `-h` among the remaining arguments prints usage instead of routing into run(),
+         * where the flag would be ignored at best and treated as data at worst. Checked against what
+         * is left after the path walk, so `<binary> a b --help` documents `a b`. Only the arguments
+         * before a bare `--` are checked: what follows it belongs to the command it is handed to, so
+         * `job -- df -h /` runs `df -h /` rather than printing the job's usage.
          */
-        if(resolved.remainingArguments.includes('--help') || resolved.remainingArguments.includes('-h')) {
+        const doubleDashIndex = resolved.remainingArguments.indexOf('--');
+        const commandOwnArguments =
+            doubleDashIndex === -1
+                ? resolved.remainingArguments
+                : resolved.remainingArguments.slice(0, doubleDashIndex);
+        if(commandOwnArguments.includes('--help') || commandOwnArguments.includes('-h')) {
             this.showCommandHelp(resolved.command, resolved.pathSegments);
             return;
         }
