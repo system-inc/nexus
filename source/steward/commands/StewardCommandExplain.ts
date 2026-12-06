@@ -169,6 +169,7 @@ function isLog(bytes: Uint8Array): boolean {
 // Each reason a report is refused for in words, so a person learns why without the contract open beside them.
 const refusalWords: ReadonlyMap<ReasonType, string> = new Map<ReasonType, string>([
     ['LineTooLong', 'a frame line is longer than any runner keeps'],
+    ['ReportTooLarge', "the report's frames on the log are larger than a runner holds"],
     ['FrameMalformed', "a frame line doesn't parse"],
     ['PieceMissing', "an object's pieces stopped before its last"],
     ['PieceOutOfOrder', 'a frame came out of order'],

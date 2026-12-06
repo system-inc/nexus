@@ -1,27 +1,43 @@
-// Standard output, shared by the steps' own text, each step's line and the report's frames. A frame is found only at
-// the start of a line, so a step that printed half a line would hide the next frame from every reader and lose the
-// report. The guard remembers whether the last byte written ended a line, and its line start view ends any open line
-// before it writes.
+// Standard output and standard error, as the steward writes them. A frame is found only at the start of a line, and a
+// runner often reads both streams joined into one log, so a step, or a program a step ran, that left half a line on
+// either stream would hide the next frame from every reader and lose the report. The guard remembers whether the last
+// byte written to each stream ended a line, and its line start view ends any open line before it writes.
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 
+// Whether bytes, when written, leave their stream in the middle of a line, or wasMidLine when they are empty.
+function endsMidLine(bytes: Uint8Array, wasMidLine: boolean): boolean {
+    return bytes.length > 0 ? bytes[bytes.length - 1] !== 0x0a : wasMidLine;
+}
+
 export class LineGuard implements ByteSinkInterface {
     readonly destination: ByteSinkInterface;
     midLine = false;
+    errorMidLine = false;
     // The view that always starts on a fresh line: the steps' lines and the report's frames are written through it,
-    // each in one call, so nothing lands inside them.
+    // each in one call, so nothing lands inside them. Either stream left mid-line is ended by a newline on standard
+    // output, which ends the line in a joined log too.
     readonly lineStart: ByteSinkInterface;
+    // Standard error, written through so the guard sees where its last line stands.
+    readonly standardError: ByteSinkInterface;
 
-    constructor(destination: ByteSinkInterface) {
+    constructor(destination: ByteSinkInterface, standardError: ByteSinkInterface) {
         this.destination = destination;
         this.lineStart = {
             write: (bytes: Uint8Array): void => {
-                if(this.midLine) {
+                if(this.midLine || this.errorMidLine) {
                     this.write(utf8ToBytes('\n'));
+                    this.errorMidLine = false;
                 }
                 this.write(bytes);
+            },
+        };
+        this.standardError = {
+            write: (bytes: Uint8Array): void => {
+                standardError.write(bytes);
+                this.errorMidLine = endsMidLine(bytes, this.errorMidLine);
             },
         };
     }
@@ -29,9 +45,7 @@ export class LineGuard implements ByteSinkInterface {
     // Writes the steps' own text as it is given.
     write(bytes: Uint8Array): void {
         this.destination.write(bytes);
-        if(bytes.length > 0) {
-            this.midLine = bytes[bytes.length - 1] !== 0x0a;
-        }
+        this.midLine = endsMidLine(bytes, this.midLine);
     }
 }
 

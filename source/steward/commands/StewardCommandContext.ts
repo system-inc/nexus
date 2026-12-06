@@ -173,7 +173,8 @@ export class StewardCommandContext {
      *
      * A tree that can't be copied throws StewardCommandRefuse (exit 2), naming why: a candidate the history doesn't hold,
      * a path that would reach out of the tree, case twins on a disk that folds case, a bound passed, a gitlink whose
-     * commit isn't there. One the machine can't write throws StewardCommandNotNow (75). Either ends the run as a step's
+     * commit isn't there. One the machine can't write, or a candidate STEWARD_HISTORY's repository is behind on, throws
+     * StewardCommandNotNow (75). Either ends the run as a step's
      * own does, even when the step catches it, since the tree it would have judged was never copied.
      */
     candidateTree(): string {

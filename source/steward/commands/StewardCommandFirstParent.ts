@@ -4,7 +4,10 @@
 
 // Dependencies - Nexus
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
-import { historyGitDirectory } from '@nexus/source/steward/commands/StewardCommandCheckout';
+import {
+    candidateMissingFromHistory,
+    historyGitDirectory,
+} from '@nexus/source/steward/commands/StewardCommandCheckout';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type {
@@ -51,6 +54,10 @@ function checkFirstParent(context: StewardCommandContext): Promise<StepVerdictTy
         throw new StewardCommandRefuse(
             `the checkout holds no git directory and ${VariableHistory} is unset, so the candidate ${candidate} can't be read`,
         );
+    }
+    const missing = candidateMissingFromHistory(context.workingDirectory, context.inputs.history, candidate);
+    if(missing !== undefined) {
+        throw missing;
     }
     let parent: string | undefined;
     try {

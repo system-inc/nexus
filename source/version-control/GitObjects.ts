@@ -767,6 +767,25 @@ export function readPathEntry(gitDirectory: string, commit: string, path: string
     return undefined;
 }
 
+// Whether the objects of the git directory hold the object named, loose or in a pack, read without reading the object
+// itself, or undefined when the directory holds no objects directory and so is no repository at all. A name that isn't
+// 40 lowercase hex digits is held by no store.
+export function repositoryHoldsObject(gitDirectory: string, name: string): boolean | undefined {
+    const store = new ObjectStore(gitDirectory);
+    try {
+        if(!NodeFileSystem.statSync(store.directory).isDirectory()) {
+            return undefined;
+        }
+    }
+    catch(error) {
+        if(isFileNotFoundError(error)) {
+            return undefined;
+        }
+        throw new Error(`the history's objects can't be looked for: ${errorCauseWithoutPath(error)}`, { cause: error });
+    }
+    return store.holds(name);
+}
+
 // Reads the commit named from the objects of the git directory, with no git on the machine, and answers its first
 // parent, undefined for a commit with none. It throws for anything it can't read whole, never a guess: an object that
 // isn't there, isn't a commit, or whose content isn't what its name says.

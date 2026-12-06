@@ -4,11 +4,34 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
+import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import { gitDirectoryOf } from '@nexus/source/version-control/GitDirectory';
+import { repositoryHoldsObject } from '@nexus/source/version-control/GitObjects';
 
 // The git directory STEWARD_HISTORY names, read from the project's root when relative: the .git of a checkout, or the
 // directory itself when it is a bare repository.
 export function historyGitDirectory(root: string, history: string): string {
     const directory = NodePath.isAbsolute(history) ? history : NodePath.join(root, history);
     return gitDirectoryOf(directory) ?? directory;
+}
+
+// The hold for a candidate STEWARD_HISTORY's repository doesn't hold (contract/Commands.md, Inputs): the runner names
+// the candidate from its own merge, so a history that is a repository and lacks it is the runner's copy of the history
+// behind, never the change, and another try may pass. Undefined when the history is unset, isn't a repository, or holds
+// the candidate, each read and refused as before.
+export function candidateMissingFromHistory(
+    root: string,
+    history: string | undefined,
+    candidate: string,
+): StewardCommandNotNow | undefined {
+    if(history === undefined) {
+        return undefined;
+    }
+    if(repositoryHoldsObject(historyGitDirectory(root, history), candidate) !== false) {
+        return undefined;
+    }
+    return new StewardCommandNotNow(
+        `${VariableHistory} doesn't hold the candidate ${candidate}, so the runner's copy of the history is behind it`,
+    );
 }

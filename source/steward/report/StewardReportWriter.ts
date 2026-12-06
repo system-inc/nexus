@@ -9,7 +9,7 @@ import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import type { ProblemInterface } from '@nexus/source/steward/report/StewardReportShape';
-import { plainProblem } from '@nexus/source/steward/report/StewardReportShape';
+import { MessageBound, plainProblem, ReportFramesBound } from '@nexus/source/steward/report/StewardReportShape';
 import { StewardReportState } from '@nexus/source/steward/report/StewardReportState';
 import { StewardReportWriterBroken } from '@nexus/source/steward/report/StewardReportWriterBroken';
 import { StewardReportWriterClosed } from '@nexus/source/steward/report/StewardReportWriterClosed';
@@ -45,12 +45,47 @@ export function frameLines(objectNumber: number, text: Uint8Array): Uint8Array |
     return utf8ToBytes(output);
 }
 
+// The fewest bytes a frame line takes, with its newline: the prefix, a one-digit number, a piece of one, and the four
+// characters of base64 a piece is written in at the least.
+const smallestFrameLineBytes = `${FramePrefix} 1 1/1 AA==\n`.length;
+
+// The largest number an object of a report within ReportFramesBound can have, since every object takes a frame line.
+export const LargestObjectNumber = Math.floor(ReportFramesBound / smallestFrameLineBytes);
+
+// Seconds written in 24 characters, "0.00000" and 17 significant digits, the most JSON writes for a number at least
+// zero: one written whole takes at most 21 digits, one with an exponent at most 23 characters.
+const longestSeconds = 0.0000013114769896099458;
+
+// The bytes the largest End takes framed at the largest object number: outcome TimedOut, the longest seconds, and a
+// reason of MessageBound characters each escaped to the most bytes JSON writes for one, the six of `\u0001`.
+function largestEndFrameBytes(): number {
+    const encoded = encodeObject(
+        { type: 'End', outcome: 'TimedOut', seconds: longestSeconds, reason: '\u0001'.repeat(MessageBound) },
+        [],
+    );
+    const framed = encoded.text === undefined ? undefined : frameLines(LargestObjectNumber, utf8ToBytes(encoded.text));
+    if(framed === undefined) {
+        // The End is within every bound and takes two pieces, so this never happens; a writer without its reserve
+        // couldn't promise the End fits.
+        throw new Error('report: the largest End does not frame');
+    }
+    return framed.length;
+}
+
+// The room a writer keeps back on a log so the run's End and the end line always fit within ReportFramesBound.
+export const LargestEndFrameBytes = largestEndFrameBytes();
+
+export const LargestEndLineBytes = `${EndLinePrefix} ${String(LargestObjectNumber)} ${'0'.repeat(64)}\n`.length;
+
 export class StewardReportWriter {
     readonly destination: ByteSinkInterface;
     // True for a log, where objects travel as frames and the report closes with an end line.
     readonly framed: boolean;
     readonly state = new StewardReportState(undefined);
     closed = false;
+    // The bytes of every frame line and end line written so far on a log, each with its newline, held within
+    // ReportFramesBound.
+    framedBytes = 0;
     // Taken out of every free text written, so no path on the machine reaches the report.
     roots: readonly string[] = [];
     broken: StewardReportWriterBroken | undefined = undefined;
@@ -77,8 +112,9 @@ export class StewardReportWriter {
         this.roots = [...roots];
     }
 
-    // Writes one object. Throws a Refusal saying which reason a reader would have refused it for; the object is
-    // then not written, and the report goes on as it was.
+    // Writes one object. Throws a Refusal saying which reason a reader would have refused it for, or ReportTooLarge
+    // for one whose frames would leave a log no room for the largest End; the object is then not written, and the
+    // report goes on as it was.
     write(object: StewardReportObjectType): void {
         if(this.broken !== undefined) {
             throw this.broken;
@@ -98,6 +134,12 @@ export class StewardReportWriter {
             if(frames === undefined) {
                 throw this.refusal(plainProblem('ObjectTooLarge'), number);
             }
+            // Room is kept back for the largest End and the end line, so the step writing this object fails rather
+            // than the report being cut, and the run's End always fits. End itself keeps back the end line alone.
+            const keptBack = object.type === 'End' ? LargestEndLineBytes : LargestEndFrameBytes + LargestEndLineBytes;
+            if(this.framedBytes + frames.length + keptBack > ReportFramesBound) {
+                throw this.refusal(plainProblem('ReportTooLarge'), number);
+            }
             output = frames;
         }
         else {
@@ -109,6 +151,9 @@ export class StewardReportWriter {
         }
         this.state.accept(admitted.admitted, bytes);
         this.send(output, `report: writing object ${String(number)}`);
+        if(this.framed) {
+            this.framedBytes += output.length;
+        }
     }
 
     // Ends the report. On a log it prints the end line with the count and the sha256, without which a reader keeps
@@ -129,10 +174,9 @@ export class StewardReportWriter {
             return;
         }
         const digest = this.state.reportHash.copy().digest('hex');
-        this.send(
-            utf8ToBytes(`${EndLinePrefix} ${String(this.state.objectCount)} ${digest}\n`),
-            'report: writing the end line',
-        );
+        const endLine = utf8ToBytes(`${EndLinePrefix} ${String(this.state.objectCount)} ${digest}\n`);
+        this.send(endLine, 'report: writing the end line');
+        this.framedBytes += endLine.length;
     }
 
     private send(bytes: Uint8Array, saying: string): void {

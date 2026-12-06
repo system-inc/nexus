@@ -18,7 +18,10 @@ import {
     validateProject,
     writeHelp,
 } from '@nexus/source/steward/commands/StewardCommandArguments';
-import { historyGitDirectory } from '@nexus/source/steward/commands/StewardCommandCheckout';
+import {
+    candidateMissingFromHistory,
+    historyGitDirectory,
+} from '@nexus/source/steward/commands/StewardCommandCheckout';
 import type { RunStateInterface } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import {
@@ -347,6 +350,10 @@ class CommandRun implements RunStateInterface {
                     `the checkout holds no git directory and ${VariableHistory} is unset, so the candidate ${candidate} can't be copied`,
                 ),
             };
+        }
+        const missing = candidateMissingFromHistory(root, this.inputs.history, candidate);
+        if(missing !== undefined) {
+            return { type: 'NotCopied', thrown: missing };
         }
         let scratch: string;
         try {
@@ -1070,9 +1077,12 @@ class CommandRun implements RunStateInterface {
 export async function stewardCommandRun(
     project: ProjectInterface,
     argumentsGiven: readonly string[],
-    environment: EnvironmentInterface,
+    environmentGiven: EnvironmentInterface,
 ): Promise<number> {
-    const output = new LineGuard(environment.standardOutput);
+    const output = new LineGuard(environmentGiven.standardOutput, environmentGiven.standardError);
+    // Everything the run writes to standard error, its own words and the programs its steps run, goes through the
+    // guard, so a frame on standard output starts a fresh line in a log that joins the two.
+    const environment: EnvironmentInterface = { ...environmentGiven, standardError: output.standardError };
     const parsed = parseStewardCommandArguments(project, argumentsGiven);
     const refuse = function(problem: string): number {
         writeText(environment.standardError, `steward: refused: ${problem}\n`);

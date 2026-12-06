@@ -13,7 +13,7 @@ import type {
 } from '@nexus/source/steward/report/StewardReportReader';
 import { Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import type { ProblemInterface } from '@nexus/source/steward/report/StewardReportShape';
-import { plainProblem } from '@nexus/source/steward/report/StewardReportShape';
+import { plainProblem, ReportFramesBound } from '@nexus/source/steward/report/StewardReportShape';
 import { StewardReportState } from '@nexus/source/steward/report/StewardReportState';
 import {
     EndLinePrefix,
@@ -201,13 +201,16 @@ export class StewardReportReading {
     expectedObject = 1;
     pending: PendingObjectInterface | undefined = undefined;
     endLineSeen = false;
+    // The bytes of every frame line and end line so far, each with its newline, held within ReportFramesBound.
+    framedBytes = 0;
 
     constructor(options: ReadOptions) {
         this.options = options;
         this.state = new StewardReportState(options.declaration);
     }
 
-    // Reads one line of a log: its length, its grammar, its order, then its pieces, then the object it completes.
+    // Reads one line of a log: its length, the report's frames so far, its grammar, its order, then its pieces, then
+    // the object it completes.
     logLine(lineNumber: number, line: Uint8Array, tooLong: boolean): ProblemInterface | undefined {
         const isFrame = startsWith(line, FramePrefix);
         const isEndLine = startsWith(line, EndLinePrefix);
@@ -217,6 +220,13 @@ export class StewardReportReading {
         }
         if(tooLong || line.length > FrameLineBound) {
             return lineProblem('LineTooLong', lineNumber);
+        }
+        if(isFrame || isEndLine) {
+            // Counted with its newline, as a last line without one is read as if it had one.
+            this.framedBytes += line.length + 1;
+            if(this.framedBytes > ReportFramesBound) {
+                return lineProblem('ReportTooLarge', lineNumber);
+            }
         }
         if(refusedPrefix !== undefined) {
             return {

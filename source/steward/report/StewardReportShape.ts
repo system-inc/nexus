@@ -40,6 +40,10 @@ const installPathPartPattern = /^[A-Za-z0-9._-]{1,64}$/u;
 
 export const BaselineBound = 65536;
 
+// The most bytes a report's frame lines and end line take on a log, each with its newline: 4 MiB, the most a runner
+// holds of one report. A file has no such bound.
+export const ReportFramesBound = 4194304;
+
 // The largest count a report holds, 2^53 - 1, the largest whole number a 64-bit float holds exactly.
 export const MaximumCount = 9007199254740991;
 
@@ -61,9 +65,9 @@ export const RefusedInstallField = 'lay';
 
 // How many objects of a type a report may hold.
 export const ObjectCountBounds: ReadonlyMap<ObjectType, number> = new Map<ObjectType, number>([
-    ['Failure', 400],
-    ['Finding', 10000],
-    ['UnitEnded', 100000],
+    ['Failure', 100],
+    ['Finding', 1000],
+    ['UnitEnded', 10000],
 ]);
 
 // The first reason a reader or a writer met, and where. path is the field the reason is about, when it is about

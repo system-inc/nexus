@@ -2,6 +2,7 @@
 // the same report. Listed in the order Report.md's reasons table lists them.
 export type ReasonType =
     | 'LineTooLong'
+    | 'ReportTooLarge'
     | 'FrameMalformed'
     | 'PieceMissing'
     | 'PieceOutOfOrder'
