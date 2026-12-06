@@ -1,7 +1,7 @@
 /*
  * Whether a file extension names an image format.
  *
- * A wider list than `isImageFile` in `files/File.ts`, and deliberately so. That one answers "will
+ * A wider list than `isImageFile` in `files/MimeType.ts`, and deliberately so. That one answers "will
  * a browser draw this in an img tag" and excludes `svg` along with the formats Chrome cannot
  * render. This one answers "is this an image at all", which is what a caller labelling an
  * attachment as `MediaObjectKind.Image` is asking, so `svg`, `bmp`, and `tiff` all count.

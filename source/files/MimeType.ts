@@ -1,3 +1,10 @@
+/*
+ * What a file is and how big it reads, worked out from its name and byte count alone, with no
+ * file system access: the MIME type an extension names, whether a path is an image a browser
+ * draws, and a byte count in readable units. Sniffing a file's real type from its leading bytes
+ * lives beside this in `MagicBytes.ts` and the validators.
+ */
+
 // Dependencies - Nexus
 import { getNearestIndex } from '@nexus/source/collections/Array';
 import { clamp } from '@nexus/source/numbers/Math';
@@ -106,14 +113,14 @@ const fileExtensionToMimeType: Record<string, string> = {
  *   inferMimeTypeFromFilename('.PNG')                         -> 'image/png'
  *   inferMimeTypeFromFilename('weirdfile')                    -> null
  *
- * Extension lookup is the only signal — we never read bytes. For magic-byte
+ * Extension lookup is the only signal; we never read bytes. For magic-byte
  * sniffing, layer a separate helper on top (sharp.metadata, file-type, etc.).
  */
 export function inferMimeTypeFromFilename(filenameOrExtension: string): string | null {
     if(!filenameOrExtension) return null;
     // Strip query/hash for URL-like inputs so `image.png?v=2` still resolves.
     const cleaned = filenameOrExtension.split(/[?#]/)[0] ?? '';
-    // Find the segment after the last dot — works for both `file.ext` and `ext`.
+    // Find the segment after the last dot, which works for both `file.ext` and `ext`.
     const lastDot = cleaned.lastIndexOf('.');
     const tail = lastDot === -1 ? cleaned : cleaned.slice(lastDot + 1);
     // Take everything after the last path separator (Windows-safe) so directory
@@ -126,7 +133,7 @@ export function inferMimeTypeFromFilename(filenameOrExtension: string): string |
 
 /*
  * Determines whether a path looks like an image the browser can render in an
- * <img> tag without a polyfill. The set is intentionally narrow — adding
+ * <img> tag without a polyfill. The set is intentionally narrow: adding
  * svg/heic/avif/tiff/bmp here would change rendering behavior in FileCarousel
  * and similar components (heic/tiff/bmp don't render in Chrome; svg has its
  * own security considerations). If you need "is this an image *format*?" use
