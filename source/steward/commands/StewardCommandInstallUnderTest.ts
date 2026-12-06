@@ -14,15 +14,25 @@ const offlineMissPattern = /ERR_PNPM_NO_OFFLINE_[A-Z_]+/u;
 // one whose settings don't match the project's, or none at all.
 const lockfileProblemPattern = /ERR_PNPM_(?:OUTDATED_LOCKFILE|LOCKFILE_CONFIG_MISMATCH|NO_LOCKFILE)\b/u;
 
-// The arguments pnpm installs with: never the network, and never a change to the lockfile.
-export const PnpmInstallUnderTestArguments: readonly string[] = ['install', '--offline', '--frozen-lockfile'];
+// The arguments pnpm installs with: never the network, never a change to the lockfile, and the virtual store inside
+// the tree whatever the box's configuration names. A virtual store elsewhere is shared with every other install on the
+// box, the checkout's among them, and a tool that resolves packages only under the tree's root, as Next's Turbopack
+// does, refuses one linked outside it.
+export const PnpmInstallUnderTestArguments: readonly string[] = [
+    'install',
+    '--offline',
+    '--frozen-lockfile',
+    '--virtual-store-dir',
+    'node_modules/.pnpm',
+];
 
 /*
- * Runs `pnpm install --offline --frozen-lockfile` in the tree under test, as a tool marked underTest, and answers
- * nothing once it passes. A dependency the box's store lacks is the box's gap, so it throws StewardCommandNotNow, naming
- * pnpm's own line for it. A lockfile that doesn't match its package.json is the candidate's fault, and any other exit
- * fails too; each answers the Failure every step that asks for the tree records, with pnpm's last lines. It reads no
- * tree of its own, since the context the run hands the hook runs its underTest tools in the work tree already.
+ * Runs `pnpm install --offline --frozen-lockfile`, its virtual store in the tree, in the tree under test, as a tool
+ * marked underTest, and answers nothing once it passes. A dependency the box's store lacks is the box's gap, so it
+ * throws StewardCommandNotNow, naming pnpm's own line for it. A lockfile that doesn't match its package.json is the
+ * candidate's fault, and any other exit fails too; each answers the Failure every step that asks for the tree records,
+ * with pnpm's last lines. It reads no tree of its own, since the context the run hands the hook runs its underTest
+ * tools in the work tree already.
  */
 export async function pnpmInstallUnderTest(
     context: StewardCommandContext,

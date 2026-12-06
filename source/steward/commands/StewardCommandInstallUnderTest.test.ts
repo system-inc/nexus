@@ -1,6 +1,6 @@
 /*
  * Holds pnpmInstallUnderTest to what a project's installUnderTest owes the run: `pnpm install --offline
- * --frozen-lockfile` in the work tree, green when pnpm passes, NotNow (75) naming the dependency when the box's store
+ * --frozen-lockfile` in the work tree with its virtual store there too, green when pnpm passes, NotNow (75) naming the dependency when the box's store
  * lacks one, and a Failure of the step that asked, with pnpm's last lines, when the candidate's lockfile doesn't match
  * its package.json or pnpm fails another way. Every pnpm here is a fake; none starts.
  */
@@ -138,7 +138,13 @@ Test.table('pnpm installs the candidate offline', rows, async function(testConte
     const command = fakeRun.calls[0]?.[1];
     Assert.equal(command?.path, '/fake/bin/pnpm');
     Assert.equal(command?.arguments, PnpmInstallUnderTestArguments);
-    Assert.equal(command?.arguments, ['install', '--offline', '--frozen-lockfile']);
+    Assert.equal(command?.arguments, [
+        'install',
+        '--offline',
+        '--frozen-lockfile',
+        '--virtual-store-dir',
+        'node_modules/.pnpm',
+    ]);
     // The work tree, in the run's scratch: never the checkout.
     Assert.startsWith(command?.directory ?? '', temporary);
     Assert.equal(NodePath.basename(command?.directory ?? ''), 'under-test');
