@@ -254,11 +254,15 @@ export interface Utf8ReadingOptionsInterface {
     readonly byteOrderMark?: Utf8ByteOrderMarkType;
 }
 
+// A decoder, named by what the TextDecoder class makes rather than by an interface of the same name: @types/node 24
+// with no DOM lib declares TextDecoder as a value only, so the name alone doesn't compile as a type there.
+type Utf8DecoderType = InstanceType<typeof TextDecoder>;
+
 // One decoder per pair of options, made on first use. A decoder holds no state between calls that don't stream, so
 // one serves every call.
-const utf8Decoders = new Map<string, TextDecoder>();
+const utf8Decoders = new Map<string, Utf8DecoderType>();
 
-function utf8Decoder(invalidBytes: Utf8InvalidBytesType, byteOrderMark: Utf8ByteOrderMarkType): TextDecoder {
+function utf8Decoder(invalidBytes: Utf8InvalidBytesType, byteOrderMark: Utf8ByteOrderMarkType): Utf8DecoderType {
     const key = `${invalidBytes} ${byteOrderMark}`;
     const cached = utf8Decoders.get(key);
     if(cached !== undefined) {
