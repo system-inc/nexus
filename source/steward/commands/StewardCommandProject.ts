@@ -14,7 +14,7 @@ import type { ToolRunnerInterface } from '@nexus/source/steward/commands/Steward
 import type {
     StewardDeclaredEventInterface,
     DeclaredMetricInterface,
-    LayInterface,
+    InstallInterface,
     PhaseType,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ClockInterface } from '@nexus/source/time/Clock';
@@ -57,10 +57,10 @@ export interface CommandInterface {
     readonly deadlineMilliseconds?: number;
 }
 
-// Where a project's lay is derived from: the project's root, holding its pins, the commit the run judges, whose tree
+// Where a project's install is derived from: the project's root, holding its pins, the commit the run judges, whose tree
 // pins each submodule, and the git directory holding that commit. The commit and the directory are absent when the
-// run can't read them, and a lay that needs them is refused rather than guessed.
-export interface LaySourceInterface {
+// run can't read them, and an install that needs them is refused rather than guessed.
+export interface InstallSourceInterface {
     readonly root: string;
     readonly commit: string | undefined;
     readonly gitDirectory: string | undefined;
@@ -88,11 +88,11 @@ export interface ProjectInterface {
     // with steps whose STEWARD_BUILT_FROM isn't Base is refused before any step, and explain, which judges nothing,
     // runs and says so. Absent when either build will do.
     readonly builtFrom?: 'Base';
-    // What a box holds before the job starts (contract/Commands.md, explain, The lay). A project derives it from its
-    // own pins, through a function such as deriveTypeScriptLay that explain calls as it runs, so no other command reads
-    // the pins and a lay that can't be derived refuses explain, naming why. A lay given as a value is taken as it is.
+    // What a box holds before the job starts (contract/Commands.md, explain, The install). A project derives it from its
+    // own pins, through a function such as deriveTypeScriptInstall that explain calls as it runs, so no other command reads
+    // the pins and an install that can't be derived refuses explain, naming why. An install given as a value is taken as it is.
     // Absent declares none.
-    readonly lay?: LayInterface | ((source: LaySourceInterface) => LayInterface);
+    readonly install?: InstallInterface | ((source: InstallSourceInterface) => InstallInterface);
 
     // Each command the project holds. A command absent isn't held, and running it is refused, naming it.
     readonly verify?: CommandInterface;
@@ -127,7 +127,7 @@ export interface EnvironmentInterface {
     // Runs the outside programs a step runs through StewardCommandContext.runTool. Absent runs nothing, and a step that
     // asks is refused, so a test's Environment never starts a real program unless it hands a fake.
     readonly tools?: ToolRunnerInterface;
-    // The directory the run makes its own scratch in, outside the project's root, such as the candidate's laid tree,
+    // The directory the run makes its own scratch in, outside the project's root, such as the candidate's copied tree,
     // all of it removed as the run ends. fromProcess hands the system's temporary directory. Absent makes none, and a
     // step that asks for the candidate's tree is refused.
     readonly temporaryDirectory?: string;

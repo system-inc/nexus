@@ -55,7 +55,7 @@ import type {
     FailureInterface,
     FindingInterface,
     LandingInterface,
-    LayInterface,
+    InstallInterface,
     MachineInterface,
     MeasureSkippedInterface,
     OutcomeType,
@@ -65,9 +65,9 @@ import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import { oneLine } from '@nexus/source/text/String';
 import { gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
-import type { TreeLayBoundsInterface } from '@nexus/source/version-control/GitObjects';
-import { layCommitTree, makeLaidTreeWritable } from '@nexus/source/version-control/GitObjects';
-import { GitTreeLayWriteFailed } from '@nexus/source/version-control/GitTreeLayWriteFailed';
+import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
+import { copyCommitTree, makeCopiedTreeWritable } from '@nexus/source/version-control/GitObjects';
+import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
 
 // Each outcome's exit code, contract/Commands.md's Exit codes.
 export const ExitCodes: ReadonlyMap<OutcomeType, number> = new Map<OutcomeType, number>([
@@ -84,29 +84,29 @@ const notAsked = 'not asked';
 // The reason a step that skipped itself is recorded with when its own reason, cleaned to one line, says nothing.
 const skippedWithoutAReason = 'the step skipped itself and gave no reason';
 
-// The bounds a lay of the candidate's tree holds (contract/Commands.md, Where a candidate is laid): how many files it
-// lays, a directory and a link each counting one, how many bytes their contents take together, how many bytes a path
+// The bounds a copy of the candidate's tree holds (contract/Commands.md, Where a candidate is copied): how many files it
+// copies, a directory and a link each counting one, how many bytes their contents take together, how many bytes a path
 // takes, and how many directories deep it goes. Past any, the run is refused, naming the bound.
-export const CandidateLayFilesMost = 200_000;
-export const CandidateLayBytesMost = 8 * 1024 * 1024 * 1024;
-export const CandidateLayPathBytesMost = 4096;
-export const CandidateLayDepthMost = 128;
+export const CandidateCopyFilesMost = 200_000;
+export const CandidateCopyBytesMost = 8 * 1024 * 1024 * 1024;
+export const CandidateCopyPathBytesMost = 4096;
+export const CandidateCopyDepthMost = 128;
 
-export const CandidateLayBounds: TreeLayBoundsInterface = {
-    files: CandidateLayFilesMost,
-    bytes: CandidateLayBytesMost,
-    pathBytes: CandidateLayPathBytesMost,
-    depth: CandidateLayDepthMost,
+export const CandidateCopyBounds: TreeCopyBoundsInterface = {
+    files: CandidateCopyFilesMost,
+    bytes: CandidateCopyBytesMost,
+    pathBytes: CandidateCopyPathBytesMost,
+    depth: CandidateCopyDepthMost,
 };
 
-// The name the candidate's tree is laid under in the run's scratch.
+// The name the candidate's tree is copied under in the run's scratch.
 const candidateTreeName = 'candidate';
 
-// How the run's one lay of the candidate's tree ended: the tree's directory, or the refusal or hold every later ask
+// How the run's one copy of the candidate's tree ended: the tree's directory, or the refusal or hold every later ask
 // throws again.
-type CandidateLaidType =
-    | { readonly type: 'Laid'; readonly directory: string }
-    | { readonly type: 'NotLaid'; readonly thrown: StewardCommandRefuse | StewardCommandNotNow };
+type CandidateCopiedType =
+    | { readonly type: 'Copied'; readonly directory: string }
+    | { readonly type: 'NotCopied'; readonly thrown: StewardCommandRefuse | StewardCommandNotNow };
 
 // Whether the disk holding directory folds case: a file made there under a lowercase name is found under the same name
 // in uppercase. The probe is removed before it answers.
@@ -258,7 +258,7 @@ class CommandRun implements RunStateInterface {
     // Whether a step of the project's own ended Passed or Replayed, a measurement on a verify not counting. A run in
     // which none did judged nothing, and is refused rather than passed.
     judged = false;
-    // The Declaration an explain run wrote, so the words it says hold the same lay as its report.
+    // The Declaration an explain run wrote, so the words it says hold the same install as its report.
     declared: DeclarationInterface | undefined = undefined;
     readonly generatedChanged: string[] = [];
     // The first object the skeleton couldn't write. A report that doesn't read whole is no report, so a run that would
@@ -278,8 +278,8 @@ class CommandRun implements RunStateInterface {
     // The run's own scratch, made in the environment's temporary directory on first use and removed as the run ends.
     // Absent until something needs it.
     scratch: string | undefined = undefined;
-    // How the candidate's tree was laid, on the first ask. Absent until a step asks.
-    candidateLaid: CandidateLaidType | undefined = undefined;
+    // How the candidate's tree was copied, on the first ask. Absent until a step asks.
+    candidateCopied: CandidateCopiedType | undefined = undefined;
 
     constructor(
         project: ProjectInterface,
@@ -316,23 +316,23 @@ class CommandRun implements RunStateInterface {
         }
     }
 
-    // The tree the run judges: the checkout when STEWARD_CANDIDATE is unset, and otherwise the candidate's tree, laid
-    // once, on the first ask, and handed to every ask after it, as is a refusal or hold that ended the lay.
+    // The tree the run judges: the checkout when STEWARD_CANDIDATE is unset, and otherwise the candidate's tree, copied
+    // once, on the first ask, and handed to every ask after it, as is a refusal or hold that ended the copy.
     candidateTree(): string {
         if(this.inputs.candidate === undefined) {
             return this.environment.workingDirectory;
         }
-        this.candidateLaid ??= this.layCandidate(this.inputs.candidate);
-        if(this.candidateLaid.type === 'NotLaid') {
-            throw this.candidateLaid.thrown;
+        this.candidateCopied ??= this.copyCandidate(this.inputs.candidate);
+        if(this.candidateCopied.type === 'NotCopied') {
+            throw this.candidateCopied.thrown;
         }
-        return this.candidateLaid.directory;
+        return this.candidateCopied.directory;
     }
 
-    // Lays the candidate's tree from git's own objects in STEWARD_HISTORY's repository, or the checkout's when that is
+    // Copies the candidate's tree from git's own objects in STEWARD_HISTORY's repository, or the checkout's when that is
     // unset, into the run's scratch. What the tree or the history gets wrong refuses the run; what the machine can't
     // write holds it for later.
-    layCandidate(candidate: string): CandidateLaidType {
+    copyCandidate(candidate: string): CandidateCopiedType {
         const root = this.environment.workingDirectory;
         let gitDirectory = gitDirectoryOf(root);
         let source = "the checkout's history";
@@ -342,9 +342,9 @@ class CommandRun implements RunStateInterface {
         }
         if(gitDirectory === undefined) {
             return {
-                type: 'NotLaid',
+                type: 'NotCopied',
                 thrown: new StewardCommandRefuse(
-                    `the checkout holds no git directory and ${VariableHistory} is unset, so the candidate ${candidate} can't be laid`,
+                    `the checkout holds no git directory and ${VariableHistory} is unset, so the candidate ${candidate} can't be copied`,
                 ),
             };
         }
@@ -354,7 +354,7 @@ class CommandRun implements RunStateInterface {
         }
         catch(error) {
             if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
-                return { type: 'NotLaid', thrown: error };
+                return { type: 'NotCopied', thrown: error };
             }
             throw error;
         }
@@ -364,7 +364,7 @@ class CommandRun implements RunStateInterface {
         }
         catch(error) {
             return {
-                type: 'NotLaid',
+                type: 'NotCopied',
                 thrown: new StewardCommandNotNow(
                     `the run's scratch can't be probed for whether its disk tells case apart: ${errorCauseWithoutPath(error)}`,
                 ),
@@ -372,25 +372,25 @@ class CommandRun implements RunStateInterface {
         }
         const directory = NodePath.join(scratch, candidateTreeName);
         try {
-            layCommitTree(gitDirectory, candidate, directory, { bounds: CandidateLayBounds, foldsCase });
+            copyCommitTree(gitDirectory, candidate, directory, { bounds: CandidateCopyBounds, foldsCase });
         }
         catch(error) {
-            if(error instanceof GitTreeLayWriteFailed) {
+            if(error instanceof GitTreeCopyWriteFailed) {
                 return {
-                    type: 'NotLaid',
+                    type: 'NotCopied',
                     thrown: new StewardCommandNotNow(
-                        `the candidate ${candidate}'s tree can't be laid in the run's scratch: ${errorMessage(error)}`,
+                        `the candidate ${candidate}'s tree can't be copied in the run's scratch: ${errorMessage(error)}`,
                     ),
                 };
             }
             return {
-                type: 'NotLaid',
+                type: 'NotCopied',
                 thrown: new StewardCommandRefuse(
-                    `the candidate ${candidate}'s tree can't be laid from ${source}: ${errorMessage(error)}`,
+                    `the candidate ${candidate}'s tree can't be copied from ${source}: ${errorMessage(error)}`,
                 ),
             };
         }
-        return { type: 'Laid', directory };
+        return { type: 'Copied', directory };
     }
 
     // The run's own scratch, made on first use in the temporary directory the environment names, which must lie
@@ -419,14 +419,14 @@ class CommandRun implements RunStateInterface {
         return this.scratch;
     }
 
-    // Removes the run's scratch as the run ends, a laid tree in it given its write permission back first so it can
+    // Removes the run's scratch as the run ends, a copied tree in it given its write permission back first so it can
     // be removed. What can't be removed is said on standard error, and changes no outcome, since it judged nothing.
     removeScratch(): void {
         if(this.scratch === undefined) {
             return;
         }
         try {
-            makeLaidTreeWritable(this.scratch);
+            makeCopiedTreeWritable(this.scratch);
             NodeFileSystem.rmSync(this.scratch, { recursive: true, force: true });
         }
         catch(error) {
@@ -586,19 +586,19 @@ class CommandRun implements RunStateInterface {
         return this.command === 'Release' && step.phase === 'Publish' && this.invocation.flags.has(FlagDryRun);
     }
 
-    // Writes explain's Declaration, with the lay the project derives when the run was accepted, and answers why the
-    // run is refused when the lay can't be derived or the declaration can't hold it. A refused run reads nothing it
-    // needn't, so its Declaration holds no lay. A lay the report can't hold is left out rather than cut, since a cut
-    // lay would name modules other than the project's.
+    // Writes explain's Declaration, with the install the project derives when the run was accepted, and answers why the
+    // run is refused when the install can't be derived or the declaration can't hold it. A refused run reads nothing it
+    // needn't, so its Declaration holds no install. An install the report can't hold is left out rather than cut, since a cut
+    // install would name modules other than the project's.
     writeDeclaration(accepted: boolean, commit: string | undefined): string | undefined {
-        let lay: LayInterface | undefined;
+        let install: InstallInterface | undefined;
         let problem: string | undefined;
-        if(accepted && this.project.lay !== undefined) {
+        if(accepted && this.project.install !== undefined) {
             const root = this.environment.workingDirectory;
             try {
-                lay =
-                    typeof this.project.lay === 'function'
-                        ? this.project.lay({
+                install =
+                    typeof this.project.install === 'function'
+                        ? this.project.install({
                               root,
                               commit,
                               gitDirectory:
@@ -606,21 +606,21 @@ class CommandRun implements RunStateInterface {
                                       ? gitDirectoryOf(root)
                                       : historyGitDirectory(root, this.inputs.history),
                           })
-                        : this.project.lay;
+                        : this.project.install;
             }
             catch(error) {
-                problem = `the lay can't be derived: ${errorMessage(error)}`;
+                problem = `the install can't be derived: ${errorMessage(error)}`;
             }
         }
-        if(lay !== undefined) {
-            const withLay = declarationOf(this.project, lay);
+        if(install !== undefined) {
+            const withInstall = declarationOf(this.project, install);
             try {
-                this.writer.write(withLay);
-                this.declared = withLay;
+                this.writer.write(withInstall);
+                this.declared = withInstall;
                 return undefined;
             }
             catch(error) {
-                problem = `the declaration can't hold the lay: ${errorMessage(error)}`;
+                problem = `the declaration can't hold the install: ${errorMessage(error)}`;
             }
         }
         this.declared = declarationOf(this.project);
@@ -843,8 +843,8 @@ class CommandRun implements RunStateInterface {
             this.writeFailure(step, `the step crashed outside its own work: ${errorMessage(first.error)}`);
             return this.failStep(step, seconds);
         }
-        // A candidate's tree that couldn't be laid ends the run as the step's own refusal or hold would, even when the
-        // step caught what candidateTree threw, since the tree it would have judged was never laid.
+        // A candidate's tree that couldn't be copied ends the run as the step's own refusal or hold would, even when the
+        // step caught what candidateTree threw, since the tree it would have judged was never copied.
         const thrown = first.kind === 'Threw' ? first.thrown : undefined;
         const heldBack =
             thrown instanceof StewardCommandRefuse || thrown instanceof StewardCommandNotNow

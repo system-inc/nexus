@@ -6,8 +6,8 @@
  * can't hide the next frame, a project whose declaration can't be told apart refused, the variables and flags a step
  * reads, a failure said on standard error with its rerun and the root taken out, a step cut off by the deadline that
  * writes nothing more, a landing a skipped step holds back, and explain saying a report in plain words; and to the
- * candidate's tree: laid once, read-only, outside the checkout and shared by every step that asks, the checkout itself
- * with no candidate, a tree that can't be laid refused even when the step catches it, and the run's scratch removed.
+ * candidate's tree: copied once, read-only, outside the checkout and shared by every step that asks, the checkout itself
+ * with no candidate, a tree that can't be copied refused even when the step catches it, and the run's scratch removed.
  */
 
 // Dependencies - Node
@@ -1779,9 +1779,9 @@ Test.group('a measurement never holds back a verify', function() {
 
 Test.group("the candidate's tree", function() {
     // A history at root whose candidate commit's tree holds README.md and the entries given, answering the candidate.
-    function layCandidate(root: string, ...entries: TreeEntryFixtureInterface[]): string {
+    function writeCandidate(root: string, ...entries: TreeEntryFixtureInterface[]): string {
         const gitDirectory = layCheckout(root);
-        const readme = writeLoose(gitDirectory, 'Blob', utf8ToBytes('laid\n'));
+        const readme = writeLoose(gitDirectory, 'Blob', utf8ToBytes('copied\n'));
         const tree = writeLoose(
             gitDirectory,
             'Tree',
@@ -1801,11 +1801,11 @@ Test.group("the candidate's tree", function() {
         }
     }
 
-    // One step writes into the tree and is refused, the next reads the bytes laid, and both are handed the one tree,
+    // One step writes into the tree and is refused, the next reads the bytes copied, and both are handed the one tree,
     // outside the checkout, which the run removes as it ends.
-    Test.case('is laid once, read-only, and shared by every step that asks', async function() {
+    Test.case('is copied once, read-only, and shared by every step that asks', async function() {
         const root = scratch.directory();
-        const candidate = layCandidate(root);
+        const candidate = writeCandidate(root);
         const temporary = scratch.directory();
         const trees: string[] = [];
         const writes: string[] = [];
@@ -1837,7 +1837,7 @@ Test.group("the candidate's tree", function() {
         );
         Assert.equal(ran.exit, 0, ran.standardError);
         Assert.equal(writes, ['EACCES', 'EACCES']);
-        Assert.equal(read, 'laid\n');
+        Assert.equal(read, 'copied\n');
         Assert.equal(candidates, [candidate]);
         Assert.count(trees, 2);
         Assert.equal(trees[0], trees[1], 'each step was handed its own tree');
@@ -1846,7 +1846,7 @@ Test.group("the candidate's tree", function() {
         Assert.equal(NodeFileSystem.readdirSync(temporary), [], "the run's scratch wasn't removed as it ended");
     });
 
-    // With no candidate the tree to judge is the checkout, and nothing is laid. The commit judged is the checkout's
+    // With no candidate the tree to judge is the checkout, and nothing is copied. The commit judged is the checkout's
     // `HEAD`, and none when `HEAD` can't be read.
     Test.table(
         'is the checkout itself when no candidate is named',
@@ -1856,7 +1856,7 @@ Test.group("the candidate's tree", function() {
         ],
         async function(testContext, row) {
             const root = scratch.directory();
-            const head = layCandidate(root);
+            const head = writeCandidate(root);
             if(row.withHead) {
                 NodeFileSystem.writeFileSync(NodePath.join(root, '.git', 'HEAD'), `${head}\n`);
             }
@@ -1882,7 +1882,7 @@ Test.group("the candidate's tree", function() {
         const root = scratch.directory();
         layCheckout(root);
         const history = scratch.directory();
-        const candidate = layCandidate(history);
+        const candidate = writeCandidate(history);
         let read = '';
         const ran = await runCommand(
             verifyProject(
@@ -1902,13 +1902,13 @@ Test.group("the candidate's tree", function() {
             },
         );
         Assert.equal(ran.exit, 0, ran.standardError);
-        Assert.equal(read, 'laid\n');
+        Assert.equal(read, 'copied\n');
     });
 
-    // A tree that can't be laid refuses the run, exit 2, naming why, even when the step catches the refusal and goes
+    // A tree that can't be copied refuses the run, exit 2, naming why, even when the step catches the refusal and goes
     // on, and every later ask is refused the same way.
     Test.table(
-        "that can't be laid is refused",
+        "that can't be copied is refused",
         [
             {
                 name: "a candidate the history doesn't hold",
@@ -1925,7 +1925,7 @@ Test.group("the candidate's tree", function() {
         ],
         async function(testContext, row) {
             const root = scratch.directory();
-            const laid = layCandidate(root, ...row.entries);
+            const written = writeCandidate(root, ...row.entries);
             const temporary = scratch.directory();
             const caught: string[] = [];
             const ran = await runCommand(
@@ -1946,7 +1946,7 @@ Test.group("the candidate's tree", function() {
                 {
                     arguments: ['verify'],
                     directory: root,
-                    variables: new Map([['STEWARD_CANDIDATE', row.candidate ?? laid]]),
+                    variables: new Map([['STEWARD_CANDIDATE', row.candidate ?? written]]),
                     temporaryDirectory: temporary,
                 },
             );
@@ -1967,10 +1967,10 @@ Test.group("the candidate's tree", function() {
         },
     );
 
-    // A run handed no temporary directory has no scratch to lay a candidate in, and says so.
-    Test.case('is refused with no temporary directory to lay it in', async function() {
+    // A run handed no temporary directory has no scratch to copy a candidate in, and says so.
+    Test.case('is refused with no temporary directory to copy it in', async function() {
         const root = scratch.directory();
-        const candidate = layCandidate(root);
+        const candidate = writeCandidate(root);
         const ran = await runCommand(
             verifyProject(
                 stepOf('Asker', 'Check', function(context: StewardCommandContext) {

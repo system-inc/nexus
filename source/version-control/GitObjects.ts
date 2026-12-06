@@ -1,5 +1,5 @@
 // Reads a commit's first parent, and the entry its tree holds at a path, from git's own object files, loose or packed,
-// with no git on the machine, as a sealed runner has, and lays a commit's whole tree from them, read-only and bounded.
+// with no git on the machine, as a sealed runner has, and copies a commit's whole tree from them, read-only and bounded.
 // Git.ts reaches the same history through the git binary.
 
 // Dependencies - Node
@@ -22,7 +22,7 @@ import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
-import { GitTreeLayWriteFailed } from '@nexus/source/version-control/GitTreeLayWriteFailed';
+import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
 import { PackEntryLead } from '@nexus/source/version-control/PackEntryLead';
 
 // How many deltas a read follows to reach an object's whole content. Git writes no chain deeper than 4095,
@@ -695,7 +695,7 @@ function firstParentOf(commit: string, content: Uint8Array): string | undefined 
     return parent;
 }
 
-// One entry of a tree with its name as the bytes git keeps, which a lay decodes itself.
+// One entry of a tree with its name as the bytes git keeps, which a copy decodes itself.
 interface TreeEntryBytesInterface {
     readonly mode: string;
     readonly name: Uint8Array;
@@ -778,35 +778,35 @@ export function readFirstParent(gitDirectory: string, commit: string): string | 
     return firstParentOf(commit, object.content);
 }
 
-// The bounds a lay holds a tree to, each refused in words past it: how many entries it lays, a file, a link and a
+// The bounds a copy holds a tree to, each refused in words past it: how many entries it copies, a file, a link and a
 // directory each counting one, how many bytes the files' contents and the links' targets take together, how many
 // bytes a path takes, and how many directories deep a directory sits, one for each at the tree's root.
-export interface TreeLayBoundsInterface {
+export interface TreeCopyBoundsInterface {
     readonly files: number;
     readonly bytes: number;
     readonly pathBytes: number;
     readonly depth: number;
 }
 
-export interface TreeLayOptionsInterface {
-    readonly bounds: TreeLayBoundsInterface;
-    // Whether the disk the tree is laid on folds case, so two names that differ only in case would land on one path.
-    // On such a disk the lay refuses them, naming both.
+export interface TreeCopyOptionsInterface {
+    readonly bounds: TreeCopyBoundsInterface;
+    // Whether the disk the tree is copied on folds case, so two names that differ only in case would land on one path.
+    // On such a disk the copy refuses them, naming both.
     readonly foldsCase: boolean;
 }
 
 // The modes of a file, an executable file and a link, as git writes them, and the mode git once wrote for a file its
-// group could write, which git reads as a plain file and a lay does too.
+// group could write, which git reads as a plain file and a copy does too.
 const fileMode = '100644';
 const executableMode = '100755';
 const groupWritableFileMode = '100664';
 const linkMode = '120000';
 
-// What a laid file, a laid executable and a laid directory may do once the lay is done: be read, run and listed,
+// What a copied file, a copied executable and a copied directory may do once the copy is done: be read, run and listed,
 // never written. A link's own mode means nothing to the system, so a link is left as it is made.
-const laidFilePermissions = 0o444;
-const laidExecutablePermissions = 0o555;
-const laidDirectoryPermissions = 0o555;
+const copiedFilePermissions = 0o444;
+const copiedExecutablePermissions = 0o555;
+const copiedDirectoryPermissions = 0o555;
 
 // How deep the walk for submodules' repositories goes under a modules directory. A submodule named with slashes nests
 // a directory a part, and no history nests anywhere near this deep.
@@ -887,12 +887,12 @@ function quoted(path: string): string {
 
 // Refuses a name that would reach out of the tree or isn't one part of a path: empty, `.` or `..`, an absolute path,
 // one holding a `..` part or any slash, or `.git`, which git itself never checks out.
-function checkLaidName(name: string, path: string, prefix: string): void {
+function checkCopiedName(name: string, path: string, prefix: string): void {
     if(name === '') {
         throw new Error(`the tree holds an entry with no name under ${placeOf(prefix)}`);
     }
     if(name.startsWith('/')) {
-        throw new Error(`the path ${quoted(path)} is absolute, and a lay holds every path inside its tree`);
+        throw new Error(`the path ${quoted(path)} is absolute, and a copy holds every path inside its tree`);
     }
     if(name.split('/').includes('..')) {
         throw new Error(`the path ${quoted(path)} has a .. part, which would reach out of the tree`);
@@ -905,34 +905,34 @@ function checkLaidName(name: string, path: string, prefix: string): void {
     }
 }
 
-// Something already at a path the lay makes new is another path of the tree, landing on it on a disk that doesn't
+// Something already at a path the copy makes new is another path of the tree, landing on it on a disk that doesn't
 // tell their names apart, and is refused; any other failure to write is the machine's.
-function layWriteError(error: unknown, path: string): Error {
+function copyWriteError(error: unknown, path: string): Error {
     const code = error instanceof Error && 'code' in error ? error.code : undefined;
     if(code === 'EEXIST') {
         return new Error(
-            `the path ${quoted(path)} lands where another path of the tree was laid, on a disk that doesn't tell their names apart`,
+            `the path ${quoted(path)} lands where another path of the tree was copied, on a disk that doesn't tell their names apart`,
             { cause: error },
         );
     }
-    return new GitTreeLayWriteFailed(`${placeOf(path)} can't be laid: ${errorCauseWithoutPath(error)}`, {
+    return new GitTreeCopyWriteFailed(`${placeOf(path)} can't be copied: ${errorCauseWithoutPath(error)}`, {
         cause: error,
     });
 }
 
-// Makes a directory only the run can write until the lay is done, refusing one already there.
-function makeLaidDirectory(full: string, path: string): void {
+// Makes a directory only the run can write until the copy is done, refusing one already there.
+function makeCopiedDirectory(full: string, path: string): void {
     try {
         NodeFileSystem.mkdirSync(full, { mode: 0o700 });
     }
     catch(error) {
-        throw layWriteError(error, path);
+        throw copyWriteError(error, path);
     }
 }
 
-// Lays a file new with content, refusing anything already at its path and never writing through a link, then takes
+// Copies a file new with content, refusing anything already at its path and never writing through a link, then takes
 // its write permission away.
-function layFile(content: Uint8Array, full: string, path: string, permissions: number): void {
+function writeCopiedFile(content: Uint8Array, full: string, path: string, permissions: number): void {
     let descriptor: number;
     try {
         descriptor = NodeFileSystem.openSync(
@@ -945,7 +945,7 @@ function layFile(content: Uint8Array, full: string, path: string, permissions: n
         );
     }
     catch(error) {
-        throw layWriteError(error, path);
+        throw copyWriteError(error, path);
     }
     try {
         let written = 0;
@@ -955,16 +955,16 @@ function layFile(content: Uint8Array, full: string, path: string, permissions: n
         NodeFileSystem.fchmodSync(descriptor, permissions);
     }
     catch(error) {
-        throw layWriteError(error, path);
+        throw copyWriteError(error, path);
     }
     finally {
         NodeFileSystem.closeSync(descriptor);
     }
 }
 
-// Lays a link as a link, pointing wherever targetBytes say, which may be out of the tree: the lay itself never
+// Copies a link as a link, pointing wherever targetBytes say, which may be out of the tree: the copy itself never
 // follows it, since every file it makes is made new and never through a link.
-function layLink(targetBytes: Uint8Array, full: string, path: string): void {
+function writeCopiedLink(targetBytes: Uint8Array, full: string, path: string): void {
     const target = bytesToUtf8(targetBytes, { invalidBytes: 'Refuse', byteOrderMark: 'Keep' });
     if(target === undefined || target === '' || target.includes('\0')) {
         throw new Error(`the link ${quoted(path)} points at a target that isn't a path`);
@@ -973,19 +973,19 @@ function layLink(targetBytes: Uint8Array, full: string, path: string): void {
         NodeFileSystem.symlinkSync(target, full);
     }
     catch(error) {
-        throw layWriteError(error, path);
+        throw copyWriteError(error, path);
     }
 }
 
-// The path an entry named name lays at under prefix, the tree's root when prefix is empty.
+// The path an entry named name copies at under prefix, the tree's root when prefix is empty.
 function pathUnder(prefix: string, name: string): string {
     return prefix === '' ? name : `${prefix}/${name}`;
 }
 
 /*
- * Lays the tree the commit named holds into destination, a directory that isn't there yet, from the objects of the
+ * Copies the tree the commit named holds into destination, a directory that isn't there yet, from the objects of the
  * git directory, with no git on the machine and no network, and leaves no file or directory in it writable, an
- * executable file still executable. Links are laid as links and never followed. Each submodule is laid at its gitlink
+ * executable file still executable. Links are copied as links and never followed. Each submodule is copied at its gitlink
  * from objects the history already holds: the commit is read from the history's own store, and every other object
  * from the history's own store first and then from each of its submodules' repositories, under the git directory's
  * own modules and then the common directory's, where git keeps a submodule's objects. Every object is held to its
@@ -993,16 +993,16 @@ function pathUnder(prefix: string, name: string): string {
  *
  * It refuses, throwing words that name the path or the bound, a tree that would reach out of destination (an absolute
  * path, a `..` part, a name holding a slash), a name twice, two names differing only in case on a disk that folds case,
- * `.git`, a gitlink whose commit the history doesn't hold, and a tree past any of the bounds, counted as it is laid so
+ * `.git`, a gitlink whose commit the history doesn't hold, and a tree past any of the bounds, counted as it is copied so
  * a tree that names one subtree many times is refused at the bound rather than walked whole. A commit the history
- * doesn't hold, or an object that doesn't read whole, throws too. A failure to write throws GitTreeLayWriteFailed.
- * What was laid before a throw is left for the caller to remove.
+ * doesn't hold, or an object that doesn't read whole, throws too. A failure to write throws GitTreeCopyWriteFailed.
+ * What was copied before a throw is left for the caller to remove.
  */
-export function layCommitTree(
+export function copyCommitTree(
     gitDirectory: string,
     commit: string,
     destination: string,
-    options: TreeLayOptionsInterface,
+    options: TreeCopyOptionsInterface,
 ): void {
     const own = new ObjectStore(gitDirectory);
     if(!own.holds(commit)) {
@@ -1012,7 +1012,7 @@ export function layCommitTree(
     let submoduleStores: ObjectStore[] | undefined;
     let files = 0;
     let bytes = 0;
-    // Every directory laid, in the order laid, made read-only once everything in it is.
+    // Every directory copied, in the order copied, made read-only once everything in it is.
     const directories: string[] = [];
 
     // The store that holds an object, the history's own first, or undefined when none does.
@@ -1033,19 +1033,19 @@ export function layCommitTree(
         return readKind(store, name, kind);
     };
 
-    // Reads a blob for the entry at path, adding what it takes to the bytes laid and refusing past the bound.
+    // Reads a blob for the entry at path, adding what it takes to the bytes copied and refusing past the bound.
     const readCounted = function(blob: string, path: string): Uint8Array {
         const content = read(blob, 'Blob');
         bytes += content.length;
         if(bytes > options.bounds.bytes) {
             throw new Error(
-                `the tree's files take more than ${String(options.bounds.bytes)} bytes, the bound a lay holds, at ${quoted(path)}`,
+                `the tree's files take more than ${String(options.bounds.bytes)} bytes, the bound a copy holds, at ${quoted(path)}`,
             );
         }
         return content;
     };
 
-    // Counts one entry laid at path, refusing past the bounds on files and on a path's bytes.
+    // Counts one entry copied at path, refusing past the bounds on files and on a path's bytes.
     const countEntry = function(path: string): void {
         const pathBytes = utf8ByteLength(path);
         if(pathBytes > options.bounds.pathBytes) {
@@ -1056,24 +1056,24 @@ export function layCommitTree(
         files++;
         if(files > options.bounds.files) {
             throw new Error(
-                `the tree holds more than ${String(options.bounds.files)} files, the bound a lay holds, at ${quoted(path)}`,
+                `the tree holds more than ${String(options.bounds.files)} files, the bound a copy holds, at ${quoted(path)}`,
             );
         }
     };
 
-    // Lays a tree's entries into directory, the tree at prefix, depth directories deep, each directory and submodule
+    // Copies a tree's entries into directory, the tree at prefix, depth directories deep, each directory and submodule
     // in turn, refused past the depth bound.
-    const layTree = function(tree: string, directory: string, prefix: string, depth: number): void {
+    const copyTree = function(tree: string, directory: string, prefix: string, depth: number): void {
         const names = new Set<string>();
         // Each name by its folded form, on a disk that folds case, so a twin is named with the name it collides with.
         const foldedNames = new Map<string, string>();
         for(const entry of treeEntryBytes(tree, read(tree, 'Tree'))) {
             const name = bytesToUtf8(entry.name, { invalidBytes: 'Refuse', byteOrderMark: 'Keep' });
             if(name === undefined) {
-                throw new Error(`a name under ${placeOf(prefix)} isn't UTF-8, so it can't be laid as a path`);
+                throw new Error(`a name under ${placeOf(prefix)} isn't UTF-8, so it can't be copied as a path`);
             }
             const path = pathUnder(prefix, name);
-            checkLaidName(name, path, prefix);
+            checkCopiedName(name, path, prefix);
             if(names.has(name)) {
                 throw new Error(`the tree holds the path ${quoted(path)} twice`);
             }
@@ -1083,7 +1083,7 @@ export function layCommitTree(
                 const twin = foldedNames.get(folded);
                 if(twin !== undefined) {
                     throw new Error(
-                        `the paths ${quoted(pathUnder(prefix, twin))} and ${quoted(path)} differ only in case, and the disk the tree is laid on doesn't tell them apart`,
+                        `the paths ${quoted(pathUnder(prefix, twin))} and ${quoted(path)} differ only in case, and the disk the tree is copied on doesn't tell them apart`,
                     );
                 }
                 foldedNames.set(folded, name);
@@ -1100,20 +1100,20 @@ export function layCommitTree(
                     // never fetched.
                     if(storeOf(entry.object) === undefined) {
                         throw new Error(
-                            `the submodule ${quoted(path)} pins the commit ${entry.object}, which the history doesn't hold, and a lay never fetches it`,
+                            `the submodule ${quoted(path)} pins the commit ${entry.object}, which the history doesn't hold, and a copy never fetches it`,
                         );
                     }
                     subtree = treeOf(entry.object, read(entry.object, 'Commit'));
                     break;
                 case linkMode:
-                    layLink(readCounted(entry.object, path), full, path);
+                    writeCopiedLink(readCounted(entry.object, path), full, path);
                     break;
                 case fileMode:
                 case groupWritableFileMode:
-                    layFile(readCounted(entry.object, path), full, path, laidFilePermissions);
+                    writeCopiedFile(readCounted(entry.object, path), full, path, copiedFilePermissions);
                     break;
                 case executableMode:
-                    layFile(readCounted(entry.object, path), full, path, laidExecutablePermissions);
+                    writeCopiedFile(readCounted(entry.object, path), full, path, copiedExecutablePermissions);
                     break;
                 default:
                     throw new Error(`the path ${quoted(path)} has the mode ${entry.mode}, which git never writes`);
@@ -1121,35 +1121,35 @@ export function layCommitTree(
             if(subtree !== undefined) {
                 if(depth + 1 > options.bounds.depth) {
                     throw new Error(
-                        `the directory ${quoted(path)} is ${String(depth + 1)} directories deep, past the bound of ${String(options.bounds.depth)} a lay holds`,
+                        `the directory ${quoted(path)} is ${String(depth + 1)} directories deep, past the bound of ${String(options.bounds.depth)} a copy holds`,
                     );
                 }
-                makeLaidDirectory(full, path);
+                makeCopiedDirectory(full, path);
                 directories.push(full);
-                layTree(subtree, full, path, depth + 1);
+                copyTree(subtree, full, path, depth + 1);
             }
         }
     };
 
-    makeLaidDirectory(destination, '');
+    makeCopiedDirectory(destination, '');
     directories.push(destination);
-    layTree(treeOf(commit, readKind(own, commit, 'Commit')), destination, '', 0);
+    copyTree(treeOf(commit, readKind(own, commit, 'Commit')), destination, '', 0);
     // A directory made read-only can still have its mode changed, so the order is free; the deepest go first.
     for(const directory of directories.toReversed()) {
         try {
-            NodeFileSystem.chmodSync(directory, laidDirectoryPermissions);
+            NodeFileSystem.chmodSync(directory, copiedDirectoryPermissions);
         }
         catch(error) {
-            throw new GitTreeLayWriteFailed(`a directory can't be made read-only: ${errorCauseWithoutPath(error)}`, {
+            throw new GitTreeCopyWriteFailed(`a directory can't be made read-only: ${errorCauseWithoutPath(error)}`, {
                 cause: error,
             });
         }
     }
 }
 
-// Gives directory, and each directory under it, its owner's write permission back, so a laid tree, read-only, can be
+// Gives directory, and each directory under it, its owner's write permission back, so a copied tree, read-only, can be
 // removed. A link is never followed, so nothing outside the tree is touched; a path that isn't there changes nothing.
-export function makeLaidTreeWritable(directory: string): void {
+export function makeCopiedTreeWritable(directory: string): void {
     let information: NodeFileSystem.Stats;
     try {
         information = NodeFileSystem.lstatSync(directory);
@@ -1165,6 +1165,6 @@ export function makeLaidTreeWritable(directory: string): void {
     }
     NodeFileSystem.chmodSync(directory, 0o700);
     for(const name of NodeFileSystem.readdirSync(directory)) {
-        makeLaidTreeWritable(NodePath.join(directory, name));
+        makeCopiedTreeWritable(NodePath.join(directory, name));
     }
 }

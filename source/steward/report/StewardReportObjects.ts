@@ -268,26 +268,26 @@ export interface StewardDeclaredEventInterface {
     readonly fields: readonly DeclaredFieldInterface[];
 }
 
-// The module systems a lay names a module from: Go as go.sum names it, Npm as a lockfile names it, Git a submodule
+// The module systems an install names a module from: Go as go.sum names it, Npm as a lockfile names it, Git a submodule
 // by its path in the tree.
 export type ModuleSystemType = 'Go' | 'Npm' | 'Git';
 
-// One module of a lay's closure, with its exact version. A Git module's name is its path and its version the commit
+// One module of an install's closure, with its exact version. A Git module's name is its path and its version the commit
 // it is pinned at.
-export interface LayModuleInterface {
+export interface InstallModuleInterface {
     readonly system: ModuleSystemType;
     readonly name: string;
     readonly version: string;
 }
 
 // What a box holds before the job starts, so the steward builds and runs offline. Both lists are sorted by code
-// points with none repeated, the modules by system, then name, then version, so the same lay is always the same
+// points with none repeated, the modules by system, then name, then version, so the same install is always the same
 // text.
-export interface LayInterface {
-    // The files the lay was derived from, each a path in the grammar a runner lays a path by. At most 512.
+export interface InstallInterface {
+    // The files the install was derived from, each a path in the grammar a runner copies a path by. At most 512.
     readonly paths: readonly string[];
     // Every module the closure holds. At most 8,192.
-    readonly modules: readonly LayModuleInterface[];
+    readonly modules: readonly InstallModuleInterface[];
 }
 
 // What the project checks and needs, for people and for explain. The second object of an Explain report, and in
@@ -307,7 +307,7 @@ export interface DeclarationInterface {
     // either build will do.
     readonly builtFrom?: 'Base';
     // What a box holds before the job starts. Absent when the project declares none.
-    readonly lay?: LayInterface;
+    readonly install?: InstallInterface;
 }
 
 // A step of the Measure phase that ended Skipped on a run that lands, and why, a line.

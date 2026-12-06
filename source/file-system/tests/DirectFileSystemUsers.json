@@ -13,7 +13,7 @@
     "source/steward/commands/StewardCommandRun.ts": "steward's own pass moves it later",
     "source/steward/commands/StewardCommandTools.test.ts": "steward's own pass moves it later",
     "source/steward/commands/StewardCommandTools.ts": "steward's own pass moves it later",
-    "source/steward/commands/StewardCommandTypeScriptLay.ts": "steward's own pass moves it later",
+    "source/steward/commands/StewardCommandTypeScriptInstall.ts": "steward's own pass moves it later",
     "source/steward/tests/StewardTestCommandSupport.ts": "steward's own pass moves it later",
     "source/steward/tests/StewardTestJson.ts": "steward's own pass moves it later",
     "source/steward/tests/StewardTestReportJson.ts": "steward's own pass moves it later",

@@ -1,5 +1,5 @@
 // Holds the Begin a run writes to the commit it judges: a runner's candidate, or else the checkout's own `HEAD` read
-// from git's files laid here by hand, and none when neither reads.
+// from git's files written here by hand, and none when neither reads.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
@@ -17,7 +17,7 @@ Test.afterAll(function() {
 
 const headCommit = 'ab'.repeat(20);
 
-// A checkout laid from files, answering its root.
+// A checkout written from files, answering its root.
 function checkout(files: Readonly<Record<string, string>>): string {
     const root = scratch.directory();
     layFiles(root, files);

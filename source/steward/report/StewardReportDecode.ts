@@ -12,8 +12,8 @@ import type {
     DeclaredStepInterface,
     EventFieldInterface,
     FieldType,
-    LayInterface,
-    LayModuleInterface,
+    InstallInterface,
+    InstallModuleInterface,
     MeasurementType,
     ModuleSystemType,
     ObjectType,
@@ -118,20 +118,20 @@ function objectsOf(array: JsonNodeType & { readonly kind: 'Array' }): readonly J
     return objects;
 }
 
-function decodeLay(lay: JsonObjectNodeInterface): LayInterface {
-    const paths = memberOf(lay, 'paths');
-    const modules = memberOf(lay, 'modules');
-    const layModules: LayModuleInterface[] = [];
+function decodeInstall(install: JsonObjectNodeInterface): InstallInterface {
+    const paths = memberOf(install, 'paths');
+    const modules = memberOf(install, 'modules');
+    const installModules: InstallModuleInterface[] = [];
     if(modules?.kind === 'Array') {
         for(const module of objectsOf(modules)) {
-            layModules.push({
+            installModules.push({
                 system: enumMemberOrDefault(moduleSystems, textOf(module, 'system'), 'Go'),
                 name: textOf(module, 'name'),
                 version: textOf(module, 'version'),
             });
         }
     }
-    return { paths: paths?.kind === 'Array' ? textsOf(paths) : [], modules: layModules };
+    return { paths: paths?.kind === 'Array' ? textsOf(paths) : [], modules: installModules };
 }
 
 function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObjectType {
@@ -186,7 +186,7 @@ function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObject
     const toolchains = memberOf(object, 'toolchains');
     const inputs = memberOf(object, 'inputs');
     const builtFrom = optionalText(object, 'builtFrom');
-    const lay = memberOf(object, 'lay');
+    const install = memberOf(object, 'install');
     return {
         type: 'Declaration',
         commands: declaredCommands,
@@ -195,7 +195,7 @@ function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObject
         metrics,
         events,
         ...(builtFrom === 'Base' ? { builtFrom } : {}),
-        ...(lay?.kind === 'Object' ? { lay: decodeLay(lay) } : {}),
+        ...(install?.kind === 'Object' ? { install: decodeInstall(install) } : {}),
     };
 }
 

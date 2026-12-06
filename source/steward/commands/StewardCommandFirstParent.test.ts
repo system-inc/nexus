@@ -1,5 +1,5 @@
 // Holds the library's own FirstParent step to its contract: on a Land or a Proof with a base it passes a candidate
-// whose first parent is the base, fails one laid on anything else with a Failure naming both commits, and refuses one
+// whose first parent is the base, fails one made on anything else with a Failure naming both commits, and refuses one
 // it can't read; on any other run it isn't there at all. It judges nothing of the project, so a run in which it alone passed
 // is refused.
 
@@ -142,7 +142,7 @@ const withoutFirstParent = [
     'End Passed',
 ];
 
-// A candidate laid on the base: its first parent is ExampleBaseA.
+// A candidate merged onto the base: its first parent is ExampleBaseA.
 const merge = commitText('Merge', ExampleBaseA, ExampleBaseB);
 
 Test.group('FirstParent passes on the merge', function() {
@@ -196,7 +196,7 @@ Test.group('FirstParent passes on the merge', function() {
 // A candidate whose first parent isn't the base, even with the base as its second parent, and one with no parent at
 // all, fail with one Failure naming the candidate and the base.
 Test.table(
-    'FirstParent fails a mislaid tree',
+    'FirstParent fails a merge onto anything else',
     [
         {
             name: 'when the base is the second parent',
@@ -260,13 +260,13 @@ Test.table(
 );
 
 // A Proof judges a merge against the real base as a Land does, so the step holds it the same way: it passes the merge
-// laid on the base and fails a tree laid on anything else.
+// onto the base and fails a merge onto anything else.
 Test.table(
     'FirstParent holds a Proof as a Land',
     [
         { name: 'passes the merge', commit: merge, exit: 0, objects: firstParentPassed },
         {
-            name: 'fails a mislaid tree',
+            name: 'fails a merge onto anything else',
             commit: commitText('Merge', ExampleBaseB, ExampleBaseA),
             exit: 1,
             objects: firstParentFailed,

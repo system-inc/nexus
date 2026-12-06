@@ -226,16 +226,16 @@ What the project checks and needs, for people and for `explain`. The second obje
 | `metrics`    | array of `{name: text, unit: text, better}`                                                                                                                                                                                                                                                                                 |
 | `events`     | object from an event's name to an object of at most 16 fields, each `String`, `Number` or `Boolean`, the names held to Event's grammar. At most 32 events.                                                                                                                                                                  |
 | `builtFrom?` | `Base` when the project's steward must be built from the base (Commands.md, Inputs), so a change can't exempt itself. Absent when either build will do.                                                                                                                                                                     |
-| `lay?`       | Lay: what a box holds before the job starts (Commands.md, explain). Absent when the project declares none.                                                                                                                                                                                                                  |
+| `install?`   | Install: what a box holds before the job starts (Commands.md, explain). Absent when the project declares none.                                                                                                                                                                                                              |
 
-#### Lay
+#### Install
 
-| field     | value                                                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `paths`   | array of relative path: the files the lay was derived from (go.mod, go.sum, go.work, `.gitmodules`, a lockfile), sorted, each once   |
-| `modules` | array of `{system, name: text, version: text}`, sorted by system, then name, then version, each once: every module the closure holds |
+| field     | value                                                                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `paths`   | array of relative path: the files the install was derived from (go.mod, go.sum, go.work, `.gitmodules`, a lockfile), sorted, each once |
+| `modules` | array of `{system, name: text, version: text}`, sorted by system, then name, then version, each once: every module the closure holds   |
 
-`system` is `Go` (a module as go.sum names it, its version as Go writes it), `Npm` (a package as the lockfile names it, its exact version) or `Git` (a submodule, `name` its path in the tree and `version` the commit it is pinned at). A path is at most 128 bytes in at most 12 parts, each of letters, digits, `.`, `_` and `-`, never `.` or `..`, at most 64 bytes, the grammar a runner lays a path by. A lay holds at most 512 paths and 8,192 modules, and the declaration holding it fits the 64 pieces a log carries of one object.
+`system` is `Go` (a module as go.sum names it, its version as Go writes it), `Npm` (a package as the lockfile names it, its exact version) or `Git` (a submodule, `name` its path in the tree and `version` the commit it is pinned at). A path is at most 128 bytes in at most 12 parts, each of letters, digits, `.`, `_` and `-`, never `.` or `..`, at most 64 bytes, the grammar a runner copies a path by. An install holds at most 512 paths and 8,192 modules, and the declaration holding it fits the 64 pieces a log carries of one object.
 
 ### Landing
 
@@ -275,8 +275,8 @@ A writer keeps every field within its bound, shortening a longer text and saying
 | `UnitEnded` objects in a report | 100,000                      |
 | a `Baseline` object's JSON text | 65,536 bytes                 |
 | Begin's `steps`                 | 256 names                    |
-| a Lay's `paths`                 | 512 paths                    |
-| a Lay's `modules`               | 8,192 modules                |
+| an Install's `paths`            | 512 paths                    |
+| an Install's `modules`          | 8,192 modules                |
 | pieces of one object, on a log  | 64                           |
 
 Characters are Unicode code points. The report as a whole has no bound.
@@ -331,7 +331,7 @@ There is no report, and the outcome is `Failed`. The answer names one reason fro
 - A reason about frames names the log's line, counting from 1, except `EndLineMissing`, which names none.
 - A reason about an object names the object's number, counting from 1, and, when the reason is about one field, that field as a path of keys and array indices joined by dots (`parts.0.seconds`). Shape reasons other than `NotJson` always name their field, and `TypeUnknown` names `type`, whether `type` is absent, not a string or not in the set. Of the place reasons, `StepNotStarted` and `StepRepeated` name `name`, `StepUnknown` names `step`, and `EventUndeclared` names `name` or the field under `fields`. `FirstNotBegin`, `ObjectMisplaced`, `StepOverlaps`, and a `FieldPastBound` for too many objects of a type, name none.
 - A report with no objects at all, an empty file or a log whose end line counts 0, is refused `FirstNotBegin`, naming no object.
-- A name refused by name (the prefixes `steward-record:` and `steward-record-end:`, `Begin.format`'s `StewardRecord`, `Begin.verb`, `Declaration.verbs`) is refused for the reason the table gives it, and the reader also says the name in words. Those words are for people, and no part of the answer an implementation is held to.
+- A name refused by name (the prefixes `steward-record:` and `steward-record-end:`, `Begin.format`'s `StewardRecord`, `Begin.verb`, `Declaration.verbs`, `Declaration.lay`) is refused for the reason the table gives it, and the reader also says the name in words. Those words are for people, and no part of the answer an implementation is held to.
 
 A reader stops at the first reason it meets, reading in order:
 
@@ -357,7 +357,7 @@ A reader stops at the first reason it meets, reading in order:
 | `FieldWrongType`  | a value of another JSON type than its field takes, a `count` written with a fraction or an exponent among them                                                                                                                                                                                                                                                                                                                                                                        |
 | `ValueNotInSet`   | a value outside its field's closed set or grammar, a `line` holding a character a line may not among them                                                                                                                                                                                                                                                                                                                                                                             |
 | `FieldPastBound`  | a value past its bound, or a type's objects past their count                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `FieldUnknown`    | a field the type doesn't list, or one it lists on a condition that doesn't hold (a `reason` on a step that wasn't `Skipped`), and `Begin.verb` and `Declaration.verbs`, refused by name                                                                                                                                                                                                                                                                                               |
+| `FieldUnknown`    | a field the type doesn't list, or one it lists on a condition that doesn't hold (a `reason` on a step that wasn't `Skipped`), and `Begin.verb`, `Declaration.verbs` and `Declaration.lay`, refused by name                                                                                                                                                                                                                                                                            |
 | `FirstNotBegin`   | the first object isn't `Begin`, `Begin` appears again, or the report has no objects                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `ObjectMisplaced` | an object where its type may not be: a second `Machine`, `Baseline` or `Landing`; `Machine` after a step; an `Explain` report whose second object isn't `Declaration`, or a `Declaration` anywhere else; a `Landing` in a report whose command isn't `Verify` or whose `Begin` names an `event` other than `Land`, or with a step open, or after a step that ended `Failed`, or `Skipped` in a phase other than `Measure`; anything after a `Landing` but `End`; anything after `End` |
 | `StepOverlaps`    | a `StepStarted` while another step is open                                                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -401,16 +401,16 @@ A runner that split one verify into parts (Commands.md, verify, Running named st
 | `StepMissing`     | `Void`   | a planned step that no part asking it ended `Passed` or `Replayed`, in plan order: a step a part ended without being asked is never its pass                      |
 |                   | `Passed` | every planned step passed in exactly one part, and every part passed                                                                                              |
 
-## Taking a lay
+## Taking an install
 
-A runner takes a lay (Declaration, Lay) from the `Explain` report of a steward it built, read as Reading says, before it places a job for a base. The answer is `Taken` with the lay, `None` when the declaration holds no lay, or `Refused` with the first reason that holds:
+A runner takes an install (Declaration, Install) from the `Explain` report of a steward it built, read as Reading says, before it places a job for a base. The answer is `Taken` with the install, `None` when the declaration holds no install, or `Refused` with the first reason that holds:
 
-| reason             | when                                                                                                                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ReportUnread`     | the report reads as none, isn't an `Explain`, or its outcome (Reading, Read) isn't `Passed`                                                                                                                      |
-| `LayFromCandidate` | the report's `Begin` doesn't name `builtFrom`, or names one that isn't the base the runner is placing for: a lay from the candidate's own steward describes the code under judgment to its judge, and is refused |
+| reason                 | when                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ReportUnread`         | the report reads as none, isn't an `Explain`, or its outcome (Reading, Read) isn't `Passed`                                                                                                                           |
+| `InstallFromCandidate` | the report's `Begin` doesn't name `builtFrom`, or names one that isn't the base the runner is placing for: an install from the candidate's own steward describes the code under judgment to its judge, and is refused |
 
-The refusals come before `None`, since a steward the runner doesn't trust isn't trusted to say it needs nothing either. A lay taken is still checked against the boxes at the ask (Commands.md, explain, The lay).
+The refusals come before `None`, since a steward the runner doesn't trust isn't trusted to say it needs nothing either. An install taken is still checked against the boxes at the ask (Commands.md, explain, The install).
 
 ## Taking a landing
 

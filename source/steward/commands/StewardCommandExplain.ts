@@ -20,7 +20,7 @@ import type {
     FailureInterface,
     FindingInterface,
     LandingInterface,
-    LayInterface,
+    InstallInterface,
     MetricInterface,
     PhaseType,
     StepEndedInterface,
@@ -48,11 +48,11 @@ const declaredCommands: readonly {
  * reads each of them strictly before any step, and then the project's own. Each command's steps hold the library's
  * FirstParent, since any command that runs steps may run on Land or Proof with a base, and a report that shows a step
  * the declaration never named would leave a person asking where it came from; its description says it is the
- * library's and when it runs. It holds builtFrom when the project's steward must be built from the base, and lay, the lay explain
+ * library's and when it runs. It holds builtFrom when the project's steward must be built from the base, and install, the install explain
  * derived for this run, when it is given: deriving reads the project's pins, so only explain does it, and help, which
  * says the steps alone, never does.
  */
-export function declarationOf(project: ProjectInterface, lay?: LayInterface): DeclarationInterface {
+export function declarationOf(project: ProjectInterface, install?: InstallInterface): DeclarationInterface {
     const commands: DeclaredCommandInterface[] = [];
     for(const known of declaredCommands) {
         const held = known.held(project);
@@ -77,7 +77,7 @@ export function declarationOf(project: ProjectInterface, lay?: LayInterface): De
         metrics: project.metrics ?? [],
         events: project.events ?? [],
         ...(project.builtFrom === 'Base' ? { builtFrom: 'Base' } : {}),
-        ...(lay !== undefined ? { lay } : {}),
+        ...(install !== undefined ? { install } : {}),
     };
 }
 
@@ -144,15 +144,15 @@ export function describeDeclaration(project: string, declaration: DeclarationInt
     if(declaration.builtFrom === 'Base') {
         words += "\nIts steward must be built from the base, so a change can't exempt itself.\n";
     }
-    if(declaration.lay !== undefined) {
-        // A lay may hold thousands of modules, so it is said by how many of each system, and the files it came from.
+    if(declaration.install !== undefined) {
+        // An install may hold thousands of modules, so it is said by how many of each system, and the files it came from.
         const systems = new Map<string, number>();
-        for(const laid of declaration.lay.modules) {
-            systems.set(laid.system, (systems.get(laid.system) ?? 0) + 1);
+        for(const installed of declaration.install.modules) {
+            systems.set(installed.system, (systems.get(installed.system) ?? 0) + 1);
         }
         const counted = [...systems].map(([system, total]) => `${String(total)} ${system}`);
-        words += `\nIts lay: ${counted.length === 0 ? 'no modules' : `${counted.join(', ')} modules`}, derived from ${
-            declaration.lay.paths.length === 0 ? 'no files' : declaration.lay.paths.map(plain).join(', ')
+        words += `\nIts install: ${counted.length === 0 ? 'no modules' : `${counted.join(', ')} modules`}, derived from ${
+            declaration.install.paths.length === 0 ? 'no files' : declaration.install.paths.map(plain).join(', ')
         }.\n`;
     }
     return words;

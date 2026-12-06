@@ -1,6 +1,6 @@
-// Derives a TypeScript project's lay from its own pins (contract/Commands.md, explain, The lay): the npm packages its
+// Derives a TypeScript project's install from its own pins (contract/Commands.md, explain, The install): the npm packages its
 // pnpm-lock.yaml locks and the commits its submodules are pinned at, never a hand-written list. A project hands
-// deriveTypeScriptLay to its declaration, and explain calls it as it runs.
+// deriveTypeScriptInstall to its declaration, and explain calls it as it runs.
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
@@ -9,9 +9,14 @@ import * as NodePath from 'node:path';
 // Dependencies - Nexus
 import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
-import type { LaySourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
-import type { LayInterface, LayModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
-import { isLayPath, LayModulesBound, LayPathsBound, TextBound } from '@nexus/source/steward/report/StewardReportShape';
+import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
+import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
+import {
+    isInstallPath,
+    InstallModulesBound,
+    InstallPathsBound,
+    TextBound,
+} from '@nexus/source/steward/report/StewardReportShape';
 import { codePointCount, compareCodePoints } from '@nexus/source/text/String';
 import type { TreeEntryInterface } from '@nexus/source/version-control/GitObjects';
 import { GitlinkMode, readPathEntry } from '@nexus/source/version-control/GitObjects';
@@ -44,8 +49,8 @@ function readRootFile(root: string, path: string): string | undefined {
 }
 
 // Holds a module's name or version to the text a report holds: never empty, and at most TextBound code points, since a
-// lay's text is written as given and never cut.
-function checkModuleText(locked: LayModuleInterface, field: 'name' | 'version'): void {
+// install's text is written as given and never cut.
+function checkModuleText(locked: InstallModuleInterface, field: 'name' | 'version'): void {
     const value = locked[field];
     if(value === '' || codePointCount(value) > TextBound) {
         throw new Error(
@@ -56,10 +61,10 @@ function checkModuleText(locked: LayModuleInterface, field: 'name' | 'version'):
 
 // Every package a pnpm lockfile locks, as `<name>@<version>` keys directly under each document's top-level `packages:`
 // mapping. The file may hold several YAML documents. A name may itself start with `@`, so the version follows the last
-// `@`. A key under `packages:` that doesn't read as a name and a version is refused, naming it, since a lay that passed
+// `@`. A key under `packages:` that doesn't read as a name and a version is refused, naming it, since an install that passed
 // over it would leave a box without it.
-export function pnpmPackages(text: string): LayModuleInterface[] {
-    const modules: LayModuleInterface[] = [];
+export function pnpmPackages(text: string): InstallModuleInterface[] {
+    const modules: InstallModuleInterface[] = [];
     let inPackages = false;
     for(const [index, rawLine] of text.split('\n').entries()) {
         const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
@@ -83,7 +88,7 @@ export function pnpmPackages(text: string): LayModuleInterface[] {
                 `${PnpmLockPath} line ${String(index + 1)} is a key under packages: that isn't <name>@<version>`,
             );
         }
-        const locked: LayModuleInterface = { system: 'Npm', name: key.slice(0, at), version: key.slice(at + 1) };
+        const locked: InstallModuleInterface = { system: 'Npm', name: key.slice(0, at), version: key.slice(at + 1) };
         checkModuleText(locked, 'name');
         checkModuleText(locked, 'version');
         modules.push(locked);
@@ -107,14 +112,14 @@ export function gitModulePaths(text: string): string[] {
 }
 
 // Each submodule paired with the commit the judged commit's tree pins at its path, a gitlink, read from git's own
-// files. A path outside the lay's grammar, a commit that can't be read, and a path its tree pins no submodule at are
+// files. A path outside the install's grammar, a commit that can't be read, and a path its tree pins no submodule at are
 // each refused, naming why.
-function gitModules(paths: readonly string[], source: LaySourceInterface): LayModuleInterface[] {
-    const modules: LayModuleInterface[] = [];
+function gitModules(paths: readonly string[], source: InstallSourceInterface): InstallModuleInterface[] {
+    const modules: InstallModuleInterface[] = [];
     for(const path of paths) {
-        if(!isLayPath(path)) {
+        if(!isInstallPath(path)) {
             throw new Error(
-                `${GitModulesPath} names the submodule ${JSON.stringify(path.slice(0, 160))}, a path outside the grammar a runner lays a path by`,
+                `${GitModulesPath} names the submodule ${JSON.stringify(path.slice(0, 160))}, a path outside the grammar a runner copies a path by`,
             );
         }
         if(source.commit === undefined || source.gitDirectory === undefined) {
@@ -139,7 +144,7 @@ function gitModules(paths: readonly string[], source: LaySourceInterface): LayMo
     return modules;
 }
 
-function compareModules(first: LayModuleInterface, second: LayModuleInterface): number {
+function compareModules(first: InstallModuleInterface, second: InstallModuleInterface): number {
     return (
         compareCodePoints(first.system, second.system) ||
         compareCodePoints(first.name, second.name) ||
@@ -147,13 +152,13 @@ function compareModules(first: LayModuleInterface, second: LayModuleInterface): 
     );
 }
 
-// Derives the lay of a TypeScript project from its root: every package pnpm-lock.yaml locks, and every submodule
+// Derives the install of a TypeScript project from its root: every package pnpm-lock.yaml locks, and every submodule
 // .gitmodules names with the commit the judged commit's tree pins it at. Its paths are the files it read that exist.
-// Both lists are sorted by code points with none repeated, as Report.md's Lay says, and a lay past its bounds is
-// refused, naming why, since a lay is held to its bounds where it is made.
-export function deriveTypeScriptLay(source: LaySourceInterface): LayInterface {
+// Both lists are sorted by code points with none repeated, as Report.md's Install says, and an install past its bounds is
+// refused, naming why, since an install is held to its bounds where it is made.
+export function deriveTypeScriptInstall(source: InstallSourceInterface): InstallInterface {
     const paths: string[] = [];
-    const modules: LayModuleInterface[] = [];
+    const modules: InstallModuleInterface[] = [];
     const lockText = readRootFile(source.root, PnpmLockPath);
     if(lockText !== undefined) {
         paths.push(PnpmLockPath);
@@ -167,13 +172,15 @@ export function deriveTypeScriptLay(source: LaySourceInterface): LayInterface {
     const sortedPaths = [...new Set(paths)].sort(compareCodePoints);
     const sortedModules = modules
         .sort(compareModules)
-        .filter((laid, index, all) => index === 0 || compareModules(all[index - 1] ?? laid, laid) !== 0);
-    if(sortedPaths.length > LayPathsBound) {
-        throw new Error(`the lay names ${String(sortedPaths.length)} paths, past the ${String(LayPathsBound)} it may`);
-    }
-    if(sortedModules.length > LayModulesBound) {
+        .filter((held, index, all) => index === 0 || compareModules(all[index - 1] ?? held, held) !== 0);
+    if(sortedPaths.length > InstallPathsBound) {
         throw new Error(
-            `the lay holds ${String(sortedModules.length)} modules, past the ${String(LayModulesBound)} it may`,
+            `the install names ${String(sortedPaths.length)} paths, past the ${String(InstallPathsBound)} it may`,
+        );
+    }
+    if(sortedModules.length > InstallModulesBound) {
+        throw new Error(
+            `the install holds ${String(sortedModules.length)} modules, past the ${String(InstallModulesBound)} it may`,
         );
     }
     return { paths: sortedPaths, modules: sortedModules };

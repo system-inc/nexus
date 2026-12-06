@@ -49,9 +49,9 @@ function declaredWith(fields: string): string {
     return `${ExplainDeclared.slice(0, -1)},${fields}}`;
 }
 
-const layPaths = '".gitmodules","go.mod","go.sum","pnpm-lock.yaml"';
+const installPaths = '".gitmodules","go.mod","go.sum","pnpm-lock.yaml"';
 
-const layModules = [
+const installModules = [
     `{"system":"Git","name":"libraries/structure","version":"${BaseCommit}"}`,
     '{"system":"Go","name":"golang.org/x/mod","version":"v0.22.0"}',
     '{"system":"Go","name":"golang.org/x/sys","version":"v0.29.0"}',
@@ -60,8 +60,8 @@ const layModules = [
     '{"system":"Npm","name":"typescript","version":"5.7.2"}',
 ];
 
-function layOf(paths: string, modules: readonly string[]): string {
-    return `"lay":{"paths":[${paths}],"modules":[${modules.join(',')}]}`;
+function installOf(paths: string, modules: readonly string[]): string {
+    return `"install":{"paths":[${paths}],"modules":[${modules.join(',')}]}`;
 }
 
 // An explain report whose declaration holds fields, refused at the declaration.
@@ -202,6 +202,19 @@ Test.group("Begin's format and version", function() {
             ]),
             refusedAtObject('FieldUnknown', 2, 'verbs'),
             '"verbs"',
+        );
+    });
+
+    // Checked right before install, so a Declaration naming what a box holds in lay hears lay and the name to use.
+    Test.case('a Declaration carrying lay is FieldUnknown at lay, refused by name', function() {
+        expectLogRefusedByName(
+            framedLog([
+                beginExplainFromBase,
+                declaredWith(installOf(installPaths, installModules).replace('"install":', '"lay":')),
+                EndExplainPassed,
+            ]),
+            refusedAtObject('FieldUnknown', 2, 'lay'),
+            '"lay" is a field refused by name; this contract\'s is "install"',
         );
     });
 });
@@ -576,124 +589,136 @@ Test.group("a Landing's measureSkipped", function() {
     });
 });
 
-Test.group("a Declaration's builtFrom and lay", function() {
+Test.group("a Declaration's builtFrom and install", function() {
     Test.case("a declaration's builtFrom is Base or absent", function() {
         expectDeclarationRefused('"builtFrom":"Candidate"', 'ValueNotInSet', 'builtFrom');
     });
 
-    Test.case('a lay path with a part that is `..`', function() {
-        expectDeclarationRefused(layOf('"go.mod","vendor/../go.sum"', layModules), 'ValueNotInSet', 'lay.paths.1');
-    });
-
-    Test.case('a lay path of 13 parts, one more than its grammar holds', function() {
+    Test.case('an install path with a part that is `..`', function() {
         expectDeclarationRefused(
-            layOf(`"go.mod","${Array.from({ length: 13 }, () => 'p').join('/')}"`, layModules),
+            installOf('"go.mod","vendor/../go.sum"', installModules),
             'ValueNotInSet',
-            'lay.paths.1',
+            'install.paths.1',
         );
     });
 
-    Test.case('a lay path whose part is 65 bytes', function() {
-        expectDeclarationRefused(layOf(`"go.mod","p/${'q'.repeat(65)}"`, layModules), 'ValueNotInSet', 'lay.paths.1');
-    });
-
-    Test.case('a lay path of 129 bytes: its 128 bytes are grammar, not a bound', function() {
+    Test.case('an install path of 13 parts, one more than its grammar holds', function() {
         expectDeclarationRefused(
-            layOf(`"go.mod","p/${'q'.repeat(64)}/${'r'.repeat(62)}"`, layModules),
+            installOf(`"go.mod","${Array.from({ length: 13 }, () => 'p').join('/')}"`, installModules),
             'ValueNotInSet',
-            'lay.paths.1',
+            'install.paths.1',
         );
     });
 
-    Test.case('lay paths out of order are refused at the first not greater than the one before', function() {
-        expectDeclarationRefused(layOf('".gitmodules","go.sum","go.mod"', layModules), 'ValueNotInSet', 'lay.paths.2');
+    Test.case('an install path whose part is 65 bytes', function() {
+        expectDeclarationRefused(
+            installOf(`"go.mod","p/${'q'.repeat(65)}"`, installModules),
+            'ValueNotInSet',
+            'install.paths.1',
+        );
     });
 
-    Test.case('a lay path named twice', function() {
-        expectDeclarationRefused(layOf('"go.mod","go.mod"', layModules), 'ValueNotInSet', 'lay.paths.1');
+    Test.case('an install path of 129 bytes: its 128 bytes are grammar, not a bound', function() {
+        expectDeclarationRefused(
+            installOf(`"go.mod","p/${'q'.repeat(64)}/${'r'.repeat(62)}"`, installModules),
+            'ValueNotInSet',
+            'install.paths.1',
+        );
     });
 
-    Test.case('a lay of 513 paths, one past its bound', function() {
+    Test.case('install paths out of order are refused at the first not greater than the one before', function() {
+        expectDeclarationRefused(
+            installOf('".gitmodules","go.sum","go.mod"', installModules),
+            'ValueNotInSet',
+            'install.paths.2',
+        );
+    });
+
+    Test.case('an install path named twice', function() {
+        expectDeclarationRefused(installOf('"go.mod","go.mod"', installModules), 'ValueNotInSet', 'install.paths.1');
+    });
+
+    Test.case('an install of 513 paths, one past its bound', function() {
         const paths = Array.from({ length: 513 }, function(_, index) {
             return `"p${String(index).padStart(3, '0')}"`;
         }).join(',');
-        expectDeclarationRefused(layOf(paths, layModules), 'FieldPastBound', 'lay.paths');
+        expectDeclarationRefused(installOf(paths, installModules), 'FieldPastBound', 'install.paths');
     });
 
     Test.case("a module's system is Go, Npm or Git", function() {
         expectDeclarationRefused(
-            layOf(layPaths, ['{"system":"Cargo","name":"serde","version":"1.0.217"}']),
+            installOf(installPaths, ['{"system":"Cargo","name":"serde","version":"1.0.217"}']),
             'ValueNotInSet',
-            'lay.modules.0.system',
+            'install.modules.0.system',
         );
     });
 
-    Test.case("a Git module's name is held to the lay's path grammar", function() {
+    Test.case("a Git module's name is held to the install's path grammar", function() {
         expectDeclarationRefused(
-            layOf(layPaths, [`{"system":"Git","name":"../structure","version":"${BaseCommit}"}`]),
+            installOf(installPaths, [`{"system":"Git","name":"../structure","version":"${BaseCommit}"}`]),
             'ValueNotInSet',
-            'lay.modules.0.name',
+            'install.modules.0.name',
         );
     });
 
     Test.case("a Git module's version is a commit", function() {
         expectDeclarationRefused(
-            layOf(layPaths, ['{"system":"Git","name":"libraries/structure","version":"v1.2.3"}']),
+            installOf(installPaths, ['{"system":"Git","name":"libraries/structure","version":"v1.2.3"}']),
             'ValueNotInSet',
-            'lay.modules.0.version',
+            'install.modules.0.version',
         );
     });
 
     Test.case('modules sorted by system first: an Npm module before a Go one is refused at the Go one', function() {
         expectDeclarationRefused(
-            layOf(layPaths, [
+            installOf(installPaths, [
                 '{"system":"Npm","name":"typescript","version":"5.7.2"}',
                 '{"system":"Go","name":"golang.org/x/mod","version":"v0.22.0"}',
             ]),
             'ValueNotInSet',
-            'lay.modules.1',
+            'install.modules.1',
         );
     });
 
     Test.case('a module named twice', function() {
         expectDeclarationRefused(
-            layOf(layPaths, [
+            installOf(installPaths, [
                 '{"system":"Go","name":"golang.org/x/mod","version":"v0.22.0"}',
                 '{"system":"Go","name":"golang.org/x/mod","version":"v0.22.0"}',
             ]),
             'ValueNotInSet',
-            'lay.modules.1',
+            'install.modules.1',
         );
     });
 
-    Test.case('a lay of 8,193 modules, one past its bound', function() {
+    Test.case('an install of 8,193 modules, one past its bound', function() {
         const modules = Array.from({ length: 8193 }, function(_, index) {
             return `{"system":"Npm","name":"m${String(index).padStart(4, '0')}","version":"1"}`;
         });
         expectFile(
-            fileOf([beginExplainFromBase, declaredWith(layOf(layPaths, modules)), EndExplainPassed]),
+            fileOf([beginExplainFromBase, declaredWith(installOf(installPaths, modules)), EndExplainPassed]),
             { exit: 0 },
-            refusedAtObject('FieldPastBound', 2, 'lay.modules'),
+            refusedAtObject('FieldPastBound', 2, 'install.modules'),
         );
     });
 
-    Test.case('a lay holds exactly paths and modules', function() {
+    Test.case('an install holds exactly paths and modules', function() {
         expectDeclarationRefused(
-            `"lay":{"paths":[${layPaths}],"modules":[],"mirror":"https://example.com"}`,
+            `"install":{"paths":[${installPaths}],"modules":[],"mirror":"https://example.com"}`,
             'FieldUnknown',
-            'lay.mirror',
+            'install.mirror',
         );
     });
 
-    Test.case('a lay without paths', function() {
-        expectDeclarationRefused('"lay":{"modules":[]}', 'FieldMissing', 'lay.paths');
+    Test.case('an install without paths', function() {
+        expectDeclarationRefused('"install":{"modules":[]}', 'FieldMissing', 'install.paths');
     });
 
-    Test.case('a lay module holds exactly system, name and version', function() {
+    Test.case('an install module holds exactly system, name and version', function() {
         expectDeclarationRefused(
-            layOf(layPaths, ['{"system":"Npm","name":"typescript","version":"5.7.2","integrity":"sha512-x"}']),
+            installOf(installPaths, ['{"system":"Npm","name":"typescript","version":"5.7.2","integrity":"sha512-x"}']),
             'FieldUnknown',
-            'lay.modules.0.integrity',
+            'install.modules.0.integrity',
         );
     });
 });

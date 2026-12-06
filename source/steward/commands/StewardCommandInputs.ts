@@ -65,7 +65,7 @@ export interface InputsInterface {
     readonly event: StewardRunEventType;
     // The full commit to judge when it isn't the checkout's own `HEAD`, 40 lowercase hex digits.
     readonly candidate?: string;
-    // The full commit the candidate is judged against, the base's tip the runner laid it onto, 40 lowercase hex
+    // The full commit the candidate is judged against, the base's tip the runner merged it onto, 40 lowercase hex
     // digits. Absent when the runner handed none, and a step that needs one refuses, naming STEWARD_BASE, rather than
     // guess one such as `HEAD^`.
     readonly base?: string;

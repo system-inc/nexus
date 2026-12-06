@@ -361,17 +361,17 @@ export function encodeObject(
             }
             builder.nested('events', events);
             builder.optionalExact('builtFrom', object.builtFrom);
-            if(object.lay !== undefined) {
-                // A lay names files and modules a runner lays exactly, so its text is written as given, never cut:
+            if(object.install !== undefined) {
+                // An install names files and modules a runner installs exactly, so its text is written as given, never cut:
                 // a module cut short would name another, and the reader's check refuses one past its bound instead.
-                const lay = builder.child('lay');
-                lay.exactTexts('paths', object.lay.paths);
-                lay.objects('modules', object.lay.modules, function(module, child) {
+                const install = builder.child('install');
+                install.exactTexts('paths', object.install.paths);
+                install.objects('modules', object.install.modules, function(module, child) {
                     child.exact('system', module.system);
                     child.exact('name', module.name);
                     child.exact('version', module.version);
                 });
-                builder.nested('lay', lay);
+                builder.nested('install', install);
             }
             break;
         }

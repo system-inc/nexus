@@ -1,5 +1,5 @@
 // The library's own step that holds a Land's or a Proof's candidate to its base (contract/Commands.md, verify): the
-// merge the runner laid is judged only when the candidate is that merge, so a tree laid on anything but the base fails
+// merge the runner made is judged only when the candidate is that merge, so a candidate made on anything but the base fails
 // rather than being judged as though it were the merge.
 
 // Dependencies - Nexus
@@ -63,12 +63,12 @@ function checkFirstParent(context: StewardCommandContext): Promise<StepVerdictTy
     }
     if(parent === undefined) {
         throw new Error(
-            `the candidate ${candidate} has no parent, and ${VariableBase} is ${context.inputs.base}, so it isn't a merge laid on the base`,
+            `the candidate ${candidate} has no parent, and ${VariableBase} is ${context.inputs.base}, so it isn't a merge onto the base`,
         );
     }
     if(parent !== context.inputs.base) {
         throw new Error(
-            `the candidate ${candidate} has the first parent ${parent}, and ${VariableBase} is ${context.inputs.base}, so it isn't the merge laid on the base`,
+            `the candidate ${candidate} has the first parent ${parent}, and ${VariableBase} is ${context.inputs.base}, so it isn't the merge onto the base`,
         );
     }
     return Promise.resolve(undefined);

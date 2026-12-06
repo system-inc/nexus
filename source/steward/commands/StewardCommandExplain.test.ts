@@ -1,11 +1,11 @@
 // Holds explain to contract/Commands.md: the declaration it records right after Begin, with each command's steps in the
-// order they run, the inputs it reads, whether its steward must be built from the base, and its lay; and a report
+// order they run, the inputs it reads, whether its steward must be built from the base, and its install; and a report
 // handed to it, said in plain words when it reads and refused when it doesn't.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
-import type { LayInterface } from '@nexus/source/steward/report/StewardReportObjects';
+import type { InstallInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import {
     CutReportLog,
     ExampleBase,
@@ -64,7 +64,7 @@ function explainedProject(): ProjectInterface {
     };
 }
 
-const exampleLay: LayInterface = {
+const exampleInstall: InstallInterface = {
     paths: ['.gitmodules', 'pnpm-lock.yaml'],
     modules: [
         { system: 'Git', name: 'libraries/structure', version: ExampleBase },
@@ -73,8 +73,8 @@ const exampleLay: LayInterface = {
     ],
 };
 
-// exampleLay as a Declaration holds it.
-const exampleLayJson = {
+// exampleInstall as a Declaration holds it.
+const exampleInstallJson = {
     paths: ['.gitmodules', 'pnpm-lock.yaml'],
     modules: [
         { system: 'Git', name: 'libraries/structure', version: ExampleBase },
@@ -183,12 +183,12 @@ Test.group('explain', function() {
     });
 });
 
-Test.group("explain's builtFrom and lay", function() {
-    // explain's Declaration says the project's steward must be built from the base, and holds the lay it derives, after
+Test.group("explain's builtFrom and install", function() {
+    // explain's Declaration says the project's steward must be built from the base, and holds the install it derives, after
     // the events; built from the base, its Begin names the base as the build.
-    Test.case('explains built from and the lay', async function() {
+    Test.case('explains built from and the install', async function() {
         const ran = await runCommand(
-            { ...singleTestsProject(), builtFrom: 'Base', lay: exampleLay },
+            { ...singleTestsProject(), builtFrom: 'Base', install: exampleInstall },
             {
                 arguments: ['explain'],
                 directory: scratch.directory(),
@@ -201,16 +201,16 @@ Test.group("explain's builtFrom and lay", function() {
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
             beginJson('Explain', { base: ExampleBase, builtFrom: ExampleBase }),
-            singleTestsDeclaration({ builtFrom: 'Base', lay: exampleLayJson }),
+            singleTestsDeclaration({ builtFrom: 'Base', install: exampleInstallJson }),
             endJson('Passed'),
         ]);
     });
 
-    // A project that needs no particular build holds its lay in explain's Declaration from either build, with no
+    // A project that needs no particular build holds its install in explain's Declaration from either build, with no
     // builtFrom.
-    Test.case('explains the lay of a candidate build', async function() {
+    Test.case('explains the install of a candidate build', async function() {
         const ran = await runCommand(
-            { ...singleTestsProject(), lay: exampleLay },
+            { ...singleTestsProject(), install: exampleInstall },
             {
                 arguments: ['explain'],
                 directory: scratch.directory(),
@@ -220,23 +220,23 @@ Test.group("explain's builtFrom and lay", function() {
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
             beginJson('Explain', { commit: ExampleCandidate, builtFrom: ExampleCandidate }),
-            singleTestsDeclaration({ lay: exampleLayJson }),
+            singleTestsDeclaration({ install: exampleInstallJson }),
             endJson('Passed'),
         ]);
     });
 
     // explain judges nothing and is how a runner learns a project needs a base build, so a project whose steward must
     // be built from the base is explained with no STEWARD_BUILT_FROM, its Declaration saying builtFrom Base and holding
-    // its lay, exit 0.
+    // its install, exit 0.
     Test.case('explains a project that needs the base without a build', async function() {
         const ran = await runCommand(
-            { ...singleTestsProject(), builtFrom: 'Base', lay: exampleLay },
+            { ...singleTestsProject(), builtFrom: 'Base', install: exampleInstall },
             { arguments: ['explain'], directory: scratch.directory() },
         );
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
             beginJson('Explain'),
-            singleTestsDeclaration({ builtFrom: 'Base', lay: exampleLayJson }),
+            singleTestsDeclaration({ builtFrom: 'Base', install: exampleInstallJson }),
             endJson('Passed'),
         ]);
     });

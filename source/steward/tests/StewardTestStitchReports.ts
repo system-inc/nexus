@@ -1,4 +1,4 @@
-// Builds the reports a stitch and a lay reader are handed, as a steward writes them with `--report <path>`: an explain
+// Builds the reports a stitch and an install reader are handed, as a steward writes them with `--report <path>`: an explain
 // report holding verify's plan, and each part of a verify split by `--step`, its steps ending as a test says.
 
 // Dependencies - Nexus

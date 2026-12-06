@@ -8,7 +8,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import type {
     DeclarationInterface,
     FailureInterface,
-    LayInterface,
+    InstallInterface,
     StewardReportObjectType,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReasonType } from '@nexus/source/steward/report/StewardReportReasons';
@@ -240,7 +240,7 @@ const part: readonly StewardReportObjectType[] = [
     { type: 'End', outcome: 'Passed', seconds: 2 },
 ];
 
-const declarationWithLay: DeclarationInterface = {
+const declarationWithInstall: DeclarationInterface = {
     type: 'Declaration',
     commands: [{ command: 'Verify', steps: [{ name: 'Tests', phase: 'Test' }] }],
     toolchains: new Map([['go', '1.27.4']]),
@@ -248,7 +248,7 @@ const declarationWithLay: DeclarationInterface = {
     metrics: [],
     events: [],
     builtFrom: 'Base',
-    lay: {
+    install: {
         paths: ['go.mod', 'go.sum'],
         modules: [
             { system: 'Git', name: 'libraries/structure', version: ExampleCommit },
@@ -257,16 +257,16 @@ const declarationWithLay: DeclarationInterface = {
     },
 };
 
-// An explain built from the base, its declaration holding a lay.
-const explainWithLay: readonly StewardReportObjectType[] = [
+// An explain built from the base, its declaration holding an install.
+const explainWithInstall: readonly StewardReportObjectType[] = [
     { type: 'Begin', command: 'Explain', project: 'example', builtFrom: ExampleCommit },
-    declarationWithLay,
+    declarationWithInstall,
     { type: 'End', outcome: 'Passed', seconds: 0.2 },
 ];
 
 // A part of a split verify and an explain built from the base read back with every new field as written, a step
-// asked cut at its bound as the step's own name is, and a lay written exactly as given.
-Test.group('the writer writes a part and a lay', function() {
+// asked cut at its bound as the step's own name is, and an install written exactly as given.
+Test.group('the writer writes a part and an install', function() {
     Test.table(
         'a part reads back with its steps asked',
         [
@@ -286,15 +286,15 @@ Test.group('the writer writes a part and a lay', function() {
     );
 
     Test.table(
-        'a lay reads back as given',
+        'an install reads back as given',
         [
             { name: 'a log', form: LogForm },
             { name: 'a file', form: FileForm },
         ],
         function(_, row) {
             Assert.equal(
-                typedObjects(readReport(row.form, writeReport(row.form, explainWithLay), { exit: 0 })),
-                explainWithLay,
+                typedObjects(readReport(row.form, writeReport(row.form, explainWithInstall), { exit: 0 })),
+                explainWithInstall,
             );
         },
     );
@@ -351,9 +351,9 @@ const started: StewardReportObjectType = { type: 'StepStarted', name: 'Tests', p
 
 const beginExplain: StewardReportObjectType = { type: 'Begin', command: 'Explain', project: 'example' };
 
-// A declaration whose lay is the one given, for the cases that hold the writer to a lay's rules.
-function declaredWithLay(lay: LayInterface): DeclarationInterface {
-    return { type: 'Declaration', commands: [], toolchains: new Map(), inputs: [], metrics: [], events: [], lay };
+// A declaration whose install is the one given, for the cases that hold the writer to an install's rules.
+function declaredWithInstall(install: InstallInterface): DeclarationInterface {
+    return { type: 'Declaration', commands: [], toolchains: new Map(), inputs: [], metrics: [], events: [], install };
 }
 
 // One object the writer refuses, after the objects written before it, with the reason and field a reader names.
@@ -546,27 +546,27 @@ const refusedObjects = {
         reason: 'FieldUnknown',
         field: 'reason',
     },
-    layPathOutsideItsGrammar: {
+    installPathOutsideItsGrammar: {
         before: [beginExplain],
-        object: declaredWithLay({ paths: ['go mod'], modules: [] }),
+        object: declaredWithInstall({ paths: ['go mod'], modules: [] }),
         reason: 'ValueNotInSet',
-        field: 'lay.paths.0',
+        field: 'install.paths.0',
     },
-    layPathsOutOfOrder: {
+    installPathsOutOfOrder: {
         before: [beginExplain],
-        object: declaredWithLay({ paths: ['go.sum', 'go.mod'], modules: [] }),
+        object: declaredWithInstall({ paths: ['go.sum', 'go.mod'], modules: [] }),
         reason: 'ValueNotInSet',
-        field: 'lay.paths.1',
+        field: 'install.paths.1',
     },
     gitModuleVersionNotACommit: {
         before: [beginExplain],
-        object: declaredWithLay({ paths: [], modules: [{ system: 'Git', name: 'structure', version: 'main' }] }),
+        object: declaredWithInstall({ paths: [], modules: [{ system: 'Git', name: 'structure', version: 'main' }] }),
         reason: 'ValueNotInSet',
-        field: 'lay.modules.0.version',
+        field: 'install.modules.0.version',
     },
     modulesOutOfOrder: {
         before: [beginExplain],
-        object: declaredWithLay({
+        object: declaredWithInstall({
             paths: [],
             modules: [
                 { system: 'Npm', name: 'typescript', version: '5.7.2' },
@@ -574,13 +574,13 @@ const refusedObjects = {
             ],
         }),
         reason: 'ValueNotInSet',
-        field: 'lay.modules.1',
+        field: 'install.modules.1',
     },
     moduleVersionPastItsBound: {
         before: [beginExplain],
-        object: declaredWithLay({ paths: [], modules: [{ system: 'Npm', name: 'n', version: 'v'.repeat(401) }] }),
+        object: declaredWithInstall({ paths: [], modules: [{ system: 'Npm', name: 'n', version: 'v'.repeat(401) }] }),
         reason: 'FieldPastBound',
-        field: 'lay.modules.0.version',
+        field: 'install.modules.0.version',
     },
 } satisfies Readonly<Record<string, RefusedCaseInterface>>;
 
@@ -655,14 +655,18 @@ Test.table(
         { name: 'BuiltFromNotACommit in a file', form: FileForm, refused: refusedObjects.builtFromNotACommit },
         { name: 'ReasonOnAPassedStep on a log', form: LogForm, refused: refusedObjects.reasonOnAPassedStep },
         { name: 'ReasonOnAPassedStep in a file', form: FileForm, refused: refusedObjects.reasonOnAPassedStep },
-        { name: 'LayPathOutsideItsGrammar on a log', form: LogForm, refused: refusedObjects.layPathOutsideItsGrammar },
         {
-            name: 'LayPathOutsideItsGrammar in a file',
-            form: FileForm,
-            refused: refusedObjects.layPathOutsideItsGrammar,
+            name: 'InstallPathOutsideItsGrammar on a log',
+            form: LogForm,
+            refused: refusedObjects.installPathOutsideItsGrammar,
         },
-        { name: 'LayPathsOutOfOrder on a log', form: LogForm, refused: refusedObjects.layPathsOutOfOrder },
-        { name: 'LayPathsOutOfOrder in a file', form: FileForm, refused: refusedObjects.layPathsOutOfOrder },
+        {
+            name: 'InstallPathOutsideItsGrammar in a file',
+            form: FileForm,
+            refused: refusedObjects.installPathOutsideItsGrammar,
+        },
+        { name: 'InstallPathsOutOfOrder on a log', form: LogForm, refused: refusedObjects.installPathsOutOfOrder },
+        { name: 'InstallPathsOutOfOrder in a file', form: FileForm, refused: refusedObjects.installPathsOutOfOrder },
         {
             name: 'GitModuleVersionNotACommit on a log',
             form: LogForm,

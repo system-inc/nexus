@@ -22,7 +22,7 @@ import type { StrictJsonValueType } from '@nexus/source/structured-text/json/Str
 export type StepRunType = StepInterface['run'];
 
 // A tree a landing names, a commit a runner hands as its candidate, and one it hands as the base the candidate was
-// laid onto.
+// merged onto.
 export const ExampleLandingTree = '89abcdef0123456789abcdef0123456789abcdef';
 export const ExampleCandidate = '0123456789abcdef0123456789abcdef01234567';
 export const ExampleBase = 'fedcba9876543210fedcba9876543210fedcba98';

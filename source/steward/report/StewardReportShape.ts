@@ -26,17 +26,17 @@ const declaredEventsBound = 32;
 // How many steps a run of named steps may ask, as Begin's steps names them.
 export const StepsAskedBound = 256;
 
-export const LayPathsBound = 512;
+export const InstallPathsBound = 512;
 
-export const LayModulesBound = 8192;
+export const InstallModulesBound = 8192;
 
-// A lay path's grammar, the one a runner lays a path by: at most 128 bytes in at most 12 parts, each part 1 to 64
+// An install path's grammar, the one a runner copies a path by: at most 128 bytes in at most 12 parts, each part 1 to 64
 // bytes of letters, digits, `.`, `_` and `-`.
-const layPathBytes = 128;
+const installPathBytes = 128;
 
-const layPathParts = 12;
+const installPathParts = 12;
 
-const layPathPartPattern = /^[A-Za-z0-9._-]{1,64}$/u;
+const installPathPartPattern = /^[A-Za-z0-9._-]{1,64}$/u;
 
 export const BaselineBound = 65536;
 
@@ -47,15 +47,17 @@ export const StewardReportFormat = 'StewardReport';
 
 export const StewardReportVersion = 1;
 
-// A format word and fields that a steward outside this contract writes, each refused by name, so a report holding one
-// says which name it holds rather than a reason alone: the format word is VersionUnknown, and a field FieldUnknown,
-// checked right before the field it stands in for, so a report spelling it the other way hears that name rather than
-// this contract's name missing. Begin's `verb` stands in for `command`, the Declaration's `verbs` for `commands`.
+// A format word and fields a steward outside this contract writes, each refused by name, so a report holding one says
+// which name it holds: the format word is VersionUnknown, and a field FieldUnknown, checked right before the field it
+// stands in for, so it hears that name rather than this contract's name missing. Begin's `verb` stands in for
+// `command`, the Declaration's `verbs` for `commands` and its `lay` for `install`.
 export const RefusedFormat = 'StewardRecord';
 
 export const RefusedBeginField = 'verb';
 
 export const RefusedDeclarationField = 'verbs';
+
+export const RefusedInstallField = 'lay';
 
 // How many objects of a type a report may hold.
 export const ObjectCountBounds: ReadonlyMap<ObjectType, number> = new Map<ObjectType, number>([
@@ -153,20 +155,20 @@ function shardIndexWithinItsCount(object: JsonObjectNodeInterface, path: string)
     return undefined;
 }
 
-// Holds a path to the grammar a runner lays a path by: at most 128 bytes in at most 12 parts split on `/`, each part
+// Holds a path to the grammar a runner copies a path by: at most 128 bytes in at most 12 parts split on `/`, each part
 // 1 to 64 bytes of letters, digits, `.`, `_` and `-`, and never `.` or `..`. Every character it allows is one byte,
 // so the text's length is its length in bytes once each part has passed.
-export function isLayPath(path: string): boolean {
+export function isInstallPath(path: string): boolean {
     const parts = path.split('/');
-    if(parts.length > layPathParts) {
+    if(parts.length > installPathParts) {
         return false;
     }
     for(const part of parts) {
-        if(!layPathPartPattern.test(part) || part === '.' || part === '..') {
+        if(!installPathPartPattern.test(part) || part === '.' || part === '..') {
             return false;
         }
     }
-    return path.length <= layPathBytes;
+    return path.length <= installPathBytes;
 }
 
 // What a field may hold.
@@ -574,7 +576,7 @@ function endReasonAsOutcome(object: JsonObjectNodeInterface, path: string): Prob
     return undefined;
 }
 
-const layPathKind = grammarKind(isLayPath);
+const installPathKind = grammarKind(isInstallPath);
 
 // A Skipped step's reason: a line, for people, whose words a reader never parses.
 const stepReasonKind = grammarKind(isLine);
@@ -612,24 +614,24 @@ const stepsAskedKind: KindType = {
     },
 };
 
-// A lay's paths, each greater by code points than the one before it, so they are sorted with none repeated.
-const layPathsKind: KindType = {
+// An install's paths, each greater by code points than the one before it, so they are sorted with none repeated.
+const installPathsKind: KindType = {
     form: 'Array',
-    item: layPathKind,
-    bound: LayPathsBound,
+    item: installPathKind,
+    bound: InstallPathsBound,
     least: 0,
     follows: function(items, index) {
         return index === 0 || compareCodePoints(itemText(items, index - 1), itemText(items, index)) < 0;
     },
 };
 
-// Checks a lay module's name and version right after `system`, which decides their grammar: a Git module's name is
+// Checks an install module's name and version right after `system`, which decides their grammar: a Git module's name is
 // its path in the tree and its version the commit it is pinned at, and any other module's are text.
 function moduleNameAndVersionAsSystem(object: JsonObjectNodeInterface, path: string): ProblemInterface | undefined {
     const system = memberOf(object, 'system');
     const isGit = system?.kind === 'String' && system.value === 'Git';
     const fields: readonly (readonly [string, KindType])[] = [
-        ['name', isGit ? layPathKind : plainText],
+        ['name', isGit ? installPathKind : plainText],
         ['version', isGit ? commitKind : plainText],
     ];
     for(const [name, kind] of fields) {
@@ -646,7 +648,7 @@ function moduleNameAndVersionAsSystem(object: JsonObjectNodeInterface, path: str
     return undefined;
 }
 
-// Orders two lay modules by system, then name, then version, each by code points.
+// Orders two install modules by system, then name, then version, each by code points.
 function compareModules(items: readonly JsonNodeType[], first: number, second: number): number {
     for(const key of ['system', 'name', 'version']) {
         const difference = compareCodePoints(itemMemberText(items, first, key), itemMemberText(items, second, key));
@@ -657,8 +659,8 @@ function compareModules(items: readonly JsonNodeType[], first: number, second: n
     return 0;
 }
 
-// A lay's modules, each greater than the one before it, so they are sorted with none repeated.
-const layModulesKind: KindType = {
+// An install's modules, each greater than the one before it, so they are sorted with none repeated.
+const installModulesKind: KindType = {
     form: 'Array',
     item: shapeKind(
         {
@@ -670,7 +672,7 @@ const layModulesKind: KindType = {
         { name: 'name', kind: plainText, presence: 'Dependent' },
         { name: 'version', kind: plainText, presence: 'Dependent' },
     ),
-    bound: LayModulesBound,
+    bound: InstallModulesBound,
     least: 0,
     follows: function(items, index) {
         return index === 0 || compareModules(items, index - 1, index) < 0;
@@ -867,7 +869,12 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
                 ),
             ),
             optional('builtFrom', enumerationKind('Base')),
-            optional('lay', shapeKind(required('paths', layPathsKind), required('modules', layModulesKind))),
+            {
+                name: 'install',
+                kind: shapeKind(required('paths', installPathsKind), required('modules', installModulesKind)),
+                presence: 'Optional',
+                refusedInPlaceOf: RefusedInstallField,
+            },
         ),
     ],
     [

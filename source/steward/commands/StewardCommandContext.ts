@@ -77,7 +77,7 @@ export interface RunStateInterface {
     ) => FindingInterface | undefined;
     readonly secondsSince: (moment: number) => number;
     // The directory holding the tree the run judges: the checkout when STEWARD_CANDIDATE is unset, and otherwise the
-    // candidate's tree, laid on the run's first ask and shared by every ask after it. A tree that can't be laid throws
+    // candidate's tree, copied on the run's first ask and shared by every ask after it. A tree that can't be copied throws
     // StewardCommandRefuse or StewardCommandNotNow, the same one on every ask.
     readonly candidateTree: () => string;
 }
@@ -165,16 +165,16 @@ export class StewardCommandContext {
 
     /*
      * The directory holding the tree the run judges. With STEWARD_CANDIDATE unset it is the checkout itself, the
-     * project's root. With it set, it is the candidate's tree, laid on the run's first ask from git's own objects in
+     * project's root. With it set, it is the candidate's tree, copied on the run's first ask from git's own objects in
      * STEWARD_HISTORY's repository, or the checkout's when that is unset, with no git program and no network, into the
      * run's scratch outside the checkout, and every step that asks after it is handed the same tree. Nothing in it is
-     * writable, an executable still runs, links are laid as links, and each submodule is laid at its gitlink from
+     * writable, an executable still runs, links are copied as links, and each submodule is copied at its gitlink from
      * objects the history already holds. The run removes it as it ends.
      *
-     * A tree that can't be laid throws StewardCommandRefuse (exit 2), naming why: a candidate the history doesn't hold,
+     * A tree that can't be copied throws StewardCommandRefuse (exit 2), naming why: a candidate the history doesn't hold,
      * a path that would reach out of the tree, case twins on a disk that folds case, a bound passed, a gitlink whose
      * commit isn't there. One the machine can't write throws StewardCommandNotNow (75). Either ends the run as a step's
-     * own does, even when the step catches it, since the tree it would have judged was never laid.
+     * own does, even when the step catches it, since the tree it would have judged was never copied.
      */
     candidateTree(): string {
         if(this.ended) {

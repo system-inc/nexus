@@ -3,8 +3,8 @@
  * packed whole, and packed as a chain of both kinds of delta, through an index with small offsets and one with large;
  * and to an error that names no path on the machine, never a first parent, for anything it can't read whole. Holds
  * readPathEntry to the entry a commit's tree holds at a path, through the trees between, and to none where it holds
- * nothing. Holds layCommitTree to a tree laid whole and read-only, its links laid as links and never followed, each
- * submodule laid from a store the history holds, and to a refusal in words for a path that would reach out of the
+ * nothing. Holds copyCommitTree to a tree copied whole and read-only, its links copied as links and never followed, each
+ * submodule copied from a store the history holds, and to a refusal in words for a path that would reach out of the
  * tree, case twins on a disk that folds case, each bound passed, and a gitlink whose commit isn't there.
  */
 
@@ -18,11 +18,11 @@ import { concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encodin
 import { Assert } from '@nexus/source/errors/Assert';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
-import type { TreeLayBoundsInterface } from '@nexus/source/version-control/GitObjects';
+import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
 import {
     GitlinkMode,
-    layCommitTree,
-    makeLaidTreeWritable,
+    copyCommitTree,
+    makeCopiedTreeWritable,
     readFirstParent,
     readPathEntry,
 } from '@nexus/source/version-control/GitObjects';
@@ -46,8 +46,8 @@ import {
 const scratch = new Scratch('git-objects-');
 
 Test.afterAll(function() {
-    // A laid tree is read-only, so it is given its write permission back before it can be removed.
-    makeLaidTreeWritable(scratch.root);
+    // A copied tree is read-only, so it is given its write permission back before it can be removed.
+    makeCopiedTreeWritable(scratch.root);
     scratch.remove();
 });
 
@@ -417,8 +417,8 @@ Test.group('readPathEntry reads', function() {
     });
 });
 
-// Bounds wide enough for every tree laid here, which a test narrows to one past what its tree holds.
-const wideBounds: TreeLayBoundsInterface = { files: 100, bytes: 1024 * 1024, pathBytes: 4096, depth: 16 };
+// Bounds wide enough for every tree copied here, which a test narrows to one past what its tree holds.
+const wideBounds: TreeCopyBoundsInterface = { files: 100, bytes: 1024 * 1024, pathBytes: 4096, depth: 16 };
 
 // One entry of a tree laid here: its mode, its name, and the object it names.
 interface LaidEntryInterface {
@@ -443,19 +443,19 @@ function permissionsOf(path: string): number {
     return NodeFileSystem.lstatSync(path).mode & 0o777;
 }
 
-// Laying commit throws, saying each of words and naming no path on the machine, and answers the directory the tree
-// was to be laid in.
+// Copying commit throws, saying each of words and naming no path on the machine, and answers the directory the tree
+// was to be copied in.
 function expectRefused(
     gitDirectory: string,
     commit: string,
-    bounds: TreeLayBoundsInterface,
+    bounds: TreeCopyBoundsInterface,
     foldsCase: boolean,
     ...words: string[]
 ): string {
     const holder = scratch.directory();
     const destination = NodePath.join(holder, 'tree');
     const thrown = Assert.throws(function() {
-        layCommitTree(gitDirectory, commit, destination, { bounds, foldsCase });
+        copyCommitTree(gitDirectory, commit, destination, { bounds, foldsCase });
     });
     const message = thrown instanceof Error ? thrown.message : String(thrown);
     for(const said of words) {
@@ -465,9 +465,9 @@ function expectRefused(
     return holder;
 }
 
-Test.group('layCommitTree lays', function() {
-    // Every kind of entry, laid as its mode says: the bytes as the history holds them, a link pointing where its blob
-    // says even out of the tree, with nothing laid at its target, and nothing writable, an executable still runnable.
+Test.group('copyCommitTree copies', function() {
+    // Every kind of entry, copied as its mode says: the bytes as the history holds them, a link pointing where its blob
+    // says even out of the tree, with nothing copied at its target, and nothing writable, an executable still runnable.
     Test.case('a file, an executable, links and a directory, none of them writable', function() {
         const gitDirectory = scratch.directory();
         const readme = blobOf(gitDirectory, 'hello\n');
@@ -485,13 +485,16 @@ Test.group('layCommitTree lays', function() {
         ]);
         const holder = scratch.directory();
         const destination = NodePath.join(holder, 'tree');
-        layCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
+        copyCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
 
         Assert.equal(NodeFileSystem.readFileSync(NodePath.join(destination, 'README.md'), 'utf8'), 'hello\n');
         Assert.equal(NodeFileSystem.readFileSync(NodePath.join(destination, 'nested', 'inner.txt'), 'utf8'), 'hello\n');
         Assert.equal(NodeFileSystem.readlinkSync(NodePath.join(destination, 'inward')), 'README.md');
         Assert.equal(NodeFileSystem.readlinkSync(NodePath.join(destination, 'outward')), '../outside/secret');
-        Assert.true(!NodeFileSystem.existsSync(NodePath.join(holder, 'outside')), 'something was laid out of the tree');
+        Assert.true(
+            !NodeFileSystem.existsSync(NodePath.join(holder, 'outside')),
+            'something was copied out of the tree',
+        );
 
         Assert.equal(permissionsOf(destination), 0o555);
         Assert.equal(permissionsOf(NodePath.join(destination, 'nested')), 0o555);
@@ -513,7 +516,7 @@ Test.group('layCommitTree lays', function() {
     });
 
     // A submodule's gitlink pins a commit whose objects git keeps in the history's own store or in the submodule's
-    // repository under modules, by its name, a nested one under its parent's; each is laid at its gitlink.
+    // repository under modules, by its name, a nested one under its parent's; each is copied at its gitlink.
     Test.case('each submodule at its gitlink, from whichever store holds it', function() {
         const gitDirectory = scratch.directory();
         // The library's repository is kept under modules/libraries/library, and the one nested in it under that one's
@@ -544,7 +547,7 @@ Test.group('layCommitTree lays', function() {
             { mode: GitlinkMode, name: 'own', object: ownCommit },
         ]);
         const destination = NodePath.join(scratch.directory(), 'tree');
-        layCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
+        copyCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
         const read = function(...parts: string[]): string {
             return NodeFileSystem.readFileSync(NodePath.join(destination, ...parts), 'utf8');
         };
@@ -570,7 +573,7 @@ Test.group('layCommitTree lays', function() {
         ]);
         const commit = commitOfEntries(repository, [{ mode: GitlinkMode, name: 'library', object: libraryCommit }]);
         const destination = NodePath.join(scratch.directory(), 'tree');
-        layCommitTree(worktree, commit, destination, { bounds: wideBounds, foldsCase: false });
+        copyCommitTree(worktree, commit, destination, { bounds: wideBounds, foldsCase: false });
         Assert.equal(
             NodeFileSystem.readFileSync(NodePath.join(destination, 'library', 'library.txt'), 'utf8'),
             'library\n',
@@ -578,9 +581,9 @@ Test.group('layCommitTree lays', function() {
     });
 });
 
-Test.group('layCommitTree refuses', function() {
-    // A name a tree should never hold, which would lay a path out of the tree or one git itself never checks out, is
-    // refused by its path, and nothing is laid where it points.
+Test.group('copyCommitTree refuses', function() {
+    // A name a tree should never hold, which would copy a path out of the tree or one git itself never checks out, is
+    // refused by its path, and nothing is copied where it points.
     Test.table(
         'a path that reaches out of the tree',
         [
@@ -598,7 +601,7 @@ Test.group('layCommitTree refuses', function() {
             const holder = expectRefused(gitDirectory, commit, wideBounds, false, ...row.words);
             Assert.true(
                 !NodeFileSystem.existsSync(NodePath.join(holder, 'escaped')),
-                'a file was laid out of the tree',
+                'a file was copied out of the tree',
             );
         },
     );
