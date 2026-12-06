@@ -995,6 +995,13 @@ export function readPathEntry(gitDirectory: string, commit: string, path: string
     return undefined;
 }
 
+// Reads the blob named from the objects of the git directory, with no git on the machine, and answers its bytes. It
+// throws for anything it can't read whole, never a guess: an object that isn't there, isn't a blob, or whose content
+// isn't what its name says.
+export function readBlob(gitDirectory: string, blob: string): Uint8Array {
+    return readKind(gitDirectoryStore(gitDirectory), blob, 'Blob');
+}
+
 // Whether the objects of the git directory hold the object named, loose or in a pack, in its own store or an alternate,
 // read without reading the object itself, or undefined when the directory holds no objects directory and so is no
 // repository at all. A name that isn't 40 lowercase hex digits is held by no store. A part of the store or an alternate

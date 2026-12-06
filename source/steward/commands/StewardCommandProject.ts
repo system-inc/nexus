@@ -58,9 +58,13 @@ export interface CommandInterface {
     readonly deadlineMilliseconds?: number;
 }
 
-// Where a project's install is derived from: the project's root, holding its pins, the commit the run judges, whose tree
-// pins each submodule, and the git directory holding that commit. The commit and the directory are absent when the
-// run can't read them, and an install that needs them is refused rather than guessed.
+/*
+ * Where a project's install is derived from: the project's root, holding the pins a tree on disk holds, such as a
+ * lockfile; the commit explain explains, STEWARD_CANDIDATE, else STEWARD_BASE, else the checkout's `HEAD`, whose tree
+ * holds its .gitmodules and pins each submodule; and the git directory holding that commit, STEWARD_HISTORY's
+ * repository, or the checkout's own when that is unset. The commit and the directory are absent when the run can't read
+ * them, and an install that needs them is refused rather than guessed.
+ */
 export interface InstallSourceInterface {
     readonly root: string;
     readonly commit: string | undefined;

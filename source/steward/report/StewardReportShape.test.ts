@@ -312,6 +312,18 @@ Test.group('relative paths and file names', function() {
         ];
         expectLog(framedLog(artifacts), { exit: 0 }, refusedAtObject('ValueNotInSet', 3, 'name'));
     });
+
+    // A name that starts with a dot is hidden where it lands, so a runner listing the directory would pass it over.
+    Test.case("an artifact's name never starts with a dot", function() {
+        const artifacts = [
+            '{"type":"Begin","format":"StewardReport","version":1,"command":"Release","project":"example","commit":"0123456789abcdef0123456789abcdef01234567"}',
+            '{"type":"StepStarted","name":"Package","phase":"Package"}',
+            '{"type":"Artifact","step":"Package","name":".example.tar.gz","bytes":1,"sha256":"0000000000000000000000000000000000000000000000000000000000000001"}',
+            '{"type":"StepEnded","name":"Package","phase":"Package","outcome":"Passed","seconds":12}',
+            '{"type":"End","outcome":"Passed","seconds":15.5}',
+        ];
+        expectLog(framedLog(artifacts), { exit: 0 }, refusedAtObject('ValueNotInSet', 3, 'name'));
+    });
 });
 
 Test.group('bounds', function() {

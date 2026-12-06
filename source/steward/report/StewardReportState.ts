@@ -7,11 +7,11 @@ import * as NodeCrypto from 'node:crypto';
 
 // Dependencies - Nexus
 import type {
-    StewardDeclaredEventInterface,
     FieldType,
     ObjectType,
     OutcomeType,
     StepOutcomeType,
+    StewardDeclaredEventInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ProblemInterface } from '@nexus/source/steward/report/StewardReportShape';
 import {

@@ -270,7 +270,11 @@ const sha256Kind: KindType = { form: 'Hex', length: 64 };
 
 const relativePathKind = grammarKind(isRelativePath);
 
-const fileNameKind = grammarKind(isFileName);
+// An artifact's name: one file name that never starts with a dot, since a dot-name is hidden where it lands and a runner
+// listing the directory would pass it over.
+const artifactNameKind = grammarKind(function(text) {
+    return isFileName(text) && !text.startsWith('.');
+});
 
 const eventNameKind = grammarKind(function(text) {
     return eventNamePattern.test(text);
@@ -815,7 +819,7 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
         'Artifact',
         shapeKind(
             required('step', plainText),
-            required('name', fileNameKind),
+            required('name', artifactNameKind),
             required('bytes', countKind),
             required('sha256', sha256Kind),
             optional('where', plainText),

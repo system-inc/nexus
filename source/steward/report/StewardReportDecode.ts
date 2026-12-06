@@ -7,7 +7,6 @@ import type {
     BetterType,
     CommandType,
     DeclaredCommandInterface,
-    StewardDeclaredEventInterface,
     DeclaredMetricInterface,
     DeclaredStepInterface,
     EventFieldInterface,
@@ -19,9 +18,10 @@ import type {
     ObjectType,
     PartInterface,
     PhaseType,
+    StewardDeclaredEventInterface,
     StewardReportObjectType,
 } from '@nexus/source/steward/report/StewardReportObjects';
-import { StewardRunEvents, PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
+import { PhaseOrder, StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import { countValue } from '@nexus/source/steward/report/StewardReportShape';
 import { outcomeOf, stepOutcomeOf, textOf } from '@nexus/source/steward/report/StewardReportState';
 import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';

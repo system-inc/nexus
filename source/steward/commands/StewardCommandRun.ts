@@ -613,7 +613,7 @@ class CommandRun implements RunStateInterface {
             ...(event !== undefined ? { event } : {}),
         });
         if(this.command === 'Explain') {
-            problems.push(this.writeDeclaration(accepted, commit));
+            problems.push(this.writeDeclaration(accepted));
         }
         for(const problem of problems) {
             if(problem !== undefined) {
@@ -680,11 +680,15 @@ class CommandRun implements RunStateInterface {
         return this.command === 'Release' && step.phase === 'Publish' && this.invocation.flags.has(FlagDryRun);
     }
 
-    // Writes explain's Declaration, with the install the project derives when the run was accepted, and answers why the
-    // run is refused when the install can't be derived or the declaration can't hold it. A refused run reads nothing it
-    // needn't, so its Declaration holds no install. An install the report can't hold is left out rather than cut, since a cut
-    // install would name modules other than the project's.
-    writeDeclaration(accepted: boolean, commit: string | undefined): string | undefined {
+    /*
+     * Writes explain's Declaration, with the install the project derives when the run was accepted, and answers why the
+     * run is refused when the install can't be derived or the declaration can't hold it. A refused run reads nothing it
+     * needn't, so its Declaration holds no install. An install the report can't hold is left out rather than cut, since a cut
+     * install would name modules other than the project's. The install is derived at the commit explained:
+     * STEWARD_CANDIDATE, else STEWARD_BASE, which an Ask of one commit names, else the checkout's `HEAD`; and from
+     * STEWARD_HISTORY's repository, or the checkout's own git directory when that is unset.
+     */
+    writeDeclaration(accepted: boolean): string | undefined {
         let install: InstallInterface | undefined;
         let problem: string | undefined;
         if(accepted && this.project.install !== undefined) {
@@ -694,7 +698,7 @@ class CommandRun implements RunStateInterface {
                     typeof this.project.install === 'function'
                         ? this.project.install({
                               root,
-                              commit,
+                              commit: this.inputs.candidate ?? this.inputs.base ?? readHead(root),
                               gitDirectory:
                                   this.inputs.history === undefined
                                       ? gitDirectoryOf(root)

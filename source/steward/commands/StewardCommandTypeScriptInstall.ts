@@ -1,14 +1,17 @@
 // Derives a TypeScript project's install from its own pins (contract/Commands.md, explain, The install): the npm packages its
 // pnpm-lock.yaml locks and the commits its submodules are pinned at, never a hand-written list. A project hands
-// deriveTypeScriptInstall to its declaration, and explain calls it as it runs.
+// deriveTypeScriptInstall to its declaration, and explain calls it as it runs. The submodules are read from the commit
+// explained, in git's own objects, never from a .gitmodules on disk, which a runner's copied tree may hold apart from it.
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import {
@@ -19,7 +22,7 @@ import {
 } from '@nexus/source/steward/report/StewardReportShape';
 import { codePointCount, compareCodePoints } from '@nexus/source/text/String';
 import type { TreeEntryInterface } from '@nexus/source/version-control/GitObjects';
-import { GitlinkMode, readPathEntry } from '@nexus/source/version-control/GitObjects';
+import { GitlinkMode, readBlob, readPathEntry } from '@nexus/source/version-control/GitObjects';
 
 // The lockfile pnpm writes, at the project's root.
 export const PnpmLockPath = 'pnpm-lock.yaml';
@@ -111,20 +114,63 @@ export function gitModulePaths(text: string): string[] {
     return paths;
 }
 
-// Each submodule paired with the commit the judged commit's tree pins at its path, a gitlink, read from git's own
-// files. A path outside the install's grammar, a commit that can't be read, and a path its tree pins no submodule at are
+// Where the pins are read from: the commit explained and the git directory holding it. Either missing is refused, naming
+// what the run needs, since an install read from anywhere else may name other commits than the one explained.
+interface PinSourceInterface {
+    readonly commit: string;
+    readonly gitDirectory: string;
+}
+
+function pinSource(source: InstallSourceInterface): PinSourceInterface {
+    if(source.gitDirectory === undefined) {
+        throw new Error(
+            `the pins are read from the commit explained, in ${VariableHistory}'s repository or the checkout's own git directory, and there is neither: hand ${VariableHistory}`,
+        );
+    }
+    if(source.commit === undefined) {
+        throw new Error(
+            `the run names no commit to read its pins from: ${VariableCandidate} and ${VariableBase} are unset, and the checkout's HEAD can't be read`,
+        );
+    }
+    return { commit: source.commit, gitDirectory: source.gitDirectory };
+}
+
+// The text of the .gitmodules the commit's tree holds, or undefined when it holds none. One that is no file, can't be
+// read whole or isn't UTF-8 is refused, naming why.
+function readGitModules(pins: PinSourceInterface): string | undefined {
+    let entry: TreeEntryInterface | undefined;
+    let bytes: Uint8Array;
+    try {
+        entry = readPathEntry(pins.gitDirectory, pins.commit, GitModulesPath);
+        if(entry === undefined) {
+            return undefined;
+        }
+        if(entry.mode !== '100644' && entry.mode !== '100755' && entry.mode !== '100664') {
+            throw new Error(`it is no file but an entry of mode ${entry.mode}`);
+        }
+        bytes = readBlob(pins.gitDirectory, entry.object);
+    }
+    catch(error) {
+        throw new Error(`the commit ${pins.commit}'s ${GitModulesPath} can't be read: ${errorMessage(error)}`, {
+            cause: error,
+        });
+    }
+    const text = bytesToUtf8(bytes, { invalidBytes: 'Refuse' });
+    if(text === undefined) {
+        throw new Error(`the commit ${pins.commit}'s ${GitModulesPath} isn't UTF-8`);
+    }
+    return text;
+}
+
+// Each submodule paired with the commit the explained commit's tree pins at its path, a gitlink, read from git's own
+// files. A path outside the install's grammar, a pin that can't be read, and a path its tree pins no submodule at are
 // each refused, naming why.
-function gitModules(paths: readonly string[], source: InstallSourceInterface): InstallModuleInterface[] {
+function gitModules(paths: readonly string[], source: PinSourceInterface): InstallModuleInterface[] {
     const modules: InstallModuleInterface[] = [];
     for(const path of paths) {
         if(!isInstallPath(path)) {
             throw new Error(
                 `${GitModulesPath} names the submodule ${JSON.stringify(path.slice(0, 160))}, a path outside the grammar a runner copies a path by`,
-            );
-        }
-        if(source.commit === undefined || source.gitDirectory === undefined) {
-            throw new Error(
-                `${GitModulesPath} names submodules, and the judged commit can't be read, so the commits they're pinned at can't be`,
             );
         }
         let entry: TreeEntryInterface | undefined;
@@ -152,22 +198,26 @@ function compareModules(first: InstallModuleInterface, second: InstallModuleInte
     );
 }
 
-// Derives the install of a TypeScript project from its root: every package pnpm-lock.yaml locks, and every submodule
-// .gitmodules names with the commit the judged commit's tree pins it at. Its paths are the files it read that exist.
-// Both lists are sorted by code points with none repeated, as Report.md's Install says, and an install past its bounds is
-// refused, naming why, since an install is held to its bounds where it is made.
+/*
+ * Derives the install of a TypeScript project: every package the root's pnpm-lock.yaml locks, and every submodule the
+ * explained commit's .gitmodules names with the commit that commit's tree pins it at, both read from source's git
+ * directory, which must name both. Its paths are the files it read that exist.
+ * Both lists are sorted by code points with none repeated, as Report.md's Install says, and an install past its bounds is
+ * refused, naming why, since an install is held to its bounds where it is made.
+ */
 export function deriveTypeScriptInstall(source: InstallSourceInterface): InstallInterface {
     const paths: string[] = [];
     const modules: InstallModuleInterface[] = [];
+    const pins = pinSource(source);
     const lockText = readRootFile(source.root, PnpmLockPath);
     if(lockText !== undefined) {
         paths.push(PnpmLockPath);
         modules.push(...pnpmPackages(lockText));
     }
-    const gitModulesText = readRootFile(source.root, GitModulesPath);
+    const gitModulesText = readGitModules(pins);
     if(gitModulesText !== undefined) {
         paths.push(GitModulesPath);
-        modules.push(...gitModules(gitModulePaths(gitModulesText), source));
+        modules.push(...gitModules(gitModulePaths(gitModulesText), pins));
     }
     const sortedPaths = [...new Set(paths)].sort(compareCodePoints);
     const sortedModules = modules

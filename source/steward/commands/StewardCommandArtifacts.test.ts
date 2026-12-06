@@ -2,7 +2,8 @@
  * Holds release's kept artifacts to contract/Commands.md's STEWARD_ARTIFACTS: with a directory handed, every file in it
  * has an Artifact of the same name, byte count and sha256, read back from the file and hashed here, and every kept
  * Artifact has its file; with none handed, nothing is written anywhere and the Artifacts are in the report alone; a
- * name kept twice is refused, naming it; an Artifact the report refuses leaves no file behind; and a STEWARD_ARTIFACTS
+ * name kept twice is refused, naming it; a name that starts with a dot is refused by the report's writer, kept or named;
+ * an Artifact the report refuses leaves no file behind; and a STEWARD_ARTIFACTS
  * that names no directory is refused before any step.
  */
 
@@ -228,6 +229,50 @@ Test.group('STEWARD_ARTIFACTS', function() {
         Assert.contains(refused, 'ReportTooLarge', `keepArtifact was answered: ${refused}`);
         Assert.equal(entriesUnder(artifacts), []);
     });
+
+    // A name that starts with a dot is refused by the report's writer, whether the step keeps its bytes or names what was
+    // published elsewhere, so the step fails, the report holds no such Artifact, and the directory holds no file.
+    Test.table(
+        'refuses a name that starts with a dot',
+        [
+            {
+                name: 'kept with its bytes',
+                keeping: function(context: StewardCommandContext): void {
+                    context.keepArtifact('.example.tar.gz', archiveBytes);
+                },
+            },
+            {
+                name: 'named as published elsewhere',
+                keeping: function(context: StewardCommandContext): void {
+                    context.artifact({ ...describedBytes('.example.tar.gz', archiveBytes) });
+                },
+            },
+        ],
+        async function(_, row) {
+            const artifacts = scratch.directory();
+            let refused = '';
+            const ran = await runCommand(
+                releaseKeeping(function(context) {
+                    try {
+                        row.keeping(context);
+                    }
+                    catch(error) {
+                        refused = errorMessage(error);
+                        throw error;
+                    }
+                }),
+                {
+                    arguments: releaseArguments,
+                    directory: layProject(),
+                    variables: new Map([['STEWARD_ARTIFACTS', artifacts]]),
+                },
+            );
+            Assert.equal(ran.exit, 1, ran.standardError);
+            Assert.contains(refused, 'ValueNotInSet', `the step was answered: ${refused}`);
+            Assert.equal(artifactsOf(ran), []);
+            Assert.equal(entriesUnder(artifacts), []);
+        },
+    );
 
     // A STEWARD_ARTIFACTS that names no directory is refused before any step, exit 2, naming it.
     Test.table(

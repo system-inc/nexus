@@ -25,7 +25,7 @@ import * as NodePath from 'node:path';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
-import type { StewardDeclaredEventInterface, FieldType } from '@nexus/source/steward/report/StewardReportObjects';
+import type { FieldType, StewardDeclaredEventInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import type {
     ReadObjectInterface,
     ReadOptions,

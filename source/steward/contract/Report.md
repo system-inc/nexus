@@ -195,6 +195,8 @@ Something the command produced to keep or publish.
 | `sha256` | sha256                                                    |
 | `where?` | text: the public address it was published to, when it was |
 
+An Artifact's name never starts with a dot, which a reader refuses (`ValueNotInSet`), so a runner that keeps a release's files from `STEWARD_ARTIFACTS` (Commands.md, Inputs) passes over every dot-name there: a temporary file a write left behind when it was killed is never kept.
+
 ### Baseline
 
 At most one. Any JSON the project wants handed back on its next run (Commands.md, Inputs). A reader keeps it and never reads inside it.
