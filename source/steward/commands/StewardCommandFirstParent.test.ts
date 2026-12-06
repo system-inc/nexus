@@ -1,6 +1,6 @@
-// Holds the library's own FirstParent step to its contract: on a Land with a base it passes a candidate whose first
-// parent is the base, fails one laid on anything else with a Failure naming both commits, and refuses one it can't
-// read; on any other run it isn't there at all. It judges nothing of the project, so a run in which it alone passed
+// Holds the library's own FirstParent step to its contract: on a Land or a Proof with a base it passes a candidate
+// whose first parent is the base, fails one laid on anything else with a Failure naming both commits, and refuses one
+// it can't read; on any other run it isn't there at all. It judges nothing of the project, so a run in which it alone passed
 // is refused.
 
 // Dependencies - Node
@@ -259,7 +259,33 @@ Test.table(
     },
 );
 
-// One run off Land or with no base: the variables a runner hands it.
+// A Proof judges a merge against the real base as a Land does, so the step holds it the same way: it passes the merge
+// laid on the base and fails a tree laid on anything else.
+Test.table(
+    'FirstParent holds a Proof as a Land',
+    [
+        { name: 'passes the merge', commit: merge, exit: 0, objects: firstParentPassed },
+        {
+            name: 'fails a mislaid tree',
+            commit: commitText('Merge', ExampleBaseB, ExampleBaseA),
+            exit: 1,
+            objects: firstParentFailed,
+        },
+    ],
+    async function(_, row) {
+        const root = scratch.directory();
+        const candidate = writeLoose(layCheckout(root), 'Commit', row.commit);
+        const ran = await runWithFirstParent(root, {
+            STEWARD_EVENT: 'Proof',
+            STEWARD_BASE: ExampleBaseA,
+            STEWARD_CANDIDATE: candidate,
+        });
+        Assert.equal(ran.objects, row.objects);
+        Assert.equal(ran.exit, row.exit);
+    },
+);
+
+// One run off Land or Proof, or with no base: the variables a runner hands it.
 interface OffLandRowInterface {
     readonly name: string;
     readonly variables: Readonly<Record<string, string>>;
@@ -268,9 +294,10 @@ interface OffLandRowInterface {
 // With no base, or on any other event, there is no merge to hold the candidate to, so the step isn't there even
 // though the candidate couldn't be read.
 Test.table<OffLandRowInterface>(
-    'FirstParent runs only on Land with a base',
+    'FirstParent runs only on Land or Proof with a base',
     [
         { name: 'not on a Land with no base', variables: { STEWARD_EVENT: 'Land', STEWARD_CANDIDATE: ExampleBaseB } },
+        { name: 'not on a Proof with no base', variables: { STEWARD_EVENT: 'Proof', STEWARD_CANDIDATE: ExampleBaseB } },
         {
             name: 'not on a Push',
             variables: { STEWARD_EVENT: 'Push', STEWARD_BASE: ExampleBaseA, STEWARD_CANDIDATE: ExampleBaseB },
@@ -355,7 +382,12 @@ Test.group('the base and the replay', function() {
         Assert.equal(ran.exit, 2);
         const report = endReasonApart(reportJsonOf(ran));
         Assert.equal(report.objects, [
-            beginJson('Verify', { commit: ExampleCandidate, base: ExampleBase, builtFrom: ExampleCandidate }),
+            beginJson('Verify', {
+                commit: ExampleCandidate,
+                base: ExampleBase,
+                builtFrom: ExampleCandidate,
+                event: 'Land',
+            }),
             startedJson('Toolchain', 'Prepare'),
             endedJson('Toolchain', 'Prepare', 'Passed'),
             startedJson('FirstParent', 'Preflight'),
@@ -380,7 +412,10 @@ Test.group('the base and the replay', function() {
             ]),
         });
         Assert.equal(ran.exit, 0);
-        Assert.equal(reportJsonOf(ran), [beginJson('Verify', { base: ExampleBase }), ...SingleTestsReport.slice(1)]);
+        Assert.equal(reportJsonOf(ran), [
+            beginJson('Verify', { base: ExampleBase, event: 'Push' }),
+            ...SingleTestsReport.slice(1),
+        ]);
     });
 
     // FirstParent runs only on Land with a base: on Land with no STEWARD_BASE there is no such step.
@@ -395,7 +430,7 @@ Test.group('the base and the replay', function() {
         });
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify', { commit: ExampleCandidate, builtFrom: ExampleCandidate }),
+            beginJson('Verify', { commit: ExampleCandidate, builtFrom: ExampleCandidate, event: 'Land' }),
             startedJson('Tests', 'Test'),
             endedJson('Tests', 'Test', 'Passed'),
             endJson('Passed'),

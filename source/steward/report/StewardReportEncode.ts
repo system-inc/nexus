@@ -196,6 +196,7 @@ export function encodeObject(
                 // Each name is written as a StepStarted writes it, so a step asked reads the same as the step that ran.
                 builder.texts('steps', object.steps, TextBound);
             }
+            builder.optionalExact('event', object.event);
             break;
         case 'Machine':
             builder.optionalFreeText('model', object.model, TextBound);

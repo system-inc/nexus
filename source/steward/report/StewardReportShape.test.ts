@@ -421,6 +421,22 @@ Test.group("Begin's steps", function() {
     });
 });
 
+Test.group("Begin's event", function() {
+    Test.case('`Begin` names each event a runner sets, Proof among them', function() {
+        for(const event of ['Land', 'Proof', 'Fill', 'Push', 'Ask']) {
+            expectReads(replacedAt(GreenVerify, 0, beginWith(`"event":"${event}"`)), 0, 'Passed');
+        }
+    });
+
+    Test.case('an event outside the set is refused', function() {
+        expectObjectRefused(0, beginWith('"event":"Merge"'), 'ValueNotInSet', 'event');
+    });
+
+    Test.case('an event is a word, never another type', function() {
+        expectObjectRefused(0, beginWith('"event":1'), 'FieldWrongType', 'event');
+    });
+});
+
 Test.group("a Skipped step's reason, a line", function() {
     Test.case('a step skipped after the run failed says so in its own words', function() {
         const skippedAfterFailure = [

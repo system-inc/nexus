@@ -21,7 +21,7 @@ import type {
     PhaseType,
     StewardReportObjectType,
 } from '@nexus/source/steward/report/StewardReportObjects';
-import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
+import { Events, PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
 import { countValue } from '@nexus/source/steward/report/StewardReportShape';
 import { outcomeOf, stepOutcomeOf, textOf } from '@nexus/source/steward/report/StewardReportState';
 import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
@@ -210,6 +210,7 @@ export function decodeObject(
             const base = optionalText(object, 'base');
             const builtFrom = optionalText(object, 'builtFrom');
             const steps = memberOf(object, 'steps');
+            const event = optionalText(object, 'event');
             return {
                 type: 'Begin',
                 command: enumMemberOrDefault(commands, textOf(object, 'command'), 'Verify'),
@@ -218,6 +219,7 @@ export function decodeObject(
                 ...(base === undefined ? {} : { base }),
                 ...(builtFrom === undefined ? {} : { builtFrom }),
                 ...(steps?.kind === 'Array' ? { steps: textsOf(steps) } : {}),
+                ...(event === undefined ? {} : { event: enumMemberOrDefault(Events, event, 'Ask') }),
             };
         }
         case 'Machine': {

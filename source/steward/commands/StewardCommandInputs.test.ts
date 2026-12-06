@@ -116,6 +116,43 @@ Test.group('the inputs', function() {
         Assert.equal(seen[0]?.replay, 'Kept');
         Assert.equal(seen[0]?.event, 'Ask');
     });
+
+    // Begin names the event the runner set, Proof among them, so a reader tells a proof from a land, and names none
+    // when the runner set none or the inputs didn't read, as it names no base then.
+    Test.table(
+        "`Begin` names the runner's event",
+        [
+            { name: 'a proof', variables: { STEWARD_EVENT: 'Proof' }, exit: 0, event: 'Proof' as const },
+            { name: 'a land', variables: { STEWARD_EVENT: 'Land' }, exit: 0, event: 'Land' as const },
+            { name: 'none set', variables: {}, exit: 0, event: undefined },
+            {
+                name: 'inputs that did not read',
+                variables: { STEWARD_EVENT: 'Proof', STEWARD_REPLAY: 'Warm' },
+                exit: 2,
+                event: undefined,
+            },
+        ],
+        async function(_, row) {
+            const seen: InputsInterface[] = [];
+            const project = verifyProject(
+                stepOf('Tests', 'Test', async function(context) {
+                    seen.push(context.inputs);
+                    return undefined;
+                }),
+            );
+            const ran = await runCommand(project, {
+                arguments: ['verify'],
+                directory: scratch.directory(),
+                variables: new Map(Object.entries(row.variables)),
+            });
+            Assert.equal(ran.exit, row.exit);
+            const objects = reportJsonOf(ran);
+            Assert.equal(objects[0], beginJson('Verify', row.event === undefined ? {} : { event: row.event }));
+            if(row.exit === 0) {
+                Assert.equal(seen[0]?.event, row.event ?? 'Ask');
+            }
+        },
+    );
 });
 
 Test.group('context.fail', function() {
@@ -189,7 +226,7 @@ Test.group('steps, their order, and the exit each outcome names', function() {
 Test.group(
     'refused before any step: the report says Refused where a command is named, and none is written where none is',
     function() {
-        // STEWARD_EVENT set to a word outside Land, Fill, Push and Ask is refused, never read as unset, exit 2.
+        // STEWARD_EVENT set to a word outside Land, Proof, Fill, Push and Ask is refused, never read as unset, exit 2.
         Test.case('refuses an event outside its set', async function() {
             const ran = await runCommand(singleTestsProject(), {
                 arguments: ['verify'],
@@ -199,7 +236,7 @@ Test.group(
             Assert.equal(ran.exit, 2);
             const report = endReasonApart(reportJsonOf(ran));
             Assert.equal(report.objects, [beginJson('Verify'), endJson('Refused')]);
-            Assert.matches(report.reason, /STEWARD_EVENT is "Merge", and an event is Land, Fill, Push or Ask/u);
+            Assert.matches(report.reason, /STEWARD_EVENT is "Merge", and an event is Land, Proof, Fill, Push or Ask/u);
         });
 
         // STEWARD_CANDIDATE that isn't 40 hex digits is refused, exit 2.

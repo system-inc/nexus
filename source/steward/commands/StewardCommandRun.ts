@@ -33,6 +33,7 @@ import {
     VariableBase,
     VariableBuiltFrom,
     VariableCandidate,
+    VariableEvent,
     VariableReplay,
 } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { readMachine } from '@nexus/source/steward/commands/StewardCommandMachine';
@@ -292,12 +293,19 @@ class CommandRun implements RunStateInterface {
             : readHead(this.environment.workingDirectory);
         // The steward was built from the base when the runner says so, and otherwise from the code it judges.
         const builtFrom = read.inputs.builtFrom === 'Base' ? read.inputs.base : commit;
-        // The FirstParent step exists only on Land with a base: on any other run there is no merge to hold the candidate
-        // to.
+        // Begin names the event the runner set, so a proof's report never reads as a land's. One the inputs couldn't be
+        // read for is named nowhere, as the base isn't, since the inputs read in its place are none.
+        const event =
+            read.problem === undefined && this.environment.variables.has(VariableEvent) ? read.inputs.event : undefined;
+        // The FirstParent step exists only on Land or Proof with a base: on any other run there is no merge to hold the
+        // candidate to.
         const steps =
             this.held === undefined
                 ? []
-                : orderedSteps(this.held, this.inputs.event === 'Land' && this.inputs.base !== undefined);
+                : orderedSteps(
+                      this.held,
+                      (this.inputs.event === 'Land' || this.inputs.event === 'Proof') && this.inputs.base !== undefined,
+                  );
         const problems = [
             this.invocation.commandProblem,
             this.invocation.argumentProblem,
@@ -305,6 +313,7 @@ class CommandRun implements RunStateInterface {
             read.problem,
             this.builtFromProblem(),
             this.askedProblem(steps),
+            this.proofProblem(steps),
         ];
         const accepted = problems.every((problem) => problem === undefined);
         const asked = steps.filter((step) => this.invocation.steps.includes(step.name)).map((step) => step.name);
@@ -316,6 +325,7 @@ class CommandRun implements RunStateInterface {
             ...(read.inputs.base !== undefined ? { base: read.inputs.base } : {}),
             ...(builtFrom !== undefined ? { builtFrom } : {}),
             ...(accepted && asked.length > 0 ? { steps: asked } : {}),
+            ...(event !== undefined ? { event } : {}),
         });
         if(this.command === 'Explain') {
             problems.push(this.writeDeclaration(accepted, commit));
@@ -343,19 +353,46 @@ class CommandRun implements RunStateInterface {
         return `this project's steward must be built from the base, and ${VariableBuiltFrom} isn't Base`;
     }
 
-    // Refuses a --step naming a step this run doesn't hold: the library's own FirstParent holds only on Land with a
-    // base, so naming it on any other run is refused like any other name the verify doesn't hold.
+    // Refuses a --step naming a step this run doesn't hold: the library's own FirstParent holds only on Land or Proof
+    // with a base, so naming it on any other run is refused like any other name the verify doesn't hold.
     askedProblem(steps: readonly StepInterface[]): string | undefined {
         for(const name of this.invocation.steps) {
             if(steps.some((step) => step.name === name)) {
                 continue;
             }
             if(name === FirstParentStepName) {
-                return `--${FlagStep} ${name} names the library's own step, which runs only on Land with ${VariableBase} set, and this run is not one`;
+                return `--${FlagStep} ${name} names the library's own step, which runs only on Land or Proof with ${VariableBase} set, and this run is not one`;
             }
             return `--${FlagStep} ${JSON.stringify(name)} names no step ${this.invocation.word} holds`;
         }
         return undefined;
+    }
+
+    // Refuses a Proof that would run a step that ships, one of the Publish or Deploy phase, naming the first in the
+    // order the steps run: a proof judges a merge that may never land, so it never pushes and never writes the base's
+    // history. A step the run won't run refuses nothing: one a verify of named steps didn't ask, or a dry run's Publish.
+    proofProblem(steps: readonly StepInterface[]): string | undefined {
+        if(this.inputs.event !== 'Proof') {
+            return undefined;
+        }
+        for(const step of steps) {
+            if(step.phase !== 'Publish' && step.phase !== 'Deploy') {
+                continue;
+            }
+            if(this.invocation.steps.length > 0 && !this.invocation.steps.includes(step.name)) {
+                continue;
+            }
+            if(this.publishesNothing(step)) {
+                continue;
+            }
+            return `${VariableEvent} is Proof, which never pushes or releases, and ${step.name} is a step of the ${step.phase} phase, which ships`;
+        }
+        return undefined;
+    }
+
+    // Whether step is the Publish of a release's dry run, which is skipped rather than run.
+    publishesNothing(step: StepInterface): boolean {
+        return this.command === 'Release' && step.phase === 'Publish' && this.invocation.flags.has(FlagDryRun);
     }
 
     // Writes explain's Declaration, with the lay the project derives when the run was accepted, and answers why the
@@ -464,11 +501,7 @@ class CommandRun implements RunStateInterface {
                 else if(this.inputs.event === 'Fill' && step.phase === 'Measure') {
                     this.skip(step, 'a fill measures nothing');
                 }
-                else if(
-                    this.command === 'Release' &&
-                    step.phase === 'Publish' &&
-                    this.invocation.flags.has(FlagDryRun)
-                ) {
+                else if(this.publishesNothing(step)) {
                     this.skip(step, 'a dry run publishes nothing');
                 }
                 else if(commandController.signal.aborted) {

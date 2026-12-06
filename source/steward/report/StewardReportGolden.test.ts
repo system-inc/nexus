@@ -71,6 +71,12 @@ const goldenReportRows = [
     { name: 'RefusesAnObjectThatIsNotUtf8' },
     { name: 'ReadsAMeasurementThatFailedAsAFinding' },
     { name: 'ReadsALandingAfterAMeasureStepSkipped' },
+    { name: 'ReadsAProofThatPassed' },
+    { name: 'ReadsAProofRefusedForAPublishStep' },
+    { name: 'ReadsAProofWhoseMeasurementSkipped' },
+    { name: 'RefusesALandingInAProof' },
+    { name: 'ReadsALandThatNamesItsEvent' },
+    { name: 'RefusesAnEventOutsideItsSet' },
 ];
 
 function isJsonObject(value: StrictJsonValueType | undefined): value is JsonObjectType {

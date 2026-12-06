@@ -6,13 +6,10 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import type { EventType } from '@nexus/source/steward/report/StewardReportObjects';
+import { Events } from '@nexus/source/steward/report/StewardReportObjects';
 import { parseStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
-
-// Why a steward runs, as a runner says it in STEWARD_EVENT. Land judges a candidate before it lands, Fill judges the
-// base itself to warm what's kept, Push runs after a change landed, and Ask is a run asked for by hand, the event
-// when none is given.
-export type EventType = 'Land' | 'Fill' | 'Push' | 'Ask';
 
 // Whether a step may replay a verdict that was kept, as a runner says it in STEWARD_REPLAY. Kept lets a step replay
 // what a landed or base run kept, and is the replay when none is given. None reads nothing kept: no verdict is
@@ -57,8 +54,6 @@ export const StewardVariables: readonly string[] = [
     VariableBuiltFrom,
 ];
 
-const events: readonly EventType[] = ['Land', 'Fill', 'Push', 'Ask'];
-
 const replays: readonly ReplayType[] = ['Kept', 'None'];
 
 const builds: readonly BuiltFromType[] = ['Candidate', 'Base'];
@@ -81,9 +76,9 @@ export interface InputsInterface {
     // The JSON text the last Baseline object held, from the run that last landed on the base. Absent when the runner
     // handed none, or handed it empty to say there is none: a step says so rather than comparing with nothing.
     readonly baseline?: string;
-    // A directory the steward may keep across runs on this machine. On Land and Ask it may be a copy that dies with
-    // the run, so nothing written there is expected to be there next time. Under replay None a step reads nothing
-    // from it, and still writes it as the event's rule says.
+    // A directory the steward may keep across runs on this machine. On Land, Proof and Ask it may be a layer or a copy
+    // the runner drops, so nothing written there is expected to be there next time. Under replay None a step reads
+    // nothing from it, and still writes it as the event's rule says.
     readonly cache?: string;
     readonly replay: ReplayType;
     // Which commit the steward was built from. Base comes only with a base, since a steward built from a commit no
@@ -141,11 +136,11 @@ export function readInputs(
     const eventText = variables.get(VariableEvent);
     let event: EventType = 'Ask';
     if(eventText !== undefined) {
-        const known = events.find((candidate) => candidate === eventText);
+        const known = Events.find((candidate) => candidate === eventText);
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableEvent} is ${JSON.stringify(eventText)}, and an event is Land, Fill, Push or Ask`,
+                problem: `${VariableEvent} is ${JSON.stringify(eventText)}, and an event is Land, Proof, Fill, Push or Ask`,
             };
         }
         event = known;

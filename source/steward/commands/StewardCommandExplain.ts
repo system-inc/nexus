@@ -46,9 +46,9 @@ const declaredCommands: readonly {
 /*
  * What the project checks and needs, as explain's report holds it. Its inputs name every STEWARD_ variable, since run
  * reads each of them strictly before any step, and then the project's own. Each command's steps hold the library's
- * FirstParent, since any command that runs steps may run on Land with a base, and a report that shows a step the
- * declaration never named would leave a person asking where it came from; its description says it is the library's
- * and when it runs. It holds builtFrom when the project's steward must be built from the base, and lay, the lay explain
+ * FirstParent, since any command that runs steps may run on Land or Proof with a base, and a report that shows a step
+ * the declaration never named would leave a person asking where it came from; its description says it is the
+ * library's and when it runs. It holds builtFrom when the project's steward must be built from the base, and lay, the lay explain
  * derived for this run, when it is given: deriving reads the project's pins, so only explain does it, and help, which
  * says the steps alone, never does.
  */
@@ -278,6 +278,10 @@ function describeRead(result: ReadResultType): string {
     }
 
     let words = `${begin?.command ?? 'Verify'} of ${plain(begin?.project ?? '')}`;
+    // The event is said first, so a person never takes a proof for a land.
+    if(begin?.event !== undefined) {
+        words += ` on ${begin.event}`;
+    }
     if(begin?.commit !== undefined) {
         words += ` at ${begin.commit}`;
     }

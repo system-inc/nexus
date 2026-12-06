@@ -903,5 +903,224 @@
                 { "type": "End", "outcome": "Passed", "seconds": 830.1 }
             ]
         }
+    },
+    {
+        "name": "ReadsAProofThatPassed",
+        "description": "A Proof's Begin names the event, so a reader never takes it for a land's green: the base's first parent held, every step passed, and no Landing.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImJhc2UiOiJmZWRjYmE5ODc2NTQzMjEwZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4IiwiYnVpbHRGcm9tIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImV2ZW50IjoiUHJvb2YifQ==\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiRmlyc3RQYXJlbnQiLCJwaGFzZSI6IlByZWZsaWdodCJ9\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkZpcnN0UGFyZW50IiwicGhhc2UiOiJQcmVmbGlnaHQiLCJvdXRjb21lIjoiUGFzc2VkIiwic2Vjb25kcyI6MC4xfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zfQ==\nsteward-report: 8 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgyMC40fQ==\nsteward-report-end: 8 336125ba9d4715dc3841b764cd789b95186f54fcd1485add0eeefde12695c704\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "fedcba9876543210fedcba9876543210fedcba98",
+                    "builtFrom": "0123456789abcdef0123456789abcdef01234567",
+                    "event": "Proof"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "FirstParent",
+                    "phase": "Preflight"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "FirstParent",
+                    "phase": "Preflight",
+                    "outcome": "Passed",
+                    "seconds": 0.1
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 778.3
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 820.4
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAProofRefusedForAPublishStep",
+        "description": "A Proof that would run a step of the Publish phase is refused before any step runs, its End naming the step, exit 2.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlJlbGVhc2UiLCJwcm9qZWN0IjoiZXhhbXBsZSIsImNvbW1pdCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLCJldmVudCI6IlByb29mIn0=\nsteward-report: 2 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlJlZnVzZWQiLCJzZWNvbmRzIjowLjAxLCJyZWFzb24iOiJTVEVXQVJEX0VWRU5UIGlzIFByb29mLCB3aGljaCBuZXZlciBwdXNoZXMgb3IgcmVsZWFzZXMsIGFuZCBQdWJsaXNoIGlzIGEgc3RlcCBvZiB0aGUgUHVibGlzaCBwaGFzZSwgd2hpY2ggc2hpcHMifQ==\nsteward-report-end: 2 970b227f3b4c4956c729d67470ca820f0eca9e360d0945933ecb5f9b93163141\n",
+        "exit": 2,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Refused",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Release",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "event": "Proof"
+                },
+                {
+                    "type": "End",
+                    "outcome": "Refused",
+                    "seconds": 0.01,
+                    "reason": "STEWARD_EVENT is Proof, which never pushes or releases, and Publish is a step of the Publish phase, which ships"
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAProofWhoseMeasurementSkipped",
+        "description": "A measurement never holds back a Proof: its Measure step ended Skipped with its reason, and the proof passed, with no Landing.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"base\":\"fedcba9876543210fedcba9876543210fedcba98\",\"builtFrom\":\"0123456789abcdef0123456789abcdef01234567\",\"event\":\"Proof\"}\n{\"type\":\"StepStarted\",\"name\":\"Build\",\"phase\":\"Build\"}\n{\"type\":\"StepEnded\",\"name\":\"Build\",\"phase\":\"Build\",\"outcome\":\"Passed\",\"seconds\":41.2}\n{\"type\":\"StepEnded\",\"name\":\"Speed\",\"phase\":\"Measure\",\"outcome\":\"Skipped\",\"seconds\":0.4,\"reason\":\"the machine isn't quiet enough to measure\"}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":41.9}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "fedcba9876543210fedcba9876543210fedcba98",
+                    "builtFrom": "0123456789abcdef0123456789abcdef01234567",
+                    "event": "Proof"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Speed",
+                    "phase": "Measure",
+                    "outcome": "Skipped",
+                    "seconds": 0.4,
+                    "reason": "the machine isn't quiet enough to measure"
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 41.9
+                }
+            ]
+        }
+    },
+    {
+        "name": "RefusesALandingInAProof",
+        "description": "Only a Land lands, so a Landing in a report whose Begin names Proof is misplaced.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImJhc2UiOiJmZWRjYmE5ODc2NTQzMjEwZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4IiwiYnVpbHRGcm9tIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImV2ZW50IjoiUHJvb2YifQ==\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiTGFuZGluZyIsInRyZWUiOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwibWVzc2FnZSI6IlN0YW1wIHRoZSB2ZXJzaW9uIn0=\nsteward-report: 5 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjQxLjl9\nsteward-report-end: 5 2eb58e649f43a6ddede59892b964cf9111cd3cdde4c59fb0a060232dd0072bd4\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "ObjectMisplaced",
+            "object": 4,
+            "early": 3
+        }
+    },
+    {
+        "name": "ReadsALandThatNamesItsEvent",
+        "description": "Begin names the event the runner set, here Land, which may hold a Landing.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImJhc2UiOiJmZWRjYmE5ODc2NTQzMjEwZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4IiwiYnVpbHRGcm9tIjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImV2ZW50IjoiTGFuZCJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiTGFuZGluZyIsInRyZWUiOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwibWVzc2FnZSI6IlN0YW1wIHRoZSB2ZXJzaW9uIn0=\nsteward-report: 5 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjQxLjl9\nsteward-report-end: 5 e8126d73bc3f871409b76691558a14034285e4ca974804dd6cb141b4be3f750c\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "fedcba9876543210fedcba9876543210fedcba98",
+                    "builtFrom": "0123456789abcdef0123456789abcdef01234567",
+                    "event": "Land"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "Landing",
+                    "tree": "89abcdef0123456789abcdef0123456789abcdef",
+                    "message": "Stamp the version"
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 41.9
+                }
+            ]
+        }
+    },
+    {
+        "name": "RefusesAnEventOutsideItsSet",
+        "description": "Begin's event is Land, Proof, Fill, Push or Ask, and any other word is refused.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"event\":\"Merge\"}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":0.1}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "ValueNotInSet",
+            "object": 1,
+            "field": "event",
+            "early": 0
+        }
     }
 ]

@@ -79,6 +79,8 @@ export class StewardReportState {
     readonly declaration: EventDeclarationInterface | undefined;
     objectCount = 0;
     command = '';
+    // The event Begin names, empty when it names none. A Landing follows only a Land's Begin, or one naming none.
+    event = '';
     readonly typeCounts = new Map<ObjectType, number>();
     openStep: StepKeyInterface | undefined = undefined;
     readonly started = new Set<string>();
@@ -145,7 +147,11 @@ export class StewardReportState {
             (isExplainSecond && objectType !== 'Declaration') ||
             (objectType === 'Declaration' && !isExplainSecond) ||
             (objectType === 'Landing' &&
-                (this.seenLanding || this.command !== 'Verify' || this.openStep !== undefined || this.endedNotPassed));
+                (this.seenLanding ||
+                    this.command !== 'Verify' ||
+                    (this.event !== '' && this.event !== 'Land') ||
+                    this.openStep !== undefined ||
+                    this.endedNotPassed));
         if(misplaced) {
             return plainProblem('ObjectMisplaced');
         }
@@ -252,6 +258,7 @@ export class StewardReportState {
         switch(admitted.objectType) {
             case 'Begin':
                 this.command = textOf(admitted.object, 'command');
+                this.event = textOf(admitted.object, 'event');
                 break;
             case 'Machine':
                 this.seenMachine = true;

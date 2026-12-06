@@ -1,6 +1,6 @@
-// The library's own step that holds a Land's candidate to its base (contract/Commands.md, verify): the merge the runner
-// laid is judged only when the candidate is that merge, so a tree laid on anything but the base fails rather than
-// being judged as though it were the merge.
+// The library's own step that holds a Land's or a Proof's candidate to its base (contract/Commands.md, verify): the
+// merge the runner laid is judged only when the candidate is that merge, so a tree laid on anything but the base fails
+// rather than being judged as though it were the merge.
 
 // Dependencies - Nexus
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
@@ -23,7 +23,7 @@ export const FirstParentStepName = 'FirstParent';
 // What the FirstParent step checks, for --help and explain's declaration, and that it is the library's own rather
 // than the project's.
 export const FirstParentDescription =
-    "the library's own step, run on Land with STEWARD_BASE set and on no other run: the candidate's first parent is that base";
+    "the library's own step, run on Land or Proof with STEWARD_BASE set and on no other run: the candidate's first parent is that base";
 
 // Passes when the candidate's first parent is STEWARD_BASE, reading the candidate from git's own files. The candidate
 // is STEWARD_CANDIDATE, or the checkout's `HEAD` when that is unset, and its history is STEWARD_HISTORY's, or the

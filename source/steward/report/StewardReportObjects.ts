@@ -39,6 +39,14 @@ export type MeasurementType = 'Measured' | 'Unchanged' | 'NotQuiet';
 // The type a declaration says one of an event's fields holds.
 export type FieldType = 'String' | 'Number' | 'Boolean';
 
+// Why a steward runs, as a runner says it in STEWARD_EVENT and Begin names it. Land judges a candidate before it
+// lands, Proof judges a candidate for a merge that may never land and lands nothing, Fill judges the base itself to
+// warm what's kept, Push runs after a change landed, and Ask is a run asked for by hand, the event when none is given.
+export type EventType = 'Land' | 'Proof' | 'Fill' | 'Push' | 'Ask';
+
+// The events in the order Commands.md's Inputs lists them, the order a refusal names them in.
+export const Events: readonly EventType[] = ['Land', 'Proof', 'Fill', 'Push', 'Ask'];
+
 // The first object of every report, and only there. Its format and version are this library's, StewardReport
 // version 1, so they are written for the caller and never set by hand.
 export interface BeginInterface {
@@ -57,6 +65,9 @@ export interface BeginInterface {
     // On a Verify run of named steps, the steps asked, in the order they ran: at least one, at most 256, none twice.
     // Absent on a run of every step, so a report of some steps never reads as a whole verify.
     readonly steps?: readonly string[];
+    // Why the steward ran, STEWARD_EVENT. Absent when the runner set none, or the run was refused for an input it
+    // couldn't read. A Proof names itself here, so no reader mistakes it for a land's green.
+    readonly event?: EventType;
 }
 
 // What the steward read from the machine it ran on, never what it was told. A fact it couldn't read is absent,

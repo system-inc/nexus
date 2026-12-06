@@ -164,7 +164,7 @@ Test.group('events', function() {
         });
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Land' }),
             startedJson('Stamp', 'Build'),
             endedJson('Stamp', 'Build', 'Passed'),
             startedJson('Tests', 'Test'),
@@ -186,7 +186,7 @@ Test.group('events', function() {
         });
         Assert.equal(ran.exit, 1);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Land' }),
             startedJson('Stamp', 'Build'),
             endedJson('Stamp', 'Build', 'Passed'),
             startedJson('Tests', 'Test'),
@@ -209,7 +209,7 @@ Test.group('events', function() {
         const message = messageOf(objects[2]);
         Assert.matches(message, /only a Land event lands a change/u);
         Assert.equal(objects, [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Push' }),
             startedJson('Stamp', 'Build'),
             failureJson('Stamp', message),
             endedJson('Stamp', 'Build', 'Failed'),
@@ -312,7 +312,7 @@ Test.group('running named steps', function() {
         const message = messageOf(objects[2]);
         Assert.matches(message, /a verify of named steps lands nothing/u);
         Assert.equal(objects, [
-            beginJson('Verify', { steps: ['Stamp', 'Tests'] }),
+            beginJson('Verify', { steps: ['Stamp', 'Tests'], event: 'Land' }),
             startedJson('Stamp', 'Build'),
             failureJson('Stamp', message),
             endedJson('Stamp', 'Build', 'Failed'),

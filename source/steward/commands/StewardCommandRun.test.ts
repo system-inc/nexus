@@ -136,7 +136,7 @@ Test.group('help', function() {
         Assert.equal(ran.exit, 0);
         Assert.contains(
             ran.standardOutput,
-            "Steps, in order:\n  Preflight  FirstParent  the library's own step, run on Land with STEWARD_BASE set and on no other run: the candidate's first parent is that base\n" +
+            "Steps, in order:\n  Preflight  FirstParent  the library's own step, run on Land or Proof with STEWARD_BASE set and on no other run: the candidate's first parent is that base\n" +
                 '  Build      Compile      builds every package\n  Test       Tests\n  Test       Reader\n',
         );
         Assert.doesNotContain(ran.standardOutput, 'steward-report');
@@ -1025,7 +1025,7 @@ Test.group('events', function() {
         });
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Fill' }),
             startedJson('Tests', 'Test'),
             endedJson('Tests', 'Test', 'Passed'),
             endedJson('Speed', 'Measure', 'Skipped'),
@@ -1297,7 +1297,7 @@ Test.group('running named steps', function() {
         });
         Assert.equal(ran.exit, 2);
         const report = endReasonApart(reportJsonOf(ran));
-        Assert.equal(report.objects, [beginJson('Verify'), endJson('Refused')]);
+        Assert.equal(report.objects, [beginJson('Verify', { event: 'Land' }), endJson('Refused')]);
         Assert.matches(report.reason, /--step FirstParent names the library's own step, which runs only on Land/u);
     });
 });
@@ -1368,7 +1368,7 @@ Test.group('a step skipping itself, and a run whose every step was skipped', fun
         Assert.equal(ran.exit, 2);
         const report = endReasonApart(reportJsonOf(ran));
         Assert.equal(report.objects, [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Fill' }),
             startedJson('Tests', 'Test'),
             skippedJson('Tests', 'Test', 'this machine runs no tests'),
             endedJson('Speed', 'Measure', 'Skipped'),
@@ -1442,7 +1442,7 @@ Test.group('a step skipping itself, and a run whose every step was skipped', fun
         });
         Assert.equal(ran.exit, 1);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Land' }),
             startedJson('Stamp', 'Build'),
             endedJson('Stamp', 'Build', 'Passed'),
             startedJson('Tests', 'Test'),
@@ -1550,7 +1550,7 @@ Test.group('a measurement never holds back a verify', function() {
         });
         Assert.equal(ran.exit, 0);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Land' }),
             startedJson('Stamp', 'Build'),
             endedJson('Stamp', 'Build', 'Passed'),
             startedJson('Tests', 'Test'),
@@ -1587,7 +1587,7 @@ Test.group('a measurement never holds back a verify', function() {
         });
         Assert.equal(ran.exit, 1);
         Assert.equal(reportJsonOf(ran), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Land' }),
             startedJson('Stamp', 'Build'),
             endedJson('Stamp', 'Build', 'Passed'),
             startedJson('Tests', 'Test'),
@@ -1674,7 +1674,7 @@ Test.group('a measurement never holds back a verify', function() {
         );
         Assert.equal(landed.exit, 0);
         Assert.equal(reportJsonOf(landed), [
-            beginJson('Verify'),
+            beginJson('Verify', { event: 'Land' }),
             startedJson('Stamp', 'Build'),
             endedJson('Stamp', 'Build', 'Passed'),
             startedJson('Tests', 'Test'),
