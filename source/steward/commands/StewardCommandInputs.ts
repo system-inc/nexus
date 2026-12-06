@@ -76,9 +76,10 @@ export interface InputsInterface {
     // The JSON text the last Baseline object held, from the run that last landed on the base. Absent when the runner
     // handed none, or handed it empty to say there is none: a step says so rather than comparing with nothing.
     readonly baseline?: string;
-    // A directory the steward may keep across runs on this machine. On Land, Proof and Ask it may be a layer or a copy
-    // the runner drops, so nothing written there is expected to be there next time. Under replay None a step reads
-    // nothing from it, and still writes it as the event's rule says.
+    // A directory the steward may keep across runs on this machine, every cache in it keyed by every input it read, so
+    // what a run writes is kept, red or green. On Ask it is a copy the run drops, and for an author outside the
+    // project's a layer kept only when the candidate lands, so nothing written there is expected next time. Under
+    // replay None a step reads nothing from it, and still writes it as the event's rule says.
     readonly cache?: string;
     readonly replay: ReplayType;
     // Which commit the steward was built from. Base comes only with a base, since a steward built from a commit no
