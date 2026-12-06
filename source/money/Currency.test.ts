@@ -1,157 +1,159 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { formatCurrency } from '@nexus/source/money/Currency';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('FormatCurrency', function() {
-    describe('formatCurrency', function() {
-        describe('default behavior (en-US locale)', function() {
-            it('should format whole numbers without decimals', function() {
-                expect(formatCurrency(1000)).toBe('$1,000');
-                expect(formatCurrency(2500)).toBe('$2,500');
-                expect(formatCurrency(0)).toBe('$0');
-                expect(formatCurrency(42)).toBe('$42');
+Test.group('FormatCurrency', function() {
+    Test.group('formatCurrency', function() {
+        Test.group('default behavior (en-US locale)', function() {
+            Test.case('formats whole numbers without decimals', function() {
+                Assert.equal(formatCurrency(1000), '$1,000');
+                Assert.equal(formatCurrency(2500), '$2,500');
+                Assert.equal(formatCurrency(0), '$0');
+                Assert.equal(formatCurrency(42), '$42');
             });
 
-            it('should format decimal numbers with 2 decimal places', function() {
-                expect(formatCurrency(1000.5)).toBe('$1,000.50');
-                expect(formatCurrency(2500.25)).toBe('$2,500.25');
-                expect(formatCurrency(0.99)).toBe('$0.99');
-                expect(formatCurrency(42.01)).toBe('$42.01');
+            Test.case('formats decimal numbers with 2 decimal places', function() {
+                Assert.equal(formatCurrency(1000.5), '$1,000.50');
+                Assert.equal(formatCurrency(2500.25), '$2,500.25');
+                Assert.equal(formatCurrency(0.99), '$0.99');
+                Assert.equal(formatCurrency(42.01), '$42.01');
             });
 
-            it('should handle large numbers with proper thousands separators', function() {
-                expect(formatCurrency(1000000)).toBe('$1,000,000');
-                expect(formatCurrency(1234567.89)).toBe('$1,234,567.89');
-                expect(formatCurrency(999999999)).toBe('$999,999,999');
+            Test.case('handles large numbers with proper thousands separators', function() {
+                Assert.equal(formatCurrency(1000000), '$1,000,000');
+                Assert.equal(formatCurrency(1234567.89), '$1,234,567.89');
+                Assert.equal(formatCurrency(999999999), '$999,999,999');
             });
 
-            it('should handle small decimal amounts', function() {
-                expect(formatCurrency(0.01)).toBe('$0.01');
-                expect(formatCurrency(0.1)).toBe('$0.10');
-                expect(formatCurrency(0.001)).toBe('$0.00'); // rounds to 2 decimal places
+            Test.case('handles small decimal amounts', function() {
+                Assert.equal(formatCurrency(0.01), '$0.01');
+                Assert.equal(formatCurrency(0.1), '$0.10');
+                Assert.equal(formatCurrency(0.001), '$0.00'); // rounds to 2 decimal places
             });
 
-            it('should handle negative amounts', function() {
-                expect(formatCurrency(-1000)).toBe('-$1,000');
-                expect(formatCurrency(-2500.5)).toBe('-$2,500.50');
-                expect(formatCurrency(-0.99)).toBe('-$0.99');
+            Test.case('handles negative amounts', function() {
+                Assert.equal(formatCurrency(-1000), '-$1,000');
+                Assert.equal(formatCurrency(-2500.5), '-$2,500.50');
+                Assert.equal(formatCurrency(-0.99), '-$0.99');
             });
 
-            it('should round to 2 decimal places when needed', function() {
-                expect(formatCurrency(1000.999)).toBe('$1,001.00');
-                expect(formatCurrency(2500.001)).toBe('$2,500.00');
-                expect(formatCurrency(42.126)).toBe('$42.13');
-                expect(formatCurrency(42.124)).toBe('$42.12');
-            });
-        });
-
-        describe('with custom minimumDecimals option', function() {
-            it('should force decimal places when minimumDecimals is specified', function() {
-                expect(formatCurrency(1000, { minimumDecimals: 2 })).toBe('$1,000.00');
-                expect(formatCurrency(2500, { minimumDecimals: 2 })).toBe('$2,500.00');
-                expect(formatCurrency(0, { minimumDecimals: 2 })).toBe('$0.00');
-            });
-
-            it('should respect minimumDecimals even for whole numbers', function() {
-                expect(formatCurrency(42, { minimumDecimals: 0 })).toBe('$42');
-                expect(formatCurrency(42, { minimumDecimals: 1 })).toBe('$42.0');
-                expect(formatCurrency(42, { minimumDecimals: 2 })).toBe('$42.00');
-            });
-
-            it('should still show decimals for decimal numbers regardless of minimumDecimals', function() {
-                expect(formatCurrency(42.5, { minimumDecimals: 0 })).toBe('$42.5');
-                expect(formatCurrency(42.25, { minimumDecimals: 1 })).toBe('$42.25');
+            Test.case('rounds to 2 decimal places when needed', function() {
+                Assert.equal(formatCurrency(1000.999), '$1,001.00');
+                Assert.equal(formatCurrency(2500.001), '$2,500.00');
+                Assert.equal(formatCurrency(42.126), '$42.13');
+                Assert.equal(formatCurrency(42.124), '$42.12');
             });
         });
 
-        describe('with different locales', function() {
-            it('should format with German locale', function() {
-                expect(formatCurrency(1234.56, { locale: 'de-DE' })).toBe('1.234,56\u00A0$');
+        Test.group('with custom minimumDecimals option', function() {
+            Test.case('forces decimal places when minimumDecimals is specified', function() {
+                Assert.equal(formatCurrency(1000, { minimumDecimals: 2 }), '$1,000.00');
+                Assert.equal(formatCurrency(2500, { minimumDecimals: 2 }), '$2,500.00');
+                Assert.equal(formatCurrency(0, { minimumDecimals: 2 }), '$0.00');
             });
 
-            it('should format with French locale', function() {
-                expect(formatCurrency(1234.56, { locale: 'fr-FR' })).toBe('1\u202F234,56\u00A0$US');
+            Test.case('respects minimumDecimals even for whole numbers', function() {
+                Assert.equal(formatCurrency(42, { minimumDecimals: 0 }), '$42');
+                Assert.equal(formatCurrency(42, { minimumDecimals: 1 }), '$42.0');
+                Assert.equal(formatCurrency(42, { minimumDecimals: 2 }), '$42.00');
             });
 
-            it('should format with Japanese locale', function() {
-                expect(formatCurrency(1234, { locale: 'ja-JP' })).toBe('$1,234');
-            });
-
-            it('should handle custom locale with minimumDecimals', function() {
-                expect(formatCurrency(1000, { locale: 'de-DE', minimumDecimals: 2 })).toBe('1.000,00\u00A0$');
-            });
-        });
-
-        describe('edge cases', function() {
-            it('should handle very small numbers', function() {
-                expect(formatCurrency(0.001)).toBe('$0.00');
-                expect(formatCurrency(0.004)).toBe('$0.00');
-                expect(formatCurrency(0.005)).toBe('$0.01');
-                expect(formatCurrency(0.009)).toBe('$0.01');
-            });
-
-            it('should handle very large numbers', function() {
-                expect(formatCurrency(Number.MAX_SAFE_INTEGER)).toContain('$');
-                expect(formatCurrency(1e12)).toBe('$1,000,000,000,000');
-            });
-
-            it('should handle floating point precision issues', function() {
-                expect(formatCurrency(0.1 + 0.2)).toBe('$0.30'); // 0.1 + 0.2 = 0.30000000000000004
-                expect(formatCurrency(1.005)).toBe('$1.01'); // Rounding behavior
-            });
-
-            it('should handle zero with different options', function() {
-                expect(formatCurrency(0)).toBe('$0');
-                expect(formatCurrency(0, { minimumDecimals: 0 })).toBe('$0');
-                expect(formatCurrency(0, { minimumDecimals: 2 })).toBe('$0.00');
-                expect(formatCurrency(0, { locale: 'de-DE' })).toBe('0\u00A0$');
-            });
-
-            it('should handle negative zero', function() {
-                expect(formatCurrency(-0)).toBe('-$0');
+            Test.case('still shows decimals for decimal numbers regardless of minimumDecimals', function() {
+                Assert.equal(formatCurrency(42.5, { minimumDecimals: 0 }), '$42.5');
+                Assert.equal(formatCurrency(42.25, { minimumDecimals: 1 }), '$42.25');
             });
         });
 
-        describe('parameter validation', function() {
-            it('should handle NaN gracefully', function() {
+        Test.group('with different locales', function() {
+            Test.case('formats with German locale', function() {
+                Assert.equal(formatCurrency(1234.56, { locale: 'de-DE' }), '1.234,56\u00A0$');
+            });
+
+            Test.case('formats with French locale', function() {
+                Assert.equal(formatCurrency(1234.56, { locale: 'fr-FR' }), '1\u202F234,56\u00A0$US');
+            });
+
+            Test.case('formats with Japanese locale', function() {
+                Assert.equal(formatCurrency(1234, { locale: 'ja-JP' }), '$1,234');
+            });
+
+            Test.case('handles custom locale with minimumDecimals', function() {
+                Assert.equal(formatCurrency(1000, { locale: 'de-DE', minimumDecimals: 2 }), '1.000,00\u00A0$');
+            });
+        });
+
+        Test.group('edge cases', function() {
+            Test.case('handles very small numbers', function() {
+                Assert.equal(formatCurrency(0.001), '$0.00');
+                Assert.equal(formatCurrency(0.004), '$0.00');
+                Assert.equal(formatCurrency(0.005), '$0.01');
+                Assert.equal(formatCurrency(0.009), '$0.01');
+            });
+
+            Test.case('handles very large numbers', function() {
+                Assert.contains(formatCurrency(Number.MAX_SAFE_INTEGER), '$');
+                Assert.equal(formatCurrency(1e12), '$1,000,000,000,000');
+            });
+
+            Test.case('handles floating point precision issues', function() {
+                Assert.equal(formatCurrency(0.1 + 0.2), '$0.30'); // 0.1 + 0.2 = 0.30000000000000004
+                Assert.equal(formatCurrency(1.005), '$1.01'); // Rounding behavior
+            });
+
+            Test.case('handles zero with different options', function() {
+                Assert.equal(formatCurrency(0), '$0');
+                Assert.equal(formatCurrency(0, { minimumDecimals: 0 }), '$0');
+                Assert.equal(formatCurrency(0, { minimumDecimals: 2 }), '$0.00');
+                Assert.equal(formatCurrency(0, { locale: 'de-DE' }), '0\u00A0$');
+            });
+
+            Test.case('handles negative zero', function() {
+                Assert.equal(formatCurrency(-0), '-$0');
+            });
+        });
+
+        Test.group('parameter validation', function() {
+            Test.case('handles NaN gracefully', function() {
                 const result = formatCurrency(NaN);
-                expect(typeof result).toBe('string');
-                expect(result).toContain('NaN');
+                Assert.equal(typeof result, 'string');
+                Assert.contains(result, 'NaN');
             });
 
-            it('should handle Infinity gracefully', function() {
+            Test.case('handles Infinity gracefully', function() {
                 const resultPositive = formatCurrency(Infinity);
                 const resultNegative = formatCurrency(-Infinity);
-                expect(typeof resultPositive).toBe('string');
-                expect(typeof resultNegative).toBe('string');
-                expect(resultPositive).toContain('∞');
-                expect(resultNegative).toContain('∞');
+                Assert.equal(typeof resultPositive, 'string');
+                Assert.equal(typeof resultNegative, 'string');
+                Assert.contains(resultPositive, '∞');
+                Assert.contains(resultNegative, '∞');
             });
 
-            it('should handle undefined options', function() {
-                expect(formatCurrency(1000, undefined)).toBe('$1,000');
-                expect(formatCurrency(1000.5, undefined)).toBe('$1,000.50');
+            Test.case('handles undefined options', function() {
+                Assert.equal(formatCurrency(1000, undefined), '$1,000');
+                Assert.equal(formatCurrency(1000.5, undefined), '$1,000.50');
             });
 
-            it('should handle empty options object', function() {
-                expect(formatCurrency(1000, {})).toBe('$1,000');
-                expect(formatCurrency(1000.5, {})).toBe('$1,000.50');
+            Test.case('handles empty options object', function() {
+                Assert.equal(formatCurrency(1000, {}), '$1,000');
+                Assert.equal(formatCurrency(1000.5, {}), '$1,000.50');
             });
         });
 
-        describe('consistency tests', function() {
-            it('should produce consistent results for same input', function() {
+        Test.group('consistency tests', function() {
+            Test.case('produces consistent results for same input', function() {
                 const amount = 1234.56;
                 const options = { locale: 'en-US', minimumDecimals: 2 };
                 const result1 = formatCurrency(amount, options);
                 const result2 = formatCurrency(amount, options);
-                expect(result1).toBe(result2);
+                Assert.equal(result1, result2);
             });
 
-            it('should handle various decimal patterns consistently', function() {
-                expect(formatCurrency(1.0)).toBe('$1');
-                expect(formatCurrency(1.0)).toBe('$1');
-                expect(formatCurrency(1.1)).toBe('$1.10');
-                expect(formatCurrency(1.01)).toBe('$1.01');
+            Test.case('handles various decimal patterns consistently', function() {
+                Assert.equal(formatCurrency(1.0), '$1');
+                Assert.equal(formatCurrency(1.0), '$1');
+                Assert.equal(formatCurrency(1.1), '$1.10');
+                Assert.equal(formatCurrency(1.01), '$1.01');
             });
         });
     });

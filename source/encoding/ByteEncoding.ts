@@ -117,16 +117,6 @@ export function canonicalBase64UrlToBytes(base64Url: string): Uint8Array<ArrayBu
 }
 
 /**
- * Decodes a base64url string into text, reading the bytes as UTF-8.
- *
- * The common case for JWTs, whose header and payload segments are base64url-
- * encoded JSON.
- */
-export function base64UrlToUtf8(base64Url: string): string {
-    return new TextDecoder().decode(base64UrlToBytes(base64Url));
-}
-
-/**
  * Joins byte arrays end to end into one.
  *
  * The web-standard equivalent of `Buffer.concat`, which does not exist outside
@@ -253,18 +243,94 @@ export function bigIntToBytes(value: bigint, length?: number): Uint8Array<ArrayB
     return hexToBytes(hex);
 }
 
+// What reading UTF-8 does with bytes that aren't UTF-8: replace each bad run with U+FFFD, or refuse the whole text.
+export type Utf8InvalidBytesType = 'Replace' | 'Refuse';
+
+// What reading UTF-8 does with a byte order mark at the start: drop it, or keep it as the text's first character.
+export type Utf8ByteOrderMarkType = 'Drop' | 'Keep';
+
+export interface Utf8ReadingOptionsInterface {
+    readonly invalidBytes?: Utf8InvalidBytesType;
+    readonly byteOrderMark?: Utf8ByteOrderMarkType;
+}
+
+// One decoder per pair of options, made on first use. A decoder holds no state between calls that don't stream, so
+// one serves every call.
+const utf8Decoders = new Map<string, TextDecoder>();
+
+function utf8Decoder(invalidBytes: Utf8InvalidBytesType, byteOrderMark: Utf8ByteOrderMarkType): TextDecoder {
+    const key = `${invalidBytes} ${byteOrderMark}`;
+    const cached = utf8Decoders.get(key);
+    if(cached !== undefined) {
+        return cached;
+    }
+    // fatal and ignoreBOM are the platform's spelling. fatal makes a bad byte throw instead of becoming U+FFFD, and
+    // ignoreBOM, despite its name, keeps a byte order mark as a character instead of dropping it.
+    const decoder = new TextDecoder('utf-8', {
+        fatal: invalidBytes === 'Refuse',
+        ignoreBOM: byteOrderMark === 'Keep',
+    });
+    utf8Decoders.set(key, decoder);
+    return decoder;
+}
+
 /**
- * Decodes raw bytes as UTF-8 text — the inverse of {@link utf8ToBytes},
+ * Decodes raw bytes as UTF-8 text, the inverse of {@link utf8ToBytes},
  * and the replacement for `buffer.toString('utf8')`.
+ *
+ * By default it reads as the platform does: each run of bytes that isn't
+ * UTF-8 becomes U+FFFD, and a leading byte order mark is dropped. Input that
+ * must mean exactly one thing, such as strict JSON, passes
+ * `{ invalidBytes: 'Refuse', byteOrderMark: 'Keep' }` instead, so a bad byte
+ * answers undefined rather than a replacement that hides it, and bytes that
+ * start with a byte order mark are never read as bytes that don't. The
+ * overloads type the answer: only a call that may refuse can be undefined.
  *
  * An optional byte range mirrors `Buffer.prototype.toString`'s `start`/`end`
  * arguments, which is what most callers reach for when they slice a frame out
  * of a larger read.
+ *
+ * @example
+ * bytesToUtf8(new Uint8Array([0x61, 0xff]));                              // 'a\uFFFD'
+ * bytesToUtf8(new Uint8Array([0x61, 0xff]), { invalidBytes: 'Refuse' }); // undefined
  */
-export function bytesToUtf8(input: ArrayBuffer | ArrayBufferView, start?: number, end?: number): string {
+export function bytesToUtf8(input: ArrayBuffer | ArrayBufferView, start?: number, end?: number): string;
+export function bytesToUtf8(
+    input: ArrayBuffer | ArrayBufferView,
+    options: Utf8ReadingOptionsInterface & { readonly invalidBytes?: 'Replace' },
+): string;
+export function bytesToUtf8(
+    input: ArrayBuffer | ArrayBufferView,
+    options: Utf8ReadingOptionsInterface,
+): string | undefined;
+export function bytesToUtf8(
+    input: ArrayBuffer | ArrayBufferView,
+    startOrOptions?: number | Utf8ReadingOptionsInterface,
+    end?: number,
+): string | undefined {
     const bytes = toUint8Array(input);
-    const slice = start === undefined && end === undefined ? bytes : bytes.subarray(start, end);
-    return new TextDecoder().decode(slice);
+    if(typeof startOrOptions === 'object') {
+        const decoder = utf8Decoder(startOrOptions.invalidBytes ?? 'Replace', startOrOptions.byteOrderMark ?? 'Drop');
+        try {
+            return decoder.decode(bytes);
+        }
+        catch {
+            // Only a decoder that refuses throws, and only for bytes that aren't UTF-8.
+            return undefined;
+        }
+    }
+    const slice = startOrOptions === undefined && end === undefined ? bytes : bytes.subarray(startOrOptions, end);
+    return utf8Decoder('Replace', 'Drop').decode(slice);
+}
+
+/**
+ * Decodes a base64url string into text, reading the bytes as UTF-8.
+ *
+ * The common case for JWTs, whose header and payload segments are base64url-
+ * encoded JSON.
+ */
+export function base64UrlToUtf8(base64Url: string): string {
+    return bytesToUtf8(base64UrlToBytes(base64Url));
 }
 
 /**

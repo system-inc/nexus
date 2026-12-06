@@ -1,52 +1,49 @@
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
-import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { readJsonFile } from '@nexus/source/structured-text/json/JsonFile';
+import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
 
 const counterSchema = Schema.object({ count: Schema.number() });
 
-describe('readJsonFile', function() {
-    let rootDirectory: string;
-
-    beforeEach(function() {
-        rootDirectory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'json-file-'));
-    });
-
-    afterEach(function() {
-        NodeFileSystem.rmSync(rootDirectory, { recursive: true, force: true });
-    });
-
-    function writeFile(contents: string): string {
+Test.group('readJsonFile', function() {
+    function writeFile(rootDirectory: string, contents: string): string {
         const file = NodePath.join(rootDirectory, 'value.json');
         NodeFileSystem.writeFileSync(file, contents);
         return file;
     }
 
-    it('returns the value checked against the schema', function() {
-        const readOutcome = readJsonFile(writeFile('{"count":2}'), 'counter', counterSchema);
-        expect(readOutcome.outcome).toBe('Parsed');
+    Test.case('returns the value checked against the schema', function(testContext) {
+        const rootDirectory = testContext.temporaryDirectory();
+
+        const readOutcome = readJsonFile(writeFile(rootDirectory, '{"count":2}'), 'counter', counterSchema);
+        Assert.equal(readOutcome.outcome, 'Parsed');
         if(readOutcome.outcome === 'Parsed') {
             // Typed by the schema: arithmetic on `count` compiles with no cast.
-            expect(readOutcome.value.count + 1).toBe(3);
+            Assert.equal(readOutcome.value.count + 1, 3);
         }
     });
 
-    it('is Invalid when the file parses but is not the shape the schema checks', function() {
-        const file = writeFile('{"count":"two"}');
+    Test.case('is Invalid when the file parses but is not the shape the schema checks', function(testContext) {
+        const rootDirectory = testContext.temporaryDirectory();
+
+        const file = writeFile(rootDirectory, '{"count":"two"}');
         const readOutcome = readJsonFile(file, 'counter', counterSchema);
-        expect(readOutcome).toEqual({
+        Assert.equal(readOutcome, {
             outcome: 'Invalid',
             message: `counter: ${file}: valid JSON, but not the expected shape`,
         });
     });
 
-    it('is Invalid when the file is not JSON, and Unreadable when it is absent', function() {
+    Test.case('is Invalid when the file is not JSON, and Unreadable when it is absent', function(testContext) {
+        const rootDirectory = testContext.temporaryDirectory();
+
         const absentFile = NodePath.join(rootDirectory, 'absent.json');
-        expect(readJsonFile(writeFile('{'), 'counter', counterSchema).outcome).toBe('Invalid');
-        expect(readJsonFile(absentFile, 'counter', counterSchema).outcome).toBe('Unreadable');
+        Assert.equal(readJsonFile(writeFile(rootDirectory, '{'), 'counter', counterSchema).outcome, 'Invalid');
+        Assert.equal(readJsonFile(absentFile, 'counter', counterSchema).outcome, 'Unreadable');
     });
 });

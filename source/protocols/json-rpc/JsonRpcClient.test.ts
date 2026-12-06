@@ -1,0 +1,96 @@
+// Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { HttpError } from '@nexus/source/protocols/http/HttpError';
+import { JsonRpcClient } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
+import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
+import { parseJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { Test } from '@nexus/source/testing/Test';
+import { isString } from '@nexus/source/validation/Guard';
+import { Schema } from '@nexus/source/validation/schema/Schema';
+
+const requestSchema = Schema.object({ id: Schema.number(), method: Schema.string() });
+
+// A client whose fetch is a stand-in answering from answers, built from each request body in turn, so nothing touches
+// the network. bodies records each request body the client sent.
+function answering(answers: ((body: { id: number; method: string }) => Response)[]): {
+    readonly client: JsonRpcClient;
+    readonly bodies: unknown[];
+} {
+    const bodies: unknown[] = [];
+    let call = 0;
+    const answer = function(_: string | URL | Request, init?: RequestInit): Promise<Response> {
+        if(typeof init?.body !== 'string') {
+            return Promise.reject(new Error("the client sent a body that isn't a string"));
+        }
+        const body = parseJsonOrThrow(init.body, 'JSON-RPC request', requestSchema);
+        bodies.push(body);
+        const answerOfCall = answers[call++];
+        if(answerOfCall === undefined) {
+            return Promise.reject(new Error('more calls than answers'));
+        }
+        return Promise.resolve(answerOfCall(body));
+    };
+    return { client: new JsonRpcClient({ url: 'https://rpc.example.test', fetch: answer }), bodies };
+}
+
+function json(value: unknown, status = 200): Response {
+    return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
+}
+
+Test.case('a call posts a JSON-RPC 2.0 request and returns the checked result', async function() {
+    const { client, bodies } = answering([(body) => json({ jsonrpc: '2.0', id: body.id, result: '0x92' })]);
+    Assert.equal(await client.call('eth_chainId', [], isString), '0x92');
+    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- JSON-RPC's own field name
+    Assert.equal(bodies[0], { jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] });
+});
+
+Test.case('the server’s error answer becomes a JsonRpcError with its code, and is never retried', async function() {
+    const { client, bodies } = answering([
+        (body) => json({ jsonrpc: '2.0', id: body.id, error: { code: -32000, message: 'nonce too low', data: 'x' } }),
+    ]);
+    const error = await Assert.rejects(client.call('eth_sendRawTransaction', ['0x02'], isString, { retries: 3 }));
+    Assert.instanceOf(error, JsonRpcError);
+    Assert.equal(error.code, -32000);
+    Assert.equal(error.data, 'x');
+    Assert.matches(error.message, /eth_sendRawTransaction failed with JSON-RPC error -32000: nonce too low/);
+    Assert.count(bodies, 1);
+});
+
+Test.case('a 503 is retried when the caller asks, and a send that asks for none gets none', async function() {
+    const unavailable = (): Response => new Response('busy', { status: 503, statusText: 'Service Unavailable' });
+    const { client, bodies } = answering([unavailable, (body) => json({ jsonrpc: '2.0', id: body.id, result: '0x1' })]);
+    Assert.equal(await client.call('eth_blockNumber', [], isString, { retries: 2 }), '0x1');
+    Assert.count(bodies, 2);
+
+    const error = await Assert.rejects(answering([unavailable]).client.call('eth_blockNumber', [], isString));
+    Assert.instanceOf(error, HttpError);
+});
+
+Test.case(
+    'an answer for another id, of the wrong shape, or with neither result nor error is refused',
+    async function() {
+        await Assert.rejects(
+            answering([() => json({ jsonrpc: '2.0', id: 999, result: '0x1' })]).client.call(
+                'eth_blockNumber',
+                [],
+                isString,
+            ),
+            { message: /answered id 999/ },
+        );
+        await Assert.rejects(
+            answering([(body) => json({ jsonrpc: '2.0', id: body.id, result: 12 })]).client.call(
+                'eth_blockNumber',
+                [],
+                isString,
+            ),
+            { message: /unexpected shape/ },
+        );
+        await Assert.rejects(
+            answering([(body) => json({ jsonrpc: '2.0', id: body.id })]).client.call('eth_blockNumber', [], isString),
+            { message: /neither a result nor an error/ },
+        );
+        await Assert.rejects(answering([() => json({ hello: 'world' })]).client.call('eth_blockNumber', [], isString), {
+            message: /not the expected shape/,
+        });
+    },
+);

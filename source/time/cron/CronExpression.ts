@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { required } from '@nexus/source/errors/Assert';
+import { Assert } from '@nexus/source/errors/Assert';
 
 /**
  * Sentinel that causes a ScheduledExecutable to run on every trigger the
@@ -279,7 +279,7 @@ function cronFieldFromString(field: string, minimum: number, maximum: number): C
         const slashParts = subField.split('/');
         if(slashParts.length > 2) throw new Error(`Invalid cron field "${field}": more than one step.`);
 
-        const rangePart = required(slashParts[0], 'Splitting a string always returns at least one part.');
+        const rangePart = Assert.exists(slashParts[0], 'Splitting a string always returns at least one part.');
         const stepPart = slashParts[1];
 
         let step = 1;
@@ -803,11 +803,11 @@ export function dateFromCronExpression(cronExpression: string, now: number | Dat
     const flooredStartTimestamp = Math.floor(startTimestamp / 60000) * 60000;
 
     // Any hour and minute the expression accepts, used to test a candidate day on its own
-    const firstAcceptedHourForDayTest = required(
+    const firstAcceptedHourForDayTest = Assert.exists(
         parsedCronExpression.hour.values.values().next().value,
         'Parsing throws on a field that matches nothing, so the hour field holds at least one value.',
     );
-    const firstAcceptedMinuteForDayTest = required(
+    const firstAcceptedMinuteForDayTest = Assert.exists(
         parsedCronExpression.minute.values.values().next().value,
         'Parsing throws on a field that matches nothing, so the minute field holds at least one value.',
     );

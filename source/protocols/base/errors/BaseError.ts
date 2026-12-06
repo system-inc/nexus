@@ -1,47 +1,13 @@
 // Runtime-neutral error types for Base API errors. No DOM, no framework, no transport assumptions.
 
 // Dependencies - Nexus
+import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
+import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { BaseErrorIdentifierKeys } from '@nexus/source/protocols/base/errors/BaseErrorIdentifiers';
-import type { BaseErrorIdentifierType } from '@nexus/source/protocols/base/errors/BaseErrorIdentifiers';
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
 // live in BaseErrorIdentifiers beside this file.
-
-// Interface - BaseErrorData
-// A JSON-serializable representation of a Base error returned from the API
-export interface BaseErrorDataInterface {
-    /**
-     * The JavaScript constructor name, not the failure's identity.
-     *
-     * `Error.name` is inherited and cannot be removed, and it is what
-     * `String(error)` and the first line of a stack trace read, so it is worth
-     * carrying across the wire: a `TypeError` reads apart from a
-     * `DatabaseError` on a row.
-     *
-     * It is not what a caller branches on. {@link identifier} is: a guard that
-     * matched on `name` would be a second vocabulary naming the same failures.
-     */
-    readonly name: string;
-
-    // The error message.
-    readonly message: string;
-
-    // The HTTP status code associated with the error.
-    readonly statusCode: number;
-
-    // The stack trace of the error.
-    readonly stack?: string;
-
-    // Application-specific error code for programmatic error handling.
-    readonly identifier?: BaseErrorIdentifierType;
-
-    // The underlying cause of the error.
-    readonly cause?: BaseErrorDataInterface;
-
-    // Any additional information related to the error.
-    readonly extensions?: Readonly<Record<string, unknown>>;
-}
 
 // Interface - Validation Error Constraint
 export interface ValidationErrorConstraintInterface {
@@ -85,20 +51,6 @@ export interface ArgumentValidationErrorDataInterface extends BaseErrorDataInter
  * caller that needs a specific shape reaches for that module's own guard.
  */
 
-// Type Guard - isBaseErrorData
-// Determines if the given error data is a BaseErrorData
-export function isBaseErrorData(error: unknown): error is BaseErrorDataInterface {
-    if(typeof error !== 'object' || error === null) {
-        return false;
-    }
-    const baseError = error as BaseErrorDataInterface;
-    return (
-        typeof baseError.name === 'string' &&
-        typeof baseError.message === 'string' &&
-        typeof baseError.statusCode === 'number'
-    );
-}
-
 // Type Guard - isArgumentValidationErrorData
 // Determines if the given error data is an ArgumentValidationErrorData
 export function isArgumentValidationErrorData(error: unknown): error is ArgumentValidationErrorDataInterface {
@@ -120,7 +72,8 @@ export function isArgumentValidationErrorData(error: unknown): error is Argument
 export class BaseError extends Error {
     override readonly name: string;
     readonly statusCode: number;
-    readonly identifier?: BaseErrorIdentifierType;
+    // Text, as the error data carries it: a sender may use an identifier this build has not declared
+    readonly identifier?: string;
     override readonly stack?: string;
     override readonly cause?: BaseError;
     readonly extensions?: Readonly<Record<string, unknown>>;

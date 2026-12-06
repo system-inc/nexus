@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import type { BaseErrorDataInterface } from '@nexus/source/protocols/base/errors/BaseError';
-import { isBaseErrorData } from '@nexus/source/protocols/base/errors/BaseError';
+import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
+import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { BaseErrorIdentifierKeys } from '@nexus/source/protocols/base/errors/BaseErrorIdentifiers';
 
 /*

@@ -19,7 +19,7 @@
  * @example
  * const barrier = new PromiseBarrier();
  * barrier.add(neverResolves());
- * expect(barrier.size).toBe(1); // Still waiting, and always will be
+ * Assert.equal(barrier.size, 1); // Still waiting, and always will be
  */
 export function neverResolves<T = void>(): Promise<T> {
     return new Promise<T>(function() {

@@ -445,6 +445,8 @@ export function commandArgumentChoice<const ValueType extends string>(
     value: string | undefined,
     validValues: readonly ValueType[],
     fallback: ValueType,
+    // How a refusal ends the process, printing it and exiting 1 unless a test passes its own to read it.
+    exitWithError?: (message: string) => never,
 ): ValueType;
 export function commandArgumentChoice<const ValueType extends string>(
     argumentName: string,
@@ -456,6 +458,7 @@ export function commandArgumentChoice<const ValueType extends string>(
     value: string | undefined,
     validValues: readonly ValueType[],
     fallback?: ValueType,
+    exitWithError: (message: string) => never = exitProcessWithError,
 ): ValueType | undefined {
     if(value === undefined || value === '') return fallback;
     const lowercaseValue = value.toLowerCase();
@@ -463,7 +466,7 @@ export function commandArgumentChoice<const ValueType extends string>(
         return candidate.toLowerCase() === lowercaseValue;
     });
     if(validValue === undefined) {
-        exitProcessWithError(`Unknown ${argumentName} ${value}. Valid values: ${validValues.join(', ')}`);
+        exitWithError(`Unknown ${argumentName} ${value}. Valid values: ${validValues.join(', ')}`);
     }
     return validValue;
 }

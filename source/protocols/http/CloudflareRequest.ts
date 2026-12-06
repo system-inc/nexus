@@ -18,17 +18,27 @@ function stripHopByHopHeaders(headers: Headers) {
     }
 }
 
-function warnKey(key: string, warn = true) {
+function warnKey(key: string, warn: boolean, writeWarning: (message: string) => void) {
     if(warn) {
-        console.warn(`Unsupported \`${key}\` fetch option used in Cloudflare Workers; removed.`);
+        writeWarning(`Unsupported \`${key}\` fetch option used in Cloudflare Workers; removed.`);
     }
+}
+
+// Writes a warning to the console.
+function consoleWarning(message: string): void {
+    console.warn(message);
 }
 
 /**
  * Prepares a request for Cloudflare by removing properties that are not supported.
  * This is necessary because Cloudflare Workers do not support certain fetch options.
  */
-export function prepareCloudflareRequest(initial?: RequestInit, warn = true): RequestInit {
+export function prepareCloudflareRequest(
+    initial?: RequestInit,
+    warn = true,
+    // Where a removed option's warning goes, the console unless a test passes its own writer to read it.
+    writeWarning: (message: string) => void = consoleWarning,
+): RequestInit {
     const source = initial ?? {};
 
     // Carry every field through, then delete only the options workerd doesn't
@@ -41,7 +51,7 @@ export function prepareCloudflareRequest(initial?: RequestInit, warn = true): Re
         // Warn only for a truthy value the caller actually set; always drop the
         // key (the spread copies explicit `undefined` too)
         if(source[key]) {
-            warnKey(key, warn);
+            warnKey(key, warn, writeWarning);
         }
         delete out[key];
     }

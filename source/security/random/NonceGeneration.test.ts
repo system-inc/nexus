@@ -1,53 +1,55 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('NonceGeneration', function() {
-    describe('generateNonce', function() {
-        it('should generate a nonce as hex string', function() {
+Test.group('NonceGeneration', function() {
+    Test.group('generateNonce', function() {
+        Test.case('generates a nonce as hex string', function() {
             const nonce = generateNonce();
 
-            expect(typeof nonce).toBe('string');
-            expect(nonce.length).toBe(32); // 16 bytes * 2 hex chars per byte
-            expect(/^[0-9a-f]+$/.test(nonce)).toBe(true);
+            Assert.equal(typeof nonce, 'string');
+            Assert.count(nonce, 32); // 16 bytes * 2 hex chars per byte
+            Assert.equal(/^[0-9a-f]+$/.test(nonce), true);
         });
 
-        it('should generate different nonces on multiple calls', function() {
+        Test.case('generates different nonces on multiple calls', function() {
             const nonce1 = generateNonce();
             const nonce2 = generateNonce();
             const nonce3 = generateNonce();
 
-            expect(nonce1).not.toBe(nonce2);
-            expect(nonce2).not.toBe(nonce3);
-            expect(nonce1).not.toBe(nonce3);
+            Assert.notSame(nonce1, nonce2);
+            Assert.notSame(nonce2, nonce3);
+            Assert.notSame(nonce1, nonce3);
         });
 
-        it('should generate nonces with consistent length', function() {
+        Test.case('generates nonces with consistent length', function() {
             for(let attempt = 0; attempt < 10; attempt++) {
                 const nonce = generateNonce();
-                expect(nonce.length).toBe(32);
+                Assert.count(nonce, 32);
             }
         });
 
-        it('should generate nonces with only hexadecimal characters', function() {
+        Test.case('generates nonces with only hexadecimal characters', function() {
             for(let attempt = 0; attempt < 10; attempt++) {
                 const nonce = generateNonce();
-                expect(/^[0-9a-f]+$/.test(nonce)).toBe(true);
+                Assert.equal(/^[0-9a-f]+$/.test(nonce), true);
             }
         });
 
-        it('should generate nonces with proper padding', function() {
+        Test.case('generates nonces with proper padding', function() {
             // Test that single digit hex values are padded with leading zero
             const nonce = generateNonce();
 
             // Split into pairs and check each is 2 characters
             for(let characterIndex = 0; characterIndex < nonce.length; characterIndex += 2) {
                 const hexPair = nonce.slice(characterIndex, characterIndex + 2);
-                expect(hexPair.length).toBe(2);
-                expect(/^[0-9a-f]{2}$/.test(hexPair)).toBe(true);
+                Assert.count(hexPair, 2);
+                Assert.equal(/^[0-9a-f]{2}$/.test(hexPair), true);
             }
         });
 
-        it('should have high entropy (statistical test)', function() {
+        Test.case('has high entropy (statistical test)', function() {
             const nonces = [];
             const iterations = 100;
 
@@ -58,7 +60,7 @@ describe('NonceGeneration', function() {
 
             // Check that all nonces are unique
             const uniqueNonces = new Set(nonces);
-            expect(uniqueNonces.size).toBe(iterations);
+            Assert.count(uniqueNonces, iterations);
 
             // Check character distribution (should be roughly even for good entropy)
             const characterCounts: Record<string, number> = {};
@@ -71,7 +73,7 @@ describe('NonceGeneration', function() {
             // Should have all 16 hex characters represented
             const hexChars = '0123456789abcdef';
             for(const hexCharacter of hexChars) {
-                expect(characterCounts[hexCharacter]).toBeGreaterThan(0);
+                Assert.true((characterCounts[hexCharacter] ?? 0) > 0);
             }
         });
     });

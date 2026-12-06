@@ -1,4 +1,6 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 import {
     DateIntervalKind,
     dateToISOStringWithTimezone,
@@ -13,242 +15,246 @@ import {
     unixTimeToDate,
 } from '@nexus/source/time/TimeUnits';
 
-describe('Time', function() {
-    describe('Constants', function() {
-        test('should have correct time constants', function() {
-            expect(MillisecondsPerSecond).toBe(1000);
-            expect(MillisecondsPerMinute).toBe(60 * 1000);
-            expect(MillisecondsPerHour).toBe(60 * 60 * 1000);
-            expect(MillisecondsPerDay).toBe(24 * 60 * 60 * 1000);
+const intervalBaseDate = new Date('2023-06-15T12:30:45.123Z');
+
+Test.group('Time', function() {
+    Test.group('Constants', function() {
+        Test.case('has correct time constants', function() {
+            Assert.equal(MillisecondsPerSecond, 1000);
+            Assert.equal(MillisecondsPerMinute, 60 * 1000);
+            Assert.equal(MillisecondsPerHour, 60 * 60 * 1000);
+            Assert.equal(MillisecondsPerDay, 24 * 60 * 60 * 1000);
         });
     });
 
-    describe('dateToUnixTime', function() {
-        test('should convert Date to Unix timestamp', function() {
+    Test.group('dateToUnixTime', function() {
+        Test.case('converts Date to Unix timestamp', function() {
             const date = new Date('2023-01-01T00:00:00.000Z');
             const unixTime = dateToUnixTime(date);
-            expect(unixTime).toBe(1672531200); // Unix timestamp for 2023-01-01T00:00:00.000Z
+            Assert.equal(unixTime, 1672531200); // Unix timestamp for 2023-01-01T00:00:00.000Z
         });
 
-        test('should handle dates with milliseconds correctly', function() {
+        Test.case('handles dates with milliseconds correctly', function() {
             const date = new Date('2023-01-01T00:00:00.500Z');
             const unixTime = dateToUnixTime(date);
-            expect(unixTime).toBe(1672531200); // Should floor the milliseconds
+            Assert.equal(unixTime, 1672531200); // Should floor the milliseconds
         });
 
-        test('should handle different dates', function() {
+        Test.case('handles different dates', function() {
             const date1 = new Date('1970-01-01T00:00:00.000Z');
             const date2 = new Date('2000-01-01T00:00:00.000Z');
 
-            expect(dateToUnixTime(date1)).toBe(0);
-            expect(dateToUnixTime(date2)).toBe(946684800);
+            Assert.equal(dateToUnixTime(date1), 0);
+            Assert.equal(dateToUnixTime(date2), 946684800);
         });
     });
 
-    describe('unixTimeToDate', function() {
-        test('should convert Unix timestamp to Date', function() {
+    Test.group('unixTimeToDate', function() {
+        Test.case('converts Unix timestamp to Date', function() {
             const unixTime = 1672531200; // 2023-01-01T00:00:00.000Z
             const date = unixTimeToDate(unixTime);
-            expect(date).toEqual(new Date('2023-01-01T00:00:00.000Z'));
+            Assert.equal(date, new Date('2023-01-01T00:00:00.000Z'));
         });
 
-        test('should return null for null input', function() {
-            expect(unixTimeToDate(null)).toBeNull();
+        Test.case('returns null for null input', function() {
+            Assert.equal(unixTimeToDate(null), null);
         });
 
-        test('should return null for undefined input', function() {
-            expect(unixTimeToDate(undefined)).toBeNull();
+        Test.case('returns null for undefined input', function() {
+            Assert.equal(unixTimeToDate(undefined), null);
         });
 
-        test('should return null for zero', function() {
-            expect(unixTimeToDate(0)).toBeNull();
+        Test.case('returns null for zero', function() {
+            Assert.equal(unixTimeToDate(0), null);
         });
 
-        test('should handle negative Unix timestamps', function() {
+        Test.case('handles negative Unix timestamps', function() {
             const unixTime = -86400; // One day before epoch
             const date = unixTimeToDate(unixTime);
-            expect(date).toEqual(new Date('1969-12-31T00:00:00.000Z'));
+            Assert.equal(date, new Date('1969-12-31T00:00:00.000Z'));
         });
 
-        test('should handle large Unix timestamps', function() {
+        Test.case('handles large Unix timestamps', function() {
             const unixTime = 2147483647; // Max 32-bit signed integer
             const date = unixTimeToDate(unixTime);
-            expect(date).toEqual(new Date('2038-01-19T03:14:07.000Z'));
+            Assert.equal(date, new Date('2038-01-19T03:14:07.000Z'));
         });
     });
 
-    describe('DateInterval enum', function() {
-        test('should have correct enum values', function() {
-            expect(DateIntervalKind.Second).toBe('Second');
-            expect(DateIntervalKind.Minute).toBe('Minute');
-            expect(DateIntervalKind.Hour).toBe('Hour');
-            expect(DateIntervalKind.Day).toBe('Day');
-            expect(DateIntervalKind.Week).toBe('Week');
-            expect(DateIntervalKind.Month).toBe('Month');
-            expect(DateIntervalKind.Year).toBe('Year');
+    Test.group('DateInterval enum', function() {
+        Test.case('has correct enum values', function() {
+            Assert.equal(DateIntervalKind.Second, 'Second');
+            Assert.equal(DateIntervalKind.Minute, 'Minute');
+            Assert.equal(DateIntervalKind.Hour, 'Hour');
+            Assert.equal(DateIntervalKind.Day, 'Day');
+            Assert.equal(DateIntervalKind.Week, 'Week');
+            Assert.equal(DateIntervalKind.Month, 'Month');
+            Assert.equal(DateIntervalKind.Year, 'Year');
         });
     });
 
-    describe('dateWithInterval', function() {
-        const baseDate = new Date('2023-06-15T12:30:45.123Z');
+    Test.group('dateWithInterval', function() {
+        Test.table(
+            'does not mutate the input date',
+            [
+                { name: 'Second', interval: DateIntervalKind.Second },
+                { name: 'Minute', interval: DateIntervalKind.Minute },
+                { name: 'Hour', interval: DateIntervalKind.Hour },
+                { name: 'Day', interval: DateIntervalKind.Day },
+                { name: 'Week', interval: DateIntervalKind.Week },
+                { name: 'Month', interval: DateIntervalKind.Month },
+                { name: 'Quarter', interval: DateIntervalKind.Quarter },
+                { name: 'Year', interval: DateIntervalKind.Year },
+            ],
+            function(testContext, row) {
+                const input = new Date('2023-01-15T00:00:00.000Z');
+                const before = input.getTime();
+                const result = dateWithInterval(row.interval, 1, input);
+                Assert.equal(input.getTime(), before);
+                // The returned date is a distinct, advanced instant
+                Assert.true(result.getTime() > before);
+                Assert.notSame(result, input);
+            },
+        );
 
-        test.each([
-            DateIntervalKind.Second,
-            DateIntervalKind.Minute,
-            DateIntervalKind.Hour,
-            DateIntervalKind.Day,
-            DateIntervalKind.Week,
-            DateIntervalKind.Month,
-            DateIntervalKind.Quarter,
-            DateIntervalKind.Year,
-        ])('does not mutate the input date for %s', function(interval) {
-            const input = new Date('2023-01-15T00:00:00.000Z');
-            const before = input.getTime();
-            const result = dateWithInterval(interval, 1, input);
-            expect(input.getTime()).toBe(before);
-            // The returned date is a distinct, advanced instant
-            expect(result.getTime()).toBeGreaterThan(before);
-            expect(result).not.toBe(input);
+        Test.case('adds seconds correctly', function() {
+            const result = dateWithInterval(DateIntervalKind.Second, 30, intervalBaseDate);
+            Assert.equal(result.getTime(), intervalBaseDate.getTime() + 30 * MillisecondsPerSecond);
         });
 
-        test('should add seconds correctly', function() {
-            const result = dateWithInterval(DateIntervalKind.Second, 30, baseDate);
-            expect(result.getTime()).toBe(baseDate.getTime() + 30 * MillisecondsPerSecond);
+        Test.case('adds minutes correctly', function() {
+            const result = dateWithInterval(DateIntervalKind.Minute, 15, intervalBaseDate);
+            Assert.equal(result.getTime(), intervalBaseDate.getTime() + 15 * MillisecondsPerMinute);
         });
 
-        test('should add minutes correctly', function() {
-            const result = dateWithInterval(DateIntervalKind.Minute, 15, baseDate);
-            expect(result.getTime()).toBe(baseDate.getTime() + 15 * MillisecondsPerMinute);
+        Test.case('adds hours correctly', function() {
+            const result = dateWithInterval(DateIntervalKind.Hour, 3, intervalBaseDate);
+            Assert.equal(result.getTime(), intervalBaseDate.getTime() + 3 * MillisecondsPerHour);
         });
 
-        test('should add hours correctly', function() {
-            const result = dateWithInterval(DateIntervalKind.Hour, 3, baseDate);
-            expect(result.getTime()).toBe(baseDate.getTime() + 3 * MillisecondsPerHour);
+        Test.case('adds days correctly', function() {
+            const result = dateWithInterval(DateIntervalKind.Day, 7, intervalBaseDate);
+            Assert.equal(result.getTime(), intervalBaseDate.getTime() + 7 * MillisecondsPerDay);
         });
 
-        test('should add days correctly', function() {
-            const result = dateWithInterval(DateIntervalKind.Day, 7, baseDate);
-            expect(result.getTime()).toBe(baseDate.getTime() + 7 * MillisecondsPerDay);
+        Test.case('adds weeks correctly', function() {
+            const result = dateWithInterval(DateIntervalKind.Week, 2, intervalBaseDate);
+            Assert.equal(result.getTime(), intervalBaseDate.getTime() + 2 * 7 * MillisecondsPerDay);
         });
 
-        test('should add weeks correctly', function() {
-            const result = dateWithInterval(DateIntervalKind.Week, 2, baseDate);
-            expect(result.getTime()).toBe(baseDate.getTime() + 2 * 7 * MillisecondsPerDay);
-        });
-
-        test('should add months correctly', function() {
+        Test.case('adds months correctly', function() {
             const testDate = new Date('2023-01-15T12:00:00.000Z');
             const result = dateWithInterval(DateIntervalKind.Month, 2, testDate);
-            expect(result.getMonth()).toBe(2); // March (0-indexed)
-            expect(result.getFullYear()).toBe(2023);
+            Assert.equal(result.getMonth(), 2); // March (0-indexed)
+            Assert.equal(result.getFullYear(), 2023);
         });
 
-        test('should handle month overflow to next year', function() {
+        Test.case('handles month overflow to next year', function() {
             const testDate = new Date('2023-11-15T12:00:00.000Z');
             const result = dateWithInterval(DateIntervalKind.Month, 3, testDate);
-            expect(result.getMonth()).toBe(1); // February (0-indexed)
-            expect(result.getFullYear()).toBe(2024);
+            Assert.equal(result.getMonth(), 1); // February (0-indexed)
+            Assert.equal(result.getFullYear(), 2024);
         });
 
-        test('should add years correctly', function() {
+        Test.case('adds years correctly', function() {
             const testDate = new Date('2020-02-29T12:00:00.000Z'); // Leap year
             const result = dateWithInterval(DateIntervalKind.Year, 3, testDate);
-            expect(result.getFullYear()).toBe(2023);
+            Assert.equal(result.getFullYear(), 2023);
         });
 
-        test('should handle negative values', function() {
-            const result = dateWithInterval(DateIntervalKind.Day, -5, baseDate);
-            expect(result.getTime()).toBe(baseDate.getTime() - 5 * MillisecondsPerDay);
+        Test.case('handles negative values', function() {
+            const result = dateWithInterval(DateIntervalKind.Day, -5, intervalBaseDate);
+            Assert.equal(result.getTime(), intervalBaseDate.getTime() - 5 * MillisecondsPerDay);
         });
 
-        test('should use current date when no date provided', function() {
+        Test.case('uses current date when no date provided', function() {
             const beforeCall = new Date();
             const result = dateWithInterval(DateIntervalKind.Second, 10);
             const afterCall = new Date();
 
             // The result should be approximately 10 seconds after the current time
-            expect(result.getTime()).toBeGreaterThanOrEqual(beforeCall.getTime() + 10 * MillisecondsPerSecond);
-            expect(result.getTime()).toBeLessThanOrEqual(afterCall.getTime() + 10 * MillisecondsPerSecond);
+            Assert.atLeast(result.getTime(), beforeCall.getTime() + 10 * MillisecondsPerSecond);
+            Assert.atMost(result.getTime(), afterCall.getTime() + 10 * MillisecondsPerSecond);
         });
     });
 
-    describe('millisecondsToMinutes', function() {
-        test('should convert milliseconds to minutes', function() {
-            expect(millisecondsToMinutes(60000)).toBe(1);
-            expect(millisecondsToMinutes(120000)).toBe(2);
-            expect(millisecondsToMinutes(30000)).toBe(0.5);
+    Test.group('millisecondsToMinutes', function() {
+        Test.case('converts milliseconds to minutes', function() {
+            Assert.equal(millisecondsToMinutes(60000), 1);
+            Assert.equal(millisecondsToMinutes(120000), 2);
+            Assert.equal(millisecondsToMinutes(30000), 0.5);
         });
 
-        test('should handle zero', function() {
-            expect(millisecondsToMinutes(0)).toBe(0);
+        Test.case('handles zero', function() {
+            Assert.equal(millisecondsToMinutes(0), 0);
         });
 
-        test('should handle fractional results', function() {
-            expect(millisecondsToMinutes(90000)).toBe(1.5);
-            expect(millisecondsToMinutes(45000)).toBe(0.75);
+        Test.case('handles fractional results', function() {
+            Assert.equal(millisecondsToMinutes(90000), 1.5);
+            Assert.equal(millisecondsToMinutes(45000), 0.75);
         });
 
-        test('should handle large values', function() {
-            expect(millisecondsToMinutes(3600000)).toBe(60); // 1 hour
-            expect(millisecondsToMinutes(86400000)).toBe(1440); // 1 day
+        Test.case('handles large values', function() {
+            Assert.equal(millisecondsToMinutes(3600000), 60); // 1 hour
+            Assert.equal(millisecondsToMinutes(86400000), 1440); // 1 day
         });
     });
 
-    describe('millisecondsToDayDisplay', function() {
-        test('should return "less than a minute" for small values', function() {
-            expect(millisecondsToDayDisplay(0)).toBe('less than a minute');
-            expect(millisecondsToDayDisplay(30000)).toBe('less than a minute');
-            expect(millisecondsToDayDisplay(59999)).toBe('less than a minute');
+    Test.group('millisecondsToDayDisplay', function() {
+        Test.case('returns "less than a minute" for small values', function() {
+            Assert.equal(millisecondsToDayDisplay(0), 'less than a minute');
+            Assert.equal(millisecondsToDayDisplay(30000), 'less than a minute');
+            Assert.equal(millisecondsToDayDisplay(59999), 'less than a minute');
         });
 
-        test('should display minutes only', function() {
-            expect(millisecondsToDayDisplay(60000)).toBe('1 minutes');
-            expect(millisecondsToDayDisplay(300000)).toBe('5 minutes');
-            expect(millisecondsToDayDisplay(3540000)).toBe('59 minutes');
+        Test.case('displays minutes only', function() {
+            Assert.equal(millisecondsToDayDisplay(60000), '1 minutes');
+            Assert.equal(millisecondsToDayDisplay(300000), '5 minutes');
+            Assert.equal(millisecondsToDayDisplay(3540000), '59 minutes');
         });
 
-        test('should display hours and minutes', function() {
-            expect(millisecondsToDayDisplay(3600000)).toBe('1 hours');
-            expect(millisecondsToDayDisplay(3660000)).toBe('1 hours, 1 minutes');
-            expect(millisecondsToDayDisplay(7320000)).toBe('2 hours, 2 minutes');
+        Test.case('displays hours and minutes', function() {
+            Assert.equal(millisecondsToDayDisplay(3600000), '1 hours');
+            Assert.equal(millisecondsToDayDisplay(3660000), '1 hours, 1 minutes');
+            Assert.equal(millisecondsToDayDisplay(7320000), '2 hours, 2 minutes');
         });
 
-        test('should display days, hours, and minutes', function() {
-            expect(millisecondsToDayDisplay(86400000)).toBe('1 days');
-            expect(millisecondsToDayDisplay(90000000)).toBe('1 days, 1 hours');
-            expect(millisecondsToDayDisplay(90060000)).toBe('1 days, 1 hours, 1 minutes');
+        Test.case('displays days, hours, and minutes', function() {
+            Assert.equal(millisecondsToDayDisplay(86400000), '1 days');
+            Assert.equal(millisecondsToDayDisplay(90000000), '1 days, 1 hours');
+            Assert.equal(millisecondsToDayDisplay(90060000), '1 days, 1 hours, 1 minutes');
         });
 
-        test('should handle multiple days', function() {
-            expect(millisecondsToDayDisplay(172800000)).toBe('2 days');
-            expect(millisecondsToDayDisplay(176460000)).toBe('2 days, 1 hours, 1 minutes');
+        Test.case('handles multiple days', function() {
+            Assert.equal(millisecondsToDayDisplay(172800000), '2 days');
+            Assert.equal(millisecondsToDayDisplay(176460000), '2 days, 1 hours, 1 minutes');
         });
 
-        test('should handle large values', function() {
+        Test.case('handles large values', function() {
             const sevenDays = 7 * MillisecondsPerDay + 2 * MillisecondsPerHour + 30 * MillisecondsPerMinute;
-            expect(millisecondsToDayDisplay(sevenDays)).toBe('7 days, 2 hours, 30 minutes');
+            Assert.equal(millisecondsToDayDisplay(sevenDays), '7 days, 2 hours, 30 minutes');
         });
 
-        test('should floor partial units', function() {
+        Test.case('floors partial units', function() {
             const almostTwoDays = 2 * MillisecondsPerDay - 1;
-            expect(millisecondsToDayDisplay(almostTwoDays)).toBe('1 days, 23 hours, 59 minutes');
+            Assert.equal(millisecondsToDayDisplay(almostTwoDays), '1 days, 23 hours, 59 minutes');
         });
     });
 
-    describe('dateToISOStringWithTimezone', function() {
-        test('should format date with current timezone offset', function() {
+    Test.group('dateToISOStringWithTimezone', function() {
+        Test.case('formats date with current timezone offset', function() {
             const date = new Date('2023-06-15T14:30:45.123Z');
             const result = dateToISOStringWithTimezone(date);
 
             // The result should be in ISO format with timezone
-            expect(result).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
+            Assert.matches(result, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
 
             // Should contain the correct date components (in local time)
-            expect(result).toContain('2023-06-15');
-            expect(result).toContain('.123');
+            Assert.contains(result, '2023-06-15');
+            Assert.contains(result, '.123');
         });
 
-        test('should handle different millisecond values correctly', function() {
+        Test.case('handles different millisecond values correctly', function() {
             const testCases = [
                 { milliseconds: 0, expected: '000' },
                 { milliseconds: 5, expected: '005' },
@@ -260,26 +266,26 @@ describe('Time', function() {
             testCases.forEach(function({ milliseconds, expected }) {
                 const date = new Date(`2023-01-01T12:00:00.${milliseconds.toString().padStart(3, '0')}Z`);
                 const result = dateToISOStringWithTimezone(date);
-                expect(result).toContain(`.${expected}`);
+                Assert.contains(result, `.${expected}`);
             });
         });
 
-        test('should produce consistent format structure', function() {
+        Test.case('produces consistent format structure', function() {
             const date = new Date('2023-01-05T09:05:05.005Z');
             const result = dateToISOStringWithTimezone(date);
 
             // Check overall format
-            expect(result).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
+            Assert.matches(result, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
 
             // Check specific padding
             const parts = result.split('T');
-            expect(parts[0]).toBe('2023-01-05'); // Date part should be correctly padded
+            Assert.equal(parts[0], '2023-01-05'); // Date part should be correctly padded
 
-            const timeParts = parts[1];
-            expect(timeParts).toMatch(/^\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
+            const timeParts = Assert.exists(parts[1]);
+            Assert.matches(timeParts, /^\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
         });
 
-        test('should handle timezone offset calculation correctly', function() {
+        Test.case('handles timezone offset calculation correctly', function() {
             const date = new Date('2023-06-15T12:00:00.000Z');
             const result = dateToISOStringWithTimezone(date);
 
@@ -287,9 +293,9 @@ describe('Time', function() {
             // than tested with `if`, so a result that fails to match fails the test
             // instead of skipping the three expectations below.
             const [, sign, hoursText, minutesText] = /([+-])(\d{2}):(\d{2})$/.exec(result) ?? [];
-            expect(sign).toBeDefined();
-            expect(hoursText).toBeDefined();
-            expect(minutesText).toBeDefined();
+            Assert.notEqual(sign, undefined);
+            Assert.notEqual(hoursText, undefined);
+            Assert.notEqual(minutesText, undefined);
 
             const hours = parseInt(hoursText ?? '', 10);
             const minutes = parseInt(minutesText ?? '', 10);
@@ -300,12 +306,12 @@ describe('Time', function() {
             const expectedMinutes = Math.abs(actualOffset) % 60;
             const expectedSign = actualOffset >= 0 ? '+' : '-';
 
-            expect(sign).toBe(expectedSign);
-            expect(hours).toBe(expectedHours);
-            expect(minutes).toBe(expectedMinutes);
+            Assert.equal(sign, expectedSign);
+            Assert.equal(hours, expectedHours);
+            Assert.equal(minutes, expectedMinutes);
         });
 
-        test('should handle dates in different months and years', function() {
+        Test.case('handles dates in different months and years', function() {
             const dates = [
                 new Date('2020-02-29T12:00:00.000Z'), // Leap year
                 new Date('2023-12-31T23:59:59.999Z'), // End of year
@@ -314,27 +320,27 @@ describe('Time', function() {
 
             dates.forEach(function(date) {
                 const result = dateToISOStringWithTimezone(date);
-                expect(result).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
+                Assert.matches(result, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/);
             });
         });
     });
 
-    describe('Integration tests', function() {
-        test('should convert Date to Unix time and back', function() {
+    Test.group('Integration tests', function() {
+        Test.case('converts Date to Unix time and back', function() {
             const originalDate = new Date('2023-06-15T12:30:45.000Z');
             const unixTime = dateToUnixTime(originalDate);
             const convertedDate = unixTimeToDate(unixTime);
 
-            expect(convertedDate?.getTime()).toBe(originalDate.getTime());
+            Assert.equal(convertedDate?.getTime(), originalDate.getTime());
         });
 
-        test('should work with dateWithInterval and other functions', function() {
+        Test.case('works with dateWithInterval and other functions', function() {
             const baseDate = new Date('2023-01-01T00:00:00.000Z');
             const futureDate = dateWithInterval(DateIntervalKind.Day, 5, baseDate);
             const timeDiff = futureDate.getTime() - baseDate.getTime();
 
-            expect(millisecondsToDayDisplay(timeDiff)).toBe('5 days');
-            expect(millisecondsToMinutes(timeDiff)).toBe(7200); // 5 days * 24 hours * 60 minutes
+            Assert.equal(millisecondsToDayDisplay(timeDiff), '5 days');
+            Assert.equal(millisecondsToMinutes(timeDiff), 7200); // 5 days * 24 hours * 60 minutes
         });
     });
 });

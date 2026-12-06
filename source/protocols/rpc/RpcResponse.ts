@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
+import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import type { RpcEnvelopeInterface } from '@nexus/source/protocols/rpc/RpcEnvelope';
 import type { RpcErrorCodeType } from '@nexus/source/protocols/rpc/RpcErrorCode';
 
@@ -68,7 +68,7 @@ export interface RpcFailureInterface extends RpcResponseInterface {
         message: string;
 
         // Optional cause of the error.
-        cause?: BaseErrorDataType;
+        cause?: BaseErrorDataInterface;
     };
 }
 

@@ -1,112 +1,208 @@
+// Holds the UTF-8 reader to its options, all four pairs of them: bytes that aren't UTF-8 replaced or refused, a byte
+// order mark dropped or kept, and the answer typed so only a reader that may refuse can answer undefined.
+
 // Dependencies - Nexus
 import {
     base64ToBytes,
     base64UrlToBytes,
-    canonicalBase64UrlToBytes,
     base64UrlToUtf8,
     bytesToBase64,
     bytesToBase64Url,
+    bytesToUtf8,
+    canonicalBase64UrlToBytes,
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
+import { Assert } from '@nexus/source/errors/Assert';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('base64url', function() {
-    // The URL-safe alphabet swaps + for - and / for _. 0xFB 0xFF encodes to
-    // "+/8" in standard base64, which exercises both substitutions at once.
-    const bytesWithBothSubstitutions = new Uint8Array([0xfb, 0xff, 0x00]);
+// True only when the two types are the same type, so neither a wider nor a narrower answer passes.
+type TypesAreEqualType<First, Second> =
+    (<Probe>() => Probe extends First ? 1 : 2) extends <Probe>() => Probe extends Second ? 1 : 2 ? true : false;
 
-    it('round-trips bytes through the URL-safe alphabet', function() {
+// A byte UTF-8 never uses, a sequence cut short, an overlong encoding, and an encoded surrogate, each after an a.
+const invalidByteRuns = [[0xff], [0xc3], [0xc0, 0xaf], [0xed, 0xa0, 0x80]];
+
+const byteOrderMarkThenA = new Uint8Array([0xef, 0xbb, 0xbf, 0x61]);
+
+Test.group('bytesToUtf8', function() {
+    Test.case('valid UTF-8 reads the same under every option', function() {
+        const bytes = utf8ToBytes('é 😀');
+        Assert.equal(bytesToUtf8(bytes), 'é 😀');
+        Assert.equal(bytesToUtf8(bytes, { invalidBytes: 'Replace', byteOrderMark: 'Drop' }), 'é 😀');
+        Assert.equal(bytesToUtf8(bytes, { invalidBytes: 'Replace', byteOrderMark: 'Keep' }), 'é 😀');
+        Assert.equal(bytesToUtf8(bytes, { invalidBytes: 'Refuse', byteOrderMark: 'Drop' }), 'é 😀');
+        Assert.equal(bytesToUtf8(bytes, { invalidBytes: 'Refuse', byteOrderMark: 'Keep' }), 'é 😀');
+        Assert.equal(bytesToUtf8(new Uint8Array(), { invalidBytes: 'Refuse' }), '');
+    });
+
+    Test.case('`Replace` and Drop, the default: a bad run becomes U+FFFD and the mark is dropped', function() {
+        for(const run of invalidByteRuns) {
+            const bytes = new Uint8Array([0x61, ...run]);
+            Assert.startsWith(bytesToUtf8(bytes), 'a\uFFFD', `${run.join(',')} was not replaced`);
+            Assert.equal(bytesToUtf8(bytes, {}), bytesToUtf8(bytes));
+        }
+        Assert.equal(bytesToUtf8(byteOrderMarkThenA), 'a');
+        Assert.equal(bytesToUtf8(byteOrderMarkThenA, { invalidBytes: 'Replace', byteOrderMark: 'Drop' }), 'a');
+    });
+
+    Test.case('`Replace` and Keep: a bad run becomes U+FFFD and the mark is kept', function() {
+        Assert.equal(
+            bytesToUtf8(new Uint8Array([0x61, 0xff]), { invalidBytes: 'Replace', byteOrderMark: 'Keep' }),
+            'a\uFFFD',
+        );
+        Assert.equal(bytesToUtf8(byteOrderMarkThenA, { invalidBytes: 'Replace', byteOrderMark: 'Keep' }), '\uFEFFa');
+    });
+
+    Test.case('`Refuse` and Drop: a bad run is refused and the mark is dropped', function() {
+        for(const run of invalidByteRuns) {
+            Assert.missing(
+                bytesToUtf8(new Uint8Array([0x61, ...run]), { invalidBytes: 'Refuse', byteOrderMark: 'Drop' }),
+                `${run.join(',')} was read`,
+            );
+        }
+        Assert.equal(bytesToUtf8(byteOrderMarkThenA, { invalidBytes: 'Refuse', byteOrderMark: 'Drop' }), 'a');
+    });
+
+    Test.case('`Refuse` and Keep: a bad run is refused and the mark is kept', function() {
+        for(const run of invalidByteRuns) {
+            Assert.missing(
+                bytesToUtf8(new Uint8Array([0x61, ...run]), { invalidBytes: 'Refuse', byteOrderMark: 'Keep' }),
+                `${run.join(',')} was read`,
+            );
+        }
+        Assert.equal(bytesToUtf8(byteOrderMarkThenA, { invalidBytes: 'Refuse', byteOrderMark: 'Keep' }), '\uFEFFa');
+    });
+
+    Test.case('a byte range and a view onto part of a buffer decode only that part', function() {
+        const buffer = new Uint8Array([0xff, 0x61, 0x62, 0xff]);
+        Assert.equal(bytesToUtf8(buffer, 1, 3), 'ab');
+        Assert.equal(bytesToUtf8(buffer.subarray(1, 3), { invalidBytes: 'Refuse' }), 'ab');
+    });
+
+    // The types are checked by the compiler: the answers fail to type-check when an overload answers the wrong type.
+    Test.case('only a reader that may refuse answers undefined', function() {
+        const bytes = new Uint8Array([0x61]);
+        const plain = bytesToUtf8(bytes);
+        const ranged = bytesToUtf8(bytes, 0, 1);
+        const replacing = bytesToUtf8(bytes, { invalidBytes: 'Replace', byteOrderMark: 'Keep' });
+        const keepingOnly = bytesToUtf8(bytes, { byteOrderMark: 'Keep' });
+        const refusing = bytesToUtf8(bytes, { invalidBytes: 'Refuse' });
+        const invalidBytes: 'Replace' | 'Refuse' = bytes.length > 0 ? 'Refuse' : 'Replace';
+        const chosen = bytesToUtf8(bytes, { invalidBytes });
+        const answers: [
+            TypesAreEqualType<typeof plain, string>,
+            TypesAreEqualType<typeof ranged, string>,
+            TypesAreEqualType<typeof replacing, string>,
+            TypesAreEqualType<typeof keepingOnly, string>,
+            TypesAreEqualType<typeof refusing, string | undefined>,
+            TypesAreEqualType<typeof chosen, string | undefined>,
+        ] = [true, true, true, true, true, true];
+        Assert.equal(answers, [true, true, true, true, true, true]);
+        Assert.equal([plain, ranged, replacing, keepingOnly, refusing, chosen], ['a', 'a', 'a', 'a', 'a', 'a']);
+    });
+});
+
+// The URL-safe alphabet swaps + for - and / for _. 0xFB 0xFF encodes to
+// "+/8" in standard base64, which exercises both substitutions at once.
+const bytesWithBothSubstitutions = new Uint8Array([0xfb, 0xff, 0x00]);
+
+Test.group('base64url', function() {
+    Test.case('round-trips bytes through the URL-safe alphabet', function() {
         const encoded = bytesToBase64Url(bytesWithBothSubstitutions);
-        expect(encoded).not.toContain('+');
-        expect(encoded).not.toContain('/');
-        expect(Array.from(base64UrlToBytes(encoded))).toEqual([0xfb, 0xff, 0x00]);
+        Assert.doesNotContain(encoded, '+');
+        Assert.doesNotContain(encoded, '/');
+        Assert.equal(Array.from(base64UrlToBytes(encoded)), [0xfb, 0xff, 0x00]);
     });
 
-    it('encodes without padding', function() {
-        expect(bytesToBase64Url(utf8ToBytes('a'))).not.toContain('=');
-        expect(bytesToBase64Url(utf8ToBytes('ab'))).not.toContain('=');
+    Test.case('encodes without padding', function() {
+        Assert.doesNotContain(bytesToBase64Url(utf8ToBytes('a')), '=');
+        Assert.doesNotContain(bytesToBase64Url(utf8ToBytes('ab')), '=');
     });
 
-    it('decodes unpadded input of every remainder length', function() {
+    Test.case('decodes unpadded input of every remainder length', function() {
         for(const text of ['a', 'ab', 'abc', 'abcd']) {
-            expect(base64UrlToUtf8(bytesToBase64Url(utf8ToBytes(text)))).toBe(text);
+            Assert.equal(base64UrlToUtf8(bytesToBase64Url(utf8ToBytes(text))), text);
         }
     });
 
-    it('decodes input that still carries padding', function() {
+    Test.case('decodes input that still carries padding', function() {
         // "YQ==" is the padded standard encoding of "a".
-        expect(base64UrlToUtf8('YQ==')).toBe('a');
+        Assert.equal(base64UrlToUtf8('YQ=='), 'a');
     });
 
-    it('reads a JWT header segment', function() {
+    Test.case('reads a JWT header segment', function() {
         // The base64url of {"alg":"ES256","x5c":["one"]} with no padding.
         const header = bytesToBase64Url(utf8ToBytes('{"alg":"ES256","x5c":["one"]}'));
-        expect(parseJson(base64UrlToUtf8(header), 'JWT header segment')).toEqual({
+        Assert.equal(parseJson(base64UrlToUtf8(header), 'JWT header segment'), {
             outcome: 'Parsed',
             value: { alg: 'ES256', x5c: ['one'] },
         });
     });
 
-    it('decodes multi-byte UTF-8', function() {
+    Test.case('decodes multi-byte UTF-8', function() {
         const text = 'héllo 💜';
-        expect(base64UrlToUtf8(bytesToBase64Url(utf8ToBytes(text)))).toBe(text);
+        Assert.equal(base64UrlToUtf8(bytesToBase64Url(utf8ToBytes(text))), text);
     });
 
     // A length that is 1 more than a multiple of 4 cannot be produced by any
     // base64 encoding, so it is truncated rather than merely unpadded.
-    it('rejects a length base64 cannot produce', function() {
-        expect(() => base64UrlToBytes('YQAAA'.slice(0, 5))).toThrow();
+    Test.case('rejects a length base64 cannot produce', function() {
+        Assert.throws(() => base64UrlToBytes('YQAAA'.slice(0, 5)));
     });
 });
 
-describe('base64', function() {
-    // Larger than the chunk the encoder builds its binary string in, and not a multiple of it, so
-    // the join across chunk boundaries and the short last chunk are both exercised.
-    const largeBytes = new Uint8Array(0x8000 * 2 + 7).map(function(byte, index) {
-        return (index * 31) & 0xff;
-    });
+// Larger than the chunk the encoder builds its binary string in, and not a multiple of it, so
+// the join across chunk boundaries and the short last chunk are both exercised.
+const largeBytes = new Uint8Array(0x8000 * 2 + 7).map(function(byte, index) {
+    return (index * 31) & 0xff;
+});
 
-    it('encodes input spanning several chunks the same as one byte at a time', function() {
+Test.group('base64', function() {
+    Test.case('encodes input spanning several chunks the same as one byte at a time', function() {
         let binary = '';
         for(const byte of largeBytes) {
             binary += String.fromCharCode(byte);
         }
-        expect(bytesToBase64(largeBytes)).toBe(btoa(binary));
+        Assert.equal(bytesToBase64(largeBytes), btoa(binary));
     });
 
-    it('round-trips through base64ToBytes', function() {
-        expect(Array.from(base64ToBytes(bytesToBase64(largeBytes)))).toEqual(Array.from(largeBytes));
-        expect(bytesToBase64(new Uint8Array(0))).toBe('');
+    Test.case('round-trips through base64ToBytes', function() {
+        Assert.equal(Array.from(base64ToBytes(bytesToBase64(largeBytes))), Array.from(largeBytes));
+        Assert.equal(bytesToBase64(new Uint8Array(0)), '');
     });
 });
 
-describe('canonicalBase64UrlToBytes', function() {
-    it('decodes exactly what bytesToBase64Url writes, at every length', function() {
+Test.group('canonicalBase64UrlToBytes', function() {
+    Test.case('decodes exactly what bytesToBase64Url writes, at every length', function() {
         for(let length = 0; length <= 6; length++) {
             const bytes = new Uint8Array(length);
             for(let index = 0; index < length; index++) bytes[index] = (index * 37 + 251) % 256;
             const encoded = bytesToBase64Url(bytes);
-            expect(Array.from(canonicalBase64UrlToBytes(encoded) ?? [-1])).toEqual(Array.from(bytes));
+            Assert.equal(Array.from(canonicalBase64UrlToBytes(encoded) ?? [-1]), Array.from(bytes));
         }
     });
 
-    it('refuses a nonzero unused bit, so one byte has one spelling', function() {
-        expect(Array.from(canonicalBase64UrlToBytes('AA') ?? [-1])).toEqual([0]);
-        expect(canonicalBase64UrlToBytes('AB')).toBeNull();
+    Test.case('refuses a nonzero unused bit, so one byte has one spelling', function() {
+        Assert.equal(Array.from(canonicalBase64UrlToBytes('AA') ?? [-1]), [0]);
+        Assert.equal(canonicalBase64UrlToBytes('AB'), null);
         // Two characters leave four unused bits, so a set bit above the lowest two is refused too.
-        expect(canonicalBase64UrlToBytes('AE')).toBeNull();
+        Assert.equal(canonicalBase64UrlToBytes('AE'), null);
         // Three characters leave two unused bits.
-        expect(Array.from(canonicalBase64UrlToBytes('AAA') ?? [-1])).toEqual([0, 0]);
-        expect(canonicalBase64UrlToBytes('AAB')).toBeNull();
+        Assert.equal(Array.from(canonicalBase64UrlToBytes('AAA') ?? [-1]), [0, 0]);
+        Assert.equal(canonicalBase64UrlToBytes('AAB'), null);
         // The lenient decoder reads both spellings as the same byte, which is the gap this closes.
-        expect(Array.from(base64UrlToBytes('AB'))).toEqual([0]);
+        Assert.equal(Array.from(base64UrlToBytes('AB')), [0]);
     });
 
-    it('refuses padding, characters outside the URL-safe alphabet, and a length base64 cannot produce', function() {
-        expect(canonicalBase64UrlToBytes('AA==')).toBeNull();
-        expect(canonicalBase64UrlToBytes('A*')).toBeNull();
-        expect(canonicalBase64UrlToBytes('+/8')).toBeNull();
-        expect(canonicalBase64UrlToBytes('AA A')).toBeNull();
-        expect(canonicalBase64UrlToBytes('AAAAA')).toBeNull();
-    });
+    Test.case(
+        'refuses padding, characters outside the URL-safe alphabet, and a length base64 cannot produce',
+        function() {
+            Assert.equal(canonicalBase64UrlToBytes('AA=='), null);
+            Assert.equal(canonicalBase64UrlToBytes('A*'), null);
+            Assert.equal(canonicalBase64UrlToBytes('+/8'), null);
+            Assert.equal(canonicalBase64UrlToBytes('AA A'), null);
+            Assert.equal(canonicalBase64UrlToBytes('AAAAA'), null);
+        },
+    );
 });

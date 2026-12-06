@@ -1,5 +1,15 @@
 // Dependencies - Nexus
-import { isArray, isBoolean, isNull, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
+import {
+    isArray,
+    isBoolean,
+    isNull,
+    isNumber,
+    isObjectRecord,
+    isPlainObject,
+    isString,
+} from '@nexus/source/validation/Guard';
 
 /*
  * The type-level assertions here are checked by the compiler rather than by the test runner:
@@ -10,33 +20,41 @@ import { isArray, isBoolean, isNull, isNumber, isObjectRecord, isString } from '
 type IsExactlyType<TLeft, TRight> =
     (<T>() => T extends TLeft ? 1 : 2) extends <T>() => T extends TRight ? 1 : 2 ? true : false;
 
-describe('primitive guards', function() {
-    it('accept their own type only', function() {
-        expect(isString('a')).toBe(true);
-        expect(isString(1)).toBe(false);
-        expect(isNumber(0)).toBe(true);
-        expect(isNumber('0')).toBe(false);
-        expect(isBoolean(false)).toBe(true);
-        expect(isBoolean(0)).toBe(false);
-        expect(isNull(null)).toBe(true);
-        expect(isNull(undefined)).toBe(false);
+Test.group('primitive guards', function() {
+    Test.case('accept their own type only', function() {
+        Assert.equal(isString('a'), true);
+        Assert.equal(isString(1), false);
+        Assert.equal(isNumber(0), true);
+        Assert.equal(isNumber('0'), false);
+        Assert.equal(isBoolean(false), true);
+        Assert.equal(isBoolean(0), false);
+        Assert.equal(isNull(null), true);
+        Assert.equal(isNull(undefined), false);
     });
 
-    it('narrows any array to unknown items', function() {
+    Test.case('narrows any array to unknown items', function() {
         const value: unknown = [1, 'two'];
-        expect(isArray(value)).toBe(true);
-        expect(isArray({ length: 0 })).toBe(false);
+        Assert.equal(isArray(value), true);
+        Assert.equal(isArray({ length: 0 }), false);
         if(isArray(value)) {
             const isUnknownItems: IsExactlyType<typeof value, unknown[]> = true;
-            expect(isUnknownItems).toBe(true);
+            Assert.equal(isUnknownItems, true);
         }
     });
 
-    it('treats only non-null, non-array objects as object records', function() {
-        expect(isObjectRecord({})).toBe(true);
-        expect(isObjectRecord(new Date())).toBe(true);
-        expect(isObjectRecord([])).toBe(false);
-        expect(isObjectRecord(null)).toBe(false);
-        expect(isObjectRecord('text')).toBe(false);
+    Test.case('treats only non-null, non-array objects as object records', function() {
+        Assert.equal(isObjectRecord({}), true);
+        Assert.equal(isObjectRecord(new Date()), true);
+        Assert.equal(isObjectRecord([]), false);
+        Assert.equal(isObjectRecord(null), false);
+        Assert.equal(isObjectRecord('text'), false);
+    });
+
+    Test.case('treats only object literals as plain objects, where a class instance is an object record', function() {
+        Assert.equal(isPlainObject({ a: 1 }), true);
+        Assert.equal(isPlainObject(Object.create(null)), true);
+        Assert.equal(isPlainObject(new Date()), false);
+        Assert.equal(isPlainObject([]), false);
+        Assert.equal(isPlainObject(null), false);
     });
 });

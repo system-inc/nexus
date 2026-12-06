@@ -46,6 +46,9 @@ const jsonRpcResponseSchema = Schema.object({
 export interface JsonRpcClientOptionsInterface {
     url: string;
     timeoutInMilliseconds?: number;
+    // What sends each request, the platform's fetch unless one is given, as a test gives a stand-in that answers
+    // without the network.
+    fetch?: typeof fetch;
 }
 
 export interface JsonRpcCallOptionsInterface {
@@ -69,11 +72,13 @@ function isRetryable(error: unknown): boolean {
 export class JsonRpcClient {
     readonly url: string;
     readonly timeoutInMilliseconds: number;
+    private readonly fetch: typeof fetch;
     private nextIdentifier = 1;
 
     constructor(options: JsonRpcClientOptionsInterface) {
         this.url = options.url;
         this.timeoutInMilliseconds = options.timeoutInMilliseconds ?? defaultTimeoutInMilliseconds;
+        this.fetch = options.fetch ?? fetch;
     }
 
     /*
@@ -107,7 +112,7 @@ export class JsonRpcClient {
         isResult: CheckableType<ResultType>,
     ): Promise<ResultType> {
         const identifier = this.nextIdentifier++;
-        const response = await fetch(this.url, {
+        const response = await this.fetch(this.url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- JSON-RPC's own field name

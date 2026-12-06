@@ -98,7 +98,8 @@ export function isJsonValue(value: unknown): value is JsonType {
     return isObjectRecord(value) && Object.values(value).every(isJsonValue);
 }
 
-// True for a JSON object, checked all the way down.
+// True for a JSON object, checked all the way down. Guard's `isObjectRecord` and `isPlainObject` check only
+// the object itself, structurally and by prototype; this one checks every value inside it is JSON too.
 export function isJsonObject(value: unknown): value is JsonObjectInterface {
     return isObjectRecord(value) && Object.values(value).every(isJsonValue);
 }

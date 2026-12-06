@@ -1,32 +1,34 @@
 // Dependencies - Nexus
 import { objectWithout } from '@nexus/source/collections/ObjectWithout';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('objectWithout', function() {
-    test('drops the named keys and keeps the rest', function() {
-        expect(objectWithout({ path: 'a', content: 'b', changed: true }, ['content'])).toEqual({
+Test.group('objectWithout', function() {
+    Test.case('drops the named keys and keeps the rest', function() {
+        Assert.equal(objectWithout({ path: 'a', content: 'b', changed: true }, ['content']), {
             path: 'a',
             changed: true,
         });
     });
 
-    test('drops several keys at once', function() {
-        expect(objectWithout({ a: 1, b: 2, c: 3 }, ['a', 'c'])).toEqual({ b: 2 });
+    Test.case('drops several keys at once', function() {
+        Assert.equal(objectWithout({ a: 1, b: 2, c: 3 }, ['a', 'c']), { b: 2 });
     });
 
-    test('leaves the input untouched', function() {
+    Test.case('leaves the input untouched', function() {
         const input = { a: 1, b: 2 };
         objectWithout(input, ['a']);
-        expect(input).toEqual({ a: 1, b: 2 });
+        Assert.equal(input, { a: 1, b: 2 });
     });
 
-    test('removes the key itself, not just its value', function() {
-        expect(Object.keys(objectWithout({ a: 1, b: undefined }, ['b']))).toEqual(['a']);
+    Test.case('removes the key itself, not just its value', function() {
+        Assert.equal(Object.keys(objectWithout({ a: 1, b: undefined }, ['b'])), ['a']);
     });
 
-    test('returns an equal copy when no keys are named', function() {
+    Test.case('returns an equal copy when no keys are named', function() {
         const input = { a: 1 };
         const copy = objectWithout(input, []);
-        expect(copy).toEqual(input);
-        expect(copy).not.toBe(input);
+        Assert.equal(copy, input);
+        Assert.notSame(copy, input);
     });
 });

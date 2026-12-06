@@ -1,6 +1,8 @@
 // Dependencies - Nexus
-import type { ConstructorType } from '@nexus/source/types/ClassTypes';
-import { isPrimitiveType, primitiveTypeCreate } from '@nexus/source/types/ClassTypes';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
+import type { ConstructorType } from '@nexus/source/types/Constructor';
+import { isPrimitiveType, primitiveTypeCreate } from '@nexus/source/types/PrimitiveType';
 
 /**
  * `BigInt` and `Symbol` typed as the `Constructor` this module accepts.
@@ -23,349 +25,351 @@ import { isPrimitiveType, primitiveTypeCreate } from '@nexus/source/types/ClassT
 const bigIntConstructor = BigInt as unknown as ConstructorType;
 const symbolConstructor = Symbol as unknown as ConstructorType;
 
-describe('PrimitiveType', function() {
-    // Test class for non-primitive testing
-    class CustomClass {
-        constructor(public value: string) {}
-    }
+// Test class for non-primitive testing
+class CustomClass {
+    constructor(public value: string) {}
+}
 
-    describe('isPrimitiveType', function() {
-        describe('should return true for primitive types', function() {
-            test('String constructor', function() {
-                expect(isPrimitiveType(String)).toBe(true);
+Test.group('PrimitiveType', function() {
+    Test.group('isPrimitiveType', function() {
+        Test.group('returns true for primitive types', function() {
+            Test.case('`String` constructor', function() {
+                Assert.equal(isPrimitiveType(String), true);
             });
 
-            test('Number constructor', function() {
-                expect(isPrimitiveType(Number)).toBe(true);
+            Test.case('`Number` constructor', function() {
+                Assert.equal(isPrimitiveType(Number), true);
             });
 
-            test('Boolean constructor', function() {
-                expect(isPrimitiveType(Boolean)).toBe(true);
+            Test.case('`Boolean` constructor', function() {
+                Assert.equal(isPrimitiveType(Boolean), true);
             });
 
-            test('BigInt constructor', function() {
-                expect(isPrimitiveType(bigIntConstructor)).toBe(true);
+            Test.case('BigInt constructor', function() {
+                Assert.equal(isPrimitiveType(bigIntConstructor), true);
             });
 
-            test('Symbol constructor', function() {
-                expect(isPrimitiveType(symbolConstructor)).toBe(true);
+            Test.case('`Symbol` constructor', function() {
+                Assert.equal(isPrimitiveType(symbolConstructor), true);
             });
 
-            test('Date constructor', function() {
-                expect(isPrimitiveType(Date)).toBe(true);
-            });
-        });
-
-        describe('should return false for non-primitive types', function() {
-            test('custom class constructor', function() {
-                expect(isPrimitiveType(CustomClass)).toBe(false);
-            });
-
-            test('Array constructor', function() {
-                expect(isPrimitiveType(Array)).toBe(false);
-            });
-
-            test('Object constructor', function() {
-                expect(isPrimitiveType(Object)).toBe(false);
-            });
-
-            test('Function constructor', function() {
-                expect(isPrimitiveType(Function)).toBe(false);
-            });
-
-            test('RegExp constructor', function() {
-                expect(isPrimitiveType(RegExp)).toBe(false);
-            });
-
-            test('Error constructor', function() {
-                expect(isPrimitiveType(Error)).toBe(false);
-            });
-
-            test('Map constructor', function() {
-                expect(isPrimitiveType(Map)).toBe(false);
-            });
-
-            test('Set constructor', function() {
-                expect(isPrimitiveType(Set)).toBe(false);
+            Test.case('`Date` constructor', function() {
+                Assert.equal(isPrimitiveType(Date), true);
             });
         });
 
-        test('should work with constructor types', function() {
+        Test.group('returns false for non-primitive types', function() {
+            Test.case('custom class constructor', function() {
+                Assert.equal(isPrimitiveType(CustomClass), false);
+            });
+
+            Test.case('`Array` constructor', function() {
+                Assert.equal(isPrimitiveType(Array), false);
+            });
+
+            Test.case('`Object` constructor', function() {
+                Assert.equal(isPrimitiveType(Object), false);
+            });
+
+            Test.case('`Function` constructor', function() {
+                Assert.equal(isPrimitiveType(Function), false);
+            });
+
+            Test.case('RegExp constructor', function() {
+                Assert.equal(isPrimitiveType(RegExp), false);
+            });
+
+            Test.case('`Error` constructor', function() {
+                Assert.equal(isPrimitiveType(Error), false);
+            });
+
+            Test.case('`Map` constructor', function() {
+                Assert.equal(isPrimitiveType(Map), false);
+            });
+
+            Test.case('`Set` constructor', function() {
+                Assert.equal(isPrimitiveType(Set), false);
+            });
+        });
+
+        Test.case('works with constructor types', function() {
             const stringClass: ConstructorType = String;
             const customClass: ConstructorType = CustomClass;
 
-            expect(isPrimitiveType(stringClass)).toBe(true);
-            expect(isPrimitiveType(customClass)).toBe(false);
+            Assert.equal(isPrimitiveType(stringClass), true);
+            Assert.equal(isPrimitiveType(customClass), false);
         });
     });
 
-    describe('primitiveTypeCreate', function() {
-        describe('String type creation', function() {
-            test('should create string from string', function() {
+    Test.group('primitiveTypeCreate', function() {
+        Test.group('String type creation', function() {
+            Test.case('creates string from string', function() {
                 const result = primitiveTypeCreate(String, 'hello');
-                expect(result).toBe('hello');
-                expect(typeof result).toBe('string');
+                Assert.equal(result, 'hello');
+                Assert.equal(typeof result, 'string');
             });
 
-            test('should create string from number', function() {
+            Test.case('creates string from number', function() {
                 const result = primitiveTypeCreate(String, 123);
-                expect(result).toBe('123');
-                expect(typeof result).toBe('string');
+                Assert.equal(result, '123');
+                Assert.equal(typeof result, 'string');
             });
 
-            test('should create string from boolean', function() {
-                expect(primitiveTypeCreate(String, true)).toBe('true');
-                expect(primitiveTypeCreate(String, false)).toBe('false');
+            Test.case('creates string from boolean', function() {
+                Assert.equal(primitiveTypeCreate(String, true), 'true');
+                Assert.equal(primitiveTypeCreate(String, false), 'false');
             });
 
-            test('should create string from null', function() {
+            Test.case('creates string from null', function() {
                 const result = primitiveTypeCreate(String, null);
-                expect(result).toBe('null');
-                expect(typeof result).toBe('string');
+                Assert.equal(result, 'null');
+                Assert.equal(typeof result, 'string');
             });
 
-            test('should create string from undefined', function() {
+            Test.case('creates string from undefined', function() {
                 const result = primitiveTypeCreate(String, undefined);
-                expect(result).toBe('undefined');
-                expect(typeof result).toBe('string');
+                Assert.equal(result, 'undefined');
+                Assert.equal(typeof result, 'string');
             });
 
-            test('should create string from object', function() {
+            Test.case('creates string from object', function() {
                 const result = primitiveTypeCreate(String, {
                     toString: () => 'custom',
                 });
-                expect(result).toBe('custom');
-                expect(typeof result).toBe('string');
+                Assert.equal(result, 'custom');
+                Assert.equal(typeof result, 'string');
             });
         });
 
-        describe('Number type creation', function() {
-            test('should create number from number', function() {
+        Test.group('Number type creation', function() {
+            Test.case('creates number from number', function() {
                 const result = primitiveTypeCreate(Number, 42);
-                expect(result).toBe(42);
-                expect(typeof result).toBe('number');
+                Assert.equal(result, 42);
+                Assert.equal(typeof result, 'number');
             });
 
-            test('should create number from string', function() {
-                expect(primitiveTypeCreate(Number, '123')).toBe(123);
-                expect(primitiveTypeCreate(Number, '123.45')).toBe(123.45);
-                expect(primitiveTypeCreate(Number, '0')).toBe(0);
+            Test.case('creates number from string', function() {
+                Assert.equal(primitiveTypeCreate(Number, '123'), 123);
+                Assert.equal(primitiveTypeCreate(Number, '123.45'), 123.45);
+                Assert.equal(primitiveTypeCreate(Number, '0'), 0);
             });
 
-            test('should create number from boolean', function() {
-                expect(primitiveTypeCreate(Number, true)).toBe(1);
-                expect(primitiveTypeCreate(Number, false)).toBe(0);
+            Test.case('creates number from boolean', function() {
+                Assert.equal(primitiveTypeCreate(Number, true), 1);
+                Assert.equal(primitiveTypeCreate(Number, false), 0);
             });
 
-            test('should create NaN from invalid strings', function() {
+            Test.case('creates NaN from invalid strings', function() {
                 const result = primitiveTypeCreate(Number, 'invalid');
-                expect(Number.isNaN(result as number)).toBe(true);
+                Assert.equal(Number.isNaN(result as number), true);
             });
 
-            test('should create number from null and undefined', function() {
-                expect(primitiveTypeCreate(Number, null)).toBe(0);
-                expect(Number.isNaN(primitiveTypeCreate(Number, undefined) as number)).toBe(true);
+            Test.case('creates number from null and undefined', function() {
+                Assert.equal(primitiveTypeCreate(Number, null), 0);
+                Assert.equal(Number.isNaN(primitiveTypeCreate(Number, undefined) as number), true);
             });
 
-            test('should handle special numeric values', function() {
-                expect(primitiveTypeCreate(Number, Infinity)).toBe(Infinity);
-                expect(primitiveTypeCreate(Number, -Infinity)).toBe(-Infinity);
-                expect(primitiveTypeCreate(Number, '0xFF')).toBe(255); // Hex
-            });
-        });
-
-        describe('Boolean type creation', function() {
-            test('should create boolean from boolean', function() {
-                expect(primitiveTypeCreate(Boolean, true)).toBe(true);
-                expect(primitiveTypeCreate(Boolean, false)).toBe(false);
-            });
-
-            test('should create boolean from truthy values', function() {
-                expect(primitiveTypeCreate(Boolean, 1)).toBe(true);
-                expect(primitiveTypeCreate(Boolean, 'hello')).toBe(true);
-                expect(primitiveTypeCreate(Boolean, {})).toBe(true);
-                expect(primitiveTypeCreate(Boolean, [])).toBe(true);
-            });
-
-            test('should create boolean from falsy values', function() {
-                expect(primitiveTypeCreate(Boolean, 0)).toBe(false);
-                expect(primitiveTypeCreate(Boolean, '')).toBe(false);
-                expect(primitiveTypeCreate(Boolean, null)).toBe(false);
-                expect(primitiveTypeCreate(Boolean, undefined)).toBe(false);
-                expect(primitiveTypeCreate(Boolean, NaN)).toBe(false);
+            Test.case('handles special numeric values', function() {
+                Assert.equal(primitiveTypeCreate(Number, Infinity), Infinity);
+                Assert.equal(primitiveTypeCreate(Number, -Infinity), -Infinity);
+                Assert.equal(primitiveTypeCreate(Number, '0xFF'), 255); // Hex
             });
         });
 
-        describe('BigInt type creation', function() {
-            test('should create BigInt from number', function() {
+        Test.group('Boolean type creation', function() {
+            Test.case('creates boolean from boolean', function() {
+                Assert.equal(primitiveTypeCreate(Boolean, true), true);
+                Assert.equal(primitiveTypeCreate(Boolean, false), false);
+            });
+
+            Test.case('creates boolean from truthy values', function() {
+                Assert.equal(primitiveTypeCreate(Boolean, 1), true);
+                Assert.equal(primitiveTypeCreate(Boolean, 'hello'), true);
+                Assert.equal(primitiveTypeCreate(Boolean, {}), true);
+                Assert.equal(primitiveTypeCreate(Boolean, []), true);
+            });
+
+            Test.case('creates boolean from falsy values', function() {
+                Assert.equal(primitiveTypeCreate(Boolean, 0), false);
+                Assert.equal(primitiveTypeCreate(Boolean, ''), false);
+                Assert.equal(primitiveTypeCreate(Boolean, null), false);
+                Assert.equal(primitiveTypeCreate(Boolean, undefined), false);
+                Assert.equal(primitiveTypeCreate(Boolean, NaN), false);
+            });
+        });
+
+        Test.group('BigInt type creation', function() {
+            Test.case('creates BigInt from number', function() {
                 const result = primitiveTypeCreate(bigIntConstructor, 123);
-                expect(result).toBe(123n);
-                expect(typeof result).toBe('bigint');
+                Assert.equal(result, 123n);
+                Assert.equal(typeof result, 'bigint');
             });
 
-            test('should create BigInt from string', function() {
-                expect(primitiveTypeCreate(bigIntConstructor, '123')).toBe(123n);
-                expect(primitiveTypeCreate(bigIntConstructor, '0')).toBe(0n);
-                expect(primitiveTypeCreate(bigIntConstructor, '-456')).toBe(-456n);
+            Test.case('creates BigInt from string', function() {
+                Assert.equal(primitiveTypeCreate(bigIntConstructor, '123'), 123n);
+                Assert.equal(primitiveTypeCreate(bigIntConstructor, '0'), 0n);
+                Assert.equal(primitiveTypeCreate(bigIntConstructor, '-456'), -456n);
             });
 
-            test('should create BigInt from bigint', function() {
+            Test.case('creates BigInt from bigint', function() {
                 const result = primitiveTypeCreate(bigIntConstructor, 789n);
-                expect(result).toBe(789n);
-                expect(typeof result).toBe('bigint');
+                Assert.equal(result, 789n);
+                Assert.equal(typeof result, 'bigint');
             });
 
-            test('should create BigInt from boolean', function() {
-                expect(primitiveTypeCreate(bigIntConstructor, true)).toBe(1n);
-                expect(primitiveTypeCreate(bigIntConstructor, false)).toBe(0n);
+            Test.case('creates BigInt from boolean', function() {
+                Assert.equal(primitiveTypeCreate(bigIntConstructor, true), 1n);
+                Assert.equal(primitiveTypeCreate(bigIntConstructor, false), 0n);
             });
 
-            test('should throw error for invalid types', function() {
-                expect(() => primitiveTypeCreate(bigIntConstructor, null)).toThrow(
-                    'BigInt value must be a string or number, got object',
-                );
-                expect(() => primitiveTypeCreate(bigIntConstructor, undefined)).toThrow(
-                    'BigInt value must be a string or number, got undefined',
-                );
-                expect(() => primitiveTypeCreate(bigIntConstructor, {})).toThrow(
-                    'BigInt value must be a string or number, got object',
-                );
-                expect(() => primitiveTypeCreate(bigIntConstructor, [])).toThrow(
-                    'BigInt value must be a string or number, got object',
-                );
+            Test.case('throws error for invalid types', function() {
+                Assert.throws(() => primitiveTypeCreate(bigIntConstructor, null), {
+                    message: /BigInt value must be a string or number, got object/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(bigIntConstructor, undefined), {
+                    message: /BigInt value must be a string or number, got undefined/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(bigIntConstructor, {}), {
+                    message: /BigInt value must be a string or number, got object/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(bigIntConstructor, []), {
+                    message: /BigInt value must be a string or number, got object/u,
+                });
             });
 
-            test('should handle large numbers', function() {
+            Test.case('handles large numbers', function() {
                 const result = primitiveTypeCreate(bigIntConstructor, '123456789012345678901234567890');
-                expect(result).toBe(123456789012345678901234567890n);
+                Assert.equal(result, 123456789012345678901234567890n);
             });
         });
 
-        describe('Symbol type creation', function() {
-            test('should create Symbol from string', function() {
+        Test.group('Symbol type creation', function() {
+            Test.case('creates Symbol from string', function() {
                 const result = primitiveTypeCreate(symbolConstructor, 'test');
-                expect(typeof result).toBe('symbol');
-                expect((result as symbol).toString()).toBe('Symbol(test)');
+                Assert.equal(typeof result, 'symbol');
+                Assert.equal((result as symbol).toString(), 'Symbol(test)');
             });
 
-            test('should create Symbol from number', function() {
+            Test.case('creates Symbol from number', function() {
                 const result = primitiveTypeCreate(symbolConstructor, 123);
-                expect(typeof result).toBe('symbol');
-                expect((result as symbol).toString()).toBe('Symbol(123)');
+                Assert.equal(typeof result, 'symbol');
+                Assert.equal((result as symbol).toString(), 'Symbol(123)');
             });
 
-            test('should create Symbol from empty string', function() {
+            Test.case('creates Symbol from empty string', function() {
                 const result = primitiveTypeCreate(symbolConstructor, '');
-                expect(typeof result).toBe('symbol');
-                expect((result as symbol).toString()).toBe('Symbol()');
+                Assert.equal(typeof result, 'symbol');
+                Assert.equal((result as symbol).toString(), 'Symbol()');
             });
 
-            test('should throw error for invalid types', function() {
-                expect(() => primitiveTypeCreate(symbolConstructor, null)).toThrow(
-                    'Symbol value must be a string or symbol, got object',
-                );
-                expect(() => primitiveTypeCreate(symbolConstructor, undefined)).toThrow(
-                    'Symbol value must be a string or symbol, got undefined',
-                );
-                expect(() => primitiveTypeCreate(symbolConstructor, true)).toThrow(
-                    'Symbol value must be a string or symbol, got boolean',
-                );
-                expect(() => primitiveTypeCreate(symbolConstructor, {})).toThrow(
-                    'Symbol value must be a string or symbol, got object',
-                );
+            Test.case('throws error for invalid types', function() {
+                Assert.throws(() => primitiveTypeCreate(symbolConstructor, null), {
+                    message: /Symbol value must be a string or symbol, got object/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(symbolConstructor, undefined), {
+                    message: /Symbol value must be a string or symbol, got undefined/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(symbolConstructor, true), {
+                    message: /Symbol value must be a string or symbol, got boolean/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(symbolConstructor, {}), {
+                    message: /Symbol value must be a string or symbol, got object/u,
+                });
             });
 
-            test('should create unique symbols', function() {
+            Test.case('creates unique symbols', function() {
                 const symbol1 = primitiveTypeCreate(symbolConstructor, 'test');
                 const symbol2 = primitiveTypeCreate(symbolConstructor, 'test');
-                expect(symbol1).not.toBe(symbol2);
-                expect(typeof symbol1).toBe('symbol');
-                expect(typeof symbol2).toBe('symbol');
+                Assert.notSame(symbol1, symbol2);
+                Assert.equal(typeof symbol1, 'symbol');
+                Assert.equal(typeof symbol2, 'symbol');
             });
         });
 
-        describe('Date type creation', function() {
-            test('should create Date from Date object', function() {
+        Test.group('Date type creation', function() {
+            Test.case('creates Date from Date object', function() {
                 const originalDate = new Date('2023-01-01');
                 const result = primitiveTypeCreate(Date, originalDate);
-                expect(result).toBeInstanceOf(Date);
-                expect((result as Date).getTime()).toBe(originalDate.getTime());
+                Assert.instanceOf(result, Date);
+                Assert.equal((result as Date).getTime(), originalDate.getTime());
             });
 
-            test('should create Date from string', function() {
+            Test.case('creates Date from string', function() {
                 const result = primitiveTypeCreate(Date, '2023-06-15T12:00:00Z');
-                expect(result).toBeInstanceOf(Date);
-                expect((result as Date).getFullYear()).toBe(2023);
-                expect((result as Date).getMonth()).toBe(5); // June is 5
-                expect((result as Date).getDate()).toBe(15);
+                Assert.instanceOf(result, Date);
+                Assert.equal((result as Date).getFullYear(), 2023);
+                Assert.equal((result as Date).getMonth(), 5); // June is 5
+                Assert.equal((result as Date).getDate(), 15);
             });
 
-            test('should create Date from ISO string', function() {
+            Test.case('creates Date from ISO string', function() {
                 const isoString = '2023-06-15T14:30:00.000Z';
                 const result = primitiveTypeCreate(Date, isoString);
-                expect(result).toBeInstanceOf(Date);
-                expect((result as Date).toISOString()).toBe(isoString);
+                Assert.instanceOf(result, Date);
+                Assert.equal((result as Date).toISOString(), isoString);
             });
 
-            test('should throw error for invalid types', function() {
-                expect(() => primitiveTypeCreate(Date, 123)).toThrow(
-                    'Date value must be a string or Date object, got number',
-                );
-                expect(() => primitiveTypeCreate(Date, null)).toThrow(
-                    'Date value must be a string or Date object, got object',
-                );
-                expect(() => primitiveTypeCreate(Date, undefined)).toThrow(
-                    'Date value must be a string or Date object, got undefined',
-                );
-                expect(() => primitiveTypeCreate(Date, true)).toThrow(
-                    'Date value must be a string or Date object, got boolean',
-                );
-                expect(() => primitiveTypeCreate(Date, {})).toThrow(
-                    'Date value must be a string or Date object, got object',
-                );
+            Test.case('throws error for invalid types', function() {
+                Assert.throws(() => primitiveTypeCreate(Date, 123), {
+                    message: /Date value must be a string or Date object, got number/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(Date, null), {
+                    message: /Date value must be a string or Date object, got object/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(Date, undefined), {
+                    message: /Date value must be a string or Date object, got undefined/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(Date, true), {
+                    message: /Date value must be a string or Date object, got boolean/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(Date, {}), {
+                    message: /Date value must be a string or Date object, got object/u,
+                });
             });
 
-            test('should handle various date string formats', function() {
+            Test.case('handles various date string formats', function() {
                 const formats = ['2023-06-15T12:00:00Z', '2023-06-15', 'June 15, 2023', '2023-06-15T12:00:00.000Z'];
 
                 formats.forEach(function(format) {
                     const result = primitiveTypeCreate(Date, format);
-                    expect(result).toBeInstanceOf(Date);
-                    expect((result as Date).getFullYear()).toBe(2023);
+                    Assert.instanceOf(result, Date);
+                    Assert.equal((result as Date).getFullYear(), 2023);
                 });
             });
 
-            test('should create invalid date for invalid date strings', function() {
+            Test.case('creates invalid date for invalid date strings', function() {
                 const result = primitiveTypeCreate(Date, 'invalid date string');
-                expect(result).toBeInstanceOf(Date);
-                expect(Number.isNaN((result as Date).getTime())).toBe(true);
+                Assert.instanceOf(result, Date);
+                Assert.equal(Number.isNaN((result as Date).getTime()), true);
             });
         });
 
-        describe('Error cases', function() {
-            test('should throw error for unsupported constructor', function() {
-                expect(() => primitiveTypeCreate(CustomClass, 'test')).toThrow(
-                    'Unsupported primitive type: CustomClass',
-                );
-                expect(() => primitiveTypeCreate(Array, [])).toThrow('Unsupported primitive type: Array');
-                expect(() => primitiveTypeCreate(Object, {})).toThrow('Unsupported primitive type: Object');
+        Test.group('Error cases', function() {
+            Test.case('throws error for unsupported constructor', function() {
+                Assert.throws(() => primitiveTypeCreate(CustomClass, 'test'), {
+                    message: /Unsupported primitive type: CustomClass/u,
+                });
+                Assert.throws(() => primitiveTypeCreate(Array, []), { message: /Unsupported primitive type: Array/u });
+                Assert.throws(() => primitiveTypeCreate(Object, {}), {
+                    message: /Unsupported primitive type: Object/u,
+                });
             });
 
-            test('should handle constructors with modified names', function() {
+            Test.case('handles constructors with modified names', function() {
                 // Create a copy of String to avoid modifying the global constructor
                 const stringCopy = class extends String {};
                 Object.defineProperty(stringCopy, 'name', {
                     value: 'ModifiedString',
                 });
 
-                expect(() => primitiveTypeCreate(stringCopy as ConstructorType, 'test')).toThrow(
-                    'Unsupported primitive type: ModifiedString',
-                );
+                Assert.throws(() => primitiveTypeCreate(stringCopy as ConstructorType, 'test'), {
+                    message: /Unsupported primitive type: ModifiedString/u,
+                });
             });
         });
 
-        describe('Type consistency', function() {
-            test('should maintain type consistency across multiple calls', function() {
+        Test.group('Type consistency', function() {
+            Test.case('maintains type consistency across multiple calls', function() {
                 const values = ['test', 123, true, null, undefined];
 
                 values.forEach(function(value) {
@@ -373,28 +377,28 @@ describe('PrimitiveType', function() {
                     const numberResult = primitiveTypeCreate(Number, value);
                     const booleanResult = primitiveTypeCreate(Boolean, value);
 
-                    expect(typeof stringResult).toBe('string');
-                    expect(typeof numberResult).toBe('number');
-                    expect(typeof booleanResult).toBe('boolean');
+                    Assert.equal(typeof stringResult, 'string');
+                    Assert.equal(typeof numberResult, 'number');
+                    Assert.equal(typeof booleanResult, 'boolean');
                 });
             });
 
-            test('should work with constructor interface', function() {
+            Test.case('works with constructor interface', function() {
                 const constructors: ConstructorType[] = [String, Number, Boolean];
                 const value = 'test';
 
                 constructors.forEach(function(classType) {
                     if(isPrimitiveType(classType)) {
                         const result = primitiveTypeCreate(classType, value);
-                        expect(result).toBeDefined();
+                        Assert.notEqual(result, undefined);
                     }
                 });
             });
         });
     });
 
-    describe('Integration tests', function() {
-        test('should work together for type checking and creation', function() {
+    Test.group('Integration tests', function() {
+        Test.case('works together for type checking and creation', function() {
             // Test with appropriate values for each type
             const testCases = [
                 { classType: String, value: 'test', isPrimitive: true },
@@ -415,20 +419,20 @@ describe('PrimitiveType', function() {
             ];
 
             testCases.forEach(function({ classType, value, isPrimitive }) {
-                expect(isPrimitiveType(classType)).toBe(isPrimitive);
+                Assert.equal(isPrimitiveType(classType), isPrimitive);
 
                 if(isPrimitive) {
                     // Should not throw for primitive types
-                    expect(() => primitiveTypeCreate(classType, value)).not.toThrow();
+                    primitiveTypeCreate(classType, value);
                 }
                 else {
                     // Should throw for non-primitive types
-                    expect(() => primitiveTypeCreate(classType, value)).toThrow();
+                    Assert.throws(() => primitiveTypeCreate(classType, value));
                 }
             });
         });
 
-        test('should handle round-trip conversions', function() {
+        Test.case('handles round-trip conversions', function() {
             const testCases = [
                 { classType: String, value: 'hello', expected: 'hello' },
                 { classType: Number, value: 42, expected: 42 },
@@ -441,21 +445,21 @@ describe('PrimitiveType', function() {
             ];
 
             testCases.forEach(function({ classType, value, expected }) {
-                expect(isPrimitiveType(classType)).toBe(true);
+                Assert.equal(isPrimitiveType(classType), true);
                 const result = primitiveTypeCreate(classType, value);
-                expect(result).toBe(expected);
+                Assert.equal(result, expected);
             });
         });
 
-        test('should handle edge case combinations', function() {
+        Test.case('handles edge case combinations', function() {
             // Test creating primitives from other primitive types
-            expect(primitiveTypeCreate(String, Symbol('test')) as string).toContain('Symbol(test)');
-            expect(primitiveTypeCreate(Number, '123')).toBe(123);
-            expect(primitiveTypeCreate(Boolean, 42)).toBe(true);
+            Assert.contains(primitiveTypeCreate(String, Symbol('test')) as string, 'Symbol(test)');
+            Assert.equal(primitiveTypeCreate(Number, '123'), 123);
+            Assert.equal(primitiveTypeCreate(Boolean, 42), true);
 
             // Test BigInt edge cases
-            expect(primitiveTypeCreate(bigIntConstructor, 0)).toBe(0n);
-            expect(primitiveTypeCreate(bigIntConstructor, '0x10')).toBe(16n);
+            Assert.equal(primitiveTypeCreate(bigIntConstructor, 0), 0n);
+            Assert.equal(primitiveTypeCreate(bigIntConstructor, '0x10'), 16n);
         });
     });
 });

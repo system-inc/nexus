@@ -1,3 +1,7 @@
+// Dependencies - Nexus
+import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import { SystemClock } from '@nexus/source/time/Clock';
+
 const defaultInitialBackoff = 1000;
 const defaultMaxAttempts = 3;
 const defaultMaximumBackoff = 3 * 60 * 1000; // 3 minutes
@@ -11,10 +15,14 @@ export interface BackoffTaskOptions {
     maximumAttempts?: number;
     initialBackoff?: number;
     logLevel?: BackoffTaskLogLevelType;
+    // Where the waits between attempts are timed. Default SystemClock; a test passes a clock it moves by hand.
+    clock?: ClockInterface;
+    // Where log lines are written. Default console.log; a test passes one that keeps them to read.
+    output?: (message: string, ...optionalParameters: unknown[]) => void;
 }
 
 interface BackoffTaskDelayInterface {
-    readonly timeoutId: ReturnType<typeof setTimeout>;
+    readonly timer: ClockTimerInterface;
     readonly resolve: (value: void | PromiseLike<void>) => void;
 }
 
@@ -30,6 +38,8 @@ export class BackoffTask<T = unknown> {
     private readonly maximumAttempts: number;
     private readonly initialBackoff: number;
     private readonly logLevel: BackoffTaskLogLevelType;
+    private readonly clock: ClockInterface;
+    private readonly output: (message: string, ...optionalParameters: unknown[]) => void;
 
     private isRunning = false;
     private isInterrupted = false;
@@ -43,6 +53,12 @@ export class BackoffTask<T = unknown> {
         this.maximumAttempts = options?.maximumAttempts ?? defaultMaxAttempts;
         this.initialBackoff = options?.initialBackoff ?? defaultInitialBackoff;
         this.logLevel = options?.logLevel ?? 'error';
+        this.clock = options?.clock ?? SystemClock;
+        this.output =
+            options?.output ??
+            function(message, ...optionalParameters) {
+                console.log(message, ...optionalParameters);
+            };
     }
 
     public async run(): Promise<T> {
@@ -100,18 +116,18 @@ export class BackoffTask<T = unknown> {
         this.isInterrupted = true;
         // End the current delay if one exists
         if(this.currentDelay) {
-            clearTimeout(this.currentDelay.timeoutId);
+            this.currentDelay.timer.cancel();
             this.currentDelay.resolve();
         }
     }
 
     private delay(milliseconds: number): Promise<void> {
         return new Promise((resolve) => {
-            const timeoutId = setTimeout(() => {
+            const timer = this.clock.schedule(() => {
                 this.currentDelay = null;
                 resolve();
             }, milliseconds);
-            this.currentDelay = { timeoutId, resolve };
+            this.currentDelay = { timer, resolve };
         });
     }
 
@@ -130,6 +146,6 @@ export class BackoffTask<T = unknown> {
             return;
         }
 
-        console.log(`Task: ${this.taskId}:${this.attemptCount} ${message}`, ...optionalParameters);
+        this.output(`Task: ${this.taskId}:${this.attemptCount} ${message}`, ...optionalParameters);
     }
 }

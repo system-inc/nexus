@@ -20,6 +20,12 @@ export type EventMapType = object;
 // Generic type for an event handler based on the event name and event map.
 export type EventHandlerType<T extends EventMapType, K extends keyof T> = (event: T[K]) => Promise<void> | void;
 
+// How an emitter may be made differently from the default.
+export interface EventEmitterOptionsInterface {
+    // Where an error a handler throws or rejects with is reported, console.error unless given, so a test can observe it.
+    readonly reportError?: (message: string, error: unknown) => void;
+}
+
 /**
  * A generic event emitter class that provides type safety and autocompletion.
  *
@@ -46,6 +52,15 @@ export type EventHandlerType<T extends EventMapType, K extends keyof T> = (event
  */
 export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
     private events = new Map<keyof T, StoredEventHandlerType[]>();
+    private readonly reportError: (message: string, error: unknown) => void;
+
+    constructor(options?: EventEmitterOptionsInterface) {
+        this.reportError =
+            options?.reportError ??
+            function(message, error) {
+                console.error(message, error);
+            };
+    }
 
     // Add an event listener with proper typing based on the event name
     on<K extends keyof T>(event: K, handler: EventHandlerType<T, K>): this {
@@ -84,23 +99,24 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         }
 
         // Iterate a copy: a `once` handler calls off() (splice) on this same
-        // array while we iterate, and splicing during a forEach would shift
+        // array while we iterate, and splicing during the loop would shift
         // later handlers into visited slots and skip them.
-        [...handlers].forEach(function(handler) {
+        for(const handler of [...handlers]) {
             try {
                 // Signatures were erased on storage; narrow back to a callable
                 // to dispatch with this event's argument tuple.
                 const result = (handler as (...handlerArguments: unknown[]) => unknown)(...eventArguments);
                 if(result instanceof Promise) {
-                    result.catch(function(error: unknown) {
-                        console.error(`Error in async event handler for "${String(event)}":`, error);
+                    // An arrow, to keep this emitter's reportError in reach.
+                    result.catch((error: unknown) => {
+                        this.reportError(`Error in async event handler for "${String(event)}":`, error);
                     });
                 }
             }
             catch(error) {
-                console.error(`Error in event handler for "${String(event)}":`, error);
+                this.reportError(`Error in event handler for "${String(event)}":`, error);
             }
-        });
+        }
 
         return true;
     }

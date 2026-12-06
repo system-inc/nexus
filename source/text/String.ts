@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { breaksLine, isCamelCase, isConstantCase } from '@nexus/source/validation/StringForm';
+
 /**
  * Converts a kebab-case identifier to PascalCase, mechanically.
  *
@@ -22,34 +25,6 @@ export function kebabCaseToPascalCase(string: string): string {
         .filter((segment) => segment.length > 0)
         .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1).toLowerCase())
         .join('');
-}
-
-/**
- * Determines whether a string contains a camelCase boundary.
- *
- * The test is a single lowercase-to-uppercase transition, which PascalCase satisfies too. That is
- * deliberate: callers use this to decide whether to split on capitals, and both spellings want the same
- * split.
- *
- * @example
- * isCamelCase('ReadyForReview') // Returns true (PascalCase shares the boundary)
- * isCamelCase('ready for review') // Returns false
- */
-export function isCamelCase(string: string): boolean {
-    return /[a-z][A-Z]/.test(string);
-}
-
-/**
- * Determines whether a string is in CONSTANT_CASE: uppercase letters and underscores only.
- *
- * Digits and spaces both fail the test, so "ORDER_2" and "ORDER STATUS" are not CONSTANT_CASE.
- *
- * @example
- * isConstantCase('ORDER_STATUS') // Returns true
- * isConstantCase('OrderStatus') // Returns false
- */
-export function isConstantCase(string: string): boolean {
-    return /^[A-Z_]+$/.test(string);
 }
 
 /**
@@ -131,7 +106,7 @@ export function camelCase(string: string): string {
 /**
  * Creates a random lowercase hexadecimal string, 16 characters unless a length is given.
  *
- * Not a UUID and not related to `isUuid` below, which is why the name says hex rather than
+ * Not a UUID and not related to `isUuid` in `validation/StringForm`, which is why the name says hex rather than
  * identifier: this is a short local handle for a DOM key or a filter row, and every caller asks for
  * far fewer than 36 characters. Reach for `crypto.randomUUID` when you want a real UUID, which is
  * what the rest of the codebase calls directly.
@@ -155,17 +130,6 @@ export function randomHexIdentifier(length = 16) {
     }
 
     return identifier.substring(0, length);
-}
-
-/**
- * Determines whether a string is a canonical lowercase UUID, the shape `crypto.randomUUID` returns.
- *
- * @example
- * isUuid('0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d') // Returns true
- * isUuid('0B76AA3C-5271-441E-A5A1-5CD99B8A4F1D') // Returns false (uppercase)
- */
-export function isUuid(string: string): boolean {
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(string);
 }
 
 /**
@@ -356,6 +320,111 @@ export function stripLoneSurrogates(string: string): string {
 }
 
 /**
+ * How many Unicode code points a string holds.
+ *
+ * `.length` counts UTF-16 code units, so every emoji counts twice. A bound a person reads as "characters", or one a
+ * format in another language counts, wants code points. A lone surrogate counts as one, as iterating the string
+ * yields it.
+ *
+ * @example
+ * codePointCount('ab💜') // Returns 3 (`.length` is 4)
+ */
+export function codePointCount(string: string): number {
+    let count = 0;
+    for(let index = 0; index < string.length; index++) {
+        const unit = string.charCodeAt(index);
+        // A high surrogate followed by a low one is one code point, written as two units.
+        if(unit >= 0xd800 && unit <= 0xdbff) {
+            const next = string.charCodeAt(index + 1);
+            if(next >= 0xdc00 && next <= 0xdfff) {
+                index++;
+            }
+        }
+        count++;
+    }
+    return count;
+}
+
+/**
+ * Orders two strings by their code points, the order UTF-8's bytes give, for `Array.sort`.
+ *
+ * The default sort and `<` compare UTF-16 code units, which disagree past the Basic Multilingual Plane: U+FFFF is
+ * one unit larger than an emoji's first, so UTF-16 puts it after the emoji where UTF-8, and most other languages,
+ * put it before. Sorting by code point lets output that another implementation also sorts come out byte for byte
+ * alike. Not a locale-aware collation; reach for `localeCompare` to order words for a person.
+ *
+ * @example
+ * compareCodePoints('\uFFFF', '😀') // Returns a negative number (UTF-16 order would say positive)
+ * ['b', 'ab', 'a'].sort(compareCodePoints) // Returns ['a', 'ab', 'b']
+ */
+export function compareCodePoints(first: string, second: string): number {
+    const firstPoints = [...first];
+    const secondPoints = [...second];
+    const length = Math.min(firstPoints.length, secondPoints.length);
+    for(let index = 0; index < length; index++) {
+        const difference = (firstPoints[index]?.codePointAt(0) ?? 0) - (secondPoints[index]?.codePointAt(0) ?? 0);
+        if(difference !== 0) {
+            return difference;
+        }
+    }
+    return firstPoints.length - secondPoints.length;
+}
+
+/**
+ * Holds a string to at most `maximumCodePoints` code points, and when it is longer keeps its start and ends it with
+ * ` [cut from N characters]`, N being its whole length in code points, the marker counted within the bound.
+ *
+ * The third of the truncation helpers here, and the one for text that is kept rather than shown: a field written to
+ * a record or a report. `truncateByCodePoint` budgets in UTF-16 units and adds nothing; `truncateToWidth` collapses
+ * whitespace and ends in an ellipsis for display. This one keeps whitespace as it is, budgets in code points so any
+ * language counting characters agrees with it, and says how much was there, so a reader knows the text was cut and
+ * by how much.
+ *
+ * A lone surrogate, which no UTF-8 holds, is replaced with U+FFFD first, so the result always serializes.
+ *
+ * @example
+ * shortenToCodePoints('a'.repeat(401), 400) // Returns 374 "a"s, then " [cut from 401 characters]"
+ * shortenToCodePoints('a\uD800b', 400) // Returns "a\uFFFDb"
+ */
+export function shortenToCodePoints(string: string, maximumCodePoints: number): string {
+    const wellFormed = string.toWellFormed();
+    const length = codePointCount(wellFormed);
+    if(length <= maximumCodePoints) {
+        return wellFormed;
+    }
+    const marker = ` [cut from ${String(length)} characters]`;
+    const keep = maximumCodePoints - codePointCount(marker);
+    return [...wellFormed].slice(0, keep).join('') + marker;
+}
+
+/**
+ * Makes a string one line: each run of characters `breaksLine` refuses becomes one space, and a run at either end is
+ * dropped, so the words are kept and nothing breaks the line they are shown on.
+ *
+ * Unlike `truncateToWidth`'s collapse, spaces already in the text are kept as they are, and the characters replaced
+ * are the ones that break or disguise a line, not all whitespace.
+ *
+ * @example
+ * oneLine('\n  first\r\nsecond\t') // Returns "  first second"
+ */
+export function oneLine(string: string): string {
+    let line = '';
+    let pendingSpace = false;
+    for(const character of string) {
+        if(breaksLine(character)) {
+            pendingSpace = line !== '';
+            continue;
+        }
+        if(pendingSpace) {
+            line += ' ';
+            pendingSpace = false;
+        }
+        line += character;
+    }
+    return line;
+}
+
+/**
  * Coerces any value to a string without throwing.
  *
  * Reach for this anywhere `String(value)` would do but the object case matters: `String({})` yields the
@@ -459,17 +528,6 @@ export function joinStrings(strings?: string[] | readonly string[], joiner = ', 
     return strings.join(joiner);
 }
 
-/**
- * Whether a string holds any whitespace character.
- *
- * @example
- * containsWhitespace('one two') // Returns true
- * containsWhitespace('onetwo') // Returns false
- */
-export function containsWhitespace(input: string): boolean {
-    return /\s/.test(input);
-}
-
 // A span of a source string: its text and the character offset where it starts in the source
 export interface StringSegmentInterface {
     text: string;
@@ -515,19 +573,6 @@ export function splitWithOffsets(string: string, separator: string | RegExp): St
     }
     segments.push({ text: string.slice(segmentStart), offset: segmentStart });
     return segments;
-}
-
-/**
- * Whether a string holds only letters, digits, hyphens, and dots.
- *
- * The character set an identifier that has to survive a URL path or a hostname can use.
- *
- * @example
- * isAlphanumericWithHyphens('image-worker.v2') // Returns true
- * isAlphanumericWithHyphens('image worker') // Returns false
- */
-export function isAlphanumericWithHyphens(input: string): boolean {
-    return /^[a-zA-Z0-9.-]+$/.test(input);
 }
 
 /**

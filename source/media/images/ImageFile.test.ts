@@ -1,142 +1,144 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { fileIsImage } from '@nexus/source/media/images/ImageFile';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('File Utilities', function() {
-    describe('fileIsImage', function() {
-        test('should return true for common image extensions', function() {
-            expect(fileIsImage('jpg')).toBe(true);
-            expect(fileIsImage('jpeg')).toBe(true);
-            expect(fileIsImage('png')).toBe(true);
-            expect(fileIsImage('gif')).toBe(true);
-            expect(fileIsImage('bmp')).toBe(true);
-            expect(fileIsImage('svg')).toBe(true);
-            expect(fileIsImage('tiff')).toBe(true);
-            expect(fileIsImage('webp')).toBe(true);
+Test.group('File Utilities', function() {
+    Test.group('fileIsImage', function() {
+        Test.case('returns true for common image extensions', function() {
+            Assert.equal(fileIsImage('jpg'), true);
+            Assert.equal(fileIsImage('jpeg'), true);
+            Assert.equal(fileIsImage('png'), true);
+            Assert.equal(fileIsImage('gif'), true);
+            Assert.equal(fileIsImage('bmp'), true);
+            Assert.equal(fileIsImage('svg'), true);
+            Assert.equal(fileIsImage('tiff'), true);
+            Assert.equal(fileIsImage('webp'), true);
         });
 
-        test('should return true for uppercase extensions', function() {
-            expect(fileIsImage('JPG')).toBe(true);
-            expect(fileIsImage('JPEG')).toBe(true);
-            expect(fileIsImage('PNG')).toBe(true);
-            expect(fileIsImage('GIF')).toBe(true);
-            expect(fileIsImage('BMP')).toBe(true);
-            expect(fileIsImage('SVG')).toBe(true);
-            expect(fileIsImage('TIFF')).toBe(true);
-            expect(fileIsImage('WEBP')).toBe(true);
+        Test.case('returns true for uppercase extensions', function() {
+            Assert.equal(fileIsImage('JPG'), true);
+            Assert.equal(fileIsImage('JPEG'), true);
+            Assert.equal(fileIsImage('PNG'), true);
+            Assert.equal(fileIsImage('GIF'), true);
+            Assert.equal(fileIsImage('BMP'), true);
+            Assert.equal(fileIsImage('SVG'), true);
+            Assert.equal(fileIsImage('TIFF'), true);
+            Assert.equal(fileIsImage('WEBP'), true);
         });
 
-        test('should return true for mixed case extensions', function() {
-            expect(fileIsImage('Jpg')).toBe(true);
-            expect(fileIsImage('JpEg')).toBe(true);
-            expect(fileIsImage('PnG')).toBe(true);
-            expect(fileIsImage('GiF')).toBe(true);
-            expect(fileIsImage('BmP')).toBe(true);
-            expect(fileIsImage('SvG')).toBe(true);
-            expect(fileIsImage('TiFf')).toBe(true);
-            expect(fileIsImage('WebP')).toBe(true);
+        Test.case('returns true for mixed case extensions', function() {
+            Assert.equal(fileIsImage('Jpg'), true);
+            Assert.equal(fileIsImage('JpEg'), true);
+            Assert.equal(fileIsImage('PnG'), true);
+            Assert.equal(fileIsImage('GiF'), true);
+            Assert.equal(fileIsImage('BmP'), true);
+            Assert.equal(fileIsImage('SvG'), true);
+            Assert.equal(fileIsImage('TiFf'), true);
+            Assert.equal(fileIsImage('WebP'), true);
         });
 
-        test('should return true for extensions with leading/trailing whitespace', function() {
-            expect(fileIsImage(' jpg ')).toBe(true);
-            expect(fileIsImage(' jpeg ')).toBe(true);
-            expect(fileIsImage('\tpng\t')).toBe(true);
-            expect(fileIsImage('\ngif\n')).toBe(true);
-            expect(fileIsImage('  bmp  ')).toBe(true);
-            expect(fileIsImage('   svg   ')).toBe(true);
+        Test.case('returns true for extensions with leading/trailing whitespace', function() {
+            Assert.equal(fileIsImage(' jpg '), true);
+            Assert.equal(fileIsImage(' jpeg '), true);
+            Assert.equal(fileIsImage('\tpng\t'), true);
+            Assert.equal(fileIsImage('\ngif\n'), true);
+            Assert.equal(fileIsImage('  bmp  '), true);
+            Assert.equal(fileIsImage('   svg   '), true);
         });
 
-        test('should return false for non-image extensions', function() {
-            expect(fileIsImage('txt')).toBe(false);
-            expect(fileIsImage('doc')).toBe(false);
-            expect(fileIsImage('docx')).toBe(false);
-            expect(fileIsImage('pdf')).toBe(false);
-            expect(fileIsImage('mp4')).toBe(false);
-            expect(fileIsImage('mp3')).toBe(false);
-            expect(fileIsImage('avi')).toBe(false);
-            expect(fileIsImage('mov')).toBe(false);
-            expect(fileIsImage('zip')).toBe(false);
-            expect(fileIsImage('exe')).toBe(false);
+        Test.case('returns false for non-image extensions', function() {
+            Assert.equal(fileIsImage('txt'), false);
+            Assert.equal(fileIsImage('doc'), false);
+            Assert.equal(fileIsImage('docx'), false);
+            Assert.equal(fileIsImage('pdf'), false);
+            Assert.equal(fileIsImage('mp4'), false);
+            Assert.equal(fileIsImage('mp3'), false);
+            Assert.equal(fileIsImage('avi'), false);
+            Assert.equal(fileIsImage('mov'), false);
+            Assert.equal(fileIsImage('zip'), false);
+            Assert.equal(fileIsImage('exe'), false);
         });
 
-        test('should return false for programming file extensions', function() {
-            expect(fileIsImage('js')).toBe(false);
-            expect(fileIsImage('ts')).toBe(false);
-            expect(fileIsImage('html')).toBe(false);
-            expect(fileIsImage('css')).toBe(false);
-            expect(fileIsImage('json')).toBe(false);
-            expect(fileIsImage('xml')).toBe(false);
-            expect(fileIsImage('py')).toBe(false);
-            expect(fileIsImage('java')).toBe(false);
-            expect(fileIsImage('cpp')).toBe(false);
+        Test.case('returns false for programming file extensions', function() {
+            Assert.equal(fileIsImage('js'), false);
+            Assert.equal(fileIsImage('ts'), false);
+            Assert.equal(fileIsImage('html'), false);
+            Assert.equal(fileIsImage('css'), false);
+            Assert.equal(fileIsImage('json'), false);
+            Assert.equal(fileIsImage('xml'), false);
+            Assert.equal(fileIsImage('py'), false);
+            Assert.equal(fileIsImage('java'), false);
+            Assert.equal(fileIsImage('cpp'), false);
         });
 
-        test('should return false for undefined extension', function() {
-            expect(fileIsImage(undefined)).toBe(false);
+        Test.case('returns false for undefined extension', function() {
+            Assert.equal(fileIsImage(undefined), false);
         });
 
-        test('should return false for empty string extension', function() {
-            expect(fileIsImage('')).toBe(false);
+        Test.case('returns false for empty string extension', function() {
+            Assert.equal(fileIsImage(''), false);
         });
 
-        test('should return false for whitespace-only extension', function() {
-            expect(fileIsImage(' ')).toBe(false);
-            expect(fileIsImage('   ')).toBe(false);
-            expect(fileIsImage('\t')).toBe(false);
-            expect(fileIsImage('\n')).toBe(false);
-            expect(fileIsImage('\r')).toBe(false);
+        Test.case('returns false for whitespace-only extension', function() {
+            Assert.equal(fileIsImage(' '), false);
+            Assert.equal(fileIsImage('   '), false);
+            Assert.equal(fileIsImage('\t'), false);
+            Assert.equal(fileIsImage('\n'), false);
+            Assert.equal(fileIsImage('\r'), false);
         });
 
-        test('should return false for extensions with dots', function() {
-            expect(fileIsImage('.jpg')).toBe(false);
-            expect(fileIsImage('jpg.')).toBe(false);
-            expect(fileIsImage('.png.')).toBe(false);
+        Test.case('returns false for extensions with dots', function() {
+            Assert.equal(fileIsImage('.jpg'), false);
+            Assert.equal(fileIsImage('jpg.'), false);
+            Assert.equal(fileIsImage('.png.'), false);
         });
 
-        test('should return false for partial matches', function() {
-            expect(fileIsImage('jp')).toBe(false);
-            expect(fileIsImage('pn')).toBe(false);
-            expect(fileIsImage('gi')).toBe(false);
-            expect(fileIsImage('jpgg')).toBe(false);
-            expect(fileIsImage('pngg')).toBe(false);
-            expect(fileIsImage('giff')).toBe(false);
+        Test.case('returns false for partial matches', function() {
+            Assert.equal(fileIsImage('jp'), false);
+            Assert.equal(fileIsImage('pn'), false);
+            Assert.equal(fileIsImage('gi'), false);
+            Assert.equal(fileIsImage('jpgg'), false);
+            Assert.equal(fileIsImage('pngg'), false);
+            Assert.equal(fileIsImage('giff'), false);
         });
 
-        test('should return false for extensions that contain image extensions', function() {
-            expect(fileIsImage('jpgx')).toBe(false);
-            expect(fileIsImage('xjpg')).toBe(false);
-            expect(fileIsImage('pngfile')).toBe(false);
-            expect(fileIsImage('mypng')).toBe(false);
-            expect(fileIsImage('gif123')).toBe(false);
-            expect(fileIsImage('123gif')).toBe(false);
+        Test.case('returns false for extensions that contain image extensions', function() {
+            Assert.equal(fileIsImage('jpgx'), false);
+            Assert.equal(fileIsImage('xjpg'), false);
+            Assert.equal(fileIsImage('pngfile'), false);
+            Assert.equal(fileIsImage('mypng'), false);
+            Assert.equal(fileIsImage('gif123'), false);
+            Assert.equal(fileIsImage('123gif'), false);
         });
 
-        test('should return false for numeric extensions', function() {
-            expect(fileIsImage('123')).toBe(false);
-            expect(fileIsImage('456')).toBe(false);
-            expect(fileIsImage('000')).toBe(false);
+        Test.case('returns false for numeric extensions', function() {
+            Assert.equal(fileIsImage('123'), false);
+            Assert.equal(fileIsImage('456'), false);
+            Assert.equal(fileIsImage('000'), false);
         });
 
-        test('should return false for special character extensions', function() {
-            expect(fileIsImage('!@#')).toBe(false);
-            expect(fileIsImage('$%^')).toBe(false);
-            expect(fileIsImage('&*()')).toBe(false);
-            expect(fileIsImage('+-=')).toBe(false);
+        Test.case('returns false for special character extensions', function() {
+            Assert.equal(fileIsImage('!@#'), false);
+            Assert.equal(fileIsImage('$%^'), false);
+            Assert.equal(fileIsImage('&*()'), false);
+            Assert.equal(fileIsImage('+-='), false);
         });
 
-        test('should handle edge case extensions', function() {
-            expect(fileIsImage('ico')).toBe(false);
-            expect(fileIsImage('psd')).toBe(false);
-            expect(fileIsImage('raw')).toBe(false);
-            expect(fileIsImage('cr2')).toBe(false);
-            expect(fileIsImage('nef')).toBe(false);
+        Test.case('handles edge case extensions', function() {
+            Assert.equal(fileIsImage('ico'), false);
+            Assert.equal(fileIsImage('psd'), false);
+            Assert.equal(fileIsImage('raw'), false);
+            Assert.equal(fileIsImage('cr2'), false);
+            Assert.equal(fileIsImage('nef'), false);
         });
 
-        test('should be case insensitive for all supported extensions', function() {
+        Test.case('is case insensitive for all supported extensions', function() {
             const supportedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'tiff', 'webp'];
 
             supportedExtensions.forEach(function(extension) {
-                expect(fileIsImage(extension.toLowerCase())).toBe(true);
-                expect(fileIsImage(extension.toUpperCase())).toBe(true);
+                Assert.equal(fileIsImage(extension.toLowerCase()), true);
+                Assert.equal(fileIsImage(extension.toUpperCase()), true);
             });
         });
     });

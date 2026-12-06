@@ -1,172 +1,214 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { Decimal } from '@nexus/source/numbers/Decimal';
 import { DecimalTransformer } from '@nexus/source/numbers/DecimalTransformer';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('DecimalTransformer', function() {
-    let transformer: DecimalTransformer;
+Test.group('DecimalTransformer', function() {
+    Test.group('to method (marshal to database)', function() {
+        Test.case('converts Decimal to string', function() {
+            const transformer = new DecimalTransformer();
 
-    beforeEach(function() {
-        transformer = new DecimalTransformer();
-    });
-
-    describe('to method (marshal to database)', function() {
-        it('should convert Decimal to string', function() {
             const decimal = new Decimal('123.45');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('123.45');
-            expect(typeof result).toBe('string');
+            Assert.equal(result, '123.45');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle integer Decimal values', function() {
+        Test.case('handles integer Decimal values', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal(100);
             const result = transformer.to(decimal);
 
-            expect(result).toBe('100');
+            Assert.equal(result, '100');
         });
 
-        it('should handle zero', function() {
+        Test.case('handles zero', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal(0);
             const result = transformer.to(decimal);
 
-            expect(result).toBe('0');
+            Assert.equal(result, '0');
         });
 
-        it('should handle negative values', function() {
+        Test.case('handles negative values', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('-456.78');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('-456.78');
+            Assert.equal(result, '-456.78');
         });
 
-        it('should handle very large numbers', function() {
+        Test.case('handles very large numbers', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('999999999999999999.99');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('999999999999999999.99');
+            Assert.equal(result, '999999999999999999.99');
         });
 
-        it('should handle very small numbers', function() {
+        Test.case('handles very small numbers', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('0.000000001');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('1e-9'); // Decimal.js uses scientific notation for very small numbers
+            Assert.equal(result, '1e-9'); // Decimal.js uses scientific notation for very small numbers
         });
 
-        it('should handle scientific notation', function() {
+        Test.case('handles scientific notation', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('1.23e10');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('12300000000');
+            Assert.equal(result, '12300000000');
         });
 
-        it('should return null for undefined input', function() {
+        Test.case('returns null for undefined input', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.to(undefined);
 
-            expect(result).toBeNull();
+            Assert.equal(result, null);
         });
 
-        it('should handle Decimal created from string', function() {
+        Test.case('handles Decimal created from string', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('42.123456789');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('42.123456789');
+            Assert.equal(result, '42.123456789');
         });
 
-        it('should handle Decimal with many decimal places', function() {
+        Test.case('handles Decimal with many decimal places', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('1.123456789012345');
             const result = transformer.to(decimal);
 
-            expect(result).toBe('1.123456789012345');
+            Assert.equal(result, '1.123456789012345');
         });
     });
 
-    describe('from method (unmarshal from database)', function() {
-        it('should convert string to Decimal', function() {
+    Test.group('from method (unmarshal from database)', function() {
+        Test.case('converts string to Decimal', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('123.45');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('123.45');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '123.45');
         });
 
-        it('should handle integer strings', function() {
+        Test.case('handles integer strings', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('100');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('100');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '100');
         });
 
-        it('should handle zero string', function() {
+        Test.case('handles zero string', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('0');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('0');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '0');
         });
 
-        it('should handle negative value strings', function() {
+        Test.case('handles negative value strings', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('-456.78');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('-456.78');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '-456.78');
         });
 
-        it('should handle very large number strings', function() {
+        Test.case('handles very large number strings', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('999999999999999999.99');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('999999999999999999.99');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '999999999999999999.99');
         });
 
-        it('should handle very small number strings', function() {
+        Test.case('handles very small number strings', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('0.000000001');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('1e-9'); // Decimal.js normalizes to scientific notation
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '1e-9'); // Decimal.js normalizes to scientific notation
         });
 
-        it('should return null for null input', function() {
+        Test.case('returns null for null input', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from(null);
 
-            expect(result).toBeNull();
+            Assert.equal(result, null);
         });
 
-        it('should return null for undefined input', function() {
+        Test.case('returns null for undefined input', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from(undefined);
 
-            expect(result).toBeNull();
+            Assert.equal(result, null);
         });
 
-        it('should handle strings with many decimal places', function() {
+        Test.case('handles strings with many decimal places', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('1.123456789012345');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('1.123456789012345');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '1.123456789012345');
         });
 
-        it('should handle scientific notation strings', function() {
+        Test.case('handles scientific notation strings', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('1.23e10');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('12300000000');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '12300000000');
         });
 
-        it('should handle string numbers with leading zeros', function() {
+        Test.case('handles string numbers with leading zeros', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('000123.45');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('123.45');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '123.45');
         });
 
-        it('should handle string with just decimal point', function() {
+        Test.case('handles string with just decimal point', function() {
+            const transformer = new DecimalTransformer();
+
             const result = transformer.from('0.0');
 
-            expect(result).toBeInstanceOf(Decimal);
-            expect(result?.toString()).toBe('0');
+            Assert.instanceOf(result, Decimal);
+            Assert.equal(result?.toString(), '0');
         });
     });
 
-    describe('roundtrip transformation', function() {
-        it('should maintain precision through roundtrip transformation', function() {
+    Test.group('roundtrip transformation', function() {
+        Test.case('maintains precision through roundtrip transformation', function() {
+            const transformer = new DecimalTransformer();
+
             const originalValue = '123.456789';
             const decimal = transformer.from(originalValue);
             // Fail loudly on a null so the roundtrip below is testing a real value
@@ -175,11 +217,13 @@ describe('DecimalTransformer', function() {
             const stringValue = transformer.to(decimal);
             const roundtripDecimal = transformer.from(stringValue);
 
-            expect(stringValue).toBe(originalValue);
-            expect(roundtripDecimal?.toString()).toBe(originalValue);
+            Assert.equal(stringValue, originalValue);
+            Assert.equal(roundtripDecimal?.toString(), originalValue);
         });
 
-        it('should handle multiple roundtrips without losing precision', function() {
+        Test.case('handles multiple roundtrips without losing precision', function() {
+            const transformer = new DecimalTransformer();
+
             const originalValue = '999.123456789012345';
 
             let current = transformer.from(originalValue);
@@ -192,10 +236,12 @@ describe('DecimalTransformer', function() {
                 current = transformer.from(stringified);
             }
 
-            expect(current?.toString()).toBe(originalValue);
+            Assert.equal(current?.toString(), originalValue);
         });
 
-        it('should handle negative values in roundtrip', function() {
+        Test.case('handles negative values in roundtrip', function() {
+            const transformer = new DecimalTransformer();
+
             const originalValue = '-456.789';
             const decimal = transformer.from(originalValue);
             if(!decimal) throw new Error(`from('${originalValue}') returned null`);
@@ -203,11 +249,13 @@ describe('DecimalTransformer', function() {
             const stringValue = transformer.to(decimal);
             const roundtripDecimal = transformer.from(stringValue);
 
-            expect(stringValue).toBe(originalValue);
-            expect(roundtripDecimal?.toString()).toBe(originalValue);
+            Assert.equal(stringValue, originalValue);
+            Assert.equal(roundtripDecimal?.toString(), originalValue);
         });
 
-        it('should handle zero in roundtrip', function() {
+        Test.case('handles zero in roundtrip', function() {
+            const transformer = new DecimalTransformer();
+
             const originalValue = '0';
             const decimal = transformer.from(originalValue);
             if(!decimal) throw new Error(`from('${originalValue}') returned null`);
@@ -215,73 +263,89 @@ describe('DecimalTransformer', function() {
             const stringValue = transformer.to(decimal);
             const roundtripDecimal = transformer.from(stringValue);
 
-            expect(stringValue).toBe('0');
-            expect(roundtripDecimal?.toString()).toBe('0');
+            Assert.equal(stringValue, '0');
+            Assert.equal(roundtripDecimal?.toString(), '0');
         });
     });
 
-    describe('edge cases and error handling', function() {
-        it('should handle invalid number strings gracefully', function() {
-            expect(() => transformer.from('invalid')).toThrow();
-            expect(() => transformer.from('123.45.67')).toThrow();
-            expect(() => transformer.from('abc123')).toThrow();
+    Test.group('edge cases and error handling', function() {
+        Test.case('handles invalid number strings gracefully', function() {
+            const transformer = new DecimalTransformer();
+
+            Assert.throws(() => transformer.from('invalid'));
+            Assert.throws(() => transformer.from('123.45.67'));
+            Assert.throws(() => transformer.from('abc123'));
         });
 
-        it('should handle empty string', function() {
-            expect(() => transformer.from('')).toThrow();
+        Test.case('handles empty string', function() {
+            const transformer = new DecimalTransformer();
+
+            Assert.throws(() => transformer.from(''));
         });
 
-        it('should handle whitespace strings', function() {
-            expect(() => transformer.from('   ')).toThrow();
+        Test.case('handles whitespace strings', function() {
+            const transformer = new DecimalTransformer();
+
+            Assert.throws(() => transformer.from('   '));
         });
 
-        it('should reject non-finite values rather than carry them', function() {
+        Test.case('rejects non-finite values rather than carry them', function() {
+            const transformer = new DecimalTransformer();
+
             /*
              * `decimal.js` represented these and this test used to assert that it did, which
              * described the library rather than anything the database needs: no `decimal` column
              * accepts `Infinity` as a literal, so a value arriving this way was already lost by the
              * time it reached storage. Throwing turns a silent corruption into a loud one.
              */
-            expect(function() {
+            Assert.throws(function() {
                 transformer.from('Infinity');
-            }).toThrow();
-            expect(function() {
+            });
+            Assert.throws(function() {
                 transformer.from('-Infinity');
-            }).toThrow();
-            expect(function() {
+            });
+            Assert.throws(function() {
                 transformer.from('NaN');
-            }).toThrow();
+            });
         });
     });
 
-    describe('type compatibility', function() {
-        it('should implement ValueTransformer interface', function() {
-            expect(transformer.to).toBeDefined();
-            expect(transformer.from).toBeDefined();
-            expect(typeof transformer.to).toBe('function');
-            expect(typeof transformer.from).toBe('function');
+    Test.group('type compatibility', function() {
+        Test.case('implements ValueTransformer interface', function() {
+            const transformer = new DecimalTransformer();
+
+            Assert.notEqual(transformer.to, undefined);
+            Assert.notEqual(transformer.from, undefined);
+            Assert.equal(typeof transformer.to, 'function');
+            Assert.equal(typeof transformer.from, 'function');
         });
 
-        it('should return correct types', function() {
+        Test.case('returns correct types', function() {
+            const transformer = new DecimalTransformer();
+
             const decimal = new Decimal('123.45');
             const toResult = transformer.to(decimal);
             const fromResult = transformer.from('123.45');
 
-            expect(typeof toResult).toBe('string');
-            expect(fromResult).toBeInstanceOf(Decimal);
+            Assert.equal(typeof toResult, 'string');
+            Assert.instanceOf(fromResult, Decimal);
         });
 
-        it('should handle null returns correctly', function() {
+        Test.case('handles null returns correctly', function() {
+            const transformer = new DecimalTransformer();
+
             const toResult = transformer.to(undefined);
             const fromResult = transformer.from(null);
 
-            expect(toResult).toBeNull();
-            expect(fromResult).toBeNull();
+            Assert.equal(toResult, null);
+            Assert.equal(fromResult, null);
         });
     });
 
-    describe('precision and accuracy', function() {
-        it('should maintain high precision decimals', function() {
+    Test.group('precision and accuracy', function() {
+        Test.case('maintains high precision decimals', function() {
+            const transformer = new DecimalTransformer();
+
             const highPrecision = '123.123456789012345678901234567890';
             const decimal = transformer.from(highPrecision);
             if(!decimal) throw new Error(`from('${highPrecision}') returned null`);
@@ -289,27 +353,31 @@ describe('DecimalTransformer', function() {
             const result = transformer.to(decimal);
 
             // Decimal.js might limit precision, so we check what it actually stores
-            expect(result).toBe(decimal.toString());
+            Assert.equal(result, decimal.toString());
         });
 
-        it('should handle financial precision (2 decimal places)', function() {
+        Test.case('handles financial precision (2 decimal places)', function() {
+            const transformer = new DecimalTransformer();
+
             const financial = '1234.56';
             const decimal = transformer.from(financial);
             if(!decimal) throw new Error(`from('${financial}') returned null`);
 
             const result = transformer.to(decimal);
 
-            expect(result).toBe(financial);
+            Assert.equal(result, financial);
         });
 
-        it('should handle cryptocurrency precision (8 decimal places)', function() {
+        Test.case('handles cryptocurrency precision (8 decimal places)', function() {
+            const transformer = new DecimalTransformer();
+
             const crypto = '0.12345678';
             const decimal = transformer.from(crypto);
             if(!decimal) throw new Error(`from('${crypto}') returned null`);
 
             const result = transformer.to(decimal);
 
-            expect(result).toBe(crypto);
+            Assert.equal(result, crypto);
         });
     });
 });

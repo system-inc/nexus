@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToBase64, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 
@@ -14,17 +14,7 @@ export async function readableStreamToBase64(readableStream: ReadableStream<Uint
         chunks.push(value);
     }
 
-    // Concatenate all chunks into a single Uint8Array buffer
-    const buffer = new Uint8Array(chunks.reduce((accumulated, chunk) => accumulated + chunk.length, 0));
-    let offset = 0;
-    for(const chunk of chunks) {
-        buffer.set(chunk, offset);
-        offset += chunk.length;
-    }
-
-    // Convert the buffer to a Base64 string
-    const base64String = bytesToBase64(buffer);
-    return base64String;
+    return bytesToBase64(concatenateBytes(chunks));
 }
 
 export function transformJsonToBytes<JsonType>() {
@@ -39,13 +29,21 @@ export function transformJsonToBytes<JsonType>() {
     });
 }
 
+// Writes the bytes a stream ended with that made no whole frame to the console.
+function consoleLeftOver(message: string, leftOverLength: number): void {
+    console.error(message, leftOverLength);
+}
+
 /**
  * Splits a byte stream of `<length>:<json>` frames back into the values `transformJsonToBytes` wrote.
  *
  * The values come out `unknown`: the bytes arrived from outside, so the reader checks what each one
  * is before relying on it, rather than the transform claiming a type it never verified.
  */
-export function transformBytesToJson(): TransformStream<Uint8Array, unknown> {
+export function transformBytesToJson(
+    // Where the count of bytes left over at the end goes, the console unless a test passes its own writer to read it.
+    writeLeftOver: (message: string, leftOverLength: number) => void = consoleLeftOver,
+): TransformStream<Uint8Array, unknown> {
     const buffer = new DynamicBuffer();
     const textDecoder = new TextDecoder();
     const colonCharacterCode = ':'.charCodeAt(0);
@@ -106,7 +104,7 @@ export function transformBytesToJson(): TransformStream<Uint8Array, unknown> {
         },
         flush: function() {
             if(buffer.length() > 0) {
-                console.error('data left over', buffer.length());
+                writeLeftOver('data left over', buffer.length());
             }
         },
     });

@@ -2,97 +2,99 @@
 import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { Secret } from '@nexus/source/security/secrets/Secret';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('Secret', function() {
-    describe('reveal', function() {
-        test('round-trips the wrapped value', function() {
+Test.group('Secret', function() {
+    Test.group('reveal', function() {
+        Test.case('round-trips the wrapped value', function() {
             const secret = new Secret('hunter2');
-            expect(secret.reveal()).toBe('hunter2');
+            Assert.equal(secret.reveal(), 'hunter2');
         });
 
-        test('works with non-string payloads', function() {
+        Test.case('works with non-string payloads', function() {
             const payload = { apiKey: 'abc', region: 'us-east' };
             const secret = new Secret(payload);
-            expect(secret.reveal()).toBe(payload);
+            Assert.same(secret.reveal(), payload);
         });
     });
 
-    describe('redaction', function() {
-        test('JSON.stringify renders [redacted]', function() {
+    Test.group('redaction', function() {
+        Test.case('JSON.stringify renders [redacted]', function() {
             const secret = new Secret('hunter2');
-            expect(JSON.stringify(secret)).toBe('"[redacted]"');
+            Assert.equal(JSON.stringify(secret), '"[redacted]"');
         });
 
-        test('JSON.stringify of a containing object redacts the field', function() {
+        Test.case('JSON.stringify of a containing object redacts the field', function() {
             const secret = new Secret('hunter2');
             const wrapper = { name: 'svc', secret };
-            expect(JSON.stringify(wrapper)).toBe('{"name":"svc","secret":"[redacted]"}');
+            Assert.equal(JSON.stringify(wrapper), '{"name":"svc","secret":"[redacted]"}');
         });
 
-        test('template literal renders [redacted]', function() {
+        Test.case('template literal renders [redacted]', function() {
             const secret = new Secret('hunter2');
             // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- interpolating a Secret is what this test proves redacts
-            expect(`value=${secret}`).toBe('value=[redacted]');
+            Assert.equal(`value=${secret}`, 'value=[redacted]');
         });
 
-        test('String() renders [redacted]', function() {
+        Test.case('String() renders [redacted]', function() {
             const secret = new Secret('hunter2');
-            expect(String(secret)).toBe('[redacted]');
+            Assert.equal(String(secret), '[redacted]');
         });
 
-        test('util.inspect renders Secret([redacted])', function() {
+        Test.case('util.inspect renders Secret([redacted])', function() {
             const secret = new Secret('hunter2');
-            expect(NodeUtil.inspect(secret)).toBe('Secret([redacted])');
+            Assert.equal(NodeUtil.inspect(secret), 'Secret([redacted])');
         });
 
-        test('inspect of a containing object does not leak the value', function() {
+        Test.case('inspect of a containing object does not leak the value', function() {
             const secret = new Secret('hunter2');
             const wrapper = { name: 'svc', secret };
             const out = NodeUtil.inspect(wrapper);
-            expect(out).not.toContain('hunter2');
-            expect(out).toContain('Secret([redacted])');
+            Assert.doesNotContain(out, 'hunter2');
+            Assert.contains(out, 'Secret([redacted])');
         });
     });
 
-    describe('enumeration', function() {
-        test('Object.keys does not reveal the value', function() {
+    Test.group('enumeration', function() {
+        Test.case('Object.keys does not reveal the value', function() {
             const secret = new Secret('hunter2');
-            expect(Object.keys(secret)).toEqual([]);
+            Assert.equal(Object.keys(secret), []);
         });
 
-        test('Object.entries does not reveal the value', function() {
+        Test.case('Object.entries does not reveal the value', function() {
             const secret = new Secret('hunter2');
-            expect(Object.entries(secret)).toEqual([]);
+            Assert.equal(Object.entries(secret), []);
         });
 
-        test('spread copies nothing enumerable', function() {
+        Test.case('spread copies nothing enumerable', function() {
             const secret = new Secret('hunter2');
             // eslint-disable-next-line @typescript-eslint/no-misused-spread -- spreading the instance is what this test asserts copies nothing
             const spread = { ...secret };
-            expect(Object.keys(spread)).toEqual([]);
-            expect(JSON.stringify(spread)).toBe('{}');
+            Assert.equal(Object.keys(spread), []);
+            Assert.equal(JSON.stringify(spread), '{}');
         });
     });
 
-    describe('map', function() {
-        test('produces a new Secret holding the transformed value', function() {
+    Test.group('map', function() {
+        Test.case('produces a new Secret holding the transformed value', function() {
             const secret = new Secret('hunter2');
             const upper = secret.map((revealedValue) => revealedValue.toUpperCase());
-            expect(upper).toBeInstanceOf(Secret);
-            expect(upper.reveal()).toBe('HUNTER2');
+            Assert.instanceOf(upper, Secret);
+            Assert.equal(upper.reveal(), 'HUNTER2');
         });
 
-        test('map result also redacts on serialization', function() {
+        Test.case('map result also redacts on serialization', function() {
             const secret = new Secret('hunter2').map((revealedValue) => revealedValue.length);
-            expect(JSON.stringify(secret)).toBe('"[redacted]"');
-            expect(secret.reveal()).toBe(7);
+            Assert.equal(JSON.stringify(secret), '"[redacted]"');
+            Assert.equal(secret.reveal(), 7);
         });
 
-        test('map does not mutate the original', function() {
+        Test.case('map does not mutate the original', function() {
             const secret = new Secret('hunter2');
             secret.map((revealedValue) => revealedValue.toUpperCase());
-            expect(secret.reveal()).toBe('hunter2');
+            Assert.equal(secret.reveal(), 'hunter2');
         });
     });
 });

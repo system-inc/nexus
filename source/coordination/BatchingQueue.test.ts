@@ -1,316 +1,360 @@
 // Dependencies - Nexus
 import { BatchingQueue } from '@nexus/source/coordination/BatchingQueue';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('BatchingQueue', function() {
-    // A mock with no implementation returns undefined, so its type says so. Typed `=> void`, it would be
-    // passed where the queue reads the return, and void may hide a value (adamic/no-void-widening)
-    let onFlushSpy: jest.MockedFunction<(items: string[]) => undefined>;
+// What a queue under test flushed: the callback to hand it, typed as the queue takes it, and each batch it was called
+// with, oldest first.
+interface FlushRecorderInterface<Item> {
+    readonly onFlush: (items: Item[]) => void | Promise<void>;
+    readonly batches: Item[][];
+}
 
-    beforeEach(function() {
-        jest.useFakeTimers();
-        onFlushSpy = jest.fn<undefined, [string[]]>();
-    });
+function flushRecorder<Item>(): FlushRecorderInterface<Item> {
+    const batches: Item[][] = [];
+    return {
+        onFlush: function(items) {
+            batches.push(items);
+        },
+        batches,
+    };
+}
 
-    afterEach(function() {
-        jest.useRealTimers();
-        jest.clearAllMocks();
-    });
-
-    describe('constructor', function() {
-        it('should create queue with specified parameters', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy, 10);
-            expect(queue).toBeInstanceOf(BatchingQueue);
+Test.group('BatchingQueue', function() {
+    Test.group('constructor', function() {
+        Test.case('creates queue with specified parameters', function(testContext) {
+            const queue = new BatchingQueue(1000, flushRecorder<string>().onFlush, 10, testContext.clock);
+            Assert.instanceOf(queue, BatchingQueue);
         });
 
-        it('should create queue without maximumBatchSize', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
-            expect(queue).toBeInstanceOf(BatchingQueue);
+        Test.case('creates queue without maximumBatchSize', function() {
+            const queue = new BatchingQueue(1000, flushRecorder<string>().onFlush);
+            Assert.instanceOf(queue, BatchingQueue);
         });
     });
 
-    describe('push method', function() {
-        it('should add item to queue', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+    Test.group('push method', function() {
+        Test.case('adds item to queue', function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, testContext.clock);
 
             queue.push('item1');
 
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            Assert.equal(flushes.batches, []);
         });
 
-        it('should flush when maximumBatchSize is reached', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy, 2);
+        Test.case('flushes when maximumBatchSize is reached', function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, 2, testContext.clock);
 
             queue.push('item1');
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            Assert.equal(flushes.batches, []);
 
             queue.push('item2');
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
+            Assert.equal(flushes.batches, [['item1', 'item2']]);
         });
 
-        it('should reset timeout when new item is added', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('resets timeout when new item is added', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
-            jest.advanceTimersByTime(500);
+            clock.advance(500);
 
             queue.push('item2');
-            jest.advanceTimersByTime(500);
+            clock.advance(500);
 
             // Should not flush yet as timeout was reset
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            Assert.equal(flushes.batches, []);
 
-            jest.advanceTimersByTime(500);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
+            clock.advance(500);
+            Assert.equal(flushes.batches, [['item1', 'item2']]);
         });
 
-        it('should not push items when canceled', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case("doesn't push items when canceled", function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.cancel();
             queue.push('item1');
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            clock.advance(1000);
+            Assert.equal(flushes.batches, []);
         });
     });
 
-    describe('timeout flushing', function() {
-        it('should flush after timeout duration', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+    Test.group('timeout flushing', function() {
+        Test.case('flushes after timeout duration', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            Assert.equal(flushes.batches, []);
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
+            clock.advance(1000);
+            Assert.equal(flushes.batches, [['item1']]);
         });
 
-        it('should flush multiple items after timeout', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('flushes multiple items after timeout', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
             queue.push('item2');
             queue.push('item3');
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2', 'item3']);
+            clock.advance(1000);
+            Assert.equal(flushes.batches, [['item1', 'item2', 'item3']]);
         });
 
-        it('should handle different timeout durations', function() {
-            const queue = new BatchingQueue(500, onFlushSpy);
+        Test.case('handles different timeout durations', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(500, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
 
-            jest.advanceTimersByTime(400);
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            clock.advance(400);
+            Assert.equal(flushes.batches, []);
 
-            jest.advanceTimersByTime(100);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
+            clock.advance(100);
+            Assert.equal(flushes.batches, [['item1']]);
         });
     });
 
-    describe('flush method', function() {
-        it('should flush items immediately', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+    Test.group('flush method', function() {
+        Test.case('flushes items immediately', function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, testContext.clock);
 
             queue.push('item1');
             queue.push('item2');
             queue.flush();
 
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
+            Assert.equal(flushes.batches, [['item1', 'item2']]);
         });
 
-        it('should clear timeout when flushing manually', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('clears timeout when flushing manually', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
             queue.flush();
+            Assert.equal(clock.pendingCount(), 0);
 
             // Advance time to see if timeout still fires
-            jest.advanceTimersByTime(1000);
+            clock.advance(1000);
 
-            expect(onFlushSpy).toHaveBeenCalledTimes(1);
+            Assert.count(flushes.batches, 1);
         });
 
-        it('should not flush when queue is empty', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case("doesn't flush when queue is empty", function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, testContext.clock);
 
             queue.flush();
 
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            Assert.equal(flushes.batches, []);
         });
 
-        it('should clear queue after flushing', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('clears queue after flushing', function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, testContext.clock);
 
             queue.push('item1');
             queue.flush();
             queue.flush(); // Second flush should do nothing
 
-            expect(onFlushSpy).toHaveBeenCalledTimes(1);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
+            Assert.equal(flushes.batches, [['item1']]);
         });
     });
 
-    describe('cancel method', function() {
-        it('should cancel queue and clear items', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+    Test.group('cancel method', function() {
+        Test.case('cancels queue and clears items', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
             queue.push('item2');
             queue.cancel();
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            clock.advance(1000);
+            Assert.equal(flushes.batches, []);
         });
 
-        it('should clear timeout when canceling', function() {
-            const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('clears timeout when canceling', function(testContext) {
+            const clock = testContext.clock;
+            const queue = new BatchingQueue(1000, flushRecorder<string>().onFlush, undefined, clock);
 
             queue.push('item1');
+            Assert.equal(clock.pendingCount(), 1);
             queue.cancel();
 
-            expect(clearTimeoutSpy).toHaveBeenCalled();
+            Assert.equal(clock.pendingCount(), 0);
         });
 
-        it('should prevent new items from being added after cancel', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('prevents new items from being added after cancel', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.cancel();
             queue.push('item1');
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            clock.advance(1000);
+            Assert.equal(flushes.batches, []);
         });
     });
 
-    describe('reset method', function() {
-        it('should reset canceled state', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+    Test.group('reset method', function() {
+        Test.case('resets canceled state', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.cancel();
             queue.reset();
             queue.push('item1');
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
+            clock.advance(1000);
+            Assert.equal(flushes.batches, [['item1']]);
         });
     });
 
-    describe('complex scenarios', function() {
-        it('should handle mixed push and flush operations', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy, 3);
+    Test.group('complex scenarios', function() {
+        Test.case('handles mixed push and flush operations', function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, 3, testContext.clock);
 
             queue.push('item1');
             queue.push('item2');
 
             // Manual flush
             queue.flush();
-            expect(onFlushSpy).toHaveBeenNthCalledWith(1, ['item1', 'item2']);
+            Assert.equal(flushes.batches, [['item1', 'item2']]);
 
             // Add more items
             queue.push('item3');
             queue.push('item4');
             queue.push('item5'); // Should trigger maximumBatchSize flush
 
-            expect(onFlushSpy).toHaveBeenNthCalledWith(2, ['item3', 'item4', 'item5']);
-            expect(onFlushSpy).toHaveBeenCalledTimes(2);
+            Assert.equal(flushes.batches, [
+                ['item1', 'item2'],
+                ['item3', 'item4', 'item5'],
+            ]);
         });
 
-        it('should handle rapid consecutive pushes under maximumBatchSize', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy, 5);
+        Test.case('handles rapid consecutive pushes under maximumBatchSize', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, 5, clock);
 
             queue.push('item1');
             queue.push('item2');
             queue.push('item3');
 
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2', 'item3']);
+            clock.advance(1000);
+            Assert.equal(flushes.batches, [['item1', 'item2', 'item3']]);
         });
 
-        it('should handle timeout after maximumBatchSize flush', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy, 2);
+        Test.case('handles timeout after maximumBatchSize flush', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, 2, clock);
 
             // Trigger maximumBatchSize flush
             queue.push('item1');
             queue.push('item2');
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2']);
+            Assert.equal(flushes.batches, [['item1', 'item2']]);
 
             // Add new item that should flush on timeout
             queue.push('item3');
-            jest.advanceTimersByTime(1000);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item3']);
-
-            expect(onFlushSpy).toHaveBeenCalledTimes(2);
+            clock.advance(1000);
+            Assert.equal(flushes.batches, [['item1', 'item2'], ['item3']]);
         });
 
-        it('should handle multiple timeout resets', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy);
+        Test.case('handles multiple timeout resets', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
-            jest.advanceTimersByTime(500);
+            clock.advance(500);
 
             queue.push('item2');
-            jest.advanceTimersByTime(500);
+            clock.advance(500);
 
             queue.push('item3');
-            jest.advanceTimersByTime(500);
+            clock.advance(500);
 
             // Should not have flushed yet
-            expect(onFlushSpy).not.toHaveBeenCalled();
+            Assert.equal(flushes.batches, []);
 
-            jest.advanceTimersByTime(500);
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1', 'item2', 'item3']);
+            clock.advance(500);
+            Assert.equal(flushes.batches, [['item1', 'item2', 'item3']]);
         });
     });
 
-    describe('edge cases', function() {
-        it('should handle zero timeout duration', function() {
-            const queue = new BatchingQueue(0, onFlushSpy);
+    Test.group('edge cases', function() {
+        Test.case('handles zero timeout duration', function(testContext) {
+            const clock = testContext.clock;
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(0, flushes.onFlush, undefined, clock);
 
             queue.push('item1');
-            jest.advanceTimersByTime(0);
+            clock.advance(0);
 
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
+            Assert.equal(flushes.batches, [['item1']]);
         });
 
-        it('should handle maximumBatchSize of 1', function() {
-            const queue = new BatchingQueue(1000, onFlushSpy, 1);
+        Test.case('handles maximumBatchSize of 1', function(testContext) {
+            const flushes = flushRecorder<string>();
+            const queue = new BatchingQueue(1000, flushes.onFlush, 1, testContext.clock);
 
             queue.push('item1');
-            expect(onFlushSpy).toHaveBeenCalledWith(['item1']);
+            Assert.equal(flushes.batches, [['item1']]);
 
             queue.push('item2');
-            expect(onFlushSpy).toHaveBeenCalledWith(['item2']);
-
-            expect(onFlushSpy).toHaveBeenCalledTimes(2);
+            Assert.equal(flushes.batches, [['item1'], ['item2']]);
         });
 
-        it('should handle onFlush callback throwing error', function() {
-            const errorCallback = jest.fn().mockImplementation(function() {
+        Test.case('handles onFlush callback throwing error', function(testContext) {
+            const errorCallback = testContext.fake(function(): never {
                 throw new Error('Flush error');
             });
-            const queue = new BatchingQueue(1000, errorCallback);
+            const queue = new BatchingQueue<string>(1000, errorCallback, undefined, testContext.clock);
 
-            expect(function() {
-                queue.push('item1');
-                queue.flush();
-            }).toThrow('Flush error');
+            Assert.throws(
+                function() {
+                    queue.push('item1');
+                    queue.flush();
+                },
+                { message: /Flush error/u },
+            );
+            Assert.count(errorCallback.calls, 1);
         });
 
-        it('should handle different data types', function() {
-            const numberQueue = new BatchingQueue<number>(1000, jest.fn());
-            const objectQueue = new BatchingQueue<{ id: number }>(1000, jest.fn());
+        Test.case('handles different data types', function(testContext) {
+            const clock = testContext.clock;
+            const numberFlushes = flushRecorder<number>();
+            const objectFlushes = flushRecorder<{ id: number }>();
+            const numberQueue = new BatchingQueue(1000, numberFlushes.onFlush, undefined, clock);
+            const objectQueue = new BatchingQueue(1000, objectFlushes.onFlush, undefined, clock);
 
             numberQueue.push(1);
             objectQueue.push({ id: 1 });
 
-            // Should not throw errors
-            expect(function() {
-                numberQueue.flush();
-                objectQueue.flush();
-            }).not.toThrow();
+            numberQueue.flush();
+            objectQueue.flush();
+
+            Assert.equal(numberFlushes.batches, [[1]]);
+            Assert.equal(objectFlushes.batches, [[{ id: 1 }]]);
         });
     });
 });

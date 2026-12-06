@@ -1,4 +1,6 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 import { TypedKey } from '@nexus/source/types/TypedKey';
 
 class TestKey<T> extends TypedKey<T, 'test'> {
@@ -7,12 +9,12 @@ class TestKey<T> extends TypedKey<T, 'test'> {
     }
 }
 
-describe('TypedKey', function() {
-    it('stores the identifier', function() {
-        expect(TestKey.create<string>('alpha').identifier).toBe('alpha');
+Test.group('TypedKey', function() {
+    Test.case('stores the identifier', function() {
+        Assert.equal(TestKey.create<string>('alpha').identifier, 'alpha');
     });
 
-    it('permits duplicate names at the base level', function() {
+    Test.case('permits duplicate names at the base level', function() {
         /*
          * TypedKey itself does not enforce uniqueness — subclasses that
          * write to keyed stores (RequestContextKey, WebSocketInfoKey)
@@ -21,7 +23,7 @@ describe('TypedKey', function() {
          * repeated lookups with the same name are benign and sometimes
          * required (dynamic bindings).
          */
-        expect(() => TestKey.create<string>('shared')).not.toThrow();
-        expect(() => TestKey.create<string>('shared')).not.toThrow();
+        TestKey.create<string>('shared');
+        TestKey.create<string>('shared');
     });
 });

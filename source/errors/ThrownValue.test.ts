@@ -1,45 +1,47 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { errorFromUnknown, errorMessage } from '@nexus/source/errors/ThrownValue';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('ThrownValue', function() {
-    describe('errorMessage', function() {
-        it('should return the message of an Error', function() {
-            expect(errorMessage(new Error('The disk is full'))).toBe('The disk is full');
+Test.group('ThrownValue', function() {
+    Test.group('errorMessage', function() {
+        Test.case('returns the message of an Error', function() {
+            Assert.equal(errorMessage(new Error('The disk is full')), 'The disk is full');
         });
 
-        it('should return the message of an Error subclass', function() {
-            expect(errorMessage(new TypeError('Not a function'))).toBe('Not a function');
+        Test.case('returns the message of an Error subclass', function() {
+            Assert.equal(errorMessage(new TypeError('Not a function')), 'Not a function');
         });
 
-        it('should return a thrown string as itself', function() {
-            expect(errorMessage('timeout')).toBe('timeout');
+        Test.case('returns a thrown string as itself', function() {
+            Assert.equal(errorMessage('timeout'), 'timeout');
         });
 
-        it('should return the string form of a value that is not an Error', function() {
-            expect(errorMessage(undefined)).toBe('undefined');
-            expect(errorMessage(null)).toBe('null');
-            expect(errorMessage(42)).toBe('42');
-            expect(errorMessage({ message: 'Looks like an Error' })).toBe('[object Object]');
+        Test.case('returns the string form of a value that is not an Error', function() {
+            Assert.equal(errorMessage(undefined), 'undefined');
+            Assert.equal(errorMessage(null), 'null');
+            Assert.equal(errorMessage(42), '42');
+            Assert.equal(errorMessage({ message: 'Looks like an Error' }), '[object Object]');
         });
     });
 
-    describe('errorFromUnknown', function() {
-        it('should return the same instance when given an Error', function() {
+    Test.group('errorFromUnknown', function() {
+        Test.case('returns the same instance when given an Error', function() {
             const error = new RangeError('Out of range');
 
-            expect(errorFromUnknown(error)).toBe(error);
+            Assert.same(errorFromUnknown(error), error);
         });
 
-        it('should wrap a thrown string in an Error with that message', function() {
+        Test.case('wraps a thrown string in an Error with that message', function() {
             const error = errorFromUnknown('timeout');
 
-            expect(error).toBeInstanceOf(Error);
-            expect(error.message).toBe('timeout');
+            Assert.instanceOf(error, Error);
+            Assert.equal(error.message, 'timeout');
         });
 
-        it('should wrap a value that is not an Error in an Error with its string form', function() {
-            expect(errorFromUnknown(undefined).message).toBe('undefined');
-            expect(errorFromUnknown(7).message).toBe('7');
+        Test.case('wraps a value that is not an Error in an Error with its string form', function() {
+            Assert.equal(errorFromUnknown(undefined).message, 'undefined');
+            Assert.equal(errorFromUnknown(7).message, '7');
         });
     });
 });

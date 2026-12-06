@@ -2,39 +2,82 @@
 import {
     CommandLineInterface,
     type CommandLineInterfaceCommandInterface,
+    type CommandLineInterfaceSystemInterface,
     type DeclaredCommandInterface,
     declaredCommand,
 } from '@nexus/source/command-line/CommandLineInterface';
+import { noOperation } from '@nexus/source/coordination/Function';
+import { Assert } from '@nexus/source/errors/Assert';
+import type { TestContext } from '@nexus/source/testing/Test';
+import { Test } from '@nexus/source/testing/Test';
+import type { TestFakeType } from '@nexus/source/testing/TestFake';
 
-// A CLI with one command, run as though typed at a shell with the given arguments.
+// A CLI with one command, run through the system it is handed.
 class TestCommandLineInterface extends CommandLineInterface {
     title = 'Test';
     commands: Record<string, CommandLineInterfaceCommandInterface>;
 
-    constructor(command: CommandLineInterfaceCommandInterface) {
-        super();
+    constructor(command: CommandLineInterfaceCommandInterface, system: CommandLineInterfaceSystemInterface) {
+        super(system);
         this.commands = { check: command };
     }
+}
+
+// What a CLI run through a test system wrote, a line to each entry.
+interface TestSystemWrittenInterface {
+    readonly printed: string[];
+    readonly refused: string[];
+}
+
+// The error a test system's exit throws, so an exit ends the run where a test sees it.
+const exitedMessage = 'exit 1';
+
+/*
+ * A system for a CLI run as though typed at a shell with the given arguments: it keeps what the CLI writes in written,
+ * and its exit throws rather than ending the process.
+ */
+function testSystem(commandLineArguments: string[]): {
+    system: CommandLineInterfaceSystemInterface;
+    written: TestSystemWrittenInterface;
+} {
+    const written: TestSystemWrittenInterface = { printed: [], refused: [] };
+    return {
+        system: {
+            commandLineArguments: function() {
+                return [...commandLineArguments];
+            },
+            writeOutput: function(text) {
+                written.printed.push(text);
+            },
+            writeError: function(text) {
+                written.refused.push(text);
+            },
+            exit: function(code) {
+                throw new Error(`exit ${String(code)}`);
+            },
+        },
+        written,
+    };
+}
+
+// A command's run, typed as a command's run is, that does nothing: a fake, so a test can see what it was handed.
+type FakeRunType = TestFakeType<[string[]], void | Promise<void>>;
+
+function fakeRun(testContext: TestContext): FakeRunType {
+    return testContext.fake<[string[]], void | Promise<void>>(noOperation);
 }
 
 // The exit listeners a run added, removed again so no footer prints when the test process exits. The
 // command must have run, so a count of zero is a footer left out rather than a dispatch that never
 // reached the command.
 async function exitListenersAddedBy(
-    command: CommandLineInterfaceCommandInterface & { run: jest.Mock },
+    command: CommandLineInterfaceCommandInterface & { run: FakeRunType },
     commandLineArguments: string[],
 ): Promise<number> {
     const listenersBefore = process.listeners('exit');
-    const argumentsBefore = process.argv;
-    const runsBefore = command.run.mock.calls.length;
-    process.argv = ['node', 'test', ...commandLineArguments];
-    try {
-        await new TestCommandLineInterface(command).run();
-    }
-    finally {
-        process.argv = argumentsBefore;
-    }
-    expect(command.run).toHaveBeenCalledTimes(runsBefore + 1);
+    const runsBefore = command.run.calls.length;
+    await new TestCommandLineInterface(command, testSystem(commandLineArguments).system).run();
+    Assert.count(command.run.calls, runsBefore + 1);
     const added = process.listeners('exit').filter(function(listener) {
         return !listenersBefore.includes(listener);
     });
@@ -44,51 +87,46 @@ async function exitListenersAddedBy(
     return added.length;
 }
 
-describe('CommandLineInterface exit footer', function() {
-    it('arms the footer for a command that declares a glyph', async function() {
-        const command = { description: 'check', successGlyph: '💎', run: jest.fn() };
-        expect(await exitListenersAddedBy(command, ['check'])).toBe(1);
+Test.group('CommandLineInterface exit footer', function() {
+    Test.case('arms the footer for a command that declares a glyph', async function(testContext) {
+        const command = { description: 'check', successGlyph: '💎', run: fakeRun(testContext) };
+        Assert.equal(await exitListenersAddedBy(command, ['check']), 1);
     });
 
-    it('leaves the footer out when the run prints its own', async function() {
+    Test.case('leaves the footer out when the run prints its own', async function(testContext) {
         const command = {
             description: 'check',
             successGlyph: '💎',
-            run: jest.fn(),
+            run: fakeRun(testContext),
             printsItsOwnFooter() {
                 return true;
             },
         };
-        expect(await exitListenersAddedBy(command, ['check'])).toBe(0);
+        Assert.equal(await exitListenersAddedBy(command, ['check']), 0);
     });
 });
 
 // What a command's run was handed, or null when the dispatcher printed help instead of running it.
-async function runArgumentsOrHelp(commandLineArguments: string[]): Promise<string[] | null> {
-    const run = jest.fn<undefined, [string[]]>();
-    const argumentsBefore = process.argv;
-    const log = jest.spyOn(console, 'log').mockReturnValue(undefined);
-    process.argv = ['node', 'test', ...commandLineArguments];
-    try {
-        await new TestCommandLineInterface({ description: 'check', run }).run();
-    }
-    finally {
-        process.argv = argumentsBefore;
-        log.mockRestore();
-    }
-    const [handed] = run.mock.calls;
+async function runArgumentsOrHelp(testContext: TestContext, commandLineArguments: string[]): Promise<string[] | null> {
+    const run = fakeRun(testContext);
+    await new TestCommandLineInterface({ description: 'check', run }, testSystem(commandLineArguments).system).run();
+    const [handed] = run.calls;
     return handed === undefined ? null : handed[0];
 }
 
-describe('CommandLineInterface help', function() {
-    it('prints help for --help or -h given among the arguments', async function() {
-        expect(await runArgumentsOrHelp(['check', '--help'])).toBeNull();
-        expect(await runArgumentsOrHelp(['check', 'a', '-h'])).toBeNull();
+Test.group('CommandLineInterface help', function() {
+    Test.case('prints help for --help or -h given among the arguments', async function(testContext) {
+        Assert.equal(await runArgumentsOrHelp(testContext, ['check', '--help']), null);
+        Assert.equal(await runArgumentsOrHelp(testContext, ['check', 'a', '-h']), null);
     });
 
-    it('hands on a -h or --help after --, which belongs to the command after it', async function() {
-        expect(await runArgumentsOrHelp(['check', '--', 'df', '-h', '/'])).toEqual(['--', 'df', '-h', '/']);
-        expect(await runArgumentsOrHelp(['check', '--', 'tool', '--help'])).toEqual(['--', 'tool', '--help']);
+    Test.case('hands on a -h or --help after --, which belongs to the command after it', async function(testContext) {
+        Assert.equal(await runArgumentsOrHelp(testContext, ['check', '--', 'df', '-h', '/']), ['--', 'df', '-h', '/']);
+        Assert.equal(await runArgumentsOrHelp(testContext, ['check', '--', 'tool', '--help']), [
+            '--',
+            'tool',
+            '--help',
+        ]);
     });
 });
 
@@ -99,41 +137,29 @@ const checkArguments = {
     positionals: [{ name: 'name', help: 'who is checked' }],
 } as const;
 
-// Runs `check` as though typed at a shell, its process exit thrown so a refusal ends the run where a test sees it.
+/*
+ * Runs `check` as though typed at a shell. A refusal, which prints and exits 1 outside a test, is kept in refused and
+ * thrown, so it ends the run where a test sees it.
+ */
 async function runDeclared(
     commandLineArguments: string[],
     run: DeclaredCommandInterface<typeof checkArguments>['run'],
-): Promise<{ printed: string[]; refused: string[]; exitCodes: string[] }> {
-    const printed: string[] = [];
-    const refused: string[] = [];
-    const exitCodes: string[] = [];
-    const log = jest.spyOn(console, 'log').mockImplementation(function(line: unknown) {
-        printed.push(String(line));
-    });
-    const error = jest.spyOn(console, 'error').mockImplementation(function(line: unknown) {
-        refused.push(String(line));
-    });
-    const exit = jest.spyOn(process, 'exit').mockImplementation(function(code) {
-        exitCodes.push(String(code));
-        throw new Error(`exit ${String(code)}`);
-    });
-    const argumentsBefore = process.argv;
-    process.argv = ['node', 'test', ...commandLineArguments];
+): Promise<TestSystemWrittenInterface> {
+    const { system, written } = testSystem(commandLineArguments);
+    const exitWithError = function(message: string): never {
+        written.refused.push(message);
+        throw new Error(exitedMessage);
+    };
     try {
         await new TestCommandLineInterface(
-            declaredCommand({ description: 'check', arguments: checkArguments, run }),
+            declaredCommand({ description: 'check', arguments: checkArguments, run }, exitWithError),
+            system,
         ).run();
     }
     catch(caught) {
-        if(!(caught instanceof Error) || caught.message !== 'exit 1') throw caught;
+        if(!(caught instanceof Error) || caught.message !== exitedMessage) throw caught;
     }
-    finally {
-        process.argv = argumentsBefore;
-        log.mockRestore();
-        error.mockRestore();
-        exit.mockRestore();
-    }
-    return { printed, refused, exitCodes };
+    return written;
 }
 
 // A run for a test where the run must never be reached.
@@ -141,36 +167,34 @@ function unreachableRun(): void {
     throw new Error('the run was reached');
 }
 
-describe('declaredCommand', function() {
-    const checkUsage = 'Usage: test check <name> [--limit <integer>]';
+const checkUsage = 'Usage: test check <name> [--limit <integer>]';
 
-    it('hands its run the read, typed from the declaration', async function() {
+Test.group('declaredCommand', function() {
+    Test.case('hands its run the read, typed from the declaration', async function() {
         const reads: { name: string; limit: number | undefined }[] = [];
         await runDeclared(['check', 'kirk', '--limit', '5'], function(read) {
             reads.push({ name: read.positionals.name, limit: read.flags.limit });
         });
-        expect(reads).toEqual([{ name: 'kirk', limit: 5 }]);
+        Assert.equal(reads, [{ name: 'kirk', limit: 5 }]);
     });
 
-    it("refuses what the declaration does not take, in the reader's words, and never runs", async function() {
-        const { refused, exitCodes } = await runDeclared(['check', 'kirk', '--limt', '5'], unreachableRun);
-        expect(exitCodes).toEqual(['1']);
-        expect(refused).toEqual([`test check doesn't take the flag "--limt". Did you mean --limit? ${checkUsage}`]);
+    Test.case("refuses what the declaration does not take, in the reader's words, and never runs", async function() {
+        const { refused } = await runDeclared(['check', 'kirk', '--limt', '5'], unreachableRun);
+        Assert.equal(refused, [`test check doesn't take the flag "--limt". Did you mean --limit? ${checkUsage}`]);
     });
 
-    it('lets its run refuse after the read, in the same words and with the same usage line', async function() {
-        const { refused, exitCodes } = await runDeclared(['check', 'kirk', '--limit', '0'], function(read, refuse) {
+    Test.case('lets its run refuse after the read, in the same words and with the same usage line', async function() {
+        const { refused } = await runDeclared(['check', 'kirk', '--limit', '0'], function(read, refuse) {
             if(read.flags.limit !== undefined && read.flags.limit < 1) refuse('--limit is 1 or more');
         });
-        expect(refused).toEqual([`--limit is 1 or more. ${checkUsage}`]);
-        expect(exitCodes).toEqual(['1']);
+        Assert.equal(refused, [`--limit is 1 or more. ${checkUsage}`]);
     });
 
-    it('writes its usage line and its help from the declaration', async function() {
+    Test.case('writes its usage line and its help from the declaration', async function() {
         const command = declaredCommand({ description: 'check', arguments: checkArguments, run: unreachableRun });
-        expect(command.usage).toBe('<name> [--limit <integer>]');
+        Assert.equal(command.usage, '<name> [--limit <integer>]');
         const { printed } = await runDeclared(['check', '--help'], unreachableRun);
-        expect(printed).toEqual([
+        Assert.equal(printed, [
             '',
             'check: check',
             [checkUsage, '', '  <name>               who is checked', '  --limit <integer>    at most this many'].join(

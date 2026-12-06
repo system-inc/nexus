@@ -1,249 +1,215 @@
 // Dependencies - Nexus
-import { arrayGetRandom, arrayRequireRandom } from '@nexus/source/collections/Array';
+import { Assert } from '@nexus/source/errors/Assert';
 import {
     GeneralRandomCharacterSet,
+    LowercaseRandomCharacterSet,
     generateRandomIdentifier,
     generateRandomToken,
-    LowercaseRandomCharacterSet,
+    randomIntegerBelow,
+    randomShuffled,
 } from '@nexus/source/security/random/Random';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('arrayGetRandom', function() {
-    test('should return undefined for empty array', function() {
-        const result = arrayGetRandom([]);
-        expect(result).toBeUndefined();
-    });
+/*
+ * The draws are random, so the distribution checks allow a wide margin: each bound sits many standard
+ * deviations from the expected count, so a failure means a bias, not bad luck. The rejection path is
+ * proven exactly by passing randomIntegerBelow a source of chosen words.
+ */
 
-    test('should return the single element for single-element array', function() {
-        const result = arrayGetRandom(['only']);
-        expect(result).toBe('only');
-    });
-
-    test('should return an element from the array', function() {
-        const array = [1, 2, 3, 4, 5];
-        const result = arrayGetRandom(array);
-        expect(array).toContain(result);
-    });
-
-    test('should work with different data types', function() {
-        const stringArray = ['a', 'b', 'c'];
-        const stringResult = arrayGetRandom(stringArray);
-        expect(stringArray).toContain(stringResult);
-
-        const numberArray = [10, 20, 30];
-        const numberResult = arrayGetRandom(numberArray);
-        expect(numberArray).toContain(numberResult);
-
-        const objectArray = [{ id: 1 }, { id: 2 }];
-        const objectResult = arrayGetRandom(objectArray);
-        expect(objectArray).toContain(objectResult);
-    });
-
-    test('should work with readonly arrays', function() {
-        const readonlyArray: readonly string[] = ['x', 'y', 'z'];
-        const result = arrayGetRandom(readonlyArray);
-        expect(readonlyArray).toContain(result);
-    });
-
-    test('should return different values over multiple calls (probabilistic)', function() {
-        const array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-        const results = new Set();
-
-        for(let attempt = 0; attempt < 50; attempt++) {
-            results.add(arrayGetRandom(array));
-        }
-
-        expect(results.size).toBeGreaterThan(1);
-    });
-
-    test('should handle array with duplicate values', function() {
-        const array = [1, 1, 1, 2, 2];
-        const result = arrayGetRandom(array);
-        expect([1, 2]).toContain(result);
-    });
+Test.case('randomIntegerBelow draws every value below count and none at or above it', function() {
+    const seen = new Set<number>();
+    // 600 draws over 6 values: the chance any value is missing is under 6 * (5/6)^600, about 10^-46.
+    for(let draw = 0; draw < 600; draw++) {
+        const value = randomIntegerBelow(6);
+        Assert.true(Number.isInteger(value) && value >= 0 && value < 6, String(value));
+        seen.add(value);
+    }
+    Assert.equal(
+        [...seen].sort((first, second) => first - second),
+        [0, 1, 2, 3, 4, 5],
+    );
+    Assert.equal(randomIntegerBelow(1), 0);
+    const widest = randomIntegerBelow(0x1_0000_0000);
+    Assert.true(widest >= 0 && widest < 0x1_0000_0000);
 });
 
-describe('arrayRequireRandom', function() {
-    test('should throw error for empty array', function() {
-        expect(() => arrayRequireRandom([])).toThrow('Array cannot be empty when requiring a random element.');
-    });
+Test.case(
+    'randomIntegerBelow rejects a word past the last whole multiple of count and draws again',
+    function(testContext) {
+        // For count 3 the limit is 4294967295, the largest multiple of 3 below 2^32, so 0xffffffff is rejected.
+        const words = [0xffffffff, 7];
+        const drawWords = testContext.fake(function(array: Uint32Array) {
+            array[0] = words.shift() ?? 0;
+        });
+        Assert.equal(randomIntegerBelow(3, drawWords), 1);
+        Assert.count(drawWords.calls, 2);
+    },
+);
 
-    test('should return the single element for single-element array', function() {
-        const result = arrayRequireRandom(['only']);
-        expect(result).toBe('only');
-    });
-
-    test('should return an element from the array', function() {
-        const array = [1, 2, 3, 4, 5];
-        const result = arrayRequireRandom(array);
-        expect(array).toContain(result);
-    });
-
-    test('should work with different data types', function() {
-        const stringArray = ['a', 'b', 'c'];
-        const stringResult = arrayRequireRandom(stringArray);
-        expect(stringArray).toContain(stringResult);
-
-        const numberArray = [10, 20, 30];
-        const numberResult = arrayRequireRandom(numberArray);
-        expect(numberArray).toContain(numberResult);
-
-        const objectArray = [{ id: 1 }, { id: 2 }];
-        const objectResult = arrayRequireRandom(objectArray);
-        expect(objectArray).toContain(objectResult);
-    });
-
-    test('should work with readonly arrays', function() {
-        const readonlyArray: readonly string[] = ['x', 'y', 'z'];
-        const result = arrayRequireRandom(readonlyArray);
-        expect(readonlyArray).toContain(result);
-    });
-
-    test('should return different values over multiple calls (probabilistic)', function() {
-        const array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-        const results = new Set();
-
-        for(let attempt = 0; attempt < 50; attempt++) {
-            results.add(arrayRequireRandom(array));
-        }
-
-        expect(results.size).toBeGreaterThan(1);
-    });
-
-    test('should handle array with duplicate values', function() {
-        const array = [1, 1, 1, 2, 2];
-        const result = arrayRequireRandom(array);
-        expect([1, 2]).toContain(result);
-    });
-
-    test('should never return undefined', function() {
-        const array = [1, 2, 3];
-        for(let attempt = 0; attempt < 10; attempt++) {
-            const result = arrayRequireRandom(array);
-            expect(result).toBeDefined();
-        }
-    });
+Test.case('randomIntegerBelow refuses a count that is not a whole number from 1 to 2^32', function() {
+    for(const count of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 0x1_0000_0001]) {
+        Assert.throws(
+            () => randomIntegerBelow(count),
+            { message: /count must be an integer from 1 to 2\^32/ },
+            String(count),
+        );
+    }
 });
 
-describe('RandomGeneration', function() {
-    describe('GENERAL_RANDOM_CHARSET', function() {
-        it('should contain uppercase letters, lowercase letters, and numbers', function() {
-            expect(GeneralRandomCharacterSet).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
-            expect(GeneralRandomCharacterSet).toHaveLength(62);
+Test.case('randomShuffled returns every item once and leaves its input as it was', function() {
+    const items = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const shuffled = randomShuffled(items);
+    Assert.equal([...shuffled].sort(), items);
+    Assert.equal(items, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+    Assert.notEqual(shuffled, items);
+    Assert.equal(randomShuffled([]), []);
+    Assert.equal(randomShuffled(['only']), ['only']);
+    // An undefined item is an item like any other.
+    Assert.count(
+        randomShuffled([undefined, 1, undefined]).filter((item) => item === undefined),
+        2,
+    );
+});
+
+Test.case('randomShuffled gives every ordering of three items about equally often', function() {
+    const counts = new Map<string, number>();
+    // 6000 shuffles over 6 orderings: about 1000 each, with a standard deviation near 29, so 800 to 1200 is about 7.
+    for(let shuffle = 0; shuffle < 6000; shuffle++) {
+        const key = randomShuffled([0, 1, 2]).join('');
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    Assert.equal([...counts.keys()].sort(), ['012', '021', '102', '120', '201', '210']);
+    for(const [ordering, count] of counts) {
+        Assert.true(count > 800 && count < 1200, `${ordering} came up ${count} times`);
+    }
+});
+
+Test.group('RandomGeneration', function() {
+    Test.group('GENERAL_RANDOM_CHARSET', function() {
+        Test.case('contains uppercase letters, lowercase letters, and numbers', function() {
+            Assert.equal(GeneralRandomCharacterSet, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
+            Assert.count(GeneralRandomCharacterSet, 62);
         });
     });
 
-    describe('LOWERCASE_RANDOM_CHARSET', function() {
-        it('should contain only lowercase letters and numbers', function() {
-            expect(LowercaseRandomCharacterSet).toBe('abcdefghijklmnopqrstuvwxyz0123456789');
-            expect(LowercaseRandomCharacterSet).toHaveLength(36);
+    Test.group('LOWERCASE_RANDOM_CHARSET', function() {
+        Test.case('contains only lowercase letters and numbers', function() {
+            Assert.equal(LowercaseRandomCharacterSet, 'abcdefghijklmnopqrstuvwxyz0123456789');
+            Assert.count(LowercaseRandomCharacterSet, 36);
         });
     });
 
-    describe('generateRandomToken', function() {
-        it('should generate a token of the specified length', function() {
+    Test.group('generateRandomToken', function() {
+        Test.case('generates a token of the specified length', function() {
             const token = generateRandomToken(10);
-            expect(token).toHaveLength(10);
+            Assert.count(token, 10);
         });
 
-        it('should generate a token with only characters from GENERAL_RANDOM_CHARSET', function() {
+        Test.case('generates a token with only characters from GENERAL_RANDOM_CHARSET', function() {
             const token = generateRandomToken(50);
             for(const character of token) {
-                expect(GeneralRandomCharacterSet).toContain(character);
+                Assert.contains(GeneralRandomCharacterSet, character);
             }
         });
 
-        it('should generate different tokens on multiple calls', function() {
+        Test.case('generates different tokens on multiple calls', function() {
             const token1 = generateRandomToken(20);
             const token2 = generateRandomToken(20);
-            expect(token1).not.toBe(token2);
+            Assert.notSame(token1, token2);
         });
 
-        it('should handle zero length', function() {
+        Test.case('handles zero length', function() {
             const token = generateRandomToken(0);
-            expect(token).toBe('');
+            Assert.equal(token, '');
         });
 
-        it('should handle length of 1', function() {
+        Test.case('handles length of 1', function() {
             const token = generateRandomToken(1);
-            expect(token).toHaveLength(1);
-            expect(GeneralRandomCharacterSet).toContain(token);
+            Assert.count(token, 1);
+            Assert.contains(GeneralRandomCharacterSet, token);
         });
     });
 
-    describe('generateRandomIdentifier', function() {
-        it('should generate an identifier of the specified length', function() {
+    Test.group('generateRandomIdentifier', function() {
+        Test.case('generates an identifier of the specified length', function() {
             const identifier = generateRandomIdentifier(8);
-            expect(identifier).toHaveLength(8);
+            Assert.count(identifier, 8);
         });
 
-        it('should use GENERAL_RANDOM_CHARSET by default', function() {
+        Test.case('uses GENERAL_RANDOM_CHARSET by default', function() {
             const identifier = generateRandomIdentifier(30);
             for(const character of identifier) {
-                expect(GeneralRandomCharacterSet).toContain(character);
+                Assert.contains(GeneralRandomCharacterSet, character);
             }
         });
 
-        it('should use customized charset when provided', function() {
+        Test.case('uses customized charset when provided', function() {
             const customCharacterSet = 'ABC123';
             const identifier = generateRandomIdentifier(20, customCharacterSet);
             for(const character of identifier) {
-                expect(customCharacterSet).toContain(character);
+                Assert.contains(customCharacterSet, character);
             }
         });
 
-        it('should use LOWERCASE_RANDOM_CHARSET when provided', function() {
+        Test.case('uses LOWERCASE_RANDOM_CHARSET when provided', function() {
             const identifier = generateRandomIdentifier(15, LowercaseRandomCharacterSet);
             for(const character of identifier) {
-                expect(LowercaseRandomCharacterSet).toContain(character);
+                Assert.contains(LowercaseRandomCharacterSet, character);
             }
         });
 
-        it('should generate different identifiers on multiple calls', function() {
+        Test.case('generates different identifiers on multiple calls', function() {
             const id1 = generateRandomIdentifier(12);
             const id2 = generateRandomIdentifier(12);
-            expect(id1).not.toBe(id2);
+            Assert.notSame(id1, id2);
         });
 
-        it('should handle zero length', function() {
+        Test.case('handles zero length', function() {
             const identifier = generateRandomIdentifier(0);
-            expect(identifier).toBe('');
+            Assert.equal(identifier, '');
         });
 
-        it('should handle length of 1 with custom charset', function() {
+        Test.case('handles length of 1 with custom charset', function() {
             const customCharacterSet = 'X';
             const identifier = generateRandomIdentifier(1, customCharacterSet);
-            expect(identifier).toBe('X');
+            Assert.equal(identifier, 'X');
         });
 
-        it('should handle undefined customizedCharacterSet parameter', function() {
+        Test.case('handles undefined customizedCharacterSet parameter', function() {
             const identifier = generateRandomIdentifier(10, undefined);
-            expect(identifier).toHaveLength(10);
+            Assert.count(identifier, 10);
             for(const character of identifier) {
-                expect(GeneralRandomCharacterSet).toContain(character);
+                Assert.contains(GeneralRandomCharacterSet, character);
             }
         });
     });
 
-    describe('CSPRNG sourcing', function() {
-        it('draws entropy from crypto.getRandomValues, not Math.random', function() {
-            const cryptoSpy = jest.spyOn(crypto, 'getRandomValues');
-            const mathSpy = jest.spyOn(Math, 'random');
-            try {
-                generateRandomToken(16);
-                expect(cryptoSpy).toHaveBeenCalled();
-                expect(mathSpy).not.toHaveBeenCalled();
-            }
-            finally {
-                cryptoSpy.mockRestore();
-                mathSpy.mockRestore();
-            }
+    Test.group('CSPRNG sourcing', function() {
+        Test.case('draws entropy only from its byte source, not Math.random', function(testContext) {
+            // Each draw's bytes, in order. For the 62 characters the limit is 248, so 255 is rejected and drawn again.
+            const draws = [[255, 0, 1, 2], [61]];
+            const drawBytes = testContext.fake(function(bytes: Uint8Array<ArrayBuffer>) {
+                bytes.set(draws.shift() ?? []);
+            });
+            // The string is wholly decided by the bytes the source gave, so nothing else, Math.random included, fed it.
+            Assert.equal(generateRandomToken(4, drawBytes), 'ABC9');
+            Assert.count(drawBytes.calls, 2);
+            Assert.equal(
+                generateRandomIdentifier(2, 'xy', function(bytes) {
+                    bytes.set([1, 0]);
+                }),
+                'yx',
+            );
         });
 
-        it('rejects a charset longer than a byte can index', function() {
+        Test.case('rejects a charset longer than a byte can index', function() {
             const tooLong = 'a'.repeat(257);
-            expect(function() {
-                generateRandomIdentifier(4, tooLong);
-            }).toThrow(RangeError);
+            Assert.throws(
+                function() {
+                    generateRandomIdentifier(4, tooLong);
+                },
+                { name: 'RangeError' },
+            );
         });
     });
 });

@@ -2,12 +2,16 @@
  * Waiting: for a fixed span, for a growing one, for a random one, or until something is true.
  *
  * `delay` is the primitive the others are built on. `backoff` grows the wait with each attempt
- * so a failing dependency is not hammered, `randomSleep` spreads callers out so they do not
+ * so a failing dependency is not hammered, `randomDelay` spreads callers out so they do not
  * retry in lockstep, and `waitUntil` polls a condition and rejects when it runs out of time.
  *
  * `Function.ts` next door holds the wrappers that take your function and call it differently.
  * Everything here takes a number.
  */
+
+// Dependencies - Nexus
+import type { ClockInterface } from '@nexus/source/time/Clock';
+import { SystemClock } from '@nexus/source/time/Clock';
 
 /**
  * Waits for a duration in milliseconds, resolving rather than blocking.
@@ -18,66 +22,105 @@
  * @example
  * await delay(200); // Continues 200ms later
  */
-export function delay(durationInMilliseconds: number): Promise<void> {
+export function delay(
+    durationInMilliseconds: number,
+    // Where the wait is timed; a test passes a clock it moves by hand.
+    clock: ClockInterface = SystemClock,
+): Promise<void> {
     return new Promise(function(resolve) {
-        setTimeout(resolve, durationInMilliseconds);
+        clock.schedule(resolve, durationInMilliseconds);
     });
 }
 
-const defaultInitialBackoff = 1000;
-const defaultMaximumBackoff = 3 * 60 * 1000; // 3 minutes
+export const DefaultBackoffMinimumInMilliseconds = 1_000;
+export const DefaultBackoffMaximumInMilliseconds = 3 * 60 * 1_000; // 3 minutes
 
-export function backoffNext(
-    attempt: number,
-    minimumMilliseconds: number = defaultInitialBackoff,
-    maximumMilliseconds: number = defaultMaximumBackoff,
-    jitter = true,
-): number {
+export interface BackoffNextOptionsInterface {
+    // The wait before the first retry, doubled for each attempt after, and the floor no jittered wait falls below.
+    // Default DefaultBackoffMinimumInMilliseconds.
+    minimumInMilliseconds?: number;
+    // The ceiling the doubling stops at, so a long run of failures still retries now and then. Default
+    // DefaultBackoffMaximumInMilliseconds.
+    maximumInMilliseconds?: number;
+    // Whether to shorten each wait to a random 50% to 100% of itself, so callers that failed together do not retry
+    // together. Default true.
+    jitter?: boolean;
+    // Where the jitter's randomness comes from. Default Math.random; a test passes one that answers what it chooses.
+    random?: () => number;
+}
+
+/**
+ * How long the given attempt, counted from 1, waits before it retries: the minimum doubled for each attempt after the
+ * first, capped at the maximum, then jittered and held between the two.
+ *
+ * @example
+ * backoffNext(3, { jitter: false }); // 4000
+ */
+export function backoffNext(attempt: number, options: BackoffNextOptionsInterface = {}): number {
+    const minimumInMilliseconds = options.minimumInMilliseconds ?? DefaultBackoffMinimumInMilliseconds;
+    const maximumInMilliseconds = options.maximumInMilliseconds ?? DefaultBackoffMaximumInMilliseconds;
     if(attempt < 1) {
         throw new Error('Attempt number must be at least 1.');
     }
-    if(minimumMilliseconds > maximumMilliseconds) {
+    if(minimumInMilliseconds > maximumInMilliseconds) {
         throw new Error('Minimum delay must be less than or equal to maximum delay.');
     }
 
-    // Calculate exponential backoff time (2^attempt * min)
-    let backoffMilliseconds = Math.min(minimumMilliseconds * 2 ** (attempt - 1), maximumMilliseconds);
+    // Calculate exponential backoff time (2^attempt * minimum)
+    let backoffInMilliseconds = Math.min(minimumInMilliseconds * 2 ** (attempt - 1), maximumInMilliseconds);
 
     // Apply jitter by randomizing between 50% and 100% of the backoff time
-    if(jitter) {
-        backoffMilliseconds = Math.floor(backoffMilliseconds * (0.5 + Math.random() * 0.5));
+    if(options.jitter ?? true) {
+        const random = options.random ?? Math.random;
+        backoffInMilliseconds = Math.floor(backoffInMilliseconds * (0.5 + random() * 0.5));
     }
 
-    backoffMilliseconds = Math.min(Math.max(backoffMilliseconds, minimumMilliseconds), maximumMilliseconds);
+    return Math.min(Math.max(backoffInMilliseconds, minimumInMilliseconds), maximumInMilliseconds);
+}
 
-    return backoffMilliseconds;
+export interface BackoffOptionsInterface extends BackoffNextOptionsInterface {
+    // Where the wait is timed. Default SystemClock; a test passes a clock it moves by hand.
+    clock?: ClockInterface;
 }
 
 /**
- * Awaits a promise for an exponentially increasing amount of time based
- * on the attempt number, with optional jitter.
+ * Waits as long as `backoffNext` answers for the attempt, counted from 1, so each retry of a failing call waits
+ * about twice as long as the last.
  *
- * @param attempt The attempt number (starting at 1).
- * @param minimumMilliseconds The minimum delay (in milliseconds) default is 1000.
- * @param maximumMilliseconds The maximum delay (in milliseconds) default is 3 minutes.
- * @param jitter Whether to apply jitter to the delay (default is true).
+ * @example
+ * await backoff(attempt, { maximumInMilliseconds: 30_000 });
  */
-export function backoff(
-    attempt: number,
-    minimumMilliseconds: number = defaultInitialBackoff,
-    maximumMilliseconds: number = defaultMaximumBackoff,
-    jitter = true,
-): Promise<void> {
-    return delay(backoffNext(attempt, minimumMilliseconds, maximumMilliseconds, jitter));
+export function backoff(attempt: number, options: BackoffOptionsInterface = {}): Promise<void> {
+    // The options pass whole, random among them, so a test's jitter is the one the wait uses.
+    return delay(backoffNext(attempt, options), options.clock ?? SystemClock);
+}
+
+export const DefaultRandomDelayMinimumInMilliseconds = 100;
+export const DefaultRandomDelayMaximumInMilliseconds = 10_000;
+
+export interface RandomDelayOptionsInterface {
+    // The shortest the wait may be. Default DefaultRandomDelayMinimumInMilliseconds.
+    minimumInMilliseconds?: number;
+    // The longest the wait may be. Default DefaultRandomDelayMaximumInMilliseconds.
+    maximumInMilliseconds?: number;
+    // Where the wait is timed. Default SystemClock; a test passes a clock it moves by hand.
+    clock?: ClockInterface;
+    // Where the duration's randomness comes from. Default Math.random; a test passes one that answers what it chooses.
+    random?: () => number;
 }
 
 /**
- * Awaits a promise for a random amount of time between the specified
- * minimum and maximum values (in milliseconds).
+ * Waits a random duration between the minimum and the maximum, so callers started together spread out.
+ *
+ * @example
+ * await randomDelay({ minimumInMilliseconds: 1_000, maximumInMilliseconds: 2_000 });
  */
-export function randomSleep(minimumMilliseconds = 100, maximumMilliseconds = 10000): Promise<void> {
-    const duration = Math.random() * (maximumMilliseconds - minimumMilliseconds) + minimumMilliseconds;
-    return delay(duration);
+export function randomDelay(options: RandomDelayOptionsInterface = {}): Promise<void> {
+    const minimumInMilliseconds = options.minimumInMilliseconds ?? DefaultRandomDelayMinimumInMilliseconds;
+    const maximumInMilliseconds = options.maximumInMilliseconds ?? DefaultRandomDelayMaximumInMilliseconds;
+    const random = options.random ?? Math.random;
+    const durationInMilliseconds = random() * (maximumInMilliseconds - minimumInMilliseconds) + minimumInMilliseconds;
+    return delay(durationInMilliseconds, options.clock ?? SystemClock);
 }
 
 export const DefaultWaitUntilTimeoutInMilliseconds = 5_000;
@@ -90,6 +133,9 @@ export interface WaitUntilOptionsInterface {
     intervalInMilliseconds?: number;
     // What is being waited for, named in the timeout's message so a failure says which wait it was.
     description?: string;
+    // Where the time is read and the waits between asks are timed. Default SystemClock; a test passes a clock it moves
+    // by hand.
+    clock?: ClockInterface;
 }
 
 /**
@@ -110,10 +156,11 @@ export async function waitUntil<Value>(
 ): Promise<Value> {
     const timeoutInMilliseconds = options.timeoutInMilliseconds ?? DefaultWaitUntilTimeoutInMilliseconds;
     const intervalInMilliseconds = options.intervalInMilliseconds ?? DefaultWaitUntilIntervalInMilliseconds;
-    const deadline = Date.now() + timeoutInMilliseconds;
+    const clock = options.clock ?? SystemClock;
+    const deadline = clock.now() + timeoutInMilliseconds;
     while(true) {
         // Read the clock before asking, so an ask that itself takes past the deadline still gets its answer heard.
-        const isLastAsk = Date.now() >= deadline;
+        const isLastAsk = clock.now() >= deadline;
         const value = await condition();
         if(value) return value;
         if(isLastAsk) {
@@ -121,6 +168,6 @@ export async function waitUntil<Value>(
                 `Timed out after ${timeoutInMilliseconds} ms waiting for ${options.description ?? 'a condition'}`,
             );
         }
-        await delay(Math.min(intervalInMilliseconds, Math.max(0, deadline - Date.now())));
+        await delay(Math.min(intervalInMilliseconds, Math.max(0, deadline - clock.now())), clock);
     }
 }

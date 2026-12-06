@@ -7,7 +7,9 @@ import * as NodePath from 'node:path';
 import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
+import { Test } from '@nexus/source/testing/Test';
 
 /*
  * The TypeScript compiler's JSONC reader, which parseJsonc replaced, kept here as the oracle: whatever
@@ -49,60 +51,73 @@ function trackedJsoncFiles(): string[] {
         .map((filePath) => NodePath.join(repositoryRoot, filePath));
 }
 
-describe('parseJsonc', function() {
-    it('reads every tracked .jsonc file as the TypeScript compiler does', function() {
+Test.group('parseJsonc', function() {
+    Test.case('reads every tracked .jsonc file as the TypeScript compiler does', function() {
         const filePaths = trackedJsoncFiles();
         // An empty listing would make this pass by checking nothing.
-        expect(filePaths.length).toBeGreaterThan(0);
+        Assert.true(filePaths.length > 0);
 
         for(const filePath of filePaths) {
             const text = NodeFileSystem.readFileSync(filePath, 'utf8');
             const parseOutcome = parseJsonc(text, filePath);
-            expect({ filePath, parseOutcome }).toEqual({
-                filePath,
-                parseOutcome: { outcome: 'Parsed', value: parseWithCompiler(text) },
-            });
+            Assert.equal(
+                { filePath, parseOutcome },
+                {
+                    filePath,
+                    parseOutcome: { outcome: 'Parsed', value: parseWithCompiler(text) },
+                },
+            );
         }
     });
 
-    it.each([
-        ['a // inside a string', '{ "url": "https://example.com//path" }'],
-        ['a /* inside a string', '{ "glob": "src/*/index.ts", "note": "/* not a comment */" }'],
-        ['an escaped quote before a comment', '{ "quoted": "say \\"hi\\" // still the string" } // a comment'],
-        ['one escaped quote before a // in the same string', '{ "quoted": "one \\" quote // still the string" }'],
-        ['an escaped backslash ending a string', '{ "path": "C:\\\\", "next": 1 }'],
-        ['a comment after the last element', '{\n    "a": 1, // the last one\n}'],
-        // Wrapped in an object: the oracle reads a tsconfig, whose root must be one.
-        ['a block comment after the last element', '{ "list": [1, 2 /* two */,\n] }'],
-        ['nested trailing commas', '{ "list": [1, [2, 3,], { "x": 4, },], }'],
-        ['a trailing comma behind comments', '{ "a": 1, /* one */ // and done\n }'],
-        ['an emoji before a block comment', '{ "face": "😀" /* a comment */, "b": 2 }'],
-        ['line comments with carriage returns', '{\r\n    // a comment\r\n    "a": 1\r\n}\r\n'],
-        ['a comma inside a string beside a bracket', '{ "a": ",]", "b": ",}" }'],
-        ['a file of nothing but comments', '// emptied out\n/* nothing left */\n'],
-        ['an empty file', ''],
-    ])('reads %s as the compiler does', function(description, text) {
-        expect(parseJsonc(text, 'case')).toEqual({ outcome: 'Parsed', value: parseWithCompiler(text) });
-    });
+    Test.table(
+        'reads each sample as the compiler does',
+        [
+            { name: 'a // inside a string', text: '{ "url": "https://example.com//path" }' },
+            { name: 'a /* inside a string', text: '{ "glob": "src/*/index.ts", "note": "/* not a comment */" }' },
+            {
+                name: 'an escaped quote before a comment',
+                text: '{ "quoted": "say \\"hi\\" // still the string" } // a comment',
+            },
+            {
+                name: 'one escaped quote before a // in the same string',
+                text: '{ "quoted": "one \\" quote // still the string" }',
+            },
+            { name: 'an escaped backslash ending a string', text: '{ "path": "C:\\\\", "next": 1 }' },
+            { name: 'a comment after the last element', text: '{\n    "a": 1, // the last one\n}' },
+            // Wrapped in an object: the oracle reads a tsconfig, whose root must be one.
+            { name: 'a block comment after the last element', text: '{ "list": [1, 2 /* two */,\n] }' },
+            { name: 'nested trailing commas', text: '{ "list": [1, [2, 3,], { "x": 4, },], }' },
+            { name: 'a trailing comma behind comments', text: '{ "a": 1, /* one */ // and done\n }' },
+            { name: 'an emoji before a block comment', text: '{ "face": "😀" /* a comment */, "b": 2 }' },
+            { name: 'line comments with carriage returns', text: '{\r\n    // a comment\r\n    "a": 1\r\n}\r\n' },
+            { name: 'a comma inside a string beside a bracket', text: '{ "a": ",]", "b": ",}" }' },
+            { name: 'a file of nothing but comments', text: '// emptied out\n/* nothing left */\n' },
+            { name: 'an empty file', text: '' },
+        ],
+        function(testContext, row) {
+            Assert.equal(parseJsonc(row.text, 'case'), { outcome: 'Parsed', value: parseWithCompiler(row.text) });
+        },
+    );
 
-    it('names the context when the text is not JSONC', function() {
+    Test.case('names the context when the text is not JSONC', function() {
         const parseOutcome = parseJsonc('{ "a": }', 'ProjectSecrets.jsonc');
-        expect(parseOutcome.outcome).toBe('Invalid');
+        Assert.equal(parseOutcome.outcome, 'Invalid');
         if(parseOutcome.outcome === 'Invalid') {
-            expect(parseOutcome.message).toContain('ProjectSecrets.jsonc: not valid JSONC');
+            Assert.contains(parseOutcome.message, 'ProjectSecrets.jsonc: not valid JSONC');
         }
     });
 
-    it('refuses a block comment that never closes', function() {
+    Test.case('refuses a block comment that never closes', function() {
         const parseOutcome = parseJsonc('{ "a": 1 /* never closed', 'unclosed.jsonc');
-        expect(parseOutcome).toEqual({
+        Assert.equal(parseOutcome, {
             outcome: 'Invalid',
             message: 'unclosed.jsonc: not valid JSONC (a block comment never closes)',
         });
     });
 
-    it('does not import the TypeScript compiler, which a container bootstrap cannot load', function() {
-        const source = NodeFileSystem.readFileSync(NodePath.join(__dirname, 'Jsonc.ts'), 'utf8');
-        expect(source).not.toMatch(/from 'typescript'|require\('typescript'\)/u);
+    Test.case('does not import the TypeScript compiler, which a container bootstrap cannot load', function() {
+        const source = NodeFileSystem.readFileSync(NodePath.join(import.meta.dirname, 'Jsonc.ts'), 'utf8');
+        Assert.false(/from 'typescript'|require\('typescript'\)/u.test(source));
     });
 });

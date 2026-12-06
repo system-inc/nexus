@@ -1,79 +1,87 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import {
     httpErrorFromJson,
     httpErrorFromResponse,
     messageFromHttpErrorBody,
 } from '@nexus/source/protocols/http/HttpError';
+import { Test } from '@nexus/source/testing/Test';
 
 function failedResponse(body: string, status: number, statusText: string, contentType = 'application/json'): Response {
     return new Response(body, { status, statusText, headers: { 'content-type': contentType } });
 }
 
-describe('httpErrorFromResponse', function() {
-    it('takes its message from a string error, the shape this app answers with', async function() {
+Test.group('httpErrorFromResponse', function() {
+    Test.case('takes its message from a string error, the shape this app answers with', async function() {
         const error = await httpErrorFromResponse(
             failedResponse('{"error":"A reply body is required."}', 400, 'Bad Request'),
         );
-        expect(error.message).toBe('A reply body is required.');
-        expect(error.statusCode).toBe(400);
-        expect(error.statusText).toBe('Bad Request');
+        Assert.equal(error.message, 'A reply body is required.');
+        Assert.equal(error.statusCode, 400);
+        Assert.equal(error.statusText, 'Bad Request');
     });
 
-    it('takes its message from an error object carrying a message, the shape OpenAI and Google answer with', async function() {
-        const error = await httpErrorFromResponse(
-            failedResponse(
-                '{"error":{"message":"The model does not exist","type":"invalid_request_error"}}',
-                404,
-                'Not Found',
-            ),
-        );
-        expect(error.message).toBe('The model does not exist');
-    });
+    Test.case(
+        'takes its message from an error object carrying a message, the shape OpenAI and Google answer with',
+        async function() {
+            const error = await httpErrorFromResponse(
+                failedResponse(
+                    '{"error":{"message":"The model does not exist","type":"invalid_request_error"}}',
+                    404,
+                    'Not Found',
+                ),
+            );
+            Assert.equal(error.message, 'The model does not exist');
+        },
+    );
 
-    it('takes its message from a top-level message', async function() {
+    Test.case('takes its message from a top-level message', async function() {
         const error = await httpErrorFromResponse(
             failedResponse('{"message":"Rate limit exceeded"}', 429, 'Too Many Requests'),
         );
-        expect(error.message).toBe('Rate limit exceeded');
+        Assert.equal(error.message, 'Rate limit exceeded');
     });
 
-    it('falls back to the status text when the body states no message', async function() {
+    Test.case('falls back to the status text when the body states no message', async function() {
         const error = await httpErrorFromResponse(failedResponse('{"detail":"elsewhere"}', 502, 'Bad Gateway'));
-        expect(error.message).toBe('Bad Gateway');
+        Assert.equal(error.message, 'Bad Gateway');
     });
 
-    it('falls back to the status text for an empty message rather than showing nothing', async function() {
+    Test.case('falls back to the status text for an empty message rather than showing nothing', async function() {
         const error = await httpErrorFromResponse(failedResponse('{"error":"  "}', 500, 'Internal Server Error'));
-        expect(error.message).toBe('Internal Server Error');
+        Assert.equal(error.message, 'Internal Server Error');
     });
 
-    it('falls back to the status text when the body is not JSON', async function() {
+    Test.case('falls back to the status text when the body is not JSON', async function() {
         const error = await httpErrorFromResponse(
             failedResponse('<html>gateway</html>', 504, 'Gateway Timeout', 'text/html'),
         );
-        expect(error.message).toBe('Gateway Timeout');
-        expect(error.statusCode).toBe(504);
+        Assert.equal(error.message, 'Gateway Timeout');
+        Assert.equal(error.statusCode, 504);
     });
 });
 
-describe('httpErrorFromJson', function() {
-    it('takes its message from the body it was handed', function() {
+Test.group('httpErrorFromJson', function() {
+    Test.case('takes its message from the body it was handed', function() {
         const response = new Response(null, { status: 400, statusText: 'Bad Request' });
-        expect(httpErrorFromJson(response, { error: 'messageId is required.' }).message).toBe('messageId is required.');
-        expect(httpErrorFromJson(response, {}).message).toBe('Bad Request');
+        Assert.equal(
+            httpErrorFromJson(response, { error: 'messageId is required.' }).message,
+            'messageId is required.',
+        );
+        Assert.equal(httpErrorFromJson(response, {}).message, 'Bad Request');
     });
 });
 
-describe('messageFromHttpErrorBody', function() {
-    it('prefers a string error, then an error message, then a top-level message', function() {
-        expect(messageFromHttpErrorBody({ error: 'first', message: 'third' })).toBe('first');
-        expect(messageFromHttpErrorBody({ error: { message: 'second' }, message: 'third' })).toBe('second');
-        expect(messageFromHttpErrorBody({ error: { code: 7 }, message: 'third' })).toBe('third');
+Test.group('messageFromHttpErrorBody', function() {
+    Test.case('prefers a string error, then an error message, then a top-level message', function() {
+        Assert.equal(messageFromHttpErrorBody({ error: 'first', message: 'third' }), 'first');
+        Assert.equal(messageFromHttpErrorBody({ error: { message: 'second' }, message: 'third' }), 'second');
+        Assert.equal(messageFromHttpErrorBody({ error: { code: 7 }, message: 'third' }), 'third');
     });
 
-    it('states nothing for a body that is not an object, or names no message', function() {
-        expect(messageFromHttpErrorBody('just text')).toBeUndefined();
-        expect(messageFromHttpErrorBody(null)).toBeUndefined();
-        expect(messageFromHttpErrorBody({ error: 7 })).toBeUndefined();
+    Test.case('states nothing for a body that is not an object, or names no message', function() {
+        Assert.missing(messageFromHttpErrorBody('just text'));
+        Assert.missing(messageFromHttpErrorBody(null));
+        Assert.missing(messageFromHttpErrorBody({ error: 7 }));
     });
 });

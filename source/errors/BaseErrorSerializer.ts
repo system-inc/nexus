@@ -1,12 +1,12 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
-import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
+import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
 import { HttpStatusCodeKind, getHttpStatusMessage, isValidHttpStatus } from '@nexus/source/protocols/http/HttpStatus';
 import type { MutableType } from '@nexus/source/types/ObjectTypes';
 
 // Helper to create a basic BaseErrorData object.
-function createBaseErrorData(message: string): BaseErrorDataType {
+function createBaseErrorData(message: string): BaseErrorDataInterface {
     return {
         name: 'Error',
         message,
@@ -27,7 +27,7 @@ function isDictionaryOfStrings(object: object): object is DictionaryType<string>
  * @param seen WeakSet to track visited objects for circular reference detection
  * @returns A BaseErrorData object
  */
-function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseErrorDataType {
+function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseErrorDataInterface {
     // If it's already a valid BaseErrorData, return it
     if(isBaseErrorData(error)) {
         return error;
@@ -81,7 +81,7 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
         let stack: string | undefined;
         let identifier: string | undefined;
         let extensions: DictionaryType<string> | undefined;
-        let cause: BaseErrorDataType | undefined;
+        let cause: BaseErrorDataInterface | undefined;
 
         if('message' in error && typeof error.message === 'string') {
             message = error.message;
@@ -180,7 +180,7 @@ function sanitizeErrorMessage(message: string): string {
  * Can be used for storage or transmission.
  */
 export class BaseErrorSerializer {
-    readonly error: BaseErrorDataType;
+    readonly error: BaseErrorDataInterface;
 
     constructor(error: unknown) {
         this.error = normalizeToErrorData(error);
@@ -198,7 +198,7 @@ export class BaseErrorSerializer {
      *
      * @returns Serialized error object safe for client consumption.
      */
-    toJSON(): BaseErrorDataType {
+    toJSON(): BaseErrorDataInterface {
         return this.toClientErrorData();
     }
 
@@ -209,7 +209,7 @@ export class BaseErrorSerializer {
      *
      * @returns Sanitized error safe for external consumption.
      */
-    toClientErrorData(mask = false): BaseErrorDataType {
+    toClientErrorData(mask = false): BaseErrorDataInterface {
         return this.serializeClientErrorData(mask, []);
     }
 
@@ -221,10 +221,10 @@ export class BaseErrorSerializer {
      * cause objects seen so far breaks the cycle here regardless of shape. Each level
      * hands the next the errors above it plus its own.
      */
-    private serializeClientErrorData(mask: boolean, seenAbove: readonly object[]): BaseErrorDataType {
+    private serializeClientErrorData(mask: boolean, seenAbove: readonly object[]): BaseErrorDataInterface {
         const seen = [...seenAbove, this.error];
 
-        const baseError: MutableType<BaseErrorDataType> = {
+        const baseError: MutableType<BaseErrorDataInterface> = {
             name: this.error.name,
             statusCode: this.error.statusCode,
             message: mask ? getHttpStatusMessage(this.error.statusCode) : sanitizeErrorMessage(this.error.message),

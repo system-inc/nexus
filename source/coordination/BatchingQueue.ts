@@ -1,16 +1,22 @@
+// Dependencies - Nexus
+import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import { SystemClock } from '@nexus/source/time/Clock';
+
 /**
  * A queue that batches items and flushes them after a
  * timeout or when the queue reaches a maximum size.
  */
 export class BatchingQueue<T> {
     private queue: T[] = [];
-    private timeoutId: ReturnType<typeof setTimeout> | null = null;
+    private timer: ClockTimerInterface | null = null;
     private isCanceled = false;
 
     constructor(
         private timeoutDuration: number,
         private onFlush: (items: T[]) => void | Promise<void>,
         private maximumBatchSize?: number,
+        // Where the flush timeout is timed; a test passes a clock it moves by hand.
+        private clock: ClockInterface = SystemClock,
     ) {}
 
     push(item: T): void {
@@ -54,15 +60,15 @@ export class BatchingQueue<T> {
 
     private resetTimeout(): void {
         this.clearTimeout();
-        this.timeoutId = setTimeout(() => {
+        this.timer = this.clock.schedule(() => {
             this.flush();
         }, this.timeoutDuration);
     }
 
     private clearTimeout(): void {
-        if(this.timeoutId) {
-            clearTimeout(this.timeoutId);
-            this.timeoutId = null;
+        if(this.timer) {
+            this.timer.cancel();
+            this.timer = null;
         }
     }
 }

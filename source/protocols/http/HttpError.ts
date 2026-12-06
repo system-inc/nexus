@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { BaseErrorSerializer } from '@nexus/source/errors/BaseErrorSerializer';
-import type { BaseErrorDataType } from '@nexus/source/errors/types/BaseErrorData';
+import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { HttpHeaderContentType } from '@nexus/source/protocols/http/HttpHeaders';
 import { isMediaTypeJson, isMediaTypeText } from '@nexus/source/protocols/http/MediaType';
 
@@ -15,7 +15,7 @@ export class HttpError extends Error {
     readonly statusText: string;
 
     // The cause of this error.
-    override readonly cause?: BaseErrorDataType;
+    override readonly cause?: BaseErrorDataInterface;
 
     /*
      * The message is the server's own description of the failure when its body carried one, and the status text
@@ -26,7 +26,7 @@ export class HttpError extends Error {
         statusCode: number,
         statusText: string,
         headers: Record<string, string> = {},
-        cause?: BaseErrorDataType,
+        cause?: BaseErrorDataInterface,
         message?: string,
     ) {
         super(message ?? statusText);

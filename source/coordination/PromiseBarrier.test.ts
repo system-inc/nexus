@@ -1,104 +1,100 @@
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { PromiseBarrier } from '@nexus/source/coordination/PromiseBarrier';
-import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
+import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('PromiseBarrier', function() {
-    beforeEach(function() {
-        useFakeClock();
-    });
-
-    afterEach(function() {
-        useRealClock();
-        jest.restoreAllMocks();
-    });
-
-    describe('constructor', function() {
-        it('should create empty barrier', function() {
+Test.group('PromiseBarrier', function() {
+    Test.group('constructor', function() {
+        Test.case('creates empty barrier', function() {
             const barrier = new PromiseBarrier();
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
     });
 
-    describe('size property', function() {
-        it('should return current number of promises', function() {
+    Test.group('size property', function() {
+        Test.case('returns current number of promises', function() {
             const barrier = new PromiseBarrier();
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
 
             barrier.add(Promise.resolve(1));
-            expect(barrier.size).toBe(1);
+            Assert.equal(barrier.size, 1);
 
             barrier.add(Promise.resolve(2));
-            expect(barrier.size).toBe(2);
+            Assert.equal(barrier.size, 2);
         });
 
-        it('should decrease after promises settle', async function() {
+        Test.case('decreases after promises settle', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
             barrier.add(Promise.resolve(2));
-            expect(barrier.size).toBe(2);
+            Assert.equal(barrier.size, 2);
 
             await nextEventLoopTurn();
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
     });
 
-    describe('add method', function() {
-        it('should add resolved promise', async function() {
+    Test.group('add method', function() {
+        Test.case('adds resolved promise', async function() {
             const barrier = new PromiseBarrier();
             const promise = Promise.resolve('test');
 
             barrier.add(promise);
-            expect(barrier.size).toBe(1);
+            Assert.equal(barrier.size, 1);
 
             await nextEventLoopTurn();
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
 
-        it('should add rejected promise', async function() {
+        Test.case('adds rejected promise', async function() {
             const barrier = new PromiseBarrier();
 
             // Create a promise that's already rejected and catch it
             const promise = Promise.reject(new Error('test error')).catch(noOperation);
 
             barrier.add(promise);
-            expect(barrier.size).toBe(1);
+            Assert.equal(barrier.size, 1);
 
             // Wait for promise to settle
             await promise;
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
 
-        it('should add pending promise', async function() {
+        Test.case('adds pending promise', async function() {
             const barrier = new PromiseBarrier();
             // `withResolvers` hands back the promise and its resolve function together, so the test
             // can settle it from the outside without wrapping a `new Promise` callback
             const { promise, resolve: resolvePromise } = Promise.withResolvers<string>();
 
             barrier.add(promise);
-            expect(barrier.size).toBe(1);
+            Assert.equal(barrier.size, 1);
 
             await nextEventLoopTurn();
-            expect(barrier.size).toBe(1); // Still pending
+            Assert.equal(barrier.size, 1); // Still pending
 
             resolvePromise('resolved');
             await nextEventLoopTurn();
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
 
-        it('should throw error when adding after wait has resolved', async function() {
+        Test.case('throws error when adding after wait has resolved', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
             await barrier.wait();
 
-            expect(function() {
-                barrier.add(Promise.resolve(2));
-            }).toThrow('Cannot add promises after wait() has resolved');
+            Assert.throws(
+                function() {
+                    barrier.add(Promise.resolve(2));
+                },
+                { message: /Cannot add promises after wait\(\) has resolved/u },
+            );
         });
 
-        it('should handle multiple promise types', async function() {
+        Test.case('handles multiple promise types', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve('string'));
@@ -106,25 +102,31 @@ describe('PromiseBarrier', function() {
             barrier.add(Promise.resolve(true));
             barrier.add(Promise.resolve({ key: 'value' }));
 
-            expect(barrier.size).toBe(4);
+            Assert.equal(barrier.size, 4);
 
             await nextEventLoopTurn();
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
     });
 
-    describe('wait method', function() {
-        it('should resolve immediately when no promises added', async function() {
+    Test.group('wait method', function() {
+        Test.case('resolves immediately when no promises added', async function() {
             const barrier = new PromiseBarrier();
 
-            const startTime = Date.now();
-            await barrier.wait();
-            const endTime = Date.now();
+            // Immediately: the wait settles before the event loop has turned once.
+            const first = await Promise.race([
+                barrier.wait().then(function() {
+                    return 'resolved';
+                }),
+                nextEventLoopTurn().then(function() {
+                    return 'still waiting';
+                }),
+            ]);
 
-            expect(endTime - startTime).toBeLessThan(10);
+            Assert.equal(first, 'resolved');
         });
 
-        it('should resolve when all promises settle', async function() {
+        Test.case('resolves when all promises settle', async function() {
             const barrier = new PromiseBarrier();
 
             const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
@@ -139,18 +141,18 @@ describe('PromiseBarrier', function() {
             });
 
             await nextEventLoopTurn();
-            expect(waitResolved).toBe(false);
+            Assert.equal(waitResolved, false);
 
             resolve1('test');
             await nextEventLoopTurn();
-            expect(waitResolved).toBe(false);
+            Assert.equal(waitResolved, false);
 
             resolve2(42);
             await waitPromise;
-            expect(waitResolved).toBe(true);
+            Assert.equal(waitResolved, true);
         });
 
-        it('should resolve when promises reject', async function() {
+        Test.case('resolves when promises reject', async function() {
             const barrier = new PromiseBarrier();
 
             const { promise: pendingPromise1, reject: reject1 } = Promise.withResolvers<string>();
@@ -168,18 +170,18 @@ describe('PromiseBarrier', function() {
             });
 
             await nextEventLoopTurn();
-            expect(waitResolved).toBe(false);
+            Assert.equal(waitResolved, false);
 
             reject1(new Error('error1'));
             await nextEventLoopTurn();
-            expect(waitResolved).toBe(false);
+            Assert.equal(waitResolved, false);
 
             reject2(new Error('error2'));
             await waitPromise;
-            expect(waitResolved).toBe(true);
+            Assert.equal(waitResolved, true);
         });
 
-        it('should resolve with mixed resolved and rejected promises', async function() {
+        Test.case('resolves with mixed resolved and rejected promises', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve('success'));
@@ -190,10 +192,10 @@ describe('PromiseBarrier', function() {
                 waitResolved = true;
             });
 
-            expect(waitResolved).toBe(true);
+            Assert.equal(waitResolved, true);
         });
 
-        it('should handle promises added after wait is called', async function() {
+        Test.case('handles promises added after wait is called', async function() {
             const barrier = new PromiseBarrier();
 
             const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
@@ -211,14 +213,14 @@ describe('PromiseBarrier', function() {
 
             resolve1('test');
             await nextEventLoopTurn();
-            expect(waitResolved).toBe(false);
+            Assert.equal(waitResolved, false);
 
             resolve2(42);
             await waitPromise;
-            expect(waitResolved).toBe(true);
+            Assert.equal(waitResolved, true);
         });
 
-        it('should be callable multiple times', async function() {
+        Test.case('is callable multiple times', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
@@ -226,17 +228,22 @@ describe('PromiseBarrier', function() {
 
             await barrier.wait();
 
-            // Should resolve immediately on subsequent calls
-            const startTime = Date.now();
-            await barrier.wait();
-            const endTime = Date.now();
+            // Should resolve immediately on subsequent calls: before the event loop has turned once
+            const first = await Promise.race([
+                barrier.wait().then(function() {
+                    return 'resolved';
+                }),
+                nextEventLoopTurn().then(function() {
+                    return 'still waiting';
+                }),
+            ]);
 
-            expect(endTime - startTime).toBeLessThan(10);
+            Assert.equal(first, 'resolved');
         });
     });
 
-    describe('integration scenarios', function() {
-        it('should coordinate multiple async operations', async function() {
+    Test.group('integration scenarios', function() {
+        Test.case('coordinates multiple async operations', async function() {
             const barrier = new PromiseBarrier();
             const results: string[] = [];
 
@@ -261,13 +268,13 @@ describe('PromiseBarrier', function() {
 
             await barrier.wait();
 
-            expect(results).toHaveLength(3);
-            expect(results).toContain('op1');
-            expect(results).toContain('op2');
-            expect(results).toContain('op3');
+            Assert.count(results, 3);
+            Assert.contains(results, 'op1');
+            Assert.contains(results, 'op2');
+            Assert.contains(results, 'op3');
         });
 
-        it('should handle dynamic promise addition', async function() {
+        Test.case('handles dynamic promise addition', async function() {
             const barrier = new PromiseBarrier();
             const results: number[] = [];
 
@@ -297,14 +304,15 @@ describe('PromiseBarrier', function() {
 
             await barrier.wait();
 
-            expect(results).toHaveLength(4);
-            expect(results).toContain(1);
-            expect(results).toContain(2);
-            expect(results).toContain(3);
-            expect(results).toContain(4);
+            Assert.count(results, 4);
+            Assert.contains(results, 1);
+            Assert.contains(results, 2);
+            Assert.contains(results, 3);
+            Assert.contains(results, 4);
         });
 
-        it('should work with different promise types and timings', async function() {
+        Test.case('works with different promise types and timings', async function(testContext) {
+            const clock = testContext.clock;
             const barrier = new PromiseBarrier();
 
             // Fast resolving promise
@@ -313,7 +321,7 @@ describe('PromiseBarrier', function() {
             // Slow resolving promise
             barrier.add(
                 new Promise(function(resolve) {
-                    setTimeout(function() {
+                    clock.schedule(function() {
                         resolve('slow');
                     }, 50);
                 }),
@@ -325,23 +333,23 @@ describe('PromiseBarrier', function() {
             // Promise that resolves after rejection
             barrier.add(
                 new Promise(function(resolve) {
-                    setTimeout(function() {
+                    clock.schedule(function() {
                         resolve('after-reject');
                     }, 25);
                 }),
             );
 
-            // Advance timers to resolve all promises
-            jest.advanceTimersByTime(50);
+            // Advance the clock to resolve all promises
+            clock.advance(50);
 
             await barrier.wait();
 
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
     });
 
-    describe('edge cases', function() {
-        it('should handle empty barrier wait', async function() {
+    Test.group('edge cases', function() {
+        Test.case('handles empty barrier wait', async function() {
             const barrier = new PromiseBarrier();
 
             let resolved = false;
@@ -349,10 +357,10 @@ describe('PromiseBarrier', function() {
                 resolved = true;
             });
 
-            expect(resolved).toBe(true);
+            Assert.equal(resolved, true);
         });
 
-        it('should handle promises that resolve synchronously', async function() {
+        Test.case('handles promises that resolve synchronously', async function() {
             const barrier = new PromiseBarrier();
 
             // Create promises that resolve synchronously
@@ -364,10 +372,10 @@ describe('PromiseBarrier', function() {
 
             await barrier.wait();
 
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
 
-        it('should handle large number of promises', async function() {
+        Test.case('handles large number of promises', async function() {
             const barrier = new PromiseBarrier();
 
             // Add many promises
@@ -375,14 +383,14 @@ describe('PromiseBarrier', function() {
                 barrier.add(Promise.resolve(promiseIndex));
             }
 
-            expect(barrier.size).toBe(1000);
+            Assert.equal(barrier.size, 1000);
 
             await barrier.wait();
 
-            expect(barrier.size).toBe(0);
+            Assert.equal(barrier.size, 0);
         });
 
-        it('should handle promise addition race condition', async function() {
+        Test.case('handles promise addition race condition', async function() {
             const barrier = new PromiseBarrier();
 
             const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
@@ -399,22 +407,23 @@ describe('PromiseBarrier', function() {
             }
             catch(error) {
                 // This might throw if the barrier settled between resolve and add
-                expect((error as Error).message).toBe('Cannot add promises after wait() has resolved');
+                Assert.instanceOf(error, Error);
+                Assert.equal(error.message, 'Cannot add promises after wait() has resolved');
             }
 
             await waitPromise;
         });
 
-        it('should maintain settled state correctly', async function() {
+        Test.case('maintains settled state correctly', async function() {
             const barrier = new PromiseBarrier();
 
             barrier.add(Promise.resolve(1));
             await barrier.wait();
 
             // Barrier should be settled
-            expect(function() {
+            Assert.throws(function() {
                 barrier.add(Promise.resolve(2));
-            }).toThrow();
+            });
 
             // Multiple wait calls should still work
             await barrier.wait();

@@ -21,7 +21,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodeFileSystemPromises from 'node:fs/promises';
 
 // Dependencies - Nexus
-import { isErrnoException } from '@nexus/source/errors/ErrnoException';
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 
 /**
  * Writes `data` to the first free path at or after `firstIndex`, and answers the path it took.
@@ -41,7 +41,7 @@ export async function writeFileAtFreePath(
             return candidatePath;
         }
         catch(error) {
-            if(!isErrnoException(error) || error.code !== 'EEXIST') throw error;
+            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
         }
     }
 }
@@ -59,7 +59,7 @@ export function writeFileAtFreePathSync(
             return candidatePath;
         }
         catch(error) {
-            if(!isErrnoException(error) || error.code !== 'EEXIST') throw error;
+            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
         }
     }
 }
@@ -77,7 +77,7 @@ export async function copyFileToFreePath(
             return candidatePath;
         }
         catch(error) {
-            if(!isErrnoException(error) || error.code !== 'EEXIST') throw error;
+            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
         }
     }
 }
@@ -95,7 +95,7 @@ export function copyFileToFreePathSync(
             return candidatePath;
         }
         catch(error) {
-            if(!isErrnoException(error) || error.code !== 'EEXIST') throw error;
+            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
         }
     }
 }

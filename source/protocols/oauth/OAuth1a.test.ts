@@ -1,30 +1,15 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { generateOAuth1aHeader, generateOAuth1aSignature } from '@nexus/source/protocols/oauth/OAuth1a';
-import * as nonce from '@nexus/source/security/random/NonceGeneration';
 import { Secret } from '@nexus/source/security/secrets/Secret';
+import { Test } from '@nexus/source/testing/Test';
 
-// Mock Date.now() to return consistent timestamp
-const originalDateNow = Date.now;
-
-describe('OAuth1.0a', function() {
-    beforeEach(function() {
-        jest.resetAllMocks();
-    });
-
-    afterEach(function() {
-        global.Date.now = originalDateNow;
-        jest.clearAllMocks();
-    });
-
-    describe('generateOAuthHeader', function() {
+Test.group('OAuth1.0a', function() {
+    Test.group('generateOAuthHeader', function() {
         // Example from OAuth 1.0a spec Appendix A https://oauth.net/core/1.0a/#anchor41
-        it('should generate correct OAuth header for protected photo resource', async function() {
-            // Set timestamp for photos example
-            global.Date.now = jest.fn(() => 1191242096000);
-
-            // Mock nonce for photos example
-            jest.spyOn(nonce, 'generateNonce').mockImplementation(() => 'kllo9940pd9333jh');
-
+        Test.case('generates correct OAuth header for protected photo resource', async function(testContext) {
+            // The photos example's timestamp.
+            testContext.clock.startAt(1191242096000);
             const options = {
                 consumerKey: 'dpf43f3p2l4k3l03',
                 consumerSecret: new Secret('kd94hf93k423kf44'),
@@ -36,6 +21,11 @@ describe('OAuth1.0a', function() {
                     file: 'vacation.jpg',
                     size: 'original',
                 },
+                // The photos example's nonce and timestamp.
+                generateNonce: function() {
+                    return 'kllo9940pd9333jh';
+                },
+                clock: testContext.clock,
             };
 
             const header = await generateOAuth1aHeader(options);
@@ -51,11 +41,11 @@ describe('OAuth1.0a', function() {
                 'oauth_token="nnch734d00sl2jdk",' +
                 'oauth_version="1.0"';
 
-            expect(header).toBe(expectedHeader);
+            Assert.equal(header, expectedHeader);
         });
     });
 
-    describe('generateOAuth1aSignature', function() {
+    Test.group('generateOAuth1aSignature', function() {
         /*
          * Twitter's documented RFC 5849 example inputs. The status text
          * contains "!", a space and "+" which exercise RFC-3986 encoding: the
@@ -64,7 +54,7 @@ describe('OAuth1.0a', function() {
          * expected value is HMAC-SHA1 of the correct base string with the
          * documented signing key, cross-checked against Node's crypto.
          */
-        it('matches the RFC-3986 reference signature', async function() {
+        Test.case('matches the RFC-3986 reference signature', async function() {
             const signature = await generateOAuth1aSignature({
                 method: 'POST',
                 url: 'https://api.twitter.com/1.1/statuses/update.json',
@@ -82,7 +72,7 @@ describe('OAuth1.0a', function() {
                 tokenSecret: new Secret('LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE'),
             });
 
-            expect(signature).toBe('1H+0Q2yAyxS1Bg9KjquP/SQAbNM=');
+            Assert.equal(signature, '1H+0Q2yAyxS1Bg9KjquP/SQAbNM=');
         });
     });
 });

@@ -71,6 +71,35 @@ export interface CommandLineInterfaceCommandInterface {
  */
 export const CommandPathSeparator = ' ';
 
+/*
+ * What a CLI reads its arguments from, writes to and ends the process with. The process's own unless a test passes a
+ * stand-in, so a test can run a CLI and read what it printed without patching the console or process.exit.
+ */
+export interface CommandLineInterfaceSystemInterface {
+    // The arguments after the program and the script, as process.argv holds them.
+    readonly commandLineArguments: () => string[];
+    // Writes text and ends the line, as console.log does.
+    readonly writeOutput: (text: string) => void;
+    // Writes text and ends the line, as console.error does.
+    readonly writeError: (text: string) => void;
+    readonly exit: (code: number) => never;
+}
+
+export const ProcessCommandLineInterfaceSystem: CommandLineInterfaceSystemInterface = {
+    commandLineArguments: function() {
+        return process.argv.slice(2);
+    },
+    writeOutput: function(text) {
+        console.log(text);
+    },
+    writeError: function(text) {
+        console.error(text);
+    },
+    exit: function(code) {
+        process.exit(code);
+    },
+};
+
 // A resolved command plus the path taken to reach it, so callers can name what they found.
 interface ResolvedCommandInterface {
     command: CommandLineInterfaceCommandInterface;
@@ -84,6 +113,8 @@ export abstract class CommandLineInterface {
     // The human-facing title, shown as the help header ('AhraOS', 'Structure').
     abstract title: string;
     abstract commands: Record<string, CommandLineInterfaceCommandInterface>;
+
+    constructor(readonly system: CommandLineInterfaceSystemInterface = ProcessCommandLineInterfaceSystem) {}
 
     /*
      * Short spellings of a command path: `{ c: 'compile', dc: 'doctor checkup' }`.
@@ -222,7 +253,7 @@ export abstract class CommandLineInterface {
     }
 
     async run(): Promise<void> {
-        const commandLineArguments = this.expandAliases(process.argv.slice(2));
+        const commandLineArguments = this.expandAliases(this.system.commandLineArguments());
         const commandIdentifier = commandLineArguments[0] ?? '';
 
         // Help
@@ -238,9 +269,9 @@ export abstract class CommandLineInterface {
 
         const resolved = this.resolveCommand(commandLineArguments);
         if(!resolved) {
-            console.error(`Unknown command: ${commandIdentifier}`);
+            this.system.writeError(`Unknown command: ${commandIdentifier}`);
             this.showHelp();
-            process.exit(1);
+            this.system.exit(1);
         }
 
         /*
@@ -276,9 +307,11 @@ export abstract class CommandLineInterface {
             return;
         }
 
-        console.error(`Usage: ${this.identifier} ${resolved.pathSegments.join(CommandPathSeparator)} <subcommand>`);
+        this.system.writeError(
+            `Usage: ${this.identifier} ${resolved.pathSegments.join(CommandPathSeparator)} <subcommand>`,
+        );
         this.showHelp();
-        process.exit(1);
+        this.system.exit(1);
     }
 
     /*
@@ -322,26 +355,26 @@ export abstract class CommandLineInterface {
     showCommandHelp(command: CommandLineInterfaceCommandInterface, pathSegments: string[]): void {
         const commandPath = pathSegments.join(CommandPathSeparator);
 
-        console.log('');
-        console.log(`${commandPath}: ${command.description}`);
+        this.system.writeOutput('');
+        this.system.writeOutput(`${commandPath}: ${command.description}`);
         if(command.arguments) {
-            console.log(commandArgumentsHelp(command.arguments));
+            this.system.writeOutput(commandArgumentsHelp(command.arguments));
         }
         else if(command.usage) {
-            console.log(`Usage: ${this.identifier} ${commandPath} ${command.usage}`);
+            this.system.writeOutput(`Usage: ${this.identifier} ${commandPath} ${command.usage}`);
         }
 
         if(command.subcommands) {
-            console.log('');
-            console.log('Subcommands:');
+            this.system.writeOutput('');
+            this.system.writeOutput('Subcommands:');
             for(const [subcommandName, subcommand] of Object.entries(command.subcommands)) {
                 const subcommandUsage = subcommand.usage ? ` ${subcommand.usage}` : '';
-                console.log(
+                this.system.writeOutput(
                     this.formatHelpColumns(`  ${subcommandName}${subcommandUsage}`, 40, subcommand.description),
                 );
             }
         }
-        console.log('');
+        this.system.writeOutput('');
     }
 
     // Reverse the alias map: canonical path -> the short spellings that reach it.
@@ -472,12 +505,12 @@ export abstract class CommandLineInterface {
 
         lines.push(`Per-command help: ${this.identifier} <command> --help`);
         lines.push('');
-        console.log(lines.join('\n'));
+        this.system.writeOutput(lines.join('\n'));
     }
 
     // Print a value as indented JSON, for the `--json` shape most CLIs grow
     protected printJson(data: unknown): void {
-        console.log(JSON.stringify(data, null, 2));
+        this.system.writeOutput(JSON.stringify(data, null, 2));
     }
 }
 
@@ -503,6 +536,8 @@ export interface DeclaredCommandInterface<Declaration extends CommandArgumentsDe
  */
 export function declaredCommand<const Declaration extends CommandArgumentsDeclarationInterface>(
     command: DeclaredCommandInterface<Declaration>,
+    // How a refusal ends the process, printing it and exiting 1 unless a test passes its own to read it.
+    exitWithError: (message: string) => never = exitProcessWithError,
 ): CommandLineInterfaceCommandInterface & {
     usage: string;
     arguments: Declaration;
@@ -510,7 +545,7 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
 } {
     const declaration = declareCommandArguments(command.arguments);
     const refuse = function(sentence: string): never {
-        exitProcessWithError(refuseCommandArguments(declaration, sentence).problem);
+        exitWithError(refuseCommandArguments(declaration, sentence).problem);
     };
     return {
         ...command,
@@ -518,7 +553,7 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
         arguments: declaration,
         run: async function(commandArguments: string[]) {
             const read = readCommandArguments(commandArguments, declaration);
-            if(read.outcome === 'Refused') exitProcessWithError(read.problem);
+            if(read.outcome === 'Refused') exitWithError(read.problem);
             await command.run(read, refuse);
         },
     };

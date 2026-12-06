@@ -1,37 +1,39 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { isMediaTypeJson, isMediaTypeText } from '@nexus/source/protocols/http/MediaType';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('isMediaTypeJson', function() {
-    it('matches a bare application/json', function() {
-        expect(isMediaTypeJson('application/json')).toBe(true);
+Test.group('isMediaTypeJson', function() {
+    Test.case('matches a bare application/json', function() {
+        Assert.equal(isMediaTypeJson('application/json'), true);
     });
 
-    it('matches application/json with parameters', function() {
+    Test.case('matches application/json with parameters', function() {
         // A real Content-Type header often includes a charset
-        expect(isMediaTypeJson('application/json; charset=utf-8')).toBe(true);
-        expect(isMediaTypeJson('application/json;charset=UTF-8')).toBe(true);
+        Assert.equal(isMediaTypeJson('application/json; charset=utf-8'), true);
+        Assert.equal(isMediaTypeJson('application/json;charset=UTF-8'), true);
     });
 
-    it('is case-insensitive and tolerates surrounding whitespace', function() {
-        expect(isMediaTypeJson('APPLICATION/JSON')).toBe(true);
-        expect(isMediaTypeJson('  application/json  ')).toBe(true);
+    Test.case('is case-insensitive and tolerates surrounding whitespace', function() {
+        Assert.equal(isMediaTypeJson('APPLICATION/JSON'), true);
+        Assert.equal(isMediaTypeJson('  application/json  '), true);
     });
 
-    it('does not match other media types', function() {
-        expect(isMediaTypeJson('text/plain')).toBe(false);
-        expect(isMediaTypeJson('application/xml')).toBe(false);
+    Test.case('does not match other media types', function() {
+        Assert.equal(isMediaTypeJson('text/plain'), false);
+        Assert.equal(isMediaTypeJson('application/xml'), false);
         // A distinct type that merely starts the same
-        expect(isMediaTypeJson('application/json-patch+json')).toBe(false);
+        Assert.equal(isMediaTypeJson('application/json-patch+json'), false);
     });
 });
 
-describe('isMediaTypeText', function() {
-    it('matches any text/* type', function() {
-        expect(isMediaTypeText('text/plain')).toBe(true);
-        expect(isMediaTypeText('text/html')).toBe(true);
+Test.group('isMediaTypeText', function() {
+    Test.case('matches any text/* type', function() {
+        Assert.equal(isMediaTypeText('text/plain'), true);
+        Assert.equal(isMediaTypeText('text/html'), true);
     });
 
-    it('does not match non-text types', function() {
-        expect(isMediaTypeText('application/json')).toBe(false);
+    Test.case('does not match non-text types', function() {
+        Assert.equal(isMediaTypeText('application/json'), false);
     });
 });

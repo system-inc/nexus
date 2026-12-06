@@ -1,43 +1,46 @@
 // Dependencies - Nexus
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('TrackedPromise', function() {
-    describe('create method', function() {
-        it('should create a tracked promise with pending state', function() {
+Test.group('TrackedPromise', function() {
+    Test.group('create method', function() {
+        Test.case('creates a tracked promise with pending state', function() {
             const tracked = createTrackedPromise<string>();
 
-            expect(tracked.getState()).toBe('pending');
-            expect(tracked.promise).toBeInstanceOf(Promise);
-            expect(typeof tracked.resolve).toBe('function');
-            expect(typeof tracked.reject).toBe('function');
+            Assert.equal(tracked.getState(), 'pending');
+            Assert.instanceOf(tracked.promise, Promise);
+            Assert.equal(typeof tracked.resolve, 'function');
+            Assert.equal(typeof tracked.reject, 'function');
         });
 
-        it('should create different instances for multiple calls', function() {
+        Test.case('creates different instances for multiple calls', function() {
             const tracked1 = createTrackedPromise<string>();
             const tracked2 = createTrackedPromise<number>();
 
-            expect(tracked1.promise).not.toBe(tracked2.promise);
-            expect(tracked1.resolve).not.toBe(tracked2.resolve);
-            expect(tracked1.reject).not.toBe(tracked2.reject);
+            // By identity: two pending promises are deeply equal, and the trackers hold different types.
+            Assert.false(Object.is(tracked1.promise, tracked2.promise));
+            Assert.false(Object.is(tracked1.resolve, tracked2.resolve));
+            Assert.false(Object.is(tracked1.reject, tracked2.reject));
         });
     });
 
-    describe('getState method', function() {
-        it('should return pending for new promise', function() {
+    Test.group('getState method', function() {
+        Test.case('returns pending for new promise', function() {
             const tracked = createTrackedPromise<string>();
-            expect(tracked.getState()).toBe('pending');
+            Assert.equal(tracked.getState(), 'pending');
         });
 
-        it('should return fulfilled after resolve', async function() {
+        Test.case('returns fulfilled after resolve', async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.resolve('test value');
             await tracked.promise;
 
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should return rejected after reject', async function() {
+        Test.case('returns rejected after reject', async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.reject(new Error('test error'));
@@ -49,23 +52,23 @@ describe('TrackedPromise', function() {
                 // Expected to catch the error
             }
 
-            expect(tracked.getState()).toBe('rejected');
+            Assert.equal(tracked.getState(), 'rejected');
         });
     });
 
-    describe('resolve method', function() {
-        it('should resolve promise with provided value', async function() {
+    Test.group('resolve method', function() {
+        Test.case('resolves promise with provided value', async function() {
             const tracked = createTrackedPromise<string>();
             const testValue = 'test value';
 
             tracked.resolve(testValue);
             const result = await tracked.promise;
 
-            expect(result).toBe(testValue);
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, testValue);
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should resolve with different value types', async function() {
+        Test.case('resolves with different value types', async function() {
             const stringTracked = createTrackedPromise<string>();
             const numberTracked = createTrackedPromise<number>();
             const objectTracked = createTrackedPromise<{ key: string }>();
@@ -76,24 +79,24 @@ describe('TrackedPromise', function() {
             objectTracked.resolve({ key: 'value' });
             booleanTracked.resolve(true);
 
-            expect(await stringTracked.promise).toBe('hello');
-            expect(await numberTracked.promise).toBe(42);
-            expect(await objectTracked.promise).toEqual({ key: 'value' });
-            expect(await booleanTracked.promise).toBe(true);
+            Assert.equal(await stringTracked.promise, 'hello');
+            Assert.equal(await numberTracked.promise, 42);
+            Assert.equal(await objectTracked.promise, { key: 'value' });
+            Assert.equal(await booleanTracked.promise, true);
         });
 
-        it('should resolve with promise-like value', async function() {
+        Test.case('resolves with promise-like value', async function() {
             const tracked = createTrackedPromise<string>();
             const promiseLike = Promise.resolve('promise value');
 
             tracked.resolve(promiseLike);
             const result = await tracked.promise;
 
-            expect(result).toBe('promise value');
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, 'promise value');
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should not resolve again if already fulfilled', async function() {
+        Test.case("doesn't resolve again if already fulfilled", async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.resolve('first value');
@@ -103,11 +106,11 @@ describe('TrackedPromise', function() {
             tracked.resolve('second value');
             const result = await tracked.promise;
 
-            expect(result).toBe('first value');
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, 'first value');
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should not resolve if already rejected', async function() {
+        Test.case("doesn't resolve if already rejected", async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.reject(new Error('rejected'));
@@ -122,42 +125,42 @@ describe('TrackedPromise', function() {
             // Try to resolve after rejection
             tracked.resolve('value');
 
-            expect(tracked.getState()).toBe('rejected');
+            Assert.equal(tracked.getState(), 'rejected');
         });
 
-        it('should handle undefined value', async function() {
+        Test.case('handles undefined value', async function() {
             const tracked = createTrackedPromise<undefined>();
 
             tracked.resolve(undefined);
             const result = await tracked.promise;
 
-            expect(result).toBeUndefined();
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.missing(result);
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should handle null value', async function() {
+        Test.case('handles null value', async function() {
             const tracked = createTrackedPromise<null>();
 
             tracked.resolve(null);
             const result = await tracked.promise;
 
-            expect(result).toBeNull();
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, null);
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
     });
 
-    describe('reject method', function() {
-        it('should reject promise with provided reason', async function() {
+    Test.group('reject method', function() {
+        Test.case('rejects promise with provided reason', async function() {
             const tracked = createTrackedPromise<string>();
             const error = new Error('test error');
 
             tracked.reject(error);
 
-            await expect(tracked.promise).rejects.toThrow('test error');
-            expect(tracked.getState()).toBe('rejected');
+            await Assert.rejects(tracked.promise, { message: /test error/u });
+            Assert.equal(tracked.getState(), 'rejected');
         });
 
-        it('should reject with different error types', async function() {
+        Test.case('rejects with different error types', async function() {
             const errorTracked = createTrackedPromise<string>();
             const stringTracked = createTrackedPromise<string>();
             const objectTracked = createTrackedPromise<string>();
@@ -170,18 +173,18 @@ describe('TrackedPromise', function() {
             stringTracked.reject(stringError);
             objectTracked.reject(objectError);
 
-            await expect(errorTracked.promise).rejects.toThrow('error object');
-            await expect(stringTracked.promise).rejects.toBe('string error');
-            await expect(objectTracked.promise).rejects.toEqual({
+            await Assert.rejects(errorTracked.promise, { message: /error object/u });
+            Assert.equal(await Assert.rejects(stringTracked.promise), 'string error');
+            Assert.equal(await Assert.rejects(objectTracked.promise), {
                 message: 'object error',
             });
 
-            expect(errorTracked.getState()).toBe('rejected');
-            expect(stringTracked.getState()).toBe('rejected');
-            expect(objectTracked.getState()).toBe('rejected');
+            Assert.equal(errorTracked.getState(), 'rejected');
+            Assert.equal(stringTracked.getState(), 'rejected');
+            Assert.equal(objectTracked.getState(), 'rejected');
         });
 
-        it('should not reject again if already rejected', async function() {
+        Test.case("doesn't reject again if already rejected", async function() {
             const tracked = createTrackedPromise<string>();
             const firstError = new Error('first error');
             const secondError = new Error('second error');
@@ -192,7 +195,7 @@ describe('TrackedPromise', function() {
                 await tracked.promise;
             }
             catch(error) {
-                expect(error).toBe(firstError);
+                Assert.equal(error, firstError);
             }
 
             // Try to reject again
@@ -202,13 +205,13 @@ describe('TrackedPromise', function() {
                 await tracked.promise;
             }
             catch(error) {
-                expect(error).toBe(firstError); // Should still be the first error
+                Assert.equal(error, firstError); // Should still be the first error
             }
 
-            expect(tracked.getState()).toBe('rejected');
+            Assert.equal(tracked.getState(), 'rejected');
         });
 
-        it('should not reject if already fulfilled', async function() {
+        Test.case("doesn't reject if already fulfilled", async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.resolve('success');
@@ -218,46 +221,46 @@ describe('TrackedPromise', function() {
             tracked.reject(new Error('error'));
             const result = await tracked.promise;
 
-            expect(result).toBe('success');
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, 'success');
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should handle rejection without reason', async function() {
+        Test.case('handles rejection without reason', async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.reject();
 
-            await expect(tracked.promise).rejects.toBeUndefined();
-            expect(tracked.getState()).toBe('rejected');
+            Assert.equal(await Assert.rejects(tracked.promise), undefined);
+            Assert.equal(tracked.getState(), 'rejected');
         });
 
-        it('should handle rejection with undefined', async function() {
+        Test.case('handles rejection with undefined', async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.reject(undefined);
 
-            await expect(tracked.promise).rejects.toBeUndefined();
-            expect(tracked.getState()).toBe('rejected');
+            Assert.equal(await Assert.rejects(tracked.promise), undefined);
+            Assert.equal(tracked.getState(), 'rejected');
         });
 
-        it('should handle rejection with null', async function() {
+        Test.case('handles rejection with null', async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.reject(null);
 
-            await expect(tracked.promise).rejects.toBeNull();
-            expect(tracked.getState()).toBe('rejected');
+            Assert.equal(await Assert.rejects(tracked.promise), null);
+            Assert.equal(tracked.getState(), 'rejected');
         });
     });
 
-    describe('promise property', function() {
-        it('should provide access to underlying promise', function() {
+    Test.group('promise property', function() {
+        Test.case('provides access to underlying promise', function() {
             const tracked = createTrackedPromise<string>();
 
-            expect(tracked.promise).toBeInstanceOf(Promise);
+            Assert.instanceOf(tracked.promise, Promise);
         });
 
-        it('should allow chaining with then/catch', async function() {
+        Test.case('allows chaining with then/catch', async function() {
             const tracked = createTrackedPromise<number>();
 
             const chainedPromise = tracked.promise.then((value) => value * 2).then((value) => value.toString());
@@ -265,10 +268,10 @@ describe('TrackedPromise', function() {
             tracked.resolve(21);
             const result = await chainedPromise;
 
-            expect(result).toBe('42');
+            Assert.equal(result, '42');
         });
 
-        it('should work with Promise.all', async function() {
+        Test.case('works with Promise.all', async function() {
             const tracked1 = createTrackedPromise<number>();
             const tracked2 = createTrackedPromise<string>();
             const tracked3 = createTrackedPromise<boolean>();
@@ -280,10 +283,10 @@ describe('TrackedPromise', function() {
             tracked3.resolve(true);
 
             const results = await allPromise;
-            expect(results).toEqual([1, 'test', true]);
+            Assert.equal(results, [1, 'test', true]);
         });
 
-        it('should work with Promise.race', async function() {
+        Test.case('works with Promise.race', async function() {
             const tracked1 = createTrackedPromise<string>();
             const tracked2 = createTrackedPromise<string>();
 
@@ -292,23 +295,25 @@ describe('TrackedPromise', function() {
             tracked2.resolve('second');
             const result = await racePromise;
 
-            expect(result).toBe('second');
+            Assert.equal(result, 'second');
         });
     });
 
-    describe('integration scenarios', function() {
-        it('should work in async/await context', async function() {
+    Test.group('integration scenarios', function() {
+        Test.case('works in async/await context', async function(testContext) {
+            const clock = testContext.clock;
             const tracked = createTrackedPromise<string>();
 
-            setTimeout(function() {
+            clock.schedule(function() {
                 tracked.resolve('delayed value');
             }, 10);
+            clock.advance(10);
 
             const result = await tracked.promise;
-            expect(result).toBe('delayed value');
+            Assert.equal(result, 'delayed value');
         });
 
-        it('should handle complex data types', async function() {
+        Test.case('handles complex data types', async function() {
             interface ComplexInterface {
                 id: number;
                 data: {
@@ -330,26 +335,28 @@ describe('TrackedPromise', function() {
             tracked.resolve(complexValue);
             const result = await tracked.promise;
 
-            expect(result).toEqual(complexValue);
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, complexValue);
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should work with external promise resolution', async function() {
+        Test.case('works with external promise resolution', async function(testContext) {
+            const clock = testContext.clock;
             const tracked = createTrackedPromise<string>();
 
             const externalPromise = new Promise<string>(function(resolve) {
-                setTimeout(function() {
+                clock.schedule(function() {
                     resolve('external value');
                 }, 20);
             });
 
             tracked.resolve(externalPromise);
+            clock.advance(20);
             const result = await tracked.promise;
 
-            expect(result).toBe('external value');
+            Assert.equal(result, 'external value');
         });
 
-        it('should handle concurrent access', async function() {
+        Test.case('handles concurrent access', async function() {
             const tracked = createTrackedPromise<number>();
 
             // Multiple consumers waiting for the same promise
@@ -360,12 +367,12 @@ describe('TrackedPromise', function() {
             tracked.resolve(5);
 
             const results = await Promise.all([consumer1, consumer2, consumer3]);
-            expect(results).toEqual([10, 15, '5']);
+            Assert.equal(results, [10, 15, '5']);
         });
     });
 
-    describe('edge cases', function() {
-        it('should handle rapid resolve/reject calls', function() {
+    Test.group('edge cases', function() {
+        Test.case('handles rapid resolve/reject calls', function() {
             const tracked = createTrackedPromise<string>();
 
             // Rapid calls should not cause issues
@@ -374,43 +381,43 @@ describe('TrackedPromise', function() {
             tracked.reject(new Error('error'));
             tracked.resolve('value3');
 
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should handle state checking during settlement', async function() {
+        Test.case('handles state checking during settlement', async function() {
             const tracked = createTrackedPromise<string>();
 
             tracked.resolve('value');
 
             // State should be immediately updated
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(tracked.getState(), 'fulfilled');
 
             const result = await tracked.promise;
-            expect(result).toBe('value');
+            Assert.equal(result, 'value');
         });
 
-        it('should handle promise that resolves to another promise', async function() {
+        Test.case('handles promise that resolves to another promise', async function() {
             const tracked = createTrackedPromise<string>();
             const innerPromise = Promise.resolve('inner value');
 
             tracked.resolve(innerPromise);
             const result = await tracked.promise;
 
-            expect(result).toBe('inner value');
-            expect(tracked.getState()).toBe('fulfilled');
+            Assert.equal(result, 'inner value');
+            Assert.equal(tracked.getState(), 'fulfilled');
         });
 
-        it('should handle promise that resolves to rejected promise', async function() {
+        Test.case('handles promise that resolves to rejected promise', async function() {
             const tracked = createTrackedPromise<string>();
             const rejectedPromise = Promise.reject(new Error('inner error'));
 
             tracked.resolve(rejectedPromise);
 
-            await expect(tracked.promise).rejects.toThrow('inner error');
-            expect(tracked.getState()).toBe('fulfilled'); // The tracked promise was fulfilled with a rejected promise
+            await Assert.rejects(tracked.promise, { message: /inner error/u });
+            Assert.equal(tracked.getState(), 'fulfilled'); // The tracked promise was fulfilled with a rejected promise
         });
 
-        it('should maintain type safety', function() {
+        Test.case('maintains type safety', function() {
             const stringTracked = createTrackedPromise<string>();
             const numberTracked = createTrackedPromise<number>();
 
@@ -424,8 +431,8 @@ describe('TrackedPromise', function() {
         });
     });
 
-    describe('memory and cleanup', function() {
-        it('should not leak memory with multiple creates', function() {
+    Test.group('memory and cleanup', function() {
+        Test.case("doesn't leak memory with multiple creates", function() {
             const trackedPromises = [];
 
             for(let iteration = 0; iteration < 1000; iteration++) {
@@ -434,11 +441,11 @@ describe('TrackedPromise', function() {
                 trackedPromises.push(tracked);
             }
 
-            expect(trackedPromises).toHaveLength(1000);
+            Assert.count(trackedPromises, 1000);
             // In a real scenario, we'd check memory usage, but in tests we just ensure no errors
         });
 
-        it('should settle its promise after the tracker itself is dropped', async function() {
+        Test.case('settles its promise after the tracker itself is dropped', async function() {
             // The tracker goes out of scope when this returns, so only its promise is still held.
             function promiseOfDroppedTracker(): Promise<string> {
                 const tracked = createTrackedPromise<string>();
@@ -446,7 +453,7 @@ describe('TrackedPromise', function() {
                 return tracked.promise;
             }
 
-            await expect(promiseOfDroppedTracker()).resolves.toBe('test');
+            Assert.equal(await promiseOfDroppedTracker(), 'test');
         });
     });
 });

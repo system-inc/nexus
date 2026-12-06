@@ -1,5 +1,7 @@
 // Dependencies - Nexus
-import type { UnionFromClassesType } from '@nexus/source/types/ClassTypes';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
+import type { UnionFromClassesType } from '@nexus/source/types/UnionFromClasses';
 
 /**
  * `UnionFromClasses` turns the tuple of classes a union declares into the union
@@ -22,8 +24,8 @@ import type { UnionFromClassesType } from '@nexus/source/types/ClassTypes';
 type IsExactlyType<TLeft, TRight> =
     (<T>() => T extends TLeft ? 1 : 2) extends <T>() => T extends TRight ? 1 : 2 ? true : false;
 
-describe('UnionFromClasses', function() {
-    it('resolves a class tuple to the union of its instance types', function() {
+Test.group('UnionFromClasses', function() {
+    Test.case('resolves a class tuple to the union of its instance types', function() {
         class Cat {
             declare meow: string;
         }
@@ -41,7 +43,7 @@ describe('UnionFromClasses', function() {
         // property every call site depends on.
         const pets: PetType[] = [new Cat(), new Dog()];
 
-        expect(isTheUnion).toBe(true);
-        expect(pets).toHaveLength(2);
+        Assert.equal(isTheUnion, true);
+        Assert.count(pets, 2);
     });
 });

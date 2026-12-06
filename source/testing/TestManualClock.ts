@@ -1,0 +1,133 @@
+// A clock a test moves by hand and passes to the code under test in place of SystemClock. It patches nothing: code
+// reads it, and schedules work on it, only because the test handed it in.
+
+// Dependencies - Nexus
+import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+
+// Work waiting on the clock, due at a time, in the order it was scheduled among work due at the same time.
+interface ScheduledWorkInterface {
+    readonly dueAt: number;
+    readonly order: number;
+    readonly work: () => void;
+    cancelled: boolean;
+}
+
+// One turn of the real event loop: every promise continuation already queued runs before it resolves.
+function turnOfTheEventLoop(): Promise<void> {
+    return new Promise(function(resolve) {
+        setImmediate(resolve);
+    });
+}
+
+export class TestManualClock implements ClockInterface {
+    private milliseconds: number;
+    private scheduled: ScheduledWorkInterface[] = [];
+    private nextOrder = 0;
+
+    // Starts at startInMilliseconds since the Unix epoch, and at the epoch itself when none is given, so a test reads
+    // the same time on every machine.
+    constructor(startInMilliseconds = 0) {
+        this.milliseconds = startInMilliseconds;
+    }
+
+    // The time, in milliseconds since the Unix epoch, as Date.now answers it.
+    readonly now = (): number => this.milliseconds;
+
+    // Sets the time the clock starts at, for a test that needs a particular day. A clock that has already moved or
+    // holds work is refused, since setting it then would move it backward or skip work past its time.
+    startAt(milliseconds: number): void {
+        if(!Number.isFinite(milliseconds)) {
+            throw new RangeError(
+                `a manual clock starts at a finite number of milliseconds, not ${String(milliseconds)}`,
+            );
+        }
+        if(this.milliseconds !== 0 || this.nextOrder !== 0) {
+            throw new Error('a manual clock starts at a time only before it has moved or held any work');
+        }
+        this.milliseconds = milliseconds;
+    }
+
+    // Holds work until the clock is advanced to its time. A negative or non-finite delay runs it at the next advance,
+    // as setTimeout runs it at its next turn.
+    readonly schedule = (work: () => void, delayInMilliseconds: number): ClockTimerInterface => {
+        const delay = Number.isFinite(delayInMilliseconds) && delayInMilliseconds > 0 ? delayInMilliseconds : 0;
+        const scheduledWork: ScheduledWorkInterface = {
+            dueAt: this.milliseconds + delay,
+            order: this.nextOrder++,
+            work,
+            cancelled: false,
+        };
+        this.scheduled.push(scheduledWork);
+        return {
+            cancel: function() {
+                scheduledWork.cancelled = true;
+            },
+        };
+    };
+
+    // How much work is waiting, cancelled work left out.
+    pendingCount(): number {
+        return this.scheduled.filter(function(scheduledWork) {
+            return !scheduledWork.cancelled;
+        }).length;
+    }
+
+    // Moves the time forward, running each piece of work that falls due on the way, earliest first, at its own time.
+    // Work scheduled while advancing runs too when it falls due inside the step. A clock never runs backward, so a
+    // negative or non-finite step is refused.
+    advance(milliseconds: number): void {
+        const until = this.until(milliseconds);
+        for(let due = this.nextDue(until); due !== undefined; due = this.nextDue(until)) {
+            this.runDue(due);
+        }
+        this.milliseconds = until;
+    }
+
+    // Advances as advance does, letting the event loop turn after each piece of work, so the promises it settled run
+    // their continuations, which may schedule more work, before the clock moves on.
+    async advanceAsync(milliseconds: number): Promise<void> {
+        const until = this.until(milliseconds);
+        await turnOfTheEventLoop();
+        for(let due = this.nextDue(until); due !== undefined; due = this.nextDue(until)) {
+            this.runDue(due);
+            await turnOfTheEventLoop();
+        }
+        this.milliseconds = until;
+    }
+
+    private until(milliseconds: number): number {
+        if(!Number.isFinite(milliseconds) || milliseconds < 0) {
+            throw new RangeError(
+                `a manual clock advances by a finite number of milliseconds of at least 0, not ${String(milliseconds)}`,
+            );
+        }
+        return this.milliseconds + milliseconds;
+    }
+
+    // The earliest work due by until, or undefined when none is.
+    private nextDue(until: number): ScheduledWorkInterface | undefined {
+        this.scheduled = this.scheduled.filter(function(scheduledWork) {
+            return !scheduledWork.cancelled;
+        });
+        let earliest: ScheduledWorkInterface | undefined;
+        for(const scheduledWork of this.scheduled) {
+            if(
+                scheduledWork.dueAt <= until &&
+                (earliest === undefined ||
+                    scheduledWork.dueAt < earliest.dueAt ||
+                    (scheduledWork.dueAt === earliest.dueAt && scheduledWork.order < earliest.order))
+            ) {
+                earliest = scheduledWork;
+            }
+        }
+        return earliest;
+    }
+
+    private runDue(due: ScheduledWorkInterface): void {
+        this.scheduled = this.scheduled.filter(function(scheduledWork) {
+            return scheduledWork !== due;
+        });
+        this.milliseconds = Math.max(this.milliseconds, due.dueAt);
+        due.work();
+    }
+}

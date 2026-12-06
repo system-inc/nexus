@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { assert } from '@nexus/source/errors/Assert';
+import { Assert } from '@nexus/source/errors/Assert';
 import { MonetaryDecimal } from '@nexus/source/money/MonetaryDecimal';
 
 /*
@@ -16,7 +16,7 @@ export class MonetaryDecimalTransformer {
         if(decimal === undefined || decimal === null) {
             return null;
         }
-        assert(decimal instanceof MonetaryDecimal, 'MonetaryDecimalTransformer writes only a MonetaryDecimal');
+        Assert.instanceOf(decimal, MonetaryDecimal, 'MonetaryDecimalTransformer writes only a MonetaryDecimal');
         return decimal.toString();
     }
     // Used to unmarshal MonetaryDecimal when reading from the database.
@@ -24,7 +24,7 @@ export class MonetaryDecimalTransformer {
         if(decimal === undefined || decimal === null) {
             return null;
         }
-        assert(
+        Assert.true(
             typeof decimal === 'string' || typeof decimal === 'number' || typeof decimal === 'bigint',
             'MonetaryDecimalTransformer reads only a number, a numeric string or a bigint',
         );

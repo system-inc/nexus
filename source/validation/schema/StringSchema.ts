@@ -1,8 +1,8 @@
 // Dependencies - Nexus
+import { isEmailAddress, isUsername } from '@nexus/source/validation/StringForm';
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
-import { isValidEmailAddress, isValidUsername } from '@nexus/source/validation/schema/StringValidators';
 
 /*
  * Type - UniquenessOutcome
@@ -96,7 +96,7 @@ export class StringSchema extends BaseSchema<string, string> {
         return this.withValidator(function(value: unknown, path) {
             const stringValue = value as string;
             const parameters = { value: stringValue };
-            if(!isValidEmailAddress(stringValue)) {
+            if(!isEmailAddress(stringValue)) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'emailAddress', message: overrides.errorMessage, parameters }],
@@ -130,7 +130,7 @@ export class StringSchema extends BaseSchema<string, string> {
                     };
                 }
 
-                if(!isValidUsername(stringValue)) {
+                if(!isUsername(stringValue)) {
                     return {
                         valid: false,
                         errors: [{ path, identifier: 'username', parameters }],

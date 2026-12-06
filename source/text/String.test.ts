@@ -1,173 +1,212 @@
+// Holds the code-point helpers to their rules: a count that sees a pair as one character, a text shortened within its
+// bound and saying from how long, and a text made one line without losing a word.
+
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 import {
-    pluralize,
-    joinStrings,
-    hashString,
-    containsWhitespace,
-    isAlphanumericWithHyphens,
     camelCaseToKebabCase,
+    codePointCount,
+    compareCodePoints,
+    editDistance,
+    hashString,
+    joinStrings,
     lowercaseFirstCharacter,
+    oneLine,
+    pluralize,
+    sanitizeUserText,
+    shortenToCodePoints,
     titleCase,
     toScreamingSnakeCase,
     uppercaseFirstCharacter,
-    sanitizeUserText,
-    editDistance,
 } from '@nexus/source/text/String';
 
-describe('pluralize', function() {
+Test.group('codePointCount', function() {
+    Test.case('a character past the Basic Multilingual Plane counts once', function() {
+        Assert.equal(codePointCount(''), 0);
+        Assert.equal(codePointCount('abc'), 3);
+        Assert.equal(codePointCount('ab😀'), 3);
+    });
+
+    Test.case('a lone surrogate counts once', function() {
+        Assert.equal(codePointCount('a\uD800b'), 3);
+        Assert.equal(codePointCount('a\uDC00'), 2);
+    });
+});
+
+// Code points order as UTF-8's bytes do, which is not UTF-16's: U+FFFF comes before an emoji, though its UTF-16 unit
+// is larger than the emoji's first.
+Test.group('compareCodePoints', function() {
+    Test.case('a character past the Basic Multilingual Plane sorts after U+FFFF', function() {
+        Assert.true(compareCodePoints('\u{FFFF}', '\u{1F600}') < 0, 'U+FFFF sorts before an emoji');
+        Assert.true(compareCodePoints('\u{1F600}', '\u{FFFF}') > 0, 'an emoji sorts after U+FFFF');
+        Assert.equal(['\u{1F600}', 'b', '\u{FFFF}'].sort(compareCodePoints), ['b', '\u{FFFF}', '\u{1F600}']);
+    });
+
+    Test.case('a prefix sorts first, and equal text is zero', function() {
+        Assert.true(compareCodePoints('ab', 'abc') < 0, 'a prefix sorts first');
+        Assert.true(compareCodePoints('abc', 'ab') > 0, 'a longer text sorts after its prefix');
+        Assert.equal(compareCodePoints('same', 'same'), 0);
+        Assert.equal(compareCodePoints('', ''), 0);
+    });
+});
+
+// A text at its bound is kept whole; a longer one keeps its start and ends saying how long it was, the whole within
+// the bound, counted in code points so a character past the Basic Multilingual Plane counts once.
+Test.group('shortenToCodePoints', function() {
+    Test.case('a text at its bound is kept whole', function() {
+        Assert.equal(shortenToCodePoints('a'.repeat(400), 400), 'a'.repeat(400));
+        Assert.equal(shortenToCodePoints('😀'.repeat(400), 400), '😀'.repeat(400));
+    });
+
+    Test.case('a text past its bound is cut with the marker', function() {
+        const cut = shortenToCodePoints('a'.repeat(401), 400);
+        Assert.equal(codePointCount(cut), 400);
+        Assert.equal(cut, `${'a'.repeat(400 - ' [cut from 401 characters]'.length)} [cut from 401 characters]`);
+    });
+
+    Test.case('code points are counted, never halved', function() {
+        const cut = shortenToCodePoints('😀'.repeat(5000), 4000);
+        Assert.equal(codePointCount(cut), 4000);
+        Assert.equal(cut.toWellFormed(), cut);
+        Assert.equal(cut, `${'😀'.repeat(4000 - ' [cut from 5000 characters]'.length)} [cut from 5000 characters]`);
+    });
+
+    Test.case('whitespace is kept as it is', function() {
+        Assert.equal(shortenToCodePoints('a\n  b\t', 400), 'a\n  b\t');
+    });
+
+    Test.case('a lone surrogate is replaced', function() {
+        Assert.equal(shortenToCodePoints('a\uD800b', 400), 'a\uFFFDb');
+    });
+});
+
+Test.group('oneLine', function() {
+    Test.case('each run that breaks a line becomes one space', function() {
+        Assert.equal(oneLine('first\r\n\tsecond\u2028third'), 'first second third');
+    });
+
+    Test.case('a run at either end is dropped, and spaces already there are kept', function() {
+        Assert.equal(oneLine('\n\n  first  \u200B'), '  first  ');
+    });
+
+    Test.case('a text already one line is unchanged', function() {
+        Assert.equal(oneLine('one line'), 'one line');
+        Assert.equal(oneLine(''), '');
+        Assert.equal(oneLine('\n\t'), '');
+    });
+});
+
+Test.group('pluralize', function() {
     /*
      * Zero is the case this exists for. Four hand-rolled sites in the tree used
      * `count > 1 ? 's' : ''` and rendered "0 Day", which is not English.
      */
-    it('pluralizes zero', function() {
-        expect(pluralize(0, 'day')).toBe('0 days');
+    Test.case('pluralizes zero', function() {
+        Assert.equal(pluralize(0, 'day'), '0 days');
     });
 
-    it('keeps one singular', function() {
-        expect(pluralize(1, 'day')).toBe('1 day');
+    Test.case('keeps one singular', function() {
+        Assert.equal(pluralize(1, 'day'), '1 day');
     });
 
-    it('pluralizes anything above one', function() {
-        expect(pluralize(2, 'day')).toBe('2 days');
-        expect(pluralize(99, 'order')).toBe('99 orders');
+    Test.case('pluralizes anything above one', function() {
+        Assert.equal(pluralize(2, 'day'), '2 days');
+        Assert.equal(pluralize(99, 'order'), '99 orders');
     });
 
-    it('takes an explicit plural for an irregular noun', function() {
-        expect(pluralize(2, 'entry', 'entries')).toBe('2 entries');
-        expect(pluralize(1, 'entry', 'entries')).toBe('1 entry');
+    Test.case('takes an explicit plural for an irregular noun', function() {
+        Assert.equal(pluralize(2, 'entry', 'entries'), '2 entries');
+        Assert.equal(pluralize(1, 'entry', 'entries'), '1 entry');
     });
 
-    it('pluralizes a negative count, which is not one', function() {
-        expect(pluralize(-1, 'day')).toBe('-1 days');
+    Test.case('pluralizes a negative count, which is not one', function() {
+        Assert.equal(pluralize(-1, 'day'), '-1 days');
     });
 });
 
-describe('Utilities', function() {
-    describe('hashString', function() {
-        test('should generate consistent hash for same input', function() {
+Test.group('Utilities', function() {
+    Test.group('hashString', function() {
+        Test.case('generates consistent hash for same input', function() {
             const input = 'test string';
             const hash1 = hashString(input);
             const hash2 = hashString(input);
-            expect(hash1).toBe(hash2);
+            Assert.equal(hash1, hash2);
         });
 
-        test('should generate different hashes for different inputs', function() {
+        Test.case('generates different hashes for different inputs', function() {
             const hash1 = hashString('hello');
             const hash2 = hashString('world');
-            expect(hash1).not.toBe(hash2);
+            Assert.notSame(hash1, hash2);
         });
 
-        test('should return 0 for empty string', function() {
-            expect(hashString('')).toBe(0);
+        Test.case('returns 0 for empty string', function() {
+            Assert.equal(hashString(''), 0);
         });
 
-        test('should generate numeric hash', function() {
+        Test.case('generates numeric hash', function() {
             const hash = hashString('test');
-            expect(typeof hash).toBe('number');
+            Assert.equal(typeof hash, 'number');
         });
     });
 
-    describe('joinStrings', function() {
-        test('should concatenate strings with default joiner', function() {
-            expect(joinStrings(['hello', 'world'])).toBe('hello, world');
-            expect(joinStrings(['a', 'b', 'c'])).toBe('a, b, c');
+    Test.group('joinStrings', function() {
+        Test.case('concatenates strings with default joiner', function() {
+            Assert.equal(joinStrings(['hello', 'world']), 'hello, world');
+            Assert.equal(joinStrings(['a', 'b', 'c']), 'a, b, c');
         });
 
-        test('should concatenate strings with custom joiner', function() {
-            expect(joinStrings(['hello', 'world'], ' - ')).toBe('hello - world');
-            expect(joinStrings(['a', 'b', 'c'], '|')).toBe('a|b|c');
+        Test.case('concatenates strings with custom joiner', function() {
+            Assert.equal(joinStrings(['hello', 'world'], ' - '), 'hello - world');
+            Assert.equal(joinStrings(['a', 'b', 'c'], '|'), 'a|b|c');
         });
 
-        test('should handle empty or undefined arrays', function() {
-            expect(joinStrings([])).toBe('');
-            expect(joinStrings(undefined)).toBe('');
+        Test.case('handles empty or undefined arrays', function() {
+            Assert.equal(joinStrings([]), '');
+            Assert.equal(joinStrings(undefined), '');
         });
 
-        test('should handle single element array', function() {
-            expect(joinStrings(['single'])).toBe('single');
+        Test.case('handles single element array', function() {
+            Assert.equal(joinStrings(['single']), 'single');
         });
 
-        test('should work with readonly arrays', function() {
+        Test.case('works with readonly arrays', function() {
             const readonlyArray: readonly string[] = ['readonly', 'array'];
-            expect(joinStrings(readonlyArray)).toBe('readonly, array');
+            Assert.equal(joinStrings(readonlyArray), 'readonly, array');
         });
     });
 });
 
-describe('Validation', function() {
-    describe('containsWhitespace', function() {
-        test('should return true for strings containing whitespace', function() {
-            expect(containsWhitespace('hello world')).toBe(true);
-            expect(containsWhitespace('a b')).toBe(true);
-            expect(containsWhitespace(' leading')).toBe(true);
-            expect(containsWhitespace('trailing ')).toBe(true);
-            expect(containsWhitespace('middle space')).toBe(true);
+Test.group('CaseConversion', function() {
+    Test.group('lowercaseFirstCharacter', function() {
+        Test.case('lowercases the first letter of a string', function() {
+            Assert.equal(lowercaseFirstCharacter('Hello'), 'hello');
+            Assert.equal(lowercaseFirstCharacter('WORLD'), 'wORLD');
+            Assert.equal(lowercaseFirstCharacter('JavaScript'), 'javaScript');
         });
 
-        test('should return true for strings with tabs and newlines', function() {
-            expect(containsWhitespace('hello\tworld')).toBe(true);
-            expect(containsWhitespace('hello\nworld')).toBe(true);
-            expect(containsWhitespace('hello\r\nworld')).toBe(true);
+        Test.case('handles empty string', function() {
+            Assert.equal(lowercaseFirstCharacter(''), '');
         });
 
-        test('should return false for strings without whitespace', function() {
-            expect(containsWhitespace('hello')).toBe(false);
-            expect(containsWhitespace('helloworld')).toBe(false);
-            expect(containsWhitespace('123456')).toBe(false);
-            expect(containsWhitespace('')).toBe(false);
-        });
-    });
-
-    describe('isAlphanumericWithHyphens', function() {
-        test('should return true for valid alphanumeric strings with hyphens and dots', function() {
-            expect(isAlphanumericWithHyphens('hello-world')).toBe(true);
-            expect(isAlphanumericWithHyphens('test123')).toBe(true);
-            expect(isAlphanumericWithHyphens('ABC-123-xyz')).toBe(true);
-            expect(isAlphanumericWithHyphens('simple')).toBe(true);
-            expect(isAlphanumericWithHyphens('123')).toBe(true);
-            expect(isAlphanumericWithHyphens('hello.world')).toBe(true);
-            expect(isAlphanumericWithHyphens('www.google.com')).toBe(true);
+        Test.case('handles single character strings', function() {
+            Assert.equal(lowercaseFirstCharacter('A'), 'a');
+            Assert.equal(lowercaseFirstCharacter('z'), 'z');
         });
 
-        test('should return false for strings with invalid characters', function() {
-            expect(isAlphanumericWithHyphens('hello world')).toBe(false);
-            expect(isAlphanumericWithHyphens('hello_world')).toBe(false);
-            expect(isAlphanumericWithHyphens('hello@world')).toBe(false);
-            expect(isAlphanumericWithHyphens('')).toBe(false);
-        });
-    });
-});
-
-describe('CaseConversion', function() {
-    describe('lowercaseFirstCharacter', function() {
-        test('should lowercase the first letter of a string', function() {
-            expect(lowercaseFirstCharacter('Hello')).toBe('hello');
-            expect(lowercaseFirstCharacter('WORLD')).toBe('wORLD');
-            expect(lowercaseFirstCharacter('JavaScript')).toBe('javaScript');
-        });
-
-        test('should handle empty string', function() {
-            expect(lowercaseFirstCharacter('')).toBe('');
-        });
-
-        test('should handle single character strings', function() {
-            expect(lowercaseFirstCharacter('A')).toBe('a');
-            expect(lowercaseFirstCharacter('z')).toBe('z');
-        });
-
-        test('should handle strings with numbers and special characters', function() {
-            expect(lowercaseFirstCharacter('123abc')).toBe('123abc');
-            expect(lowercaseFirstCharacter('!Hello')).toBe('!Hello');
+        Test.case('handles strings with numbers and special characters', function() {
+            Assert.equal(lowercaseFirstCharacter('123abc'), '123abc');
+            Assert.equal(lowercaseFirstCharacter('!Hello'), '!Hello');
         });
     });
 
-    describe('uppercaseFirstCharacter', function() {
-        test('should uppercase the first letter and leave the rest alone', function() {
-            expect(uppercaseFirstCharacter('hello')).toBe('Hello');
-            expect(uppercaseFirstCharacter('hello world')).toBe('Hello world');
+    Test.group('uppercaseFirstCharacter', function() {
+        Test.case('uppercases the first letter and leaves the rest alone', function() {
+            Assert.equal(uppercaseFirstCharacter('hello'), 'Hello');
+            Assert.equal(uppercaseFirstCharacter('hello world'), 'Hello world');
         });
 
-        test('should preserve capitals inside the string', function() {
+        Test.case('preserves capitals inside the string', function() {
             /*
              * The property the email template lookup depends on. A contact list identifier is a
              * camelCase slug and the template registry is keyed in PascalCase, so `earlyAccess` has
@@ -175,94 +214,95 @@ describe('CaseConversion', function() {
              * `Earlyaccess`, and `templates[...]` returns undefined rather than throwing, so the
              * confirmation email would simply stop sending with nothing to read in a log.
              */
-            expect(uppercaseFirstCharacter('earlyAccess')).toBe('EarlyAccess');
-            expect(uppercaseFirstCharacter('research')).toBe('Research');
-            expect(uppercaseFirstCharacter('CodieSanchez2025')).toBe('CodieSanchez2025');
+            Assert.equal(uppercaseFirstCharacter('earlyAccess'), 'EarlyAccess');
+            Assert.equal(uppercaseFirstCharacter('research'), 'Research');
+            Assert.equal(uppercaseFirstCharacter('CodieSanchez2025'), 'CodieSanchez2025');
         });
 
-        test('should handle empty and single-character input', function() {
-            expect(uppercaseFirstCharacter('')).toBe('');
-            expect(uppercaseFirstCharacter('a')).toBe('A');
-            expect(uppercaseFirstCharacter('A')).toBe('A');
+        Test.case('handles empty and single-character input', function() {
+            Assert.equal(uppercaseFirstCharacter(''), '');
+            Assert.equal(uppercaseFirstCharacter('a'), 'A');
+            Assert.equal(uppercaseFirstCharacter('A'), 'A');
         });
     });
 
-    describe('titleCase', function() {
-        test('should lowercase small words and uppercase known acronyms', function() {
-            expect(titleCase('state of the art')).toBe('State of the Art');
-            expect(titleCase('user id')).toBe('User ID');
-            expect(titleCase('api url')).toBe('API URL');
+    Test.group('titleCase', function() {
+        Test.case('lowercases small words and uppercases known acronyms', function() {
+            Assert.equal(titleCase('state of the art'), 'State of the Art');
+            Assert.equal(titleCase('user id'), 'User ID');
+            Assert.equal(titleCase('api url'), 'API URL');
         });
 
-        test('should render a dash as a visible separator', function() {
+        Test.case('renders a dash as a visible separator', function() {
             // The display shape: `hygge-customers` reads as a list name rather than a slug.
-            expect(titleCase('hygge-customers')).toBe('Hygge - Customers');
+            Assert.equal(titleCase('hygge-customers'), 'Hygge - Customers');
         });
 
-        test('should normalize casing rather than preserve it', function() {
+        Test.case('normalizes casing rather than preserve it', function() {
             /*
              * The reason this is the display helper and not the identifier helper: it lowercases
              * the tail of every word, so an internal capital does not survive.
              */
-            expect(titleCase('earlyAccess')).toBe('Earlyaccess');
-            expect(titleCase('UPPERCASE STRING')).toBe('Uppercase String');
+            Assert.equal(titleCase('earlyAccess'), 'Earlyaccess');
+            Assert.equal(titleCase('UPPERCASE STRING'), 'Uppercase String');
         });
 
-        test('should handle empty input', function() {
-            expect(titleCase('')).toBe('');
-        });
-    });
-
-    describe('camelCaseToKebabCase', function() {
-        test('should convert camelCase to kebab-case', function() {
-            expect(camelCaseToKebabCase('camelCase')).toBe('camel-case');
-            expect(camelCaseToKebabCase('thisIsALongName')).toBe('this-is-a-long-name');
-            expect(camelCaseToKebabCase('HTMLElement')).toBe('h-t-m-l-element');
-        });
-
-        test('should handle single words', function() {
-            expect(camelCaseToKebabCase('hello')).toBe('hello');
-            expect(camelCaseToKebabCase('HELLO')).toBe('h-e-l-l-o');
-        });
-
-        test('should handle empty string', function() {
-            expect(camelCaseToKebabCase('')).toBe('');
-        });
-
-        test('should handle strings starting with uppercase', function() {
-            expect(camelCaseToKebabCase('CamelCase')).toBe('camel-case');
+        Test.case('handles empty input', function() {
+            Assert.equal(titleCase(''), '');
         });
     });
 
-    describe('toScreamingSnakeCase', function() {
-        test('should convert camelCase to CAPS_AND_UNDERSCORES', function() {
-            expect(toScreamingSnakeCase('camelCase')).toBe('CAMEL_CASE');
-            expect(toScreamingSnakeCase('thisIsALongName')).toBe('THIS_IS_ALONG_NAME');
+    Test.group('camelCaseToKebabCase', function() {
+        Test.case('converts camelCase to kebab-case', function() {
+            Assert.equal(camelCaseToKebabCase('camelCase'), 'camel-case');
+            Assert.equal(camelCaseToKebabCase('thisIsALongName'), 'this-is-a-long-name');
+            Assert.equal(camelCaseToKebabCase('HTMLElement'), 'h-t-m-l-element');
         });
 
-        test('should convert space-separated strings', function() {
-            expect(toScreamingSnakeCase('hello world')).toBe('HELLO_WORLD');
-            expect(toScreamingSnakeCase('the quick brown fox')).toBe('THE_QUICK_BROWN_FOX');
+        Test.case('handles single words', function() {
+            Assert.equal(camelCaseToKebabCase('hello'), 'hello');
+            Assert.equal(camelCaseToKebabCase('HELLO'), 'h-e-l-l-o');
         });
 
-        test('should convert hyphen-separated strings', function() {
-            expect(toScreamingSnakeCase('hello-world')).toBe('HELLO_WORLD');
-            expect(toScreamingSnakeCase('kebab-case-string')).toBe('KEBAB_CASE_STRING');
+        Test.case('handles empty string', function() {
+            Assert.equal(camelCaseToKebabCase(''), '');
         });
 
-        test('should handle mixed formats', function() {
-            expect(toScreamingSnakeCase('camelCase with spaces')).toBe('CAMEL_CASE_WITH_SPACES');
-            expect(toScreamingSnakeCase('mixedFormat-withHyphens andSpaces')).toBe(
+        Test.case('handles strings starting with uppercase', function() {
+            Assert.equal(camelCaseToKebabCase('CamelCase'), 'camel-case');
+        });
+    });
+
+    Test.group('toScreamingSnakeCase', function() {
+        Test.case('converts camelCase to CAPS_AND_UNDERSCORES', function() {
+            Assert.equal(toScreamingSnakeCase('camelCase'), 'CAMEL_CASE');
+            Assert.equal(toScreamingSnakeCase('thisIsALongName'), 'THIS_IS_ALONG_NAME');
+        });
+
+        Test.case('converts space-separated strings', function() {
+            Assert.equal(toScreamingSnakeCase('hello world'), 'HELLO_WORLD');
+            Assert.equal(toScreamingSnakeCase('the quick brown fox'), 'THE_QUICK_BROWN_FOX');
+        });
+
+        Test.case('converts hyphen-separated strings', function() {
+            Assert.equal(toScreamingSnakeCase('hello-world'), 'HELLO_WORLD');
+            Assert.equal(toScreamingSnakeCase('kebab-case-string'), 'KEBAB_CASE_STRING');
+        });
+
+        Test.case('handles mixed formats', function() {
+            Assert.equal(toScreamingSnakeCase('camelCase with spaces'), 'CAMEL_CASE_WITH_SPACES');
+            Assert.equal(
+                toScreamingSnakeCase('mixedFormat-withHyphens andSpaces'),
                 'MIXED_FORMAT_WITH_HYPHENS_AND_SPACES',
             );
         });
 
-        test('should handle empty string', function() {
-            expect(toScreamingSnakeCase('')).toBe('');
+        Test.case('handles empty string', function() {
+            Assert.equal(toScreamingSnakeCase(''), '');
         });
 
-        test('should handle single words', function() {
-            expect(toScreamingSnakeCase('hello')).toBe('HELLO');
+        Test.case('handles single words', function() {
+            Assert.equal(toScreamingSnakeCase('hello'), 'HELLO');
         });
     });
 });
@@ -281,158 +321,158 @@ const lrm = String.fromCharCode(0x200e);
 const rlm = String.fromCharCode(0x200f);
 const bom = String.fromCharCode(0xfeff);
 
-describe('sanitizeUserText', function() {
-    describe('null and empty handling', function() {
-        test('returns null for null input', function() {
-            expect(sanitizeUserText(null)).toBe(null);
+Test.group('sanitizeUserText', function() {
+    Test.group('null and empty handling', function() {
+        Test.case('returns null for null input', function() {
+            Assert.equal(sanitizeUserText(null), null);
         });
 
-        test('returns null for empty string', function() {
-            expect(sanitizeUserText('')).toBe(null);
+        Test.case('returns null for empty string', function() {
+            Assert.equal(sanitizeUserText(''), null);
         });
 
-        test('returns null for whitespace-only string', function() {
-            expect(sanitizeUserText('   \t\n  ')).toBe(null);
+        Test.case('returns null for whitespace-only string', function() {
+            Assert.equal(sanitizeUserText('   \t\n  '), null);
         });
     });
 
-    describe('clean input passthrough', function() {
-        test('leaves normal text untouched', function() {
-            expect(sanitizeUserText('Happy birthday!')).toBe('Happy birthday!');
+    Test.group('clean input passthrough', function() {
+        Test.case('leaves normal text untouched', function() {
+            Assert.equal(sanitizeUserText('Happy birthday!'), 'Happy birthday!');
         });
 
-        test('preserves multi-line content with LF', function() {
-            expect(sanitizeUserText('line one\nline two')).toBe('line one\nline two');
+        Test.case('preserves multi-line content with LF', function() {
+            Assert.equal(sanitizeUserText('line one\nline two'), 'line one\nline two');
         });
 
-        test('preserves tabs', function() {
-            expect(sanitizeUserText('col1\tcol2')).toBe('col1\tcol2');
+        Test.case('preserves tabs', function() {
+            Assert.equal(sanitizeUserText('col1\tcol2'), 'col1\tcol2');
         });
 
-        test('is idempotent on already-clean input', function() {
+        Test.case('is idempotent on already-clean input', function() {
             const clean = 'Enjoy the gift!\nLove,\nBill';
-            expect(sanitizeUserText(sanitizeUserText(clean))).toBe(clean);
+            Assert.equal(sanitizeUserText(sanitizeUserText(clean)), clean);
         });
     });
 
-    describe('CRLF normalization', function() {
-        test('converts CRLF to LF', function() {
-            expect(sanitizeUserText('line1\r\nline2')).toBe('line1\nline2');
+    Test.group('CRLF normalization', function() {
+        Test.case('converts CRLF to LF', function() {
+            Assert.equal(sanitizeUserText('line1\r\nline2'), 'line1\nline2');
         });
 
-        test('converts standalone CR to LF', function() {
-            expect(sanitizeUserText('line1\rline2')).toBe('line1\nline2');
+        Test.case('converts standalone CR to LF', function() {
+            Assert.equal(sanitizeUserText('line1\rline2'), 'line1\nline2');
         });
 
-        test('handles mixed CRLF and LF', function() {
-            expect(sanitizeUserText('a\r\nb\nc\rd')).toBe('a\nb\nc\nd');
-        });
-    });
-
-    describe('ASCII control character stripping', function() {
-        test('strips NUL byte', function() {
-            expect(sanitizeUserText('hi\x00world')).toBe('hiworld');
-        });
-
-        test('strips ANSI escape sequence introducer', function() {
-            expect(sanitizeUserText('msg\x1B[31mred')).toBe('msg[31mred');
-        });
-
-        test('strips DEL (0x7F)', function() {
-            expect(sanitizeUserText('hi\x7Fworld')).toBe('hiworld');
-        });
-
-        test('strips BEL (0x07)', function() {
-            expect(sanitizeUserText('alert\x07here')).toBe('alerthere');
-        });
-
-        test('preserves TAB (0x09) and LF (0x0A)', function() {
-            expect(sanitizeUserText('a\tb\nc')).toBe('a\tb\nc');
+        Test.case('handles mixed CRLF and LF', function() {
+            Assert.equal(sanitizeUserText('a\r\nb\nc\rd'), 'a\nb\nc\nd');
         });
     });
 
-    describe('Unicode bidi / format character stripping', function() {
-        test('strips RTL override (U+202E)', function() {
+    Test.group('ASCII control character stripping', function() {
+        Test.case('strips NUL byte', function() {
+            Assert.equal(sanitizeUserText('hi\x00world'), 'hiworld');
+        });
+
+        Test.case('strips ANSI escape sequence introducer', function() {
+            Assert.equal(sanitizeUserText('msg\x1B[31mred'), 'msg[31mred');
+        });
+
+        Test.case('strips DEL (0x7F)', function() {
+            Assert.equal(sanitizeUserText('hi\x7Fworld'), 'hiworld');
+        });
+
+        Test.case('strips BEL (0x07)', function() {
+            Assert.equal(sanitizeUserText('alert\x07here'), 'alerthere');
+        });
+
+        Test.case('preserves TAB (0x09) and LF (0x0A)', function() {
+            Assert.equal(sanitizeUserText('a\tb\nc'), 'a\tb\nc');
+        });
+    });
+
+    Test.group('Unicode bidi / format character stripping', function() {
+        Test.case('strips RTL override (U+202E)', function() {
             // Classic "filename spoof" character.
-            expect(sanitizeUserText(`normal${bidiRlo}evil`)).toBe('normalevil');
+            Assert.equal(sanitizeUserText(`normal${bidiRlo}evil`), 'normalevil');
         });
 
-        test('strips LRE (U+202A) and PDF (U+202C)', function() {
-            expect(sanitizeUserText(`a${bidiLre}b${bidiPdf}c`)).toBe('abc');
+        Test.case('strips LRE (U+202A) and PDF (U+202C)', function() {
+            Assert.equal(sanitizeUserText(`a${bidiLre}b${bidiPdf}c`), 'abc');
         });
 
-        test('strips isolate controls (U+2066–U+2069)', function() {
-            expect(sanitizeUserText(`a${isolateLri}b${isolateRli}c${isolateFsi}d${isolatePdi}e`)).toBe('abcde');
+        Test.case('strips isolate controls (U+2066–U+2069)', function() {
+            Assert.equal(sanitizeUserText(`a${isolateLri}b${isolateRli}c${isolateFsi}d${isolatePdi}e`), 'abcde');
         });
 
-        test('strips zero-width space (U+200B)', function() {
-            expect(sanitizeUserText(`hello${zeroWidthSpace}world`)).toBe('helloworld');
+        Test.case('strips zero-width space (U+200B)', function() {
+            Assert.equal(sanitizeUserText(`hello${zeroWidthSpace}world`), 'helloworld');
         });
 
-        test('strips LRM/RLM (U+200E, U+200F)', function() {
-            expect(sanitizeUserText(`a${lrm}b${rlm}c`)).toBe('abc');
+        Test.case('strips LRM/RLM (U+200E, U+200F)', function() {
+            Assert.equal(sanitizeUserText(`a${lrm}b${rlm}c`), 'abc');
         });
 
-        test('strips BOM (U+FEFF)', function() {
-            expect(sanitizeUserText(`${bom}header`)).toBe('header');
-        });
-    });
-
-    describe('whitespace trimming', function() {
-        test('trims outer whitespace', function() {
-            expect(sanitizeUserText('   hello   ')).toBe('hello');
-        });
-
-        test('trims trailing whitespace on each line', function() {
-            expect(sanitizeUserText('line1   \nline2\t\nline3')).toBe('line1\nline2\nline3');
-        });
-
-        test('preserves leading whitespace mid-content (e.g. indented paragraphs)', function() {
-            expect(sanitizeUserText('line1\n    line2')).toBe('line1\n    line2');
+        Test.case('strips BOM (U+FEFF)', function() {
+            Assert.equal(sanitizeUserText(`${bom}header`), 'header');
         });
     });
 
-    describe('unicode preservation (legitimate content)', function() {
-        test('preserves non-ASCII letters (CJK, accents, emoji)', function() {
-            expect(sanitizeUserText('生日快乐 🎉 café')).toBe('生日快乐 🎉 café');
+    Test.group('whitespace trimming', function() {
+        Test.case('trims outer whitespace', function() {
+            Assert.equal(sanitizeUserText('   hello   '), 'hello');
         });
 
-        test('preserves punctuation and symbols', function() {
-            expect(sanitizeUserText('Wow — "amazing" gift!')).toBe('Wow — "amazing" gift!');
+        Test.case('trims trailing whitespace on each line', function() {
+            Assert.equal(sanitizeUserText('line1   \nline2\t\nline3'), 'line1\nline2\nline3');
+        });
+
+        Test.case('preserves leading whitespace mid-content (e.g. indented paragraphs)', function() {
+            Assert.equal(sanitizeUserText('line1\n    line2'), 'line1\n    line2');
         });
     });
 
-    describe('combined threats', function() {
-        test('strips a classic multi-vector payload', function() {
+    Test.group('unicode preservation (legitimate content)', function() {
+        Test.case('preserves non-ASCII letters (CJK, accents, emoji)', function() {
+            Assert.equal(sanitizeUserText('生日快乐 🎉 café'), '生日快乐 🎉 café');
+        });
+
+        Test.case('preserves punctuation and symbols', function() {
+            Assert.equal(sanitizeUserText('Wow — "amazing" gift!'), 'Wow — "amazing" gift!');
+        });
+    });
+
+    Test.group('combined threats', function() {
+        Test.case('strips a classic multi-vector payload', function() {
             // Invisible BOM + RTL override + CRLF + NUL. Header-injection
             // prevention is the email-worker's job; this helper just makes
             // sure the residue is body-safe text.
             const attack = `${bom}Happy birthday${bidiRlo}\r\nBcc: attacker@evil.com\x00`;
-            expect(sanitizeUserText(attack)).toBe('Happy birthday\nBcc: attacker@evil.com');
+            Assert.equal(sanitizeUserText(attack), 'Happy birthday\nBcc: attacker@evil.com');
         });
     });
 });
 
-describe('editDistance', function() {
-    it('counts nothing between equal strings, and every character against an empty one', function() {
-        expect(editDistance('record', 'record')).toBe(0);
-        expect(editDistance('', 'note')).toBe(4);
-        expect(editDistance('note', '')).toBe(4);
+Test.group('editDistance', function() {
+    Test.case('counts nothing between equal strings, and every character against an empty one', function() {
+        Assert.equal(editDistance('record', 'record'), 0);
+        Assert.equal(editDistance('', 'note'), 4);
+        Assert.equal(editDistance('note', ''), 4);
     });
 
-    it('counts one for a character added, removed or replaced', function() {
-        expect(editDistance('dryrun', 'dry-run')).toBe(1);
-        expect(editDistance('dry-run', 'dryrun')).toBe(1);
-        expect(editDistance('json', 'jsan')).toBe(1);
+    Test.case('counts one for a character added, removed or replaced', function() {
+        Assert.equal(editDistance('dryrun', 'dry-run'), 1);
+        Assert.equal(editDistance('dry-run', 'dryrun'), 1);
+        Assert.equal(editDistance('json', 'jsan'), 1);
     });
 
-    it('counts two swapped neighbors as one edit', function() {
-        expect(editDistance('recrod', 'record')).toBe(1);
-        expect(editDistance('ab', 'ba')).toBe(1);
+    Test.case('counts two swapped neighbors as one edit', function() {
+        Assert.equal(editDistance('recrod', 'record'), 1);
+        Assert.equal(editDistance('ab', 'ba'), 1);
     });
 
-    it('counts unlike strings by every edit between them', function() {
-        expect(editDistance('fast', 'note')).toBe(4);
-        expect(editDistance('kitten', 'sitting')).toBe(3);
+    Test.case('counts unlike strings by every edit between them', function() {
+        Assert.equal(editDistance('fast', 'note'), 4);
+        Assert.equal(editDistance('kitten', 'sitting'), 3);
     });
 });

@@ -1,0 +1,103 @@
+// Holds the manual clock to moving only when it is moved, only forward, and to running scheduled work at its time.
+
+// Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
+
+Test.group('a manual clock', function() {
+    Test.case('starts at the epoch and moves only when advanced', function(testContext) {
+        const clock = testContext.clock;
+        Assert.equal(clock.now(), 0);
+        clock.advance(1500);
+        Assert.equal(clock.now(), 1500);
+    });
+
+    Test.case('starts where it is told, only before it has moved or held work', function(testContext) {
+        testContext.clock.startAt(Date.UTC(2026, 11, 5));
+        Assert.equal(testContext.clock.now(), Date.UTC(2026, 11, 5));
+        testContext.clock.advance(1);
+        Assert.throws(
+            function() {
+                testContext.clock.startAt(0);
+            },
+            { message: 'a manual clock starts at a time only before it has moved or held any work' },
+        );
+    });
+
+    Test.case('refuses to run backward or by a step that is not a number', function(testContext) {
+        const clock = testContext.clock;
+        clock.startAt(10);
+        for(const step of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+            Assert.throws(
+                function() {
+                    clock.advance(step);
+                },
+                { name: 'RangeError' },
+                String(step),
+            );
+        }
+        Assert.equal(clock.now(), 10);
+    });
+
+    Test.case('runs scheduled work when it falls due, earliest first, each at its own time', function(testContext) {
+        const clock = testContext.clock;
+        const ran: [string, number][] = [];
+        clock.schedule(function() {
+            ran.push(['late', clock.now()]);
+        }, 30);
+        clock.schedule(function() {
+            ran.push(['early', clock.now()]);
+            // Work scheduled while advancing runs too, when it falls due inside the step.
+            clock.schedule(function() {
+                ran.push(['chained', clock.now()]);
+            }, 5);
+        }, 10);
+        clock.advance(9);
+        Assert.equal(ran, []);
+        clock.advance(21);
+        Assert.equal(ran, [
+            ['early', 10],
+            ['chained', 15],
+            ['late', 30],
+        ]);
+        Assert.equal(clock.now(), 30);
+        Assert.equal(clock.pendingCount(), 0);
+    });
+
+    Test.case(
+        'runs work due at the same time in the order it was scheduled, and never cancelled work',
+        function(testContext) {
+            const clock = testContext.clock;
+            const ran: string[] = [];
+            clock.schedule(function() {
+                ran.push('first');
+            }, 10);
+            const cancelled = clock.schedule(function() {
+                ran.push('cancelled');
+            }, 10);
+            clock.schedule(function() {
+                ran.push('second');
+            }, 10);
+            cancelled.cancel();
+            Assert.equal(clock.pendingCount(), 2);
+            clock.advance(10);
+            Assert.equal(ran, ['first', 'second']);
+        },
+    );
+
+    Test.case('advanceAsync lets a settled promise continue before the clock moves on', async function(testContext) {
+        const clock = testContext.clock;
+        const ran: number[] = [];
+        const waited = new Promise<void>(function(resolve) {
+            clock.schedule(resolve, 10);
+        });
+        void waited.then(function() {
+            ran.push(clock.now());
+            clock.schedule(function() {
+                ran.push(clock.now());
+            }, 10);
+        });
+        await clock.advanceAsync(25);
+        Assert.equal(ran, [10, 20]);
+    });
+});

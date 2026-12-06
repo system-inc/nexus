@@ -1,22 +1,24 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { nestMarkdownHeadings } from '@nexus/source/structured-text/markdown/Markdown';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('nestMarkdownHeadings', function() {
-    it('pushes every heading down by the given levels', function() {
-        expect(nestMarkdownHeadings('# Title\n\n## Section\n\nBody.', 2)).toBe('### Title\n\n#### Section\n\nBody.');
+Test.group('nestMarkdownHeadings', function() {
+    Test.case('pushes every heading down by the given levels', function() {
+        Assert.equal(nestMarkdownHeadings('# Title\n\n## Section\n\nBody.', 2), '### Title\n\n#### Section\n\nBody.');
     });
 
-    it('caps at six, the deepest heading Markdown has', function() {
-        expect(nestMarkdownHeadings('##### Deep', 3)).toBe('###### Deep');
+    Test.case('caps at six, the deepest heading Markdown has', function() {
+        Assert.equal(nestMarkdownHeadings('##### Deep', 3), '###### Deep');
     });
 
     // A `#` inside a fence is a shell comment; nesting it would change the code.
-    it('leaves fenced code blocks alone', function() {
+    Test.case('leaves fenced code blocks alone', function() {
         const content = '# Title\n\n```bash\n# a comment\n```\n\n## After';
-        expect(nestMarkdownHeadings(content, 1)).toBe('## Title\n\n```bash\n# a comment\n```\n\n### After');
+        Assert.equal(nestMarkdownHeadings(content, 1), '## Title\n\n```bash\n# a comment\n```\n\n### After');
     });
 
-    it('leaves text that only starts with a hash alone', function() {
-        expect(nestMarkdownHeadings('#hashtag and #id', 2)).toBe('#hashtag and #id');
+    Test.case('leaves text that only starts with a hash alone', function() {
+        Assert.equal(nestMarkdownHeadings('#hashtag and #id', 2), '#hashtag and #id');
     });
 });

@@ -2,6 +2,14 @@ export const GeneralRandomCharacterSet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijkl
 
 export const LowercaseRandomCharacterSet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
+// Fills bytes with random bytes in place.
+export type RandomByteSourceType = (bytes: Uint8Array<ArrayBuffer>) => void;
+
+// The CSPRNG every string is drawn from unless a caller passes its own source, as a test does to choose the bytes.
+function cryptographicBytes(bytes: Uint8Array<ArrayBuffer>): void {
+    crypto.getRandomValues(bytes);
+}
+
 /**
  * Builds a random string by drawing bytes from a CSPRNG
  * (`crypto.getRandomValues`) rather than `Math.random()`, which is not
@@ -12,7 +20,7 @@ export const LowercaseRandomCharacterSet = 'abcdefghijklmnopqrstuvwxyz0123456789
  * a plain `byte % characterSet.length` would bias toward the earlier
  * characters (modulo bias).
  */
-function randomStringFromCharacterSet(length: number, characterSet: string): string {
+function randomStringFromCharacterSet(length: number, characterSet: string, drawBytes: RandomByteSourceType): string {
     const characterSetLength = characterSet.length;
     if(characterSetLength < 1 || characterSetLength > 256) {
         throw new RangeError(`characterSet length must be between 1 and 256, got ${characterSetLength}`);
@@ -25,7 +33,8 @@ function randomStringFromCharacterSet(length: number, characterSet: string): str
     const limit = Math.floor(256 / characterSetLength) * characterSetLength;
     let result = '';
     while(result.length < length) {
-        const bytes = crypto.getRandomValues(new Uint8Array(length - result.length));
+        const bytes = new Uint8Array(length - result.length);
+        drawBytes(bytes);
         for(const byte of bytes) {
             if(byte < limit) {
                 result += characterSet.charAt(byte % characterSetLength);
@@ -41,17 +50,29 @@ function randomStringFromCharacterSet(length: number, characterSet: string): str
  * assumption that all crypto is, which cost every caller an await for nothing and told a reader
  * there was asynchrony here to find. Callers awaiting a plain value are unaffected.
  */
-export function generateRandomToken(length: number): string {
-    return randomStringFromCharacterSet(length, GeneralRandomCharacterSet);
+export function generateRandomToken(length: number, drawBytes: RandomByteSourceType = cryptographicBytes): string {
+    return randomStringFromCharacterSet(length, GeneralRandomCharacterSet, drawBytes);
 }
 
-export function generateRandomIdentifier(length: number, customizedCharacterSet?: string): string {
-    return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet);
+export function generateRandomIdentifier(
+    length: number,
+    customizedCharacterSet?: string,
+    drawBytes: RandomByteSourceType = cryptographicBytes,
+): string {
+    return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet, drawBytes);
+}
+
+// Fills words with random 32-bit words in place.
+export type RandomWordSourceType = (words: Uint32Array<ArrayBuffer>) => void;
+
+// The CSPRNG every draw comes from unless a caller passes its own source, as a test does to choose the words.
+function cryptographicWords(words: Uint32Array<ArrayBuffer>): void {
+    crypto.getRandomValues(words);
 }
 
 /**
  * Returns a uniformly random integer from 0 up to, not including, count, drawn from a CSPRNG
- * (`crypto.getRandomValues`).
+ * (`crypto.getRandomValues`), or from drawWords when given.
  *
  * Uses rejection sampling over 32-bit words, as randomStringFromCharacterSet does over bytes: a word
  * at or above the largest multiple of count is drawn again, since `word % count` alone would favor the
@@ -60,7 +81,7 @@ export function generateRandomIdentifier(length: number, customizedCharacterSet?
  * @example
  * const index = randomIntegerBelow(items.length);
  */
-export function randomIntegerBelow(count: number): number {
+export function randomIntegerBelow(count: number, drawWords: RandomWordSourceType = cryptographicWords): number {
     if(!Number.isInteger(count) || count < 1 || count > 0x1_0000_0000) {
         throw new RangeError(`count must be an integer from 1 to 2^32, got ${count}`);
     }
@@ -68,7 +89,7 @@ export function randomIntegerBelow(count: number): number {
     const limit = Math.floor(0x1_0000_0000 / count) * count;
     const word = new Uint32Array(1);
     for(;;) {
-        crypto.getRandomValues(word);
+        drawWords(word);
         const value = word[0] ?? 0;
         if(value < limit) {
             return value % count;

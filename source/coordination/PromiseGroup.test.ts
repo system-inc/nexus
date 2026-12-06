@@ -1,46 +1,52 @@
 // Dependencies - Nexus
 import { PromiseGroup } from '@nexus/source/coordination/PromiseGroup';
+import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-// Mock console.error to test error handling
-const mockConsoleError = jest.fn<void, unknown[]>();
-console.error = mockConsoleError;
+// A writer that keeps every error a group reports, each as its message and the error, so a test can read them and none
+// reach the console.
+interface KeptErrorsInterface {
+    readonly write: (message: string, error: unknown) => void;
+    readonly reports: [string, unknown][];
+}
 
-describe('PromiseGroup', function() {
-    beforeEach(function() {
-        jest.useFakeTimers();
-        mockConsoleError.mockClear();
-    });
+function keptErrors(): KeptErrorsInterface {
+    const reports: [string, unknown][] = [];
+    return {
+        write: function(message, error) {
+            reports.push([message, error]);
+        },
+        reports,
+    };
+}
 
-    afterEach(function() {
-        jest.useRealTimers();
-        jest.restoreAllMocks();
-    });
-
-    describe('constructor', function() {
-        it('should create empty promise group', function() {
+Test.group('PromiseGroup', function() {
+    Test.group('constructor', function() {
+        Test.case('creates empty promise group', function() {
             const group = new PromiseGroup<string>();
-            expect(group.size).toBe(0);
+            Assert.equal(group.size, 0);
         });
     });
 
-    describe('size property', function() {
-        it('should return current number of promises', function() {
+    Test.group('size property', function() {
+        Test.case('returns current number of promises', function() {
             const group = new PromiseGroup<number>();
-            expect(group.size).toBe(0);
+            Assert.equal(group.size, 0);
 
             group.add(Promise.resolve(1));
-            expect(group.size).toBe(1);
+            Assert.equal(group.size, 1);
 
             group.add(Promise.resolve(2));
-            expect(group.size).toBe(2);
+            Assert.equal(group.size, 2);
         });
 
-        it('should decrease after promises resolve', async function() {
+        Test.case('decreases after promises resolve', async function() {
             const group = new PromiseGroup<string>();
 
             group.add(Promise.resolve('test1'));
             group.add(Promise.resolve('test2'));
-            expect(group.size).toBe(2);
+            Assert.equal(group.size, 2);
 
             // Call next() before promises have a chance to resolve asynchronously
             const next1 = group.next();
@@ -49,32 +55,32 @@ describe('PromiseGroup', function() {
             const result1 = await next1;
             const result2 = await next2;
 
-            expect(group.size).toBe(0);
-            expect([result1, result2].sort()).toEqual(['test1', 'test2']);
+            Assert.equal(group.size, 0);
+            Assert.equal([result1, result2].sort(), ['test1', 'test2']);
         });
     });
 
-    describe('add method', function() {
-        it('should add resolved promise', async function() {
+    Test.group('add method', function() {
+        Test.case('adds resolved promise', async function() {
             const group = new PromiseGroup<string>();
             const promise = Promise.resolve('test');
 
             group.add(promise);
-            expect(group.size).toBe(1);
+            Assert.equal(group.size, 1);
 
             const result = await group.next();
-            expect(result).toBe('test');
-            expect(group.size).toBe(0);
+            Assert.equal(result, 'test');
+            Assert.equal(group.size, 0);
         });
 
-        it('should add multiple promises', async function() {
+        Test.case('adds multiple promises', async function() {
             const group = new PromiseGroup<number>();
 
             group.add(Promise.resolve(1));
             group.add(Promise.resolve(2));
             group.add(Promise.resolve(3));
 
-            expect(group.size).toBe(3);
+            Assert.equal(group.size, 3);
 
             const results = [];
             const next1 = group.next();
@@ -85,11 +91,14 @@ describe('PromiseGroup', function() {
             results.push(await next2);
             results.push(await next3);
 
-            expect(results.toSorted((first, second) => first - second)).toEqual([1, 2, 3]);
-            expect(group.size).toBe(0);
+            Assert.equal(
+                results.toSorted((first, second) => first - second),
+                [1, 2, 3],
+            );
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle pending promises', async function() {
+        Test.case('handles pending promises', async function() {
             const group = new PromiseGroup<string>();
 
             // `withResolvers` hands back the promise and its resolve function together, so the test
@@ -97,7 +106,7 @@ describe('PromiseGroup', function() {
             const { promise, resolve: resolvePromise } = Promise.withResolvers<string>();
 
             group.add(promise);
-            expect(group.size).toBe(1);
+            Assert.equal(group.size, 1);
 
             let nextResolved = false;
             const nextPromise = group.next().then(function(result) {
@@ -105,38 +114,38 @@ describe('PromiseGroup', function() {
                 return result;
             });
 
-            jest.advanceTimersByTime(10);
-            await Promise.resolve();
-            expect(nextResolved).toBe(false);
+            await nextEventLoopTurn();
+            Assert.equal(nextResolved, false);
 
             resolvePromise('resolved');
             const result = await nextPromise;
 
-            expect(result).toBe('resolved');
-            expect(nextResolved).toBe(true);
-            expect(group.size).toBe(0);
+            Assert.equal(result, 'resolved');
+            Assert.equal(nextResolved, true);
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle rejected promises', async function() {
-            const group = new PromiseGroup<string>();
+        Test.case('handles rejected promises', async function() {
+            const errors = keptErrors();
+            const group = new PromiseGroup<string>(errors.write);
             const error = new Error('test error');
 
             group.add(Promise.reject(error));
 
-            await expect(group.next()).rejects.toThrow('test error');
-            expect(group.size).toBe(0);
-            expect(mockConsoleError).toHaveBeenCalledWith('PromiseGroup: unexpected error in Promise:', error);
+            await Assert.rejects(group.next(), { message: /test error/u });
+            Assert.equal(group.size, 0);
+            Assert.equal(errors.reports, [['PromiseGroup: unexpected error in Promise:', error]]);
         });
     });
 
-    describe('next method', function() {
-        it('should reject when no promises in group', async function() {
+    Test.group('next method', function() {
+        Test.case('rejects when no promises in group', async function() {
             const group = new PromiseGroup<string>();
 
-            await expect(group.next()).rejects.toThrow('No promises in group');
+            await Assert.rejects(group.next(), { message: /No promises in group/u });
         });
 
-        it('should return first resolved promise', async function() {
+        Test.case('returns first resolved promise', async function() {
             const group = new PromiseGroup<string>();
 
             const { promise: promise1, resolve: resolve1 } = Promise.withResolvers<string>();
@@ -150,17 +159,16 @@ describe('PromiseGroup', function() {
             resolve2('second');
             const result = await nextPromise;
 
-            expect(result).toBe('second');
-            expect(group.size).toBe(1);
+            Assert.equal(result, 'second');
+            Assert.equal(group.size, 1);
 
             resolve1('first');
             // The first promise should still be cleaned up
-            jest.advanceTimersByTime(10);
-            await Promise.resolve();
-            expect(group.size).toBe(0);
+            await nextEventLoopTurn();
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle multiple next calls', async function() {
+        Test.case('handles multiple next calls', async function() {
             const group = new PromiseGroup<number>();
 
             group.add(Promise.resolve(1));
@@ -173,21 +181,25 @@ describe('PromiseGroup', function() {
 
             const results = await Promise.all([next1Promise, next2Promise, next3Promise]);
 
-            expect(results.toSorted((first, second) => first - second)).toEqual([1, 2, 3]);
-            expect(group.size).toBe(0);
+            Assert.equal(
+                results.toSorted((first, second) => first - second),
+                [1, 2, 3],
+            );
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle promises that resolve at different times', async function() {
+        Test.case('handles promises that resolve at different times', async function(testContext) {
+            const clock = testContext.clock;
             const group = new PromiseGroup<string>();
 
             const fastPromise = new Promise<string>(function(resolve) {
-                setTimeout(function() {
+                clock.schedule(function() {
                     resolve('fast');
                 }, 10);
             });
 
             const slowPromise = new Promise<string>(function(resolve) {
-                setTimeout(function() {
+                clock.schedule(function() {
                     resolve('slow');
                 }, 50);
             });
@@ -196,19 +208,19 @@ describe('PromiseGroup', function() {
             group.add(fastPromise);
 
             const nextPromise1 = group.next();
-            jest.advanceTimersByTime(10);
+            clock.advance(10);
             const result = await nextPromise1;
-            expect(result).toBe('fast');
-            expect(group.size).toBe(1);
+            Assert.equal(result, 'fast');
+            Assert.equal(group.size, 1);
 
             const nextPromise2 = group.next();
-            jest.advanceTimersByTime(40);
+            clock.advance(40);
             const result2 = await nextPromise2;
-            expect(result2).toBe('slow');
-            expect(group.size).toBe(0);
+            Assert.equal(result2, 'slow');
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle multiple next calls when promises are available', async function() {
+        Test.case('handles multiple next calls when promises are available', async function() {
             const group = new PromiseGroup<string>();
 
             // Add promises first
@@ -231,37 +243,39 @@ describe('PromiseGroup', function() {
             const result1 = await next1Promise;
             const result2 = await next2Promise;
 
-            expect(next1Resolved).toBe(true);
-            expect(next2Resolved).toBe(true);
-            expect([result1, result2].sort()).toEqual(['first', 'second']);
-            expect(group.size).toBe(0);
+            Assert.equal(next1Resolved, true);
+            Assert.equal(next2Resolved, true);
+            Assert.equal([result1, result2].sort(), ['first', 'second']);
+            Assert.equal(group.size, 0);
         });
     });
 
-    describe('error handling', function() {
-        it('should log errors to console', async function() {
-            const group = new PromiseGroup<string>();
+    Test.group('error handling', function() {
+        Test.case('logs errors to console', async function() {
+            const errors = keptErrors();
+            const group = new PromiseGroup<string>(errors.write);
             const error = new Error('test error');
 
             group.add(Promise.reject(error));
 
-            await expect(group.next()).rejects.toThrow('test error');
+            await Assert.rejects(group.next(), { message: /test error/u });
 
-            expect(mockConsoleError).toHaveBeenCalledWith('PromiseGroup: unexpected error in Promise:', error);
+            Assert.equal(errors.reports, [['PromiseGroup: unexpected error in Promise:', error]]);
         });
 
-        it('should handle errors in waiters', async function() {
-            const group = new PromiseGroup<string>();
+        Test.case('handles errors in waiters', async function() {
+            const errors = keptErrors();
+            const group = new PromiseGroup<string>(errors.write);
             const error = new Error('promise error');
 
             group.add(Promise.reject(error));
 
-            await expect(group.next()).rejects.toThrow('promise error');
-            expect(mockConsoleError).toHaveBeenCalled();
+            await Assert.rejects(group.next(), { message: /promise error/u });
+            Assert.count(errors.reports, 1);
         });
 
-        it('should clean up promises even when they error', async function() {
-            const group = new PromiseGroup<string>();
+        Test.case('cleans up promises even when they error', async function() {
+            const group = new PromiseGroup<string>(keptErrors().write);
 
             group.add(Promise.reject(new Error('error1')));
             group.add(Promise.resolve('success'));
@@ -272,21 +286,22 @@ describe('PromiseGroup', function() {
             // First next() should get either error or success
             try {
                 const result1 = await next1;
-                expect(result1).toBe('success');
-                await expect(next2).rejects.toThrow('error1');
+                Assert.equal(result1, 'success');
+                await Assert.rejects(next2, { message: /error1/u });
             }
             catch(error) {
-                expect((error as Error).message).toBe('error1');
+                Assert.instanceOf(error, Error);
+                Assert.equal(error.message, 'error1');
                 const result2 = await next2;
-                expect(result2).toBe('success');
+                Assert.equal(result2, 'success');
             }
 
-            expect(group.size).toBe(0);
+            Assert.equal(group.size, 0);
         });
     });
 
-    describe('integration scenarios', function() {
-        it('should work as a producer-consumer pattern', async function() {
+    Test.group('integration scenarios', function() {
+        Test.case('works as a producer-consumer pattern', async function() {
             const group = new PromiseGroup<number>();
             const results: number[] = [];
 
@@ -306,12 +321,15 @@ describe('PromiseGroup', function() {
                 results.push(value);
             }
 
-            expect(results.toSorted((first, second) => first - second)).toEqual([1, 2, 3, 4, 5]);
-            expect(group.size).toBe(0);
+            Assert.equal(
+                results.toSorted((first, second) => first - second),
+                [1, 2, 3, 4, 5],
+            );
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle mixed success and error scenarios', async function() {
-            const group = new PromiseGroup<string>();
+        Test.case('handles mixed success and error scenarios', async function() {
+            const group = new PromiseGroup<string>(keptErrors().write);
 
             group.add(Promise.resolve('success1'));
             group.add(Promise.reject(new Error('error1')));
@@ -331,17 +349,24 @@ describe('PromiseGroup', function() {
                     results.push(result);
                 }
                 catch(error) {
-                    results.push(error as Error);
+                    Assert.instanceOf(error, Error);
+                    results.push(error);
                 }
             }
 
-            expect(results).toHaveLength(4);
-            expect(results.filter((result) => typeof result === 'string')).toHaveLength(2);
-            expect(results.filter((result) => result instanceof Error)).toHaveLength(2);
-            expect(group.size).toBe(0);
+            Assert.count(results, 4);
+            Assert.count(
+                results.filter((result) => typeof result === 'string'),
+                2,
+            );
+            Assert.count(
+                results.filter((result) => result instanceof Error),
+                2,
+            );
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle dynamic promise addition during consumption', async function() {
+        Test.case('handles dynamic promise addition during consumption', async function() {
             const group = new PromiseGroup<string>();
             const results: string[] = [];
 
@@ -361,16 +386,16 @@ describe('PromiseGroup', function() {
                 results.push(result);
             }
 
-            expect(results).toHaveLength(3);
-            expect(results).toContain('initial');
-            expect(results).toContain('second');
-            expect(results).toContain('third');
-            expect(group.size).toBe(0);
+            Assert.count(results, 3);
+            Assert.contains(results, 'initial');
+            Assert.contains(results, 'second');
+            Assert.contains(results, 'third');
+            Assert.equal(group.size, 0);
         });
     });
 
-    describe('edge cases', function() {
-        it('should handle promises that resolve synchronously', async function() {
+    Test.group('edge cases', function() {
+        Test.case('handles promises that resolve synchronously', async function() {
             const group = new PromiseGroup<number>();
 
             group.add(Promise.resolve(1));
@@ -381,19 +406,22 @@ describe('PromiseGroup', function() {
             const result1 = await next1;
             const result2 = await next2;
 
-            expect([result1, result2].toSorted((first, second) => first - second)).toEqual([1, 2]);
+            Assert.equal(
+                [result1, result2].toSorted((first, second) => first - second),
+                [1, 2],
+            );
         });
 
-        it('should handle empty group after all promises consumed', async function() {
+        Test.case('handles empty group after all promises consumed', async function() {
             const group = new PromiseGroup<string>();
 
             group.add(Promise.resolve('test'));
             await group.next();
 
-            await expect(group.next()).rejects.toThrow('No promises in group');
+            await Assert.rejects(group.next(), { message: /No promises in group/u });
         });
 
-        it('should handle large number of promises', async function() {
+        Test.case('handles large number of promises', async function() {
             const group = new PromiseGroup<number>();
             const count = 1000;
 
@@ -401,7 +429,7 @@ describe('PromiseGroup', function() {
                 group.add(Promise.resolve(value));
             }
 
-            expect(group.size).toBe(count);
+            Assert.equal(group.size, count);
 
             const nextPromises = [];
             for(let iteration = 0; iteration < count; iteration++) {
@@ -413,11 +441,11 @@ describe('PromiseGroup', function() {
                 results.push(await promise);
             }
 
-            expect(results).toHaveLength(count);
-            expect(group.size).toBe(0);
+            Assert.count(results, count);
+            Assert.equal(group.size, 0);
         });
 
-        it('should handle promises with different types in generic group', async function() {
+        Test.case('handles promises with different types in generic group', async function() {
             const stringGroup = new PromiseGroup<string>();
             const numberGroup = new PromiseGroup<number>();
             const booleanGroup = new PromiseGroup<boolean>();
@@ -435,9 +463,9 @@ describe('PromiseGroup', function() {
             const numberResult = await numberNext;
             const booleanResult = await booleanNext;
 
-            expect(stringResult).toBe('string');
-            expect(numberResult).toBe(42);
-            expect(booleanResult).toBe(true);
+            Assert.equal(stringResult, 'string');
+            Assert.equal(numberResult, 42);
+            Assert.equal(booleanResult, true);
         });
     });
 });

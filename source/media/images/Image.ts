@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { isApproximatelyEqual } from '@nexus/source/numbers/Math';
+
 // Common geometric interfaces
 export interface PositionInterface {
     x: number;
@@ -66,16 +69,6 @@ export const ExifOrientationTransforms = {
 };
 
 // Utility functions for image and geometric operations
-/**
- * Checks if two numbers are approximately equal within a threshold
- * @param valueA First number
- * @param valueB Second number
- * @param threshold Maximum allowed difference (default: 0.00001)
- */
-export function isApproximatelyEqual(valueA: number, valueB: number, threshold = 0.00001): boolean {
-    return Math.abs(valueA - valueB) < threshold;
-}
-
 /**
  * Calculates aspect ratio from width and height
  * @param width Width value

@@ -1,6 +1,8 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { LanguageCodeUs } from '@nexus/source/localization/LocaleOptions';
 import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
+import { Test } from '@nexus/source/testing/Test';
 import {
     formatDateLong,
     formatDateMonth,
@@ -10,52 +12,52 @@ import {
     timeDuration,
 } from '@nexus/source/time/FormatTime';
 
-describe('FormatDate', function() {
-    // Fixed test date for consistent testing across timezones
-    const testDate = new Date('2025-01-15T14:30:45.123Z'); // Wednesday, January 15, 2025 at 2:30:45 PM UTC
+// Fixed test date for consistent testing across timezones
+const testDate = new Date('2025-01-15T14:30:45.123Z'); // Wednesday, January 15, 2025 at 2:30:45 PM UTC
 
-    describe('formatDateShort', function() {
-        it('should format date in short format with default US locale', function() {
+Test.group('FormatDate', function() {
+    Test.group('formatDateShort', function() {
+        Test.case('formats date in short format with default US locale', function() {
             const result = formatDateShort(testDate);
             // Should be in `M/D/YYYY` format for `en-US`
-            expect(result).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
-            expect(result).toContain('2025');
+            Assert.matches(result, /^\d{1,2}\/\d{1,2}\/\d{4}$/);
+            Assert.contains(result, '2025');
         });
 
-        it('should format date in short format with explicit en-US locale', function() {
+        Test.case('formats date in short format with explicit en-US locale', function() {
             const options: LocaleOptions = { languageCode: LanguageCodeUs };
             const result = formatDateShort(testDate, options);
-            expect(result).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
-            expect(result).toContain('2025');
+            Assert.matches(result, /^\d{1,2}\/\d{1,2}\/\d{4}$/);
+            Assert.contains(result, '2025');
         });
 
-        it('should format date with different language codes', function() {
+        Test.case('formats date with different language codes', function() {
             const frenchOptions: LocaleOptions = { languageCode: 'fr-FR' };
             const result = formatDateShort(testDate, frenchOptions);
             // French format is typically `DD/MM/YYYY`
-            expect(result).toContain('2025');
-            expect(typeof result).toBe('string');
-            expect(result.length).toBeGreaterThan(0);
+            Assert.contains(result, '2025');
+            Assert.equal(typeof result, 'string');
+            Assert.true(result.length > 0);
         });
 
-        it('should format date with German locale', function() {
+        Test.case('formats date with German locale', function() {
             const germanOptions: LocaleOptions = { languageCode: 'de-DE' };
             const result = formatDateShort(testDate, germanOptions);
-            expect(result).toContain('2025');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2025');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle timezone option', function() {
+        Test.case('handles timezone option', function() {
             const options: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'America/New_York',
             };
             const result = formatDateShort(testDate, options);
-            expect(result).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
-            expect(result).toContain('2025');
+            Assert.matches(result, /^\d{1,2}\/\d{1,2}\/\d{4}$/);
+            Assert.contains(result, '2025');
         });
 
-        it('should handle different timezone formats', function() {
+        Test.case('handles different timezone formats', function() {
             const utcOptions: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'UTC',
@@ -68,177 +70,177 @@ describe('FormatDate', function() {
             const utcResult = formatDateShort(testDate, utcOptions);
             const pstResult = formatDateShort(testDate, pstOptions);
 
-            expect(utcResult).toContain('2025');
-            expect(pstResult).toContain('2025');
+            Assert.contains(utcResult, '2025');
+            Assert.contains(pstResult, '2025');
             // Both should be valid dates (might be different due to timezone)
-            expect(typeof utcResult).toBe('string');
-            expect(typeof pstResult).toBe('string');
+            Assert.equal(typeof utcResult, 'string');
+            Assert.equal(typeof pstResult, 'string');
         });
 
-        it('should handle edge case dates', function() {
+        Test.case('handles edge case dates', function() {
             const newYear = new Date('2025-01-01T12:00:00.000Z'); // Use noon to avoid timezone issues
             const result = formatDateShort(newYear);
-            expect(result).toContain('2025');
-            expect(result).toContain('1');
+            Assert.contains(result, '2025');
+            Assert.contains(result, '1');
         });
 
-        it('should handle leap year dates', function() {
+        Test.case('handles leap year dates', function() {
             const leapYearDate = new Date('2024-02-29T12:00:00.000Z');
             const result = formatDateShort(leapYearDate);
-            expect(result).toContain('2024');
-            expect(result).toContain('29');
+            Assert.contains(result, '2024');
+            Assert.contains(result, '29');
         });
     });
 
-    describe('formatDateLong', function() {
-        it('should format date in long format with default US locale', function() {
+    Test.group('formatDateLong', function() {
+        Test.case('formats date in long format with default US locale', function() {
             const result = formatDateLong(testDate);
             // Should contain day name, month name, day, and year
-            expect(result).toContain('2025');
-            expect(result).toContain('January');
-            expect(result).toContain('Wednesday');
-            expect(result).toContain('15');
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'January');
+            Assert.contains(result, 'Wednesday');
+            Assert.contains(result, '15');
         });
 
-        it('should format date in long format with explicit en-US locale', function() {
+        Test.case('formats date in long format with explicit en-US locale', function() {
             const options: LocaleOptions = { languageCode: LanguageCodeUs };
             const result = formatDateLong(testDate, options);
-            expect(result).toContain('2025');
-            expect(result).toContain('January');
-            expect(result).toContain('Wednesday');
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'January');
+            Assert.contains(result, 'Wednesday');
         });
 
-        it('should format date with French locale', function() {
+        Test.case('formats date with French locale', function() {
             const frenchOptions: LocaleOptions = { languageCode: 'fr-FR' };
             const result = formatDateLong(testDate, frenchOptions);
-            expect(result).toContain('2025');
+            Assert.contains(result, '2025');
             // French month names
-            expect(result).toContain('janvier');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, 'janvier');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should format date with Spanish locale', function() {
+        Test.case('formats date with Spanish locale', function() {
             const spanishOptions: LocaleOptions = { languageCode: 'es-ES' };
             const result = formatDateLong(testDate, spanishOptions);
-            expect(result).toContain('2025');
-            expect(result).toContain('enero'); // Spanish for January
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'enero'); // Spanish for January
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle timezone in long format', function() {
+        Test.case('handles timezone in long format', function() {
             const options: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'Europe/London',
             };
             const result = formatDateLong(testDate, options);
-            expect(result).toContain('2025');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2025');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle different weekdays', function() {
+        Test.case('handles different weekdays', function() {
             const monday = new Date('2025-01-13T12:00:00.000Z'); // Monday
             const friday = new Date('2025-01-17T12:00:00.000Z'); // Friday
 
             const mondayResult = formatDateLong(monday);
             const fridayResult = formatDateLong(friday);
 
-            expect(mondayResult).toContain('Monday');
-            expect(fridayResult).toContain('Friday');
+            Assert.contains(mondayResult, 'Monday');
+            Assert.contains(fridayResult, 'Friday');
         });
     });
 
-    describe('formatDateMonth', function() {
-        it('should format date showing only month and year with default locale', function() {
+    Test.group('formatDateMonth', function() {
+        Test.case('formats date showing only month and year with default locale', function() {
             const result = formatDateMonth(testDate);
-            expect(result).toContain('January');
-            expect(result).toContain('2025');
-            expect(result).not.toContain('15'); // Should not include day
-            expect(result).not.toContain('Wednesday'); // Should not include weekday
+            Assert.contains(result, 'January');
+            Assert.contains(result, '2025');
+            Assert.doesNotContain(result, '15'); // Should not include day
+            Assert.doesNotContain(result, 'Wednesday'); // Should not include weekday
         });
 
-        it('should format month with explicit en-US locale', function() {
+        Test.case('formats month with explicit en-US locale', function() {
             const options: LocaleOptions = { languageCode: LanguageCodeUs };
             const result = formatDateMonth(testDate, options);
-            expect(result).toContain('January');
-            expect(result).toContain('2025');
+            Assert.contains(result, 'January');
+            Assert.contains(result, '2025');
         });
 
-        it('should format month with different locales', function() {
+        Test.case('formats month with different locales', function() {
             const frenchOptions: LocaleOptions = { languageCode: 'fr-FR' };
             const germanOptions: LocaleOptions = { languageCode: 'de-DE' };
 
             const frenchResult = formatDateMonth(testDate, frenchOptions);
             const germanResult = formatDateMonth(testDate, germanOptions);
 
-            expect(frenchResult).toContain('janvier');
-            expect(frenchResult).toContain('2025');
-            expect(germanResult).toContain('Januar');
-            expect(germanResult).toContain('2025');
+            Assert.contains(frenchResult, 'janvier');
+            Assert.contains(frenchResult, '2025');
+            Assert.contains(germanResult, 'Januar');
+            Assert.contains(germanResult, '2025');
         });
 
-        it('should handle timezone for month formatting', function() {
+        Test.case('handles timezone for month formatting', function() {
             const options: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'Asia/Tokyo',
             };
             const result = formatDateMonth(testDate, options);
-            expect(result).toContain('2025');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2025');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle different months', function() {
+        Test.case('handles different months', function() {
             const december = new Date('2024-12-25T12:00:00.000Z');
             const june = new Date('2025-06-15T12:00:00.000Z');
 
             const decResult = formatDateMonth(december);
             const juneResult = formatDateMonth(june);
 
-            expect(decResult).toContain('December');
-            expect(decResult).toContain('2024');
-            expect(juneResult).toContain('June');
-            expect(juneResult).toContain('2025');
+            Assert.contains(decResult, 'December');
+            Assert.contains(decResult, '2024');
+            Assert.contains(juneResult, 'June');
+            Assert.contains(juneResult, '2025');
         });
     });
 
-    describe('formatDateTimestamp', function() {
-        it('should format complete timestamp with default US locale', function() {
+    Test.group('formatDateTimestamp', function() {
+        Test.case('formats complete timestamp with default US locale', function() {
             const result = formatDateTimestamp(testDate);
-            expect(result).toContain('2025');
-            expect(result).toContain('January');
-            expect(result).toContain('Wednesday');
-            expect(result).toContain('15');
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'January');
+            Assert.contains(result, 'Wednesday');
+            Assert.contains(result, '15');
             // Should contain time information
-            expect(result).toMatch(/\d{1,2}:\d{2}/); // Hour:Minute format
+            Assert.matches(result, /\d{1,2}:\d{2}/); // Hour:Minute format
         });
 
-        it('should format timestamp with explicit en-US locale', function() {
+        Test.case('formats timestamp with explicit en-US locale', function() {
             const options: LocaleOptions = { languageCode: LanguageCodeUs };
             const result = formatDateTimestamp(testDate, options);
-            expect(result).toContain('2025');
-            expect(result).toContain('January');
-            expect(result).toMatch(/\d{1,2}:\d{2}/);
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'January');
+            Assert.matches(result, /\d{1,2}:\d{2}/);
         });
 
-        it('should format timestamp with different locales', function() {
+        Test.case('formats timestamp with different locales', function() {
             const frenchOptions: LocaleOptions = { languageCode: 'fr-FR' };
             const result = formatDateTimestamp(testDate, frenchOptions);
-            expect(result).toContain('2025');
-            expect(result).toContain('janvier');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'janvier');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should include timezone information in timestamp', function() {
+        Test.case('includes timezone information in timestamp', function() {
             const options: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'America/New_York',
             };
             const result = formatDateTimestamp(testDate, options);
-            expect(result).toContain('2025');
+            Assert.contains(result, '2025');
             // Should contain timezone abbreviation
-            expect(result).toMatch(/[A-Z]{3,4}/); // Timezone abbreviation like EST, EDT, UTC
+            Assert.matches(result, /[A-Z]{3,4}/); // Timezone abbreviation like EST, EDT, UTC
         });
 
-        it('should handle different timezones correctly', function() {
+        Test.case('handles different timezones correctly', function() {
             const utcOptions: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'UTC',
@@ -251,49 +253,49 @@ describe('FormatDate', function() {
             const utcResult = formatDateTimestamp(testDate, utcOptions);
             const jstResult = formatDateTimestamp(testDate, jstOptions);
 
-            expect(utcResult).toContain('UTC');
-            expect(jstResult).toMatch(/JST|GMT\+9/);
-            expect(utcResult).toContain('2025');
-            expect(jstResult).toContain('2025');
+            Assert.contains(utcResult, 'UTC');
+            Assert.matches(jstResult, /JST|GMT\+9/);
+            Assert.contains(utcResult, '2025');
+            Assert.contains(jstResult, '2025');
         });
 
-        it('should handle midnight and noon times', function() {
+        Test.case('handles midnight and noon times', function() {
             const midnight = new Date('2025-01-15T00:00:00.000Z');
             const noon = new Date('2025-01-15T12:00:00.000Z');
 
             const midnightResult = formatDateTimestamp(midnight);
             const noonResult = formatDateTimestamp(noon);
 
-            expect(midnightResult).toContain('2025');
-            expect(noonResult).toContain('2025');
-            expect(typeof midnightResult).toBe('string');
-            expect(typeof noonResult).toBe('string');
+            Assert.contains(midnightResult, '2025');
+            Assert.contains(noonResult, '2025');
+            Assert.equal(typeof midnightResult, 'string');
+            Assert.equal(typeof noonResult, 'string');
         });
     });
 
-    describe('formatDateMonthYear', function() {
-        it('should format date in MM/YY format with default locale', function() {
+    Test.group('formatDateMonthYear', function() {
+        Test.case('formats date in MM/YY format with default locale', function() {
             const result = formatDateMonthYear(testDate);
             // Should be in MM/YY format (2-digit month, 2-digit year)
-            expect(result).toMatch(/^\d{2}\/\d{2}$/);
-            expect(result).toBe('01/25'); // January 2025 -> 01/25
+            Assert.matches(result, /^\d{2}\/\d{2}$/);
+            Assert.equal(result, '01/25'); // January 2025 -> 01/25
         });
 
-        it('should format month/year with explicit en-US locale', function() {
+        Test.case('formats month/year with explicit en-US locale', function() {
             const options: LocaleOptions = { languageCode: LanguageCodeUs };
             const result = formatDateMonthYear(testDate, options);
-            expect(result).toBe('01/25');
+            Assert.equal(result, '01/25');
         });
 
-        it('should format month/year with different locales', function() {
+        Test.case('formats month/year with different locales', function() {
             const frenchOptions: LocaleOptions = { languageCode: 'fr-FR' };
             const result = formatDateMonthYear(testDate, frenchOptions);
             // French format might be different but should still contain month/year info
-            expect(result).toMatch(/\d{2}/);
-            expect(typeof result).toBe('string');
+            Assert.matches(result, /\d{2}/);
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle different months correctly', function() {
+        Test.case('handles different months correctly', function() {
             const december = new Date('2024-12-01T12:00:00.000Z');
             const march = new Date('2025-03-01T12:00:00.000Z');
             const november = new Date('2025-11-01T12:00:00.000Z');
@@ -302,127 +304,127 @@ describe('FormatDate', function() {
             const marResult = formatDateMonthYear(march);
             const novResult = formatDateMonthYear(november);
 
-            expect(decResult).toBe('12/24');
-            expect(marResult).toBe('03/25');
-            expect(novResult).toBe('11/25');
+            Assert.equal(decResult, '12/24');
+            Assert.equal(marResult, '03/25');
+            Assert.equal(novResult, '11/25');
         });
 
-        it('should handle timezone for month/year formatting', function() {
+        Test.case('handles timezone for month/year formatting', function() {
             const options: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'Pacific/Auckland',
             };
             const result = formatDateMonthYear(testDate, options);
-            expect(result).toMatch(/^\d{2}\/\d{2}$/);
-            expect(typeof result).toBe('string');
+            Assert.matches(result, /^\d{2}\/\d{2}$/);
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle year boundaries', function() {
+        Test.case('handles year boundaries', function() {
             const newYear = new Date('2025-01-01T12:00:00.000Z'); // Use noon to avoid timezone issues
             const endYear = new Date('2025-12-31T12:00:00.000Z'); // Use noon to avoid timezone issues
 
             const newYearResult = formatDateMonthYear(newYear);
             const endYearResult = formatDateMonthYear(endYear);
 
-            expect(newYearResult).toBe('01/25');
-            expect(endYearResult).toBe('12/25');
+            Assert.equal(newYearResult, '01/25');
+            Assert.equal(endYearResult, '12/25');
         });
     });
 
-    describe('edge cases and error scenarios', function() {
-        it('should handle invalid date objects gracefully', function() {
+    Test.group('edge cases and error scenarios', function() {
+        Test.case('handles invalid date objects gracefully', function() {
             const invalidDate = new Date('invalid-date');
 
             // All functions should handle invalid dates without throwing
-            expect(() => formatDateShort(invalidDate)).not.toThrow();
-            expect(() => formatDateLong(invalidDate)).not.toThrow();
-            expect(() => formatDateMonth(invalidDate)).not.toThrow();
-            expect(() => formatDateTimestamp(invalidDate)).not.toThrow();
-            expect(() => formatDateMonthYear(invalidDate)).not.toThrow();
+            formatDateShort(invalidDate);
+            formatDateLong(invalidDate);
+            formatDateMonth(invalidDate);
+            formatDateTimestamp(invalidDate);
+            formatDateMonthYear(invalidDate);
         });
 
-        it('should handle very old dates', function() {
+        Test.case('handles very old dates', function() {
             const oldDate = new Date('1900-01-01T12:00:00.000Z'); // Use noon to avoid timezone issues
 
             const shortResult = formatDateShort(oldDate);
             const longResult = formatDateLong(oldDate);
 
-            expect(shortResult).toContain('1900');
-            expect(longResult).toContain('1900');
+            Assert.contains(shortResult, '1900');
+            Assert.contains(longResult, '1900');
         });
 
-        it('should handle very future dates', function() {
+        Test.case('handles very future dates', function() {
             const futureDate = new Date('2099-12-31T12:00:00.999Z'); // Use noon to avoid timezone issues
 
             const shortResult = formatDateShort(futureDate);
             const monthResult = formatDateMonth(futureDate);
 
-            expect(shortResult).toContain('2099');
-            expect(monthResult).toContain('2099');
+            Assert.contains(shortResult, '2099');
+            Assert.contains(monthResult, '2099');
         });
 
-        it('should handle Date object created from timestamp', function() {
+        Test.case('handles Date object created from timestamp', function() {
             const timestamp = 1673779845123; // January 15, 2023
             const dateFromTimestamp = new Date(timestamp);
 
             const result = formatDateShort(dateFromTimestamp);
-            expect(result).toContain('2023');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2023');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle empty LocaleOptions object', function() {
+        Test.case('handles empty LocaleOptions object', function() {
             const emptyOptions: LocaleOptions = {};
 
             const result = formatDateShort(testDate, emptyOptions);
-            expect(result).toContain('2025');
-            expect(typeof result).toBe('string');
+            Assert.contains(result, '2025');
+            Assert.equal(typeof result, 'string');
         });
 
-        it('should handle undefined options gracefully', function() {
+        Test.case('handles undefined options gracefully', function() {
             const result = formatDateLong(testDate, undefined);
-            expect(result).toContain('2025');
-            expect(result).toContain('January');
+            Assert.contains(result, '2025');
+            Assert.contains(result, 'January');
         });
 
-        it('should handle invalid timezone strings', function() {
+        Test.case('handles invalid timezone strings', function() {
             const invalidTimezoneOptions: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'Invalid/Timezone',
             };
 
             // Should throw RangeError for invalid timezone
-            expect(() => formatDateTimestamp(testDate, invalidTimezoneOptions)).toThrow(RangeError);
+            Assert.throws(() => formatDateTimestamp(testDate, invalidTimezoneOptions), { name: 'RangeError' });
         });
 
-        it('should handle invalid language codes', function() {
+        Test.case('handles invalid language codes', function() {
             const invalidLanguageOptions: LocaleOptions = {
                 languageCode: 'invalid-locale',
             };
 
             // Should not throw but may fall back to default locale
-            expect(() => formatDateLong(testDate, invalidLanguageOptions)).not.toThrow();
+            formatDateLong(testDate, invalidLanguageOptions);
         });
     });
 
-    describe('consistency and behavior', function() {
-        it('should return consistent results for same input', function() {
+    Test.group('consistency and behavior', function() {
+        Test.case('returns consistent results for same input', function() {
             const result1 = formatDateShort(testDate);
             const result2 = formatDateShort(testDate);
 
-            expect(result1).toBe(result2);
+            Assert.equal(result1, result2);
         });
 
-        it('should create new Date object internally (not mutate input)', function() {
+        Test.case('creates new Date object internally (not mutate input)', function() {
             const originalDate = new Date('2025-01-15T14:30:45.123Z');
             const originalTime = originalDate.getTime();
 
             formatDateLong(originalDate);
 
             // Original date should not be modified
-            expect(originalDate.getTime()).toBe(originalTime);
+            Assert.equal(originalDate.getTime(), originalTime);
         });
 
-        it('should handle DST transitions correctly', function() {
+        Test.case('handles DST transitions correctly', function() {
             // Date during DST transition
             const springForward = new Date('2025-03-09T08:00:00.000Z'); // United States daylight saving time starts
             const fallBack = new Date('2025-11-02T08:00:00.000Z'); // United States daylight saving time ends
@@ -435,13 +437,13 @@ describe('FormatDate', function() {
             const springResult = formatDateTimestamp(springForward, springOptions);
             const fallResult = formatDateTimestamp(fallBack, springOptions);
 
-            expect(springResult).toContain('2025');
-            expect(fallResult).toContain('2025');
-            expect(typeof springResult).toBe('string');
-            expect(typeof fallResult).toBe('string');
+            Assert.contains(springResult, '2025');
+            Assert.contains(fallResult, '2025');
+            Assert.equal(typeof springResult, 'string');
+            Assert.equal(typeof fallResult, 'string');
         });
 
-        it('should handle same date in different timezones', function() {
+        Test.case('handles same date in different timezones', function() {
             const utcOptions: LocaleOptions = {
                 languageCode: LanguageCodeUs,
                 timezone: 'UTC',
@@ -455,40 +457,40 @@ describe('FormatDate', function() {
             const sydneyShort = formatDateShort(testDate, sydneyOptions);
 
             // Both should be valid dates, might be different due to timezone offset
-            expect(utcShort).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
-            expect(sydneyShort).toMatch(/^\d{1,2}\/\d{1,2}\/\d{4}$/);
+            Assert.matches(utcShort, /^\d{1,2}\/\d{1,2}\/\d{4}$/);
+            Assert.matches(sydneyShort, /^\d{1,2}\/\d{1,2}\/\d{4}$/);
         });
     });
 });
 
-describe('timeDuration', function() {
-    // Seconds per unit, so each case reads as the duration it names
-    const minute = 60;
-    const hour = 60 * minute;
-    const day = 24 * hour;
+// Seconds per unit, so each case reads as the duration it names
+const minute = 60;
+const hour = 60 * minute;
+const day = 24 * hour;
 
-    it('reads m:ss under an hour', function() {
-        expect(timeDuration(5 * 1000)).toBe('0:05');
-        expect(timeDuration((12 * minute + 34) * 1000)).toBe('12:34');
+Test.group('timeDuration', function() {
+    Test.case('reads m:ss under an hour', function() {
+        Assert.equal(timeDuration(5 * 1000), '0:05');
+        Assert.equal(timeDuration((12 * minute + 34) * 1000), '12:34');
     });
 
-    it('pads every unit after the first under a day', function() {
-        expect(timeDuration((hour + minute + 1) * 1000)).toBe('1:01:01');
-        expect(timeDuration((hour + 2 * minute + 15) * 1000)).toBe('1:02:15');
+    Test.case('pads every unit after the first under a day', function() {
+        Assert.equal(timeDuration((hour + minute + 1) * 1000), '1:01:01');
+        Assert.equal(timeDuration((hour + 2 * minute + 15) * 1000), '1:02:15');
     });
 
-    it('labels days and keeps the clock at h:mm:ss', function() {
-        expect(timeDuration((3 * day + 4 * hour + 2 * minute + 5) * 1000)).toBe('3d 4:02:05');
+    Test.case('labels days and keeps the clock at h:mm:ss', function() {
+        Assert.equal(timeDuration((3 * day + 4 * hour + 2 * minute + 5) * 1000), '3d 4:02:05');
     });
 
-    it('keeps a zero hour once days are present, so the duration cannot read as hours', function() {
-        expect(timeDuration((3 * day + 2 * minute + 5) * 1000)).toBe('3d 0:02:05');
-        expect(timeDuration(3 * day * 1000)).toBe('3d 0:00:00');
+    Test.case('keeps a zero hour once days are present, so the duration cannot read as hours', function() {
+        Assert.equal(timeDuration((3 * day + 2 * minute + 5) * 1000), '3d 0:02:05');
+        Assert.equal(timeDuration(3 * day * 1000), '3d 0:00:00');
     });
 
-    it('labels years and months, and leaves out a labeled unit that is zero', function() {
+    Test.case('labels years and months, and leaves out a labeled unit that is zero', function() {
         // 400 days: one 365-day year, one 30-day month, five days
-        expect(timeDuration(400 * day * 1000)).toBe('1y 1mo 5d 0:00:00');
-        expect(timeDuration((365 * day + hour) * 1000)).toBe('1y 1:00:00');
+        Assert.equal(timeDuration(400 * day * 1000), '1y 1mo 5d 0:00:00');
+        Assert.equal(timeDuration((365 * day + hour) * 1000), '1y 1:00:00');
     });
 });

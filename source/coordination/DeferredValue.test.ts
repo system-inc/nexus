@@ -1,8 +1,10 @@
 // Dependencies - Nexus
 import { DeferredValue } from '@nexus/source/coordination/DeferredValue';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('DeferredValue', function() {
-    it('initializes once and caches the value', function() {
+Test.group('DeferredValue', function() {
+    Test.case('initializes once and caches the value', function() {
         let calls = 0;
         const lazy = new DeferredValue(function() {
             calls++;
@@ -10,21 +12,21 @@ describe('DeferredValue', function() {
         });
         const first = lazy.get();
         const second = lazy.get();
-        expect(first).toBe(second);
-        expect(calls).toBe(1);
+        Assert.same(first, second);
+        Assert.equal(calls, 1);
     });
 
-    it('does not re-run the initializer for a falsy value', function() {
+    Test.case('does not re-run the initializer for a falsy value', function() {
         for(const falsy of [0, '', false, null] as const) {
             let calls = 0;
             const lazy = new DeferredValue<typeof falsy>(function() {
                 calls++;
                 return falsy;
             });
-            expect(lazy.get()).toBe(falsy);
-            expect(lazy.get()).toBe(falsy);
+            Assert.equal(lazy.get(), falsy);
+            Assert.equal(lazy.get(), falsy);
             // Before the fix a falsy cache re-ran init on every get()
-            expect(calls).toBe(1);
+            Assert.equal(calls, 1);
         }
     });
 });

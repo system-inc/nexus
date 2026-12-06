@@ -1,6 +1,8 @@
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { readJsonRequest, readJsonResponse, readRequestText } from '@nexus/source/protocols/http/HttpJson';
+import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
 
 const greetingSchema = Schema.object({ name: Schema.string(), count: Schema.number() });
@@ -9,56 +11,56 @@ function jsonResponse(body: string, status = 200): Response {
     return new Response(body, { status, headers: { 'content-type': 'application/json' } });
 }
 
-describe('readJsonResponse', function() {
-    it('returns the body as the schema checked it', async function() {
+Test.group('readJsonResponse', function() {
+    Test.case('returns the body as the schema checked it', async function() {
         const greeting = await readJsonResponse(jsonResponse('{"name":"Jane","count":2}'), greetingSchema);
-        expect(greeting).toEqual({ name: 'Jane', count: 2 });
+        Assert.equal(greeting, { name: 'Jane', count: 2 });
     });
 
-    it('throws the HttpError of a response that is not OK', async function() {
+    Test.case('throws the HttpError of a response that is not OK', async function() {
         const reading = readJsonResponse(jsonResponse('{"message":"nope"}', 503), greetingSchema);
-        await expect(reading).rejects.toBeInstanceOf(HttpError);
-        await expect(readJsonResponse(jsonResponse('{}', 404), greetingSchema)).rejects.toMatchObject({
-            statusCode: 404,
-        });
+        Assert.instanceOf(await Assert.rejects(reading), HttpError);
+        const notFound = await Assert.rejects(readJsonResponse(jsonResponse('{}', 404), greetingSchema));
+        Assert.instanceOf(notFound, HttpError);
+        Assert.equal(notFound.statusCode, 404);
     });
 
-    it('refuses a body of another shape, naming where it came from', async function() {
+    Test.case('refuses a body of another shape, naming where it came from', async function() {
         const reading = readJsonResponse(
             jsonResponse('{"name":"Jane","count":"two"}'),
             greetingSchema,
             'greeting service',
         );
-        await expect(reading).rejects.toThrow('greeting service: valid JSON, but not the expected shape');
+        await Assert.rejects(reading, { message: /greeting service: valid JSON, but not the expected shape/u });
     });
 
-    it('refuses a body that is not JSON', async function() {
-        await expect(readJsonResponse(jsonResponse('<html>'), greetingSchema, 'greeting service')).rejects.toThrow(
-            'greeting service: not valid JSON',
-        );
+    Test.case('refuses a body that is not JSON', async function() {
+        await Assert.rejects(readJsonResponse(jsonResponse('<html>'), greetingSchema, 'greeting service'), {
+            message: /greeting service: not valid JSON/u,
+        });
     });
 });
 
-describe('readJsonRequest', function() {
+Test.group('readJsonRequest', function() {
     function jsonRequest(body: string): Request {
         return new Request('https://example.com/greetings', { method: 'POST', body });
     }
 
-    it('reads a body of the schema shape as Parsed', async function() {
+    Test.case('reads a body of the schema shape as Parsed', async function() {
         const outcome = await readJsonRequest(jsonRequest('{"name":"Jane","count":2}'), greetingSchema);
-        expect(outcome).toEqual({ outcome: 'Parsed', value: { name: 'Jane', count: 2 } });
+        Assert.equal(outcome, { outcome: 'Parsed', value: { name: 'Jane', count: 2 } });
     });
 
-    it('reads a body of another shape as Invalid, for the route to answer with a 400', async function() {
+    Test.case('reads a body of another shape as Invalid, for the route to answer with a 400', async function() {
         const outcome = await readJsonRequest(jsonRequest('{"name":7}'), greetingSchema);
-        expect(outcome).toEqual({
+        Assert.equal(outcome, {
             outcome: 'Invalid',
             message: 'request body: valid JSON, but not the expected shape',
         });
     });
 });
 
-describe('readRequestText', function() {
+Test.group('readRequestText', function() {
     // A body that hands out one kilobyte per pull, forever, and counts the pulls.
     function endlessBody(): { body: ReadableStream<Uint8Array>; pullCount: () => number; isCancelled: () => boolean } {
         let pulls = 0;
@@ -95,12 +97,12 @@ describe('readRequestText', function() {
         } as RequestInit);
     }
 
-    it('reads a body within the cap, multi-byte characters intact', async function() {
+    Test.case('reads a body within the cap, multi-byte characters intact', async function() {
         const request = new Request('https://example.com/route', { method: 'POST', body: 'café and more' });
-        expect(await readRequestText(request, { maximumBytes: 1024 })).toBe('café and more');
+        Assert.equal(await readRequestText(request, { maximumBytes: 1024 }), 'café and more');
     });
 
-    it('reads a character split across chunks whole', async function() {
+    Test.case('reads a character split across chunks whole', async function() {
         const encoded = new TextEncoder().encode('caf\u00e9');
         const splitIndex = encoded.length - 1;
         const body = new ReadableStream<Uint8Array>({
@@ -110,32 +112,32 @@ describe('readRequestText', function() {
                 controller.close();
             },
         });
-        expect(await readRequestText(streamingRequest(body), { maximumBytes: 1024 })).toBe('caf\u00e9');
+        Assert.equal(await readRequestText(streamingRequest(body), { maximumBytes: 1024 }), 'caf\u00e9');
     });
 
-    it('reads a request without a body as the empty string', async function() {
-        expect(await readRequestText(new Request('https://example.com/route'), { maximumBytes: 10 })).toBe('');
+    Test.case('reads a request without a body as the empty string', async function() {
+        Assert.equal(await readRequestText(new Request('https://example.com/route'), { maximumBytes: 10 }), '');
     });
 
-    it('answers null without reading past the cap, and cancels the body', async function() {
+    Test.case('answers null without reading past the cap, and cancels the body', async function() {
         const endless = endlessBody();
-        expect(await readRequestText(streamingRequest(endless.body), { maximumBytes: 4 * 1024 })).toBeNull();
+        Assert.equal(await readRequestText(streamingRequest(endless.body), { maximumBytes: 4 * 1024 }), null);
         // Four kilobytes fit, the fifth passes the cap, and nothing is pulled after it.
-        expect(endless.pullCount()).toBe(5);
-        expect(endless.isCancelled()).toBe(true);
+        Assert.equal(endless.pullCount(), 5);
+        Assert.equal(endless.isCancelled(), true);
     });
 
-    it('answers null from an over-cap Content-Length before reading a byte', async function() {
+    Test.case('answers null from an over-cap Content-Length before reading a byte', async function() {
         const endless = endlessBody();
         const request = streamingRequest(endless.body, { 'content-length': '1000000' });
-        expect(await readRequestText(request, { maximumBytes: 1024 })).toBeNull();
-        expect(endless.pullCount()).toBe(0);
+        Assert.equal(await readRequestText(request, { maximumBytes: 1024 }), null);
+        Assert.equal(endless.pullCount(), 0);
     });
 
-    it('counts bytes even when a Content-Length understates them', async function() {
+    Test.case('counts bytes even when a Content-Length understates them', async function() {
         const endless = endlessBody();
         const request = streamingRequest(endless.body, { 'content-length': '10' });
-        expect(await readRequestText(request, { maximumBytes: 2 * 1024 })).toBeNull();
-        expect(endless.pullCount()).toBe(3);
+        Assert.equal(await readRequestText(request, { maximumBytes: 2 * 1024 }), null);
+        Assert.equal(endless.pullCount(), 3);
     });
 });

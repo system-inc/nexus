@@ -9,6 +9,13 @@ export class PromiseGroup<T> {
         reject: (reason?: unknown) => void;
     }[] = [];
 
+    constructor(
+        // Where a member's rejection is reported. Default console.error; a test passes one that keeps what it is told.
+        private readonly errorOutput: (message: string, error: unknown) => void = function(message, error) {
+            console.error(message, error);
+        },
+    ) {}
+
     get size(): number {
         return this.promises.size;
     }
@@ -25,7 +32,7 @@ export class PromiseGroup<T> {
                 }
             })
             .catch((error: unknown) => {
-                console.error('PromiseGroup: unexpected error in Promise:', error);
+                this.errorOutput('PromiseGroup: unexpected error in Promise:', error);
                 this.promises.delete(promise);
                 const waiter = this.waiting.shift();
                 if(waiter) {

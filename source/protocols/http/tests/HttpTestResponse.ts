@@ -18,7 +18,7 @@
  * at most four of them, and constructing a real `Response` is not an option
  * either: the code paths being exercised are the error paths, and a real
  * `Response` will not let a test set `ok: false` alongside a `status` that the
- * spec disallows, nor hand back a `jest.fn()` whose call count the test then
+ * spec disallows, nor hand back a fake whose recorded calls the test then
  * asserts on. So the fixture is genuinely a partial `Response`, and no amount of
  * typing makes it a whole one.
  *

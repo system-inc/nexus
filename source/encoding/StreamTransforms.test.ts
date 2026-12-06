@@ -1,15 +1,18 @@
 // Dependencies - Nexus
 import { arrayFromLength } from '@nexus/source/collections/Array';
+import { noOperation } from '@nexus/source/coordination/Function';
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import {
     readableStreamToBase64,
     transformBytesToJson,
     transformJsonToBytes,
 } from '@nexus/source/encoding/StreamTransforms';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('StreamTransforms', function() {
-    describe('readableStreamToBase64', function() {
-        it('should convert empty stream to empty base64 string', async function() {
+Test.group('StreamTransforms', function() {
+    Test.group('readableStreamToBase64', function() {
+        Test.case('converts empty stream to empty base64 string', async function() {
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
                     controller.close();
@@ -17,10 +20,10 @@ describe('StreamTransforms', function() {
             });
 
             const result = await readableStreamToBase64(stream);
-            expect(result).toBe('');
+            Assert.equal(result, '');
         });
 
-        it('should convert simple text stream to base64', async function() {
+        Test.case('converts simple text stream to base64', async function() {
             const testData = 'Hello, World!';
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
@@ -32,10 +35,10 @@ describe('StreamTransforms', function() {
 
             const result = await readableStreamToBase64(stream);
             const expected = bytesToBase64(utf8ToBytes(testData));
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle stream with multiple chunks', async function() {
+        Test.case('handles stream with multiple chunks', async function() {
             const chunks = ['Hello', ', ', 'World', '!'];
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
@@ -49,10 +52,10 @@ describe('StreamTransforms', function() {
 
             const result = await readableStreamToBase64(stream);
             const expected = bytesToBase64(utf8ToBytes(chunks.join('')));
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle binary data stream', async function() {
+        Test.case('handles binary data stream', async function() {
             const binaryData = new Uint8Array([0, 1, 2, 3, 255, 254, 253]);
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
@@ -63,10 +66,10 @@ describe('StreamTransforms', function() {
 
             const result = await readableStreamToBase64(stream);
             const expected = bytesToBase64(binaryData);
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle large data stream', async function() {
+        Test.case('handles large data stream', async function() {
             const largeData = new Uint8Array(10000).fill(42);
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
@@ -80,10 +83,10 @@ describe('StreamTransforms', function() {
 
             const result = await readableStreamToBase64(stream);
             const expected = bytesToBase64(largeData);
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle stream with mixed chunk sizes', async function() {
+        Test.case('handles stream with mixed chunk sizes', async function() {
             const data1 = new Uint8Array([1, 2]);
             const data2 = new Uint8Array([3, 4, 5, 6, 7]);
             const data3 = new Uint8Array([8]);
@@ -106,12 +109,12 @@ describe('StreamTransforms', function() {
             combined.set(data3, 7);
             combined.set(data4, 8);
             const expected = bytesToBase64(combined);
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
     });
 
-    describe('transformJsonToBytes', function() {
-        it('should transform simple JSON object to bytes with length prefix', async function() {
+    Test.group('transformJsonToBytes', function() {
+        Test.case('transforms simple JSON object to bytes with length prefix', async function() {
             const input = { message: 'hello' };
             const transform = transformJsonToBytes<typeof input>();
 
@@ -138,10 +141,10 @@ describe('StreamTransforms', function() {
             const expectedLength = expectedJson.length;
             const expected = `${expectedLength}:${expectedJson}`;
 
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle multiple JSON objects', async function() {
+        Test.case('handles multiple JSON objects', async function() {
             const inputs = [
                 { id: 1, name: 'Alice' },
                 { id: 2, name: 'Bob' },
@@ -177,10 +180,10 @@ describe('StreamTransforms', function() {
                 expected += `${json.length}:${json}`;
             });
 
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle complex nested JSON objects', async function() {
+        Test.case('handles complex nested JSON objects', async function() {
             const input = {
                 user: {
                     id: 123,
@@ -218,10 +221,10 @@ describe('StreamTransforms', function() {
             const expectedJson = JSON.stringify(input);
             const expected = `${expectedJson.length}:${expectedJson}`;
 
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
 
-        it('should handle empty objects and arrays', async function() {
+        Test.case('handles empty objects and arrays', async function() {
             const inputs = [{}, [], { empty: {} }, { emptyArray: [] }];
             const transform = transformJsonToBytes<Record<string, unknown> | unknown[]>();
 
@@ -253,12 +256,12 @@ describe('StreamTransforms', function() {
                 expected += `${json.length}:${json}`;
             });
 
-            expect(result).toBe(expected);
+            Assert.equal(result, expected);
         });
     });
 
-    describe('transformBytesToJson', function() {
-        it('should transform bytes back to JSON object', async function() {
+    Test.group('transformBytesToJson', function() {
+        Test.case('transforms bytes back to JSON object', async function() {
             const originalData = { message: 'hello world' };
             const jsonString = JSON.stringify(originalData);
             const lengthPrefix = `${jsonString.length}:`;
@@ -279,14 +282,14 @@ describe('StreamTransforms', function() {
             const reader = transformed.getReader();
 
             const { done, value } = await reader.read();
-            expect(done).toBe(false);
-            expect(value).toEqual(originalData);
+            Assert.equal(done, false);
+            Assert.equal(value, originalData);
 
             const { done: done2 } = await reader.read();
-            expect(done2).toBe(true);
+            Assert.equal(done2, true);
         });
 
-        it('should handle multiple JSON objects in sequence', async function() {
+        Test.case('handles multiple JSON objects in sequence', async function() {
             const objects = [
                 { id: 1, name: 'Alice' },
                 { id: 2, name: 'Bob' },
@@ -320,10 +323,10 @@ describe('StreamTransforms', function() {
                 results.push(value);
             }
 
-            expect(results).toEqual(objects);
+            Assert.equal(results, objects);
         });
 
-        it('should handle fragmented data across multiple chunks', async function() {
+        Test.case('handles fragmented data across multiple chunks', async function() {
             const originalData = { message: 'hello world', id: 123 };
             const jsonString = JSON.stringify(originalData);
             const lengthPrefix = `${jsonString.length}:`;
@@ -352,14 +355,14 @@ describe('StreamTransforms', function() {
             const reader = transformed.getReader();
 
             const { done, value } = await reader.read();
-            expect(done).toBe(false);
-            expect(value).toEqual(originalData);
+            Assert.equal(done, false);
+            Assert.equal(value, originalData);
 
             const { done: done2 } = await reader.read();
-            expect(done2).toBe(true);
+            Assert.equal(done2, true);
         });
 
-        it('should handle partial length prefix in separate chunks', async function() {
+        Test.case('handles partial length prefix in separate chunks', async function() {
             const originalData = { test: 'data' };
             const jsonString = JSON.stringify(originalData);
             const lengthPrefix = `${jsonString.length}:`;
@@ -385,11 +388,11 @@ describe('StreamTransforms', function() {
             const reader = transformed.getReader();
 
             const { done, value } = await reader.read();
-            expect(done).toBe(false);
-            expect(value).toEqual(originalData);
+            Assert.equal(done, false);
+            Assert.equal(value, originalData);
         });
 
-        it('should throw error for invalid length prefix', async function() {
+        Test.case('throws error for invalid length prefix', async function() {
             const invalidData = 'invalid:{"test":"data"}';
             const encoder = new TextEncoder();
             const bytes = encoder.encode(invalidData);
@@ -405,10 +408,10 @@ describe('StreamTransforms', function() {
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
-            await expect(reader.read()).rejects.toThrow('invalid length prefix');
+            await Assert.rejects(reader.read(), { message: /invalid length prefix/u });
         });
 
-        it('should handle empty length prefix gracefully', async function() {
+        Test.case('handles empty length prefix gracefully', async function() {
             const data = ':{"test":"data"}';
             const encoder = new TextEncoder();
             const bytes = encoder.encode(data);
@@ -424,10 +427,10 @@ describe('StreamTransforms', function() {
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
-            await expect(reader.read()).rejects.toThrow('invalid length prefix');
+            await Assert.rejects(reader.read(), { message: /invalid length prefix/u });
         });
 
-        it('should handle malformed JSON in data section', async function() {
+        Test.case('handles malformed JSON in data section', async function() {
             const malformedJson = '{"test":"data"'; // Missing closing brace - 14 chars
             const lengthPrefix = `${malformedJson.length}:`;
             const fullData = lengthPrefix + malformedJson;
@@ -446,12 +449,12 @@ describe('StreamTransforms', function() {
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
-            await expect(reader.read()).rejects.toThrow();
+            await Assert.rejects(reader.read());
         });
     });
 
-    describe('round-trip transformations', function() {
-        it('should preserve data through JSON -> bytes -> JSON transformation', async function() {
+    Test.group('round-trip transformations', function() {
+        Test.case('preserves data through JSON -> bytes -> JSON transformation', async function() {
             const originalData = [
                 { id: 1, name: 'Alice', active: true },
                 { id: 2, name: 'Bob', active: false },
@@ -483,10 +486,10 @@ describe('StreamTransforms', function() {
                 results.push(value);
             }
 
-            expect(results).toEqual(originalData);
+            Assert.equal(results, originalData);
         });
 
-        it('should handle complex nested objects in round-trip', async function() {
+        Test.case('handles complex nested objects in round-trip', async function() {
             const originalData = {
                 user: {
                     id: 123,
@@ -524,11 +527,11 @@ describe('StreamTransforms', function() {
             const reader = transformed.getReader();
             const { done, value } = await reader.read();
 
-            expect(done).toBe(false);
-            expect(value).toEqual(originalData);
+            Assert.equal(done, false);
+            Assert.equal(value, originalData);
         });
 
-        it('should handle large objects in round-trip transformation', async function() {
+        Test.case('handles large objects in round-trip transformation', async function() {
             const largeObject = {
                 data: arrayFromLength(1000, (itemIndex) => ({
                     id: itemIndex,
@@ -558,13 +561,13 @@ describe('StreamTransforms', function() {
             const reader = transformed.getReader();
             const { done, value } = await reader.read();
 
-            expect(done).toBe(false);
-            expect(value).toEqual(largeObject);
+            Assert.equal(done, false);
+            Assert.equal(value, largeObject);
         });
     });
 
-    describe('edge cases and error scenarios', function() {
-        it('should handle zero-length JSON data', async function() {
+    Test.group('edge cases and error scenarios', function() {
+        Test.case('handles zero-length JSON data', async function() {
             const data = '0:';
             const encoder = new TextEncoder();
             const bytes = encoder.encode(data);
@@ -580,10 +583,10 @@ describe('StreamTransforms', function() {
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
-            await expect(reader.read()).rejects.toThrow();
+            await Assert.rejects(reader.read());
         });
 
-        it('should handle very large length prefix', async function() {
+        Test.case('handles very large length prefix', async function() {
             const data = '999999999:{"test":"data"}';
             const encoder = new TextEncoder();
             const bytes = encoder.encode(data);
@@ -601,11 +604,11 @@ describe('StreamTransforms', function() {
 
             // Should wait for more data since length indicates much more data
             const { done } = await reader.read();
-            expect(done).toBe(true); // Stream ends without enough data
+            Assert.equal(done, true); // Stream ends without enough data
         });
 
-        it('should log data left over in flush', async function() {
-            const consoleSpy = jest.spyOn(console, 'error').mockImplementation();
+        Test.case('logs data left over in flush', async function(testContext) {
+            const writeLeftOver = testContext.fake<[string, number], void>(noOperation);
 
             const partialData = '10:{"test":"'; // Incomplete data
             const encoder = new TextEncoder();
@@ -618,7 +621,7 @@ describe('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = transformBytesToJson(writeLeftOver);
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -628,9 +631,8 @@ describe('StreamTransforms', function() {
                 if(done) break;
             }
 
-            expect(consoleSpy).toHaveBeenCalledWith('data left over', expect.any(Number));
-
-            consoleSpy.mockRestore();
+            // All 12 bytes are left: the 3 of the prefix stay until the 10 it promised arrive, and only 9 did.
+            Assert.equal(writeLeftOver.calls, [['data left over', 12]]);
         });
     });
 });

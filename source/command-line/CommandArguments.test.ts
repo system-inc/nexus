@@ -12,109 +12,127 @@ import {
     stringFlag,
     unknownCommandArgumentFlag,
 } from '@nexus/source/command-line/CommandArguments';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('stringFlag', function() {
-    it('reads a flag given a value', function() {
-        expect(stringFlag(commandArgumentFlags(['--name=ahra']), 'name', 'fallback')).toBe('ahra');
-        expect(stringFlag(commandArgumentFlags(['--name', 'ahra']), 'name', 'fallback')).toBe('ahra');
+Test.group('stringFlag', function() {
+    Test.case('reads a flag given a value', function() {
+        Assert.equal(stringFlag(commandArgumentFlags(['--name=ahra']), 'name', 'fallback'), 'ahra');
+        Assert.equal(stringFlag(commandArgumentFlags(['--name', 'ahra']), 'name', 'fallback'), 'ahra');
     });
 
-    it('falls back when the flag is missing', function() {
-        expect(stringFlag(commandArgumentFlags([]), 'name', 'fallback')).toBe('fallback');
-        expect(stringFlag(commandArgumentFlags([]), 'name')).toBeUndefined();
+    Test.case('falls back when the flag is missing', function() {
+        Assert.equal(stringFlag(commandArgumentFlags([]), 'name', 'fallback'), 'fallback');
+        Assert.missing(stringFlag(commandArgumentFlags([]), 'name'));
     });
 
-    it('falls back when the flag is given empty, since an empty flag is no flag', function() {
-        expect(stringFlag(commandArgumentFlags(['--name=']), 'name', 'fallback')).toBe('fallback');
-        expect(stringFlag(commandArgumentFlags(['--name=']), 'name')).toBeUndefined();
+    Test.case('falls back when the flag is given empty, since an empty flag is no flag', function() {
+        Assert.equal(stringFlag(commandArgumentFlags(['--name=']), 'name', 'fallback'), 'fallback');
+        Assert.missing(stringFlag(commandArgumentFlags(['--name=']), 'name'));
     });
 
-    it('agrees with requiredStringFlag, which refuses an empty flag', function() {
-        expect(function() {
-            requiredStringFlag(commandArgumentFlags(['--name=']), 'name');
-        }).toThrow('Missing required --name <value>');
-    });
-});
-
-describe('optionalStringFlag', function() {
-    it('reads a flag given a value, in either form', function() {
-        expect(optionalStringFlag(commandArgumentFlags(['--cpc', '2.50']), 'cpc')).toBe('2.50');
-        expect(optionalStringFlag(commandArgumentFlags(['--cpc=2.50']), 'cpc')).toBe('2.50');
-    });
-
-    it('returns undefined when the flag is left out', function() {
-        expect(optionalStringFlag(commandArgumentFlags(['--status', 'ENABLED']), 'cpc')).toBeUndefined();
-    });
-
-    it('refuses a bare flag rather than reading it as true or as absent', function() {
-        expect(function() {
-            optionalStringFlag(commandArgumentFlags(['--cpc']), 'cpc');
-        }).toThrow('--cpc was given without a value, pass --cpc <value>');
-        expect(function() {
-            optionalStringFlag(commandArgumentFlags(['--cpc', '--status', 'ENABLED']), 'cpc');
-        }).toThrow('--cpc was given without a value, pass --cpc <value>');
-    });
-
-    it('refuses an empty flag the same way', function() {
-        expect(function() {
-            optionalStringFlag(commandArgumentFlags(['--cpc=']), 'cpc');
-        }).toThrow('--cpc was given without a value, pass --cpc <value>');
-    });
-
-    it('reads a flag named like an object prototype member as left out', function() {
-        expect(optionalStringFlag(commandArgumentFlags([]), 'constructor')).toBeUndefined();
+    Test.case('agrees with requiredStringFlag, which refuses an empty flag', function() {
+        Assert.throws(
+            function() {
+                requiredStringFlag(commandArgumentFlags(['--name=']), 'name');
+            },
+            { message: /Missing required --name <value>/u },
+        );
     });
 });
 
-describe('commandArgumentChoice', function() {
-    const qualities = ['Low', 'Medium', 'High'] as const;
-
-    it('returns the valid value as listed, matching without regard to case', function() {
-        expect(commandArgumentChoice('--quality', 'Medium', qualities, 'High')).toBe('Medium');
-        expect(commandArgumentChoice('--quality', 'low', qualities, 'High')).toBe('Low');
+Test.group('optionalStringFlag', function() {
+    Test.case('reads a flag given a value, in either form', function() {
+        Assert.equal(optionalStringFlag(commandArgumentFlags(['--cpc', '2.50']), 'cpc'), '2.50');
+        Assert.equal(optionalStringFlag(commandArgumentFlags(['--cpc=2.50']), 'cpc'), '2.50');
     });
 
-    it('takes the fallback when the value is absent or empty, and undefined when there is none', function() {
-        expect(commandArgumentChoice('--quality', undefined, qualities, 'High')).toBe('High');
-        expect(commandArgumentChoice('--quality', '', qualities, 'High')).toBe('High');
-        expect(commandArgumentChoice('--quality', undefined, qualities)).toBeUndefined();
+    Test.case('returns undefined when the flag is left out', function() {
+        Assert.missing(optionalStringFlag(commandArgumentFlags(['--status', 'ENABLED']), 'cpc'));
     });
 
-    it('exits naming the valid values when the value is not one of them', function() {
-        const exit = jest.spyOn(process, 'exit').mockImplementation(function(code) {
-            throw new Error(`exit ${String(code)}`);
+    Test.case('refuses a bare flag rather than reading it as true or as absent', function() {
+        Assert.throws(
+            function() {
+                optionalStringFlag(commandArgumentFlags(['--cpc']), 'cpc');
+            },
+            { message: /--cpc was given without a value, pass --cpc <value>/u },
+        );
+        Assert.throws(
+            function() {
+                optionalStringFlag(commandArgumentFlags(['--cpc', '--status', 'ENABLED']), 'cpc');
+            },
+            { message: /--cpc was given without a value, pass --cpc <value>/u },
+        );
+    });
+
+    Test.case('refuses an empty flag the same way', function() {
+        Assert.throws(
+            function() {
+                optionalStringFlag(commandArgumentFlags(['--cpc=']), 'cpc');
+            },
+            { message: /--cpc was given without a value, pass --cpc <value>/u },
+        );
+    });
+
+    Test.case('reads a flag named like an object prototype member as left out', function() {
+        Assert.missing(optionalStringFlag(commandArgumentFlags([]), 'constructor'));
+    });
+});
+
+const qualities = ['Low', 'Medium', 'High'] as const;
+
+Test.group('commandArgumentChoice', function() {
+    Test.case('returns the valid value as listed, matching without regard to case', function() {
+        Assert.equal(commandArgumentChoice('--quality', 'Medium', qualities, 'High'), 'Medium');
+        Assert.equal(commandArgumentChoice('--quality', 'low', qualities, 'High'), 'Low');
+    });
+
+    Test.case('takes the fallback when the value is absent or empty, and undefined when there is none', function() {
+        Assert.equal(commandArgumentChoice('--quality', undefined, qualities, 'High'), 'High');
+        Assert.equal(commandArgumentChoice('--quality', '', qualities, 'High'), 'High');
+        Assert.missing(commandArgumentChoice('--quality', undefined, qualities));
+    });
+
+    Test.case('exits naming the valid values when the value is not one of them', function(testContext) {
+        // Prints and exits 1 outside a test; here it throws, so the refusal ends the call where the test sees it.
+        const exitWithError = testContext.fake<[string], never>(function() {
+            throw new Error('exited');
         });
-        const error = jest.spyOn(console, 'error').mockReturnValue(undefined);
-        expect(function() {
-            commandArgumentChoice('--quality', 'Ultra', qualities, 'High');
-        }).toThrow('exit 1');
-        expect(error).toHaveBeenCalledWith('Unknown --quality Ultra. Valid values: Low, Medium, High');
-        exit.mockRestore();
-        error.mockRestore();
+        Assert.throws(
+            function() {
+                commandArgumentChoice('--quality', 'Ultra', qualities, 'High', exitWithError);
+            },
+            { message: 'exited' },
+        );
+        Assert.equal(exitWithError.calls, [['Unknown --quality Ultra. Valid values: Low, Medium, High']]);
     });
 });
 
-describe('unknownCommandArgumentFlag', function() {
-    const knownFlags = ['--json', '--task'];
+const knownFlags = ['--json', '--task'];
 
-    it('answers null when every flag is known, a word that is no flag passed over', function() {
-        expect(unknownCommandArgumentFlag(['proof', '--task', 'b8hgwg6', '--json'], knownFlags)).toBeNull();
-        expect(unknownCommandArgumentFlag([], knownFlags)).toBeNull();
+Test.group('unknownCommandArgumentFlag', function() {
+    Test.case('answers null when every flag is known, a word that is no flag passed over', function() {
+        Assert.equal(unknownCommandArgumentFlag(['proof', '--task', 'b8hgwg6', '--json'], knownFlags), null);
+        Assert.equal(unknownCommandArgumentFlag([], knownFlags), null);
     });
 
-    it('matches a --flag=value by its flag', function() {
-        expect(unknownCommandArgumentFlag(['--task=b8hgwg6'], knownFlags)).toBeNull();
-        expect(unknownCommandArgumentFlag(['--stat=Queued'], knownFlags)).toBe('--stat');
+    Test.case('matches a --flag=value by its flag', function() {
+        Assert.equal(unknownCommandArgumentFlag(['--task=b8hgwg6'], knownFlags), null);
+        Assert.equal(unknownCommandArgumentFlag(['--stat=Queued'], knownFlags), '--stat');
     });
 
-    it('answers the first unknown flag, whether first or later', function() {
-        expect(unknownCommandArgumentFlag(['--stat', 'Queued', '--json'], knownFlags)).toBe('--stat');
-        expect(unknownCommandArgumentFlag(['--json', '--task', 'x', '--folow', '--quite'], knownFlags)).toBe('--folow');
+    Test.case('answers the first unknown flag, whether first or later', function() {
+        Assert.equal(unknownCommandArgumentFlag(['--stat', 'Queued', '--json'], knownFlags), '--stat');
+        Assert.equal(
+            unknownCommandArgumentFlag(['--json', '--task', 'x', '--folow', '--quite'], knownFlags),
+            '--folow',
+        );
     });
 
-    it('reads nothing after a bare --, which is body', function() {
-        expect(unknownCommandArgumentFlag(['--json', '--', 'go', 'test', '--count=1'], knownFlags)).toBeNull();
-        expect(unknownCommandArgumentFlag(['--stat', '--', '--json'], knownFlags)).toBe('--stat');
+    Test.case('reads nothing after a bare --, which is body', function() {
+        Assert.equal(unknownCommandArgumentFlag(['--json', '--', 'go', 'test', '--count=1'], knownFlags), null);
+        Assert.equal(unknownCommandArgumentFlag(['--stat', '--', '--json'], knownFlags), '--stat');
     });
 });
 
@@ -159,8 +177,8 @@ function postRead(commandArguments: string[]) {
     return read;
 }
 
-describe('readCommandArguments', function() {
-    it('reads each declared flag as its kind, in either form', function() {
+Test.group('readCommandArguments', function() {
+    Test.case('reads each declared flag as its kind, in either form', function() {
         const read = postRead([
             'kirk',
             '--note',
@@ -175,7 +193,7 @@ describe('readCommandArguments', function() {
             'a',
             '--tag=b',
         ]);
-        expect(read.flags).toEqual({
+        Assert.equal(read.flags, {
             note: 'hello',
             'dry-run': true,
             limit: 3,
@@ -186,179 +204,199 @@ describe('readCommandArguments', function() {
             reason: undefined,
             title: undefined,
         });
-        expect(read.positionals).toEqual({ account: 'kirk', words: [] });
-        expect(read.passThrough).toEqual([]);
+        Assert.equal(read.positionals, { account: 'kirk', words: [] });
+        Assert.equal(read.passThrough, []);
     });
 
-    it('reads a flag left out as false, empty or undefined by its kind', function() {
+    Test.case('reads a flag left out as false, empty or undefined by its kind', function() {
         const read = postRead(['kirk']);
-        expect(read.flags['dry-run']).toBe(false);
-        expect(read.flags.tag).toEqual([]);
-        expect(read.flags.note).toBeUndefined();
+        Assert.equal(read.flags['dry-run'], false);
+        Assert.equal(read.flags.tag, []);
+        Assert.missing(read.flags.note);
     });
 
-    it('types the read from the declarations, and gives flags only to a run that read', function() {
+    Test.case('types the read from the declarations, and gives flags only to a run that read', function() {
         const read = readCommandArguments(['kirk', '--limit', '5'], postArguments);
         // @ts-expect-error a run's flags are reached only once its outcome says it read
-        expect(read.flags).toBeDefined();
+        Assert.notEqual(read.flags, undefined);
         if(read.outcome === 'Refused') throw new Error(read.problem);
-        expect<number | undefined>(read.flags.limit).toBe(5);
+        Assert.equal(read.flags.limit, 5);
         // @ts-expect-error a flag the declarations don't name isn't on the read
-        expect(read.flags.typo).toBeUndefined();
+        Assert.equal(read.flags.typo, undefined);
     });
 
-    it('answers a refusal with its problem alone, never with flags beside it', function() {
+    Test.case('answers a refusal with its problem alone, never with flags beside it', function() {
         const read = readCommandArguments(['kirk', '--fast', '--note', 'kept'], postArguments);
-        expect(read.outcome).toBe('Refused');
-        expect(Object.keys(read)).toEqual(['outcome', 'problem']);
+        Assert.equal(read.outcome, 'Refused');
+        Assert.equal(Object.keys(read), ['outcome', 'problem']);
     });
 
-    it('refuses a flag it does not declare, naming the closest one and every flag it takes', function() {
-        expect(postProblem(['kirk', '--dryrun'])).toBe(
+    Test.case('refuses a flag it does not declare, naming the closest one and every flag it takes', function() {
+        Assert.equal(
+            postProblem(['kirk', '--dryrun']),
             `post doesn't take the flag "--dryrun". Did you mean --dry-run? ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--fast'])).toBe(`post doesn't take the flag "--fast". ${postUsage}`);
+        Assert.equal(postProblem(['kirk', '--fast']), `post doesn't take the flag "--fast". ${postUsage}`);
     });
 
-    it('quotes an unknown flag by its name, never by the value given with it', function() {
-        expect(postProblem(['kirk', '--tokn=sk_live_1234'])).toBe(`post doesn't take the flag "--tokn". ${postUsage}`);
+    Test.case('quotes an unknown flag by its name, never by the value given with it', function() {
+        Assert.equal(postProblem(['kirk', '--tokn=sk_live_1234']), `post doesn't take the flag "--tokn". ${postUsage}`);
     });
 
-    it('refuses a bare -- when nothing is handed on', function() {
-        expect(postProblem(['kirk', '--', 'more'])).toBe(
+    Test.case('refuses a bare -- when nothing is handed on', function() {
+        Assert.equal(
+            postProblem(['kirk', '--', 'more']),
             `post doesn't take "--", since it hands nothing on to another command. ${postUsage}`,
         );
     });
 
-    it('refuses an argument with a dash where no positional takes one, naming a flag it may mean', function() {
-        expect(postProblem(['-dry-run'])).toBe(
+    Test.case('refuses an argument with a dash where no positional takes one, naming a flag it may mean', function() {
+        Assert.equal(
+            postProblem(['-dry-run']),
             `post doesn't take the argument "-dry-run". Did you mean --dry-run? ${postUsage}`,
         );
     });
 
-    it('refuses a flag given twice, and a repeatable one given the same value twice', function() {
-        expect(postProblem(['kirk', '--note', 'a', '--note', 'b'])).toBe(`--note was given twice. ${postUsage}`);
-        expect(postProblem(['kirk', '--dry-run', '--dry-run'])).toBe(`--dry-run was given twice. ${postUsage}`);
-        expect(postProblem(['kirk', '--tag', 'a', '--tag=a'])).toBe(`--tag "a" was given twice. ${postUsage}`);
+    Test.case('refuses a flag given twice, and a repeatable one given the same value twice', function() {
+        Assert.equal(postProblem(['kirk', '--note', 'a', '--note', 'b']), `--note was given twice. ${postUsage}`);
+        Assert.equal(postProblem(['kirk', '--dry-run', '--dry-run']), `--dry-run was given twice. ${postUsage}`);
+        Assert.equal(postProblem(['kirk', '--tag', 'a', '--tag=a']), `--tag "a" was given twice. ${postUsage}`);
     });
 
-    it('refuses a switch given a value', function() {
-        expect(postProblem(['kirk', '--dry-run=yes'])).toBe(
+    Test.case('refuses a switch given a value', function() {
+        Assert.equal(
+            postProblem(['kirk', '--dry-run=yes']),
             `--dry-run takes no value, and was given "yes". ${postUsage}`,
         );
     });
 
-    it('names the first problem in argument order', function() {
-        expect(postProblem(['kirk', '--limit', 'many', '--fast'])).toBe(
+    Test.case('names the first problem in argument order', function() {
+        Assert.equal(
+            postProblem(['kirk', '--limit', 'many', '--fast']),
             `--limit takes a whole number, and was given "many". ${postUsage}`,
         );
     });
 });
 
-describe('readCommandArguments values', function() {
-    it('refuses a value flag given none, or an empty one', function() {
-        expect(postProblem(['kirk', '--note'])).toBe(`--note needs a value. ${postUsage}`);
-        expect(postProblem(['kirk', '--note', ''])).toBe(`--note was given an empty value. ${postUsage}`);
-        expect(postProblem(['kirk', '--note='])).toBe(`--note was given an empty value. ${postUsage}`);
+Test.group('readCommandArguments values', function() {
+    Test.case('refuses a value flag given none, or an empty one', function() {
+        Assert.equal(postProblem(['kirk', '--note']), `--note needs a value. ${postUsage}`);
+        Assert.equal(postProblem(['kirk', '--note', '']), `--note was given an empty value. ${postUsage}`);
+        Assert.equal(postProblem(['kirk', '--note=']), `--note was given an empty value. ${postUsage}`);
     });
 
-    it('reads an empty value where the flag allows one, so it can clear what it names', function() {
-        expect(postRead(['kirk', '--title', '']).flags.title).toBe('');
-        expect(postRead(['kirk', '--title=']).flags.title).toBe('');
+    Test.case('reads an empty value where the flag allows one, so it can clear what it names', function() {
+        Assert.equal(postRead(['kirk', '--title', '']).flags.title, '');
+        Assert.equal(postRead(['kirk', '--title=']).flags.title, '');
     });
 
-    it('never takes a flag as the value before it, so a forgotten value cannot swallow a switch', function() {
-        expect(postProblem(['kirk', '--note', '--dry-run'])).toBe(
+    Test.case('never takes a flag as the value before it, so a forgotten value cannot swallow a switch', function() {
+        Assert.equal(
+            postProblem(['kirk', '--note', '--dry-run']),
             `--note needs a value, and the next argument is the flag "--dry-run"; ` +
                 `a value spelled like a flag is given as --note=<value>. ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--reason', '--dry-run'])).toBe(
+        Assert.equal(
+            postProblem(['kirk', '--reason', '--dry-run']),
             `--reason needs a value, and the next argument is the flag "--dry-run"; ` +
                 `a value spelled like a flag is given as --reason=<value>. ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--note', '--drty-run'])).toBe(
+        Assert.equal(
+            postProblem(['kirk', '--note', '--drty-run']),
             `--note needs a value, and the next argument is the flag "--drty-run"; ` +
                 `a value spelled like a flag is given as --note=<value>. ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--note', '--tag=sk_live_1234'])).toBe(
+        Assert.equal(
+            postProblem(['kirk', '--note', '--tag=sk_live_1234']),
             `--note needs a value, and the next argument is the flag "--tag"; ` +
                 `a value spelled like a flag is given as --note=<value>. ${postUsage}`,
         );
-        expect(postRead(['kirk', '--note=--dry-run']).flags).toMatchObject({ note: '--dry-run', 'dry-run': false });
+        const valueLikeAFlag = postRead(['kirk', '--note=--dry-run']);
+        Assert.equal(valueLikeAFlag.flags.note, '--dry-run');
+        Assert.equal(valueLikeAFlag.flags['dry-run'], false);
     });
 
-    it('takes a value starting with a dash in the = form, or after a flag whose value is free text', function() {
-        expect(postProblem(['kirk', '--note', '-11'])).toBe(
+    Test.case('takes a value starting with a dash in the = form, or after a flag whose value is free text', function() {
+        Assert.equal(
+            postProblem(['kirk', '--note', '-11']),
             `--note needs a value, and the next argument "-11" starts with a dash; give it as --note=-11. ${postUsage}`,
         );
-        expect(postRead(['kirk', '--note=-11']).flags.note).toBe('-11');
-        expect(postRead(['kirk', '--reason', '-11 re-cut on main']).flags.reason).toBe('-11 re-cut on main');
+        Assert.equal(postRead(['kirk', '--note=-11']).flags.note, '-11');
+        Assert.equal(postRead(['kirk', '--reason', '-11 re-cut on main']).flags.reason, '-11 re-cut on main');
     });
 
-    it('takes a negative number after a flag that takes a number', function() {
-        expect(postRead(['kirk', '--limit', '-2', '--ratio', '-0.25']).flags).toMatchObject({
-            limit: -2,
-            ratio: -0.25,
-        });
+    Test.case('takes a negative number after a flag that takes a number', function() {
+        const read = postRead(['kirk', '--limit', '-2', '--ratio', '-0.25']);
+        Assert.equal(read.flags.limit, -2);
+        Assert.equal(read.flags.ratio, -0.25);
     });
 
-    it('refuses a value that is not its kind, naming the kind, and never falls back', function() {
-        expect(postProblem(['kirk', '--limit', '2.5'])).toBe(
+    Test.case('refuses a value that is not its kind, naming the kind, and never falls back', function() {
+        Assert.equal(
+            postProblem(['kirk', '--limit', '2.5']),
             `--limit takes a whole number, and was given "2.5". ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--ratio', '1e3'])).toBe(
+        Assert.equal(
+            postProblem(['kirk', '--ratio', '1e3']),
             `--ratio takes a number, and was given "1e3". ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--ratio', 'half'])).toBe(
+        Assert.equal(
+            postProblem(['kirk', '--ratio', 'half']),
             `--ratio takes a number, and was given "half". ${postUsage}`,
         );
-        expect(postProblem(['kirk', '--quality', 'Ultra'])).toBe(
+        Assert.equal(
+            postProblem(['kirk', '--quality', 'Ultra']),
             `--quality takes one of Low, Medium, High, and was given "Ultra". ${postUsage}`,
         );
     });
 
-    it('reads a flag whose value is optional alone, or given its value in the = form', function() {
-        expect(postRead(['kirk', '--out']).flags.out).toBe(true);
-        expect(postRead(['kirk', '--out=post.json']).flags.out).toBe('post.json');
-        expect(postRead(['kirk', '--out', '--dry-run']).flags).toMatchObject({ out: true, 'dry-run': true });
+    Test.case('reads a flag whose value is optional alone, or given its value in the = form', function() {
+        Assert.equal(postRead(['kirk', '--out']).flags.out, true);
+        Assert.equal(postRead(['kirk', '--out=post.json']).flags.out, 'post.json');
+        const switchAfter = postRead(['kirk', '--out', '--dry-run']);
+        Assert.equal(switchAfter.flags.out, true);
+        Assert.equal(switchAfter.flags['dry-run'], true);
     });
 
-    it('never takes the word after a flag whose value is optional, so that word reads as what it is', function() {
-        const read = postRead(['kirk', '--out', 'hello']);
-        expect(read.flags.out).toBe(true);
-        expect(read.positionals.words).toEqual(['hello']);
-    });
+    Test.case(
+        'never takes the word after a flag whose value is optional, so that word reads as what it is',
+        function() {
+            const read = postRead(['kirk', '--out', 'hello']);
+            Assert.equal(read.flags.out, true);
+            Assert.equal(read.positionals.words, ['hello']);
+        },
+    );
 });
 
-describe('readCommandArguments positionals', function() {
-    it('reads named positionals, a variadic last one taking the rest', function() {
-        expect(postRead(['kirk', 'hello', '-5', 'degrees']).positionals).toEqual({
+Test.group('readCommandArguments positionals', function() {
+    Test.case('reads named positionals, a variadic last one taking the rest', function() {
+        Assert.equal(postRead(['kirk', 'hello', '-5', 'degrees']).positionals, {
             account: 'kirk',
             words: ['hello', '-5', 'degrees'],
         });
     });
 
-    it('takes positionals among the flags', function() {
-        expect(postRead(['--dry-run', 'kirk', '--note', 'n', 'hi']).positionals).toEqual({
+    Test.case('takes positionals among the flags', function() {
+        Assert.equal(postRead(['--dry-run', 'kirk', '--note', 'n', 'hi']).positionals, {
             account: 'kirk',
             words: ['hi'],
         });
     });
 
-    it('refuses a required positional left out', function() {
-        expect(postProblem(['--dry-run'])).toBe(`post needs <account>. ${postUsage}`);
+    Test.case('refuses a required positional left out', function() {
+        Assert.equal(postProblem(['--dry-run']), `post needs <account>. ${postUsage}`);
     });
 
-    it('refuses an empty positional, and one with a dash where it takes none', function() {
-        expect(postProblem([''])).toBe(`post was given an empty argument. ${postUsage}`);
-        expect(postProblem(['-kirk'])).toBe(`post doesn't take the argument "-kirk". ${postUsage}`);
+    Test.case('refuses an empty positional, and one with a dash where it takes none', function() {
+        Assert.equal(postProblem(['']), `post was given an empty argument. ${postUsage}`);
+        Assert.equal(postProblem(['-kirk']), `post doesn't take the argument "-kirk". ${postUsage}`);
     });
 
-    it('reads a flag-shaped argument as a flag even where a positional takes text with a dash', function() {
-        expect(postProblem(['kirk', 'hello', '--world'])).toBe(`post doesn't take the flag "--world". ${postUsage}`);
+    Test.case('reads a flag-shaped argument as a flag even where a positional takes text with a dash', function() {
+        Assert.equal(postProblem(['kirk', 'hello', '--world']), `post doesn't take the flag "--world". ${postUsage}`);
     });
 
-    it('refuses positionals past the most it takes, and short of the fewest', function() {
+    Test.case('refuses positionals past the most it takes, and short of the fewest', function() {
         const copyArguments = declareCommandArguments({
             subject: 'copy',
             flags: [],
@@ -372,37 +410,37 @@ describe('readCommandArguments positionals', function() {
             flags: [],
             positionals: [{ name: 'file', help: 'a file sent', variadic: true, minimum: 2, maximum: 3 }],
         });
-        expect(readCommandArguments(['a'], copyArguments)).toEqual({
+        Assert.equal(readCommandArguments(['a'], copyArguments), {
             outcome: 'Read',
             flags: {},
             positionals: { from: 'a', to: undefined },
             passThrough: [],
         });
-        expect(readCommandArguments(['a', 'b', 'c'], copyArguments)).toEqual({
+        Assert.equal(readCommandArguments(['a', 'b', 'c'], copyArguments), {
             outcome: 'Refused',
             problem: 'copy doesn\'t take the argument "c". Usage: copy <from> [<to>]',
         });
-        expect(readCommandArguments(['a'], filesArguments)).toEqual({
+        Assert.equal(readCommandArguments(['a'], filesArguments), {
             outcome: 'Refused',
             problem: 'send needs at least 2 <file>. Usage: send <file>...',
         });
-        expect(readCommandArguments(['a', 'b', 'c', 'd'], filesArguments)).toEqual({
+        Assert.equal(readCommandArguments(['a', 'b', 'c', 'd'], filesArguments), {
             outcome: 'Refused',
             problem: 'send doesn\'t take the argument "d". Usage: send <file>...',
         });
     });
 });
 
-describe('readCommandArguments required flags and pass-through', function() {
-    const jobArguments = declareCommandArguments({
-        subject: 'job',
-        flags: [{ name: 'box', help: 'the box it runs on', takes: 'Text', required: true }],
-        passThrough: { name: 'command', help: 'the command the box runs', required: true },
-    });
+const jobArguments = declareCommandArguments({
+    subject: 'job',
+    flags: [{ name: 'box', help: 'the box it runs on', takes: 'Text', required: true }],
+    passThrough: { name: 'command', help: 'the command the box runs', required: true },
+});
 
-    it('hands everything after -- on, unread, as its own list', function() {
+Test.group('readCommandArguments required flags and pass-through', function() {
+    Test.case('hands everything after -- on, unread, as its own list', function() {
         const read = readCommandArguments(['--box', 'Sun1', '--', 'df', '-h', '--box', 'x', '--'], jobArguments);
-        expect(read).toEqual({
+        Assert.equal(read, {
             outcome: 'Read',
             flags: { box: 'Sun1' },
             positionals: {},
@@ -410,59 +448,59 @@ describe('readCommandArguments required flags and pass-through', function() {
         });
     });
 
-    it('refuses a required flag or a required pass-through left out', function() {
-        expect(readCommandArguments(['--', 'df'], jobArguments)).toEqual({
+    Test.case('refuses a required flag or a required pass-through left out', function() {
+        Assert.equal(readCommandArguments(['--', 'df'], jobArguments), {
             outcome: 'Refused',
             problem: 'job needs --box <text>. Usage: job --box <text> -- <command>...',
         });
-        expect(readCommandArguments(['--box', 'Sun1', '--'], jobArguments)).toEqual({
+        Assert.equal(readCommandArguments(['--box', 'Sun1', '--'], jobArguments), {
             outcome: 'Refused',
             problem: 'job needs <command>, given after --. Usage: job --box <text> -- <command>...',
         });
     });
 });
 
-describe('readCommandArguments secrets', function() {
-    const setArguments = declareCommandArguments({
-        subject: 'set',
-        flags: [
-            { name: 'pin', help: 'the pin it unlocks with', takes: 'Integer', secret: true },
-            { name: 'token', help: 'a token it holds', takes: 'Text', repeatable: true, secret: true },
-        ],
-        positionals: [
-            { name: 'key', help: 'the name it is kept under' },
-            { name: 'value', help: 'what it keeps', secret: true },
-        ],
-    });
-    const setUsage = 'Usage: set <key> <value> [--pin <integer>] [--token <text>]...';
+const setArguments = declareCommandArguments({
+    subject: 'set',
+    flags: [
+        { name: 'pin', help: 'the pin it unlocks with', takes: 'Integer', secret: true },
+        { name: 'token', help: 'a token it holds', takes: 'Text', repeatable: true, secret: true },
+    ],
+    positionals: [
+        { name: 'key', help: 'the name it is kept under' },
+        { name: 'value', help: 'what it keeps', secret: true },
+    ],
+});
+const setUsage = 'Usage: set <key> <value> [--pin <integer>] [--token <text>]...';
 
-    it('never quotes a secret value in a refusal', function() {
-        expect(readCommandArguments(['k', 'v', '--pin', 'sk_123'], setArguments)).toEqual({
+Test.group('readCommandArguments secrets', function() {
+    Test.case('never quotes a secret value in a refusal', function() {
+        Assert.equal(readCommandArguments(['k', 'v', '--pin', 'sk_123'], setArguments), {
             outcome: 'Refused',
             problem: `--pin takes a whole number. ${setUsage}`,
         });
-        expect(readCommandArguments(['k', 'v', '--token', 'sk_1', '--token', 'sk_1'], setArguments)).toEqual({
+        Assert.equal(readCommandArguments(['k', 'v', '--token', 'sk_1', '--token', 'sk_1'], setArguments), {
             outcome: 'Refused',
             problem: `--token was given the same value twice. ${setUsage}`,
         });
-        expect(readCommandArguments(['k', 'v', '--pin', '-sk_1'], setArguments)).toEqual({
+        Assert.equal(readCommandArguments(['k', 'v', '--pin', '-sk_1'], setArguments), {
             outcome: 'Refused',
             problem: `--pin needs a value, and the next argument starts with a dash; give it as --pin=<value>. ${setUsage}`,
         });
     });
 
-    it('names an argument it refuses by its place, where the command keeps a secret', function() {
-        expect(readCommandArguments(['KEY', 'sk_live_1234', 'extra'], setArguments)).toEqual({
+    Test.case('names an argument it refuses by its place, where the command keeps a secret', function() {
+        Assert.equal(readCommandArguments(['KEY', 'sk_live_1234', 'extra'], setArguments), {
             outcome: 'Refused',
             problem: `set doesn't take its 3rd argument. ${setUsage}`,
         });
-        expect(readCommandArguments(['KEY', '--sk_live_1234'], setArguments)).toEqual({
+        Assert.equal(readCommandArguments(['KEY', '--sk_live_1234'], setArguments), {
             outcome: 'Refused',
             problem: `set doesn't take its 2nd argument, a flag it doesn't declare. ${setUsage}`,
         });
     });
 
-    it('quotes nothing typed, where the command keeps a secret, even for a flag that is not secret', function() {
+    Test.case('quotes nothing typed, where the command keeps a secret, even for a flag that is not secret', function() {
         const noteArguments = declareCommandArguments({
             subject: 'note',
             flags: [
@@ -472,37 +510,38 @@ describe('readCommandArguments secrets', function() {
             positionals: [{ name: 'value', help: 'what it keeps', secret: true }],
         });
         const noteUsage = 'Usage: note <value> [--limit <integer>] [--dry-run]';
-        expect(readCommandArguments(['v', '--limit', 'sk_1'], noteArguments)).toEqual({
+        Assert.equal(readCommandArguments(['v', '--limit', 'sk_1'], noteArguments), {
             outcome: 'Refused',
             problem: `--limit takes a whole number. ${noteUsage}`,
         });
-        expect(readCommandArguments(['v', '--dry-run=sk_1'], noteArguments)).toEqual({
+        Assert.equal(readCommandArguments(['v', '--dry-run=sk_1'], noteArguments), {
             outcome: 'Refused',
             problem: `--dry-run takes no value, and was given one. ${noteUsage}`,
         });
-        expect(readCommandArguments(['v', '--limit', '--sk_1'], noteArguments)).toEqual({
+        Assert.equal(readCommandArguments(['v', '--limit', '--sk_1'], noteArguments), {
             outcome: 'Refused',
             problem: `--limit needs a value, and the next argument is a flag; a value spelled like a flag is given as --limit=<value>. ${noteUsage}`,
         });
     });
 
-    it('keeps a secret whether a flag or a positional declares it', function() {
+    Test.case('keeps a secret whether a flag or a positional declares it', function() {
         const unlockArguments = declareCommandArguments({
             subject: 'unlock',
             flags: [{ name: 'pin', help: 'the pin it unlocks with', takes: 'Integer', secret: true }],
         });
-        expect(readCommandArguments(['--pin', 'sk_1'], unlockArguments)).toEqual({
+        Assert.equal(readCommandArguments(['--pin', 'sk_1'], unlockArguments), {
             outcome: 'Refused',
             problem: '--pin takes a whole number. Usage: unlock [--pin <integer>]',
         });
-        expect(readCommandArguments(['sk_1'], unlockArguments)).toEqual({
+        Assert.equal(readCommandArguments(['sk_1'], unlockArguments), {
             outcome: 'Refused',
             problem: "unlock doesn't take its 1st argument. Usage: unlock [--pin <integer>]",
         });
     });
 
-    it('says a secret in the help by its name alone, since the help reads only the declaration', function() {
-        expect(commandArgumentsHelp(setArguments)).toBe(
+    Test.case('says a secret in the help by its name alone, since the help reads only the declaration', function() {
+        Assert.equal(
+            commandArgumentsHelp(setArguments),
             [
                 setUsage,
                 '',
@@ -515,71 +554,101 @@ describe('readCommandArguments secrets', function() {
     });
 });
 
-describe('declareCommandArguments', function() {
-    it('refuses a declaration a person could not call', function() {
-        expect(function() {
-            declareCommandArguments({ subject: 'post', flags: [{ name: '', help: 'nothing', takes: 'Nothing' }] });
-        }).toThrow('post declares a flag named "", and a flag\'s name is small letters and digits joined by dashes');
-        expect(function() {
-            declareCommandArguments({ subject: 'post', flags: [{ name: '--note', help: 'a note', takes: 'Text' }] });
-        }).toThrow('post declares a flag named "--note"');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'post',
-                flags: [
-                    { name: 'note', help: 'a note', takes: 'Text' },
-                    { name: 'note', help: 'a note again', takes: 'Nothing' },
-                ],
-            });
-        }).toThrow('post declares --note twice');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'post',
-                flags: [{ name: 'quality', help: 'how fine', takes: 'Choice', choices: [] }],
-            });
-        }).toThrow('post declares --quality a choice with no choices');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'post',
-                flags: [{ name: 'dry-run', help: 'nothing posted', takes: 'Nothing', required: true }],
-            });
-        }).toThrow('post declares --dry-run a switch with required, which only a flag taking a value has');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'post',
-                flags: [{ name: 'limit', help: 'at most', takes: 'Integer', emptyAllowed: true }],
-            });
-        }).toThrow('post declares --limit empty allowed, which only a flag taking text has');
+Test.group('declareCommandArguments', function() {
+    Test.case('refuses a declaration a person could not call', function() {
+        Assert.throws(
+            function() {
+                declareCommandArguments({ subject: 'post', flags: [{ name: '', help: 'nothing', takes: 'Nothing' }] });
+            },
+            {
+                message:
+                    /post declares a flag named "", and a flag's name is small letters and digits joined by dashes/u,
+            },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'post',
+                    flags: [{ name: '--note', help: 'a note', takes: 'Text' }],
+                });
+            },
+            { message: /post declares a flag named "--note"/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'post',
+                    flags: [
+                        { name: 'note', help: 'a note', takes: 'Text' },
+                        { name: 'note', help: 'a note again', takes: 'Nothing' },
+                    ],
+                });
+            },
+            { message: /post declares --note twice/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'post',
+                    flags: [{ name: 'quality', help: 'how fine', takes: 'Choice', choices: [] }],
+                });
+            },
+            { message: /post declares --quality a choice with no choices/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'post',
+                    flags: [{ name: 'dry-run', help: 'nothing posted', takes: 'Nothing', required: true }],
+                });
+            },
+            { message: /post declares --dry-run a switch with required, which only a flag taking a value has/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'post',
+                    flags: [{ name: 'limit', help: 'at most', takes: 'Integer', emptyAllowed: true }],
+                });
+            },
+            { message: /post declares --limit empty allowed, which only a flag taking text has/u },
+        );
     });
 
-    it('refuses positionals that could not be told apart', function() {
-        expect(function() {
-            declareCommandArguments({
-                subject: 'send',
-                flags: [],
-                positionals: [
-                    { name: 'files', help: 'the files', variadic: true },
-                    { name: 'to', help: 'who to' },
-                ],
-            });
-        }).toThrow('send declares <files> variadic, and only its last positional may be');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'send',
-                flags: [],
-                positionals: [
-                    { name: 'from', help: 'who from', optional: true },
-                    { name: 'to', help: 'who to' },
-                ],
-            });
-        }).toThrow('send declares <to> required after an optional positional');
+    Test.case('refuses positionals that could not be told apart', function() {
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'send',
+                    flags: [],
+                    positionals: [
+                        { name: 'files', help: 'the files', variadic: true },
+                        { name: 'to', help: 'who to' },
+                    ],
+                });
+            },
+            { message: /send declares <files> variadic, and only its last positional may be/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'send',
+                    flags: [],
+                    positionals: [
+                        { name: 'from', help: 'who from', optional: true },
+                        { name: 'to', help: 'who to' },
+                    ],
+                });
+            },
+            { message: /send declares <to> required after an optional positional/u },
+        );
     });
 });
 
-describe('commandArgumentsHelp', function() {
-    it('says the usage and what each argument does, from the declarations', function() {
-        expect(commandArgumentsUsage(postArguments)).toBe(postUsage.slice('Usage: post '.length));
-        expect(
+Test.group('commandArgumentsHelp', function() {
+    Test.case('says the usage and what each argument does, from the declarations', function() {
+        Assert.equal(commandArgumentsUsage(postArguments), postUsage.slice('Usage: post '.length));
+        Assert.equal(
             commandArgumentsHelp(
                 declareCommandArguments({
                     subject: 'job',
@@ -591,7 +660,6 @@ describe('commandArgumentsHelp', function() {
                     passThrough: { name: 'command', help: 'the command the box runs' },
                 }),
             ),
-        ).toBe(
             [
                 'Usage: job [<name>] --box <text> [--tag <text>]... [-- <command>...]',
                 '',
@@ -604,102 +672,112 @@ describe('commandArgumentsHelp', function() {
     });
 });
 
-describe('readCommandArguments typed positionals', function() {
-    const priceArguments = declareCommandArguments({
-        subject: 'price',
-        flags: [],
-        positionals: [
-            { name: 'amount', help: 'how much', takes: 'Number' },
-            { name: 'count', help: 'how many', takes: 'Integer' },
-            { name: 'interval', help: 'how often', takes: 'Choice', choices: ['Month', 'Year'] },
-            { name: 'note', help: 'a note, or empty for none', emptyAllowed: true },
-            { name: 'ratings', help: 'each rating', takes: 'Integer', variadic: true, optional: true },
-        ],
-    });
-    const priceUsage = 'Usage: price <amount> <count> <interval> <note> [<ratings>...]';
+const priceArguments = declareCommandArguments({
+    subject: 'price',
+    flags: [],
+    positionals: [
+        { name: 'amount', help: 'how much', takes: 'Number' },
+        { name: 'count', help: 'how many', takes: 'Integer' },
+        { name: 'interval', help: 'how often', takes: 'Choice', choices: ['Month', 'Year'] },
+        { name: 'note', help: 'a note, or empty for none', emptyAllowed: true },
+        { name: 'ratings', help: 'each rating', takes: 'Integer', variadic: true, optional: true },
+    ],
+});
+const priceUsage = 'Usage: price <amount> <count> <interval> <note> [<ratings>...]';
 
-    it('reads each positional as its kind, a variadic one as a list of it', function() {
+Test.group('readCommandArguments typed positionals', function() {
+    Test.case('reads each positional as its kind, a variadic one as a list of it', function() {
         const read = readCommandArguments(['79.99', '3', 'month', 'kept', '5', '-1'], priceArguments);
         if(read.outcome === 'Refused') throw new Error(read.problem);
-        expect(read.positionals).toEqual({
+        Assert.equal(read.positionals, {
             amount: 79.99,
             count: 3,
             interval: 'Month',
             note: 'kept',
             ratings: [5, -1],
         });
-        expect<number>(read.positionals.amount).toBe(79.99);
-        expect<'Month' | 'Year'>(read.positionals.interval).toBe('Month');
-        expect<readonly number[]>(read.positionals.ratings).toEqual([5, -1]);
+        Assert.equal(read.positionals.amount, 79.99);
+        Assert.equal(read.positionals.interval, 'Month');
+        Assert.equal(read.positionals.ratings, [5, -1]);
     });
 
-    it('takes a negative number where a positional takes a number', function() {
+    Test.case('takes a negative number where a positional takes a number', function() {
         const read = readCommandArguments(['-2.5', '-4', 'Year', 'n'], priceArguments);
-        expect(read).toMatchObject({ outcome: 'Read', positionals: { amount: -2.5, count: -4 } });
+        Assert.same(read.outcome, 'Read');
+        Assert.equal(read.positionals.amount, -2.5);
+        Assert.equal(read.positionals.count, -4);
     });
 
-    it('refuses a positional that is not its kind, naming the kind, and never falls back', function() {
-        expect(readCommandArguments(['$120', '3', 'Month', 'n'], priceArguments)).toEqual({
+    Test.case('refuses a positional that is not its kind, naming the kind, and never falls back', function() {
+        Assert.equal(readCommandArguments(['$120', '3', 'Month', 'n'], priceArguments), {
             outcome: 'Refused',
             problem: `<amount> takes a number, and was given "$120". ${priceUsage}`,
         });
-        expect(readCommandArguments(['12abc', '3', 'Month', 'n'], priceArguments)).toEqual({
+        Assert.equal(readCommandArguments(['12abc', '3', 'Month', 'n'], priceArguments), {
             outcome: 'Refused',
             problem: `<amount> takes a number, and was given "12abc". ${priceUsage}`,
         });
-        expect(readCommandArguments(['1', '2.5', 'Month', 'n'], priceArguments)).toEqual({
+        Assert.equal(readCommandArguments(['1', '2.5', 'Month', 'n'], priceArguments), {
             outcome: 'Refused',
             problem: `<count> takes a whole number, and was given "2.5". ${priceUsage}`,
         });
-        expect(readCommandArguments(['1', '2', 'Week', 'n'], priceArguments)).toEqual({
+        Assert.equal(readCommandArguments(['1', '2', 'Week', 'n'], priceArguments), {
             outcome: 'Refused',
             problem: `<interval> takes one of Month, Year, and was given "Week". ${priceUsage}`,
         });
-        expect(readCommandArguments(['1', '2', 'Year', 'n', 'five'], priceArguments)).toEqual({
+        Assert.equal(readCommandArguments(['1', '2', 'Year', 'n', 'five'], priceArguments), {
             outcome: 'Refused',
             problem: `<ratings> takes a whole number, and was given "five". ${priceUsage}`,
         });
     });
 
-    it('reads an empty positional where it allows one, and refuses one anywhere else', function() {
-        expect(readCommandArguments(['1', '2', 'Year', ''], priceArguments)).toMatchObject({
-            outcome: 'Read',
-            positionals: { note: '' },
-        });
-        expect(readCommandArguments(['', '2', 'Year', 'n'], priceArguments)).toEqual({
+    Test.case('reads an empty positional where it allows one, and refuses one anywhere else', function() {
+        const read = readCommandArguments(['1', '2', 'Year', ''], priceArguments);
+        Assert.same(read.outcome, 'Read');
+        Assert.equal(read.positionals.note, '');
+        Assert.equal(readCommandArguments(['', '2', 'Year', 'n'], priceArguments), {
             outcome: 'Refused',
             problem: `price was given an empty argument. ${priceUsage}`,
         });
     });
 
-    it('refuses a positional declaration whose kind could not be read', function() {
-        expect(function() {
-            declareCommandArguments({
-                subject: 'price',
-                flags: [],
-                positionals: [{ name: 'interval', help: 'how often', takes: 'Choice', choices: [] }],
-            });
-        }).toThrow('price declares <interval> a choice with no choices');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'price',
-                flags: [],
-                positionals: [{ name: 'amount', help: 'how much', takes: 'Number', emptyAllowed: true }],
-            });
-        }).toThrow('price declares <amount> empty allowed, which only a positional taking text has');
-        expect(function() {
-            declareCommandArguments({
-                subject: 'price',
-                flags: [],
-                positionals: [{ name: 'note', help: 'a note', choices: ['A'] }],
-            });
-        }).toThrow('price declares <note> choices, which only a positional taking a choice has');
+    Test.case('refuses a positional declaration whose kind could not be read', function() {
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'price',
+                    flags: [],
+                    positionals: [{ name: 'interval', help: 'how often', takes: 'Choice', choices: [] }],
+                });
+            },
+            { message: /price declares <interval> a choice with no choices/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'price',
+                    flags: [],
+                    positionals: [{ name: 'amount', help: 'how much', takes: 'Number', emptyAllowed: true }],
+                });
+            },
+            { message: /price declares <amount> empty allowed, which only a positional taking text has/u },
+        );
+        Assert.throws(
+            function() {
+                declareCommandArguments({
+                    subject: 'price',
+                    flags: [],
+                    positionals: [{ name: 'note', help: 'a note', choices: ['A'] }],
+                });
+            },
+            { message: /price declares <note> choices, which only a positional taking a choice has/u },
+        );
     });
 });
 
-describe('refuseCommandArguments', function() {
-    it("refuses after the read in the reader's own words, ending with the usage line", function() {
-        expect(refuseCommandArguments(postArguments, '--title needs --note beside it')).toEqual({
+Test.group('refuseCommandArguments', function() {
+    Test.case("refuses after the read in the reader's own words, ending with the usage line", function() {
+        Assert.equal(refuseCommandArguments(postArguments, '--title needs --note beside it'), {
             outcome: 'Refused',
             problem: `--title needs --note beside it. ${postUsage}`,
         });

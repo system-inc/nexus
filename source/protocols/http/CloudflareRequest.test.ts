@@ -1,21 +1,19 @@
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
-import { assert } from '@nexus/source/errors/Assert';
+import { Assert } from '@nexus/source/errors/Assert';
 import { prepareCloudflareRequest } from '@nexus/source/protocols/http/CloudflareRequest';
+import type { TestContext } from '@nexus/source/testing/Test';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('CloudflareRequest', function() {
-    describe('prepareCloudflareRequest', function() {
-        let consoleSpy: jest.SpyInstance;
+// A warning writer that keeps each warning it is given, for prepareCloudflareRequest to write to instead of the console.
+function warningWriter(testContext: TestContext) {
+    return testContext.fake<[string], void>(noOperation);
+}
 
-        beforeEach(function() {
-            consoleSpy = jest.spyOn(console, 'warn').mockImplementation(noOperation);
-        });
-
-        afterEach(function() {
-            consoleSpy.mockRestore();
-        });
-
-        test('should remove cache property and warn by default', function() {
+Test.group('CloudflareRequest', function() {
+    Test.group('prepareCloudflareRequest', function() {
+        Test.case('removes cache property and warn by default', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'GET',
                 headers: { 'Content-Type': 'application/json' },
@@ -23,62 +21,67 @@ describe('CloudflareRequest', function() {
                 body: JSON.stringify({ test: 'data' }),
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
-            expect(result).not.toHaveProperty('cache');
-            expect(result.method).toBe('GET');
-            expect(result.headers).toBeInstanceOf(Headers);
-            assert(
-                result.headers instanceof Headers,
+            Assert.false(Reflect.has(result, 'cache'));
+            Assert.equal(result.method, 'GET');
+            Assert.instanceOf(result.headers, Headers);
+            Assert.instanceOf(
+                result.headers,
+                Headers,
                 'prepareCloudflareRequest wraps given headers in a Headers instance.',
             );
-            expect(result.headers.get('Content-Type')).toBe('application/json');
-            expect(result.body).toBe(JSON.stringify({ test: 'data' }));
-            expect(consoleSpy).toHaveBeenCalledWith(
-                'Unsupported `cache` fetch option used in Cloudflare Workers; removed.',
-            );
+            Assert.equal(result.headers.get('Content-Type'), 'application/json');
+            Assert.equal(result.body, JSON.stringify({ test: 'data' }));
+            Assert.equal(writeWarning.calls, [
+                ['Unsupported `cache` fetch option used in Cloudflare Workers; removed.'],
+            ]);
         });
 
-        test('should remove credentials property and warn by default', function() {
+        Test.case('removes credentials property and warn by default', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'POST',
                 credentials: 'include',
                 body: 'test data',
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
-            expect(result).not.toHaveProperty('credentials');
-            expect(result.method).toBe('POST');
-            expect(result.body).toBe('test data');
-            expect(consoleSpy).toHaveBeenCalledWith(
-                'Unsupported `credentials` fetch option used in Cloudflare Workers; removed.',
-            );
+            Assert.false(Reflect.has(result, 'credentials'));
+            Assert.equal(result.method, 'POST');
+            Assert.equal(result.body, 'test data');
+            Assert.equal(writeWarning.calls, [
+                ['Unsupported `credentials` fetch option used in Cloudflare Workers; removed.'],
+            ]);
         });
 
-        test('should remove mode property and warn by default', function() {
+        Test.case('removes mode property and warn by default', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'PUT',
                 mode: 'cors',
                 headers: { Authorization: 'Bearer token' },
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
-            expect(result).not.toHaveProperty('mode');
-            expect(result.method).toBe('PUT');
-            expect(result.headers).toBeInstanceOf(Headers);
-            assert(
-                result.headers instanceof Headers,
+            Assert.false(Reflect.has(result, 'mode'));
+            Assert.equal(result.method, 'PUT');
+            Assert.instanceOf(result.headers, Headers);
+            Assert.instanceOf(
+                result.headers,
+                Headers,
                 'prepareCloudflareRequest wraps given headers in a Headers instance.',
             );
-            expect(result.headers.get('Authorization')).toBe('Bearer token');
-            expect(consoleSpy).toHaveBeenCalledWith(
-                'Unsupported `mode` fetch option used in Cloudflare Workers; removed.',
-            );
+            Assert.equal(result.headers.get('Authorization'), 'Bearer token');
+            Assert.equal(writeWarning.calls, [
+                ['Unsupported `mode` fetch option used in Cloudflare Workers; removed.'],
+            ]);
         });
 
-        test('should remove all unsupported properties and warn for each', function() {
+        Test.case('removes all unsupported properties and warn for each', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'DELETE',
                 cache: 'default',
@@ -87,32 +90,29 @@ describe('CloudflareRequest', function() {
                 headers: { 'X-Custom': 'header' },
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
-            expect(result).not.toHaveProperty('cache');
-            expect(result).not.toHaveProperty('credentials');
-            expect(result).not.toHaveProperty('mode');
-            expect(result.method).toBe('DELETE');
-            expect(result.headers).toBeInstanceOf(Headers);
-            assert(
-                result.headers instanceof Headers,
+            Assert.false(Reflect.has(result, 'cache'));
+            Assert.false(Reflect.has(result, 'credentials'));
+            Assert.false(Reflect.has(result, 'mode'));
+            Assert.equal(result.method, 'DELETE');
+            Assert.instanceOf(result.headers, Headers);
+            Assert.instanceOf(
+                result.headers,
+                Headers,
                 'prepareCloudflareRequest wraps given headers in a Headers instance.',
             );
-            expect(result.headers.get('X-Custom')).toBe('header');
+            Assert.equal(result.headers.get('X-Custom'), 'header');
 
-            expect(consoleSpy).toHaveBeenCalledTimes(3);
-            expect(consoleSpy).toHaveBeenCalledWith(
-                'Unsupported `cache` fetch option used in Cloudflare Workers; removed.',
-            );
-            expect(consoleSpy).toHaveBeenCalledWith(
-                'Unsupported `credentials` fetch option used in Cloudflare Workers; removed.',
-            );
-            expect(consoleSpy).toHaveBeenCalledWith(
-                'Unsupported `mode` fetch option used in Cloudflare Workers; removed.',
-            );
+            Assert.equal(writeWarning.calls, [
+                ['Unsupported `cache` fetch option used in Cloudflare Workers; removed.'],
+                ['Unsupported `credentials` fetch option used in Cloudflare Workers; removed.'],
+                ['Unsupported `mode` fetch option used in Cloudflare Workers; removed.'],
+            ]);
         });
 
-        test('should not warn when warn parameter is false', function() {
+        Test.case("doesn't warn when warn parameter is false", function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'GET',
                 cache: 'no-cache',
@@ -120,49 +120,53 @@ describe('CloudflareRequest', function() {
                 mode: 'cors',
             };
 
-            const result = prepareCloudflareRequest(request, false);
+            const result = prepareCloudflareRequest(request, false, writeWarning);
 
-            expect(result).not.toHaveProperty('cache');
-            expect(result).not.toHaveProperty('credentials');
-            expect(result).not.toHaveProperty('mode');
-            expect(result.method).toBe('GET');
-            expect(consoleSpy).not.toHaveBeenCalled();
+            Assert.false(Reflect.has(result, 'cache'));
+            Assert.false(Reflect.has(result, 'credentials'));
+            Assert.false(Reflect.has(result, 'mode'));
+            Assert.equal(result.method, 'GET');
+            Assert.count(writeWarning.calls, 0);
         });
 
-        test('should return request unchanged when no unsupported properties exist', function() {
+        Test.case('returns request unchanged when no unsupported properties exist', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ update: 'data' }),
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
             // Function always creates new object with Headers instance
-            expect(result.method).toBe('PATCH');
-            expect(result.body).toBe(JSON.stringify({ update: 'data' }));
-            expect(result.headers).toBeInstanceOf(Headers);
-            assert(
-                result.headers instanceof Headers,
+            Assert.equal(result.method, 'PATCH');
+            Assert.equal(result.body, JSON.stringify({ update: 'data' }));
+            Assert.instanceOf(result.headers, Headers);
+            Assert.instanceOf(
+                result.headers,
+                Headers,
                 'prepareCloudflareRequest wraps given headers in a Headers instance.',
             );
-            expect(result.headers.get('Content-Type')).toBe('application/json');
-            expect(consoleSpy).not.toHaveBeenCalled();
+            Assert.equal(result.headers.get('Content-Type'), 'application/json');
+            Assert.count(writeWarning.calls, 0);
         });
 
-        test('should handle empty request object', function() {
+        Test.case('handles empty request object', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {};
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
             // Function always creates object with all supported fields (even undefined)
-            expect(result.method).toBeUndefined();
-            expect(result.body).toBeUndefined();
-            expect(result.headers).toBeUndefined();
-            expect(consoleSpy).not.toHaveBeenCalled();
+            Assert.missing(result.method);
+            Assert.equal(result.body, undefined);
+            Assert.missing(result.headers);
+            Assert.count(writeWarning.calls, 0);
         });
 
-        test('should handle request with only supported properties', function() {
+        Test.case('handles request with only supported properties', function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'GET',
                 headers: {
@@ -173,41 +177,44 @@ describe('CloudflareRequest', function() {
                 signal: new AbortController().signal,
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
-            expect(result.method).toBe('GET');
-            expect(result.headers).toBeInstanceOf(Headers);
-            assert(
-                result.headers instanceof Headers,
+            Assert.equal(result.method, 'GET');
+            Assert.instanceOf(result.headers, Headers);
+            Assert.instanceOf(
+                result.headers,
+                Headers,
                 'prepareCloudflareRequest wraps given headers in a Headers instance.',
             );
-            expect(result.headers.get('Accept')).toBe('application/json');
-            expect(result.headers.get('User-Agent')).toBe('test-agent');
-            expect(result.body).toBeNull();
-            expect(result.signal).toBeDefined();
-            expect(consoleSpy).not.toHaveBeenCalled();
+            Assert.equal(result.headers.get('Accept'), 'application/json');
+            Assert.equal(result.headers.get('User-Agent'), 'test-agent');
+            Assert.equal(result.body, null);
+            Assert.notEqual(result.signal, undefined);
+            Assert.count(writeWarning.calls, 0);
         });
 
-        test('should not modify original request object', function() {
+        Test.case("doesn't modify original request object", function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'POST',
                 cache: 'force-cache',
                 body: 'test',
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
             // Verify the original request object was not modified
-            expect(request).toHaveProperty('cache');
-            expect(request.cache).toBe('force-cache');
-            expect(request.method).toBe('POST');
-            expect(request.body).toBe('test');
+            Assert.true(Reflect.has(request, 'cache'));
+            Assert.equal(request.cache, 'force-cache');
+            Assert.equal(request.method, 'POST');
+            Assert.equal(request.body, 'test');
 
             // Result should not have cache
-            expect(result).not.toHaveProperty('cache');
+            Assert.false(Reflect.has(result, 'cache'));
         });
 
-        test('should not warn for properties with undefined values', function() {
+        Test.case("doesn't warn for properties with undefined values", function(testContext) {
+            const writeWarning = warningWriter(testContext);
             const request: RequestInit = {
                 method: 'GET',
                 cache: undefined,
@@ -215,32 +222,34 @@ describe('CloudflareRequest', function() {
                 mode: undefined,
             };
 
-            const result = prepareCloudflareRequest(request);
+            const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
             // Undefined properties don't trigger warnings (only truthy values)
-            expect(result).not.toHaveProperty('cache');
-            expect(result).not.toHaveProperty('credentials');
-            expect(result).not.toHaveProperty('mode');
-            expect(result.method).toBe('GET');
-            expect(consoleSpy).not.toHaveBeenCalled();
+            Assert.false(Reflect.has(result, 'cache'));
+            Assert.false(Reflect.has(result, 'credentials'));
+            Assert.false(Reflect.has(result, 'mode'));
+            Assert.equal(result.method, 'GET');
+            Assert.count(writeWarning.calls, 0);
         });
 
-        test('carries Cloudflare-specific init members (cf, duplex) through', function() {
+        Test.case('carries Cloudflare-specific init members (cf, duplex) through', function() {
+            // Built apart from the call, so the members RequestInit doesn't declare pass as extra properties of a RequestInit.
+            const cache: RequestCache = 'no-store';
             const request = {
                 method: 'POST',
                 body: 'stream',
                 duplex: 'half',
                 cf: { cacheEverything: true, cacheTtl: 60 },
-                cache: 'no-store',
-            } as unknown as RequestInit;
+                cache,
+            };
 
-            const result = prepareCloudflareRequest(request, false) as Record<string, unknown>;
+            const result = prepareCloudflareRequest(request, false);
 
             // cf and duplex are preserved...
-            expect(result.duplex).toBe('half');
-            expect(result.cf).toEqual({ cacheEverything: true, cacheTtl: 60 });
+            Assert.equal(Reflect.get(result, 'duplex'), 'half');
+            Assert.equal(Reflect.get(result, 'cf'), { cacheEverything: true, cacheTtl: 60 });
             // ...while the unsupported cache option is still dropped
-            expect(result).not.toHaveProperty('cache');
+            Assert.false(Reflect.has(result, 'cache'));
         });
     });
 });

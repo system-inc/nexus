@@ -49,3 +49,10 @@ export function mapRange(
 ): number {
     return lerp(outMinimum, outMaximum, normalize(value, inMinimum, inMaximum));
 }
+
+// Comparison
+
+// Function to check whether two numbers differ by less than `threshold`, for values a rounding error left apart
+export function isApproximatelyEqual(valueA: number, valueB: number, threshold = 0.00001): boolean {
+    return Math.abs(valueA - valueB) < threshold;
+}

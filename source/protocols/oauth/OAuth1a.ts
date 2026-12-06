@@ -1,6 +1,8 @@
 // Dependencies - Nexus
 import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
 import type { Secret } from '@nexus/source/security/secrets/Secret';
+import type { ClockInterface } from '@nexus/source/time/Clock';
+import { SystemClock } from '@nexus/source/time/Clock';
 
 /**
  * Percent-encode per RFC 3986 (which OAuth 1.0a / RFC 5849 §3.6 requires):
@@ -30,6 +32,10 @@ export interface OAuth1aOptionsInterface {
     token: string;
     tokenSecret: Secret<string>;
     parameters?: Record<string, string>;
+    // Where the nonce comes from, a fresh random one unless a test passes its own to know the header it gets.
+    generateNonce?: () => string;
+    // Where the timestamp comes from, the system clock unless a test passes its own.
+    clock?: ClockInterface;
 }
 
 /**
@@ -99,10 +105,10 @@ export async function generateOAuth1aSignature(options: {
  */
 export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): Promise<string> {
     // Generate timestamp (seconds since epoch)
-    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const timestamp = Math.floor((options.clock ?? SystemClock).now() / 1000).toString();
 
     // Collect OAuth parameters
-    const nonce = generateNonce();
+    const nonce = (options.generateNonce ?? generateNonce)();
     const oauthParameters: Record<string, string> = {
         oauth_consumer_key: options.consumerKey,
         oauth_nonce: nonce,

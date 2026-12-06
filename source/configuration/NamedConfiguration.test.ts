@@ -1,52 +1,54 @@
 // Dependencies - Nexus
 import type { NamedConfigurationType } from '@nexus/source/configuration/NamedConfiguration';
 import { DefaultConfigurationKey, namedConfigurationGetValue } from '@nexus/source/configuration/NamedConfiguration';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('NamedConfiguration', function() {
-    describe('DefaultConfigurationKey', function() {
-        test('should be "@default"', function() {
-            expect(DefaultConfigurationKey).toBe('@default');
+Test.group('NamedConfiguration', function() {
+    Test.group('DefaultConfigurationKey', function() {
+        Test.case('is "@default"', function() {
+            Assert.equal(DefaultConfigurationKey, '@default');
         });
 
-        test('should be a string constant', function() {
-            expect(typeof DefaultConfigurationKey).toBe('string');
+        Test.case('is a string constant', function() {
+            Assert.equal(typeof DefaultConfigurationKey, 'string');
         });
 
-        test('should be immutable', function() {
+        Test.case('is immutable', function() {
             const originalValue = DefaultConfigurationKey;
             // In TypeScript/JavaScript, const variables cannot be reassigned
             // This test verifies the constant nature of the export
-            expect(DefaultConfigurationKey).toBe(originalValue);
-            expect(DefaultConfigurationKey).toBe('@default');
+            Assert.equal(DefaultConfigurationKey, originalValue);
+            Assert.equal(DefaultConfigurationKey, '@default');
         });
     });
 
-    describe('NamedConfiguration type', function() {
-        test('should allow string keys with typed values', function() {
+    Test.group('NamedConfiguration type', function() {
+        Test.case('allows string keys with typed values', function() {
             const configuration: NamedConfigurationType<string> = {
                 development: 'dev-value',
                 production: 'prod-value',
                 [DefaultConfigurationKey]: 'default-value',
             };
 
-            expect(configuration.development).toBe('dev-value');
-            expect(configuration.production).toBe('prod-value');
-            expect(configuration[DefaultConfigurationKey]).toBe('default-value');
+            Assert.equal(configuration.development, 'dev-value');
+            Assert.equal(configuration.production, 'prod-value');
+            Assert.equal(configuration[DefaultConfigurationKey], 'default-value');
         });
 
-        test('should allow undefined values', function() {
+        Test.case('allows undefined values', function() {
             const configuration: NamedConfigurationType<string> = {
                 development: 'dev-value',
                 production: undefined,
                 [DefaultConfigurationKey]: 'default-value',
             };
 
-            expect(configuration.development).toBe('dev-value');
-            expect(configuration.production).toBeUndefined();
-            expect(configuration[DefaultConfigurationKey]).toBe('default-value');
+            Assert.equal(configuration.development, 'dev-value');
+            Assert.missing(configuration.production);
+            Assert.equal(configuration[DefaultConfigurationKey], 'default-value');
         });
 
-        test('should work with complex object types', function() {
+        Test.case('works with complex object types', function() {
             interface DatabaseConfigurationInterface {
                 host: string;
                 port: number;
@@ -71,12 +73,12 @@ describe('NamedConfiguration', function() {
                 },
             };
 
-            expect(configuration.development?.host).toBe('localhost');
-            expect(configuration.production?.port).toBe(5432);
-            expect(configuration[DefaultConfigurationKey]?.database).toBe('default_db');
+            Assert.equal(configuration.development?.host, 'localhost');
+            Assert.equal(configuration.production?.port, 5432);
+            Assert.equal(configuration[DefaultConfigurationKey]?.database, 'default_db');
         });
 
-        test('should work with primitive types', function() {
+        Test.case('works with primitive types', function() {
             const numberConfiguration: NamedConfigurationType<number> = {
                 development: 3000,
                 production: 8080,
@@ -89,28 +91,28 @@ describe('NamedConfiguration', function() {
                 [DefaultConfigurationKey]: true,
             };
 
-            expect(numberConfiguration.development).toBe(3000);
-            expect(booleanConfiguration.production).toBe(false);
+            Assert.equal(numberConfiguration.development, 3000);
+            Assert.equal(booleanConfiguration.production, false);
         });
 
-        test('should allow empty configuration', function() {
+        Test.case('allows empty configuration', function() {
             const configuration: NamedConfigurationType<string> = {};
-            expect(Object.keys(configuration)).toHaveLength(0);
+            Assert.count(Object.keys(configuration), 0);
         });
 
-        test('should allow only default configuration', function() {
+        Test.case('allows only default configuration', function() {
             const configuration: NamedConfigurationType<string> = {
                 [DefaultConfigurationKey]: 'only-default',
             };
 
-            expect(configuration[DefaultConfigurationKey]).toBe('only-default');
-            expect(Object.keys(configuration)).toHaveLength(1);
+            Assert.equal(configuration[DefaultConfigurationKey], 'only-default');
+            Assert.count(Object.keys(configuration), 1);
         });
     });
 
-    describe('namedConfigurationGetValue function', function() {
-        describe('basic functionality', function() {
-            test('should return environment-specific value when it exists', function() {
+    Test.group('namedConfigurationGetValue function', function() {
+        Test.group('basic functionality', function() {
+            Test.case('returns environment-specific value when it exists', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                     production: 'prod-value',
@@ -118,123 +120,123 @@ describe('NamedConfiguration', function() {
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toBe('dev-value');
+                Assert.equal(result, 'dev-value');
             });
 
-            test('should return default configuration value when environment not found', function() {
+            Test.case('returns default configuration value when environment not found', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'production');
-                expect(result).toBe('default-value');
+                Assert.equal(result, 'default-value');
             });
 
-            test('should return programmatic default when neither environment nor default config exists', function() {
+            Test.case('returns programmatic default when neither environment nor default config exists', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'production', 'fallback-value');
-                expect(result).toBe('fallback-value');
+                Assert.equal(result, 'fallback-value');
             });
 
-            test('should return undefined when no values are available', function() {
+            Test.case('returns undefined when no values are available', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'production');
-                expect(result).toBeUndefined();
+                Assert.missing(result);
             });
         });
 
-        describe('precedence rules', function() {
-            test('should prefer environment value over default configuration', function() {
+        Test.group('precedence rules', function() {
+            Test.case('prefers environment value over default configuration', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'env-specific-value',
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toBe('env-specific-value');
+                Assert.equal(result, 'env-specific-value');
             });
 
-            test('should prefer environment value over programmatic default', function() {
+            Test.case('prefers environment value over programmatic default', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'env-specific-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development', 'programmatic-default');
-                expect(result).toBe('env-specific-value');
+                Assert.equal(result, 'env-specific-value');
             });
 
-            test('should prefer default configuration over programmatic default', function() {
+            Test.case('prefers default configuration over programmatic default', function() {
                 const configuration: NamedConfigurationType<string> = {
                     [DefaultConfigurationKey]: 'config-default',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'missing-env', 'programmatic-default');
-                expect(result).toBe('config-default');
+                Assert.equal(result, 'config-default');
             });
 
-            test('should handle all three values present correctly', function() {
+            Test.case('handles all three values present correctly', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'env-value',
                     [DefaultConfigurationKey]: 'config-default',
                 };
 
                 // Environment value should win
-                expect(namedConfigurationGetValue(configuration, 'development', 'prog-default')).toBe('env-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'development', 'prog-default'), 'env-value');
 
                 // Default config should win over programmatic default
-                expect(namedConfigurationGetValue(configuration, 'production', 'prog-default')).toBe('config-default');
+                Assert.equal(namedConfigurationGetValue(configuration, 'production', 'prog-default'), 'config-default');
             });
         });
 
-        describe('undefined and null value handling', function() {
-            test('should treat undefined environment values as missing', function() {
+        Test.group('undefined and null value handling', function() {
+            Test.case('treats undefined environment values as missing', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: undefined,
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toBe('default-value');
+                Assert.equal(result, 'default-value');
             });
 
-            test('should treat undefined default configuration as missing', function() {
+            Test.case('treats undefined default configuration as missing', function() {
                 const configuration: NamedConfigurationType<string> = {
                     [DefaultConfigurationKey]: undefined,
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development', 'fallback');
-                expect(result).toBe('fallback');
+                Assert.equal(result, 'fallback');
             });
 
-            test('should return null values when explicitly set', function() {
+            Test.case('returns null values when explicitly set', function() {
                 const configuration: NamedConfigurationType<string | null> = {
                     development: null,
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toBeNull();
+                Assert.equal(result, null);
             });
 
-            test('should handle null in default configuration', function() {
+            Test.case('handles null in default configuration', function() {
                 const configuration: NamedConfigurationType<string | null> = {
                     [DefaultConfigurationKey]: null,
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toBeNull();
+                Assert.equal(result, null);
             });
         });
 
-        describe('type safety and generics', function() {
-            test('should work with number types', function() {
+        Test.group('type safety and generics', function() {
+            Test.case('works with number types', function() {
                 const configuration: NamedConfigurationType<number> = {
                     development: 3000,
                     production: 8080,
@@ -242,11 +244,11 @@ describe('NamedConfiguration', function() {
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toBe(3000);
-                expect(typeof result).toBe('number');
+                Assert.equal(result, 3000);
+                Assert.equal(typeof result, 'number');
             });
 
-            test('should work with boolean types', function() {
+            Test.case('works with boolean types', function() {
                 const configuration: NamedConfigurationType<boolean> = {
                     development: true,
                     production: false,
@@ -254,11 +256,11 @@ describe('NamedConfiguration', function() {
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'production');
-                expect(result).toBe(false);
-                expect(typeof result).toBe('boolean');
+                Assert.equal(result, false);
+                Assert.equal(typeof result, 'boolean');
             });
 
-            test('should work with complex object types', function() {
+            Test.case('works with complex object types', function() {
                 interface ServerConfigurationInterface {
                     host: string;
                     port: number;
@@ -270,11 +272,11 @@ describe('NamedConfiguration', function() {
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toEqual({ host: 'localhost', port: 3000 });
-                expect(result?.host).toBe('localhost');
+                Assert.equal(result, { host: 'localhost', port: 3000 });
+                Assert.equal(result?.host, 'localhost');
             });
 
-            test('should work with array types', function() {
+            Test.case('works with array types', function() {
                 const configuration: NamedConfigurationType<string[]> = {
                     development: ['dev-server-1', 'dev-server-2'],
                     production: ['prod-server-1', 'prod-server-2', 'prod-server-3'],
@@ -282,36 +284,36 @@ describe('NamedConfiguration', function() {
                 };
 
                 const result = namedConfigurationGetValue(configuration, 'development');
-                expect(result).toEqual(['dev-server-1', 'dev-server-2']);
-                expect(Array.isArray(result)).toBe(true);
+                Assert.equal(result, ['dev-server-1', 'dev-server-2']);
+                Assert.equal(Array.isArray(result), true);
             });
 
-            test('should work with union types', function() {
+            Test.case('works with union types', function() {
                 const configuration: NamedConfigurationType<string | number> = {
                     development: 'dev-string',
                     production: 42,
                     [DefaultConfigurationKey]: 'default-string',
                 };
 
-                expect(namedConfigurationGetValue(configuration, 'development')).toBe('dev-string');
-                expect(namedConfigurationGetValue(configuration, 'production')).toBe(42);
+                Assert.equal(namedConfigurationGetValue(configuration, 'development'), 'dev-string');
+                Assert.equal(namedConfigurationGetValue(configuration, 'production'), 42);
             });
         });
 
-        describe('edge cases and error conditions', function() {
-            test('should handle empty configuration object', function() {
+        Test.group('edge cases and error conditions', function() {
+            Test.case('handles empty configuration object', function() {
                 const configuration: NamedConfigurationType<string> = {};
                 const result = namedConfigurationGetValue(configuration, 'any-environment');
-                expect(result).toBeUndefined();
+                Assert.missing(result);
             });
 
-            test('should handle empty configuration with programmatic default', function() {
+            Test.case('handles empty configuration with programmatic default', function() {
                 const configuration: NamedConfigurationType<string> = {};
                 const result = namedConfigurationGetValue(configuration, 'any-environment', 'fallback');
-                expect(result).toBe('fallback');
+                Assert.equal(result, 'fallback');
             });
 
-            test('should handle special characters in environment names', function() {
+            Test.case('handles special characters in environment names', function() {
                 const configuration: NamedConfigurationType<string> = {
                     'env-with-dashes': 'dash-value',
                     env_with_underscores: 'underscore-value',
@@ -321,34 +323,34 @@ describe('NamedConfiguration', function() {
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
-                expect(namedConfigurationGetValue(configuration, 'env-with-dashes')).toBe('dash-value');
-                expect(namedConfigurationGetValue(configuration, 'env_with_underscores')).toBe('underscore-value');
-                expect(namedConfigurationGetValue(configuration, 'env.with.dots')).toBe('dot-value');
-                expect(namedConfigurationGetValue(configuration, 'env with spaces')).toBe('space-value');
-                expect(namedConfigurationGetValue(configuration, '123numeric')).toBe('numeric-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'env-with-dashes'), 'dash-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'env_with_underscores'), 'underscore-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'env.with.dots'), 'dot-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'env with spaces'), 'space-value');
+                Assert.equal(namedConfigurationGetValue(configuration, '123numeric'), 'numeric-value');
             });
 
-            test('should handle empty string as environment name', function() {
+            Test.case('handles empty string as environment name', function() {
                 const configuration: NamedConfigurationType<string> = {
                     '': 'empty-string-env',
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
                 const result = namedConfigurationGetValue(configuration, '');
-                expect(result).toBe('empty-string-env');
+                Assert.equal(result, 'empty-string-env');
             });
 
-            test('should handle default configuration key as environment name', function() {
+            Test.case('handles default configuration key as environment name', function() {
                 const configuration: NamedConfigurationType<string> = {
                     [DefaultConfigurationKey]: 'default-value',
                 };
 
                 // Requesting the default key as an environment should return its value
                 const result = namedConfigurationGetValue(configuration, DefaultConfigurationKey);
-                expect(result).toBe('default-value');
+                Assert.equal(result, 'default-value');
             });
 
-            test('should handle large configuration objects', function() {
+            Test.case('handles large configuration objects', function() {
                 const configuration: NamedConfigurationType<number> = {};
 
                 // Add many environments
@@ -357,12 +359,12 @@ describe('NamedConfiguration', function() {
                 }
                 configuration[DefaultConfigurationKey] = -1;
 
-                expect(namedConfigurationGetValue(configuration, 'env-500')).toBe(500);
-                expect(namedConfigurationGetValue(configuration, 'env-999')).toBe(999);
-                expect(namedConfigurationGetValue(configuration, 'missing-env')).toBe(-1);
+                Assert.equal(namedConfigurationGetValue(configuration, 'env-500'), 500);
+                Assert.equal(namedConfigurationGetValue(configuration, 'env-999'), 999);
+                Assert.equal(namedConfigurationGetValue(configuration, 'missing-env'), -1);
             });
 
-            test('should handle configuration with special property names', function() {
+            Test.case('handles configuration with special property names', function() {
                 const configuration: NamedConfigurationType<string> = {
                     constructor: 'constructor-value',
                     toString: 'toString-value',
@@ -371,14 +373,14 @@ describe('NamedConfiguration', function() {
                 };
 
                 // These should work as regular property names
-                expect(namedConfigurationGetValue(configuration, 'constructor')).toBe('constructor-value');
-                expect(namedConfigurationGetValue(configuration, 'toString')).toBe('toString-value');
-                expect(namedConfigurationGetValue(configuration, 'hasOwnProperty')).toBe('hasOwnProperty-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'constructor'), 'constructor-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'toString'), 'toString-value');
+                Assert.equal(namedConfigurationGetValue(configuration, 'hasOwnProperty'), 'hasOwnProperty-value');
             });
         });
 
-        describe('realistic usage scenarios', function() {
-            test('should handle database configuration', function() {
+        Test.group('realistic usage scenarios', function() {
+            Test.case('handles database configuration', function() {
                 interface DatabaseConfigurationInterface {
                     host: string;
                     port: number;
@@ -414,19 +416,19 @@ describe('NamedConfiguration', function() {
                 };
 
                 const devConfiguration = namedConfigurationGetValue(configuration, 'development');
-                expect(devConfiguration?.host).toBe('localhost');
-                expect(devConfiguration?.ssl).toBe(false);
+                Assert.equal(devConfiguration?.host, 'localhost');
+                Assert.equal(devConfiguration?.ssl, false);
 
                 const prodConfiguration = namedConfigurationGetValue(configuration, 'production');
-                expect(prodConfiguration?.host).toBe('prod-db.example.com');
-                expect(prodConfiguration?.ssl).toBe(true);
+                Assert.equal(prodConfiguration?.host, 'prod-db.example.com');
+                Assert.equal(prodConfiguration?.ssl, true);
 
                 const stagingConfiguration = namedConfigurationGetValue(configuration, 'staging');
-                expect(stagingConfiguration?.host).toBe('localhost'); // default
-                expect(stagingConfiguration?.database).toBe('myapp'); // default
+                Assert.equal(stagingConfiguration?.host, 'localhost'); // default
+                Assert.equal(stagingConfiguration?.database, 'myapp'); // default
             });
 
-            test('should handle API configuration with different base URLs', function() {
+            Test.case('handles API configuration with different base URLs', function() {
                 interface ApiConfigurationInterface {
                     baseUrl: string;
                     timeout: number;
@@ -451,16 +453,18 @@ describe('NamedConfiguration', function() {
                     },
                 };
 
-                expect(namedConfigurationGetValue(configuration, 'development')?.baseUrl).toBe(
+                Assert.equal(
+                    namedConfigurationGetValue(configuration, 'development')?.baseUrl,
                     'http://localhost:3001/api',
                 );
-                expect(namedConfigurationGetValue(configuration, 'production')?.retries).toBe(3);
-                expect(namedConfigurationGetValue(configuration, 'staging')?.baseUrl).toBe(
+                Assert.equal(namedConfigurationGetValue(configuration, 'production')?.retries, 3);
+                Assert.equal(
+                    namedConfigurationGetValue(configuration, 'staging')?.baseUrl,
                     'https://api-staging.example.com',
                 );
             });
 
-            test('should handle feature flags configuration', function() {
+            Test.case('handles feature flags configuration', function() {
                 interface FeatureFlagsInterface {
                     newDashboard: boolean;
                     betaFeatures: boolean;
@@ -486,16 +490,16 @@ describe('NamedConfiguration', function() {
                 };
 
                 const devFlags = namedConfigurationGetValue(configuration, 'development');
-                expect(devFlags?.debugMode).toBe(true);
+                Assert.equal(devFlags?.debugMode, true);
 
                 const prodFlags = namedConfigurationGetValue(configuration, 'production');
-                expect(prodFlags?.newDashboard).toBe(false);
+                Assert.equal(prodFlags?.newDashboard, false);
 
                 const testFlags = namedConfigurationGetValue(configuration, 'test');
-                expect(testFlags?.betaFeatures).toBe(false); // default
+                Assert.equal(testFlags?.betaFeatures, false); // default
             });
 
-            test('should handle logging level configuration', function() {
+            Test.case('handles logging level configuration', function() {
                 type LogLevelType = 'debug' | 'info' | 'warn' | 'error';
 
                 const configuration: NamedConfigurationType<LogLevelType> = {
@@ -505,14 +509,14 @@ describe('NamedConfiguration', function() {
                     [DefaultConfigurationKey]: 'info',
                 };
 
-                expect(namedConfigurationGetValue(configuration, 'development')).toBe('debug');
-                expect(namedConfigurationGetValue(configuration, 'production')).toBe('error');
-                expect(namedConfigurationGetValue(configuration, 'staging')).toBe('info'); // default
+                Assert.equal(namedConfigurationGetValue(configuration, 'development'), 'debug');
+                Assert.equal(namedConfigurationGetValue(configuration, 'production'), 'error');
+                Assert.equal(namedConfigurationGetValue(configuration, 'staging'), 'info'); // default
             });
         });
 
-        describe('integration with real-world patterns', function() {
-            test('should work with environment variable-like usage', function() {
+        Test.group('integration with real-world patterns', function() {
+            Test.case('works with environment variable-like usage', function() {
                 const configuration: NamedConfigurationType<string> = {
                     development: 'dev.example.com',
                     staging: 'staging.example.com',
@@ -526,16 +530,16 @@ describe('NamedConfiguration', function() {
                 environments.forEach(function(env) {
                     const result = namedConfigurationGetValue(configuration, env);
                     if(env === 'test') {
-                        expect(result).toBe('localhost'); // default
+                        Assert.equal(result, 'localhost'); // default
                     }
                     else {
-                        expect(result).toBeDefined();
-                        expect(typeof result).toBe('string');
+                        Assert.notEqual(result, undefined);
+                        Assert.equal(typeof result, 'string');
                     }
                 });
             });
 
-            test('should work with configuration builder pattern', function() {
+            Test.case('works with configuration builder pattern', function() {
                 interface AppConfigurationInterface {
                     port: number;
                     host: string;
@@ -555,11 +559,11 @@ describe('NamedConfiguration', function() {
                 const configuration = createConfiguration();
                 const devConfiguration = namedConfigurationGetValue(configuration, 'development');
 
-                expect(devConfiguration?.port).toBe(3000);
-                expect(devConfiguration?.host).toBe('localhost');
+                Assert.equal(devConfiguration?.port, 3000);
+                Assert.equal(devConfiguration?.host, 'localhost');
             });
 
-            test('should handle configuration merging scenarios', function() {
+            Test.case('handles configuration merging scenarios', function() {
                 const baseConfiguration: NamedConfigurationType<{
                     api: string;
                     database: string;
@@ -587,8 +591,8 @@ describe('NamedConfiguration', function() {
                     ...envConfiguration,
                 };
 
-                expect(namedConfigurationGetValue(mergedConfiguration, 'development')?.api).toBe('dev-api');
-                expect(namedConfigurationGetValue(mergedConfiguration, 'staging')?.api).toBe('default-api');
+                Assert.equal(namedConfigurationGetValue(mergedConfiguration, 'development')?.api, 'dev-api');
+                Assert.equal(namedConfigurationGetValue(mergedConfiguration, 'staging')?.api, 'default-api');
             });
         });
     });

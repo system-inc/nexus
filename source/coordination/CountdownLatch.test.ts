@@ -1,81 +1,74 @@
 // Dependencies - Nexus
 import { arrayFromLength } from '@nexus/source/collections/Array';
 import { CountdownLatch } from '@nexus/source/coordination/CountdownLatch';
-import { nextEventLoopTurn, useFakeClock, useRealClock } from '@nexus/source/coordination/testing/NextEventLoopTurn';
+import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Test } from '@nexus/source/testing/Test';
 
-describe('CountdownLatch', function() {
-    beforeEach(function() {
-        useFakeClock();
-    });
-
-    afterEach(function() {
-        useRealClock();
-        jest.restoreAllMocks();
-    });
-
-    describe('constructor', function() {
-        it('should create latch with initial count', function() {
+Test.group('CountdownLatch', function() {
+    Test.group('constructor', function() {
+        Test.case('creates latch with initial count', function() {
             const latch = new CountdownLatch(3);
-            expect(latch.getCount()).toBe(3);
+            Assert.equal(latch.getCount(), 3);
         });
 
-        it('should create latch with zero count', function() {
+        Test.case('creates latch with zero count', function() {
             const latch = new CountdownLatch(0);
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(latch.getCount(), 0);
         });
     });
 
-    describe('getCount method', function() {
-        it('should return current count', function() {
+    Test.group('getCount method', function() {
+        Test.case('returns current count', function() {
             const latch = new CountdownLatch(5);
-            expect(latch.getCount()).toBe(5);
+            Assert.equal(latch.getCount(), 5);
         });
 
-        it('should return updated count after countdown', function() {
+        Test.case('returns updated count after countdown', function() {
             const latch = new CountdownLatch(3);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(2);
+            Assert.equal(latch.getCount(), 2);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(1);
+            Assert.equal(latch.getCount(), 1);
         });
     });
 
-    describe('countDown method', function() {
-        it('should decrement count', function() {
+    Test.group('countDown method', function() {
+        Test.case('decrements count', function() {
             const latch = new CountdownLatch(3);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(2);
+            Assert.equal(latch.getCount(), 2);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(1);
+            Assert.equal(latch.getCount(), 1);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(latch.getCount(), 0);
         });
 
-        it('should allow count to go below zero', function() {
+        Test.case('allows count to go below zero', function() {
             const latch = new CountdownLatch(1);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(latch.getCount(), 0);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(-1);
+            Assert.equal(latch.getCount(), -1);
         });
     });
 
-    describe('wait method', function() {
-        it('resolves immediately for a zero initial count', async function() {
+    Test.group('wait method', function() {
+        Test.case('resolves immediately for a zero initial count', async function() {
             const latch = new CountdownLatch(0);
-            // A latch of 0 is already satisfied — waiting for zero operations
+            // A latch of 0 is already satisfied: waiting for zero operations
             // completes at once, rather than hanging forever (would time out).
-            await expect(latch.wait()).resolves.toBeUndefined();
+            Assert.equal(await Promise.allSettled([latch.wait()]), [{ status: 'fulfilled', value: undefined }]);
         });
 
-        it('should resolve when count reaches zero', async function() {
+        Test.case('resolves when count reaches zero', async function() {
             const latch = new CountdownLatch(2);
 
             let resolved = false;
@@ -85,18 +78,18 @@ describe('CountdownLatch', function() {
 
             // Should not resolve yet
             await nextEventLoopTurn();
-            expect(resolved).toBe(false);
+            Assert.equal(resolved, false);
 
             latch.countDown();
             await nextEventLoopTurn();
-            expect(resolved).toBe(false);
+            Assert.equal(resolved, false);
 
             latch.countDown(); // Count reaches zero
             await waitPromise;
-            expect(resolved).toBe(true);
+            Assert.equal(resolved, true);
         });
 
-        it('should resolve multiple waiters when count reaches zero', async function() {
+        Test.case('resolves multiple waiters when count reaches zero', async function() {
             const latch = new CountdownLatch(1);
 
             let resolved1 = false;
@@ -115,20 +108,20 @@ describe('CountdownLatch', function() {
 
             // None should resolve yet
             await nextEventLoopTurn();
-            expect(resolved1).toBe(false);
-            expect(resolved2).toBe(false);
-            expect(resolved3).toBe(false);
+            Assert.equal(resolved1, false);
+            Assert.equal(resolved2, false);
+            Assert.equal(resolved3, false);
 
             latch.countDown();
 
             await Promise.all([waitPromise1, waitPromise2, waitPromise3]);
 
-            expect(resolved1).toBe(true);
-            expect(resolved2).toBe(true);
-            expect(resolved3).toBe(true);
+            Assert.equal(resolved1, true);
+            Assert.equal(resolved2, true);
+            Assert.equal(resolved3, true);
         });
 
-        it('should resolve new waiters immediately after count reaches zero', async function() {
+        Test.case('resolves new waiters immediately after count reaches zero', async function() {
             const latch = new CountdownLatch(1);
 
             latch.countDown(); // Count reaches zero
@@ -138,12 +131,12 @@ describe('CountdownLatch', function() {
                 resolved = true;
             });
 
-            expect(resolved).toBe(true);
+            Assert.equal(resolved, true);
         });
     });
 
-    describe('integration scenarios', function() {
-        it('should coordinate multiple async operations', async function() {
+    Test.group('integration scenarios', function() {
+        Test.case('coordinates multiple async operations', async function() {
             const latch = new CountdownLatch(3);
             const results: string[] = [];
 
@@ -175,14 +168,14 @@ describe('CountdownLatch', function() {
             // Ensure all operations completed
             await Promise.all(ops);
 
-            expect(results).toHaveLength(3);
-            expect(results).toContain('op1');
-            expect(results).toContain('op2');
-            expect(results).toContain('op3');
-            expect(latch.getCount()).toBe(0);
+            Assert.count(results, 3);
+            Assert.contains(results, 'op1');
+            Assert.contains(results, 'op2');
+            Assert.contains(results, 'op3');
+            Assert.equal(latch.getCount(), 0);
         });
 
-        it('should handle rapid countdown calls', async function() {
+        Test.case('handles rapid countdown calls', async function() {
             const latch = new CountdownLatch(100);
 
             let resolved = false;
@@ -196,11 +189,11 @@ describe('CountdownLatch', function() {
             }
 
             await waitPromise;
-            expect(resolved).toBe(true);
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(resolved, true);
+            Assert.equal(latch.getCount(), 0);
         });
 
-        it('should work with concurrent wait and countdown operations', async function() {
+        Test.case('works with concurrent wait and countdown operations', async function() {
             const latch = new CountdownLatch(5);
             const waitResults: boolean[] = [];
 
@@ -221,79 +214,79 @@ describe('CountdownLatch', function() {
 
             await Promise.all([...waiters, countdown()]);
 
-            expect(waitResults).toEqual([true, true, true]);
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(waitResults, [true, true, true]);
+            Assert.equal(latch.getCount(), 0);
         });
     });
 
-    describe('edge cases', function() {
-        it('should handle large initial counts', function() {
+    Test.group('edge cases', function() {
+        Test.case('handles large initial counts', function() {
             const latch = new CountdownLatch(1000000);
-            expect(latch.getCount()).toBe(1000000);
+            Assert.equal(latch.getCount(), 1000000);
 
             for(let countdownIteration = 0; countdownIteration < 1000000; countdownIteration++) {
                 latch.countDown();
             }
 
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(latch.getCount(), 0);
         });
 
-        it('should handle negative initial count', function() {
+        Test.case('handles negative initial count', function() {
             const latch = new CountdownLatch(-5);
-            expect(latch.getCount()).toBe(-5);
+            Assert.equal(latch.getCount(), -5);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(-6);
+            Assert.equal(latch.getCount(), -6);
         });
 
-        it('resolves immediately for a negative initial count', async function() {
+        Test.case('resolves immediately for a negative initial count', async function() {
             const latch = new CountdownLatch(-1);
             // Already-satisfied (count <= 0) resolves at once rather than
             // hanging. countDown still decrements the raw count as before.
-            await expect(latch.wait()).resolves.toBeUndefined();
+            Assert.equal(await Promise.allSettled([latch.wait()]), [{ status: 'fulfilled', value: undefined }]);
 
             latch.countDown();
-            expect(latch.getCount()).toBe(-2);
+            Assert.equal(latch.getCount(), -2);
         });
 
-        it('should maintain state after resolution', async function() {
+        Test.case('maintains state after resolution', async function() {
             const latch = new CountdownLatch(1);
 
             // Countdown first, then wait
             latch.countDown();
             await latch.wait();
 
-            expect(latch.getCount()).toBe(0);
+            Assert.equal(latch.getCount(), 0);
 
             // Additional countdown after resolution
             latch.countDown();
-            expect(latch.getCount()).toBe(-1);
+            Assert.equal(latch.getCount(), -1);
 
             // New waiters should still resolve immediately
             let newWaiterResolved = false;
             await latch.wait().then(function() {
                 newWaiterResolved = true;
             });
-            expect(newWaiterResolved).toBe(true);
+            Assert.equal(newWaiterResolved, true);
         });
     });
 
-    describe('promise behavior', function() {
-        it('should return different promise instances for wait calls (async function behavior)', async function() {
+    Test.group('promise behavior', function() {
+        Test.case('returns different promise instances for wait calls (async function behavior)', async function() {
             const latch = new CountdownLatch(1);
 
             const promise1 = latch.wait();
             const promise2 = latch.wait();
 
             // Since wait() is an async function, each call returns a new promise
-            expect(promise1).not.toBe(promise2);
+            Assert.notSame(promise1, promise2);
 
             // But both should resolve when latch counts down
             latch.countDown();
             await Promise.all([promise1, promise2]);
         });
 
-        it('should create new promise after latch is resolved and new instance created', async function() {
+        Test.case('creates new promise after latch is resolved and new instance created', async function() {
             const latch1 = new CountdownLatch(1);
             const promise1 = latch1.wait();
 
@@ -303,7 +296,7 @@ describe('CountdownLatch', function() {
             const latch2 = new CountdownLatch(1);
             const promise2 = latch2.wait();
 
-            expect(promise1).not.toBe(promise2);
+            Assert.notSame(promise1, promise2);
         });
     });
 });
