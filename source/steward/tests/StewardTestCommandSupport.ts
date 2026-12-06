@@ -35,6 +35,8 @@ export interface SetupInterface {
     readonly arguments: readonly string[];
     readonly directory: string;
     readonly variables?: ReadonlyMap<string, string>;
+    // The arguments node was started with, none when absent.
+    readonly executionArguments?: readonly string[];
     readonly terminal?: boolean;
     readonly tools?: ToolRunnerInterface;
     readonly machine?: MachineReaderInterface;
@@ -58,6 +60,7 @@ export async function runCommand(project: ProjectInterface, given: SetupInterfac
         standardOutput,
         standardError,
         variables: given.variables ?? new Map(),
+        ...(given.executionArguments !== undefined ? { executionArguments: given.executionArguments } : {}),
         workingDirectory: given.directory,
         standardOutputIsTerminal: given.terminal ?? false,
         clock: given.clock ?? new TestManualClock(),

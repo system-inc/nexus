@@ -113,6 +113,10 @@ export interface EnvironmentInterface {
     readonly standardError: ByteSinkInterface;
     // The process's environment variables, each name to its value.
     readonly variables: ReadonlyMap<string, string>;
+    // The arguments node itself was started with, before the steward's own entry, such as `--import tsx`: how the
+    // steward's own code was loaded, which a run built from the base reads to refuse a judge built from a cache a step
+    // can write. fromProcess hands process.execArgv; absent reads none.
+    readonly executionArguments?: readonly string[];
     // The project's root, an absolute path: a report's path and every generated file are read from it.
     readonly workingDirectory: string;
     // Decides where a report goes when no --report is given: kept back from a person's terminal, framed onto

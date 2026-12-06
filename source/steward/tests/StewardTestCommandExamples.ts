@@ -41,6 +41,7 @@ export const StewardInputs: readonly string[] = [
     'STEWARD_TASK',
     'STEWARD_BASELINE',
     'STEWARD_CACHE',
+    'STEWARD_ARTIFACTS',
     'STEWARD_REPLAY',
     'STEWARD_BUILT_FROM',
 ];

@@ -32,6 +32,7 @@ import {
 import { FirstParentStepName, orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import {
+    judgeCacheProblem,
     readInputs,
     VariableBase,
     VariableBuiltFrom,
@@ -264,6 +265,7 @@ class CommandRun implements RunStateInterface {
     // The Declaration an explain run wrote, so the words it says hold the same install as its report.
     declared: DeclarationInterface | undefined = undefined;
     readonly generatedChanged: string[] = [];
+    readonly artifactsKept = new Set<string>();
     // The first object the skeleton couldn't write. A report that doesn't read whole is no report, so a run that would
     // pass doesn't.
     reportFailure: unknown = undefined;
@@ -509,6 +511,11 @@ class CommandRun implements RunStateInterface {
             this.invocation.argumentProblem,
             validateProject(this.project),
             read.problem,
+            judgeCacheProblem(
+                this.inputs.builtFrom,
+                this.environment.variables,
+                this.environment.executionArguments ?? [],
+            ),
             this.builtFromProblem(),
             this.askedProblem(steps),
             this.proofProblem(steps),

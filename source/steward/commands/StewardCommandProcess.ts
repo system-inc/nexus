@@ -99,6 +99,7 @@ export function fromProcess(): EnvironmentInterface {
             },
         },
         variables,
+        executionArguments: [...process.execArgv],
         workingDirectory,
         standardOutputIsTerminal: process.stdout.isTTY,
         clock: SystemClock,

@@ -1,4 +1,5 @@
-// The variables a runner hands a steward, read strictly by their grammar (contract/Commands.md, Inputs).
+// The variables a runner hands a steward, read strictly by their grammar (contract/Commands.md, Inputs), and how the
+// steward itself was loaded, read for a cache a step can write (contract/Commands.md, The entry).
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
@@ -36,6 +37,8 @@ export const VariableBaseline = 'STEWARD_BASELINE';
 
 export const VariableCache = 'STEWARD_CACHE';
 
+export const VariableArtifacts = 'STEWARD_ARTIFACTS';
+
 export const VariableReplay = 'STEWARD_REPLAY';
 
 export const VariableBuiltFrom = 'STEWARD_BUILT_FROM';
@@ -50,6 +53,7 @@ export const StewardVariables: readonly string[] = [
     VariableTask,
     VariableBaseline,
     VariableCache,
+    VariableArtifacts,
     VariableReplay,
     VariableBuiltFrom,
 ];
@@ -57,6 +61,14 @@ export const StewardVariables: readonly string[] = [
 const replays: readonly ReplayType[] = ['Kept', 'None'];
 
 const builds: readonly BuiltFromType[] = ['Candidate', 'Base'];
+
+// Node's compile cache, and the variable that turns tsx's cache off, as node and tsx spell them.
+const nodeCompileCacheVariable = 'NODE_COMPILE_CACHE';
+const nodeOptionsVariable = 'NODE_OPTIONS';
+const tsxDisableCacheVariable = 'TSX_DISABLE_CACHE';
+
+// Node's flags that load a module before the entry, each given as `--flag module` or `--flag=module`.
+const moduleLoadingFlags: readonly string[] = ['--import', '--require', '-r', '--loader', '--experimental-loader'];
 
 // What the runner handed the steward, each read strictly by its grammar, once, as the run begins: nothing a step does
 // later moves them. A variable that isn't set is absent here, never a default, except event, whose absence means Ask,
@@ -81,6 +93,9 @@ export interface InputsInterface {
     // project's a layer kept only when the candidate lands, so nothing written there is expected next time. Under
     // replay None a step reads nothing from it, and still writes it as the event's rule says.
     readonly cache?: string;
+    // A directory the runner hands for what a release makes, each Artifact's file written there by its name and
+    // nothing else, never read back as input. Absent writes nothing, and the Artifacts are said in the report alone.
+    readonly artifacts?: string;
     readonly replay: ReplayType;
     // Which commit the steward was built from. Base comes only with a base, since a steward built from a commit no
     // input names would leave a reader unable to say which steward judged.
@@ -192,6 +207,13 @@ export function readInputs(
             return { inputs: none, problem };
         }
     }
+    const artifacts = variables.get(VariableArtifacts);
+    if(artifacts !== undefined) {
+        const problem = checkDirectory(VariableArtifacts, artifacts, workingDirectory);
+        if(problem !== undefined) {
+            return { inputs: none, problem };
+        }
+    }
     const replayText = variables.get(VariableReplay);
     let replay: ReplayType = 'Kept';
     if(replayText !== undefined) {
@@ -233,7 +255,106 @@ export function readInputs(
             ...(task !== undefined ? { task } : {}),
             ...(baseline !== undefined ? { baseline } : {}),
             ...(cache !== undefined ? { cache } : {}),
+            ...(artifacts !== undefined ? { artifacts } : {}),
         },
         problem: undefined,
     };
+}
+
+// NODE_OPTIONS split into arguments as node splits it: at spaces, except inside double quotes, where a backslash
+// takes the next character as it is.
+function nodeOptionsArguments(text: string): string[] {
+    const split: string[] = [];
+    let current = '';
+    let started = false;
+    let quoted = false;
+    let escaped = false;
+    for(const character of text) {
+        if(escaped) {
+            current += character;
+            escaped = false;
+        }
+        else if(quoted && character === '\\') {
+            escaped = true;
+        }
+        else if(character === '"') {
+            quoted = !quoted;
+            started = true;
+        }
+        else if(!quoted && character === ' ') {
+            if(started) {
+                split.push(current);
+            }
+            current = '';
+            started = false;
+        }
+        else {
+            current += character;
+            started = true;
+        }
+    }
+    if(started) {
+        split.push(current);
+    }
+    return split;
+}
+
+// Whether the specifier of a module node was told to load names tsx: the package by name, `tsx` or a path within it
+// such as `tsx/esm`, or a file in its installed directory, as tsx's own binary hands node
+// `.../node_modules/tsx/dist/loader.mjs`.
+function namesTsx(specifier: string): boolean {
+    if(specifier === 'tsx' || specifier.startsWith('tsx/')) {
+        return true;
+    }
+    const segments = specifier.split(/[\\/]/u);
+    return segments.some((segment, index) => segment === 'node_modules' && segments[index + 1] === 'tsx');
+}
+
+// Whether node's arguments load tsx before the entry, through any of its flags that load a module.
+function loadsTsx(nodeArguments: readonly string[]): boolean {
+    return nodeArguments.some(function(argument, index) {
+        for(const flag of moduleLoadingFlags) {
+            if(argument === flag) {
+                const specifier = nodeArguments[index + 1];
+                return specifier !== undefined && namesTsx(specifier);
+            }
+            if(argument.startsWith(`${flag}=`)) {
+                return namesTsx(argument.slice(flag.length + 1));
+            }
+        }
+        return false;
+    });
+}
+
+/*
+ * Refuses a steward built from the base whose own process may have been built from a cache a step's code can write
+ * (contract/Commands.md, The entry): node's compile cache, NODE_COMPILE_CACHE set, or tsx loaded with its cache on,
+ * named in node's execution arguments or in NODE_OPTIONS while TSX_DISABLE_CACHE isn't 1. Both caches live where a
+ * candidate's code runs, so a judge read from one may be the candidate's. A steward built from the candidate is the
+ * candidate's code already, and is never refused for this. The reason names the variable, or undefined when there is
+ * none.
+ */
+export function judgeCacheProblem(
+    builtFrom: BuiltFromType,
+    variables: ReadonlyMap<string, string>,
+    executionArguments: readonly string[],
+): string | undefined {
+    if(builtFrom !== 'Base') {
+        return undefined;
+    }
+    if(variables.has(nodeCompileCacheVariable)) {
+        return `this steward is built from the base and ${nodeCompileCacheVariable} is set, so node may have read it from a cache a step's code can write; the entry leaves ${nodeCompileCacheVariable} unset`;
+    }
+    if(variables.get(tsxDisableCacheVariable) === '1') {
+        return undefined;
+    }
+    const tsxCacheOn = `tsx with its cache on, since ${tsxDisableCacheVariable} isn't 1, so it may have read the steward from a cache a step's code can write; the entry sets ${tsxDisableCacheVariable}=1`;
+    if(loadsTsx(executionArguments)) {
+        return `this steward is built from the base, and node's execution arguments load ${tsxCacheOn}`;
+    }
+    const nodeOptions = variables.get(nodeOptionsVariable);
+    if(nodeOptions !== undefined && loadsTsx(nodeOptionsArguments(nodeOptions))) {
+        return `this steward is built from the base, and ${nodeOptionsVariable} loads ${tsxCacheOn}`;
+    }
+    return undefined;
 }

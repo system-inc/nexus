@@ -6,15 +6,18 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import { bytesAreEqual } from '@nexus/source/encoding/ByteEncoding';
+import { bytesAreEqual, bytesToHex } from '@nexus/source/encoding/ByteEncoding';
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { GuardedByteSink } from '@nexus/source/encoding/GuardedByteSink';
 import { TailBuffer } from '@nexus/source/encoding/TailBuffer';
 import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { File } from '@nexus/source/file-system/File';
+import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
+import { sha256 } from '@nexus/source/security/cryptography/Hash';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
-import { VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
+import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import { writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import type {
@@ -50,7 +53,7 @@ import type {
     UnitEndedInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
-import { isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
+import { isFileName, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
 
 // What a step's StewardCommandContext reads and changes of the run it belongs to.
@@ -67,6 +70,8 @@ export interface RunStateInterface {
     landing: LandingInterface | undefined;
     // Every generated file a step changed or removed.
     readonly generatedChanged: string[];
+    // The name of every artifact a step kept with its bytes, each one file, so a name is kept once a run.
+    readonly artifactsKept: Set<string>;
     // Says a Failure on standard error too, since a person's terminal keeps the report back.
     readonly tellFailure: (failure: FailureInterface) => void;
     // The Finding a failure of step is recorded as when it is a measurement that failed on a verify, which never fails
@@ -80,6 +85,17 @@ export interface RunStateInterface {
     // candidate's tree, copied on the run's first ask and shared by every ask after it. A tree that can't be copied throws
     // StewardCommandRefuse or StewardCommandNotNow, the same one on every ask.
     readonly candidateTree: () => string;
+}
+
+// Whether name, a path relative to tree's root with forward slashes, is still there as a file, directory or link, the
+// link itself and not where it points, so a link reaching out of the tree is judged by its own name. A name that is no
+// relative path is never in the tree.
+function pathStillExists(tree: string, name: string): boolean {
+    if(!isRelativePath(name)) {
+        return false;
+    }
+    const status = File.status(NodePath.join(tree, ...name.split('/')), { followSymbolicLinks: false });
+    return status.outcome === 'Success';
 }
 
 // Holds an event to the project's declaration, in the order a reader handed it checks, throwing at the first that
@@ -192,6 +208,45 @@ export class StewardCommandContext {
         }
     }
 
+    /*
+     * The set of things a step judges, its modules, packages or test files, read by read from a tree's own
+     * configuration (contract/Commands.md, Inputs, wall 4). Built from the base with a candidate, the set is the base's
+     * together with what the candidate adds: read from the checkout, the base's tree, and from the candidate's, it is
+     * every name the base's set holds that still exists in the candidate's tree, in the base's order, then every name
+     * the candidate's set holds that the base's doesn't, in the candidate's order, none twice. A candidate that drops a
+     * name from its configuration while keeping what it names is still judged on it, so a change can't excuse itself
+     * from a test by delisting it. Otherwise the set is read once from the tree the run judges and answered as read.
+     *
+     * stillExists says whether a name the base's set holds is still in the candidate's tree. Absent, a name is a path
+     * relative to the tree's root, with forward slashes, that is still there as a file, directory or link, the link
+     * itself and not where it points; a name that is no relative path is never there. A tree that can't be copied
+     * throws as candidateTree does.
+     */
+    judgedSet(
+        read: (tree: string) => readonly string[],
+        stillExists: (tree: string, name: string) => boolean = pathStillExists,
+    ): string[] {
+        const candidateTree = this.candidateTree();
+        if(this.inputs.builtFrom !== 'Base' || this.inputs.candidate === undefined) {
+            return [...read(candidateTree)];
+        }
+        const baseNames = read(this.workingDirectory);
+        const candidateNames = read(candidateTree);
+        const judged = new Set<string>();
+        for(const name of baseNames) {
+            if(stillExists(candidateTree, name)) {
+                judged.add(name);
+            }
+        }
+        const named = new Set(baseNames);
+        for(const name of candidateNames) {
+            if(!named.has(name)) {
+                judged.add(name);
+            }
+        }
+        return [...judged];
+    }
+
     // Writes one object while the step is open.
     private write(object: StewardReportObjectType): void {
         if(this.ended) {
@@ -290,9 +345,84 @@ export class StewardCommandContext {
         this.write({ ...event, type: 'Event' });
     }
 
-    // Records something the command produced to keep or publish, with its sha256.
+    // Records something the command produced to keep or publish, with its sha256 as handed, and writes no file: for an
+    // Artifact naming what was published elsewhere. What a step has the bytes of it keeps through keepArtifact.
     artifact(artifact: Omit<ArtifactInterface, 'type' | 'step'>): void {
         this.write({ ...artifact, type: 'Artifact', step: this.step.name });
+    }
+
+    /*
+     * Keeps something release made, with its bytes, handed as they are or as the path of a file holding them, read
+     * from the project's root when relative. Its Artifact's sha256 and byte count are read from those bytes, never
+     * handed. With STEWARD_ARTIFACTS set the bytes are written there under name too (contract/Commands.md, Inputs): the
+     * file is written whole first, beside its name and renamed into place, and the Artifact is recorded only once it is
+     * there, and an Artifact the report refuses takes its file away again, so the directory holds no file without its
+     * Artifact and the report no kept Artifact without its file. With it unset only the Artifact is recorded.
+     *
+     * name is one file name, no slash, not `.` or `..`, and a name already kept this run is refused, naming it, since
+     * it names one file. where is the public address the bytes were published to, when they were. An Artifact that
+     * names what was published elsewhere, with no bytes in hand, is recorded through artifact instead, and writes no
+     * file.
+     */
+    keepArtifact(name: string, content: Uint8Array | { readonly path: string }, where?: string): void {
+        if(this.ended) {
+            throw new StewardCommandStepEnded();
+        }
+        if(this.run.command !== 'Release') {
+            throw new Error('steward: only release keeps an artifact with its bytes');
+        }
+        if(!isFileName(name)) {
+            throw new Error(
+                `steward: an artifact's name is one file name, with no slash and not . or .., and was given ${JSON.stringify(name)}`,
+            );
+        }
+        if(this.run.artifactsKept.has(name)) {
+            throw new Error(`steward: the artifact ${name} was kept already in this run, and a name is one file`);
+        }
+        const bytes = content instanceof Uint8Array ? content : this.readArtifact(name, content.path);
+        const artifact = {
+            name,
+            bytes: bytes.length,
+            sha256: bytesToHex(sha256(bytes)),
+            ...(where !== undefined ? { where } : {}),
+        };
+        if(this.inputs.artifacts === undefined) {
+            this.artifact(artifact);
+            this.run.artifactsKept.add(name);
+            return;
+        }
+        const path = NodePath.join(NodePath.resolve(this.workingDirectory, this.inputs.artifacts), name);
+        // Atomic, so a runner reading the directory never meets half a file, and only if missing, so a file the
+        // directory already held is never taken for this run's.
+        const written = File.write(path, bytes, { atomic: true, onlyIfMissing: true });
+        if(written.outcome === 'Failure') {
+            throw new Error(
+                `steward: the artifact ${name} can't be written in ${VariableArtifacts}: ${fileSystemFailureCause(written)}`,
+            );
+        }
+        try {
+            this.artifact(artifact);
+        }
+        catch(error) {
+            const removed = File.remove(path);
+            if(removed.outcome === 'Failure') {
+                throw new Error(
+                    `steward: the artifact ${name} was refused by the report, and its file in ${VariableArtifacts} can't be removed: ${fileSystemFailureCause(removed)}`,
+                    { cause: error },
+                );
+            }
+            throw error;
+        }
+        this.run.artifactsKept.add(name);
+    }
+
+    // The bytes of the file at path, read from the project's root when relative, for the artifact name.
+    private readArtifact(name: string, path: string): Uint8Array {
+        const read = File.readBytes(NodePath.resolve(this.workingDirectory, path));
+        if(read.outcome === 'Failure') {
+            throw new Error(`steward: the artifact ${name}'s file can't be read: ${fileSystemFailureCause(read)}`);
+        }
+        return read.bytes;
     }
 
     // Records what the next run compares against, handed back to it in STEWARD_BASELINE, as JSON text. A report holds
