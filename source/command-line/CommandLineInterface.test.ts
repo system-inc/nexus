@@ -1,3 +1,7 @@
+// Dependencies - Node
+import * as NodeChildProcess from 'node:child_process';
+import * as NodePath from 'node:path';
+
 // Dependencies - Nexus
 import {
     CommandLineInterface,
@@ -8,6 +12,7 @@ import {
 } from '@nexus/source/command-line/CommandLineInterface';
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestFakeType } from '@nexus/source/testing/TestFake';
@@ -203,4 +208,60 @@ Test.group('declaredCommand', function() {
             '',
         ]);
     });
+});
+
+/*
+ * Writes a command line's file, as every ahra integration is written: a class whose one command prints that it ran,
+ * handed to runCommandLineInterface as the file loads. Beside it, a script that only imports it.
+ */
+function commandLineScripts(directory: string): { readonly commandLine: string; readonly importer: string } {
+    const commandLine = NodePath.join(directory, 'ProbeCommandLineInterface.ts');
+    const importer = NodePath.join(directory, 'Importer.ts');
+    const commandLineInterfaceModule = NodePath.join(import.meta.dirname, 'CommandLineInterface.ts');
+    Assert.succeeded(
+        File.write(
+            commandLine,
+            `import { CommandLineInterface, runCommandLineInterface } from ${JSON.stringify(commandLineInterfaceModule)};\n` +
+                'class ProbeCommandLineInterface extends CommandLineInterface {\n' +
+                "    title = 'Probe';\n" +
+                "    commands = { check: { description: 'prints that it ran', run() { console.log('ran'); } } };\n" +
+                '}\n' +
+                'runCommandLineInterface(new ProbeCommandLineInterface(), import.meta.url);\n',
+        ),
+    );
+    Assert.succeeded(File.write(importer, "import './ProbeCommandLineInterface.ts';\nconsole.log('imported');\n"));
+    return { commandLine, importer };
+}
+
+// Runs node with tsx and the given arguments, answering what it printed and how it ended.
+function runNode(nodeArguments: readonly string[]): {
+    readonly output: string;
+    readonly error: string;
+    readonly exitCode: number | null;
+} {
+    const result = NodeChildProcess.spawnSync(process.execPath, ['--import', 'tsx', ...nodeArguments], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+    });
+    return { output: result.stdout, error: result.stderr, exitCode: result.status };
+}
+
+Test.group('runCommandLineInterface', function() {
+    Test.case('runs the command line in the file node was started to run', function(testContext) {
+        const scripts = commandLineScripts(testContext.temporaryDirectory());
+        Assert.equal(runNode([scripts.commandLine, 'check']), { output: 'ran\n', error: '', exitCode: 0 });
+    });
+
+    Test.case(
+        "runs nothing in a file another script imported, whatever the importer's arguments",
+        function(testContext) {
+            const scripts = commandLineScripts(testContext.temporaryDirectory());
+            Assert.equal(runNode([scripts.importer, 'check']), { output: 'imported\n', error: '', exitCode: 0 });
+            Assert.equal(runNode([scripts.importer, 'no-such-command']), {
+                output: 'imported\n',
+                error: '',
+                exitCode: 0,
+            });
+        },
+    );
 });

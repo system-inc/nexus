@@ -13,7 +13,7 @@ import {
     readCommandArguments,
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
-import { exitProcessWithError } from '@nexus/source/system/Process';
+import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 
 /*
@@ -559,9 +559,17 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
     };
 }
 
-// Instantiate and run, with top-level error handling so a rejected promise surfaces as a readable
-// line and a non-zero status rather than an unhandled-rejection trace.
-export function runCommandLineInterface(commandLineInterface: CommandLineInterface): void {
+/*
+ * Runs the command line when the module calling this, named by its `import.meta.url`, is the program the process was
+ * started to run, with top-level error handling so a rejected promise surfaces as a readable line and a non-zero
+ * status rather than an unhandled-rejection trace. A command line's file calls this as it loads, so importing that
+ * file, to test it or to read its map, would otherwise read the importer's arguments and run a verb; imported, it
+ * runs nothing.
+ */
+export function runCommandLineInterface(commandLineInterface: CommandLineInterface, moduleUrl: string): void {
+    if(!isProcessEntryPoint(moduleUrl)) {
+        return;
+    }
     // A command prints and then often exits; blocking stdout and stderr is what lets process.exit
     // deliver everything printed before it through a pipe. See StandardStreams.
     blockStandardStreams();
