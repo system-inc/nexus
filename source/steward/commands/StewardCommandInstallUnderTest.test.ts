@@ -104,6 +104,10 @@ Test.table('pnpm installs the candidate offline', rows, async function(testConte
     const candidate = writeLoose(gitDirectory, 'Commit', commitTextOfTree(tree, 'The candidate'));
     const temporary = scratch.directory();
     const fakeRun = testContext.fake(function(_: AbortSignal, command: ToolCommandInterface) {
+        // git writes the work tree's index before the install, and passes.
+        if(command.path === '/fake/bin/git') {
+            return Promise.resolve({ code: 0 });
+        }
         command.standardOutput.write(bytesOf(row.said));
         return Promise.resolve({ code: row.code });
     });
@@ -134,8 +138,10 @@ Test.table('pnpm installs the candidate offline', rows, async function(testConte
         },
     );
     Assert.equal(ran.exit, row.exit, ran.standardError);
-    Assert.count(fakeRun.calls, 1);
-    const command = fakeRun.calls[0]?.[1];
+    // The work tree's index is written by git before the install, so pnpm's is the second call.
+    Assert.count(fakeRun.calls, 2);
+    Assert.equal(fakeRun.calls[0]?.[1].path, '/fake/bin/git');
+    const command = fakeRun.calls[1]?.[1];
     Assert.equal(command?.path, '/fake/bin/pnpm');
     Assert.equal(command?.arguments, PnpmInstallUnderTestArguments);
     Assert.equal(command?.arguments, [

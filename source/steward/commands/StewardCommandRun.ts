@@ -9,6 +9,9 @@ import * as NodePath from 'node:path';
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
+import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import {
     FlagDryRun,
@@ -68,7 +71,7 @@ import type { StewardReportObjectType } from '@nexus/source/steward/report/Stewa
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import { oneLine } from '@nexus/source/text/String';
-import { gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
+import { commonDirectoryOf, gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
 import { copyCommitTree, makeCopiedTreeWritable } from '@nexus/source/version-control/GitObjects';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
@@ -107,6 +110,17 @@ export const CandidateCopyBounds: TreeCopyBoundsInterface = {
 // its dependencies installed, as the work tree a step runs the candidate's code in.
 const candidateTreeName = 'candidate';
 const workTreeName = 'under-test';
+
+// The variables that point git at another repository, index or object store than the one it finds from where it runs,
+// left out of the git that writes the work tree's index, so it writes the work tree's own.
+const gitPlaceVariables: readonly string[] = [
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_COMMON_DIR',
+];
 
 // How the run's one copy of the candidate's tree ended: the tree's directory, or the refusal or hold every later ask
 // throws again.
@@ -345,12 +359,8 @@ class CommandRun implements RunStateInterface {
     // the machine can't write holds it for later.
     copyCandidate(candidate: string, name: string): CandidateCopiedType {
         const root = this.environment.workingDirectory;
-        let gitDirectory = gitDirectoryOf(root);
-        let source = "the checkout's history";
-        if(this.inputs.history !== undefined) {
-            gitDirectory = historyGitDirectory(root, this.inputs.history);
-            source = VariableHistory;
-        }
+        const gitDirectory = this.historyGitDirectory();
+        const source = this.inputs.history === undefined ? "the checkout's history" : VariableHistory;
         if(gitDirectory === undefined) {
             return {
                 type: 'NotCopied',
@@ -412,6 +422,15 @@ class CommandRun implements RunStateInterface {
         return { type: 'Copied', directory };
     }
 
+    // The git directory the candidate is copied from: STEWARD_HISTORY's repository's, or the checkout's own when that is
+    // unset, or undefined when there is none.
+    historyGitDirectory(): string | undefined {
+        const root = this.environment.workingDirectory;
+        return this.inputs.history === undefined
+            ? gitDirectoryOf(root)
+            : historyGitDirectory(root, this.inputs.history);
+    }
+
     // The tree a step runs the candidate's code in: the checkout, unless the steward was built from the base and a
     // candidate is named, when it is the work tree, made on the first ask through context and shared by every ask after
     // it, as is the refusal, hold or Failure that ended making it.
@@ -425,9 +444,10 @@ class CommandRun implements RunStateInterface {
 
     /*
      * Makes the work tree: the candidate's tree copied as candidateTree's is, then every directory in it given its
-     * owner's write permission while every file stays read-only, then its dependencies installed through the project's
-     * installUnderTest, handed a context of the step that asked whose underTest tools run in the tree. The copy takes the
-     * tree's path out of every text the run writes or says before the install runs, so nothing the install says names it.
+     * owner's write permission while every file stays read-only, then made a git checkout of the candidate
+     * (makeWorkTreeCheckout), then its dependencies installed through the project's installUnderTest. Both are handed a
+     * context of the step that asked whose underTest tools run in the tree. The copy takes the tree's path out of every
+     * text the run writes or says before either runs, so nothing they say names it.
      */
     async makeWorkTree(context: StewardCommandContext, candidate: string): Promise<TreeUnderTestType> {
         const copied = this.copyCandidate(candidate, workTreeName);
@@ -445,11 +465,7 @@ class CommandRun implements RunStateInterface {
                 ),
             };
         }
-        const install = this.project.installUnderTest;
-        if(install === undefined) {
-            return { type: 'Made', directory: copied.directory };
-        }
-        const installing = new StewardCommandContext(
+        const making = new StewardCommandContext(
             context.signal,
             context.step,
             this,
@@ -458,28 +474,111 @@ class CommandRun implements RunStateInterface {
         );
         let failure: Omit<FailureInterface, 'type' | 'step'> | undefined;
         try {
-            failure = await install(installing, copied.directory);
-        }
-        catch(error) {
-            if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
-                return { type: 'NotMade', thrown: error };
+            const notCheckout = await this.makeWorkTreeCheckout(making, candidate, copied.directory);
+            if(notCheckout !== undefined) {
+                return { type: 'NotMade', thrown: notCheckout };
             }
-            failure = { message: `the candidate's dependencies can't be installed: ${errorMessage(error)}` };
+            const install = this.project.installUnderTest;
+            if(install === undefined) {
+                return { type: 'Made', directory: copied.directory };
+            }
+            try {
+                failure = await install(making, copied.directory);
+            }
+            catch(error) {
+                if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
+                    return { type: 'NotMade', thrown: error };
+                }
+                failure = { message: `the candidate's dependencies can't be installed: ${errorMessage(error)}` };
+            }
         }
         finally {
-            // Whatever the install left running writes nothing more under the step's name.
-            installing.end();
+            // Whatever git or the install left running writes nothing more under the step's name.
+            making.end();
         }
-        if(installing.heldBack !== undefined) {
-            return { type: 'NotMade', thrown: installing.heldBack };
+        if(making.heldBack !== undefined) {
+            return { type: 'NotMade', thrown: making.heldBack };
         }
-        if(failure === undefined && installing.failed) {
+        if(failure === undefined && making.failed) {
             failure = { message: "the candidate's dependencies can't be installed, and the install said why above" };
         }
         if(failure !== undefined) {
             return { type: 'NotInstalled', failure };
         }
         return { type: 'Made', directory: copied.directory };
+    }
+
+    /*
+     * Makes the work tree at directory a git checkout of the candidate, so a step that asks git about its own
+     * repository is answered about the candidate: a .git of its own whose `HEAD` names the candidate, whose objects are
+     * borrowed through alternates from the history the tree was copied from, with that history's shallow list when it
+     * has one, and whose index git itself writes, `git read-tree <candidate>` run as a tool in the tree. Nothing is
+     * written into the history. Answers the hold or refusal that ends the run, or undefined once the checkout is made:
+     * a box without git, or whose git can't write the index, holds it.
+     */
+    async makeWorkTreeCheckout(
+        making: StewardCommandContext,
+        candidate: string,
+        directory: string,
+    ): Promise<StewardCommandRefuse | StewardCommandNotNow | undefined> {
+        const gitDirectory = this.historyGitDirectory();
+        if(gitDirectory === undefined) {
+            return new StewardCommandRefuse(
+                `the history the candidate ${candidate} was copied from can't be found again, so the work tree can't borrow its objects`,
+            );
+        }
+        if(this.environment.tools?.find('git') === undefined) {
+            return new StewardCommandNotNow(
+                `git isn't on the path, and the work tree is made a git checkout of the candidate ${candidate} with it`,
+            );
+        }
+        const common = commonDirectoryOf(gitDirectory);
+        const files = new Map<string, string>([
+            ['HEAD', `${candidate}\n`],
+            ['config', '[core]\n\trepositoryformatversion = 0\n\tbare = false\n'],
+            ['objects/info/alternates', `${NodePath.resolve(common, 'objects')}\n`],
+        ]);
+        const shallow = File.readText(NodePath.join(common, 'shallow'));
+        if(shallow.outcome === 'Success') {
+            files.set('shallow', shallow.text);
+        }
+        const dotGit = NodePath.join(directory, '.git');
+        for(const [path, text] of files) {
+            const written = File.write(NodePath.join(dotGit, ...path.split('/')), text, { createDirectories: true });
+            if(written.outcome === 'Failure') {
+                return new StewardCommandNotNow(
+                    `the work tree's git can't be written in the run's scratch: ${fileSystemFailureCause(written)}`,
+                );
+            }
+        }
+        const references = Directory.create(NodePath.join(dotGit, 'refs', 'heads'));
+        if(references.outcome === 'Failure') {
+            return new StewardCommandNotNow(
+                `the work tree's git can't be written in the run's scratch: ${fileSystemFailureCause(references)}`,
+            );
+        }
+        let result;
+        try {
+            result = await making.runTool({
+                name: 'git',
+                arguments: ['read-tree', candidate],
+                underTest: true,
+                unset: gitPlaceVariables,
+            });
+        }
+        catch(error) {
+            if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
+                return error;
+            }
+            throw error;
+        }
+        if(result.failed()) {
+            const said = result.lines()?.at(-1);
+            return new StewardCommandNotNow(
+                `git read-tree exited ${String(result.exitCode)}, so the work tree's index wasn't written${said === undefined ? '' : `: ${said}`}`,
+            );
+        }
+        return undefined;
     }
 
     // The run's own scratch, made on first use in the temporary directory the environment names, which must lie

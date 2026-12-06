@@ -5,8 +5,9 @@
  * tree is made once and installed once, however many asks and however many at once, keeps its files read-only while a
  * step adds what it makes, and its path is said nowhere. Built from the candidate, or with no candidate, the tree under
  * test is the checkout, and nothing is copied or installed. A tree that can't be copied refuses the run, an install the
- * box can't do holds it, and an install that failed fails every ask the same way. The candidate's read-only copy is
- * said nowhere either.
+ * box can't do holds it, and an install that failed fails every ask the same way. The work tree is a git checkout of the
+ * candidate, its objects borrowed from the history with nothing written there, and a box without git holds the run.
+ * The candidate's read-only copy holds no git and is said nowhere either.
  */
 
 // Dependencies - Node
@@ -23,7 +24,7 @@ import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardComm
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandStepFailed } from '@nexus/source/steward/commands/StewardCommandStepFailed';
 import type { ToolCommandInterface, ToolRunnerInterface } from '@nexus/source/steward/commands/StewardCommandTools';
-import { runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
+import { findOnPath, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import {
     bytesOf,
@@ -108,17 +109,31 @@ function layHistory(baseFiles: FilesType, candidateFiles: FilesType): HistoryInt
     return { root, base, candidate };
 }
 
-// The variables of a steward built from the base, judging candidate.
+// The variables of a steward built from the base, judging candidate, with git kept from the machine's own
+// configuration.
 function builtFromBase(history: HistoryInterface): ReadonlyMap<string, string> {
     return new Map([
         ['STEWARD_BASE', history.base],
         ['STEWARD_CANDIDATE', history.candidate],
         ['STEWARD_BUILT_FROM', 'Base'],
+        ['GIT_CONFIG_NOSYSTEM', '1'],
+        ['GIT_CONFIG_GLOBAL', '/dev/null'],
     ]);
 }
 
-// Runs node for real, the one program a test here starts, found as the node running the test.
-const nodeRunner: ToolRunnerInterface = {
+// Runs node and git for real, the programs a test here starts: node as the one running the test, git from the path.
+const programRunner: ToolRunnerInterface = {
+    find: function(name: string): string | undefined {
+        if(name === 'node') {
+            return process.execPath;
+        }
+        return name === 'git' ? findOnPath('git', process.env.PATH) : undefined;
+    },
+    run: runToolCommand,
+};
+
+// Runs node for real and finds no git, as a box without it.
+const nodeOnlyRunner: ToolRunnerInterface = {
     find: function(name: string): string | undefined {
         return name === 'node' ? process.execPath : undefined;
     },
@@ -170,7 +185,7 @@ Test.group("a candidate's code, judged by a steward built from the base", functi
                     arguments: ['verify'],
                     directory: history.root,
                     variables: builtFromBase(history),
-                    tools: nodeRunner,
+                    tools: programRunner,
                     temporaryDirectory: scratch.directory(),
                 },
             );
@@ -231,7 +246,7 @@ Test.group("a candidate's code, judged by a steward built from the base", functi
             arguments: ['verify'],
             directory: history.root,
             variables: builtFromBase(history),
-            tools: nodeRunner,
+            tools: programRunner,
             temporaryDirectory: scratch.directory(),
         });
         Assert.equal(ran.exit, 0, ran.standardError);
@@ -292,8 +307,15 @@ Test.group('the work tree', function() {
         Assert.startsWith(tree, temporary, "the work tree isn't in the run's scratch");
         Assert.equal(trees, [tree, tree, tree, tree]);
         Assert.equal(
-            fakeRun.calls.map((call: readonly [AbortSignal, ToolCommandInterface]) => call[1].directory),
-            [tree, NodePath.join(tree, 'packages')],
+            fakeRun.calls.map((call: readonly [AbortSignal, ToolCommandInterface]) => [
+                call[1].path,
+                call[1].directory,
+            ]),
+            [
+                ['/fake/bin/git', tree],
+                ['/fake/bin/node', tree],
+                ['/fake/bin/node', NodePath.join(tree, 'packages')],
+            ],
         );
         Assert.equal(namesIn(temporary), [], "the run's scratch wasn't removed as it ended");
     });
@@ -325,6 +347,7 @@ Test.group('the work tree', function() {
                 arguments: ['verify'],
                 directory: history.root,
                 variables: builtFromBase(history),
+                tools: fakeToolRunner(exitsAtOnce),
                 temporaryDirectory: scratch.directory(),
             },
         );
@@ -342,6 +365,9 @@ Test.group('the work tree', function() {
         const history = layHistory({ 'README.md': 'base\n' }, { 'README.md': 'candidate\n' });
         let spelled: readonly string[] = [];
         const fakeRun = testContext.fake(function(_: AbortSignal, command: ToolCommandInterface) {
+            if(command.path === '/fake/bin/git') {
+                return Promise.resolve({ code: 0 });
+            }
             command.standardError.write(bytesOf(`${NodePath.join(command.directory, 'test.mjs')}:1 failed\n`));
             return Promise.resolve({ code: 1 });
         });
@@ -387,7 +413,112 @@ Test.group('the work tree', function() {
     });
 });
 
+// Every entry under directory, each with its bytes or its kind, so a listing taken before a run and one taken after
+// differ when anything under it was written.
+function snapshotOf(directory: string): string[] {
+    const listed = Directory.list(directory, { recursive: true });
+    Assert.succeeded(listed);
+    return listed.entries.map(function(entry) {
+        if(entry.type !== 'File') {
+            return `${entry.name} ${entry.type}`;
+        }
+        const read = File.readText(NodePath.join(directory, entry.name));
+        return `${entry.name} ${read.outcome === 'Success' ? read.text : 'unreadable'}`;
+    });
+}
+
+Test.group("the work tree's git", function() {
+    // git, run in the work tree, answers about the candidate: its files, a clean status but for what a step made, and
+    // the candidate as `HEAD`. The history the objects are borrowed from is left as it was.
+    Test.case('is a checkout of the candidate, nothing written into the history', async function() {
+        const history = layHistory({ 'README.md': 'base\n' }, { 'README.md': 'candidate\n', 'source/a.mjs': '' });
+        const before = snapshotOf(NodePath.join(history.root, '.git'));
+        const said: string[] = [];
+        const git = async function(context: StewardCommandContext, given: readonly string[]): Promise<void> {
+            const result = await context.runTool({ name: 'git', arguments: given, underTest: true });
+            said.push(`${given.join(' ')}: ${result.failed() ? 'failed' : result.outputText().trim()}`);
+        };
+        const ran = await runCommand(
+            {
+                name: 'example',
+                verify: {
+                    steps: [
+                        stepOf('Git', 'Test', async function(context: StewardCommandContext) {
+                            const tree = await context.treeUnderTest();
+                            Assert.succeeded(File.write(NodePath.join(tree, 'made.txt'), 'made\n'));
+                            await git(context, ['ls-files']);
+                            await git(context, ['status', '--porcelain']);
+                            await git(context, ['rev-parse', 'HEAD']);
+                            return undefined;
+                        }),
+                    ],
+                },
+            },
+            {
+                arguments: ['verify'],
+                directory: history.root,
+                variables: builtFromBase(history),
+                tools: programRunner,
+                temporaryDirectory: scratch.directory(),
+            },
+        );
+        Assert.equal(ran.exit, 0, ran.standardError);
+        Assert.equal(said, [
+            'ls-files: README.md\nsource/a.mjs',
+            'status --porcelain: ?? made.txt',
+            `rev-parse HEAD: ${history.candidate}`,
+        ]);
+        Assert.equal(snapshotOf(NodePath.join(history.root, '.git')), before, 'something was written into the history');
+    });
+
+    // A box without git can't make the work tree a checkout, so it holds the run for another box.
+    Test.case('holds the run on a box without git', async function() {
+        const history = layHistory(passingFiles, passingFiles);
+        const ran = await runCommand(
+            { name: 'example', verify: { steps: [testsStep] } },
+            {
+                arguments: ['verify'],
+                directory: history.root,
+                variables: builtFromBase(history),
+                tools: nodeOnlyRunner,
+                temporaryDirectory: scratch.directory(),
+            },
+        );
+        Assert.equal(ran.exit, 75, ran.standardError);
+        Assert.contains(ran.standardError, "git isn't on the path");
+    });
+});
+
 Test.group("the candidate's read-only copy", function() {
+    // The copy a step reads is the candidate's tree alone, with no git of its own.
+    Test.case('holds no git', async function() {
+        const history = layHistory({ 'README.md': 'base\n' }, { 'README.md': 'candidate\n' });
+        let names: string[] = [];
+        const ran = await runCommand(
+            {
+                name: 'example',
+                verify: {
+                    steps: [
+                        stepOf('Reader', 'Test', async function(context: StewardCommandContext) {
+                            await context.treeUnderTest();
+                            names = namesIn(context.candidateTree());
+                            return undefined;
+                        }),
+                    ],
+                },
+            },
+            {
+                arguments: ['verify'],
+                directory: history.root,
+                variables: builtFromBase(history),
+                tools: programRunner,
+                temporaryDirectory: scratch.directory(),
+            },
+        );
+        Assert.equal(ran.exit, 0, ran.standardError);
+        Assert.equal(names, ['README.md']);
+    });
+
     // A step names a path inside the copy in its Failure: the report and the Failure said on standard error read it
     // relative to the copy.
     Test.case('is named nowhere the run writes or says', async function() {
