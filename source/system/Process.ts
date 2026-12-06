@@ -1,5 +1,9 @@
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
+import * as NodeUrl from 'node:url';
+
+// Dependencies - Nexus
+import { File } from '@nexus/source/file-system/File';
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
 function standardStreamsShareDestination(): boolean {
@@ -32,4 +36,29 @@ export function exitProcessWithError(message: string): never {
         console.log(message.split('\n')[0]);
     }
     process.exit(1);
+}
+
+/**
+ * Whether the module at `moduleUrl` (its `import.meta.url`) is the program this process was started to
+ * run, rather than a module something else imported. A script runs its work only behind this check, so
+ * importing it, to test it or to read what it declares, never posts, writes or reads a secret.
+ *
+ * `import.meta.main` would say this, but under tsx it is undefined both as the entry and as an import,
+ * so the check compares real paths instead: the script node was given and the module's own file, each
+ * resolved through symbolic links, so a relative path, another working directory or a linked checkout
+ * still match. When either path can't be resolved the module can't be shown to be the entry, and the
+ * answer is false, the side that runs nothing.
+ */
+export function isProcessEntryPoint(moduleUrl: string): boolean {
+    const entryPath = process.argv[1];
+    if(entryPath === undefined) {
+        return false;
+    }
+    const entryFile = File.realPath(entryPath);
+    const moduleFile = File.realPath(NodeUrl.fileURLToPath(moduleUrl));
+    return (
+        entryFile.outcome === 'Success' &&
+        moduleFile.outcome === 'Success' &&
+        entryFile.realPath === moduleFile.realPath
+    );
 }

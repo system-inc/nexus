@@ -60,6 +60,64 @@ function runSeparate(testContext: TestContext): RefusalRunInterface {
     return { exitCode: result.status, joined: '', output: result.stdout, error: result.stderr };
 }
 
+// Writes a module that prints whether it is the entry point, and a script that only imports it.
+function entryPointScripts(directory: string): { readonly answer: string; readonly importer: string } {
+    const answer = NodePath.join(directory, 'Answer.ts');
+    const importer = NodePath.join(directory, 'Importer.ts');
+    const processModule = NodePath.join(import.meta.dirname, 'Process.ts');
+    NodeFileSystem.writeFileSync(
+        answer,
+        `import { isProcessEntryPoint } from ${JSON.stringify(processModule)};\n` +
+            "console.log('entry: ' + String(isProcessEntryPoint(import.meta.url)));\n",
+    );
+    NodeFileSystem.writeFileSync(importer, "import './Answer.ts';\n");
+    return { answer, importer };
+}
+
+// Runs node with tsx and the given arguments, answering what it printed.
+function runNode(nodeArguments: readonly string[]): string {
+    const result = NodeChildProcess.spawnSync(process.execPath, ['--import', 'tsx', ...nodeArguments], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+    });
+    Assert.equal(result.stderr, '');
+    Assert.equal(result.status, 0);
+    return result.stdout;
+}
+
+Test.group('isProcessEntryPoint', function() {
+    Test.case('answers true in the script node was started to run', function(testContext) {
+        const scripts = entryPointScripts(testContext.temporaryDirectory());
+        Assert.equal(runNode([scripts.answer]), 'entry: true\n');
+    });
+
+    Test.case('answers false in a module another script imported', function(testContext) {
+        const scripts = entryPointScripts(testContext.temporaryDirectory());
+        Assert.equal(runNode([scripts.importer]), 'entry: false\n');
+    });
+
+    Test.case('answers true when the script was given by a relative path', function(testContext) {
+        const scripts = entryPointScripts(testContext.temporaryDirectory());
+        Assert.equal(runNode([NodePath.relative(process.cwd(), scripts.answer)]), 'entry: true\n');
+    });
+
+    Test.case('answers true when the script was given through a symbolic link to it', function(testContext) {
+        const directory = testContext.temporaryDirectory();
+        const scripts = entryPointScripts(directory);
+        const link = NodePath.join(directory, 'Linked.ts');
+        NodeFileSystem.symlinkSync(scripts.answer, link);
+        Assert.equal(runNode([link]), 'entry: true\n');
+    });
+
+    Test.case('answers false when node was given no script at all', function(testContext) {
+        const scripts = entryPointScripts(testContext.temporaryDirectory());
+        Assert.equal(
+            runNode(['--input-type=module', '--eval', `await import(${JSON.stringify(scripts.answer)});`]),
+            'entry: false\n',
+        );
+    });
+});
+
 Test.group('exitProcessWithError', function() {
     Test.case('prints the refusal once where stdout and stderr reach the same file', function(testContext) {
         const run = runJoined(testContext);
