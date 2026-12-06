@@ -248,6 +248,41 @@ const runs = {
             'Test.afterAll(function() { closed = true; });',
         ].join('\n'),
     ),
+    // A setup module the file imports registers its teardown as it loads, before the file's own afterAll, which reads
+    // what that teardown closes: hooks run last registered first, so the file's own runs while the worker is open.
+    teardownUnwindsInReverse: runPlanted(
+        'TeardownUnwindsInReverse',
+        [
+            "import { worker } from './tests/WorkerSetup.ts';",
+            "Test.case('uses the worker', function() { Assert.true(worker.open); });",
+            "Test.afterAll(function() { if(!worker.open) { throw new Error('no worker under test'); } });",
+        ].join('\n'),
+        {},
+        {
+            'WorkerSetup.ts': [
+                "import { Test } from '@nexus/source/testing/Test';",
+                'export const worker = { open: true };',
+                'Test.afterAll(function() { worker.open = false; });',
+            ].join('\n'),
+        },
+    ),
+    // A group's afterAll and afterEach hooks, and the file's own afterEach, each run last registered first.
+    hooksRunLastRegisteredFirst: runPlanted(
+        'HooksRunLastRegisteredFirst',
+        [
+            'const order: string[] = [];',
+            "Test.afterEach(function() { order.push('file each 1'); });",
+            "Test.afterEach(function() { order.push('file each 2'); });",
+            "Test.group('scope', function() {",
+            "    Test.afterEach(function() { order.push('group each 1'); });",
+            "    Test.afterEach(function() { order.push('group each 2'); });",
+            "    Test.afterAll(function() { order.push('group all 1'); });",
+            "    Test.afterAll(function() { order.push('group all 2'); });",
+            "    Test.case('first', function() { Assert.true(true); });",
+            '});',
+            "Test.afterAll(function() { Assert.equal(order, ['group each 2', 'group each 1', 'file each 2', 'file each 1', 'group all 2', 'group all 1']); });",
+        ].join('\n'),
+    ),
     // A variable set while the file loads, as a module's native binding sets one, is ground the file starts on.
     setsVariableAsItLoads: runPlanted(
         'SetsVariableAsItLoads',
@@ -570,6 +605,19 @@ void NodeTest.describe('the seal', function() {
             ['Passed'],
         );
     });
+
+    void NodeTest.test("runs a setup module's afterAll after the file's own, the reverse of setup", async function() {
+        const run = await runs.teardownUnwindsInReverse;
+        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+    });
+
+    void NodeTest.test(
+        'runs afterAll and afterEach hooks last registered first, in a group and at the file',
+        async function() {
+            const run = await runs.hooksRunLastRegisteredFirst;
+            NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        },
+    );
 
     void NodeTest.test(
         'looks from the first registration, so a variable set as the file loads is not a leak',

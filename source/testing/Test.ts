@@ -273,11 +273,20 @@ let groupDepth = 0;
 // The names of the test groups registration is inside now, outermost first, so a case knows its whole path.
 const groupPath: string[] = [];
 
+// An afterEach hook and the file it was registered in, whose file system seal it runs under.
+interface EachHookInterface {
+    readonly hook: TestHookType;
+    readonly file: string | undefined;
+}
+
 // A test group as its body registers: whether its cases run at once, and the concurrent cases of a group that isn't,
 // held to run after its sequential ones.
 interface GroupFrameInterface {
     readonly concurrent: boolean;
     readonly deferredConcurrentCases: (() => void)[];
+    // The group's afterAll and afterEach hooks in the order registered, each run last registered first.
+    readonly afterAllHooks: TestHookType[];
+    readonly afterEachHooks: EachHookInterface[];
 }
 
 const groupFrames: GroupFrameInterface[] = [];
@@ -347,6 +356,8 @@ interface FileSealInterface {
     // Its afterAll hooks outside every test group, run before its seal looks for leaks, so a handle a file closes in its
     // last hook counts as closed.
     readonly afterAllHooks: TestHookType[];
+    // Its afterEach hooks outside every test group, in the order registered.
+    readonly afterEachHooks: EachHookInterface[];
     // The environment before the file loaded, which the file may also put back as it ends.
     readonly environmentBeforeLoad: ReadonlyMap<string, string | undefined>;
     testsRegistered: number;
@@ -360,11 +371,14 @@ let currentFileSeal: FileSealInterface | undefined;
 // What the process held when the last seal looked, so each leak is charged once, to the first file it shows after.
 let sealBaseline = takeTestSealSnapshot(process.argv[1]);
 
-// Runs a file's own afterAll hooks, then answers why it fails, or undefined when it held a test and left nothing behind.
-async function closeOneFileSeal(seal: FileSealInterface): Promise<string | undefined> {
-    closedFileSeals.add(seal);
+/*
+ * Runs hooks last registered first, as a stack of finally blocks unwinds, so what a hook set up after another is torn
+ * down before it: a setup module a file imports registers its teardown first, and the file's own hooks that use what
+ * it made run before it. Every hook runs even when one throws, and the first thrown is answered.
+ */
+async function runHooksInReverse(hooks: readonly TestHookType[]): Promise<unknown> {
     let firstError: unknown;
-    for(const hook of seal.afterAllHooks) {
+    for(const hook of hooks.toReversed()) {
         try {
             await hook();
         }
@@ -372,6 +386,13 @@ async function closeOneFileSeal(seal: FileSealInterface): Promise<string | undef
             firstError ??= error;
         }
     }
+    return firstError;
+}
+
+// Runs a file's own afterAll hooks, then answers why it fails, or undefined when it held a test and left nothing behind.
+async function closeOneFileSeal(seal: FileSealInterface): Promise<string | undefined> {
+    closedFileSeals.add(seal);
+    const firstError = await runHooksInReverse(seal.afterAllHooks);
     const leaks = await testSealLeaks(sealBaseline, seal.environmentBeforeLoad, goldenWrites);
     sealBaseline = takeTestSealSnapshot(seal.testFile);
     const name = seal.testFile === undefined ? 'the file' : NodePath.basename(seal.testFile);
@@ -431,6 +452,7 @@ function fileSeal(): FileSealInterface {
     const seal: FileSealInterface = {
         testFile,
         afterAllHooks: [],
+        afterEachHooks: [],
         environmentBeforeLoad: sealBaseline.environment,
         testsRegistered: 0,
     };
@@ -640,7 +662,12 @@ function group(name: string, optionsOrBody: TestGroupOptionsInterface | (() => v
         groupSkipReason = options.skip ?? groupSkipReason;
         groupDepth++;
         groupPath.push(name);
-        const frame: GroupFrameInterface = { concurrent, deferredConcurrentCases: [] };
+        const frame: GroupFrameInterface = {
+            concurrent,
+            deferredConcurrentCases: [],
+            afterAllHooks: [],
+            afterEachHooks: [],
+        };
         groupFrames.push(frame);
         // Read as unknown, so an async body that was typed as returning nothing is still caught.
         const run: () => unknown = body;
@@ -1066,19 +1093,27 @@ function beforeAll(hook: TestHookType): void {
     });
 }
 
-// Runs after the last test case of the file, or of the test group it is called in. The file's own run before the seal looks
-// for leaks.
+// Runs after the last test case of the file, or of the test group it is called in, last registered first. The file's
+// own run before the seal looks for leaks.
 function afterAll(hook: TestHookType): void {
     if(groupSkipReason !== undefined) {
         return;
     }
-    if(groupDepth === 0) {
+    const frame = groupFrames.at(-1);
+    if(groupDepth === 0 || frame === undefined) {
         fileSeal().afterAllHooks.push(hook);
         return;
     }
-    NodeTest.after(async function() {
-        await hook();
-    });
+    // One node:test hook runs the group's own list, since node:test runs a suite's hooks in the order registered.
+    if(frame.afterAllHooks.length === 0) {
+        NodeTest.after(async function() {
+            const firstError = await runHooksInReverse(frame.afterAllHooks);
+            if(firstError !== undefined) {
+                throw thrownAsError(firstError);
+            }
+        });
+    }
+    frame.afterAllHooks.push(hook);
 }
 
 // Runs before each test case of the file, or of the test group it is called in, under the file system seal.
@@ -1092,15 +1127,28 @@ function beforeEach(hook: TestHookType): void {
     });
 }
 
-// Runs after each test case of the file, or of the test group it is called in, under the file system seal.
+// Runs after each test case of the file, or of the test group it is called in, last registered first, each under the
+// file system seal.
 function afterEach(hook: TestHookType): void {
     if(groupSkipReason !== undefined) {
         return;
     }
-    const hookFile = callSite()?.path;
-    NodeTest.afterEach(async function(nodeTestContext) {
-        await runWithFileSystemPolicy(hookFileSystemPolicy(nodeTestContext, hookFile), hook);
-    });
+    const frame = groupFrames.at(-1);
+    const hooks = groupDepth === 0 || frame === undefined ? fileSeal().afterEachHooks : frame.afterEachHooks;
+    // One node:test hook runs the scope's own list, since node:test runs a suite's hooks in the order registered.
+    if(hooks.length === 0) {
+        NodeTest.afterEach(async function(nodeTestContext) {
+            const firstError = await runHooksInReverse(
+                hooks.map(function(each) {
+                    return () => runWithFileSystemPolicy(hookFileSystemPolicy(nodeTestContext, each.file), each.hook);
+                }),
+            );
+            if(firstError !== undefined) {
+                throw thrownAsError(firstError);
+            }
+        });
+    }
+    hooks.push({ hook, file: callSite()?.path });
 }
 
 // A test file's structure, as one object beside `Assert`: its groups, its cases, and the four hooks.
