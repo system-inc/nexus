@@ -1,0 +1,326 @@
+/*
+ * Checks the test's seal on the file system against real temporary directories: one the policy allows, and one outside
+ * it standing in for the rest of the machine, so no case reads anything of the machine's own. The home directory is
+ * set to a third, so the lines that write it as ~ say the same on every machine.
+ */
+
+// Dependencies - Node
+import * as NodeAsyncHooks from 'node:async_hooks';
+import * as NodeFileSystem from 'node:fs';
+import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
+import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
+import { fileSystemPolicyRefusal, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import type { TestContext } from '@nexus/source/testing/Test';
+import { Test } from '@nexus/source/testing/Test';
+
+// The places a case works in: a directory the policy allows, one outside it, and what the policy told the case.
+interface SealedPlacesInterface {
+    readonly inside: string;
+    readonly outside: string;
+    readonly lines: readonly string[];
+    // Adds a line the policy told to lines.
+    readonly record: (line: string) => void;
+}
+
+// Makes the case's places, with the home directory moved to a directory of its own.
+function sealedPlaces(testContext: TestContext): SealedPlacesInterface {
+    testContext.setEnvironmentVariable('HOME', testContext.temporaryDirectory());
+    const lines: string[] = [];
+    return {
+        inside: testContext.temporaryDirectory(),
+        outside: testContext.temporaryDirectory(),
+        lines,
+        record: function(line) {
+            lines.push(line);
+        },
+    };
+}
+
+// Runs work under a policy that reads and writes only inside, telling its lines to places.record.
+function runSealed<Result>(places: SealedPlacesInterface, mode: FileSystemPolicyModeType, work: () => Result): Result {
+    return runWithFileSystemPolicy(
+        {
+            caseName: 'the case',
+            mode,
+            readRoots: [places.inside],
+            writeRoots: [places.inside],
+            record: places.record,
+        },
+        work,
+    );
+}
+
+// The call site a line names for a call made from this file: the file, relative to the working directory, and a line.
+const thisFileCallSite = new RegExp(
+    `, ${RegExp.escape(NodePath.relative(process.cwd(), import.meta.filename))}:\\d+\\)$`,
+    'u',
+);
+
+// Runs work in the context the file loaded in, outside every case, so outside the policy the runner runs each case under.
+const outsideEveryCase = NodeAsyncHooks.AsyncLocalStorage.snapshot();
+
+Test.group('FileSystemPolicy', function() {
+    Test.case('answers undefined outside any policy, whatever the path', function() {
+        outsideEveryCase(function() {
+            Assert.missing(fileSystemPolicyRefusal('Read', 'File.readText', 'Read', '/anywhere/at/all'));
+            Assert.missing(fileSystemPolicyRefusal('Write', 'File.write', 'Write', '/anywhere/at/all'));
+        });
+    });
+
+    Test.group('in report mode', function() {
+        Test.case(
+            'lets a read outside the roots go ahead and tells the case the path and the call site',
+            function(testContext) {
+                const places = sealedPlaces(testContext);
+                const path = NodePath.join(places.outside, 'Sample.txt');
+                Assert.succeeded(File.write(path, 'text'));
+
+                const read = runSealed(places, 'Report', function() {
+                    return File.readText(path);
+                });
+
+                Assert.equal(read, { outcome: 'Success', text: 'text' });
+                Assert.count(places.lines, 1);
+                Assert.startsWith(
+                    Assert.exists(places.lines[0]),
+                    `would refuse: read outside the project: ${path} (File.readText, `,
+                );
+                Assert.matches(Assert.exists(places.lines[0]), thisFileCallSite);
+            },
+        );
+
+        Test.case('tells nothing for a read or a write inside the roots', function(testContext) {
+            const places = sealedPlaces(testContext);
+            const path = NodePath.join(places.inside, 'One', 'Two', 'Sample.txt');
+
+            runSealed(places, 'Report', function() {
+                Assert.succeeded(File.write(path, 'text', { createDirectories: true }));
+                Assert.succeeded(File.readText(path));
+                Assert.succeeded(Directory.list(places.inside, { recursive: true }));
+                Assert.true(File.exists(path));
+            });
+
+            Assert.empty(places.lines);
+        });
+
+        Test.case('judges a write by the write roots, not the read roots', function(testContext) {
+            const places = sealedPlaces(testContext);
+            const readOnly = places.outside;
+            const path = NodePath.join(readOnly, 'Sample.txt');
+
+            const written = runWithFileSystemPolicy(
+                {
+                    caseName: 'the case',
+                    mode: 'Report',
+                    readRoots: [places.inside, readOnly],
+                    writeRoots: [places.inside],
+                    record: places.record,
+                },
+                function() {
+                    Assert.true(File.missing(path));
+                    return File.write(path, 'text');
+                },
+            );
+
+            Assert.succeeded(written);
+            Assert.count(places.lines, 1);
+            Assert.startsWith(
+                Assert.exists(places.lines[0]),
+                `would refuse: write outside the case's temporary directories: ${path} (File.write, `,
+            );
+        });
+
+        Test.case('judges a symbolic link inside a root by the real path it leads to', function(testContext) {
+            const places = sealedPlaces(testContext);
+            const target = NodePath.join(places.outside, 'Target.txt');
+            const link = NodePath.join(places.inside, 'Link');
+            Assert.succeeded(File.write(target, 'text'));
+            // The module leaves links out, so the case makes its own through node:fs.
+            NodeFileSystem.symlinkSync(target, link);
+
+            runSealed(places, 'Report', function() {
+                Assert.succeeded(File.readText(link));
+            });
+
+            Assert.count(places.lines, 1);
+            Assert.startsWith(Assert.exists(places.lines[0]), `would refuse: read outside the project: ${link} (`);
+        });
+
+        Test.case('judges a relative path against the working directory', function(testContext) {
+            const places = sealedPlaces(testContext);
+
+            runSealed(places, 'Report', function() {
+                Assert.true(File.missing('Absent-from-the-working-directory.txt'));
+            });
+
+            Assert.count(places.lines, 1);
+            Assert.startsWith(
+                Assert.exists(places.lines[0]),
+                `would refuse: read outside the project: ${NodePath.resolve('Absent-from-the-working-directory.txt')} (File.missing, `,
+            );
+        });
+
+        Test.case('writes a path in the home directory with ~', function(testContext) {
+            const places = sealedPlaces(testContext);
+            const home = Assert.exists(process.env.HOME);
+
+            runSealed(places, 'Report', function() {
+                Assert.true(File.missing(NodePath.join(home, '.gitconfig')));
+            });
+
+            Assert.count(places.lines, 1);
+            Assert.startsWith(
+                Assert.exists(places.lines[0]),
+                'would refuse: read outside the project: ~/.gitconfig (File.missing, ',
+            );
+        });
+
+        Test.case(
+            'checks both ends of a move, and reads the source and writes the target of a copy',
+            function(testContext) {
+                const places = sealedPlaces(testContext);
+                const inside = NodePath.join(places.inside, 'Inside.txt');
+                const outside = NodePath.join(places.outside, 'Outside.txt');
+                Assert.succeeded(File.write(inside, 'text'));
+
+                runSealed(places, 'Report', function() {
+                    Assert.succeeded(File.move(inside, outside));
+                    Assert.succeeded(File.copy(outside, inside));
+                });
+
+                Assert.count(places.lines, 2);
+                Assert.startsWith(
+                    Assert.exists(places.lines[0]),
+                    `would refuse: write outside the case's temporary directories: ${outside} (File.move, `,
+                );
+                Assert.startsWith(
+                    Assert.exists(places.lines[1]),
+                    `would refuse: read outside the project: ${outside} (File.copy, `,
+                );
+            },
+        );
+
+        Test.case('holds each piece of work to its own policy while they run at once', async function(testContext) {
+            const first = testContext.temporaryDirectory();
+            const second = testContext.temporaryDirectory();
+            const firstLines: string[] = [];
+            const secondLines: string[] = [];
+            // Each reads the other's directory after a turn of the event loop, so the two interleave.
+            const readAfterATurn = async function(path: string): Promise<void> {
+                await new Promise(function(resolve) {
+                    setImmediate(resolve);
+                });
+                File.exists(path);
+            };
+
+            await Promise.all([
+                runWithFileSystemPolicy(
+                    {
+                        caseName: 'first',
+                        mode: 'Report',
+                        readRoots: [first],
+                        writeRoots: [first],
+                        record: function(line) {
+                            firstLines.push(line);
+                        },
+                    },
+                    function() {
+                        return readAfterATurn(second);
+                    },
+                ),
+                runWithFileSystemPolicy(
+                    {
+                        caseName: 'second',
+                        mode: 'Report',
+                        readRoots: [second],
+                        writeRoots: [second],
+                        record: function(line) {
+                            secondLines.push(line);
+                        },
+                    },
+                    function() {
+                        return readAfterATurn(first);
+                    },
+                ),
+            ]);
+
+            Assert.count(firstLines, 1);
+            Assert.contains(Assert.exists(firstLines[0]), second);
+            Assert.count(secondLines, 1);
+            Assert.contains(Assert.exists(secondLines[0]), first);
+        });
+    });
+
+    Test.group('in refusal mode', function() {
+        Test.case('answers Refused without touching the disk and tells the case', function(testContext) {
+            const places = sealedPlaces(testContext);
+            const path = NodePath.join(places.outside, 'Sample.txt');
+
+            const written = runSealed(places, 'Refuse', function() {
+                return File.write(path, 'text');
+            });
+
+            Assert.equal(written, {
+                outcome: 'Failure',
+                failure: 'Refused',
+                message: `cannot write ${path}: outside the case's temporary directories, refused by the test's seal in 'the case'`,
+                path,
+                code: undefined,
+            });
+            Assert.true(File.missing(path));
+            Assert.count(places.lines, 1);
+            Assert.startsWith(
+                Assert.exists(places.lines[0]),
+                `refused: write outside the case's temporary directories: ${path} (File.write, `,
+            );
+        });
+
+        Test.case('refuses a read outside the project in its own words', function(testContext) {
+            const places = sealedPlaces(testContext);
+            const path = NodePath.join(places.outside, 'Sample.txt');
+            Assert.succeeded(File.write(path, 'text'));
+
+            const read = runSealed(places, 'Refuse', function() {
+                return File.readText(path);
+            });
+
+            Assert.failed(read, {
+                message: `cannot read ${path}: outside the project, refused by the test's seal in 'the case'`,
+            });
+        });
+
+        Test.case(
+            'answers false from exists and true from missing for a path outside, even one that is there',
+            function(testContext) {
+                const places = sealedPlaces(testContext);
+                const path = NodePath.join(places.outside, 'Sample.txt');
+                Assert.succeeded(File.write(path, 'text'));
+
+                runSealed(places, 'Refuse', function() {
+                    Assert.false(File.exists(path));
+                    Assert.true(File.missing(path));
+                });
+
+                Assert.count(places.lines, 2);
+            },
+        );
+    });
+
+    // Outside any policy the check is one getStore(); a run with the runner's --benchmark says what that costs.
+    Test.benchmark('a refusal check outside any policy', function(benchmark) {
+        let refusals = 0;
+        outsideEveryCase(function() {
+            while(benchmark.loop()) {
+                if(fileSystemPolicyRefusal('Read', 'File.readText', 'Read', '/anywhere/at/all') !== undefined) {
+                    refusals++;
+                }
+            }
+        });
+        Assert.equal(refusals, 0);
+    });
+});

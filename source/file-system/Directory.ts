@@ -1,0 +1,222 @@
+/*
+ * What only directories do, through the house's file system: `Directory`, to list, create, remove with contents, and
+ * make a temporary one, each call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than
+ * throwing, and passing the test's seal first (see FileSystemPolicy.ts). A question about any path, a directory's
+ * included, is File's. Synchronous only, as Adamic's host is today.
+ */
+
+// Dependencies - Node
+import * as NodeFileSystem from 'node:fs';
+import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import type { FileKindType } from '@nexus/source/file-system/File';
+import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
+import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
+
+export interface DirectoryListOptionsInterface {
+    // Lists every entry below the directory, each named relative to it, as 'a/b.ts'.
+    readonly recursive?: boolean;
+}
+
+export interface DirectoryCreateOptionsInterface {
+    // The mode of each directory the call creates, masked by the process's umask, as the system does.
+    readonly permissions?: number;
+    // Fails AlreadyExists when the directory is already there, as a lock directory needs: the caller that creates it
+    // holds the lock.
+    readonly onlyIfMissing?: boolean;
+}
+
+export interface DirectoryRemoveOptionsInterface {
+    // Fails NotEmpty when the directory holds entries, rather than removing them, as releasing a lock directory needs.
+    readonly onlyIfEmpty?: boolean;
+}
+
+export interface DirectoryEntryInterface {
+    // Relative to the listed directory: a bare name, or 'a/b.ts' when recursive.
+    readonly name: string;
+    readonly type: FileKindType;
+}
+
+export interface DirectoryInterface {
+    // The directory's entries, sorted by name, so what a caller makes of them doesn't depend on the disk's order.
+    readonly list: (
+        path: string,
+        options?: DirectoryListOptionsInterface,
+    ) => FileSystemResultType<{ readonly entries: readonly DirectoryEntryInterface[] }>;
+    // Creates the directory and every missing one above it. A directory already there succeeds with created false,
+    // unless onlyIfMissing.
+    readonly create: (
+        path: string,
+        options?: DirectoryCreateOptionsInterface,
+    ) => FileSystemResultType<{ readonly created: boolean }>;
+    // Removes the directory and everything in it. Nothing there succeeds with removed false, since nothing at the path
+    // is what the caller wanted; something that isn't a directory fails NotDirectory.
+    readonly remove: (
+        path: string,
+        options?: DirectoryRemoveOptionsInterface,
+    ) => FileSystemResultType<{ readonly removed: boolean }>;
+    // Creates a new, empty directory whose path is prefix followed by six random characters, as
+    // NodePath.join(NodeOperatingSystem.tmpdir(), 'name-'), and answers its path.
+    readonly createTemporary: (prefix: string) => FileSystemResultType<{ readonly path: string }>;
+}
+
+// The kind of what a directory entry is.
+function kindOfEntry(entry: NodeFileSystem.Dirent): FileKindType {
+    if(entry.isFile()) {
+        return 'File';
+    }
+    if(entry.isDirectory()) {
+        return 'Directory';
+    }
+    return entry.isSymbolicLink() ? 'SymbolicLink' : 'Other';
+}
+
+// Orders entries by name in code unit order, the same on every machine and in every locale.
+function byName(first: DirectoryEntryInterface, second: DirectoryEntryInterface): number {
+    if(first.name === second.name) {
+        return 0;
+    }
+    return first.name < second.name ? -1 : 1;
+}
+
+// Whether the system says something other than a directory, or a link to one, is at the path.
+function isOtherThanDirectoryThere(path: string): boolean {
+    try {
+        return NodeFileSystem.statSync(path, { throwIfNoEntry: false })?.isDirectory() === false;
+    }
+    catch {
+        return false;
+    }
+}
+
+// Where the path itself must be a directory, `ENOTDIR` says it isn't one, and a recursive mkdir meets `EEXIST` only where
+// a file stands in a directory's place.
+const directoryCodeMeanings = { ENOTDIR: 'NotDirectory', EEXIST: 'NotDirectory' } as const;
+
+export const Directory: DirectoryInterface = {
+    list: function(
+        path: string,
+        options?: DirectoryListOptionsInterface,
+    ): FileSystemResultType<{ readonly entries: readonly DirectoryEntryInterface[] }> {
+        const refusal = fileSystemPolicyRefusal('Read', 'Directory.list', 'List', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            const recursive = options?.recursive === true;
+            const entries = NodeFileSystem.readdirSync(path, { withFileTypes: true, recursive }).map(
+                function(entry): DirectoryEntryInterface {
+                    return {
+                        name: recursive
+                            ? NodePath.relative(path, NodePath.join(entry.parentPath, entry.name))
+                            : entry.name,
+                        type: kindOfEntry(entry),
+                    };
+                },
+            );
+            return { outcome: 'Success', entries: entries.sort(byName) };
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'List', path, { codeMeanings: { ENOTDIR: 'NotDirectory' } });
+        }
+    },
+    create: function(
+        path: string,
+        options?: DirectoryCreateOptionsInterface,
+    ): FileSystemResultType<{ readonly created: boolean }> {
+        const refusal = fileSystemPolicyRefusal('Write', 'Directory.create', 'Create', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        const mode = options?.permissions === undefined ? {} : { mode: options.permissions };
+        if(options?.onlyIfMissing !== true) {
+            try {
+                // A recursive mkdir answers the first directory it created, or undefined when every one was there.
+                const created = NodeFileSystem.mkdirSync(path, { recursive: true, ...mode });
+                return { outcome: 'Success', created: created !== undefined };
+            }
+            catch(error) {
+                return fileSystemFailure(error, 'Create', path, { codeMeanings: directoryCodeMeanings });
+            }
+        }
+        try {
+            NodeFileSystem.mkdirSync(NodePath.dirname(path), { recursive: true, ...mode });
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'Create', path, { codeMeanings: directoryCodeMeanings });
+        }
+        try {
+            NodeFileSystem.mkdirSync(path, mode);
+            return { outcome: 'Success', created: true };
+        }
+        catch(error) {
+            // `EEXIST` is the answer a lock's caller wants when a directory is there, and a mistake when a file is.
+            const fileThere =
+                isErrorNumberException(error) && error.code === 'EEXIST' && isOtherThanDirectoryThere(path);
+            return fileSystemFailure(
+                error,
+                'Create',
+                path,
+                fileThere ? { codeMeanings: { EEXIST: 'NotDirectory' } } : {},
+            );
+        }
+    },
+    remove: function(
+        path: string,
+        options?: DirectoryRemoveOptionsInterface,
+    ): FileSystemResultType<{ readonly removed: boolean }> {
+        const refusal = fileSystemPolicyRefusal('Write', 'Directory.remove', 'Remove', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        let status: NodeFileSystem.Stats | undefined;
+        try {
+            status = NodeFileSystem.lstatSync(path, { throwIfNoEntry: false });
+        }
+        catch(error) {
+            // A path through something that isn't a directory has nothing at it.
+            if(isErrorNumberException(error) && error.code === 'ENOTDIR') {
+                return { outcome: 'Success', removed: false };
+            }
+            return fileSystemFailure(error, 'Remove', path);
+        }
+        if(status === undefined) {
+            return { outcome: 'Success', removed: false };
+        }
+        if(!status.isDirectory()) {
+            // `ENOTDIR` is what rmdir answers for the same path; the module asks first, so a file is never removed here.
+            return fileSystemFailureOf({ failure: 'NotDirectory', code: 'ENOTDIR', operation: 'Remove', path });
+        }
+        try {
+            if(options?.onlyIfEmpty === true) {
+                NodeFileSystem.rmdirSync(path);
+            }
+            else {
+                NodeFileSystem.rmSync(path, { recursive: true });
+            }
+            return { outcome: 'Success', removed: true };
+        }
+        catch(error) {
+            // Removed by someone else between the look and the remove, the goal holds.
+            if(isErrorNumberException(error) && error.code === 'ENOENT') {
+                return { outcome: 'Success', removed: false };
+            }
+            return fileSystemFailure(error, 'Remove', path, { codeMeanings: { ENOTDIR: 'NotDirectory' } });
+        }
+    },
+    createTemporary: function(prefix: string): FileSystemResultType<{ readonly path: string }> {
+        const refusal = fileSystemPolicyRefusal('Write', 'Directory.createTemporary', 'CreateTemporary', prefix);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            return { outcome: 'Success', path: NodeFileSystem.mkdtempSync(prefix) };
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'CreateTemporary', prefix);
+        }
+    },
+};
