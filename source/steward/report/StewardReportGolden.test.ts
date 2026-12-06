@@ -25,7 +25,7 @@ import * as NodePath from 'node:path';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
-import type { DeclaredEventInterface, FieldType } from '@nexus/source/steward/report/StewardReportObjects';
+import type { StewardDeclaredEventInterface, FieldType } from '@nexus/source/steward/report/StewardReportObjects';
 import type {
     ReadObjectInterface,
     ReadOptions,
@@ -103,7 +103,7 @@ function goldenEntry(name: string): JsonObjectType {
 }
 
 // The declaration an entry hands its reader, in the entry's own order, which the strict parser keeps.
-function declaredEvents(declaration: JsonObjectType): DeclaredEventInterface[] {
+function declaredEvents(declaration: JsonObjectType): StewardDeclaredEventInterface[] {
     return Object.entries(declaration).map(function([name, fields]) {
         return {
             name,

@@ -6,8 +6,8 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
-import type { EventType } from '@nexus/source/steward/report/StewardReportObjects';
-import { Events } from '@nexus/source/steward/report/StewardReportObjects';
+import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
+import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import { parseStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 
@@ -62,7 +62,7 @@ const builds: readonly BuiltFromType[] = ['Candidate', 'Base'];
 // later moves them. A variable that isn't set is absent here, never a default, except event, whose absence means Ask,
 // replay, whose absence means Kept, and builtFrom, whose absence means Candidate.
 export interface InputsInterface {
-    readonly event: EventType;
+    readonly event: StewardRunEventType;
     // The full commit to judge when it isn't the checkout's own `HEAD`, 40 lowercase hex digits.
     readonly candidate?: string;
     // The full commit the candidate is judged against, the base's tip the runner laid it onto, 40 lowercase hex
@@ -134,9 +134,9 @@ export function readInputs(
     | { readonly inputs: InputsInterface; readonly problem: string } {
     const none: InputsInterface = { event: 'Ask', replay: 'Kept', builtFrom: 'Candidate' };
     const eventText = variables.get(VariableEvent);
-    let event: EventType = 'Ask';
+    let event: StewardRunEventType = 'Ask';
     if(eventText !== undefined) {
-        const known = Events.find((candidate) => candidate === eventText);
+        const known = StewardRunEvents.find((candidate) => candidate === eventText);
         if(known === undefined) {
             return {
                 inputs: none,

@@ -8,7 +8,12 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import type { CommandType, EventType, OutcomeType, PhaseType } from '@nexus/source/steward/report/StewardReportObjects';
+import type {
+    CommandType,
+    StewardRunEventType,
+    OutcomeType,
+    PhaseType,
+} from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
@@ -24,7 +29,7 @@ export interface BeginFieldsInterface {
     readonly base?: string;
     readonly builtFrom?: string;
     readonly steps?: readonly string[];
-    readonly event?: EventType;
+    readonly event?: StewardRunEventType;
 }
 
 // A Begin of the example project for command, naming what fields give.

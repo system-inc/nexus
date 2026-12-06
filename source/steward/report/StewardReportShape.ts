@@ -4,7 +4,7 @@
 
 // Dependencies - Nexus
 import type { ObjectType } from '@nexus/source/steward/report/StewardReportObjects';
-import { Events } from '@nexus/source/steward/report/StewardReportObjects';
+import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReasonType } from '@nexus/source/steward/report/StewardReportReasons';
 import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
 import { isFiniteNumber, isIntegerLiteral, memberOf, numberValue } from '@nexus/source/structured-text/json/StrictJson';
@@ -710,7 +710,7 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
             optional('base', commitKind),
             optional('builtFrom', commitKind),
             optional('steps', stepsAskedKind),
-            optional('event', enumerationKind(...Events)),
+            optional('event', enumerationKind(...StewardRunEvents)),
         ),
     ],
     [

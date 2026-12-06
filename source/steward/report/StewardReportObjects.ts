@@ -39,13 +39,14 @@ export type MeasurementType = 'Measured' | 'Unchanged' | 'NotQuiet';
 // The type a declaration says one of an event's fields holds.
 export type FieldType = 'String' | 'Number' | 'Boolean';
 
-// Why a steward runs, as a runner says it in STEWARD_EVENT and Begin names it. Land judges a candidate before it
-// lands, Proof judges a candidate for a merge that may never land and lands nothing, Fill judges the base itself to
-// warm what's kept, Push runs after a change landed, and Ask is a run asked for by hand, the event when none is given.
-export type EventType = 'Land' | 'Proof' | 'Fill' | 'Push' | 'Ask';
+// A run event: what started the run, as a runner says it in STEWARD_EVENT and Begin names it, never an event a
+// project records. Land judges a candidate before it lands, Proof judges a candidate for a merge that may never land
+// and lands nothing, Fill judges the base itself to warm what's kept, Push runs after a change landed, and Ask is a
+// run asked for by hand, the run event when none is given.
+export type StewardRunEventType = 'Land' | 'Proof' | 'Fill' | 'Push' | 'Ask';
 
-// The events in the order Commands.md's Inputs lists them, the order a refusal names them in.
-export const Events: readonly EventType[] = ['Land', 'Proof', 'Fill', 'Push', 'Ask'];
+// The run events in the order Commands.md's Inputs lists them, the order a refusal names them in.
+export const StewardRunEvents: readonly StewardRunEventType[] = ['Land', 'Proof', 'Fill', 'Push', 'Ask'];
 
 // The first object of every report, and only there. Its format and version are this library's, StewardReport
 // version 1, so they are written for the caller and never set by hand.
@@ -67,7 +68,7 @@ export interface BeginInterface {
     readonly steps?: readonly string[];
     // Why the steward ran, STEWARD_EVENT. Absent when the runner set none, or the run was refused for an input it
     // couldn't read. A Proof names itself here, so no reader mistakes it for a land's green.
-    readonly event?: EventType;
+    readonly event?: StewardRunEventType;
 }
 
 // What the steward read from the machine it ran on, never what it was told. A fact it couldn't read is absent,
@@ -224,8 +225,8 @@ export interface EventFieldInterface {
     readonly value: string | number | boolean;
 }
 
-// An event of the project's own.
-export interface EventInterface {
+// An event a project records in its report, of its own making, never what started the run.
+export interface StewardReportEventInterface {
     readonly type: 'Event';
     // PascalCase: a capital letter, then up to 63 letters and digits.
     readonly name: string;
@@ -260,9 +261,9 @@ export interface DeclaredFieldInterface {
     readonly type: FieldType;
 }
 
-// One event a project prints, with its fields' types. A reader handed declared events refuses an event that
-// doesn't match one.
-export interface DeclaredEventInterface {
+// One event the declaration lists, an event the project may record, with its fields' types. A reader handed
+// declared events refuses a recorded event that doesn't match one.
+export interface StewardDeclaredEventInterface {
     readonly name: string;
     readonly fields: readonly DeclaredFieldInterface[];
 }
@@ -301,7 +302,7 @@ export interface DeclarationInterface {
     readonly inputs: readonly string[];
     readonly metrics: readonly DeclaredMetricInterface[];
     // The project's own events, at most 32.
-    readonly events: readonly DeclaredEventInterface[];
+    readonly events: readonly StewardDeclaredEventInterface[];
     // Base when the project's steward must be built from the base, so a change can't exempt itself. Absent when
     // either build will do.
     readonly builtFrom?: 'Base';
@@ -352,7 +353,7 @@ export type StewardReportObjectType =
     | FailureInterface
     | ArtifactInterface
     | BaselineInterface
-    | EventInterface
+    | StewardReportEventInterface
     | DeclarationInterface
     | LandingInterface
     | EndInterface;

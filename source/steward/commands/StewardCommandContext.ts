@@ -40,8 +40,8 @@ import {
 import type {
     ArtifactInterface,
     CommandType as ReportCommand,
-    DeclaredEventInterface,
-    EventInterface,
+    StewardDeclaredEventInterface,
+    StewardReportEventInterface,
     FailureInterface,
     FindingInterface,
     LandingInterface,
@@ -85,8 +85,8 @@ export interface RunStateInterface {
 // Holds an event to the project's declaration, in the order a reader handed it checks, throwing at the first that
 // fails.
 export function checkEventDeclared(
-    declared: readonly DeclaredEventInterface[],
-    event: Omit<EventInterface, 'type'>,
+    declared: readonly StewardDeclaredEventInterface[],
+    event: Omit<StewardReportEventInterface, 'type'>,
 ): void {
     const match = declared.find((candidate) => candidate.name === event.name);
     if(match === undefined) {
@@ -284,7 +284,7 @@ export class StewardCommandContext {
 
     // Records an event of the project's own. It must match an event the project declares: its name, every field listed
     // with the type declared, and no declared field missing, as a runner holding the declaration would require.
-    event(event: Omit<EventInterface, 'type'>): void {
+    event(event: Omit<StewardReportEventInterface, 'type'>): void {
         checkEventDeclared(this.run.project.events ?? [], event);
         this.write({ ...event, type: 'Event' });
     }

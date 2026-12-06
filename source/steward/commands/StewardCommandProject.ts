@@ -12,7 +12,7 @@ import type {
 } from '@nexus/source/steward/commands/StewardCommandMachine';
 import type { ToolRunnerInterface } from '@nexus/source/steward/commands/StewardCommandTools';
 import type {
-    DeclaredEventInterface,
+    StewardDeclaredEventInterface,
     DeclaredMetricInterface,
     LayInterface,
     PhaseType,
@@ -83,7 +83,7 @@ export interface ProjectInterface {
     // number compared across runs always means the same thing.
     readonly metrics?: readonly DeclaredMetricInterface[];
     // The project's own events. A step's Event must match one, as a runner holding this declaration would require.
-    readonly events?: readonly DeclaredEventInterface[];
+    readonly events?: readonly StewardDeclaredEventInterface[];
     // Base when the project's steward must be built from the base, so a change can't exempt itself: a run of a command
     // with steps whose STEWARD_BUILT_FROM isn't Base is refused before any step, and explain, which judges nothing,
     // runs and says so. Absent when either build will do.

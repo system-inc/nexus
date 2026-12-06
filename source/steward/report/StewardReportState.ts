@@ -7,7 +7,7 @@ import * as NodeCrypto from 'node:crypto';
 
 // Dependencies - Nexus
 import type {
-    DeclaredEventInterface,
+    StewardDeclaredEventInterface,
     FieldType,
     ObjectType,
     OutcomeType,
@@ -27,7 +27,7 @@ import { memberOf, parseStrictJsonObjectBytes } from '@nexus/source/structured-t
 // The project's events, as a runner took them from a source it trusts, never from the Declaration the candidate's
 // own steward prints.
 export interface EventDeclarationInterface {
-    readonly events: readonly DeclaredEventInterface[];
+    readonly events: readonly StewardDeclaredEventInterface[];
 }
 
 // An object that passed its shape and its place, ready to be accepted.

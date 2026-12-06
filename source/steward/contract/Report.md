@@ -17,7 +17,7 @@ Every program that parses a report is one of these, and each reads the golden re
 
 A program that starts parsing a report joins this list in the same change.
 
-**Receivers first.** A reader refuses a field it doesn't list (`FieldUnknown`), so a field added within a version breaks every reader that hasn't learned it. Each reader above learns a new field, and reads the golden reports that show it, before any project's steward sends it. A steward release that writes the field comes after the last reader's, never in the same step, so no report a steward sends is one a reader would refuse. Begin's `event` is such a field, and every report of a run the runner named an event for holds it, a `Land`'s included, so steward-go's reader and the server's learn it before a steward that writes it runs where they read.
+**Receivers first.** A reader refuses a field it doesn't list (`FieldUnknown`), so a field added within a version breaks every reader that hasn't learned it. Each reader above learns a new field, and reads the golden reports that show it, before any project's steward sends it. A steward release that writes the field comes after the last reader's, never in the same step, so no report a steward sends is one a reader would refuse. Begin's `event` is such a field, and every report of a run the runner named a run event for holds it, a `Land`'s included, so steward-go's reader and the server's learn it before a steward that writes it runs where they read.
 
 ## Objects
 
@@ -50,7 +50,7 @@ The first object, and only there.
 | `base?`      | commit: `STEWARD_BASE`, the commit the candidate is judged against (Commands.md, Inputs). Absent when the runner set none.                                                                                                                                                                           |
 | `builtFrom?` | commit: the commit the steward itself was built from: `base` when `STEWARD_BUILT_FROM` is `Base`, otherwise `commit`. Absent when the steward can't read it.                                                                                                                                         |
 | `steps?`     | array of text: on a `Verify` run of named steps (`--step`), the steps asked, in the order they ran. Present exactly when steps were named and the run went on to its steps, and at least one: a run refused before any step names none, since what it was asked may not be a list a report can hold. |
-| `event?`     | `Land`, `Proof`, `Fill`, `Push` or `Ask`: `STEWARD_EVENT`, why the steward ran (Commands.md, Inputs). Absent when the runner set none, or when the run was refused for an input it couldn't read. A `Proof` report names `Proof`, so no reader mistakes it for a land's green.                       |
+| `event?`     | `Land`, `Proof`, `Fill`, `Push` or `Ask`: `STEWARD_EVENT`, the run event: why the steward ran (Commands.md, Inputs). Absent when the runner set none, or when the run was refused for an input it couldn't read. A `Proof` report names `Proof`, so no reader mistakes it for a land's green.        |
 
 ```json
 {
@@ -239,7 +239,7 @@ What the project checks and needs, for people and for `explain`. The second obje
 
 ### Landing
 
-On a `Verify` run of a `Land` event whose every step that judges the change passed, the tree the runner lands in place of the candidate and its message, when the project changes what lands (a stamped file, a regenerated index). At most one, after the last step, with nothing after it but `End`, and never in a report whose `Begin` names another event, a `Proof` among them.
+On a `Verify` run whose run event is `Land` and whose every step that judges the change passed, the tree the runner lands in place of the candidate and its message, when the project changes what lands (a stamped file, a regenerated index). At most one, after the last step, with nothing after it but `End`, and never in a report whose `Begin` names another run event, a `Proof` among them.
 
 | field             | value                                                                                                                                                                                        |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

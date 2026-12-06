@@ -7,7 +7,7 @@ import type {
     BetterType,
     CommandType,
     DeclaredCommandInterface,
-    DeclaredEventInterface,
+    StewardDeclaredEventInterface,
     DeclaredMetricInterface,
     DeclaredStepInterface,
     EventFieldInterface,
@@ -21,7 +21,7 @@ import type {
     PhaseType,
     StewardReportObjectType,
 } from '@nexus/source/steward/report/StewardReportObjects';
-import { Events, PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
+import { StewardRunEvents, PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
 import { countValue } from '@nexus/source/steward/report/StewardReportShape';
 import { outcomeOf, stepOutcomeOf, textOf } from '@nexus/source/steward/report/StewardReportState';
 import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
@@ -165,7 +165,7 @@ function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObject
             });
         }
     }
-    const events: DeclaredEventInterface[] = [];
+    const events: StewardDeclaredEventInterface[] = [];
     const eventsNode = memberOf(object, 'events');
     if(eventsNode?.kind === 'Object') {
         for(const member of eventsNode.members) {
@@ -219,7 +219,7 @@ export function decodeObject(
                 ...(base === undefined ? {} : { base }),
                 ...(builtFrom === undefined ? {} : { builtFrom }),
                 ...(steps?.kind === 'Array' ? { steps: textsOf(steps) } : {}),
-                ...(event === undefined ? {} : { event: enumMemberOrDefault(Events, event, 'Ask') }),
+                ...(event === undefined ? {} : { event: enumMemberOrDefault(StewardRunEvents, event, 'Ask') }),
             };
         }
         case 'Machine': {
