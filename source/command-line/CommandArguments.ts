@@ -637,7 +637,8 @@ export interface CommandArgumentsDeclarationInterface {
     readonly subject: string;
     readonly flags: readonly CommandArgumentFlagDeclarationInterface[];
     readonly positionals?: readonly CommandArgumentPositionalDeclarationInterface[];
-    // Absent for a command that hands nothing on, which then refuses a bare `--`.
+    // Absent for a command that hands nothing on, which then refuses a bare `--` unless its last positional is free
+    // text, where `--` ends the flags.
     readonly passThrough?: CommandArgumentPassThroughDeclarationInterface;
 }
 
@@ -1103,19 +1104,31 @@ function readCommandArgumentsUntyped(
     const positionalValues: (string | number)[] = [];
     let passThrough: readonly string[] = [];
     let passThroughGiven = false;
+    // Whether a bare `--` has ended the flags, after which every argument is a positional as given.
+    let flagsEnded = false;
+    // A command whose last positional is free text takes a bare `--` as the end of its flags, so free text may start
+    // with dashes: `post -- --literal`.
+    const lastPositional = positionalDeclarations.at(-1);
+    const takesFreeText = lastPositional?.variadic === true && lastPositional.dashAllowed === true;
 
     for(let index = 0; index < commandArguments.length; index++) {
         const argument = commandArguments[index] ?? '';
-        if(argument === '--') {
-            if(declaration.passThrough === undefined) {
-                return refuse(`${declaration.subject} doesn't take "--", since it hands nothing on to another command`);
+        if(argument === '--' && !flagsEnded) {
+            if(declaration.passThrough !== undefined) {
+                passThrough = commandArguments.slice(index + 1);
+                passThroughGiven = true;
+                break;
             }
-            passThrough = commandArguments.slice(index + 1);
-            passThroughGiven = true;
-            break;
+            if(!takesFreeText) {
+                return refuse(
+                    `${declaration.subject} doesn't take "--", since it hands nothing on to another command and takes no free text`,
+                );
+            }
+            flagsEnded = true;
+            continue;
         }
 
-        if(flagShapedPattern.test(argument)) {
+        if(!flagsEnded && flagShapedPattern.test(argument)) {
             const equalsIndex = argument.indexOf('=');
             const name = equalsIndex < 0 ? argument.slice(2) : argument.slice(2, equalsIndex);
             const flag = declaration.flags.find((candidate) => candidate.name === name);
@@ -1163,7 +1176,7 @@ function readCommandArgumentsUntyped(
         const positional = positionalDeclarationAt(positionalDeclarations, positionalValues.length);
         const takes = positional?.takes ?? 'Text';
         const numberTaken = (takes === 'Number' || takes === 'Integer') && numberPattern.test(argument);
-        if(argument.startsWith('-') && positional?.dashAllowed !== true && !numberTaken) {
+        if(!flagsEnded && argument.startsWith('-') && positional?.dashAllowed !== true && !numberTaken) {
             return refuse(
                 `${declaration.subject} doesn't take ${spelled(argument, index)}`,
                 closestFlagName(declaration, argument.replace(/^-+/u, '')),
@@ -1235,7 +1248,9 @@ function readCommandArgumentsUntyped(
  *   the flag's value is free text or it takes a number and the argument is one.
  * - A value is read as the flag's kind, and one that isn't that kind is refused, never read as absent.
  * - A flag given twice is refused, unless it is repeatable, where the same value twice is.
- * - A bare `--` is refused, unless the command declares a pass-through, which takes everything after it unread.
+ * - A bare `--` hands everything after it on unread where the command declares a pass-through. Where its last
+ *   positional is free text instead, `--` ends the flags, and every argument after it fills the positionals as given,
+ *   so free text may start with dashes. Anywhere else it is refused.
  * - Positionals fill the declared ones in order. One starting with a dash is refused where the positional it would
  *   fill isn't free text, and an empty one always is.
  *

@@ -243,11 +243,36 @@ Test.group('readCommandArguments', function() {
         Assert.equal(postProblem(['kirk', '--tokn=sk_live_1234']), `post doesn't take the flag "--tokn". ${postUsage}`);
     });
 
-    Test.case('refuses a bare -- when nothing is handed on', function() {
-        Assert.equal(
-            postProblem(['kirk', '--', 'more']),
-            `post doesn't take "--", since it hands nothing on to another command. ${postUsage}`,
-        );
+    Test.case(
+        'ends the flags at a bare -- where the last positional is free text, each word after it text',
+        function() {
+            const read = postRead(['kirk', '--dry-run', 'hello', '--', '--note', '-x', '--']);
+            Assert.equal(read.flags['dry-run'], true);
+            Assert.missing(read.flags.note);
+            Assert.equal(read.positionals, { account: 'kirk', words: ['hello', '--note', '-x', '--'] });
+            Assert.equal(postProblem(['kirk', '--', '']), `post was given an empty argument. ${postUsage}`);
+            Assert.equal(read.passThrough, []);
+        },
+    );
+
+    Test.case('fills the positionals still open after a bare --, in order, before the free text', function() {
+        Assert.equal(postRead(['--', '--kirk', 'hello']).positionals, { account: '--kirk', words: ['hello'] });
+    });
+
+    Test.case('refuses a bare -- where nothing is handed on and no free text takes the words after it', function() {
+        const copyArguments = declareCommandArguments({
+            subject: 'copy',
+            flags: [],
+            positionals: [
+                { name: 'from', help: 'the file copied' },
+                { name: 'to', help: 'where it goes', optional: true },
+            ],
+        });
+        Assert.equal(readCommandArguments(['a', '--', 'b'], copyArguments), {
+            outcome: 'Refused',
+            problem:
+                'copy doesn\'t take "--", since it hands nothing on to another command and takes no free text. Usage: copy <from> [<to>]',
+        });
     });
 
     Test.case('refuses an argument with a dash where no positional takes one, naming a flag it may mean', function() {
