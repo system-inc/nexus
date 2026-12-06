@@ -1,6 +1,6 @@
 // Reads a commit's first parent, and the entry its tree holds at a path, from git's own object files, loose or packed,
-// with no git on the machine, as a sealed runner has, and copies a commit's whole tree from them, read-only and bounded.
-// Git.ts reaches the same history through the git binary.
+// in a history's own store or the alternates it names, with no git on the machine, as a sealed runner has, and copies a
+// commit's whole tree from them, read-only and bounded. Git.ts reaches the same history through the git binary.
 
 // Dependencies - Node
 import * as NodeCrypto from 'node:crypto';
@@ -16,6 +16,7 @@ import {
     bytesToUtf8,
     byteView,
     hexToBytes,
+    latin1ToBytes,
     utf8ByteLength,
 } from '@nexus/source/encoding/ByteEncoding';
 import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
@@ -466,13 +467,222 @@ function findInPackIndex(indexPath: string, name: Uint8Array): number | undefine
     }
 }
 
-// Reads objects from a git directory's store, loose or packed.
+// The deepest alternates file whose alternates are read, the store's own at 0, as git bounds them. Git passes over a
+// deeper file's alternates with an error; this refuses them, since a store read without them may lack what it holds.
+const alternatesDeepest = 5;
+
+// How many alternates one store reads, so a history can't name more stores than a look through them all can bear.
+const alternatesMost = 64;
+
+// The most bytes an alternates file may take, far past what any list of directories takes.
+const alternatesFileBytesMost = 64 * 1024;
+
+// Where an objects directory names its alternates, from that directory.
+const alternatesFile = NodePath.join('info', 'alternates');
+
+// A line git's C quoting wrote, read a byte a character: a double quote at each end, and between them any byte but a
+// double quote or a backslash, or a backslash before one of a, b, f, n, r, t and v, a backslash, a double quote, or
+// three octal digits spelling a byte.
+const cQuotedLine = /^"(?:[^"\\]|\\[abfnrtv\\"]|\\[0-3][0-7]{2})*"$/u;
+
+// One escape of a line cQuotedLine holds, the part after its backslash captured.
+const cQuotedEscape = /\\([abfnrtv\\"]|[0-3][0-7]{2})/gu;
+
+// The byte each letter after a backslash stands for in git's C quoting.
+const cQuotedLetters: Readonly<Record<string, number>> = {
+    a: 0x07,
+    b: 0x08,
+    f: 0x0c,
+    n: 0x0a,
+    r: 0x0d,
+    t: 0x09,
+    v: 0x0b,
+};
+
+// A line, read a byte a character, unquoted as git's C quoting wrote it, or undefined when it isn't quoted so, as a
+// line git can't unquote it reads as it stands.
+function unquotedLine(line: string): string | undefined {
+    if(!cQuotedLine.test(line)) {
+        return undefined;
+    }
+    return line.slice(1, -1).replace(cQuotedEscape, function(_, escape: string): string {
+        const letter = cQuotedLetters[escape];
+        if(letter !== undefined) {
+            return String.fromCharCode(letter);
+        }
+        return escape.length === 3 ? String.fromCharCode(Number.parseInt(escape, 8)) : escape;
+    });
+}
+
+// Reads at most most bytes of an open file from where it stands, fewer when it ends first.
+function readUpTo(descriptor: number, most: number): Uint8Array {
+    const bytes = new Uint8Array(most);
+    let filled = 0;
+    while(filled < most) {
+        const read = NodeFileSystem.readSync(descriptor, bytes, filled, most - filled, null);
+        if(read === 0) {
+            break;
+        }
+        filled += read;
+    }
+    return bytes.subarray(0, filled);
+}
+
+// The objects directories an alternates file names, as it spells them, none when there is no file. A line holding a
+// path that isn't UTF-8 throws, since Node opens a path only by its text.
+function readAlternatesFile(path: string): string[] {
+    let descriptor: number;
+    try {
+        descriptor = NodeFileSystem.openSync(path, 'r');
+    }
+    catch(error) {
+        if(isFileNotFoundError(error)) {
+            return [];
+        }
+        throw new Error(errorCauseWithoutPath(error), { cause: error });
+    }
+    let content: Uint8Array;
+    try {
+        content = readUpTo(descriptor, alternatesFileBytesMost + 1);
+    }
+    catch(error) {
+        throw new Error(errorCauseWithoutPath(error), { cause: error });
+    }
+    finally {
+        NodeFileSystem.closeSync(descriptor);
+    }
+    if(content.length > alternatesFileBytesMost) {
+        throw new Error(`it holds more than the ${String(alternatesFileBytesMost)} bytes it may take`);
+    }
+    const written: string[] = [];
+    for(const line of bytesToAscii(content).split('\n')) {
+        if(line === '' || line.startsWith('#')) {
+            continue;
+        }
+        const alternate = bytesToUtf8(latin1ToBytes(unquotedLine(line) ?? line), {
+            invalidBytes: 'Refuse',
+            byteOrderMark: 'Keep',
+        });
+        if(alternate === undefined) {
+            throw new Error("it names a path that isn't UTF-8, which can't be opened by its text");
+        }
+        written.push(alternate);
+    }
+    return written;
+}
+
+// The path made absolute with every link resolved, as git compares alternates. It throws the system's own error.
+function resolvedPath(path: string): string {
+    return NodeFileSystem.realpathSync(NodePath.resolve(path));
+}
+
+// The directory at path, resolved as resolvedPath says, throwing its cause without its path when it is missing, isn't
+// a directory, or can't be opened. It is asked whether it is a directory before it is opened, so a named pipe is never
+// opened and waited on.
+function realDirectory(path: string): string {
+    let real: string;
+    let isDirectory: boolean;
+    try {
+        real = resolvedPath(path);
+        isDirectory = NodeFileSystem.statSync(real).isDirectory();
+    }
+    catch(error) {
+        throw new Error(errorCauseWithoutPath(error), { cause: error });
+    }
+    if(!isDirectory) {
+        throw new Error("it isn't a directory");
+    }
+    try {
+        NodeFileSystem.closeSync(NodeFileSystem.openSync(real, 'r'));
+    }
+    catch(error) {
+        throw new Error(errorCauseWithoutPath(error), { cause: error });
+    }
+    return real;
+}
+
+/*
+ * The objects directories an objects directory's `info/alternates` names, as real paths, each followed by its own
+ * alternates before the next, as git reads them, so a history cloned with `--reference` or `--shared` holds its
+ * objects. A file holds one objects directory a line, blank lines and lines starting `#` passed over, a line git's C
+ * quoting wrote unquoted, and a relative path read from the objects directory whose file names it. An alternate named
+ * twice is read once, as git does. One that is missing, isn't a directory or can't be opened throws, as does one that
+ * names a store it is reached through, a loop, one past alternatesDeepest, and one past alternatesMost; each says the
+ * alternate as its file spells it, never a path of the machine's. An objects directory that isn't there names none.
+ */
+function readAlternates(objectsDirectory: string): string[] {
+    let own: string;
+    try {
+        own = resolvedPath(objectsDirectory);
+    }
+    catch(error) {
+        if(isFileNotFoundError(error)) {
+            return [];
+        }
+        throw new Error(`the objects directory can't be read: ${errorCauseWithoutPath(error)}`, { cause: error });
+    }
+    const found: string[] = [];
+    const seen = new Set([own]);
+    const follow = function(directory: string, reached: readonly string[], depth: number, naming: string): void {
+        const written = explained(`${naming} can't be read`, () =>
+            readAlternatesFile(NodePath.join(directory, alternatesFile)),
+        );
+        for(const alternate of written) {
+            const spelled = JSON.stringify(alternate);
+            if(depth > alternatesDeepest) {
+                throw new Error(
+                    `${naming} names the alternate ${spelled}, past the ${String(alternatesDeepest + 1)} alternates deep git reads`,
+                );
+            }
+            const real = explained(`${naming} names the alternate ${spelled}, which can't be read`, () =>
+                realDirectory(NodePath.resolve(directory, alternate)),
+            );
+            if(reached.includes(real)) {
+                throw new Error(
+                    `${naming} names the alternate ${spelled}, a store it is reached through, so its alternates loop`,
+                );
+            }
+            if(seen.has(real)) {
+                continue;
+            }
+            if(found.length === alternatesMost) {
+                throw new Error(
+                    `${naming} names the alternate ${spelled}, past the ${String(alternatesMost)} alternates a history may hold`,
+                );
+            }
+            seen.add(real);
+            found.push(real);
+            follow(real, [...reached, real], depth + 1, `the alternate ${spelled}'s info/alternates`);
+        }
+    };
+    follow(own, [own], 0, 'objects/info/alternates');
+    return found;
+}
+
+// Reads the pack entry at a packed place, naming the pack it is in.
+function readPackedPlace(packed: PackedPlaceInterface): StoredEntryType {
+    return explained(`the pack ${NodePath.basename(packed.packPath)}`, () =>
+        readPackEntry(packed.packPath, packed.offset),
+    );
+}
+
+// Reads objects from a store, loose or packed, in its own objects directory and then in each of its alternates'.
 class ObjectStore {
-    // The objects directory: a linked worktree's is its repository's, which commondir names.
+    // The objects directory.
     readonly directory: string;
 
-    constructor(gitDirectory: string) {
-        this.directory = NodePath.join(commonDirectoryOf(gitDirectory), 'objects');
+    // The stores its alternates name, in the order git reads them, read on the first look its own directory doesn't
+    // answer and kept for every look after, since a store lives for one read of a history.
+    alternateStores: ObjectStore[] | undefined = undefined;
+
+    constructor(directory: string) {
+        this.directory = directory;
+    }
+
+    // The stores its alternates name, read once. An alternate that can't be read throws, naming it.
+    alternates(): ObjectStore[] {
+        this.alternateStores ??= readAlternates(this.directory).map((directory) => new ObjectStore(directory));
+        return this.alternateStores;
     }
 
     // Reads an object by its name and holds its content to its name, so a store that answers another object's content
@@ -523,22 +733,34 @@ class ObjectStore {
         return { type: 'Whole', kind: whole.kind, content };
     }
 
-    // Reads the one entry at place: a loose object or a pack entry by its name, or a pack entry by its offset.
+    // Reads the one entry at place: a loose object or a pack entry by its name, in the store's own directory and then
+    // its alternates', or a pack entry by its offset.
     readPlace(place: ObjectPlaceType): StoredEntryType {
-        let packed: PackedPlaceInterface;
-        if(place.type === 'Named') {
-            const loose = this.readLoose(place.name);
-            if(loose !== undefined) {
-                return loose;
+        if(place.type === 'Packed') {
+            return readPackedPlace(place);
+        }
+        const own = this.readNamedHere(place.name);
+        if(own !== undefined) {
+            return own;
+        }
+        for(const alternate of this.alternates()) {
+            const entry = alternate.readNamedHere(place.name);
+            if(entry !== undefined) {
+                return entry;
             }
-            packed = this.findPacked(place.name);
         }
-        else {
-            packed = place;
+        throw new Error('no loose object and no pack holds it');
+    }
+
+    // Reads the entry named from the store's own directory, loose or packed, leaving its alternates unread, or
+    // undefined when neither holds it.
+    readNamedHere(name: string): StoredEntryType | undefined {
+        const loose = this.readLoose(name);
+        if(loose !== undefined) {
+            return loose;
         }
-        return explained(`the pack ${NodePath.basename(packed.packPath)}`, () =>
-            readPackEntry(packed.packPath, packed.offset),
-        );
+        const packed = this.findPackedOrNone(name);
+        return packed === undefined ? undefined : readPackedPlace(packed);
     }
 
     // Reads a loose object: its kind, its size and its content, after a zero byte, deflated together in a file named
@@ -582,11 +804,17 @@ class ObjectStore {
         return { type: 'Whole', kind, content };
     }
 
-    // Whether the store holds an object, loose or packed, without reading it.
+    // Whether the store holds an object, loose or packed, in its own directory or an alternate's, without reading it.
+    // Anything but the object's absence that stops the look throws, an alternate that can't be read among them.
     holds(name: string): boolean {
         if(!isLowercaseHex(name, 40)) {
             return false;
         }
+        return this.holdsHere(name) || this.alternates().some((alternate) => alternate.holdsHere(name));
+    }
+
+    // Whether the store's own directory holds an object, loose or packed, leaving its alternates unread.
+    holdsHere(name: string): boolean {
         try {
             NodeFileSystem.lstatSync(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)));
             return true;
@@ -601,25 +829,20 @@ class ObjectStore {
         return this.findPackedOrNone(name) !== undefined;
     }
 
-    // Finds the pack that holds an object, through the pack indexes of the store, and its offset there.
-    findPacked(name: string): PackedPlaceInterface {
-        const packed = this.findPackedOrNone(name);
-        if(packed === undefined) {
-            throw new Error('no loose object and no pack holds it');
-        }
-        return packed;
-    }
-
-    // Finds the pack that holds an object and its offset there, or undefined when no pack of the store holds it.
+    // Finds the pack that holds an object and its offset there, through the pack indexes of the store's own directory,
+    // or undefined when no pack of it holds the object.
     findPackedOrNone(name: string): PackedPlaceInterface | undefined {
         const packDirectory = NodePath.join(this.directory, 'pack');
         let files: string[];
         try {
             files = NodeFileSystem.readdirSync(packDirectory);
         }
-        catch {
-            // A store with no pack directory, or one that can't be listed, holds no pack to read, as git's own glob
-            // of the indexes answers.
+        catch(error) {
+            // A store with no pack directory holds no pack to read, as git's own glob of the indexes answers. One whose
+            // pack directory can't be listed throws, never an object missing, since what it holds can't be known.
+            if(!isFileNotFoundError(error)) {
+                throw new Error(`the pack directory can't be read: ${errorCauseWithoutPath(error)}`, { cause: error });
+            }
             files = [];
         }
         const indexes = files.filter((file) => file.startsWith('pack-') && file.endsWith('.idx')).sort();
@@ -633,6 +856,11 @@ class ObjectStore {
         }
         return undefined;
     }
+}
+
+// The store of a git directory: a linked worktree's is its repository's, which commondir names.
+function gitDirectoryStore(gitDirectory: string): ObjectStore {
+    return new ObjectStore(NodePath.join(commonDirectoryOf(gitDirectory), 'objects'));
 }
 
 // One entry of a tree as git keeps it: its mode as git writes it, its name, and the name of the object it holds.
@@ -748,7 +976,7 @@ function readKind(store: ObjectStore, name: string, kind: ObjectKindType): Uint8
 // no git on the machine: a submodule's gitlink, a file or a tree. Undefined when its tree holds nothing at path, or
 // holds something other than a tree where path goes on. It throws for anything it can't read whole, never a guess.
 export function readPathEntry(gitDirectory: string, commit: string, path: string): TreeEntryInterface | undefined {
-    const store = new ObjectStore(gitDirectory);
+    const store = gitDirectoryStore(gitDirectory);
     let tree = treeOf(commit, readKind(store, commit, 'Commit'));
     const parts = path.split('/');
     for(const [index, part] of parts.entries()) {
@@ -767,11 +995,12 @@ export function readPathEntry(gitDirectory: string, commit: string, path: string
     return undefined;
 }
 
-// Whether the objects of the git directory hold the object named, loose or in a pack, read without reading the object
-// itself, or undefined when the directory holds no objects directory and so is no repository at all. A name that isn't
-// 40 lowercase hex digits is held by no store.
+// Whether the objects of the git directory hold the object named, loose or in a pack, in its own store or an alternate,
+// read without reading the object itself, or undefined when the directory holds no objects directory and so is no
+// repository at all. A name that isn't 40 lowercase hex digits is held by no store. A part of the store or an alternate
+// that can't be read throws, naming why, never an object missing, since what the history holds can't be known.
 export function repositoryHoldsObject(gitDirectory: string, name: string): boolean | undefined {
-    const store = new ObjectStore(gitDirectory);
+    const store = gitDirectoryStore(gitDirectory);
     try {
         if(!NodeFileSystem.statSync(store.directory).isDirectory()) {
             return undefined;
@@ -790,7 +1019,7 @@ export function repositoryHoldsObject(gitDirectory: string, name: string): boole
 // parent, undefined for a commit with none. It throws for anything it can't read whole, never a guess: an object that
 // isn't there, isn't a commit, or whose content isn't what its name says.
 export function readFirstParent(gitDirectory: string, commit: string): string | undefined {
-    const object = new ObjectStore(gitDirectory).read(commit);
+    const object = gitDirectoryStore(gitDirectory).read(commit);
     if(object.kind !== 'Commit') {
         throw new Error(`${commit} is a ${objectKindWords[object.kind]}, and a commit was asked for`);
     }
@@ -1007,14 +1236,16 @@ function pathUnder(prefix: string, name: string): string {
  * executable file still executable. Links are copied as links and never followed. Each submodule is copied at its gitlink
  * from objects the history already holds: the commit is read from the history's own store, and every other object
  * from the history's own store first and then from each of its submodules' repositories, under the git directory's
- * own modules and then the common directory's, where git keeps a submodule's objects. Every object is held to its
- * name as it is read, so whichever store answers, the bytes are the ones the tree names.
+ * own modules and then the common directory's, where git keeps a submodule's objects, each store with the alternates
+ * it names after it. Every object is held to its name as it is read, so whichever store answers, the bytes are the
+ * ones the tree names.
  *
  * It refuses, throwing words that name the path or the bound, a tree that would reach out of destination (an absolute
  * path, a `..` part, a name holding a slash), a name twice, two names differing only in case on a disk that folds case,
  * `.git`, a gitlink whose commit the history doesn't hold, and a tree past any of the bounds, counted as it is copied so
  * a tree that names one subtree many times is refused at the bound rather than walked whole. A commit the history
- * doesn't hold, or an object that doesn't read whole, throws too. A failure to write throws GitTreeCopyWriteFailed.
+ * doesn't hold, an object that doesn't read whole, or a part of a store or an alternate that can't be read, throws
+ * too. A failure to write throws GitTreeCopyWriteFailed.
  * What was copied before a throw is left for the caller to remove.
  */
 export function copyCommitTree(
@@ -1023,7 +1254,7 @@ export function copyCommitTree(
     destination: string,
     options: TreeCopyOptionsInterface,
 ): void {
-    const own = new ObjectStore(gitDirectory);
+    const own = gitDirectoryStore(gitDirectory);
     if(!own.holds(commit)) {
         throw new Error(`the commit ${commit} isn't in the history`);
     }
@@ -1039,7 +1270,7 @@ export function copyCommitTree(
         if(own.holds(name)) {
             return own;
         }
-        submoduleStores ??= submoduleGitDirectories(gitDirectory).map((directory) => new ObjectStore(directory));
+        submoduleStores ??= submoduleGitDirectories(gitDirectory).map((directory) => gitDirectoryStore(directory));
         return submoduleStores.find((candidate) => candidate.holds(name));
     };
 

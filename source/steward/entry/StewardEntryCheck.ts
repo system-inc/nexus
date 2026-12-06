@@ -345,7 +345,11 @@ export async function checkStewardEntry(
     try {
         const runBoundMilliseconds = options.runBoundMilliseconds ?? defaultRunBoundMilliseconds;
         const skipPaths = options.skipPaths ?? [];
-        const before = snapshotTree(root, skipPaths);
+        // A root that is a link is snapshotted as the directory it points to, since the snapshot judges a link as
+        // itself and would see nothing written inside it. One that can't be resolved is snapshotted as given.
+        const resolved = File.realPath(root);
+        const treeRoot = resolved.outcome === 'Success' ? resolved.realPath : root;
+        const before = snapshotTree(treeRoot, skipPaths);
         const run = function(entryArguments: readonly string[]): Promise<EntryRunType> {
             return runEntry(root, created.path, entryArguments, runBoundMilliseconds);
         };
@@ -355,7 +359,7 @@ export async function checkStewardEntry(
             ...checkExplain(await run(['explain', '--report', 'Log'])),
             ...checkArguments(await run(['explain', '--report', 'Log', quotedFlag])),
         ];
-        const changes = treeChanges(before, snapshotTree(root, skipPaths));
+        const changes = treeChanges(before, snapshotTree(treeRoot, skipPaths));
         if(changes.length > 0) {
             const named = changes.slice(0, namedPathsBound).join(', ');
             const more =

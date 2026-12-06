@@ -13,6 +13,7 @@ import { File } from '@nexus/source/file-system/File';
 import type { StewardEntryCheckType } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { checkStewardEntry } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { explainReport, LogForm, writeReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import { Run } from '@nexus/source/system/Run';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -188,6 +189,32 @@ Test.table('each fault in an entry is found by the check it breaks', faultRows, 
         row.checks,
     );
     Assert.contains(problems.map((problem) => problem.message).join('\n'), row.part);
+});
+
+// A root reached through a link is the directory it points to, so a write inside the tree shows as one, never hidden
+// behind the link judged as itself. The file system module makes no links, so node, started here, makes it.
+Test.case('a root that is a link is snapshotted as the directory it points to', async function(testContext) {
+    const repository = fakeRepository(
+        testContext,
+        (runFake: string) => `echo built > steward-built\nexec ${runFake} "$@"`,
+        0o755,
+    );
+    const linked = NodePath.join(NodePath.dirname(repository.root), 'linked');
+    await Run.program(process.execPath, [
+        '-e',
+        "require('node:fs').symlinkSync(process.argv[1], process.argv[2])",
+        repository.root,
+        linked,
+    ]);
+    const linkStatus = File.status(linked, { followSymbolicLinks: false });
+    Assert.succeeded(linkStatus);
+    Assert.equal(linkStatus.type, 'SymbolicLink');
+    const problems = await checkStewardEntry(linked, { temporaryDirectory: repository.scratchParent });
+    Assert.equal(
+        problems.map((problem) => problem.check),
+        ['Tree'],
+    );
+    Assert.contains(problems[0]?.message ?? '', 'the runs changed the tree: changed ., added steward-built');
 });
 
 Test.case('an entry that never ends is stopped at the bound', async function(testContext) {
