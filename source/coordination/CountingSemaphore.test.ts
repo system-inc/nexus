@@ -342,33 +342,14 @@ Test.group('CountingSemaphore', function() {
             Assert.equal(semaphore.getCount(), 4);
         });
 
-        Test.case(
-            'handles negative initial count gracefully',
-            {
-                skip: 'CountingSemaphore.release hands its slot to a waiter without paying back a negative count, so the first release here already wakes the acquirer; the Jest fake clock never let a turn pass, which hid it. Kept as the specification until the source decides what a negative count means.',
-            },
-            async function() {
-                const semaphore = new CountingSemaphore(-1);
-
-                let acquired = false;
-                const acquirePromise = semaphore.acquire().then(function() {
-                    acquired = true;
-                });
-
-                await nextEventLoopTurn();
-                Assert.equal(acquired, false);
-
-                // First release brings count to 0, still not enough
-                semaphore.release();
-                await nextEventLoopTurn();
-                Assert.equal(acquired, false);
-
-                // Second release brings count to 1, now acquisition can proceed
-                semaphore.release();
-                await acquirePromise;
-                Assert.equal(acquired, true);
-            },
-        );
+        Test.case('refuses a negative initial count', function() {
+            Assert.throws(
+                function() {
+                    return new CountingSemaphore(-1);
+                },
+                { name: 'AssertionError', message: /-1 is below 0/u },
+            );
+        });
     });
 
     Test.group('queue management', function() {
