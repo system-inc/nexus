@@ -527,8 +527,16 @@ function group(name: string, optionsOrBody: TestGroupOptionsInterface | (() => v
         // Read as unknown, so an async body that was typed as returning nothing is still caught.
         const run: () => unknown = body;
         let returned: unknown;
+        // A body that throws while it registers fails the run through a test case of its own, since node:test counts
+        // a group's own failure as no failed test and exits 0 when no case of the group had registered yet.
+        let registration: { readonly threw: false } | { readonly threw: true; readonly error: unknown } = {
+            threw: false,
+        };
         try {
             returned = run();
+        }
+        catch(error) {
+            registration = { threw: true, error };
         }
         finally {
             groupDepth--;
@@ -546,9 +554,19 @@ function group(name: string, optionsOrBody: TestGroupOptionsInterface | (() => v
             });
         }
         if(isThenable(returned)) {
-            throw new Error(
-                `Test.group('${name}') has an async body; a test group registers its cases as it runs, so it can't await`,
-            );
+            registration = {
+                threw: true,
+                error: new Error(
+                    `Test.group('${name}') has an async body; a test group registers its cases as it runs, so it can't await`,
+                ),
+            };
+        }
+        if(registration.threw) {
+            const registrationError = registration.error;
+            void NodeTest.test(`${name} failed while registering its cases`, function() {
+                throw registrationError;
+            });
+            return;
         }
         if(testsRegistered === registeredBefore) {
             void NodeTest.test(`${name} holds no test case`, function() {

@@ -175,6 +175,14 @@ const runs = {
         "Test.group('empty', function() {}); Test.case('passes', function() { Assert.true(true); });",
     ),
     emptySkip: runPlanted('EmptySkip', "Test.case('skipped', { skip: '' }, function() { Assert.true(true); });"),
+    throwsWhileRegistering: runPlanted(
+        'ThrowsWhileRegistering',
+        [
+            "const computed = 'computed';",
+            "Test.group('throws', function() { Test.case(computed, function() { Assert.true(true); }); });",
+            "Test.group('later', function() { Test.case('still runs', function() { Assert.true(true); }); });",
+        ].join('\n'),
+    ),
     asyncDescribe: runPlanted(
         'AsyncDescribe',
         "Test.group('async', async function() { await Promise.resolve(); Test.case('late', function() { Assert.true(true); }); });",
@@ -584,10 +592,21 @@ void describe('registration fails closed', function() {
         );
     });
 
-    void test('an async test group fails', async function() {
+    void test('an async test group fails the run', async function() {
         const run = await runs.asyncDescribe;
+        NodeAssert.equal(run.exitCode, 1);
         NodeAssert.equal(unitOutcome(run), 'Failed');
         NodeAssert.match(failureMessages(run), /has an async body/u);
+    });
+
+    void test('a test group whose body throws before any case registers fails the run, saying why', async function() {
+        const run = await runs.throwsWhileRegistering;
+        NodeAssert.equal(run.exitCode, 1);
+        NodeAssert.equal(unitOutcome(run), 'Failed');
+        NodeAssert.match(
+            failureMessages(run),
+            /Test\.case\('computed'\) is named by a value computed as the file runs/u,
+        );
     });
 
     void test('a test registered as the file loads, after an await, runs', async function() {
