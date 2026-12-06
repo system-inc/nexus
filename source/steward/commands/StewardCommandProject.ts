@@ -13,6 +13,7 @@ import type {
 import type { ToolRunnerInterface } from '@nexus/source/steward/commands/StewardCommandTools';
 import type {
     DeclaredMetricInterface,
+    FailureInterface,
     InstallInterface,
     PhaseType,
     StewardDeclaredEventInterface,
@@ -93,6 +94,21 @@ export interface ProjectInterface {
     // the pins and an install that can't be derived refuses explain, naming why. An install given as a value is taken as it is.
     // Absent declares none.
     readonly install?: InstallInterface | ((source: InstallSourceInterface) => InstallInterface);
+    /*
+     * Installs the dependencies of the tree under test into it, from that tree's own lockfile against what the box
+     * already holds, never the network, such as pnpmInstallUnderTest. The run calls it once, on a run built from the
+     * base with a candidate, when a step first asks for the work tree (StewardCommandContext.treeUnderTest), with the
+     * work tree's directory and a context of the step that asked, whose underTest tools run in that tree. It answers
+     * nothing once installed, or the Failure every step that asks for the tree records, such as a lockfile that doesn't
+     * match its package.json, which is the candidate's fault. It throws StewardCommandNotNow for what the box lacks, a
+     * dependency its store doesn't hold among them, and StewardCommandRefuse for what can't be judged; either ends the
+     * run that way, and any other throw is a Failure saying it. Absent installs nothing, and the work tree is still
+     * writable.
+     */
+    readonly installUnderTest?: (
+        context: StewardCommandContext,
+        tree: string,
+    ) => Promise<Omit<FailureInterface, 'type' | 'step'> | undefined>;
 
     // Each command the project holds. A command absent isn't held, and running it is refused, naming it.
     readonly verify?: CommandInterface;

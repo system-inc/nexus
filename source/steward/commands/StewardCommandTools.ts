@@ -39,7 +39,7 @@ export interface ToolCommandInterface {
     // The program, as find answered it.
     readonly path: string;
     readonly arguments: readonly string[];
-    // Where it runs, an absolute path under the project's root.
+    // Where it runs, an absolute path under the project's root, or under the tree under test for a Tool marked underTest.
     readonly directory: string;
     // Every variable the program runs with, as name=value, sorted by name and each name once: the run's own variables
     // with the Tool's set over them and its unset taken out. A runner hands the program these, and nothing of its own
@@ -71,8 +71,19 @@ export interface ToolInterface {
     // The program, found on the path the steward runs with.
     readonly name: string;
     readonly arguments?: readonly string[];
-    // Where it runs, relative to the project's root with forward slashes. Absent is the root.
+    // Where it runs, relative to the project's root with forward slashes, or to the tree under test when underTest is
+    // set. Absent is that tree's root.
     readonly directory?: string;
+    /*
+     * Says the tool runs the candidate's own code as the thing under test, such as a build or a test run of it, so it
+     * runs in the tree StewardCommandContext.treeUnderTest answers: built from the base, with STEWARD_CANDIDATE naming
+     * the candidate, the run's work tree, the candidate's tree copied writable with its dependencies installed, since the
+     * checkout holds the base's; on any other run the project's root, as without it. A work tree that can't be made
+     * answers its refusal, hold or failure, as treeUnderTest does, and the tool isn't run. A tool that only reads the
+     * steward's own settings leaves it unset, so on a run built from the base it reads the checkout's, which are landed
+     * code.
+     */
+    readonly underTest?: boolean;
     // When set, takes what the tool writes on standard output, whole and as written, for a step that reads it, such as
     // one that parses a tool's report. The result's output then keeps standard error alone. Unset, both streams go to
     // the output.

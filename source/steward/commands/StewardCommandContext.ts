@@ -56,6 +56,13 @@ import type { StewardReportWriter } from '@nexus/source/steward/report/StewardRe
 import { isFileName, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
 
+// How the run's tree under test was made, on the first ask: its directory, the refusal or hold every later ask throws
+// again, or the Failure the install answered, which every step that asks records.
+export type TreeUnderTestType =
+    | { readonly type: 'Made'; readonly directory: string }
+    | { readonly type: 'NotMade'; readonly thrown: StewardCommandRefuse | StewardCommandNotNow }
+    | { readonly type: 'NotInstalled'; readonly failure: Omit<FailureInterface, 'type' | 'step'> };
+
 // What a step's StewardCommandContext reads and changes of the run it belongs to.
 export interface RunStateInterface {
     readonly project: ProjectInterface;
@@ -63,7 +70,8 @@ export interface RunStateInterface {
     readonly invocation: InvocationInterface;
     readonly command: ReportCommand;
     readonly inputs: InputsInterface;
-    // The project's root as the machine spells it, taken out of every text the run writes or says.
+    // The project's root as the machine spells it, and each copied tree's once it is copied, the candidate's read-only
+    // copy and the work tree, taken out of every text the run writes or says.
     readonly roots: readonly string[];
     readonly writer: StewardReportWriter;
     // The tree a step asked to land, held until every step has passed.
@@ -85,6 +93,10 @@ export interface RunStateInterface {
     // candidate's tree, copied on the run's first ask and shared by every ask after it. A tree that can't be copied throws
     // StewardCommandRefuse or StewardCommandNotNow, the same one on every ask.
     readonly candidateTree: () => string;
+    // The tree whose code a step runs as the thing under test: the checkout, unless the steward was built from the base
+    // and STEWARD_CANDIDATE is set, when it is the run's work tree, made and installed once, on the first ask, through
+    // context, and shared by every ask after it, those made while it is still being made among them.
+    readonly treeUnderTest: (context: StewardCommandContext) => Promise<TreeUnderTestType>;
 }
 
 // Whether name, a path relative to tree's root with forward slashes, is still there as a file, directory or link, the
@@ -145,8 +157,19 @@ export class StewardCommandContext {
     failed = false;
     // The refusal or hold candidateTree threw, which ends the run that way whatever the step does with it.
     heldBack: StewardCommandRefuse | StewardCommandNotNow | undefined = undefined;
+    // The work tree this context installs into, set only on the context the run hands the project's installUnderTest,
+    // whose treeUnderTest and underTest tools answer it rather than wait on the install they are part of.
+    readonly installing: string | undefined;
+    // Whether this step has recorded the install's Failure, which it records once however often it asks.
+    installFailureRecorded = false;
 
-    constructor(signal: AbortSignal, step: StepInterface, run: RunStateInterface, standardOutput: ByteSinkInterface) {
+    constructor(
+        signal: AbortSignal,
+        step: StepInterface,
+        run: RunStateInterface,
+        standardOutput: ByteSinkInterface,
+        installing?: string,
+    ) {
         this.signal = signal;
         this.inputs = run.inputs;
         this.workingDirectory = run.environment.workingDirectory;
@@ -154,6 +177,7 @@ export class StewardCommandContext {
         this.standardError = run.environment.standardError;
         this.step = step;
         this.run = run;
+        this.installing = installing;
     }
 
     // The value of one of the command's flags: its value when it takes one, empty for a switch, and undefined when it
@@ -205,6 +229,47 @@ export class StewardCommandContext {
                 this.heldBack ??= error;
             }
             throw error;
+        }
+    }
+
+    /*
+     * The directory of the tree whose code a step runs as the thing under test, for a step that reads files there; a
+     * tool that runs that code asks runTool for it with underTest. Built from the base, with STEWARD_CANDIDATE naming the
+     * candidate, it is the run's work tree, since the checkout then holds the base's tree and running the code there
+     * would judge the base. On any other run it is the checkout, and nothing is copied or installed.
+     *
+     * The work tree is made once per run, on the first ask, and every ask after it shares it, one made while the first
+     * is still being made waiting for it. It is the candidate's tree copied from git's own objects into the run's
+     * scratch, as candidateTree copies it, then made writable directory by directory: every file stays read-only, so a
+     * step can't change by writing what a later step judges, while a step can add what it makes, such as a build's
+     * output or a cache. The project's installUnderTest then installs the tree's dependencies into it. The run removes it
+     * as it ends, and its path is taken out of every text the run writes or says, as the project's root is.
+     *
+     * A tree that can't be copied, or written, throws as candidateTree does and ends the run that way. An install the
+     * box can't do, such as a dependency its store lacks, throws StewardCommandNotNow and ends the run so. An install
+     * that failed records its Failure in the step, once, and throws StewardCommandStepFailed, and every later ask is
+     * answered the same way.
+     */
+    async treeUnderTest(): Promise<string> {
+        if(this.ended) {
+            throw new StewardCommandStepEnded();
+        }
+        if(this.installing !== undefined) {
+            return this.installing;
+        }
+        const made = await this.run.treeUnderTest(this);
+        switch(made.type) {
+            case 'Made':
+                return made.directory;
+            case 'NotMade':
+                this.heldBack ??= made.thrown;
+                throw made.thrown;
+            case 'NotInstalled':
+                if(!this.installFailureRecorded) {
+                    this.installFailureRecorded = true;
+                    this.failure(made.failure);
+                }
+                throw new StewardCommandStepFailed();
         }
     }
 
@@ -581,15 +646,16 @@ export class StewardCommandContext {
     }
 
     /*
-     * Runs an outside program in a directory under the project's root, and answers how it ended and what it said. What
-     * it says is passed on to the step's standard error as it comes, line by line with the project's root taken out,
-     * so a person reading the log sees why, and its end is kept in the result for a Failure's lines. The program is
-     * stopped when the command's deadline passes.
+     * Runs an outside program in a directory under the project's root, or under the tree under test for a tool marked
+     * underTest, and answers how it ended and what it said. What it says is passed on to the step's standard error as
+     * it comes, line by line with the project's root and the work tree's taken out, so a person reading the log sees
+     * why, and its end is kept in the result for a Failure's lines. The program is stopped when the command's deadline
+     * passes.
      *
      * A program that isn't on the path throws StewardCommandRefuse, naming it, since nothing was judged; so does a run
      * whose Environment was handed no ToolRunner. A program that ran and exited with another code than 0 is no error:
      * the result says it failed, and the step words why. Only a program that couldn't be started, a stop or a deadline
-     * throws.
+     * throws, and a tool marked underTest whose tree can't be made, which throws as treeUnderTest does and isn't run.
      *
      * Once the program exits, runTool waits for its output to end for at most the tool's held output bound, since a
      * program it left running may hold that output open without end. Past the bound it stops reading, keeps what was
@@ -601,11 +667,15 @@ export class StewardCommandContext {
                 `this steward was handed no way to run outside tools, so it can't run ${tool.name}`,
             );
         }
-        const directory = toolDirectory(this.workingDirectory, tool);
+        let directory = toolDirectory(this.workingDirectory, tool);
         const variables = toolVariables(this.run.environment.variables, tool);
         const program = this.run.environment.tools.find(tool.name);
         if(program === undefined) {
             throw new StewardCommandRefuse(`${tool.name} isn't on the path, and this steward needs it`);
+        }
+        // The tree under test is asked for only once the tool is known to run, so a tool the box lacks makes no tree.
+        if(tool.underTest === true) {
+            directory = toolDirectory(await this.treeUnderTest(), tool);
         }
 
         const kept = new TailBuffer(ToolOutputKept);

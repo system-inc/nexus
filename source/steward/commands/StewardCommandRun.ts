@@ -22,7 +22,7 @@ import {
     candidateMissingFromHistory,
     historyGitDirectory,
 } from '@nexus/source/steward/commands/StewardCommandCheckout';
-import type { RunStateInterface } from '@nexus/source/steward/commands/StewardCommandContext';
+import type { RunStateInterface, TreeUnderTestType } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import {
     declarationOf,
@@ -103,8 +103,10 @@ export const CandidateCopyBounds: TreeCopyBoundsInterface = {
     depth: CandidateCopyDepthMost,
 };
 
-// The name the candidate's tree is copied under in the run's scratch.
+// The names the candidate's tree is copied under in the run's scratch: read-only for candidateTree, and writable, with
+// its dependencies installed, as the work tree a step runs the candidate's code in.
 const candidateTreeName = 'candidate';
+const workTreeName = 'under-test';
 
 // How the run's one copy of the candidate's tree ended: the tree's directory, or the refusal or hold every later ask
 // throws again.
@@ -245,7 +247,8 @@ class CommandRun implements RunStateInterface {
     readonly invocation: InvocationInterface;
     readonly command: ReportCommand;
     readonly held: CommandInterface | undefined;
-    readonly roots: readonly string[];
+    // The project's root as the machine spells it, with each copied tree's put before it once that is copied.
+    roots: readonly string[];
     readonly started: number;
     inputs: InputsInterface = { event: 'Ask', replay: 'Kept', builtFrom: 'Candidate' };
     landing: LandingInterface | undefined = undefined;
@@ -285,6 +288,9 @@ class CommandRun implements RunStateInterface {
     scratch: string | undefined = undefined;
     // How the candidate's tree was copied, on the first ask. Absent until a step asks.
     candidateCopied: CandidateCopiedType | undefined = undefined;
+    // The work tree being made, or made, on the first ask: held as the promise, set before anything is awaited, so an
+    // ask made while it is still being made waits for the same one. Absent until a step asks.
+    workTreeMade: Promise<TreeUnderTestType> | undefined = undefined;
 
     constructor(
         project: ProjectInterface,
@@ -327,7 +333,7 @@ class CommandRun implements RunStateInterface {
         if(this.inputs.candidate === undefined) {
             return this.environment.workingDirectory;
         }
-        this.candidateCopied ??= this.copyCandidate(this.inputs.candidate);
+        this.candidateCopied ??= this.copyCandidate(this.inputs.candidate, candidateTreeName);
         if(this.candidateCopied.type === 'NotCopied') {
             throw this.candidateCopied.thrown;
         }
@@ -335,9 +341,9 @@ class CommandRun implements RunStateInterface {
     }
 
     // Copies the candidate's tree from git's own objects in STEWARD_HISTORY's repository, or the checkout's when that is
-    // unset, into the run's scratch. What the tree or the history gets wrong refuses the run; what the machine can't
-    // write holds it for later.
-    copyCandidate(candidate: string): CandidateCopiedType {
+    // unset, into the run's scratch under name, read-only. What the tree or the history gets wrong refuses the run; what
+    // the machine can't write holds it for later.
+    copyCandidate(candidate: string, name: string): CandidateCopiedType {
         const root = this.environment.workingDirectory;
         let gitDirectory = gitDirectoryOf(root);
         let source = "the checkout's history";
@@ -379,7 +385,7 @@ class CommandRun implements RunStateInterface {
                 ),
             };
         }
-        const directory = NodePath.join(scratch, candidateTreeName);
+        const directory = NodePath.join(scratch, name);
         try {
             copyCommitTree(gitDirectory, candidate, directory, { bounds: CandidateCopyBounds, foldsCase });
         }
@@ -399,7 +405,81 @@ class CommandRun implements RunStateInterface {
                 ),
             };
         }
+        // A copied tree's path is said nowhere, as the project's root isn't, so a step that names a path inside it, or a
+        // tool that runs there, reads relative to it.
+        this.roots = [...rootsOf(directory), ...this.roots];
+        this.writer.setRoots(this.roots);
         return { type: 'Copied', directory };
+    }
+
+    // The tree a step runs the candidate's code in: the checkout, unless the steward was built from the base and a
+    // candidate is named, when it is the work tree, made on the first ask through context and shared by every ask after
+    // it, as is the refusal, hold or Failure that ended making it.
+    treeUnderTest(context: StewardCommandContext): Promise<TreeUnderTestType> {
+        if(this.inputs.builtFrom !== 'Base' || this.inputs.candidate === undefined) {
+            return Promise.resolve({ type: 'Made', directory: this.environment.workingDirectory });
+        }
+        this.workTreeMade ??= this.makeWorkTree(context, this.inputs.candidate);
+        return this.workTreeMade;
+    }
+
+    /*
+     * Makes the work tree: the candidate's tree copied as candidateTree's is, then every directory in it given its
+     * owner's write permission while every file stays read-only, then its dependencies installed through the project's
+     * installUnderTest, handed a context of the step that asked whose underTest tools run in the tree. The copy takes the
+     * tree's path out of every text the run writes or says before the install runs, so nothing the install says names it.
+     */
+    async makeWorkTree(context: StewardCommandContext, candidate: string): Promise<TreeUnderTestType> {
+        const copied = this.copyCandidate(candidate, workTreeName);
+        if(copied.type === 'NotCopied') {
+            return { type: 'NotMade', thrown: copied.thrown };
+        }
+        try {
+            makeCopiedTreeWritable(copied.directory);
+        }
+        catch(error) {
+            return {
+                type: 'NotMade',
+                thrown: new StewardCommandNotNow(
+                    `the candidate ${candidate}'s tree can't be made writable in the run's scratch: ${errorCauseWithoutPath(error)}`,
+                ),
+            };
+        }
+        const install = this.project.installUnderTest;
+        if(install === undefined) {
+            return { type: 'Made', directory: copied.directory };
+        }
+        const installing = new StewardCommandContext(
+            context.signal,
+            context.step,
+            this,
+            context.standardOutput,
+            copied.directory,
+        );
+        let failure: Omit<FailureInterface, 'type' | 'step'> | undefined;
+        try {
+            failure = await install(installing, copied.directory);
+        }
+        catch(error) {
+            if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
+                return { type: 'NotMade', thrown: error };
+            }
+            failure = { message: `the candidate's dependencies can't be installed: ${errorMessage(error)}` };
+        }
+        finally {
+            // Whatever the install left running writes nothing more under the step's name.
+            installing.end();
+        }
+        if(installing.heldBack !== undefined) {
+            return { type: 'NotMade', thrown: installing.heldBack };
+        }
+        if(failure === undefined && installing.failed) {
+            failure = { message: "the candidate's dependencies can't be installed, and the install said why above" };
+        }
+        if(failure !== undefined) {
+            return { type: 'NotInstalled', failure };
+        }
+        return { type: 'Made', directory: copied.directory };
     }
 
     // The run's own scratch, made on first use in the temporary directory the environment names, which must lie
