@@ -5,9 +5,9 @@ import * as NodeDgram from 'node:dgram';
 import { Assert } from '@nexus/source/errors/Assert';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
 import {
-    WakeOnLanSender,
     macAddressToBytes,
     wakeOnLanMagicPacket,
+    WakeOnLanSender,
 } from '@nexus/source/protocols/wake-on-lan/WakeOnLan';
 import { Test } from '@nexus/source/testing/Test';
 

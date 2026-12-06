@@ -8,9 +8,9 @@ import { historyGitDirectory } from '@nexus/source/steward/commands/StewardComma
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type {
+    CommandInterface,
     StepInterface,
     StepVerdictType,
-    CommandInterface,
 } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandRefuse } from '@nexus/source/steward/commands/StewardCommandRefuse';
 import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';

@@ -19,8 +19,8 @@ import { StewardReportWriterBroken } from '@nexus/source/steward/report/StewardR
 import { StewardReportWriterClosed } from '@nexus/source/steward/report/StewardReportWriterClosed';
 import type { ReportFormInterface } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import {
-    ExampleCommit,
     checkCut,
+    ExampleCommit,
     explainReport,
     FileForm,
     greenVerifyReport,

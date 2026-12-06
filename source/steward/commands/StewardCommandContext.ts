@@ -31,13 +31,14 @@ import type { ToolInterface } from '@nexus/source/steward/commands/StewardComman
 import {
     awaitOutput,
     DefaultHeldOutputBoundMilliseconds,
+    toolDirectory,
     ToolOutputKept,
     ToolResult,
-    toolDirectory,
     toolVariables,
 } from '@nexus/source/steward/commands/StewardCommandTools';
 import type {
     ArtifactInterface,
+    CommandType as ReportCommand,
     DeclaredEventInterface,
     EventInterface,
     FailureInterface,
@@ -46,7 +47,6 @@ import type {
     MetricInterface,
     StewardReportObjectType,
     UnitEndedInterface,
-    CommandType as ReportCommand,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import { isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';

@@ -8,7 +8,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import type { OutcomeType, PhaseType, CommandType } from '@nexus/source/steward/report/StewardReportObjects';
+import type { CommandType, OutcomeType, PhaseType } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';

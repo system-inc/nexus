@@ -3,9 +3,9 @@
 import type { GuardType } from '@nexus/source/validation/Guard';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type {
-    ValidatorType,
     SchemaValidationResultInterface,
     ValidatorMessageOverridesArgumentType,
+    ValidatorType,
 } from '@nexus/source/validation/schema/Schema';
 
 /*

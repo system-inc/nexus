@@ -1,10 +1,10 @@
 // Dependencies - Nexus
 import {
-    swapArrayElements,
     arrayCompact,
     arrayFromLength,
     arrayGetRandom,
     arrayRequireRandom,
+    swapArrayElements,
 } from '@nexus/source/collections/Array';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';

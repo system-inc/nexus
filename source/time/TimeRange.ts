@@ -1,23 +1,23 @@
 // Dependencies - Nexus
 import {
-    startOfDay,
     endOfDay,
-    startOfToday,
-    startOfWeek,
-    startOfMonth,
-    startOfQuarter,
-    startOfYear,
-    endOfToday,
-    endOfWeek,
     endOfMonth,
     endOfQuarter,
+    endOfToday,
+    endOfWeek,
     endOfYear,
+    isSameDay,
+    startOfDay,
+    startOfMonth,
+    startOfQuarter,
+    startOfToday,
+    startOfWeek,
+    startOfYear,
     subtractDays,
-    subtractWeeks,
     subtractMonths,
     subtractQuarters,
+    subtractWeeks,
     subtractYears,
-    isSameDay,
 } from '@nexus/source/time/TimeMath';
 
 // Type - TimeRangeType

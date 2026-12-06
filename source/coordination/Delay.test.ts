@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { backoff, backoffNext, delay, waitUntil, randomDelay } from '@nexus/source/coordination/Delay';
+import { backoff, backoffNext, delay, randomDelay, waitUntil } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';

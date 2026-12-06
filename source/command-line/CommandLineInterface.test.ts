@@ -3,8 +3,8 @@ import {
     CommandLineInterface,
     type CommandLineInterfaceCommandInterface,
     type CommandLineInterfaceSystemInterface,
-    type DeclaredCommandInterface,
     declaredCommand,
+    type DeclaredCommandInterface,
 } from '@nexus/source/command-line/CommandLineInterface';
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';

@@ -23,8 +23,8 @@ import type { RunStateInterface } from '@nexus/source/steward/commands/StewardCo
 import { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import {
     declarationOf,
-    explainReportAt,
     describeDeclaration,
+    explainReportAt,
 } from '@nexus/source/steward/commands/StewardCommandExplain';
 import { FirstParentStepName, orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
@@ -39,15 +39,16 @@ import { readMachine } from '@nexus/source/steward/commands/StewardCommandMachin
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import { LineGuard, plain, writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import type {
+    CommandInterface,
     EnvironmentInterface,
     ProjectInterface,
     StepInterface,
     StepVerdictType,
-    CommandInterface,
 } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandRefuse } from '@nexus/source/steward/commands/StewardCommandRefuse';
 import { StewardCommandStepSkipped } from '@nexus/source/steward/commands/StewardCommandStepSkipped';
 import type {
+    CommandType as ReportCommand,
     DeclarationInterface,
     FailureInterface,
     FindingInterface,
@@ -56,7 +57,6 @@ import type {
     MachineInterface,
     MeasureSkippedInterface,
     OutcomeType,
-    CommandType as ReportCommand,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';

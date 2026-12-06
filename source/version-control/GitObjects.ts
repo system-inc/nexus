@@ -8,7 +8,7 @@ import * as NodePath from 'node:path';
 import * as NodeZlib from 'node:zlib';
 
 // Dependencies - Nexus
-import { byteView, bytesAreEqual, bytesToAscii, bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesAreEqual, bytesToAscii, bytesToHex, byteView, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';

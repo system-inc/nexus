@@ -5,10 +5,11 @@
 // Dependencies - Nexus
 import type {
     BetterType,
+    CommandType,
+    DeclaredCommandInterface,
     DeclaredEventInterface,
     DeclaredMetricInterface,
     DeclaredStepInterface,
-    DeclaredCommandInterface,
     EventFieldInterface,
     FieldType,
     LayInterface,
@@ -19,7 +20,6 @@ import type {
     PartInterface,
     PhaseType,
     StewardReportObjectType,
-    CommandType,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
 import { countValue } from '@nexus/source/steward/report/StewardReportShape';

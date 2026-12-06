@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { CountryInterface, Countries } from '@nexus/source/geography/Countries';
+import type { Countries, CountryInterface } from '@nexus/source/geography/Countries';
 import { getCountryByCode } from '@nexus/source/geography/Countries';
 import { degreesToRadians } from '@nexus/source/numbers/Math';
 

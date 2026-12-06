@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { BitStreamReader } from '@nexus/source/encoding/BitStreamReader';
 import { BitStreamWriter } from '@nexus/source/encoding/BitStreamWriter';
-import { byteView, bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToHex, byteView, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import {
     golombCodedSetBuild,
     golombCodedSetMatch,

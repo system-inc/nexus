@@ -12,9 +12,9 @@ import { FirstParentStepName } from '@nexus/source/steward/commands/StewardComma
 import { checkToolchainVersions } from '@nexus/source/steward/commands/StewardCommandMachine';
 import { writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import type {
+    CommandInterface,
     FlagInterface,
     ProjectInterface,
-    CommandInterface,
 } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { CommandType as ReportCommand } from '@nexus/source/steward/report/StewardReportObjects';
 import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';

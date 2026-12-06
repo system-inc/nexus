@@ -9,7 +9,7 @@
  */
 
 // Dependencies - Nexus
-import { endOfDay, startOfDay, addDays } from '@nexus/source/time/TimeMath';
+import { addDays, endOfDay, startOfDay } from '@nexus/source/time/TimeMath';
 
 // Weekday names → the index Date.getDay() returns (0 = Sunday). Both the full name
 // and the common three-letter short form resolve.

@@ -2,7 +2,7 @@
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
-import { HttpStatusCodeKind, getHttpStatusMessage, isValidHttpStatus } from '@nexus/source/protocols/http/HttpStatus';
+import { getHttpStatusMessage, HttpStatusCodeKind, isValidHttpStatus } from '@nexus/source/protocols/http/HttpStatus';
 import type { MutableType } from '@nexus/source/types/ObjectTypes';
 
 // Helper to create a basic BaseErrorData object.
