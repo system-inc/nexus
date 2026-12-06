@@ -1,7 +1,8 @@
 /*
  * The one way code states what must hold, in tests and production alike: `Assert`, each assertion checking one claim
  * and failing with a message that says what was expected and what came, in plain words, and `Check`, the same claims
- * answered as values rather than thrown.
+ * answered as values rather than thrown. `Assert.holds` holds part of a value, a shape, and `Shape` makes the matchers
+ * a shape may hold where any value of a kind will do.
  *
  * Every failure throws an AssertionError, so a catch can tell a broken claim from an expected failure and rethrow it.
  * In production code an assertion carries its reason, the stated cause the claim holds, which a failure says. In a
@@ -262,6 +263,569 @@ function messageHolds(message: string, expected: string | RegExp): boolean {
 function messageDifference(expected: string | RegExp, message: string): string {
     const wanted = typeof expected === 'string' ? 'expected' : 'pattern';
     return `${wanted}: ${describeValue(expected)}\ncame:     ${describeValue(message)}`;
+}
+
+/*
+ * Shapes: what Assert.holds holds a value to. A shape names part of a value, and every key it names must hold in the
+ * value, deeply, while keys it doesn't name are ignored. An array in a shape holds the same length, item by item. A
+ * matcher from Shape stands in for a value where any value of a kind, or text of a pattern, will do. Matchers are a
+ * closed set: each one Shape makes is kept here, so an object that only looks like one, such as a matcher left over
+ * from another test library, is refused by name rather than compared as a plain value.
+ */
+
+// The classes Shape.any takes: any class, and the primitives' own functions, BigInt and Symbol among them though
+// neither can be called with new.
+export type AssertAnyKindType = AssertClassType<unknown> | BigIntConstructor | SymbolConstructor;
+
+// A matcher, as a shape holds one. Its one field says which matcher it is, for a failure that prints the shape.
+export interface AssertShapeMatcherInterface {
+    readonly matcher: string;
+}
+
+// A shape for a value of type Value: the value itself, a matcher, or, for an array or object, a shape for each item
+// or for any of its keys.
+export type AssertShapeType<Value> =
+    | Value
+    | AssertShapeMatcherInterface
+    | (Value extends readonly (infer Item)[]
+          ? readonly AssertShapeType<Item>[]
+          : Value extends object
+            ? { readonly [Key in keyof Value]?: AssertShapeType<Value[Key]> }
+            : never);
+
+// What each matcher holds a value to.
+type ShapeMatcherRuleType =
+    | { readonly kind: 'Any'; readonly type: AssertAnyKindType }
+    | { readonly kind: 'Matching'; readonly pattern: RegExp }
+    | { readonly kind: 'Containing'; readonly part: string }
+    | { readonly kind: 'Including'; readonly items: readonly unknown[] }
+    | { readonly kind: 'Partial'; readonly shape: object }
+    | { readonly kind: 'Exactly'; readonly value: unknown };
+
+// Every matcher Shape made, with its rule. Only an object found here is a matcher.
+const shapeMatcherRules = new WeakMap<object, ShapeMatcherRuleType>();
+
+function shapeMatcher(description: string, rule: ShapeMatcherRuleType): AssertShapeMatcherInterface {
+    const matcher: AssertShapeMatcherInterface = Object.freeze({ matcher: description });
+    shapeMatcherRules.set(matcher, rule);
+    return matcher;
+}
+
+// The matchers a shape may hold, as one object so a shape reads `Shape.any(String)`.
+export interface ShapeInterface {
+    // Any value of the kind: for String, Number, Boolean, BigInt, Symbol and Function, a primitive of that type or a
+    // boxed one; for Object, any object but null; for any other class, an instance of it.
+    readonly any: (type: AssertAnyKindType) => AssertShapeMatcherInterface;
+    // Text in which the pattern is found.
+    readonly matching: (pattern: RegExp) => AssertShapeMatcherInterface;
+    // Text that holds the part.
+    readonly containing: (part: string) => AssertShapeMatcherInterface;
+    // An array holding at least these items, in any order, each matched exactly as Shape.exactly matches.
+    readonly including: (items: readonly unknown[]) => AssertShapeMatcherInterface;
+    // The shape held as a shape, keys it doesn't name ignored, even inside Shape.exactly or Shape.including.
+    readonly partial: (shape: object) => AssertShapeMatcherInterface;
+    // The value held exactly, every key named on both sides, as Assert.equal holds it, with matchers inside it read.
+    readonly exactly: (value: unknown) => AssertShapeMatcherInterface;
+}
+
+export const Shape: ShapeInterface = {
+    any: function(type: AssertAnyKindType): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.any(${type.name})`, { kind: 'Any', type });
+    },
+    matching: function(pattern: RegExp): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.matching(${String(pattern)})`, { kind: 'Matching', pattern });
+    },
+    containing: function(part: string): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.containing(${describeValue(part)})`, { kind: 'Containing', part });
+    },
+    including: function(items: readonly unknown[]): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.including(${describeValue(items)})`, { kind: 'Including', items });
+    },
+    partial: function(shape: object): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.partial(${describeValue(shape)})`, { kind: 'Partial', shape });
+    },
+    exactly: function(value: unknown): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.exactly(${describeValue(value)})`, { kind: 'Exactly', value });
+    },
+};
+
+// How a shape is held where it stands: as a shape, keys it doesn't name ignored, or exactly.
+type ShapeModeType = 'Shape' | 'Exactly';
+
+// The keys from the value at the top down to where a shape stopped holding.
+type ShapePathType = readonly (string | number | symbol)[];
+
+// Where the walk stands: the path to here, and the shape objects it is inside, so a shape that holds itself ends the
+// walk rather than walking forever.
+interface ShapePlaceInterface {
+    readonly path: ShapePathType;
+    readonly shapes: readonly object[];
+}
+
+// Where a shape stopped holding, what went wrong there, and the values that show it.
+interface ShapeMismatchInterface {
+    readonly path: ShapePathType;
+    readonly problem: string;
+    readonly details: string | undefined;
+}
+
+// A key as code reads it after a value: .name, ["a key"], [0], [Symbol(key)].
+const identifierPattern = /^[A-Za-z_$][\w$]*$/u;
+
+function pathText(path: ShapePathType): string {
+    let text = 'value';
+    for(const key of path) {
+        if(typeof key === 'number' || typeof key === 'symbol') {
+            text += `[${String(key)}]`;
+        }
+        else {
+            text += identifierPattern.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
+        }
+    }
+    return text;
+}
+
+// The object a value is, or undefined for a primitive or null. A function is an object here, since it holds keys.
+function objectOf(value: unknown): object | undefined {
+    if((typeof value === 'object' && value !== null) || typeof value === 'function') {
+        return value;
+    }
+    return undefined;
+}
+
+function matcherRuleOf(value: unknown): ShapeMatcherRuleType | undefined {
+    const object = objectOf(value);
+    return object === undefined ? undefined : shapeMatcherRules.get(object);
+}
+
+// Whether an object is another library's matcher: Jest's and Vitest's carry asymmetricMatch, or Jest's mark.
+function isForeignMatcher(object: object): boolean {
+    return (
+        typeof Reflect.get(object, 'asymmetricMatch') === 'function' ||
+        Reflect.get(object, '$$typeof') === Symbol.for('jest.asymmetricMatcher')
+    );
+}
+
+// An object's own enumerable string and symbol keys, the keys a shape names.
+function shapeKeys(object: object): (string | symbol)[] {
+    const keys: (string | symbol)[] = Object.keys(object);
+    for(const symbol of Object.getOwnPropertySymbols(object)) {
+        if(Object.prototype.propertyIsEnumerable.call(object, symbol)) {
+            keys.push(symbol);
+        }
+    }
+    return keys;
+}
+
+// Whether a value in a shape is compared whole, by Assert.equal's rules, rather than key by key: a value whose
+// meaning isn't in its own keys, such as a Date, a Map or bytes.
+function comparedWhole(object: object): boolean {
+    return (
+        object instanceof Date ||
+        object instanceof RegExp ||
+        object instanceof Error ||
+        object instanceof Map ||
+        object instanceof Set ||
+        object instanceof WeakMap ||
+        object instanceof WeakSet ||
+        object instanceof ArrayBuffer ||
+        ArrayBuffer.isView(object) ||
+        object instanceof Number ||
+        object instanceof String ||
+        object instanceof Boolean ||
+        (typeof URL === 'function' && object instanceof URL)
+    );
+}
+
+// Whether a value holds a matcher, Shape's or another library's, anywhere inside it. Bytes hold none. The objects
+// it is inside are carried down, so a cycle ends the walk.
+function holdsMatcher(value: unknown, ancestors: readonly object[]): boolean {
+    const object = objectOf(value);
+    if(object === undefined || ArrayBuffer.isView(object) || ancestors.includes(object)) {
+        return false;
+    }
+    if(shapeMatcherRules.has(object) || isForeignMatcher(object)) {
+        return true;
+    }
+    const inside = [...ancestors, object];
+    if(object instanceof Map) {
+        const entries: Iterable<readonly [unknown, unknown]> = object;
+        for(const entry of entries) {
+            if(holdsMatcher(entry[0], inside) || holdsMatcher(entry[1], inside)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if(object instanceof Set) {
+        const members: Iterable<unknown> = object;
+        for(const member of members) {
+            if(holdsMatcher(member, inside)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    for(const key of shapeKeys(object)) {
+        if(holdsMatcher(Reflect.get(object, key), inside)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function shapeMismatch(path: ShapePathType, problem: string, details: string | undefined): ShapeMismatchInterface {
+    return { path, problem, details };
+}
+
+// A value held to a shape value that holds no matcher, by Assert.equal's rules.
+function holdsEqual(
+    actual: unknown,
+    expected: unknown,
+    place: ShapePlaceInterface,
+): ShapeMismatchInterface | undefined {
+    if(deepStrictEqual(actual, expected)) {
+        return undefined;
+    }
+    return shapeMismatch(place.path, 'the values differ', differenceText(expected, actual));
+}
+
+// A value compared whole, which a matcher inside can't be read in, so one there is refused rather than compared.
+function holdsWhole(actual: unknown, shape: object, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
+    if(holdsMatcher(shape, [])) {
+        return shapeMismatch(
+            place.path,
+            `the shape holds a matcher inside ${kindOf(shape)}, which is compared whole and can't read one`,
+            `shape: ${describeValue(shape)}`,
+        );
+    }
+    return holdsEqual(actual, shape, place);
+}
+
+function notAnObject(actual: unknown, place: ShapePlaceInterface): ShapeMismatchInterface {
+    return shapeMismatch(place.path, `expected an object, came ${kindOf(actual)}`, `came: ${describeValue(actual)}`);
+}
+
+function notAnArray(actual: unknown, place: ShapePlaceInterface): ShapeMismatchInterface {
+    return shapeMismatch(place.path, `expected an array, came ${kindOf(actual)}`, `came: ${describeValue(actual)}`);
+}
+
+// The place one key or index further in, inside one more shape object.
+function placeAt(place: ShapePlaceInterface, key: string | number | symbol, shape: object): ShapePlaceInterface {
+    return { path: [...place.path, key], shapes: [...place.shapes, shape] };
+}
+
+// An array held to an array in a shape: the same length, each item held in the mode the shape is held in.
+function holdsArray(
+    actual: unknown,
+    shape: readonly unknown[],
+    place: ShapePlaceInterface,
+    mode: ShapeModeType,
+): ShapeMismatchInterface | undefined {
+    if(!Array.isArray(actual)) {
+        return notAnArray(actual, place);
+    }
+    const actualLength: number = actual.length;
+    if(actualLength !== shape.length) {
+        return shapeMismatch(
+            place.path,
+            `the array holds ${String(actualLength)} item${actualLength === 1 ? '' : 's'}, not ${String(shape.length)}`,
+            `expected: ${describeValue(shape)}\ncame:     ${describeValue(actual)}`,
+        );
+    }
+    for(let index = 0; index < shape.length; index++) {
+        const item: unknown = Reflect.get(actual, index);
+        const mismatch = holdsIn(mode, item, shape[index], placeAt(place, index, shape));
+        if(mismatch !== undefined) {
+            return mismatch;
+        }
+    }
+    return undefined;
+}
+
+// An object's key held to the shape's value for it: missing, or held in the mode the shape is held in.
+function holdsKey(
+    actual: object,
+    shape: object,
+    key: string | symbol,
+    place: ShapePlaceInterface,
+    mode: ShapeModeType,
+): ShapeMismatchInterface | undefined {
+    const keyPlace = placeAt(place, key, shape);
+    const expected: unknown = Reflect.get(shape, key);
+    // A shape finds a key wherever the value holds it, a getter on its class included; an exact shape, only among the
+    // value's own keys, as Assert.equal reads them.
+    const present =
+        mode === 'Shape' ? Reflect.has(actual, key) : Object.prototype.propertyIsEnumerable.call(actual, key);
+    if(!present) {
+        return shapeMismatch(
+            keyPlace.path,
+            'the key is missing',
+            `expected: ${describeValue(expected)}\nin:       ${describeValue(actual)}`,
+        );
+    }
+    return holdsIn(mode, Reflect.get(actual, key), expected, keyPlace);
+}
+
+// Whether a value is of the kind Shape.any names.
+function anyHolds(type: AssertAnyKindType, value: unknown): boolean {
+    if(type === String) {
+        return typeof value === 'string' || value instanceof String;
+    }
+    if(type === Number) {
+        return typeof value === 'number' || value instanceof Number;
+    }
+    if(type === Boolean) {
+        return typeof value === 'boolean' || value instanceof Boolean;
+    }
+    if(type === BigInt) {
+        return typeof value === 'bigint' || value instanceof BigInt;
+    }
+    if(type === Symbol) {
+        return typeof value === 'symbol' || value instanceof Symbol;
+    }
+    if(type === Function) {
+        return typeof value === 'function';
+    }
+    if(type === Object) {
+        return typeof value === 'object' && value !== null;
+    }
+    return value instanceof type;
+}
+
+// An array holding at least the items, in any order, each found by an item it holds exactly.
+function holdsIncluding(
+    items: readonly unknown[],
+    actual: unknown,
+    place: ShapePlaceInterface,
+): ShapeMismatchInterface | undefined {
+    if(!Array.isArray(actual)) {
+        return notAnArray(actual, place);
+    }
+    const held: readonly unknown[] = actual;
+    for(const item of items) {
+        const found = held.some(function(candidate) {
+            return holdsExactly(candidate, item, place) === undefined;
+        });
+        if(!found) {
+            return shapeMismatch(
+                place.path,
+                'the array holds no item like one the shape wants',
+                `item:  ${describeValue(item)}\narray: ${describeValue(actual)}`,
+            );
+        }
+    }
+    return undefined;
+}
+
+// A matcher's rule held against a value.
+function holdsMatcherRule(
+    rule: ShapeMatcherRuleType,
+    actual: unknown,
+    place: ShapePlaceInterface,
+): ShapeMismatchInterface | undefined {
+    switch(rule.kind) {
+        case 'Any':
+            return anyHolds(rule.type, actual)
+                ? undefined
+                : shapeMismatch(
+                      place.path,
+                      `expected any ${rule.type.name}, came ${kindOf(actual)}`,
+                      `came: ${describeValue(actual)}`,
+                  );
+        case 'Matching':
+            if(typeof actual === 'string' && actual.search(rule.pattern) !== -1) {
+                return undefined;
+            }
+            return shapeMismatch(
+                place.path,
+                typeof actual === 'string'
+                    ? "the pattern isn't in the text"
+                    : `expected text matching a pattern, came ${kindOf(actual)}`,
+                `pattern: ${String(rule.pattern)}\ncame:    ${describeValue(actual)}`,
+            );
+        case 'Containing':
+            if(typeof actual === 'string' && actual.includes(rule.part)) {
+                return undefined;
+            }
+            return shapeMismatch(
+                place.path,
+                typeof actual === 'string'
+                    ? "the text doesn't hold the part"
+                    : `expected text holding a part, came ${kindOf(actual)}`,
+                `part: ${describeValue(rule.part)}\ncame: ${describeValue(actual)}`,
+            );
+        case 'Including':
+            return holdsIncluding(rule.items, actual, place);
+        case 'Partial':
+            return holdsAsShape(actual, rule.shape, place);
+        case 'Exactly':
+            return holdsExactly(actual, rule.value, place);
+        default: {
+            // Every rule has its case, so a rule added without one doesn't compile here.
+            const unknownRule: never = rule;
+            return shapeMismatch(place.path, 'the shape holds a matcher with no rule', describeValue(unknownRule));
+        }
+    }
+}
+
+function holdsIn(
+    mode: ShapeModeType,
+    actual: unknown,
+    shape: unknown,
+    place: ShapePlaceInterface,
+): ShapeMismatchInterface | undefined {
+    return mode === 'Shape' ? holdsAsShape(actual, shape, place) : holdsExactly(actual, shape, place);
+}
+
+/*
+ * What a shape object is, where the walk reads it: a matcher, a value compared by Assert.equal's rules (a primitive,
+ * a function, or a shape the walk is already inside), another library's matcher, an array, a value compared whole,
+ * or an object read key by key.
+ */
+type ShapeReadingType =
+    | { readonly kind: 'Matcher'; readonly rule: ShapeMatcherRuleType }
+    | { readonly kind: 'Equal' }
+    | { readonly kind: 'Foreign'; readonly shape: object }
+    | { readonly kind: 'Array'; readonly items: readonly unknown[] }
+    | { readonly kind: 'Whole'; readonly shape: object }
+    | { readonly kind: 'Keyed'; readonly shape: object };
+
+function shapeReading(shape: unknown, place: ShapePlaceInterface): ShapeReadingType {
+    const rule = matcherRuleOf(shape);
+    if(rule !== undefined) {
+        return { kind: 'Matcher', rule };
+    }
+    const shapeObject = objectOf(shape);
+    if(shapeObject === undefined || typeof shapeObject === 'function' || place.shapes.includes(shapeObject)) {
+        return { kind: 'Equal' };
+    }
+    if(isForeignMatcher(shapeObject)) {
+        return { kind: 'Foreign', shape: shapeObject };
+    }
+    if(Array.isArray(shapeObject)) {
+        const items: readonly unknown[] = shapeObject;
+        return { kind: 'Array', items };
+    }
+    return comparedWhole(shapeObject) ? { kind: 'Whole', shape: shapeObject } : { kind: 'Keyed', shape: shapeObject };
+}
+
+function foreignMatcherMismatch(shape: object, place: ShapePlaceInterface): ShapeMismatchInterface {
+    return shapeMismatch(
+        place.path,
+        "the shape holds a matcher Shape doesn't know, such as another test library's",
+        `shape: ${describeValue(shape)}`,
+    );
+}
+
+// A value held to a shape: every key the shape names holds, and keys it doesn't name are ignored.
+function holdsAsShape(actual: unknown, shape: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
+    const reading = shapeReading(shape, place);
+    switch(reading.kind) {
+        case 'Matcher':
+            return holdsMatcherRule(reading.rule, actual, place);
+        case 'Equal':
+            return holdsEqual(actual, shape, place);
+        case 'Foreign':
+            return foreignMatcherMismatch(reading.shape, place);
+        case 'Array':
+            return holdsArray(actual, reading.items, place, 'Shape');
+        case 'Whole':
+            return holdsWhole(actual, reading.shape, place);
+        case 'Keyed': {
+            const actualObject = objectOf(actual);
+            if(actualObject === undefined) {
+                return notAnObject(actual, place);
+            }
+            for(const key of shapeKeys(reading.shape)) {
+                const mismatch = holdsKey(actualObject, reading.shape, key, place, 'Shape');
+                if(mismatch !== undefined) {
+                    return mismatch;
+                }
+            }
+            return undefined;
+        }
+        default: {
+            // Every reading has its case, so a reading added without one doesn't compile here.
+            const unknownReading: never = reading;
+            return shapeMismatch(place.path, 'the shape is of no kind the walk reads', describeValue(unknownReading));
+        }
+    }
+}
+
+// An object held exactly to an object in a shape: the same prototype, the same own keys, each held exactly.
+function holdsKeysExactly(
+    actual: unknown,
+    shape: object,
+    place: ShapePlaceInterface,
+): ShapeMismatchInterface | undefined {
+    const actualObject = objectOf(actual);
+    if(actualObject === undefined) {
+        return notAnObject(actual, place);
+    }
+    if(Object.getPrototypeOf(actualObject) !== Object.getPrototypeOf(shape)) {
+        return shapeMismatch(
+            place.path,
+            `expected ${kindOf(shape)}, came ${kindOf(actualObject)}`,
+            `came: ${describeValue(actual)}`,
+        );
+    }
+    const expectedKeys = shapeKeys(shape);
+    for(const key of shapeKeys(actualObject)) {
+        if(!expectedKeys.includes(key)) {
+            return shapeMismatch(
+                [...place.path, key],
+                "the key is one the exact shape doesn't name",
+                `came: ${describeValue(Reflect.get(actualObject, key))}`,
+            );
+        }
+    }
+    for(const key of expectedKeys) {
+        const mismatch = holdsKey(actualObject, shape, key, place, 'Exactly');
+        if(mismatch !== undefined) {
+            return mismatch;
+        }
+    }
+    return undefined;
+}
+
+/*
+ * A value held to a shape exactly, as Assert.equal holds it, with any matchers inside the shape read where they stand.
+ * The walk goes key by key to name where the two part. Where the shape holds no matcher, Assert.equal's own rules have
+ * the last word, so a difference the walk can't see, such as a hole against an undefined, still fails, here.
+ */
+function holdsExactly(actual: unknown, shape: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
+    const readsMatchers = holdsMatcher(shape, []);
+    if(!readsMatchers && deepStrictEqual(actual, shape)) {
+        return undefined;
+    }
+    const reading = shapeReading(shape, place);
+    let mismatch: ShapeMismatchInterface | undefined;
+    switch(reading.kind) {
+        case 'Matcher':
+            return holdsMatcherRule(reading.rule, actual, place);
+        case 'Equal':
+            return holdsEqual(actual, shape, place);
+        case 'Foreign':
+            return foreignMatcherMismatch(reading.shape, place);
+        case 'Whole':
+            return holdsWhole(actual, reading.shape, place);
+        case 'Array':
+            mismatch = holdsArray(actual, reading.items, place, 'Exactly');
+            break;
+        case 'Keyed':
+            mismatch = holdsKeysExactly(actual, reading.shape, place);
+            break;
+        default: {
+            // Every reading has its case, so a reading added without one doesn't compile here.
+            const unknownReading: never = reading;
+            return shapeMismatch(place.path, 'the shape is of no kind the walk reads', describeValue(unknownReading));
+        }
+    }
+    if(mismatch !== undefined || readsMatchers) {
+        return mismatch;
+    }
+    return holdsEqual(actual, shape, place);
 }
 
 // The checks, each a function of who checked; Check and Assert are both built from these.
@@ -551,6 +1115,18 @@ function checkEndsWith(checker: CheckerType, text: string, part: string, reason?
     );
 }
 
+function checkHolds(checker: CheckerType, actual: unknown, shape: unknown, reason?: string): CheckType {
+    const mismatch = holdsAsShape(actual, shape, { path: [], shapes: [] });
+    if(mismatch === undefined) {
+        return checkSuccess;
+    }
+    return checkFailure(
+        `${checker}.holds failed: at ${pathText(mismatch.path)}, ${mismatch.problem}`,
+        mismatch.details,
+        reason,
+    );
+}
+
 // The message a failed result carries, or undefined when it carries none.
 function resultMessage(result: AssertResultShapeInterface): string | undefined {
     const message: unknown = Reflect.get(result, 'message');
@@ -803,6 +1379,11 @@ export interface AssertInterface {
         promiseOrCall: Promise<Value> | (() => Promise<Value>),
         reason?: string,
     ) => Promise<Value>;
+    // The shape holds in the value: every key the shape names holds, deeply, keys it doesn't name are ignored, an
+    // array holds the same length item by item, and a matcher from Shape holds where it stands. A failure names the
+    // path where the shape stopped holding. Typed by actual, so a key the value can't hold doesn't compile; name the
+    // type argument as unknown to hold a shape the types can't see.
+    readonly holds: <Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string) => void;
     // The check passed: a helper answers a CheckType, and the caller holds it here.
     readonly passes: (check: CheckType, reason?: string) => void;
     // The result is a success, or a failure whose message is held to expected when given; narrowed to it.
@@ -912,6 +1493,9 @@ export const Assert: AssertInterface = {
     endsWith: function(text: string, part: string, reason?: string): void {
         hold(checkEndsWith('Assert', text, part, reason));
     },
+    holds: function<Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string): void {
+        hold(checkHolds('Assert', actual, shape, reason));
+    },
     throws,
     rejects,
     resolves,
@@ -979,6 +1563,7 @@ export interface CheckInterface {
     readonly doesNotMatch: (text: string, pattern: RegExp, reason?: string) => CheckType;
     readonly startsWith: (text: string, part: string, reason?: string) => CheckType;
     readonly endsWith: (text: string, part: string, reason?: string) => CheckType;
+    readonly holds: <Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string) => CheckType;
     readonly succeeded: (result: CheckResultShapeType, reason?: string) => CheckType;
     readonly failed: (
         result: CheckResultShapeType,
@@ -1067,6 +1652,9 @@ export const Check: CheckInterface = {
     },
     endsWith: function(text: string, part: string, reason?: string): CheckType {
         return checkEndsWith('Check', text, part, reason);
+    },
+    holds: function<Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string): CheckType {
+        return checkHolds('Check', actual, shape, reason);
     },
     succeeded: function(result: CheckResultShapeType, reason?: string): CheckType {
         return checkSucceeded('Check', result, reason);

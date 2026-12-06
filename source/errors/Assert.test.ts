@@ -10,6 +10,7 @@ import {
     Check,
     collectAssertionFailures,
     rethrowAssertionError,
+    Shape,
 } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -879,6 +880,265 @@ Test.group('Assert.endsWith', function() {
             message:
                 "Check.endsWith failed: the text doesn't end with the part\nreason: every code ends in b\npart: 'b'\ntext: 'abc'",
         });
+    });
+});
+
+// A class whose value is read through a getter on its prototype, as a shape may name it.
+class Order {
+    readonly lines: readonly string[];
+
+    constructor(lines: readonly string[]) {
+        this.lines = lines;
+    }
+
+    get size(): number {
+        return this.lines.length;
+    }
+}
+
+// Another library's matcher, as a test moved from Jest or Vitest might still hold one.
+const foreignMatcher = {
+    asymmetricMatch: function(): boolean {
+        return true;
+    },
+};
+
+Test.group('Assert.holds', function() {
+    Test.case("passes when every key the shape names holds, deeply, ignoring keys it doesn't name", function() {
+        const job = { id: 7, state: 'Done', owner: { name: 'loom', seat: 2 }, steps: ['plan', 'run'] };
+        Assert.holds(job, { state: 'Done' });
+        Assert.holds(job, { owner: { name: 'loom' }, steps: ['plan', 'run'] });
+        Assert.holds(job, {});
+    });
+
+    Test.case('reads a key wherever the value holds it, a getter on its class included', function() {
+        Assert.holds(new Order(['tea', 'cake']), { size: 2 });
+    });
+
+    Test.case('holds an array to the same length, each item held as a shape', function() {
+        Assert.holds(
+            [
+                { id: 1, state: 'Done' },
+                { id: 2, state: 'Running' },
+            ],
+            [{ state: 'Done' }, { id: 2 }],
+        );
+    });
+
+    Test.case('holds a primitive by Object.is and a value of its own kind, such as a Date or a Map, whole', function() {
+        Assert.holds(Number.NaN, Number.NaN);
+        Assert.holds({ at: new Date(0), tags: new Map([['a', 1]]) }, { at: new Date(0), tags: new Map([['a', 1]]) });
+        failsSaying(function() {
+            Assert.holds(0, -0);
+        }, 'Assert.holds failed: at value, the values differ\nexpected: -0\ncame:     0');
+        failsSaying(function() {
+            Assert.holds({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', 2]]) });
+        }, "Assert.holds failed: at value.tags, the values differ\nexpected: Map(1) { 'a' => 2 }\ncame:     Map(1) { 'a' => 1 }");
+    });
+
+    Test.case('fails where a value differs, naming the path to it, with the reason after the headline', function() {
+        failsSaying(function() {
+            Assert.holds({ job: { state: 'Running' } }, { job: { state: 'Done' } }, 'the queue drains');
+        }, "Assert.holds failed: at value.job.state, the values differ\nreason: the queue drains\nexpected: 'Done'\ncame:     'Running'");
+    });
+
+    Test.case('names an index, a key that is no identifier and a symbol key as code reads them', function() {
+        const marked = Symbol('marked');
+        failsSaying(function() {
+            Assert.holds({ lists: [{ 'due-date': 1 }] }, { lists: [{ 'due-date': 2 }] });
+        }, 'Assert.holds failed: at value.lists[0]["due-date"], the values differ\nexpected: 2\ncame:     1');
+        failsSaying(function() {
+            Assert.holds({ [marked]: true }, { [marked]: false });
+        }, 'Assert.holds failed: at value[Symbol(marked)], the values differ\nexpected: false\ncame:     true');
+    });
+
+    Test.case('fails a missing key, even one the shape holds as undefined', function() {
+        failsSaying(function() {
+            Assert.holds<unknown>({ id: 7 }, { note: undefined });
+        }, 'Assert.holds failed: at value.note, the key is missing\nexpected: undefined\nin:       { id: 7 }');
+    });
+
+    Test.case('fails a value that is no object where the shape names keys, or no array where it holds one', function() {
+        failsSaying(function() {
+            Assert.holds<unknown>({ owner: null }, { owner: { name: 'loom' } });
+        }, 'Assert.holds failed: at value.owner, expected an object, came null\ncame: null');
+        failsSaying(function() {
+            Assert.holds<unknown>({ steps: 'plan' }, { steps: ['plan'] });
+        }, "Assert.holds failed: at value.steps, expected an array, came a string\ncame: 'plan'");
+    });
+
+    Test.case('fails an array of another length, showing both', function() {
+        failsSaying(function() {
+            Assert.holds(['plan', 'run'], ['plan']);
+        }, "Assert.holds failed: at value, the array holds 2 items, not 1\nexpected: [ 'plan' ]\ncame:     [ 'plan', 'run' ]");
+    });
+
+    Test.case("refuses another library's matcher by name rather than comparing it as a value", function() {
+        failsSaying(function() {
+            Assert.holds<unknown>({ id: 7 }, { id: foreignMatcher });
+        }, "Assert.holds failed: at value.id, the shape holds a matcher Shape doesn't know, such as another test library's\nshape: { asymmetricMatch: [Function: asymmetricMatch] }");
+    });
+
+    Test.case("holds an object that only looks like Shape's matcher as the plain value it is", function() {
+        failsSaying(function() {
+            Assert.holds<unknown>({ name: 'loom' }, { name: { matcher: 'Shape.any(String)' } });
+        }, "Assert.holds failed: at value.name, expected an object, came a string\ncame: 'loom'");
+    });
+
+    Test.case("refuses a matcher inside a Map or Set, which is compared whole and can't read one", function() {
+        failsSaying(function() {
+            Assert.holds<unknown>({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', Shape.any(Number)]]) });
+        }, "Assert.holds failed: at value.tags, the shape holds a matcher inside a Map, which is compared whole and can't read one\nshape: Map(1) { 'a' => { matcher: 'Shape.any(Number)' } }");
+    });
+
+    Test.case('ends at a shape that holds itself, holding the value there by Assert.equal', function() {
+        const shape: { name: string; self?: unknown } = { name: 'loop' };
+        shape.self = shape;
+        const value: { name: string; self?: unknown } = { name: 'loop' };
+        value.self = value;
+        Assert.holds<unknown>(value, shape);
+    });
+
+    Test.case('has a Check twin answering the same failure headed Check', function() {
+        Assert.equal(Check.holds({ id: 7, state: 'Done' }, { state: 'Done' }), { kind: 'Success' });
+        Assert.equal(Check.holds({ state: 'Running' }, { state: 'Done' }), {
+            kind: 'Failure',
+            message: "Check.holds failed: at value.state, the values differ\nexpected: 'Done'\ncame:     'Running'",
+        });
+    });
+});
+
+Test.group('Shape.any', function() {
+    Test.case(
+        "holds a primitive or a boxed one for a primitive's function, and any object but null for Object",
+        function() {
+            const boxed: unknown = Object('loom');
+            Assert.holds<unknown>(
+                {
+                    text: 'loom',
+                    boxed,
+                    count: 3,
+                    done: false,
+                    large: 9n,
+                    mark: Symbol('mark'),
+                    run: function() {
+                        return 1;
+                    },
+                    owner: {},
+                },
+                {
+                    text: Shape.any(String),
+                    boxed: Shape.any(String),
+                    count: Shape.any(Number),
+                    done: Shape.any(Boolean),
+                    large: Shape.any(BigInt),
+                    mark: Shape.any(Symbol),
+                    run: Shape.any(Function),
+                    owner: Shape.any(Object),
+                },
+            );
+            failsSaying(function() {
+                Assert.holds<unknown>({ owner: null }, { owner: Shape.any(Object) });
+            }, 'Assert.holds failed: at value.owner, expected any Object, came null\ncame: null');
+            failsSaying(function() {
+                Assert.holds<unknown>({ count: '3' }, { count: Shape.any(Number) });
+            }, "Assert.holds failed: at value.count, expected any Number, came a string\ncame: '3'");
+        },
+    );
+
+    Test.case('holds an instance of any other class, a subclass included', function() {
+        Assert.holds<unknown>({ failure: new TypeError('no') }, { failure: Shape.any(Error) });
+        failsSaying(function() {
+            Assert.holds<unknown>({ at: '2026-12-05' }, { at: Shape.any(Date) });
+        }, "Assert.holds failed: at value.at, expected any Date, came a string\ncame: '2026-12-05'");
+    });
+});
+
+Test.group('Shape.matching and Shape.containing', function() {
+    Test.case('hold text in which the pattern is found, or which holds the part', function() {
+        Assert.holds({ id: 'job-17' }, { id: Shape.matching(/^job-\d+$/u) });
+        Assert.holds({ note: 'the queue drained' }, { note: Shape.containing('drained') });
+    });
+
+    Test.case('fail other text, or a value that is no text, saying which', function() {
+        failsSaying(function() {
+            Assert.holds({ id: 'task-17' }, { id: Shape.matching(/^job-/u) });
+        }, "Assert.holds failed: at value.id, the pattern isn't in the text\npattern: /^job-/u\ncame:    'task-17'");
+        failsSaying(function() {
+            Assert.holds<unknown>({ id: 17 }, { id: Shape.matching(/^job-/u) });
+        }, 'Assert.holds failed: at value.id, expected text matching a pattern, came a number\npattern: /^job-/u\ncame:    17');
+        failsSaying(function() {
+            Assert.holds({ note: 'the queue stalled' }, { note: Shape.containing('drained') });
+        }, "Assert.holds failed: at value.note, the text doesn't hold the part\npart: 'drained'\ncame: 'the queue stalled'");
+    });
+});
+
+Test.group('Shape.including', function() {
+    Test.case('holds an array holding at least the items, in any order, each matched exactly', function() {
+        Assert.holds({ tags: ['c', 'a', 'b'] }, { tags: Shape.including(['a', 'b']) });
+        Assert.holds({ tags: ['a'] }, { tags: Shape.including([]) });
+        failsSaying(function() {
+            Assert.holds({ jobs: [{ id: 1, state: 'Done' }] }, { jobs: Shape.including([{ id: 1 }]) });
+        }, "Assert.holds failed: at value.jobs, the array holds no item like one the shape wants\nitem:  { id: 1 }\narray: [ { id: 1, state: 'Done' } ]");
+    });
+
+    Test.case('reads matchers in its items, so Shape.partial makes an item a shape', function() {
+        Assert.holds(
+            {
+                jobs: [
+                    { id: 1, state: 'Done' },
+                    { id: 2, state: 'Running' },
+                ],
+            },
+            { jobs: Shape.including([Shape.partial({ state: 'Running' }), { id: 1, state: Shape.any(String) }]) },
+        );
+    });
+
+    Test.case('fails a value that is no array', function() {
+        failsSaying(function() {
+            Assert.holds<unknown>({ tags: 'a' }, { tags: Shape.including(['a']) });
+        }, "Assert.holds failed: at value.tags, expected an array, came a string\ncame: 'a'");
+    });
+});
+
+Test.group('Shape.exactly and Shape.partial', function() {
+    Test.case('hold a value exactly, every key named on both sides, with matchers inside read', function() {
+        Assert.holds(
+            { job: { id: 1, state: 'Done' } },
+            { job: Shape.exactly({ id: Shape.any(Number), state: 'Done' }) },
+        );
+        Assert.holds({ job: { id: 1 } }, Shape.exactly({ job: { id: 1 } }));
+        failsSaying(function() {
+            Assert.holds({ job: { id: 1, state: 'Done' } }, { job: Shape.exactly({ id: Shape.any(Number) }) });
+        }, "Assert.holds failed: at value.job.state, the key is one the exact shape doesn't name\ncame: 'Done'");
+        failsSaying(function() {
+            Assert.holds({ job: { id: 1, state: 'Done' } }, Shape.exactly({ job: { id: 1 } }));
+        }, "Assert.holds failed: at value.job.state, the key is one the exact shape doesn't name\ncame: 'Done'");
+        failsSaying(function() {
+            Assert.holds({ job: { id: 1, steps: [1, 2] } }, Shape.exactly({ job: { id: 1, steps: [1, 3] } }));
+        }, 'Assert.holds failed: at value.job.steps[1], the values differ\nexpected: 3\ncame:     2');
+    });
+
+    Test.case(
+        'leave the last word to Assert.equal where the walk sees no difference, as a hole against an undefined',
+        function() {
+            failsSaying(function() {
+                Assert.holds<unknown>({ list: new Array<unknown>(1) }, Shape.exactly({ list: [undefined] }));
+            }, 'Assert.holds failed: at value.list, the values differ\nexpected: [ undefined ]\ncame:     [ <1 empty item> ]');
+        },
+    );
+
+    Test.case('hold a class instance exactly only to a shape of its own class', function() {
+        failsSaying(function() {
+            Assert.holds<unknown>(new Order(['tea']), Shape.exactly({ lines: [Shape.any(String)] }));
+        }, "Assert.holds failed: at value, expected an Object, came an Order\ncame: Order { lines: [ 'tea' ] }");
+    });
+
+    Test.case('lets Shape.partial ignore keys inside an exact value', function() {
+        Assert.holds(
+            { job: { id: 1, owner: { name: 'loom', seat: 2 } } },
+            Shape.exactly({ job: { id: 1, owner: Shape.partial({ name: 'loom' }) } }),
+        );
     });
 });
 
