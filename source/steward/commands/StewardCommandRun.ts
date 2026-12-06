@@ -1,0 +1,919 @@
+// Runs the standard command a command line names, writes its report, and answers the exit code (contract/Commands.md):
+// the skeleton every project's steward runs on, so a project's own steward holds only its own steps and calls run.
+
+// Dependencies - Node
+import * as NodeFileSystem from 'node:fs';
+import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
+import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
+import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
+import {
+    FlagDryRun,
+    FlagStep,
+    parseStewardCommandArguments,
+    ReportToLog,
+    validateProject,
+    writeHelp,
+} from '@nexus/source/steward/commands/StewardCommandArguments';
+import { historyGitDirectory } from '@nexus/source/steward/commands/StewardCommandCheckout';
+import type { RunStateInterface } from '@nexus/source/steward/commands/StewardCommandContext';
+import { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
+import {
+    declarationOf,
+    explainReportAt,
+    describeDeclaration,
+} from '@nexus/source/steward/commands/StewardCommandExplain';
+import { FirstParentStepName, orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
+import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
+import {
+    readInputs,
+    VariableBase,
+    VariableBuiltFrom,
+    VariableCandidate,
+    VariableReplay,
+} from '@nexus/source/steward/commands/StewardCommandInputs';
+import { readMachine } from '@nexus/source/steward/commands/StewardCommandMachine';
+import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
+import { LineGuard, plain, writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
+import type {
+    EnvironmentInterface,
+    ProjectInterface,
+    StepInterface,
+    StepVerdictType,
+    CommandInterface,
+} from '@nexus/source/steward/commands/StewardCommandProject';
+import { StewardCommandRefuse } from '@nexus/source/steward/commands/StewardCommandRefuse';
+import { StewardCommandStepSkipped } from '@nexus/source/steward/commands/StewardCommandStepSkipped';
+import type {
+    DeclarationInterface,
+    FailureInterface,
+    FindingInterface,
+    LandingInterface,
+    LayInterface,
+    MachineInterface,
+    MeasureSkippedInterface,
+    OutcomeType,
+    CommandType as ReportCommand,
+} from '@nexus/source/steward/report/StewardReportObjects';
+import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
+import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
+import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
+import { oneLine } from '@nexus/source/text/String';
+import { gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
+
+// Each outcome's exit code, contract/Commands.md's Exit codes.
+export const ExitCodes: ReadonlyMap<OutcomeType, number> = new Map<OutcomeType, number>([
+    ['Passed', 0],
+    ['Failed', 1],
+    ['Refused', 2],
+    ['NotNow', 75],
+    ['TimedOut', 124],
+]);
+
+// Why a step a verify of named steps wasn't asked is Skipped, as Report.md's StepEnded spells it.
+const notAsked = 'not asked';
+
+// The reason a step that skipped itself is recorded with when its own reason, cleaned to one line, says nothing.
+const skippedWithoutAReason = 'the step skipped itself and gave no reason';
+
+function exitCodeOf(outcome: OutcomeType): number {
+    return ExitCodes.get(outcome) ?? 1;
+}
+
+// The project's root as the machine may spell it in a tool's words: as it was handed, and as the path its links
+// resolve to, such as macOS's /private/var for /var, when that differs.
+function rootsOf(root: string): string[] {
+    const roots = [root];
+    try {
+        const resolved = NodeFileSystem.realpathSync(root);
+        if(resolved !== root) {
+            roots.push(resolved);
+        }
+    }
+    catch {
+        // A root that can't be resolved is spelled only as it was handed.
+    }
+    return roots;
+}
+
+// Opens the report's destination: framed on standard output for Log, or when none is named and standard output isn't a
+// terminal; plain lines in a file for a path; kept back from a person's terminal otherwise, through a writer that
+// still holds every object to the contract.
+function openReport(
+    destination: string | undefined,
+    environment: EnvironmentInterface,
+    output: LineGuard,
+):
+    | { readonly writer: StewardReportWriter; readonly close: () => void; readonly problem: undefined }
+    | { readonly problem: string } {
+    const closeNothing = function(): void {
+        // Standard output is the process's own, and a report kept back has nothing open, so neither is closed here.
+    };
+    if(destination === undefined && environment.standardOutputIsTerminal) {
+        const keptBack: ByteSinkInterface = {
+            write: function() {
+                // A person's terminal is kept from the report, which the writer still holds to the contract.
+            },
+        };
+        return { writer: StewardReportWriter.toFile(keptBack), close: closeNothing, problem: undefined };
+    }
+    if(destination === undefined || destination === ReportToLog) {
+        return { writer: StewardReportWriter.toLog(output.lineStart), close: closeNothing, problem: undefined };
+    }
+    const path = NodePath.isAbsolute(destination)
+        ? destination
+        : NodePath.join(environment.workingDirectory, destination);
+    let descriptor: number;
+    try {
+        descriptor = NodeFileSystem.openSync(path, 'w');
+    }
+    catch(error) {
+        return {
+            problem: `the report's file ${JSON.stringify(destination)} can't be written: ${errorCauseWithoutPath(error)}`,
+        };
+    }
+    const file: ByteSinkInterface = {
+        write: function(bytes: Uint8Array): void {
+            let written = 0;
+            while(written < bytes.length) {
+                written += NodeFileSystem.writeSync(descriptor, bytes, written);
+            }
+        },
+    };
+    return {
+        writer: StewardReportWriter.toFile(file),
+        close: function(): void {
+            NodeFileSystem.closeSync(descriptor);
+        },
+        problem: undefined,
+    };
+}
+
+// How a step's run settled: it returned a verdict, it threw, or the command's deadline passed first.
+type StepSettledType =
+    | { readonly kind: 'Returned'; readonly verdict: StepVerdictType | undefined }
+    | { readonly kind: 'Threw'; readonly thrown: unknown }
+    | { readonly kind: 'Deadline' }
+    | { readonly kind: 'Crashed'; readonly error: unknown };
+
+// A deadline in words: milliseconds under a second, seconds past it.
+function durationText(milliseconds: number): string {
+    if(milliseconds < 1000) {
+        return `${String(milliseconds)}ms`;
+    }
+    return `${String(milliseconds / 1000)}s`;
+}
+
+// One run of one command: what it was asked, where its report goes, and what its steps left for after the last of them.
+class CommandRun implements RunStateInterface {
+    readonly project: ProjectInterface;
+    readonly environment: EnvironmentInterface;
+    readonly output: LineGuard;
+    readonly writer: StewardReportWriter;
+    readonly invocation: InvocationInterface;
+    readonly command: ReportCommand;
+    readonly held: CommandInterface | undefined;
+    readonly roots: readonly string[];
+    readonly started: number;
+    inputs: InputsInterface = { event: 'Ask', replay: 'Kept', builtFrom: 'Candidate' };
+    landing: LandingInterface | undefined = undefined;
+    // The first step that ended Failed, named in the reason every step skipped after it holds. Absent while none has.
+    failedAt: string | undefined = undefined;
+    // The first step outside the Measure phase that ended Skipped, whatever skipped it, which holds back a landing.
+    // Absent while none has.
+    firstSkipped: string | undefined = undefined;
+    // Each step of the Measure phase that ended Skipped, in the order they ended, with its reason, which a landing
+    // names.
+    readonly measureSkipped: MeasureSkippedInterface[] = [];
+    // The first message of each measurement that failed on a verify, by step, the reason its step is Skipped with.
+    readonly measurementFailures = new Map<string, string>();
+    // Whether a step of the project's own ended Passed or Replayed, a measurement on a verify not counting. A run in
+    // which none did judged nothing, and is refused rather than passed.
+    judged = false;
+    // The Declaration an explain run wrote, so the words it says hold the same lay as its report.
+    declared: DeclarationInterface | undefined = undefined;
+    readonly generatedChanged: string[] = [];
+    // The first object the skeleton couldn't write. A report that doesn't read whole is no report, so a run that would
+    // pass doesn't.
+    reportFailure: unknown = undefined;
+    // Hands a crash to the step running now, and is absent between steps.
+    stepCrashed: ((error: unknown) => void) | undefined = undefined;
+    // Whether a crash came while no step ran: the run then ends Failed, whatever its steps said.
+    crashedOutside = false;
+    // Why a run that judged nothing ended: the first refusal, hold or deadline, written as End's reason, since such a
+    // run has no Failure to say it.
+    endReason: string | undefined = undefined;
+    // The machine read as the run began, and the way to stop what is still being read. Both absent for a run that
+    // reads no machine.
+    machineRead: Promise<MachineInterface | undefined> | undefined = undefined;
+    readonly stopMachineRead = new AbortController();
+
+    constructor(
+        project: ProjectInterface,
+        environment: EnvironmentInterface,
+        output: LineGuard,
+        writer: StewardReportWriter,
+        invocation: InvocationInterface,
+        command: ReportCommand,
+        roots: readonly string[],
+    ) {
+        this.project = project;
+        this.environment = environment;
+        this.output = output;
+        this.writer = writer;
+        this.invocation = invocation;
+        this.command = command;
+        this.held = invocation.held;
+        this.roots = roots;
+        this.started = environment.clock.now();
+    }
+
+    // Hands a crash no step's promise held to the step running now, or, between steps, fails the run.
+    crashed(error: unknown): void {
+        if(this.stepCrashed !== undefined) {
+            this.stepCrashed(error);
+            return;
+        }
+        if(!this.crashedOutside) {
+            this.crashedOutside = true;
+            writeText(
+                this.environment.standardError,
+                `steward ${this.invocation.word}: crashed outside any step, so the run fails: ${this.relative(errorMessage(error))}\n`,
+            );
+        }
+    }
+
+    // Keeps the first reason a run ended without judging, and later ones only on standard error.
+    because(reason: string): void {
+        this.endReason ??= reason;
+    }
+
+    // Text a step built, readied for a person's terminal: the project's root taken out, as the report's writer takes
+    // it out, and every control character shown rather than obeyed.
+    relative(text: string): string {
+        return plain(relativeToRoots(text, this.roots));
+    }
+
+    // Writes Begin, refuses what can't run, and runs the command, answering its outcome. run writes End.
+    async execute(): Promise<OutcomeType> {
+        // The machine is read as the run begins, beside reading the inputs and the checkout, and waited for just before
+        // the first step, since the report holds it before any step's object. A run refused before any step stops the
+        // reads and writes no Machine, and explain, which runs no step, reads none.
+        if(this.held !== undefined && this.command !== 'Explain' && this.environment.machine !== undefined) {
+            this.machineRead = readMachine(
+                this.stopMachineRead.signal,
+                this.environment.machine,
+                this.project,
+                this.environment.clock,
+            );
+        }
+        try {
+            return await this.judge();
+        }
+        finally {
+            this.stopMachineRead.abort();
+        }
+    }
+
+    // Reads the inputs, writes Begin, and answers Refused for the first problem with the run, or explains, or runs the
+    // steps. Every problem a run is refused for before any step is known before Begin is written, so Begin names the
+    // steps asked only on a run that goes on to run them.
+    judge(): Promise<OutcomeType> {
+        const read = readInputs(this.environment.variables, this.environment.workingDirectory);
+        this.inputs = read.inputs;
+        // The commit judged is the runner's candidate when it names one, and otherwise the checkout's own `HEAD`, absent
+        // when it can't be read rather than guessed. A candidate set but unreadable is refused below, and the
+        // checkout's `HEAD` was never what the runner asked to judge, so Begin names neither.
+        const commit = this.environment.variables.has(VariableCandidate)
+            ? read.inputs.candidate
+            : readHead(this.environment.workingDirectory);
+        // The steward was built from the base when the runner says so, and otherwise from the code it judges.
+        const builtFrom = read.inputs.builtFrom === 'Base' ? read.inputs.base : commit;
+        // The FirstParent step exists only on Land with a base: on any other run there is no merge to hold the candidate
+        // to.
+        const steps =
+            this.held === undefined
+                ? []
+                : orderedSteps(this.held, this.inputs.event === 'Land' && this.inputs.base !== undefined);
+        const problems = [
+            this.invocation.commandProblem,
+            this.invocation.argumentProblem,
+            validateProject(this.project),
+            read.problem,
+            this.builtFromProblem(),
+            this.askedProblem(steps),
+        ];
+        const accepted = problems.every((problem) => problem === undefined);
+        const asked = steps.filter((step) => this.invocation.steps.includes(step.name)).map((step) => step.name);
+        this.write({
+            type: 'Begin',
+            command: this.command,
+            project: this.project.name,
+            ...(commit !== undefined ? { commit } : {}),
+            ...(read.inputs.base !== undefined ? { base: read.inputs.base } : {}),
+            ...(builtFrom !== undefined ? { builtFrom } : {}),
+            ...(accepted && asked.length > 0 ? { steps: asked } : {}),
+        });
+        if(this.command === 'Explain') {
+            problems.push(this.writeDeclaration(accepted, commit));
+        }
+        for(const problem of problems) {
+            if(problem !== undefined) {
+                writeText(this.environment.standardError, `steward ${this.invocation.word}: refused: ${problem}\n`);
+                this.because(problem);
+                return Promise.resolve('Refused');
+            }
+        }
+        if(this.command === 'Explain') {
+            return Promise.resolve(this.explain());
+        }
+        return this.runSteps(steps);
+    }
+
+    // Refuses a run of a command with steps for a project whose steward must be built from the base when the runner
+    // didn't build it from the base, so a change can't exempt itself by building the steward that judges it. Explain
+    // judges nothing and is how a runner learns the project needs a base build, so it is never refused for this.
+    builtFromProblem(): string | undefined {
+        if(this.command === 'Explain' || this.project.builtFrom !== 'Base' || this.inputs.builtFrom === 'Base') {
+            return undefined;
+        }
+        return `this project's steward must be built from the base, and ${VariableBuiltFrom} isn't Base`;
+    }
+
+    // Refuses a --step naming a step this run doesn't hold: the library's own FirstParent holds only on Land with a
+    // base, so naming it on any other run is refused like any other name the verify doesn't hold.
+    askedProblem(steps: readonly StepInterface[]): string | undefined {
+        for(const name of this.invocation.steps) {
+            if(steps.some((step) => step.name === name)) {
+                continue;
+            }
+            if(name === FirstParentStepName) {
+                return `--${FlagStep} ${name} names the library's own step, which runs only on Land with ${VariableBase} set, and this run is not one`;
+            }
+            return `--${FlagStep} ${JSON.stringify(name)} names no step ${this.invocation.word} holds`;
+        }
+        return undefined;
+    }
+
+    // Writes explain's Declaration, with the lay the project derives when the run was accepted, and answers why the
+    // run is refused when the lay can't be derived or the declaration can't hold it. A refused run reads nothing it
+    // needn't, so its Declaration holds no lay. A lay the report can't hold is left out rather than cut, since a cut
+    // lay would name modules other than the project's.
+    writeDeclaration(accepted: boolean, commit: string | undefined): string | undefined {
+        let lay: LayInterface | undefined;
+        let problem: string | undefined;
+        if(accepted && this.project.lay !== undefined) {
+            const root = this.environment.workingDirectory;
+            try {
+                lay =
+                    typeof this.project.lay === 'function'
+                        ? this.project.lay({
+                              root,
+                              commit,
+                              gitDirectory:
+                                  this.inputs.history === undefined
+                                      ? gitDirectoryOf(root)
+                                      : historyGitDirectory(root, this.inputs.history),
+                          })
+                        : this.project.lay;
+            }
+            catch(error) {
+                problem = `the lay can't be derived: ${errorMessage(error)}`;
+            }
+        }
+        if(lay !== undefined) {
+            const withLay = declarationOf(this.project, lay);
+            try {
+                this.writer.write(withLay);
+                this.declared = withLay;
+                return undefined;
+            }
+            catch(error) {
+                problem = `the declaration can't hold the lay: ${errorMessage(error)}`;
+            }
+        }
+        this.declared = declarationOf(this.project);
+        this.write(this.declared);
+        return problem;
+    }
+
+    // Says the project's declaration in plain words, or, given a report, says that report in plain words. Its own
+    // report holds the declaration either way, as every Explain report does; it is Refused when the report it was
+    // given doesn't read.
+    explain(): OutcomeType {
+        if(this.invocation.path === '') {
+            this.say(
+                describeDeclaration(this.project.name, this.declared ?? declarationOf(this.project)).replace(
+                    /\n$/u,
+                    '',
+                ),
+            );
+            return 'Passed';
+        }
+        const explained = explainReportAt(this.invocation.path, this.environment.workingDirectory);
+        this.say(explained.words.replace(/\n$/u, ''));
+        if(!explained.readable) {
+            this.because("the report named didn't read as a report");
+            return 'Refused';
+        }
+        return 'Passed';
+    }
+
+    // Runs the command's steps, already in phase order, failing fast: once a step fails, refuses, is held or times out,
+    // every later step is recorded Skipped, standing alone.
+    async runSteps(steps: readonly StepInterface[]): Promise<OutcomeType> {
+        if(this.held === undefined) {
+            return 'Refused';
+        }
+        // On a verify of named steps, the steps asked run in phase order, failing fast among themselves, and every other
+        // is Skipped, not asked, wherever it falls, since it was never asked whatever the steps before it did.
+        const asked = new Set(this.invocation.steps);
+        const commandController = new AbortController();
+        const deadline = this.held.deadlineMilliseconds;
+        const cancelDeadline =
+            deadline !== undefined && deadline > 0
+                ? this.environment.clock.schedule(function() {
+                      commandController.abort(new Error('the deadline passed'));
+                  }, deadline)
+                : undefined;
+        try {
+            await this.writeMachine(commandController.signal);
+
+            let outcome: OutcomeType = 'Passed';
+            for(const step of steps) {
+                if(outcome === 'Passed' && this.crashedOutside) {
+                    outcome = 'Failed';
+                }
+                if(asked.size > 0 && !asked.has(step.name)) {
+                    this.skip(step, notAsked, notAsked);
+                }
+                else if(outcome !== 'Passed') {
+                    // A step skipped after one that failed says which, so a person sees why it didn't run. After a
+                    // refusal, a hold, or a deadline that passed between steps, nothing failed, and it says nothing.
+                    this.skip(
+                        step,
+                        this.crashedOutside ? 'the steward crashed outside any step' : 'an earlier step ended the run',
+                        (outcome === 'Failed' || outcome === 'TimedOut') && this.failedAt !== undefined
+                            ? `after the run failed at ${this.failedAt}`
+                            : undefined,
+                    );
+                }
+                else if(this.inputs.event === 'Fill' && step.phase === 'Measure') {
+                    this.skip(step, 'a fill measures nothing');
+                }
+                else if(
+                    this.command === 'Release' &&
+                    step.phase === 'Publish' &&
+                    this.invocation.flags.has(FlagDryRun)
+                ) {
+                    this.skip(step, 'a dry run publishes nothing');
+                }
+                else if(commandController.signal.aborted) {
+                    const saying = `the deadline of ${durationText(deadline ?? 0)} passed before ${step.name} began`;
+                    writeText(this.environment.standardError, `steward ${this.invocation.word}: ${plain(saying)}\n`);
+                    this.skip(step, 'the deadline passed');
+                    this.because(saying);
+                    outcome = 'TimedOut';
+                }
+                else {
+                    outcome = await this.runStep(commandController.signal, step);
+                }
+            }
+
+            if(outcome === 'Passed' && !this.judged) {
+                // A skip judged nothing, whatever skipped it, so a run in which no step of the project's own passed or
+                // replayed never reads green, and neither does a command holding no step.
+                const saying =
+                    this.held.steps.length === 0
+                        ? 'the command holds no step, so the run judged nothing'
+                        : 'every step was skipped, so the run judged nothing';
+                writeText(this.environment.standardError, `steward ${this.invocation.word}: refused: ${saying}\n`);
+                this.because(saying);
+                outcome = 'Refused';
+            }
+            if(outcome === 'Passed' && this.generatedChanged.length > 0) {
+                // Every step did its job, so each passed; the tree they found was not the one they left, and that is the
+                // command's failure, said file by file in the Findings.
+                this.say(
+                    `${String(this.generatedChanged.length)} generated files changed, and the report's Generated findings name each; commit them`,
+                );
+                outcome = 'Failed';
+            }
+            if(this.landing !== undefined && outcome === 'Passed' && this.firstSkipped !== undefined) {
+                // A landing is printed only once every step that judges the change passed, and the runner would
+                // otherwise land the candidate without the tree its project asked for, so the run fails. A measurement
+                // that skipped holds nothing back.
+                writeText(
+                    this.environment.standardError,
+                    `steward ${this.invocation.word}: a step asked for a landing, and ${plain(this.firstSkipped)} was skipped, so nothing can land\n`,
+                );
+                outcome = 'Failed';
+            }
+            if(this.landing !== undefined && outcome === 'Passed') {
+                try {
+                    // The landing names each measurement that skipped, so a runner sees what it lands without.
+                    this.writer.write({
+                        ...this.landing,
+                        ...(this.measureSkipped.length > 0 ? { measureSkipped: this.measureSkipped } : {}),
+                    });
+                }
+                catch(error) {
+                    writeText(
+                        this.environment.standardError,
+                        `steward ${this.invocation.word}: the landing can't be recorded: ${errorMessage(error)}\n`,
+                    );
+                    outcome = 'Failed';
+                }
+            }
+            return outcome;
+        }
+        finally {
+            cancelDeadline?.cancel();
+        }
+    }
+
+    // Waits for the machine read as the run began and writes it, before any step's object. Each read is bounded on its
+    // own, so the wait is at most the slowest read's bound; a command's deadline that passes first ends the wait with
+    // no Machine written, and the steps then meet the deadline themselves.
+    async writeMachine(signal: AbortSignal): Promise<void> {
+        if(this.machineRead === undefined) {
+            return;
+        }
+        const deadlinePassed = new Promise<undefined>(function(resolve) {
+            if(signal.aborted) {
+                resolve(undefined);
+                return;
+            }
+            signal.addEventListener(
+                'abort',
+                function() {
+                    resolve(undefined);
+                },
+                { once: true },
+            );
+        });
+        const machine = await Promise.race([this.machineRead, deadlinePassed]);
+        if(machine !== undefined && !signal.aborted) {
+            this.write(machine);
+        }
+        else {
+            this.stopMachineRead.abort();
+        }
+    }
+
+    // Runs one step, so a deadline can end the command even when the step doesn't listen for it and a throw becomes a
+    // Failed step rather than a crash with no End. It answers what the step leaves the command's outcome as.
+    async runStep(signal: AbortSignal, step: StepInterface): Promise<OutcomeType> {
+        this.write({ type: 'StepStarted', name: step.name, phase: step.phase });
+        const began = this.environment.clock.now();
+        const context = new StewardCommandContext(signal, step, this, this.output);
+        const settled = (async function(): Promise<StepSettledType> {
+            try {
+                return { kind: 'Returned', verdict: await step.run(context) };
+            }
+            catch(thrown) {
+                return { kind: 'Threw', thrown };
+            }
+        })();
+        const deadlinePassed = Promise.withResolvers<StepSettledType>();
+        const stopWaiting = function(): void {
+            deadlinePassed.resolve({ kind: 'Deadline' });
+        };
+        if(signal.aborted) {
+            stopWaiting();
+        }
+        else {
+            signal.addEventListener('abort', stopWaiting, { once: true });
+        }
+        const crashed = new Promise<StepSettledType>((resolve) => {
+            this.stepCrashed = function(error: unknown): void {
+                resolve({ kind: 'Crashed', error });
+            };
+        });
+        const first = await Promise.race([settled, deadlinePassed.promise, crashed]);
+        signal.removeEventListener('abort', stopWaiting);
+        this.stepCrashed = undefined;
+        // A step that gave up because the deadline aborted its signal timed out, whatever it threw.
+        const timedOut = first.kind === 'Deadline' || (first.kind === 'Threw' && signal.aborted);
+        // A step cut off by the deadline may still be running; from here it writes nothing more.
+        const stepRecordedFailure = context.end();
+        const seconds = this.secondsSince(began);
+        const deadlineText = durationText(this.held?.deadlineMilliseconds ?? 0);
+
+        if(timedOut) {
+            this.writeFailure(step, `the command's deadline of ${deadlineText} passed while this step ran`);
+            this.endStep(step, 'Failed', seconds, '');
+            writeText(
+                this.environment.standardError,
+                `steward ${this.invocation.word}: the deadline of ${deadlineText} passed during ${plain(step.name)}\n`,
+            );
+            this.because(`the deadline of ${deadlineText} passed during ${step.name}`);
+            return 'TimedOut';
+        }
+        if(first.kind === 'Crashed') {
+            // The crash came from code the step started and left running, a timer or a promise no one awaited, so the step
+            // didn't do its whole job, whatever it would have answered.
+            this.writeFailure(step, `the step crashed outside its own work: ${errorMessage(first.error)}`);
+            return this.failStep(step, seconds);
+        }
+        if(first.kind === 'Threw' && first.thrown instanceof StewardCommandRefuse) {
+            // A refusal judged nothing, so the step is Skipped rather than Failed, and the run is Refused.
+            this.endStep(step, 'Skipped', seconds, 'refused');
+            writeText(
+                this.environment.standardError,
+                `steward ${this.invocation.word}: refused by ${plain(step.name)}: ${this.relative(first.thrown.reason)}\n`,
+            );
+            this.because(`refused by ${step.name}: ${first.thrown.reason}`);
+            return 'Refused';
+        }
+        if(first.kind === 'Threw' && first.thrown instanceof StewardCommandNotNow) {
+            this.endStep(step, 'Skipped', seconds, 'not now');
+            writeText(
+                this.environment.standardError,
+                `steward ${this.invocation.word}: not now, said ${plain(step.name)}: ${this.relative(first.thrown.reason)}\n`,
+            );
+            this.because(`not now, said ${step.name}: ${first.thrown.reason}`);
+            return 'NotNow';
+        }
+        if(stepRecordedFailure) {
+            return this.failStep(step, seconds);
+        }
+        if(first.kind === 'Threw' && first.thrown instanceof StewardCommandStepSkipped) {
+            // The step said it doesn't belong to this run: it ends Skipped with its reason, cleaned to one line as the
+            // writer cleans it, and the command goes on. A recorded Failure is met first, since a step that said why it
+            // failed ends Failed whatever it throws.
+            const cleaned = oneLine(first.thrown.reason);
+            const reason = cleaned === '' ? skippedWithoutAReason : cleaned;
+            this.endStep(step, 'Skipped', seconds, this.relative(reason), reason);
+            return 'Passed';
+        }
+        if(first.kind === 'Returned' && first.verdict === 'Replayed' && this.inputs.replay === 'None') {
+            // A run that reads nothing kept has no verdict to replay, so a step that says it replayed one judged nothing
+            // this run can trust, and fails closed.
+            this.writeFailure(
+                step,
+                `the step says its verdict was replayed, and ${VariableReplay} is None, so nothing kept may be replayed`,
+            );
+            return this.failStep(step, seconds);
+        }
+        if(
+            first.kind === 'Returned' &&
+            first.verdict !== undefined &&
+            first.verdict !== 'Passed' &&
+            first.verdict !== 'Replayed'
+        ) {
+            // A caller the compiler didn't check, such as plain JavaScript, can answer anything; only a verdict passes.
+            this.writeFailure(
+                step,
+                `the step answered ${JSON.stringify(String(first.verdict))}, which is no verdict: a step answers Passed, Replayed or nothing`,
+            );
+            return this.failStep(step, seconds);
+        }
+        if(first.kind === 'Returned') {
+            if(first.verdict === 'Replayed') {
+                this.endStep(step, 'Replayed', seconds, '');
+                return 'Passed';
+            }
+            this.endStep(step, 'Passed', seconds, '');
+            return 'Passed';
+        }
+        // The writer takes the project's root out of the message, as it does of every text.
+        let message = first.kind === 'Threw' ? errorMessage(first.thrown) : '';
+        if(message.trim() === '') {
+            message = 'the step failed and gave no reason';
+        }
+        this.writeFailure(step, message);
+        return this.failStep(step, seconds);
+    }
+
+    // Ends a step that failed, answering what it leaves the command's outcome as. On a verify a measurement that failed
+    // is recorded Skipped, its reason the first error its Finding holds, and fails nothing, since performance is
+    // awareness and never a gate; any other failed step is Failed, and fails the run.
+    failStep(step: StepInterface, seconds: number): OutcomeType {
+        if(this.measuresOnVerify(step)) {
+            const reason = oneLine(
+                `measurement failed: ${this.measurementFailures.get(step.name) ?? 'the step failed and gave no reason'}`,
+            );
+            this.endStep(step, 'Skipped', seconds, this.relative(reason), reason);
+            return 'Passed';
+        }
+        this.endStep(step, 'Failed', seconds, '');
+        return 'Failed';
+    }
+
+    // Whether step measures on a verify, where a measurement never holds back the verdict or the landing.
+    measuresOnVerify(step: StepInterface): boolean {
+        return this.command === 'Verify' && step.phase === 'Measure';
+    }
+
+    // The Finding a failure of step is recorded as when step measures on a verify, keeping its first message as the
+    // step's reason, and undefined for any other step, whose failure is a Failure.
+    measurementFailed(
+        step: StepInterface,
+        failure: Omit<FailureInterface, 'type' | 'step'>,
+    ): FindingInterface | undefined {
+        if(!this.measuresOnVerify(step)) {
+            return undefined;
+        }
+        if(!this.measurementFailures.has(step.name)) {
+            this.measurementFailures.set(step.name, failure.message);
+        }
+        writeText(
+            this.environment.standardError,
+            `steward ${this.invocation.word}: the measurement ${plain(step.name)} failed, which fails nothing: ${this.relative(failure.message)}\n`,
+        );
+        return {
+            type: 'Finding',
+            step: step.name,
+            rule: 'MeasurementFailed',
+            message: failure.message,
+            ...(failure.lines !== undefined ? { lines: failure.lines } : {}),
+        };
+    }
+
+    writeFailure(step: StepInterface, message: string): void {
+        const measured = this.measurementFailed(step, { message });
+        if(measured !== undefined) {
+            this.write(measured);
+            return;
+        }
+        const failure: FailureInterface = { type: 'Failure', step: step.name, message };
+        this.write(failure);
+        this.tellFailure(failure);
+    }
+
+    // Says a Failure on standard error too, since a person's terminal keeps the report back and would otherwise show a
+    // failed step with no reason.
+    tellFailure(failure: FailureInterface): void {
+        writeText(
+            this.environment.standardError,
+            `steward ${this.invocation.word}: ${plain(failure.step)} failed: ${this.relative(failure.message)}\n`,
+        );
+        if(failure.rerun !== undefined) {
+            writeText(this.environment.standardError, `  rerun it alone: ${this.relative(failure.rerun)}\n`);
+        }
+    }
+
+    // Writes a step's end and its line on standard output: name, outcome and seconds, then reason when there is one.
+    // recordedReason, given only for a Skipped step, is the reason the report itself holds.
+    endStep(
+        step: StepInterface,
+        outcome: 'Passed' | 'Failed' | 'Skipped' | 'Replayed',
+        seconds: number,
+        reason: string,
+        recordedReason?: string,
+    ): void {
+        if(outcome === 'Failed') {
+            this.failedAt ??= step.name;
+        }
+        if(outcome === 'Skipped' && step.phase === 'Measure') {
+            this.measureSkipped.push({ step: step.name, reason: recordedReason ?? reason });
+        }
+        else if(outcome === 'Skipped') {
+            this.firstSkipped ??= step.name;
+        }
+        // The steward's own FirstParent step judges where the candidate sits, never the project, and on a verify a
+        // measurement is awareness and never a gate, so neither counts as judging.
+        if(
+            (outcome === 'Passed' || outcome === 'Replayed') &&
+            step.name !== FirstParentStepName &&
+            !this.measuresOnVerify(step)
+        ) {
+            this.judged = true;
+        }
+        this.write({
+            type: 'StepEnded',
+            name: step.name,
+            phase: step.phase,
+            outcome,
+            seconds,
+            ...(recordedReason !== undefined ? { reason: recordedReason } : {}),
+        });
+        const line = `${plain(step.name)} ${outcome} ${seconds.toFixed(1)}s`;
+        this.say(reason === '' ? line : `${line}, ${reason}`);
+    }
+
+    // Records a step that didn't run, standing alone with no StepStarted, so the report shows what wasn't judged.
+    // recordedReason is the reason the report holds, when the contract names one.
+    skip(step: StepInterface, reason: string, recordedReason?: string): void {
+        this.endStep(step, 'Skipped', 0, reason, recordedReason);
+    }
+
+    // Prints one line for a person on standard output, starting on a fresh line.
+    say(text: string): void {
+        writeText(this.output.lineStart, `${text}\n`);
+    }
+
+    // Writes an object the skeleton itself builds, keeping the first that fails.
+    write(object: StewardReportObjectType): void {
+        try {
+            this.writer.write(object);
+        }
+        catch(error) {
+            this.noteReportFailure(error);
+        }
+    }
+
+    noteReportFailure(error: unknown): void {
+        if(this.reportFailure === undefined) {
+            this.reportFailure = error;
+            writeText(
+                this.environment.standardError,
+                `steward ${this.invocation.word}: the report can't be written whole: ${errorMessage(error)}\n`,
+            );
+        }
+    }
+
+    // The time since a moment, in seconds, never below zero, since a report refuses negative seconds and a clock can
+    // step back.
+    secondsSince(moment: number): number {
+        return Math.max(0, (this.environment.clock.now() - moment) / 1000);
+    }
+}
+
+// Runs the command its arguments name, writes its report, and answers the exit code: 0 Passed, 1 Failed, 2 Refused, 75
+// NotNow, 124 TimedOut. It reads nothing of the process but what environment holds.
+export async function stewardCommandRun(
+    project: ProjectInterface,
+    argumentsGiven: readonly string[],
+    environment: EnvironmentInterface,
+): Promise<number> {
+    const output = new LineGuard(environment.standardOutput);
+    const parsed = parseStewardCommandArguments(project, argumentsGiven);
+    const refuse = function(problem: string): number {
+        writeText(environment.standardError, `steward: refused: ${problem}\n`);
+        return exitCodeOf('Refused');
+    };
+
+    // Help beside a command the project doesn't hold, or an argument it doesn't know, isn't help: the run is refused,
+    // and where a command is named its report says so below.
+    if(parsed.help && parsed.commandProblem === undefined && parsed.argumentProblem === undefined) {
+        writeHelp(output.lineStart, project, parsed);
+        return exitCodeOf('Passed');
+    }
+    // With no command there is no Begin to write, so the refusal is said on standard error alone.
+    if(parsed.command === undefined) {
+        return refuse(parsed.commandProblem ?? 'no command was given');
+    }
+    if(!NodePath.isAbsolute(environment.workingDirectory)) {
+        return refuse("the working directory couldn't be read, and it is the project's root");
+    }
+    const opened = openReport(parsed.reportDestination, environment, output);
+    if(opened.problem !== undefined) {
+        return refuse(opened.problem);
+    }
+    const roots = rootsOf(environment.workingDirectory);
+    // The writer is the one place every text a report holds passes through, whichever code built it, so the project's
+    // root comes out there: a step's own Failure as surely as an error the skeleton words.
+    opened.writer.setRoots(roots);
+
+    const commandRun = new CommandRun(project, environment, output, opened.writer, parsed, parsed.command, roots);
+    // A crash no step's promise holds fails the step it happens in, or, outside any step, the run, which still ends with
+    // its End rather than a report cut off.
+    const stopListening = environment.crashes?.listen(function(error) {
+        commandRun.crashed(error);
+    });
+    let outcome: OutcomeType;
+    try {
+        outcome = await commandRun.execute();
+        if(outcome === 'Passed' && commandRun.crashedOutside) {
+            outcome = 'Failed';
+        }
+    }
+    finally {
+        stopListening?.();
+    }
+    if(outcome === 'Passed' && commandRun.reportFailure !== undefined) {
+        outcome = 'Failed';
+    }
+    commandRun.say(`${parsed.word} ${outcome} in ${commandRun.secondsSince(commandRun.started).toFixed(1)}s`);
+    const judgedNothing = outcome === 'Refused' || outcome === 'NotNow' || outcome === 'TimedOut';
+    commandRun.write({
+        type: 'End',
+        outcome,
+        seconds: commandRun.secondsSince(commandRun.started),
+        // Every such outcome sets a reason, and a report still says something if one doesn't.
+        ...(judgedNothing
+            ? { reason: commandRun.endReason ?? 'the run ended without judging, and no reason was kept' }
+            : {}),
+    });
+    try {
+        opened.writer.close();
+    }
+    catch(error) {
+        commandRun.noteReportFailure(error);
+    }
+    try {
+        opened.close();
+    }
+    catch(error) {
+        commandRun.noteReportFailure(error);
+    }
+    if(outcome === 'Passed' && commandRun.reportFailure !== undefined) {
+        outcome = 'Failed';
+    }
+    return exitCodeOf(outcome);
+}

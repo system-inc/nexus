@@ -1,0 +1,907 @@
+[
+    {
+        "name": "ReadsAroundOrdinaryOutput",
+        "description": "Lines for people between frames are passed over, and a frame only counts at the start of a line.",
+        "form": "Log",
+        "input": "steward verify\nsteward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nBuild passed in 41.2s\n  note: steward-report: 9 1/1 e30= is not at a line's start\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\n\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "Machine",
+                    "model": "Mac16,9",
+                    "chip": "Apple M4 Max",
+                    "cores": 16,
+                    "memoryBytes": 68719476736,
+                    "os": "macOS",
+                    "osVersion": "27.2",
+                    "load": 2.4,
+                    "toolchains": {
+                        "go": "1.27.4"
+                    }
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 778.3,
+                    "parts": [
+                        {
+                            "name": "plain",
+                            "seconds": 512
+                        },
+                        {
+                            "name": "race",
+                            "seconds": 266.3,
+                            "beside": true
+                        }
+                    ]
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 830.1
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAnObjectInManyPieces",
+        "description": "An object cut into several pieces reads whole when they come in order.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 5 1/3 eyJ0eXBlIjoiRmFpbHVyZSIsInN0ZXAiOiJUZXN0cyIsIm1lc3NhZ2UiOiJtbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 2/3 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 3/3 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tIn0=\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IkZhaWxlZCIsInNlY29uZHMiOjk2LjR9\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IkZhaWxlZCIsInNlY29uZHMiOjE0OC4wfQ==\nsteward-report-end: 7 1e2bb24f047403f951312cb695823379ca7cfaceb487f08d07e2a8a1e5137b21\n",
+        "exit": 1,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Failed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "Failure",
+                    "step": "Tests",
+                    "message": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Failed",
+                    "seconds": 96.4
+                },
+                {
+                    "type": "End",
+                    "outcome": "Failed",
+                    "seconds": 148.0
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAMessageAtItsBound",
+        "description": "A message of 4,000 characters, multi-byte, is within its bound: characters, not bytes.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiRmFpbHVyZSIsInN0ZXAiOiJUZXN0cyIsIm1lc3NhZ2UiOiLDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqSJ9\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IkZhaWxlZCIsInNlY29uZHMiOjk2LjR9\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IkZhaWxlZCIsInNlY29uZHMiOjE0OC4wfQ==\nsteward-report-end: 7 3e006379c96ef93a683bb271d0943a03713dd15ea0b87a16522acf60111fa592\n",
+        "exit": 1,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Failed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "Failure",
+                    "step": "Tests",
+                    "message": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Failed",
+                    "seconds": 96.4
+                },
+                {
+                    "type": "End",
+                    "outcome": "Failed",
+                    "seconds": 148.0
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsEveryKindOfObject",
+        "description": "A replayed step standing alone, units, counts, a finding, a declared event, metrics measured and not, a baseline and a landing after every step passed.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlByZWZsaWdodCIsInBoYXNlIjoiUHJlZmxpZ2h0Iiwib3V0Y29tZSI6IlJlcGxheWVkIiwic2Vjb25kcyI6MC4zfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiVW5pdEVuZGVkIiwic3RlcCI6IlRlc3RzIiwibmFtZSI6InJlYWRlciIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjoxMi41LCJzaGFyZCI6eyJpbmRleCI6Miwib2YiOjN9LCJ3aHkiOiJpdHMgaW1wb3J0cyBjaGFuZ2VkIiwic2xvd2VzdCI6eyJuYW1lIjoiVGVzdEZyYW1lcyIsInNlY29uZHMiOjQuMX19\nsteward-report: 8 1/1 eyJ0eXBlIjoiQ291bnQiLCJzdGVwIjoiVGVzdHMiLCJuYW1lIjoicGFja2FnZXMgcmVwbGF5ZWQiLCJ2YWx1ZSI6NDQxfQ==\nsteward-report: 9 1/1 eyJ0eXBlIjoiRmluZGluZyIsInN0ZXAiOiJUZXN0cyIsImZpbGUiOiJyZWFkZXIvZnJhbWVzLmdvIiwibGluZSI6MTIsImNvbHVtbiI6NCwicnVsZSI6Im5vLXNoYWRvdyIsIm1lc3NhZ2UiOiJsaW5lcyBzaGFkb3dzIHRoZSBvdXRlciBsaW5lcyJ9\nsteward-report: 10 1/1 eyJ0eXBlIjoiRXZlbnQiLCJuYW1lIjoiQmxvY2tCdWlsdCIsImZpZWxkcyI6eyJibG9jayI6InN0YWdlMyIsInVuaXRzIjoxMjAsInJlcGxheWVkIjoxMTgsInZvdWNoZWQiOnRydWV9fQ==\nsteward-report: 11 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 12 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiTWVhc3VyZSIsInBoYXNlIjoiTWVhc3VyZSJ9\nsteward-report: 13 1/1 eyJ0eXBlIjoiTWV0cmljIiwibmFtZSI6Indhcm0gcm9vdCIsInZhbHVlIjowLjQyLCJ1bml0IjoicyIsImJldHRlciI6Ikxvd2VyIiwibWVhc3VyZWQiOiJNZWFzdXJlZCJ9\nsteward-report: 14 1/1 eyJ0eXBlIjoiTWV0cmljIiwibmFtZSI6ImNvbGQgcm9vdCIsInVuaXQiOiJzIiwiYmV0dGVyIjoiTG93ZXIiLCJtZWFzdXJlZCI6Ik5vdFF1aWV0In0=\nsteward-report: 15 1/1 eyJ0eXBlIjoiQmFzZWxpbmUiLCJ2YWx1ZSI6eyJzY2hlbWEiOjMsImNoZWNrcyI6eyJ3YXJtIHJvb3QiOjAuNDJ9fX0=\nsteward-report: 16 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6Ik1lYXN1cmUiLCJwaGFzZSI6Ik1lYXN1cmUiLCJvdXRjb21lIjoiUGFzc2VkIiwic2Vjb25kcyI6MjAyLjZ9\nsteward-report: 17 1/1 eyJ0eXBlIjoiTGFuZGluZyIsInRyZWUiOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwibWVzc2FnZSI6IkludGVncmF0ZSB0aGUgcmVhZGVyJ3MgZnJhbWVzXG5cblRhc2s6ICNleGFtcGxlIn0=\nsteward-report: 18 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 18 1a5c9dc1e58b6b189782ab9e0d1d06e707ec1fd494ddeab86a4ac4511722e5e0\n",
+        "exit": 0,
+        "declaration": {
+            "BlockBuilt": { "block": "String", "replayed": "Number", "units": "Number", "vouched": "Boolean" }
+        },
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "Machine",
+                    "model": "Mac16,9",
+                    "chip": "Apple M4 Max",
+                    "cores": 16,
+                    "memoryBytes": 68719476736,
+                    "os": "macOS",
+                    "osVersion": "27.2",
+                    "load": 2.4,
+                    "toolchains": {
+                        "go": "1.27.4"
+                    }
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Preflight",
+                    "phase": "Preflight",
+                    "outcome": "Replayed",
+                    "seconds": 0.3
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "UnitEnded",
+                    "step": "Tests",
+                    "name": "reader",
+                    "outcome": "Passed",
+                    "seconds": 12.5,
+                    "shard": {
+                        "index": 2,
+                        "of": 3
+                    },
+                    "why": "its imports changed",
+                    "slowest": {
+                        "name": "TestFrames",
+                        "seconds": 4.1
+                    }
+                },
+                {
+                    "type": "Count",
+                    "step": "Tests",
+                    "name": "packages replayed",
+                    "value": 441
+                },
+                {
+                    "type": "Finding",
+                    "step": "Tests",
+                    "file": "reader/frames.go",
+                    "line": 12,
+                    "column": 4,
+                    "rule": "no-shadow",
+                    "message": "lines shadows the outer lines"
+                },
+                {
+                    "type": "Event",
+                    "name": "BlockBuilt",
+                    "fields": {
+                        "block": "stage3",
+                        "units": 120,
+                        "replayed": 118,
+                        "vouched": true
+                    }
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 778.3,
+                    "parts": [
+                        {
+                            "name": "plain",
+                            "seconds": 512
+                        },
+                        {
+                            "name": "race",
+                            "seconds": 266.3,
+                            "beside": true
+                        }
+                    ]
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Measure",
+                    "phase": "Measure"
+                },
+                {
+                    "type": "Metric",
+                    "name": "warm root",
+                    "value": 0.42,
+                    "unit": "s",
+                    "better": "Lower",
+                    "measured": "Measured"
+                },
+                {
+                    "type": "Metric",
+                    "name": "cold root",
+                    "unit": "s",
+                    "better": "Lower",
+                    "measured": "NotQuiet"
+                },
+                {
+                    "type": "Baseline",
+                    "value": {
+                        "schema": 3,
+                        "checks": {
+                            "warm root": 0.42
+                        }
+                    }
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Measure",
+                    "phase": "Measure",
+                    "outcome": "Passed",
+                    "seconds": 202.6
+                },
+                {
+                    "type": "Landing",
+                    "tree": "89abcdef0123456789abcdef0123456789abcdef",
+                    "message": "Integrate the reader's frames\n\nTask: #example"
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 830.1
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAPartWithAStepNotAsked",
+        "description": "A part asked only Tests: Build stands alone, Skipped with the reason not asked.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsImJhc2UiOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwiYnVpbHRGcm9tIjoiODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiIsInN0ZXBzIjpbIlRlc3RzIl19\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJTa2lwcGVkIiwic2Vjb25kcyI6MCwicmVhc29uIjoibm90IGFza2VkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 5 b18aa9f49f2c62cec9ba407cf4232cd1c3df17437ef6fdf8ca1fa05c348db766\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "89abcdef0123456789abcdef0123456789abcdef",
+                    "builtFrom": "89abcdef0123456789abcdef0123456789abcdef",
+                    "steps": ["Tests"]
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Skipped",
+                    "seconds": 0,
+                    "reason": "not asked"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 778.3,
+                    "parts": [
+                        {
+                            "name": "plain",
+                            "seconds": 512
+                        },
+                        {
+                            "name": "race",
+                            "seconds": 266.3,
+                            "beside": true
+                        }
+                    ]
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 830.1
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsADeclarationBuiltFromTheBaseWithALay",
+        "description": "A declaration whose steward must be built from the base, with a lay sorted by system, then name, then version.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IkV4cGxhaW4iLCJwcm9qZWN0IjoiZXhhbXBsZSIsImNvbW1pdCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLCJiYXNlIjoiODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiIsImJ1aWx0RnJvbSI6Ijg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYifQ==\nsteward-report: 2 1/1 eyJ0eXBlIjoiRGVjbGFyYXRpb24iLCJjb21tYW5kcyI6eyJWZXJpZnkiOnsic3RlcHMiOlt7Im5hbWUiOiJCdWlsZCIsInBoYXNlIjoiQnVpbGQifSx7Im5hbWUiOiJUZXN0cyIsInBoYXNlIjoiVGVzdCJ9XX19LCJ0b29sY2hhaW5zIjp7ImdvIjoiMS4yNy40In0sImlucHV0cyI6WyJTVEVXQVJEX0VWRU5UIiwiU1RFV0FSRF9DQUNIRSJdLCJtZXRyaWNzIjpbeyJuYW1lIjoid2FybSByb290IiwidW5pdCI6InMiLCJiZXR0ZXIiOiJMb3dlciJ9XSwiZXZlbnRzIjp7IkJsb2NrQnVpbHQiOnsiYmxvY2siOiJTdHJpbmciLCJ1bml0cyI6Ik51bWJlciIsInJlcGxheWVkIjoiTnVtYmVyIiwidm91Y2hlZCI6IkJvb2xlYW4ifX0sImJ1aWx0RnJvbSI6IkJhc2UiLCJsYXkiOnsicGF0aHMiOlsiLmdpdG1vZHVsZXMiLCJnby5tb2QiLCJnby5zdW0iLCJwbnBtLWxvY2sueWFtbCJdLCJtb2R1bGVzIjpbeyJzeXN0ZW0iOiJHaXQiLCJuYW1lIjoibGlicmFyaWVzL3N0cnVjdHVyZSIsInZlcnNpb24iOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIn0seyJzeXN0ZW0iOiJHbyIsIm5hbWUiOiJnb2xhbmcub3JnL3gvbW9kIiwidmVyc2lvbiI6InYwLjIyLjAifSx7InN5c3RlbSI6IkdvIiwibmFtZSI6ImdvbGFuZy5vcmcveC9zeXMiLCJ2ZXJzaW9uIjoidjAuMjkuMCJ9LHsic3lzdGVtIjoiR28iLCJuYW1lIjoiZ29sYW5nLm9yZy94L3N5cyIsInZlcnNpb24iOiJ2MC4zMC4wIn0seyJzeXN0ZW0iOiJOcG0iLCJuYW1lIjoiQHR5cGVzL25vZGUiLCJ2ZXJzaW9uIjoiMjIuMTAuMSJ9LHsic3lzdGVtIjoiTnBtIiwibmFtZSI6InR5cGVzY3JpcHQiLCJ2ZXJzaW9uIjoiNS43LjIifV19fQ==\nsteward-report: 3 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjAuMn0=\nsteward-report-end: 3 cba5dde056177ba7223fc8dee3a2df1f10970f94906643888fd22b85cff8e354\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Explain",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "89abcdef0123456789abcdef0123456789abcdef",
+                    "builtFrom": "89abcdef0123456789abcdef0123456789abcdef"
+                },
+                {
+                    "type": "Declaration",
+                    "commands": {
+                        "Verify": {
+                            "steps": [
+                                {
+                                    "name": "Build",
+                                    "phase": "Build"
+                                },
+                                {
+                                    "name": "Tests",
+                                    "phase": "Test"
+                                }
+                            ]
+                        }
+                    },
+                    "toolchains": {
+                        "go": "1.27.4"
+                    },
+                    "inputs": ["STEWARD_EVENT", "STEWARD_CACHE"],
+                    "metrics": [
+                        {
+                            "name": "warm root",
+                            "unit": "s",
+                            "better": "Lower"
+                        }
+                    ],
+                    "events": {
+                        "BlockBuilt": {
+                            "block": "String",
+                            "units": "Number",
+                            "replayed": "Number",
+                            "vouched": "Boolean"
+                        }
+                    },
+                    "builtFrom": "Base",
+                    "lay": {
+                        "paths": [".gitmodules", "go.mod", "go.sum", "pnpm-lock.yaml"],
+                        "modules": [
+                            {
+                                "system": "Git",
+                                "name": "libraries/structure",
+                                "version": "89abcdef0123456789abcdef0123456789abcdef"
+                            },
+                            {
+                                "system": "Go",
+                                "name": "golang.org/x/mod",
+                                "version": "v0.22.0"
+                            },
+                            {
+                                "system": "Go",
+                                "name": "golang.org/x/sys",
+                                "version": "v0.29.0"
+                            },
+                            {
+                                "system": "Go",
+                                "name": "golang.org/x/sys",
+                                "version": "v0.30.0"
+                            },
+                            {
+                                "system": "Npm",
+                                "name": "@types/node",
+                                "version": "22.10.1"
+                            },
+                            {
+                                "system": "Npm",
+                                "name": "typescript",
+                                "version": "5.7.2"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 0.2
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAFileWithoutItsLastNewline",
+        "description": "A file's last line without its newline reads as if it had one.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}\n{\"type\":\"Machine\",\"model\":\"Mac16,9\",\"chip\":\"Apple M4 Max\",\"cores\":16,\"memoryBytes\":68719476736,\"os\":\"macOS\",\"osVersion\":\"27.2\",\"load\":2.4,\"toolchains\":{\"go\":\"1.27.4\"}}\n{\"type\":\"StepStarted\",\"name\":\"Build\",\"phase\":\"Build\"}\n{\"type\":\"StepEnded\",\"name\":\"Build\",\"phase\":\"Build\",\"outcome\":\"Passed\",\"seconds\":41.2}\n{\"type\":\"StepStarted\",\"name\":\"Tests\",\"phase\":\"Test\"}\n{\"type\":\"StepEnded\",\"name\":\"Tests\",\"phase\":\"Test\",\"outcome\":\"Passed\",\"seconds\":778.3,\"parts\":[{\"name\":\"plain\",\"seconds\":512},{\"name\":\"race\",\"seconds\":266.3,\"beside\":true}]}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":830.1}",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "Machine",
+                    "model": "Mac16,9",
+                    "chip": "Apple M4 Max",
+                    "cores": 16,
+                    "memoryBytes": 68719476736,
+                    "os": "macOS",
+                    "osVersion": "27.2",
+                    "load": 2.4,
+                    "toolchains": {
+                        "go": "1.27.4"
+                    }
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 778.3,
+                    "parts": [
+                        {
+                            "name": "plain",
+                            "seconds": 512
+                        },
+                        {
+                            "name": "race",
+                            "seconds": 266.3,
+                            "beside": true
+                        }
+                    ]
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 830.1
+                }
+            ]
+        }
+    },
+    {
+        "name": "RefusesALineTooLong",
+        "description": "A frame line of 16,385 bytes, one past the bound.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4AAA\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "LineTooLong",
+            "line": 3,
+            "early": 2
+        }
+    },
+    {
+        "name": "RefusesACarriageReturn",
+        "description": "A frame line ending in a carriage return doesn't parse.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\r\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FrameMalformed",
+            "line": 3,
+            "early": 2
+        }
+    },
+    {
+        "name": "RefusesAPieceMissing",
+        "description": "Object 3 in two pieces, the second never printed, then object 4.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/2 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoi\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "PieceMissing",
+            "line": 4,
+            "early": 2
+        }
+    },
+    {
+        "name": "RefusesAStrayFrameBetweenObjects",
+        "description": "A test printed a frame of its own between objects 4 and 5: a forged frame fails closed.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "PieceOutOfOrder",
+            "line": 5,
+            "early": 4
+        }
+    },
+    {
+        "name": "RefusesAnyFrameAfterTheEndLine",
+        "description": "After the end line, a frame of any number is EndLineRepeated, never PieceOutOfOrder.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\nsteward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "EndLineRepeated",
+            "line": 9,
+            "early": 7
+        }
+    },
+    {
+        "name": "RefusesAnObjectTooLarge",
+        "description": "An object in 65 pieces, one past the bound.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 5 1/65 eyJ0eXBlIjoiRmFpbHVyZSIsInN0ZXAiOiJUZXN0cyIsIm1lc3NhZ2UiOiJtbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 2/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 3/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 4/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 5/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 6/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 7/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 8/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 9/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 10/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 11/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 12/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 13/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 14/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 15/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 16/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 17/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 18/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 19/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 20/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 21/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 22/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 23/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 24/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 25/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 26/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 27/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 28/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 29/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 30/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 31/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 32/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 33/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 34/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 35/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 36/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 37/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 38/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 39/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 40/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 41/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 42/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 43/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 44/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 45/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 46/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 47/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 48/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 49/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 50/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 51/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 52/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 53/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 54/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 55/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 56/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 57/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 58/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 59/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 60/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 61/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 62/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1t\nsteward-report: 5 63/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 64/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbQ==\nsteward-report: 5 65/65 bW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW1tbW0ifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IkZhaWxlZCIsInNlY29uZHMiOjk2LjR9\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IkZhaWxlZCIsInNlY29uZHMiOjE0OC4wfQ==\nsteward-report-end: 7 d5e3f19b710148bd5a71e3dda244c4a2486745bcd57be21f2d7c05ec2430f5cd\n",
+        "exit": 1,
+        "expected": {
+            "answer": "Refused",
+            "reason": "ObjectTooLarge",
+            "line": 5,
+            "early": 4
+        }
+    },
+    {
+        "name": "RefusesNoEndLine",
+        "description": "The log ended with every object and no end line.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "EndLineMissing",
+            "early": 7
+        }
+    },
+    {
+        "name": "RefusesACountThatDisagrees",
+        "description": "The end line counts 6 objects where 7 came.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 6 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "CountDisagrees",
+            "line": 8,
+            "early": 7
+        }
+    },
+    {
+        "name": "RefusesAHashThatDisagrees",
+        "description": "The end line's sha256 is of another report.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 2f6f692dc80dc57b896f8ae6206d8977629afbc3d28beeca5d33c61f36edd49b\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "HashDisagrees",
+            "line": 8,
+            "early": 7
+        }
+    },
+    {
+        "name": "RefusesAStrayFrameWithTheNextNumber",
+        "description": "A stray frame numbered as the next object, after End, is an object after End.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report: 8 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 c5ac8afb8ac887654ae1c200dd8ae6cb01ef6bcc4f4a2fe5faf49eaea5d21d0e\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "ObjectMisplaced",
+            "object": 8,
+            "early": 7
+        }
+    },
+    {
+        "name": "RefusesDuplicateKeys",
+        "description": "An object naming phase twice.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIiwicGhhc2UiOiJUZXN0In0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 d5b47b66080bde97164ea9564a84bb95adb90d58a6d4bda9170ff0f59749c811\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "NotJson",
+            "object": 3,
+            "early": 2
+        }
+    },
+    {
+        "name": "RefusesAVersionUnknown",
+        "description": "Version 2, which a version 1 reader doesn't know.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MiwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIn0=\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 2b0acbc8afbf151714ff5f295b9d897df2391a2856a749881c14cdac33169511\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "VersionUnknown",
+            "object": 1,
+            "field": "version",
+            "early": 0
+        }
+    },
+    {
+        "name": "RefusesAReasonBeforeTheSecondsItFollows",
+        "description": "reason is checked right after outcome, so a missing reason is met before missing seconds.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6Ik5vdE5vdyJ9\nsteward-report-end: 7 ac52cb69339351f0ec059daefb907309294bb5519b7d974806312c7da4296b47\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldMissing",
+            "object": 7,
+            "field": "reason",
+            "early": 6
+        }
+    },
+    {
+        "name": "RefusesACountWithAFraction",
+        "description": "A count written 441.0.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiQ291bnQiLCJuYW1lIjoicGFja2FnZXMgcmVwbGF5ZWQiLCJ2YWx1ZSI6NDQxLjB9\nsteward-report-end: 7 2ef58df50e6b284cfb9443dfaa8684e87fc8e0b79e003c0b8fb1e41f70863a7a\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldWrongType",
+            "object": 7,
+            "field": "value",
+            "early": 6
+        }
+    },
+    {
+        "name": "RefusesAReasonWithALineSeparator",
+        "description": "A reason holds no line separator, U+2028.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQXNzZW1ibGUiLCJwaGFzZSI6IlBhY2thZ2UifQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkFzc2VtYmxlIiwicGhhc2UiOiJQYWNrYWdlIiwib3V0Y29tZSI6IlNraXBwZWQiLCJzZWNvbmRzIjowLjAxLCJyZWFzb24iOiJ0aGlzIHJ1bidzIHN0YWdlXHUyMDI4aXMgYnVpbGQifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 6 3eaacc97d654b33942b67d075042db5d8d5986d503ab8b1251309a0056d83bcf\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "ValueNotInSet",
+            "object": 5,
+            "field": "reason",
+            "early": 4
+        }
+    },
+    {
+        "name": "RefusesStepsPastTheirBound",
+        "description": "Begin names 257 steps, one past its bound.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyIsInN0ZXBzIjpbInN0ZXAxIiwic3RlcDIiLCJzdGVwMyIsInN0ZXA0Iiwic3RlcDUiLCJzdGVwNiIsInN0ZXA3Iiwic3RlcDgiLCJzdGVwOSIsInN0ZXAxMCIsInN0ZXAxMSIsInN0ZXAxMiIsInN0ZXAxMyIsInN0ZXAxNCIsInN0ZXAxNSIsInN0ZXAxNiIsInN0ZXAxNyIsInN0ZXAxOCIsInN0ZXAxOSIsInN0ZXAyMCIsInN0ZXAyMSIsInN0ZXAyMiIsInN0ZXAyMyIsInN0ZXAyNCIsInN0ZXAyNSIsInN0ZXAyNiIsInN0ZXAyNyIsInN0ZXAyOCIsInN0ZXAyOSIsInN0ZXAzMCIsInN0ZXAzMSIsInN0ZXAzMiIsInN0ZXAzMyIsInN0ZXAzNCIsInN0ZXAzNSIsInN0ZXAzNiIsInN0ZXAzNyIsInN0ZXAzOCIsInN0ZXAzOSIsInN0ZXA0MCIsInN0ZXA0MSIsInN0ZXA0MiIsInN0ZXA0MyIsInN0ZXA0NCIsInN0ZXA0NSIsInN0ZXA0NiIsInN0ZXA0NyIsInN0ZXA0OCIsInN0ZXA0OSIsInN0ZXA1MCIsInN0ZXA1MSIsInN0ZXA1MiIsInN0ZXA1MyIsInN0ZXA1NCIsInN0ZXA1NSIsInN0ZXA1NiIsInN0ZXA1NyIsInN0ZXA1OCIsInN0ZXA1OSIsInN0ZXA2MCIsInN0ZXA2MSIsInN0ZXA2MiIsInN0ZXA2MyIsInN0ZXA2NCIsInN0ZXA2NSIsInN0ZXA2NiIsInN0ZXA2NyIsInN0ZXA2OCIsInN0ZXA2OSIsInN0ZXA3MCIsInN0ZXA3MSIsInN0ZXA3MiIsInN0ZXA3MyIsInN0ZXA3NCIsInN0ZXA3NSIsInN0ZXA3NiIsInN0ZXA3NyIsInN0ZXA3OCIsInN0ZXA3OSIsInN0ZXA4MCIsInN0ZXA4MSIsInN0ZXA4MiIsInN0ZXA4MyIsInN0ZXA4NCIsInN0ZXA4NSIsInN0ZXA4NiIsInN0ZXA4NyIsInN0ZXA4OCIsInN0ZXA4OSIsInN0ZXA5MCIsInN0ZXA5MSIsInN0ZXA5MiIsInN0ZXA5MyIsInN0ZXA5NCIsInN0ZXA5NSIsInN0ZXA5NiIsInN0ZXA5NyIsInN0ZXA5OCIsInN0ZXA5OSIsInN0ZXAxMDAiLCJzdGVwMTAxIiwic3RlcDEwMiIsInN0ZXAxMDMiLCJzdGVwMTA0Iiwic3RlcDEwNSIsInN0ZXAxMDYiLCJzdGVwMTA3Iiwic3RlcDEwOCIsInN0ZXAxMDkiLCJzdGVwMTEwIiwic3RlcDExMSIsInN0ZXAxMTIiLCJzdGVwMTEzIiwic3RlcDExNCIsInN0ZXAxMTUiLCJzdGVwMTE2Iiwic3RlcDExNyIsInN0ZXAxMTgiLCJzdGVwMTE5Iiwic3RlcDEyMCIsInN0ZXAxMjEiLCJzdGVwMTIyIiwic3RlcDEyMyIsInN0ZXAxMjQiLCJzdGVwMTI1Iiwic3RlcDEyNiIsInN0ZXAxMjciLCJzdGVwMTI4Iiwic3RlcDEyOSIsInN0ZXAxMzAiLCJzdGVwMTMxIiwic3RlcDEzMiIsInN0ZXAxMzMiLCJzdGVwMTM0Iiwic3RlcDEzNSIsInN0ZXAxMzYiLCJzdGVwMTM3Iiwic3RlcDEzOCIsInN0ZXAxMzkiLCJzdGVwMTQwIiwic3RlcDE0MSIsInN0ZXAxNDIiLCJzdGVwMTQzIiwic3RlcDE0NCIsInN0ZXAxNDUiLCJzdGVwMTQ2Iiwic3RlcDE0NyIsInN0ZXAxNDgiLCJzdGVwMTQ5Iiwic3RlcDE1MCIsInN0ZXAxNTEiLCJzdGVwMTUyIiwic3RlcDE1MyIsInN0ZXAxNTQiLCJzdGVwMTU1Iiwic3RlcDE1NiIsInN0ZXAxNTciLCJzdGVwMTU4Iiwic3RlcDE1OSIsInN0ZXAxNjAiLCJzdGVwMTYxIiwic3RlcDE2MiIsInN0ZXAxNjMiLCJzdGVwMTY0Iiwic3RlcDE2NSIsInN0ZXAxNjYiLCJzdGVwMTY3Iiwic3RlcDE2OCIsInN0ZXAxNjkiLCJzdGVwMTcwIiwic3RlcDE3MSIsInN0ZXAxNzIiLCJzdGVwMTczIiwic3RlcDE3NCIsInN0ZXAxNzUiLCJzdGVwMTc2Iiwic3RlcDE3NyIsInN0ZXAxNzgiLCJzdGVwMTc5Iiwic3RlcDE4MCIsInN0ZXAxODEiLCJzdGVwMTgyIiwic3RlcDE4MyIsInN0ZXAxODQiLCJzdGVwMTg1Iiwic3RlcDE4NiIsInN0ZXAxODciLCJzdGVwMTg4Iiwic3RlcDE4OSIsInN0ZXAxOTAiLCJzdGVwMTkxIiwic3RlcDE5MiIsInN0ZXAxOTMiLCJzdGVwMTk0Iiwic3RlcDE5NSIsInN0ZXAxOTYiLCJzdGVwMTk3Iiwic3RlcDE5OCIsInN0ZXAxOTkiLCJzdGVwMjAwIiwic3RlcDIwMSIsInN0ZXAyMDIiLCJzdGVwMjAzIiwic3RlcDIwNCIsInN0ZXAyMDUiLCJzdGVwMjA2Iiwic3RlcDIwNyIsInN0ZXAyMDgiLCJzdGVwMjA5Iiwic3RlcDIxMCIsInN0ZXAyMTEiLCJzdGVwMjEyIiwic3RlcDIxMyIsInN0ZXAyMTQiLCJzdGVwMjE1Iiwic3RlcDIxNiIsInN0ZXAyMTciLCJzdGVwMjE4Iiwic3RlcDIxOSIsInN0ZXAyMjAiLCJzdGVwMjIxIiwic3RlcDIyMiIsInN0ZXAyMjMiLCJzdGVwMjI0Iiwic3RlcDIyNSIsInN0ZXAyMjYiLCJzdGVwMjI3Iiwic3RlcDIyOCIsInN0ZXAyMjkiLCJzdGVwMjMwIiwic3RlcDIzMSIsInN0ZXAyMzIiLCJzdGVwMjMzIiwic3RlcDIzNCIsInN0ZXAyMzUiLCJzdGVwMjM2Iiwic3RlcDIzNyIsInN0ZXAyMzgiLCJzdGVwMjM5Iiwic3RlcDI0MCIsInN0ZXAyNDEiLCJzdGVwMjQyIiwic3RlcDI0MyIsInN0ZXAyNDQiLCJzdGVwMjQ1Iiwic3RlcDI0NiIsInN0ZXAyNDciLCJzdGVwMjQ4Iiwic3RlcDI0OSIsInN0ZXAyNTAiLCJzdGVwMjUxIiwic3RlcDI1MiIsInN0ZXAyNTMiLCJzdGVwMjU0Iiwic3RlcDI1NSIsInN0ZXAyNTYiLCJzdGVwMjU3Il19\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 e8f51daac2cd69522047e2ca94bd55b2a56a2107aa9e4508342d8bca494eb4b4\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldPastBound",
+            "object": 1,
+            "field": "steps",
+            "early": 0
+        }
+    },
+    {
+        "name": "RefusesAReasonOnAStepThatWasNotSkipped",
+        "description": "A reason belongs to a Skipped step alone.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQXNzZW1ibGUiLCJwaGFzZSI6IlBhY2thZ2UifQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkFzc2VtYmxlIiwicGhhc2UiOiJQYWNrYWdlIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjAuMDEsInJlYXNvbiI6InRoaXMgcnVuJ3Mgc3RhZ2UgaXMgYnVpbGQifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 6 1658d21d1640e73c39de3f3e17fe288e39378eb37b02101475172708c50aebd6\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldUnknown",
+            "object": 5,
+            "field": "reason",
+            "early": 4
+        }
+    },
+    {
+        "name": "RefusesAnObjectThatIsNotUtf8",
+        "description": "Object 3's bytes, carried in its frame's base64, aren't valid UTF-8.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiTWFjaGluZSIsIm1vZGVsIjoiTWFjMTYsOSIsImNoaXAiOiJBcHBsZSBNNCBNYXgiLCJjb3JlcyI6MTYsIm1lbW9yeUJ5dGVzIjo2ODcxOTQ3NjczNiwib3MiOiJtYWNPUyIsIm9zVmVyc2lvbiI6IjI3LjIiLCJsb2FkIjoyLjQsInRvb2xjaGFpbnMiOnsiZ28iOiIxLjI3LjQifX0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnX/aWxkIiwicGhhc2UiOiJCdWlsZCJ9\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zLCJwYXJ0cyI6W3sibmFtZSI6InBsYWluIiwic2Vjb25kcyI6NTEyfSx7Im5hbWUiOiJyYWNlIiwic2Vjb25kcyI6MjY2LjMsImJlc2lkZSI6dHJ1ZX1dfQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 224ae80c8088deb42dfa7d1e790b2b9fe27a6a7f9c50998d60563c796ef15b85\n",
+        "exit": 0,
+        "expected": { "answer": "Refused", "reason": "NotJson", "object": 3, "early": 2 }
+    },
+    {
+        "name": "ReadsAMeasurementThatFailedAsAFinding",
+        "description": "A Measure step whose measurement failed ends Skipped with the error as its reason, and a Finding with no file holds the error and its lines: the run still passes.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiU3BlZWQiLCJwaGFzZSI6Ik1lYXN1cmUifQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiRmluZGluZyIsInN0ZXAiOiJTcGVlZCIsInJ1bGUiOiJNZWFzdXJlbWVudEZhaWxlZCIsIm1lc3NhZ2UiOiJ0aGUgYmVuY2htYXJrIGhhcm5lc3MgZXhpdGVkIDIiLCJsaW5lcyI6WyJoYXJuZXNzOiByZWFkaW5nIHRoZSBiYXNlbGluZSIsImhhcm5lc3M6IGV4aXQgc3RhdHVzIDIiXX0=\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlNwZWVkIiwicGhhc2UiOiJNZWFzdXJlIiwib3V0Y29tZSI6IlNraXBwZWQiLCJzZWNvbmRzIjozLjIsInJlYXNvbiI6Im1lYXN1cmVtZW50IGZhaWxlZDogdGhlIGJlbmNobWFyayBoYXJuZXNzIGV4aXRlZCAyIn0=\nsteward-report: 7 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 7 5b5a070fad4c9f53604699fda8695dbfdc6fe84bac041b40624bb60aa492025d\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                { "type": "StepStarted", "name": "Build", "phase": "Build" },
+                { "type": "StepEnded", "name": "Build", "phase": "Build", "outcome": "Passed", "seconds": 41.2 },
+                { "type": "StepStarted", "name": "Speed", "phase": "Measure" },
+                {
+                    "type": "Finding",
+                    "step": "Speed",
+                    "rule": "MeasurementFailed",
+                    "message": "the benchmark harness exited 2",
+                    "lines": ["harness: reading the baseline", "harness: exit status 2"]
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Speed",
+                    "phase": "Measure",
+                    "outcome": "Skipped",
+                    "seconds": 3.2,
+                    "reason": "measurement failed: the benchmark harness exited 2"
+                },
+                { "type": "End", "outcome": "Passed", "seconds": 830.1 }
+            ]
+        }
+    },
+    {
+        "name": "ReadsALandingAfterAMeasureStepSkipped",
+        "description": "A Landing may follow a Measure step that ended Skipped, and names it with its reason in measureSkipped.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2NyJ9\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlNwZWVkIiwicGhhc2UiOiJNZWFzdXJlIiwib3V0Y29tZSI6IlNraXBwZWQiLCJzZWNvbmRzIjowLjQsInJlYXNvbiI6InRoZSBtYWNoaW5lIGlzbid0IHF1aWV0IGVub3VnaCB0byBtZWFzdXJlIn0=\nsteward-report: 5 1/1 eyJ0eXBlIjoiTGFuZGluZyIsInRyZWUiOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIiwibWVzc2FnZSI6IlN0YW1wIHRoZSB2ZXJzaW9uIiwibWVhc3VyZVNraXBwZWQiOlt7InN0ZXAiOiJTcGVlZCIsInJlYXNvbiI6InRoZSBtYWNoaW5lIGlzbid0IHF1aWV0IGVub3VnaCB0byBtZWFzdXJlIn1dfQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgzMC4xfQ==\nsteward-report-end: 6 713c92ce59f46f889e0ea618ffebf3ee3d0b5a89b00280795d265284f147a8fd\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                { "type": "StepStarted", "name": "Build", "phase": "Build" },
+                { "type": "StepEnded", "name": "Build", "phase": "Build", "outcome": "Passed", "seconds": 41.2 },
+                {
+                    "type": "StepEnded",
+                    "name": "Speed",
+                    "phase": "Measure",
+                    "outcome": "Skipped",
+                    "seconds": 0.4,
+                    "reason": "the machine isn't quiet enough to measure"
+                },
+                {
+                    "type": "Landing",
+                    "tree": "89abcdef0123456789abcdef0123456789abcdef",
+                    "message": "Stamp the version",
+                    "measureSkipped": [{ "step": "Speed", "reason": "the machine isn't quiet enough to measure" }]
+                },
+                { "type": "End", "outcome": "Passed", "seconds": 830.1 }
+            ]
+        }
+    }
+]
