@@ -2,10 +2,10 @@
 // git on the machine.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { File } from '@nexus/source/file-system/File';
 import { isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 
 // How many symbolic references readHead follows before it gives up, so a loop of them can't hold it.
@@ -13,12 +13,8 @@ const headReadsMost = 8;
 
 // A file's text, or undefined when it can't be read as a file.
 function readText(path: string): string | undefined {
-    try {
-        return NodeFileSystem.readFileSync(path, 'utf8');
-    }
-    catch {
-        return undefined;
-    }
+    const read = File.readText(path);
+    return read.outcome === 'Success' ? read.text : undefined;
 }
 
 // The directory holding the repository's shared references and objects: the git directory itself, or for a linked
@@ -36,14 +32,11 @@ export function commonDirectoryOf(gitDirectory: string): string {
 // worktree or a submodule has.
 export function gitDirectoryOf(root: string): string | undefined {
     const dotGit = NodePath.join(root, '.git');
-    let information: NodeFileSystem.Stats;
-    try {
-        information = NodeFileSystem.statSync(dotGit);
-    }
-    catch {
+    const information = File.status(dotGit);
+    if(information.outcome === 'Failure') {
         return undefined;
     }
-    if(information.isDirectory()) {
+    if(information.type === 'Directory') {
         return dotGit;
     }
     const text = readText(dotGit);

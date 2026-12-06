@@ -1,8 +1,9 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
@@ -10,7 +11,7 @@ import type { CheckableType } from '@nexus/source/validation/Guard';
  * How an attempt to read and parse a JSON file turned out.
  *
  * An absent file and a corrupt one are different facts, so a caller can seed a default for the first
- * while reporting the second. `message` carries what the member cannot: the filesystem error, or the
+ * while reporting the second. `message` carries what the member cannot: why the file system refused, or the
  * offending token and position.
  */
 export type JsonFileReadOutcomeType<ValueType = unknown> =
@@ -48,24 +49,17 @@ export function readJsonFile<ValueType>(
     context: string,
     isValue?: CheckableType<ValueType>,
 ): JsonFileReadOutcomeType<ValueType> | JsonFileReadOutcomeType {
-    let text: string;
-    try {
-        text = NodeFileSystem.readFileSync(path, 'utf8');
-    }
-    catch(error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return {
-            outcome: 'Unreadable',
-            message: `${context}: cannot read file ${path} (${message})`,
-        };
+    const read = File.readText(path);
+    if(read.outcome === 'Failure') {
+        return { outcome: 'Unreadable', message: `${context}: ${read.message}` };
     }
 
     // Widen the parse outcome into the read outcome, which names one more way this can go. The overloads keep a
     // call without a check at `unknown`, so the value is only ever typed by one
     const parseOutcome =
         isValue === undefined
-            ? parseJson(text, `${context}: ${path}`)
-            : parseJson(text, `${context}: ${path}`, isValue);
+            ? parseJson(read.text, `${context}: ${path}`)
+            : parseJson(read.text, `${context}: ${path}`, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }
@@ -120,39 +114,42 @@ export function writeJsonFile(
     context: string,
     options?: JsonFileWriteOptionsInterface,
 ): JsonFileWriteOutcomeType {
+    let text: string;
     try {
-        const directory = NodePath.dirname(path);
-        if(!NodeFileSystem.existsSync(directory)) {
-            NodeFileSystem.mkdirSync(directory, { recursive: true });
-        }
-        NodeFileSystem.writeFileSync(path, `${JSON.stringify(value, null, 4)}\n`, {
-            encoding: 'utf8',
-            ...(options?.mode === undefined ? {} : { mode: options.mode }),
-        });
-
-        /*
-         * Both halves of the mode handling are needed and neither is redundant.
-         *
-         * `writeFileSync` applies `mode` only when it creates the file, so rewriting one that
-         * already exists keeps whatever permissions it had. A file created loose once would stay
-         * loose forever while every caller believed it was restricted, which is the worst shape a
-         * permission bug takes: silent, and invisible to the code asking for it. Hence the chmod.
-         *
-         * The mode passed above still matters, so do not delete it as duplicated work. It sets the
-         * bits at creation, and without it a brand-new file is world-readable for the moment
-         * between the write and the chmod, which is the exact window a token file cannot afford.
-         */
-        if(options?.mode !== undefined) {
-            NodeFileSystem.chmodSync(path, options.mode);
-        }
-
-        return { outcome: 'Written' };
+        text = `${JSON.stringify(value, null, 4)}\n`;
     }
     catch(error) {
+        // A value that won't serialize, as one that holds itself or a BigInt.
         const message = error instanceof Error ? error.message : String(error);
-        return {
-            outcome: 'Unwritable',
-            message: `${context}: cannot write file ${path} (${message})`,
-        };
+        return { outcome: 'Unwritable', message: `${context}: cannot write file ${path} (${message})` };
     }
+    const directory = Directory.create(NodePath.dirname(path));
+    if(directory.outcome === 'Failure') {
+        return { outcome: 'Unwritable', message: `${context}: ${directory.message}` };
+    }
+    const written = File.write(path, text, options?.mode === undefined ? {} : { permissions: options.mode });
+    if(written.outcome === 'Failure') {
+        return { outcome: 'Unwritable', message: `${context}: ${written.message}` };
+    }
+
+    /*
+     * Both halves of the mode handling are needed and neither is redundant.
+     *
+     * A write applies `mode` only when it creates the file, so rewriting one that
+     * already exists keeps whatever permissions it had. A file created loose once would stay
+     * loose forever while every caller believed it was restricted, which is the worst shape a
+     * permission bug takes: silent, and invisible to the code asking for it. Hence the chmod.
+     *
+     * The mode passed above still matters, so do not delete it as duplicated work. It sets the
+     * bits at creation, and without it a brand-new file is world-readable for the moment
+     * between the write and the chmod, which is the exact window a token file cannot afford.
+     */
+    if(options?.mode !== undefined) {
+        const restricted = File.setPermissions(path, options.mode);
+        if(restricted.outcome === 'Failure') {
+            return { outcome: 'Unwritable', message: `${context}: ${restricted.message}` };
+        }
+    }
+
+    return { outcome: 'Written' };
 }

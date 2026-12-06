@@ -1,7 +1,10 @@
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
 
 /*
  * The outcome of one git invocation: what it printed, and whether it worked.
@@ -144,19 +147,19 @@ export function getChangedFiles(root: string): string[] {
         // Descend into this level's own submodules. Reading `.gitmodules` at every level rather
         // than only at the root is the whole fix: each submodule declares its own children, and
         // nothing but recursion finds a submodule two levels down.
-        const gitModulesPath = NodePath.join(directory, '.gitmodules');
-        if(!NodeFileSystem.existsSync(gitModulesPath)) {
+        const gitModules = File.readText(NodePath.join(directory, '.gitmodules'));
+        if(gitModules.outcome === 'Failure' && gitModules.failure === 'Missing') {
             return;
         }
-        const gitModules = NodeFileSystem.readFileSync(gitModulesPath, 'utf8');
+        Assert.succeeded(gitModules, 'a .gitmodules git keeps in a checkout this process reads is readable to it');
         // `flatMap` lets a match with no captured path contribute nothing instead of a blank entry
-        const submodulePaths = [...gitModules.matchAll(/path\s*=\s*(.+)/g)].flatMap(function(matchResult) {
+        const submodulePaths = [...gitModules.text.matchAll(/path\s*=\s*(.+)/g)].flatMap(function(matchResult) {
             const [, submodulePath] = matchResult;
             return submodulePath === undefined ? [] : [submodulePath.trim()];
         });
         for(const submodulePath of submodulePaths) {
             const fullPath = NodePath.join(directory, submodulePath);
-            if(NodeFileSystem.existsSync(fullPath)) {
+            if(File.exists(fullPath)) {
                 collectFrom(fullPath, prefix ? `${prefix}/${submodulePath}` : submodulePath);
             }
         }
@@ -347,7 +350,7 @@ function describeHazardPaths(label: string, paths: string[]): string {
  * run. It never excludes anything from the operation-in-progress check.
  */
 export function listWorkingTreeHazards(repositoryDirectory: string, excludedPathspecs: string[] = []): string[] {
-    if(!NodeFileSystem.existsSync(repositoryDirectory)) {
+    if(File.missing(repositoryDirectory)) {
         return ['the directory does not exist'];
     }
     if(!runGitCommand(['rev-parse', '--git-dir'], repositoryDirectory).ok) {
@@ -424,7 +427,7 @@ export function listWorkingTreeHazards(repositoryDirectory: string, excludedPath
         const descriptions = new Set<string>();
         operationInProgressMarkers.forEach(function(marker, markerIndex) {
             const markerPath = markerPaths[markerIndex];
-            if(markerPath && NodeFileSystem.existsSync(NodePath.resolve(repositoryDirectory, markerPath))) {
+            if(markerPath && File.exists(NodePath.resolve(repositoryDirectory, markerPath))) {
                 descriptions.add(marker.description);
             }
         });

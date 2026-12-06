@@ -1,7 +1,5 @@
-// Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
-
 // Dependencies - Nexus
+import { File } from '@nexus/source/file-system/File';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
@@ -53,17 +51,17 @@ export function readPackageJson<ValueType>(
     packageJsonFile: string,
     isValue?: CheckableType<ValueType>,
 ): PackageJsonReadOutcomeType<ValueType> | PackageJsonReadOutcomeType {
-    let fileText: string;
-    try {
-        fileText = NodeFileSystem.readFileSync(packageJsonFile, 'utf8');
-    }
-    catch {
+    // Any file that can't be read counts as missing, so a walk climbs past it as past a directory without one.
+    const fileText = File.readText(packageJsonFile);
+    if(fileText.outcome === 'Failure') {
         return { outcome: 'Missing' };
     }
 
     // The overloads keep a call without a guard at `unknown`, so the value is only ever typed by a check
     const parseOutcome =
-        isValue === undefined ? parseJson(fileText, packageJsonFile) : parseJson(fileText, packageJsonFile, isValue);
+        isValue === undefined
+            ? parseJson(fileText.text, packageJsonFile)
+            : parseJson(fileText.text, packageJsonFile, isValue);
     if(parseOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: parseOutcome.message };
     }

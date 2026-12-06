@@ -1,6 +1,8 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { File } from '@nexus/source/file-system/File';
 
 /*
  * Walking up the filesystem to find the directory that configures you.
@@ -24,7 +26,7 @@ import * as NodePath from 'node:path';
  *
  * @example
  * findNearestAncestorDirectory(process.cwd(), function (directory) {
- *     return NodeFileSystem.existsSync(NodePath.join(directory, 'tsconfig.json'));
+ *     return File.exists(NodePath.join(directory, 'tsconfig.json'));
  * });
  */
 export function findNearestAncestorDirectory(
@@ -52,7 +54,7 @@ export function findNearestAncestorDirectory(
  */
 export function findNearestAncestorFile(startDirectory: string, fileName: string): string | null {
     const directory = findNearestAncestorDirectory(startDirectory, function(candidateDirectory) {
-        return NodeFileSystem.existsSync(NodePath.join(candidateDirectory, fileName));
+        return File.exists(NodePath.join(candidateDirectory, fileName));
     });
     return directory === null ? null : NodePath.join(directory, fileName);
 }
@@ -72,7 +74,7 @@ export function findNearestAncestorFileOfAny(startDirectory: string, fileNames: 
     findNearestAncestorDirectory(startDirectory, function(candidateDirectory) {
         for(const fileName of fileNames) {
             const candidateFile = NodePath.join(candidateDirectory, fileName);
-            if(NodeFileSystem.existsSync(candidateFile)) {
+            if(File.exists(candidateFile)) {
                 // Held rather than returned, because the walk answers with a directory.
                 matchedFile = candidateFile;
                 return true;

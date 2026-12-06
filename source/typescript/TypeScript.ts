@@ -1,8 +1,8 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { File } from '@nexus/source/file-system/File';
 import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
 import { findNearestAncestorFile } from '@nexus/source/system/DirectoryWalk';
 
@@ -24,7 +24,7 @@ import { findNearestAncestorFile } from '@nexus/source/system/DirectoryWalk';
  */
 export function resolveProjectTypeScriptConfiguration(): string | undefined {
     const projectTypeScriptConfiguration = NodePath.resolve('tsconfig.json');
-    return NodeFileSystem.existsSync(projectTypeScriptConfiguration) ? projectTypeScriptConfiguration : undefined;
+    return File.exists(projectTypeScriptConfiguration) ? projectTypeScriptConfiguration : undefined;
 }
 
 /**
@@ -62,16 +62,13 @@ export function findNearestTypeScriptConfiguration(startDirectory: string): stri
  * readTypeScriptConfigurationPathAliases('/project/tsconfig.json') // ['@base/', '@project/']
  */
 export function readTypeScriptConfigurationPathAliases(typeScriptConfigurationFile: string): string[] {
-    let fileText: string;
-    try {
-        fileText = NodeFileSystem.readFileSync(typeScriptConfigurationFile, 'utf8');
-    }
-    catch {
+    const fileText = File.readText(typeScriptConfigurationFile);
+    if(fileText.outcome === 'Failure') {
         return [];
     }
 
     const parseOutcome = parseJsonc<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
-        fileText,
+        fileText.text,
         typeScriptConfigurationFile,
     );
     if(parseOutcome.outcome === 'Invalid') return [];
