@@ -10,9 +10,9 @@ import * as NodePath from 'node:path';
 // Dependencies - Nexus
 import type {
     CommandType,
-    StewardRunEventType,
     OutcomeType,
     PhaseType,
+    StewardRunEventType,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';

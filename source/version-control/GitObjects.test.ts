@@ -20,8 +20,8 @@ import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
 import {
-    GitlinkMode,
     copyCommitTree,
+    GitlinkMode,
     makeCopiedTreeWritable,
     readFirstParent,
     readPathEntry,

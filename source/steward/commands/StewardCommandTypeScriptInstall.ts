@@ -12,9 +12,9 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import {
-    isInstallPath,
     InstallModulesBound,
     InstallPathsBound,
+    isInstallPath,
     TextBound,
 } from '@nexus/source/steward/report/StewardReportShape';
 import { codePointCount, compareCodePoints } from '@nexus/source/text/String';

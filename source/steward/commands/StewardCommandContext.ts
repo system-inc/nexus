@@ -43,12 +43,12 @@ import {
 import type {
     ArtifactInterface,
     CommandType as ReportCommand,
-    StewardDeclaredEventInterface,
-    StewardReportEventInterface,
     FailureInterface,
     FindingInterface,
     LandingInterface,
     MetricInterface,
+    StewardDeclaredEventInterface,
+    StewardReportEventInterface,
     StewardReportObjectType,
     UnitEndedInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';

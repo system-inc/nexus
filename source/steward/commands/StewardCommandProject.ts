@@ -12,10 +12,10 @@ import type {
 } from '@nexus/source/steward/commands/StewardCommandMachine';
 import type { ToolRunnerInterface } from '@nexus/source/steward/commands/StewardCommandTools';
 import type {
-    StewardDeclaredEventInterface,
     DeclaredMetricInterface,
     InstallInterface,
     PhaseType,
+    StewardDeclaredEventInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
