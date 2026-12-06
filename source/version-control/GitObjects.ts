@@ -827,10 +827,10 @@ function holdsGitDirectory(directory: string): boolean {
 }
 
 /*
- * The git directories where a repository keeps its submodules' own repositories: under its modules directory, by each
- * submodule's name, a nested submodule's under its parent's own modules, in name order. A directory that can't be
- * listed holds none for this walk, so a commit only it holds is refused as one the history doesn't hold, never
- * fetched.
+ * The git directories where a repository keeps its submodules' own repositories: under the git directory's own
+ * modules first, where a linked worktree keeps its submodules, then under the common directory's, each by submodule
+ * name, a nested submodule's under its parent's own modules, in name order. A directory that can't be listed holds
+ * none for this walk, so a commit only it holds is refused as one the history doesn't hold, never fetched.
  */
 function submoduleGitDirectories(gitDirectory: string): string[] {
     const found: string[] = [];
@@ -866,7 +866,12 @@ function submoduleGitDirectories(gitDirectory: string): string[] {
             }
         }
     };
-    visit(NodePath.join(commonDirectoryOf(gitDirectory), 'modules'), 0);
+    visit(NodePath.join(gitDirectory, 'modules'), 0);
+    // For a repository's own git directory the common directory is the same one, walked once.
+    const commonDirectory = commonDirectoryOf(gitDirectory);
+    if(NodePath.resolve(commonDirectory) !== NodePath.resolve(gitDirectory)) {
+        visit(NodePath.join(commonDirectory, 'modules'), 0);
+    }
     return found;
 }
 
@@ -982,9 +987,9 @@ function pathUnder(prefix: string, name: string): string {
  * git directory, with no git on the machine and no network, and leaves no file or directory in it writable, an
  * executable file still executable. Links are laid as links and never followed. Each submodule is laid at its gitlink
  * from objects the history already holds: the commit is read from the history's own store, and every other object
- * from the history's own store first and then from each of its submodules' repositories under its modules directory,
- * where git keeps a submodule's objects. Every object is held to its name as it is read, so whichever store answers,
- * the bytes are the ones the tree names.
+ * from the history's own store first and then from each of its submodules' repositories, under the git directory's
+ * own modules and then the common directory's, where git keeps a submodule's objects. Every object is held to its
+ * name as it is read, so whichever store answers, the bytes are the ones the tree names.
  *
  * It refuses, throwing words that name the path or the bound, a tree that would reach out of destination (an absolute
  * path, a `..` part, a name holding a slash), a name twice, two names differing only in case on a disk that folds case,

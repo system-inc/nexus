@@ -553,6 +553,29 @@ Test.group('layCommitTree lays', function() {
         Assert.equal(read('libraries', 'library', 'deep', 'deep.txt'), 'deep\n');
         Assert.equal(permissionsOf(NodePath.join(destination, 'libraries', 'library', 'deep')), 0o555);
     });
+
+    // A linked worktree keeps its submodules' repositories under its own git directory's modules, while its commits
+    // are in the repository its commondir names, whose modules may not be there at all.
+    Test.case("a submodule kept under a linked worktree's own git directory", function() {
+        const repository = scratch.directory();
+        NodeFileSystem.mkdirSync(NodePath.join(repository, 'objects'), { recursive: true });
+        const worktree = NodePath.join(repository, 'worktrees', 'side');
+        NodeFileSystem.mkdirSync(worktree, { recursive: true });
+        NodeFileSystem.writeFileSync(NodePath.join(worktree, 'commondir'), '../..\n');
+        const library = NodePath.join(worktree, 'modules', 'library');
+        NodeFileSystem.mkdirSync(NodePath.join(library, 'objects'), { recursive: true });
+        NodeFileSystem.writeFileSync(NodePath.join(library, 'HEAD'), 'ref: refs/heads/main\n');
+        const libraryCommit = commitOfEntries(library, [
+            { mode: '100644', name: 'library.txt', object: blobOf(library, 'library\n') },
+        ]);
+        const commit = commitOfEntries(repository, [{ mode: GitlinkMode, name: 'library', object: libraryCommit }]);
+        const destination = NodePath.join(scratch.directory(), 'tree');
+        layCommitTree(worktree, commit, destination, { bounds: wideBounds, foldsCase: false });
+        Assert.equal(
+            NodeFileSystem.readFileSync(NodePath.join(destination, 'library', 'library.txt'), 'utf8'),
+            'library\n',
+        );
+    });
 });
 
 Test.group('layCommitTree refuses', function() {
