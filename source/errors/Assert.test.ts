@@ -94,14 +94,14 @@ function arrivedAnyway(value: unknown): never {
 
 // A result as Adamic's hosts shape one.
 type ResultType =
-    { readonly kind: 'Success'; readonly value: number } | { readonly kind: 'Failure'; readonly message: string };
+    { readonly outcome: 'Success'; readonly value: number } | { readonly outcome: 'Failure'; readonly message: string };
 
 function succeeding(value: number): ResultType {
-    return { kind: 'Success', value };
+    return { outcome: 'Success', value };
 }
 
 function failing(message: string): ResultType {
-    return { kind: 'Failure', message };
+    return { outcome: 'Failure', message };
 }
 
 // Two points of two classes by the same name, which print alike and differ by prototype.
@@ -153,9 +153,9 @@ Test.group('Assert.true', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.true(true), { kind: 'Success' });
+        Assert.equal(Check.true(true), { outcome: 'Success' });
         Assert.equal(Check.true(false, 'the list was sorted'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.true failed: the condition is false\nreason: the list was sorted',
         });
     });
@@ -183,8 +183,8 @@ Test.group('Assert.false', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.false(false), { kind: 'Success' });
-        Assert.equal(Check.false(true), { kind: 'Failure', message: 'Check.false failed: the condition is true' });
+        Assert.equal(Check.false(false), { outcome: 'Success' });
+        Assert.equal(Check.false(true), { outcome: 'Failure', message: 'Check.false failed: the condition is true' });
     });
 });
 
@@ -200,7 +200,7 @@ Test.group('Assert.exists', function() {
         ],
         function(testContext, row) {
             Assert.same(Assert.exists(row.value), row.value);
-            Assert.equal(Check.exists(row.value), { kind: 'Success' });
+            Assert.equal(Check.exists(row.value), { outcome: 'Success' });
         },
     );
 
@@ -220,9 +220,9 @@ Test.group('Assert.exists', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.exists(null), { kind: 'Failure', message: 'Check.exists failed: the value is null' });
+        Assert.equal(Check.exists(null), { outcome: 'Failure', message: 'Check.exists failed: the value is null' });
         Assert.equal(Check.exists(undefined, 'the map has every key'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.exists failed: the value is undefined\nreason: the map has every key',
         });
     });
@@ -253,9 +253,9 @@ Test.group('Assert.missing', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.missing(undefined), { kind: 'Success' });
+        Assert.equal(Check.missing(undefined), { outcome: 'Success' });
         Assert.equal(Check.missing(false), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.missing failed: the value exists\ncame: false',
         });
     });
@@ -311,7 +311,7 @@ Test.group('Assert.equal', function() {
         ],
         function(testContext, row) {
             Assert.equal<unknown>(row.actual, row.expected);
-            Assert.equal(Check.equal<unknown>(row.actual, row.expected), { kind: 'Success' });
+            Assert.equal(Check.equal<unknown>(row.actual, row.expected), { outcome: 'Success' });
         },
     );
 
@@ -341,7 +341,7 @@ Test.group('Assert.equal', function() {
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.equal('left', 'right', 'the names match'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message:
                 "Check.equal failed: the values differ\nreason: the names match\nexpected: 'right'\ncame:     'left'",
         });
@@ -362,9 +362,9 @@ Test.group('Assert.notEqual', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.notEqual(1, 2), { kind: 'Success' });
+        Assert.equal(Check.notEqual(1, 2), { outcome: 'Success' });
         Assert.equal(Check.notEqual([1], [1]), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.notEqual failed: the values are equal\nboth: [ 1 ]',
         });
     });
@@ -379,11 +379,11 @@ Test.group('Assert.same', function() {
     });
 
     Test.case('narrows a union by the discriminant it asserts is one value', function() {
-        const results: readonly ({ readonly kind: 'Read'; readonly port: number } | { readonly kind: 'Refused' })[] = [
-            { kind: 'Read', port: 8080 },
-        ];
+        const results: readonly (
+            { readonly outcome: 'Read'; readonly port: number } | { readonly outcome: 'Refused' }
+        )[] = [{ outcome: 'Read', port: 8080 }];
         const read = Assert.exists(results[0]);
-        Assert.same(read.kind, 'Read');
+        Assert.same(read.outcome, 'Read');
         // Reads compile only because the assertion narrowed read to its Read member.
         Assert.equal(read.port, 8080);
     });
@@ -402,9 +402,9 @@ Test.group('Assert.same', function() {
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         const object = { a: 1 };
-        Assert.equal(Check.same(object, object), { kind: 'Success' });
+        Assert.equal(Check.same(object, object), { outcome: 'Success' });
         Assert.equal(Check.same(0, -0), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.same failed: the values differ\nexpected: -0\ncame:     0',
         });
     });
@@ -424,9 +424,9 @@ Test.group('Assert.notSame', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.notSame([1], [1]), { kind: 'Success' });
+        Assert.equal(Check.notSame([1], [1]), { outcome: 'Success' });
         Assert.equal(Check.notSame(1, 1), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.notSame failed: both are the very same value\nboth: 1',
         });
     });
@@ -470,9 +470,9 @@ Test.group('Assert.instanceOf', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.instanceOf(new Date(0), Date), { kind: 'Success' });
+        Assert.equal(Check.instanceOf(new Date(0), Date), { outcome: 'Success' });
         Assert.equal(Check.instanceOf(null, Date), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.instanceOf failed: the value is null, not a Date\ncame: null',
         });
     });
@@ -499,9 +499,9 @@ Test.group('Assert.oneOf', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.oneOf(2, [1, 2]), { kind: 'Success' });
+        Assert.equal(Check.oneOf(2, [1, 2]), { outcome: 'Success' });
         Assert.equal(Check.oneOf(3, [1, 2]), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.oneOf failed: the value is none of those allowed\nallowed: [ 1, 2 ]\ncame:    3',
         });
     });
@@ -519,7 +519,7 @@ Test.group('Assert.count', function() {
         ],
         function(testContext, row) {
             Assert.count(row.collection, row.size);
-            Assert.equal(Check.count(row.collection, row.size), { kind: 'Success' });
+            Assert.equal(Check.count(row.collection, row.size), { outcome: 'Success' });
         },
     );
 
@@ -549,7 +549,7 @@ Test.group('Assert.count', function() {
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.count(new Set(['a']), 2), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.count failed: it has 1 item, not 2\ncollection: Set(1) { 'a' }",
         });
     });
@@ -566,7 +566,7 @@ Test.group('Assert.empty', function() {
         ],
         function(testContext, row) {
             Assert.empty(row.collection);
-            Assert.equal(Check.empty(row.collection), { kind: 'Success' });
+            Assert.equal(Check.empty(row.collection), { outcome: 'Success' });
         },
     );
 
@@ -581,7 +581,7 @@ Test.group('Assert.empty', function() {
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.empty(new Map([['a', 1]])), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.empty failed: it has 1 item\ncollection: Map(1) { 'a' => 1 }",
         });
     });
@@ -598,7 +598,7 @@ Test.group('Assert.notEmpty', function() {
         ],
         function(testContext, row) {
             Assert.notEmpty(row.collection);
-            Assert.equal(Check.notEmpty(row.collection), { kind: 'Success' });
+            Assert.equal(Check.notEmpty(row.collection), { outcome: 'Success' });
         },
     );
 
@@ -612,7 +612,7 @@ Test.group('Assert.notEmpty', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.notEmpty(new Set()), { kind: 'Failure', message: 'Check.notEmpty failed: it is empty' });
+        Assert.equal(Check.notEmpty(new Set()), { outcome: 'Failure', message: 'Check.notEmpty failed: it is empty' });
     });
 });
 
@@ -641,14 +641,14 @@ Test.group('Assert.contains', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.contains('abc', 'b'), { kind: 'Success' });
+        Assert.equal(Check.contains('abc', 'b'), { outcome: 'Success' });
         Assert.equal(Check.contains(new Set([1]), 2), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message:
                 "Check.contains failed: the collection doesn't contain the item\nitem:       2\ncollection: Set(1) { 1 }",
         });
         Assert.equal(Check.contains('abc', 'z'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.contains failed: the text doesn't contain the part\npart: 'z'\ntext: 'abc'",
         });
     });
@@ -677,13 +677,13 @@ Test.group('Assert.doesNotContain', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.doesNotContain('abc', 'z'), { kind: 'Success' });
+        Assert.equal(Check.doesNotContain('abc', 'z'), { outcome: 'Success' });
         Assert.equal(Check.doesNotContain('abc', 'b'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.doesNotContain failed: the text contains the part\npart: 'b'\ntext: 'abc'",
         });
         Assert.equal(Check.doesNotContain([1], 1), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.doesNotContain failed: the collection contains the item\nitem:       1\ncollection: [ 1 ]',
         });
     });
@@ -703,9 +703,9 @@ Test.group('Assert.atLeast', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.atLeast(5, 5), { kind: 'Success' });
+        Assert.equal(Check.atLeast(5, 5), { outcome: 'Success' });
         Assert.equal(Check.atLeast(4n, 5n), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.atLeast failed: 4 is below 5\nat least: 5\ncame:     4',
         });
     });
@@ -725,9 +725,9 @@ Test.group('Assert.atMost', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.atMost(5, 5), { kind: 'Success' });
+        Assert.equal(Check.atMost(5, 5), { outcome: 'Success' });
         Assert.equal(Check.atMost(6, 5), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.atMost failed: 6 is above 5\nat most: 5\ncame:    6',
         });
     });
@@ -743,7 +743,7 @@ Test.group('Assert.between', function() {
         ],
         function(testContext, row) {
             Assert.between(row.value, 1, 3);
-            Assert.equal(Check.between(row.value, 1, 3), { kind: 'Success' });
+            Assert.equal(Check.between(row.value, 1, 3), { outcome: 'Success' });
         },
     );
 
@@ -767,7 +767,7 @@ Test.group('Assert.between', function() {
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.between(10, 1, 3), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.between failed: 10 is above 1 to 3\nbetween: 1 and 3, both included\ncame:    10',
         });
     });
@@ -793,9 +793,9 @@ Test.group('Assert.near', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.near(1, 1, 0), { kind: 'Success' });
+        Assert.equal(Check.near(1, 1, 0), { outcome: 'Success' });
         Assert.equal(Check.near(0, 1, 0.25), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.near failed: 0 is 1 from 1, past 0.25\nexpected: 1, give or take 0.25\ncame:     0',
         });
     });
@@ -814,9 +814,9 @@ Test.group('Assert.matches', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.matches('abc', /b/u), { kind: 'Success' });
+        Assert.equal(Check.matches('abc', /b/u), { outcome: 'Success' });
         Assert.equal(Check.matches('abc', /z/u), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.matches failed: the pattern isn't in the text\npattern: /z/u\ntext:    'abc'",
         });
     });
@@ -834,9 +834,9 @@ Test.group('Assert.doesNotMatch', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.doesNotMatch('abc', /z/u), { kind: 'Success' });
+        Assert.equal(Check.doesNotMatch('abc', /z/u), { outcome: 'Success' });
         Assert.equal(Check.doesNotMatch('abc', /b/u, 'the code has no b'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message:
                 "Check.doesNotMatch failed: the pattern is in the text\nreason: the code has no b\npattern: /b/u\ntext:    'abc'",
         });
@@ -856,9 +856,9 @@ Test.group('Assert.startsWith', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.startsWith('abc', 'a'), { kind: 'Success' });
+        Assert.equal(Check.startsWith('abc', 'a'), { outcome: 'Success' });
         Assert.equal(Check.startsWith('abc', 'b'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.startsWith failed: the text doesn't start with the part\npart: 'b'\ntext: 'abc'",
         });
     });
@@ -877,9 +877,9 @@ Test.group('Assert.endsWith', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.endsWith('abc', 'c'), { kind: 'Success' });
+        Assert.equal(Check.endsWith('abc', 'c'), { outcome: 'Success' });
         Assert.equal(Check.endsWith('abc', 'b', 'every code ends in b'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message:
                 "Check.endsWith failed: the text doesn't end with the part\nreason: every code ends in b\npart: 'b'\ntext: 'abc'",
         });
@@ -1006,9 +1006,9 @@ Test.group('Assert.has', function() {
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.has({ id: 7, state: 'Done' }, { state: 'Done' }), { kind: 'Success' });
+        Assert.equal(Check.has({ id: 7, state: 'Done' }, { state: 'Done' }), { outcome: 'Success' });
         Assert.equal(Check.has({ state: 'Running' }, { state: 'Done' }), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.has failed: at value.state, the values differ\nexpected: 'Done'\ncame:     'Running'",
         });
     });
@@ -1352,7 +1352,7 @@ Test.group('Assert.resolves', function() {
 Test.group('Assert.passes', function() {
     Test.case('passes a check that passed', function() {
         Assert.passes(Check.true(true));
-        Assert.passes({ kind: 'Success' });
+        Assert.passes({ outcome: 'Success' });
     });
 
     Test.case('fails a check that failed, saying its message under its own headline', function() {
@@ -1360,7 +1360,7 @@ Test.group('Assert.passes', function() {
             Assert.passes(Check.equal(1, 2));
         }, 'Assert.passes failed: Check.equal failed: the values differ\nexpected: 2\ncame:     1');
         failsSaying(function() {
-            Assert.passes({ kind: 'Failure', message: 'the order has no lines' });
+            Assert.passes({ outcome: 'Failure', message: 'the order has no lines' });
         }, 'Assert.passes failed: the order has no lines');
     });
 
@@ -1379,22 +1379,29 @@ Test.group('Assert.succeeded', function() {
         Assert.equal(result.value, 7);
     });
 
+    Test.case('reads how the result ended from its outcome', function() {
+        Assert.succeeded({ outcome: 'Success' });
+        failsSaying(function() {
+            Assert.succeeded({ outcome: 'Failure', message: 'disk full' });
+        }, "Assert.succeeded failed: the result is a Failure\nmessage: 'disk full'");
+    });
+
     Test.case('fails a failure, saying its message', function() {
         failsSaying(function() {
             Assert.succeeded(failing('disk full'), 'the disk has room');
         }, "Assert.succeeded failed: the result is a Failure\nreason: the disk has room\nmessage: 'disk full'");
     });
 
-    Test.case('fails a result of another kind without a message, saying the result', function() {
+    Test.case('fails a result with another outcome and no message, saying the result', function() {
         failsSaying(function() {
-            Assert.succeeded({ kind: 'Pending' });
-        }, "Assert.succeeded failed: the result is a Pending\nresult: { kind: 'Pending' }");
+            Assert.succeeded({ outcome: 'Pending' });
+        }, "Assert.succeeded failed: the result is a Pending\nresult: { outcome: 'Pending' }");
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.succeeded(succeeding(1)), { kind: 'Success' });
+        Assert.equal(Check.succeeded(succeeding(1)), { outcome: 'Success' });
         Assert.equal(Check.succeeded(failing('disk full')), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: "Check.succeeded failed: the result is a Failure\nmessage: 'disk full'",
         });
     });
@@ -1416,7 +1423,7 @@ Test.group('Assert.failed', function() {
     Test.case('fails a success, saying the result', function() {
         failsSaying(function() {
             Assert.failed(succeeding(1), undefined, 'a closed account refuses');
-        }, "Assert.failed didn't pass: the result is a Success\nreason: a closed account refuses\nresult: { kind: 'Success', value: 1 }");
+        }, "Assert.failed didn't pass: the result is a Success\nreason: a closed account refuses\nresult: { outcome: 'Success', value: 1 }");
     });
 
     Test.case("fails a failure whose message differs or doesn't match, saying both", function() {
@@ -1430,28 +1437,28 @@ Test.group('Assert.failed', function() {
 
     Test.case('fails a failure without a message when a message is checked', function() {
         failsSaying(function() {
-            Assert.failed({ kind: 'Failure' }, { message: 'disk full' });
-        }, "Assert.failed didn't pass: the failure has no message\nresult: { kind: 'Failure' }");
+            Assert.failed({ outcome: 'Failure' }, { message: 'disk full' });
+        }, "Assert.failed didn't pass: the failure has no message\nresult: { outcome: 'Failure' }");
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.failed(failing('disk full'), { message: 'disk full' }), { kind: 'Success' });
+        Assert.equal(Check.failed(failing('disk full'), { message: 'disk full' }), { outcome: 'Success' });
         Assert.equal(Check.failed(succeeding(1)), {
-            kind: 'Failure',
-            message: "Check.failed didn't pass: the result is a Success\nresult: { kind: 'Success', value: 1 }",
+            outcome: 'Failure',
+            message: "Check.failed didn't pass: the result is a Success\nresult: { outcome: 'Success', value: 1 }",
         });
     });
 });
 
 Test.group('Check.all', function() {
     Test.case('answers success when every check passed, or there was none', function() {
-        Assert.equal(Check.all([Check.true(true), Check.equal(1, 1)]), { kind: 'Success' });
-        Assert.equal(Check.all([]), { kind: 'Success' });
+        Assert.equal(Check.all([Check.true(true), Check.equal(1, 1)]), { outcome: 'Success' });
+        Assert.equal(Check.all([]), { outcome: 'Success' });
     });
 
     Test.case('answers one failure saying each that failed, in order', function() {
         Assert.equal(Check.all([Check.true(false), Check.equal(1, 1), Check.empty([1])]), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message:
                 'Check.true failed: the condition is false\n\nCheck.empty failed: it has 1 item\ncollection: [ 1 ]',
         });

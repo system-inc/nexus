@@ -81,25 +81,25 @@ export interface AssertExpectedFailureInterface {
 }
 
 // A check as a value, in Adamic's host shape: it passed, or it failed saying why.
-export type CheckSuccessType = { readonly kind: 'Success' };
-export type CheckFailureType = { readonly kind: 'Failure'; readonly message: string };
+export type CheckSuccessType = { readonly outcome: 'Success' };
+export type CheckFailureType = { readonly outcome: 'Failure'; readonly message: string };
 export type CheckType = CheckSuccessType | CheckFailureType;
 
-// A result in Adamic's host shape, as Assert.succeeded and Assert.failed read it: kind 'Success' or 'Failure', a
-// failure saying why in its message.
+// A result in Adamic's host shape, as Assert.succeeded and Assert.failed read it: its outcome 'Success' or 'Failure',
+// a failure saying why in its message.
 export interface AssertResultShapeInterface {
-    readonly kind: string;
+    readonly outcome: string;
 }
 
-// A result's shape with room for fields past kind, so an object literal such as { kind: 'Failure', message: 'no' } is
-// taken without TypeScript refusing its message as an excess property.
+// A result's shape with room for fields past outcome, so an object literal such as
+// { outcome: 'Failure', message: 'no' } is taken without TypeScript refusing its message as an excess property.
 interface AssertResultShapeWithFieldsInterface {
-    readonly kind: string;
+    readonly outcome: string;
     readonly [field: string]: unknown;
 }
 
-// A result as Check.succeeded and Check.failed take it: a literal with fields past kind fits the shape with fields, and
-// an interface's or a class's value, which carries no index signature, fits the plain shape.
+// A result as Check.succeeded and Check.failed take it: a literal with fields past outcome fits the shape with fields,
+// and an interface's or a class's value, which carries no index signature, fits the plain shape.
 type CheckResultShapeType = AssertResultShapeInterface | AssertResultShapeWithFieldsInterface;
 
 // A collection whose size an assertion reads: text by its length, an array by its length, a set or map by its size.
@@ -181,19 +181,19 @@ function differenceText(expected: unknown, came: unknown): string {
 // Who checked: Check answers a failure as a value, Assert throws it, and each failure says which.
 type CheckerType = 'Check' | 'Assert';
 
-const checkSuccess: CheckType = { kind: 'Success' };
+const checkSuccess: CheckType = { outcome: 'Success' };
 
 // A failure, its headline in the words of what checked it, with the reason on a line of its own after the headline
 // when there is one.
 function checkFailure(headline: string, details: string | undefined, reason: string | undefined): CheckFailureType {
     const reasonLine = reason === undefined ? '' : `\nreason: ${reason}`;
     const detailLines = details === undefined ? '' : `\n${details}`;
-    return { kind: 'Failure', message: `${headline}${reasonLine}${detailLines}` };
+    return { outcome: 'Failure', message: `${headline}${reasonLine}${detailLines}` };
 }
 
 // Throws a check's failure, recorded with whoever is collecting.
 function throwIfFailed(check: CheckType): void {
-    if(check.kind === 'Failure') {
+    if(check.outcome === 'Failure') {
         failed(new AssertionError(check.message));
     }
 }
@@ -1131,12 +1131,12 @@ function resultMessage(result: AssertResultShapeInterface): string | undefined {
 }
 
 function checkSucceeded(checker: CheckerType, result: AssertResultShapeInterface, reason?: string): CheckType {
-    if(result.kind === 'Success') {
+    if(result.outcome === 'Success') {
         return checkSuccess;
     }
     const message = resultMessage(result);
     return checkFailure(
-        `${checker}.succeeded failed: the result is a ${result.kind}`,
+        `${checker}.succeeded failed: the result is a ${result.outcome}`,
         message === undefined ? `result: ${describeValue(result)}` : `message: ${describeValue(message)}`,
         reason,
     );
@@ -1148,9 +1148,9 @@ function checkFailed(
     expected: AssertExpectedFailureInterface | undefined,
     reason?: string,
 ): CheckType {
-    if(result.kind !== 'Failure') {
+    if(result.outcome !== 'Failure') {
         return checkFailure(
-            `${checker}.failed didn't pass: the result is a ${result.kind}`,
+            `${checker}.failed didn't pass: the result is a ${result.outcome}`,
             `result: ${describeValue(result)}`,
             reason,
         );
@@ -1387,12 +1387,12 @@ export interface AssertInterface {
     readonly succeeded: <Result extends AssertResultShapeInterface>(
         result: Result,
         reason?: string,
-    ) => asserts result is Extract<Result, { readonly kind: 'Success' }>;
+    ) => asserts result is Extract<Result, { readonly outcome: 'Success' }>;
     readonly failed: <Result extends AssertResultShapeInterface>(
         result: Result,
         expected?: AssertExpectedFailureInterface,
         reason?: string,
-    ) => asserts result is Extract<Result, { readonly kind: 'Failure' }>;
+    ) => asserts result is Extract<Result, { readonly outcome: 'Failure' }>;
 }
 
 export const Assert: AssertInterface = {
@@ -1497,7 +1497,7 @@ export const Assert: AssertInterface = {
     rejects,
     resolves,
     passes: function(check: CheckType, reason?: string): void {
-        if(check.kind === 'Failure') {
+        if(check.outcome === 'Failure') {
             // The check's own failure, said under the assertion that checked it, the reason after the headline as anywhere.
             const [headline = '', ...details] = check.message.split('\n');
             throwIfFailed(
@@ -1512,14 +1512,14 @@ export const Assert: AssertInterface = {
     succeeded: function<Result extends AssertResultShapeInterface>(
         result: Result,
         reason?: string,
-    ): asserts result is Extract<Result, { readonly kind: 'Success' }> {
+    ): asserts result is Extract<Result, { readonly outcome: 'Success' }> {
         throwIfFailed(checkSucceeded('Assert', result, reason));
     },
     failed: function<Result extends AssertResultShapeInterface>(
         result: Result,
         expected?: AssertExpectedFailureInterface,
         reason?: string,
-    ): asserts result is Extract<Result, { readonly kind: 'Failure' }> {
+    ): asserts result is Extract<Result, { readonly outcome: 'Failure' }> {
         throwIfFailed(checkFailed('Assert', result, expected, reason));
     },
 };
@@ -1666,10 +1666,10 @@ export const Check: CheckInterface = {
     all: function(checks: Iterable<CheckType>): CheckType {
         const messages: string[] = [];
         for(const check of checks) {
-            if(check.kind === 'Failure') {
+            if(check.outcome === 'Failure') {
                 messages.push(check.message);
             }
         }
-        return messages.length === 0 ? checkSuccess : { kind: 'Failure', message: messages.join('\n\n') };
+        return messages.length === 0 ? checkSuccess : { outcome: 'Failure', message: messages.join('\n\n') };
     },
 };

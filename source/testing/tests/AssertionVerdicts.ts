@@ -183,68 +183,68 @@ Test.group('each assertion fails what it must and passes what it may', function(
     });
 
     Test.case('holds', function() {
-        Assert.passes({ kind: 'Success' });
+        Assert.passes({ outcome: 'Success' });
         failsAssertion(function() {
-            Assert.passes({ kind: 'Failure', message: 'the port is 81' });
+            Assert.passes({ outcome: 'Failure', message: 'the port is 81' });
         }, /^Assert\.passes failed: the port is 81$/u);
         failsAssertion(function() {
-            Assert.passes({ kind: 'Failure', message: 'the port is 81' }, 'for the sample');
+            Assert.passes({ outcome: 'Failure', message: 'the port is 81' }, 'for the sample');
         }, /^Assert\.passes failed: the port is 81\nreason: for the sample$/u);
     });
 
     Test.case('success and failure', function() {
         const parsed:
-            | { readonly kind: 'Success'; readonly value: number }
-            | { readonly kind: 'Failure'; readonly message: string } = {
-            kind: 'Success',
+            | { readonly outcome: 'Success'; readonly value: number }
+            | { readonly outcome: 'Failure'; readonly message: string } = {
+            outcome: 'Success',
             value: 8080,
         };
         Assert.succeeded(parsed);
         // Narrowed by the assertion, so the value reads without a check of its own.
         NodeAssert.equal(parsed.value, 8080);
-        Assert.failed({ kind: 'Failure', message: 'the port is past 65535' }, { message: /port/u });
-        Assert.failed({ kind: 'Failure', message: 'the port is past 65535' }, { message: 'the port is past 65535' });
+        Assert.failed({ outcome: 'Failure', message: 'the port is past 65535' }, { message: /port/u });
+        Assert.failed({ outcome: 'Failure', message: 'the port is past 65535' }, { message: 'the port is past 65535' });
         failsAssertion(function() {
-            Assert.succeeded({ kind: 'Failure', message: 'the port is past 65535' });
+            Assert.succeeded({ outcome: 'Failure', message: 'the port is past 65535' });
         }, /^Assert\.succeeded failed: the result is a Failure\nmessage: 'the port is past 65535'$/u);
         failsAssertion(function() {
-            Assert.failed({ kind: 'Success' });
+            Assert.failed({ outcome: 'Success' });
         }, /^Assert\.failed didn't pass: the result is a Success/u);
         failsAssertion(function() {
-            Assert.failed({ kind: 'Failure', message: 'the port is past 65535' }, { message: /host/u });
+            Assert.failed({ outcome: 'Failure', message: 'the port is past 65535' }, { message: /host/u });
         }, /the failure's message doesn't match/u);
         failsAssertion(function() {
-            Assert.failed({ kind: 'Failure' }, { message: /port/u });
+            Assert.failed({ outcome: 'Failure' }, { message: /port/u });
         }, /the failure has no message/u);
     });
 
     Test.case('each check answers a value and stops nothing', function() {
-        NodeAssert.deepEqual(Check.equal(1, 1), { kind: 'Success' });
+        NodeAssert.deepEqual(Check.equal(1, 1), { outcome: 'Success' });
         NodeAssert.deepEqual(Check.equal(2, 3, 'for count 3'), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message: 'Check.equal failed: the values differ\nreason: for count 3\nexpected: 3\ncame:     2',
         });
-        NodeAssert.equal(Check.notEqual(1, 2).kind, 'Success');
-        NodeAssert.equal(Check.notEqual(1, 1).kind, 'Failure');
-        NodeAssert.equal(Check.true(true).kind, 'Success');
-        NodeAssert.equal(Check.true(false).kind, 'Failure');
-        NodeAssert.equal(Check.false(false).kind, 'Success');
-        NodeAssert.equal(Check.false(true).kind, 'Failure');
-        NodeAssert.equal(Check.matches('a cut tree', /cut/u).kind, 'Success');
-        NodeAssert.equal(Check.matches('a cut tree', /whole/u).kind, 'Failure');
-        NodeAssert.equal(Check.doesNotMatch('a cut tree', /whole/u).kind, 'Success');
-        NodeAssert.equal(Check.doesNotMatch('a cut tree', /cut/u).kind, 'Failure');
-        NodeAssert.equal(Check.contains([1, 2], 2).kind, 'Success');
-        NodeAssert.equal(Check.contains('a cut tree', 'whole').kind, 'Failure');
-        NodeAssert.equal(Check.doesNotContain([1, 2], 3).kind, 'Success');
-        NodeAssert.equal(Check.doesNotContain('a cut tree', 'cut').kind, 'Failure');
-        NodeAssert.equal(Check.succeeded({ kind: 'Success' }).kind, 'Success');
-        NodeAssert.equal(Check.succeeded({ kind: 'Failure', message: 'no' }).kind, 'Failure');
-        NodeAssert.equal(Check.failed({ kind: 'Failure', message: 'no' }, { message: 'no' }).kind, 'Success');
-        NodeAssert.equal(Check.failed({ kind: 'Success' }).kind, 'Failure');
-        NodeAssert.deepEqual(Check.all([Check.equal(1, 1), Check.true(true)]), { kind: 'Success' });
+        NodeAssert.equal(Check.notEqual(1, 2).outcome, 'Success');
+        NodeAssert.equal(Check.notEqual(1, 1).outcome, 'Failure');
+        NodeAssert.equal(Check.true(true).outcome, 'Success');
+        NodeAssert.equal(Check.true(false).outcome, 'Failure');
+        NodeAssert.equal(Check.false(false).outcome, 'Success');
+        NodeAssert.equal(Check.false(true).outcome, 'Failure');
+        NodeAssert.equal(Check.matches('a cut tree', /cut/u).outcome, 'Success');
+        NodeAssert.equal(Check.matches('a cut tree', /whole/u).outcome, 'Failure');
+        NodeAssert.equal(Check.doesNotMatch('a cut tree', /whole/u).outcome, 'Success');
+        NodeAssert.equal(Check.doesNotMatch('a cut tree', /cut/u).outcome, 'Failure');
+        NodeAssert.equal(Check.contains([1, 2], 2).outcome, 'Success');
+        NodeAssert.equal(Check.contains('a cut tree', 'whole').outcome, 'Failure');
+        NodeAssert.equal(Check.doesNotContain([1, 2], 3).outcome, 'Success');
+        NodeAssert.equal(Check.doesNotContain('a cut tree', 'cut').outcome, 'Failure');
+        NodeAssert.equal(Check.succeeded({ outcome: 'Success' }).outcome, 'Success');
+        NodeAssert.equal(Check.succeeded({ outcome: 'Failure', message: 'no' }).outcome, 'Failure');
+        NodeAssert.equal(Check.failed({ outcome: 'Failure', message: 'no' }, { message: 'no' }).outcome, 'Success');
+        NodeAssert.equal(Check.failed({ outcome: 'Success' }).outcome, 'Failure');
+        NodeAssert.deepEqual(Check.all([Check.equal(1, 1), Check.true(true)]), { outcome: 'Success' });
         NodeAssert.deepEqual(Check.all([Check.equal(1, 2), Check.true(true), Check.false(true)]), {
-            kind: 'Failure',
+            outcome: 'Failure',
             message:
                 'Check.equal failed: the values differ\nexpected: 2\ncame:     1\n\nCheck.false failed: the condition is true',
         });
