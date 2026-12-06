@@ -7,7 +7,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
+import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import {
@@ -34,6 +34,7 @@ import {
     VariableBuiltFrom,
     VariableCandidate,
     VariableEvent,
+    VariableHistory,
     VariableReplay,
 } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { readMachine } from '@nexus/source/steward/commands/StewardCommandMachine';
@@ -64,6 +65,9 @@ import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import { oneLine } from '@nexus/source/text/String';
 import { gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
+import type { TreeLayBoundsInterface } from '@nexus/source/version-control/GitObjects';
+import { layCommitTree, makeLaidTreeWritable } from '@nexus/source/version-control/GitObjects';
+import { GitTreeLayWriteFailed } from '@nexus/source/version-control/GitTreeLayWriteFailed';
 
 // Each outcome's exit code, contract/Commands.md's Exit codes.
 export const ExitCodes: ReadonlyMap<OutcomeType, number> = new Map<OutcomeType, number>([
@@ -79,6 +83,66 @@ const notAsked = 'not asked';
 
 // The reason a step that skipped itself is recorded with when its own reason, cleaned to one line, says nothing.
 const skippedWithoutAReason = 'the step skipped itself and gave no reason';
+
+// The bounds a lay of the candidate's tree holds (contract/Commands.md, Where a candidate is laid): how many files it
+// lays, a directory and a link each counting one, how many bytes their contents take together, how many bytes a path
+// takes, and how many directories deep it goes. Past any, the run is refused, naming the bound.
+export const CandidateLayFilesMost = 200_000;
+export const CandidateLayBytesMost = 8 * 1024 * 1024 * 1024;
+export const CandidateLayPathBytesMost = 4096;
+export const CandidateLayDepthMost = 128;
+
+export const CandidateLayBounds: TreeLayBoundsInterface = {
+    files: CandidateLayFilesMost,
+    bytes: CandidateLayBytesMost,
+    pathBytes: CandidateLayPathBytesMost,
+    depth: CandidateLayDepthMost,
+};
+
+// The name the candidate's tree is laid under in the run's scratch.
+const candidateTreeName = 'candidate';
+
+// How the run's one lay of the candidate's tree ended: the tree's directory, or the refusal or hold every later ask
+// throws again.
+type CandidateLaidType =
+    | { readonly type: 'Laid'; readonly directory: string }
+    | { readonly type: 'NotLaid'; readonly thrown: StewardCommandRefuse | StewardCommandNotNow };
+
+// Whether the disk holding directory folds case: a file made there under a lowercase name is found under the same name
+// in uppercase. The probe is removed before it answers.
+function diskFoldsCase(directory: string): boolean {
+    const probe = NodePath.join(directory, 'case-probe');
+    NodeFileSystem.writeFileSync(probe, '', { flag: 'wx' });
+    try {
+        NodeFileSystem.lstatSync(NodePath.join(directory, 'CASE-PROBE'));
+        return true;
+    }
+    catch(error) {
+        if(isFileNotFoundError(error)) {
+            return false;
+        }
+        throw error;
+    }
+    finally {
+        NodeFileSystem.unlinkSync(probe);
+    }
+}
+
+// Whether path is root or lies under it, each read through its links first, so a scratch reached by a link into the
+// checkout counts as inside.
+function liesWithin(path: string, root: string): boolean {
+    const resolve = function(given: string): string {
+        try {
+            return NodeFileSystem.realpathSync(given);
+        }
+        catch {
+            return given;
+        }
+    };
+    const resolvedPath = resolve(path);
+    const resolvedRoot = resolve(root);
+    return resolvedPath === resolvedRoot || resolvedPath.startsWith(resolvedRoot + NodePath.sep);
+}
 
 function exitCodeOf(outcome: OutcomeType): number {
     return ExitCodes.get(outcome) ?? 1;
@@ -211,6 +275,11 @@ class CommandRun implements RunStateInterface {
     // reads no machine.
     machineRead: Promise<MachineInterface | undefined> | undefined = undefined;
     readonly stopMachineRead = new AbortController();
+    // The run's own scratch, made in the environment's temporary directory on first use and removed as the run ends.
+    // Absent until something needs it.
+    scratch: string | undefined = undefined;
+    // How the candidate's tree was laid, on the first ask. Absent until a step asks.
+    candidateLaid: CandidateLaidType | undefined = undefined;
 
     constructor(
         project: ProjectInterface,
@@ -245,6 +314,128 @@ class CommandRun implements RunStateInterface {
                 `steward ${this.invocation.word}: crashed outside any step, so the run fails: ${this.relative(errorMessage(error))}\n`,
             );
         }
+    }
+
+    // The tree the run judges: the checkout when STEWARD_CANDIDATE is unset, and otherwise the candidate's tree, laid
+    // once, on the first ask, and handed to every ask after it, as is a refusal or hold that ended the lay.
+    candidateTree(): string {
+        if(this.inputs.candidate === undefined) {
+            return this.environment.workingDirectory;
+        }
+        this.candidateLaid ??= this.layCandidate(this.inputs.candidate);
+        if(this.candidateLaid.type === 'NotLaid') {
+            throw this.candidateLaid.thrown;
+        }
+        return this.candidateLaid.directory;
+    }
+
+    // Lays the candidate's tree from git's own objects in STEWARD_HISTORY's repository, or the checkout's when that is
+    // unset, into the run's scratch. What the tree or the history gets wrong refuses the run; what the machine can't
+    // write holds it for later.
+    layCandidate(candidate: string): CandidateLaidType {
+        const root = this.environment.workingDirectory;
+        let gitDirectory = gitDirectoryOf(root);
+        let source = "the checkout's history";
+        if(this.inputs.history !== undefined) {
+            gitDirectory = historyGitDirectory(root, this.inputs.history);
+            source = VariableHistory;
+        }
+        if(gitDirectory === undefined) {
+            return {
+                type: 'NotLaid',
+                thrown: new StewardCommandRefuse(
+                    `the checkout holds no git directory and ${VariableHistory} is unset, so the candidate ${candidate} can't be laid`,
+                ),
+            };
+        }
+        let scratch: string;
+        try {
+            scratch = this.runScratch();
+        }
+        catch(error) {
+            if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
+                return { type: 'NotLaid', thrown: error };
+            }
+            throw error;
+        }
+        let foldsCase: boolean;
+        try {
+            foldsCase = diskFoldsCase(scratch);
+        }
+        catch(error) {
+            return {
+                type: 'NotLaid',
+                thrown: new StewardCommandNotNow(
+                    `the run's scratch can't be probed for whether its disk tells case apart: ${errorCauseWithoutPath(error)}`,
+                ),
+            };
+        }
+        const directory = NodePath.join(scratch, candidateTreeName);
+        try {
+            layCommitTree(gitDirectory, candidate, directory, { bounds: CandidateLayBounds, foldsCase });
+        }
+        catch(error) {
+            if(error instanceof GitTreeLayWriteFailed) {
+                return {
+                    type: 'NotLaid',
+                    thrown: new StewardCommandNotNow(
+                        `the candidate ${candidate}'s tree can't be laid in the run's scratch: ${errorMessage(error)}`,
+                    ),
+                };
+            }
+            return {
+                type: 'NotLaid',
+                thrown: new StewardCommandRefuse(
+                    `the candidate ${candidate}'s tree can't be laid from ${source}: ${errorMessage(error)}`,
+                ),
+            };
+        }
+        return { type: 'Laid', directory };
+    }
+
+    // The run's own scratch, made on first use in the temporary directory the environment names, which must lie
+    // outside the project's root, since nothing the run judges is written into the checkout.
+    runScratch(): string {
+        if(this.scratch !== undefined) {
+            return this.scratch;
+        }
+        const temporary = this.environment.temporaryDirectory;
+        if(temporary === undefined) {
+            throw new StewardCommandRefuse(
+                'this steward was handed no temporary directory, so it has no scratch of its own',
+            );
+        }
+        if(liesWithin(temporary, this.environment.workingDirectory)) {
+            throw new StewardCommandRefuse(
+                "the temporary directory lies inside the project's root, and the run's scratch is kept outside the checkout",
+            );
+        }
+        try {
+            this.scratch = NodeFileSystem.mkdtempSync(NodePath.join(temporary, 'steward-run-'));
+        }
+        catch(error) {
+            throw new StewardCommandNotNow(`the run's scratch can't be made: ${errorCauseWithoutPath(error)}`);
+        }
+        return this.scratch;
+    }
+
+    // Removes the run's scratch as the run ends, a laid tree in it given its write permission back first so it can
+    // be removed. What can't be removed is said on standard error, and changes no outcome, since it judged nothing.
+    removeScratch(): void {
+        if(this.scratch === undefined) {
+            return;
+        }
+        try {
+            makeLaidTreeWritable(this.scratch);
+            NodeFileSystem.rmSync(this.scratch, { recursive: true, force: true });
+        }
+        catch(error) {
+            writeText(
+                this.environment.standardError,
+                `steward ${this.invocation.word}: the run's scratch can't be removed: ${errorCauseWithoutPath(error)}\n`,
+            );
+        }
+        this.scratch = undefined;
     }
 
     // Keeps the first reason a run ended without judging, and later ones only on standard error.
@@ -652,23 +843,30 @@ class CommandRun implements RunStateInterface {
             this.writeFailure(step, `the step crashed outside its own work: ${errorMessage(first.error)}`);
             return this.failStep(step, seconds);
         }
-        if(first.kind === 'Threw' && first.thrown instanceof StewardCommandRefuse) {
+        // A candidate's tree that couldn't be laid ends the run as the step's own refusal or hold would, even when the
+        // step caught what candidateTree threw, since the tree it would have judged was never laid.
+        const thrown = first.kind === 'Threw' ? first.thrown : undefined;
+        const heldBack =
+            thrown instanceof StewardCommandRefuse || thrown instanceof StewardCommandNotNow
+                ? thrown
+                : context.heldBack;
+        if(heldBack instanceof StewardCommandRefuse) {
             // A refusal judged nothing, so the step is Skipped rather than Failed, and the run is Refused.
             this.endStep(step, 'Skipped', seconds, 'refused');
             writeText(
                 this.environment.standardError,
-                `steward ${this.invocation.word}: refused by ${plain(step.name)}: ${this.relative(first.thrown.reason)}\n`,
+                `steward ${this.invocation.word}: refused by ${plain(step.name)}: ${this.relative(heldBack.reason)}\n`,
             );
-            this.because(`refused by ${step.name}: ${first.thrown.reason}`);
+            this.because(`refused by ${step.name}: ${heldBack.reason}`);
             return 'Refused';
         }
-        if(first.kind === 'Threw' && first.thrown instanceof StewardCommandNotNow) {
+        if(heldBack instanceof StewardCommandNotNow) {
             this.endStep(step, 'Skipped', seconds, 'not now');
             writeText(
                 this.environment.standardError,
-                `steward ${this.invocation.word}: not now, said ${plain(step.name)}: ${this.relative(first.thrown.reason)}\n`,
+                `steward ${this.invocation.word}: not now, said ${plain(step.name)}: ${this.relative(heldBack.reason)}\n`,
             );
-            this.because(`not now, said ${step.name}: ${first.thrown.reason}`);
+            this.because(`not now, said ${step.name}: ${heldBack.reason}`);
             return 'NotNow';
         }
         if(stepRecordedFailure) {
@@ -918,6 +1116,8 @@ export async function stewardCommandRun(
     }
     finally {
         stopListening?.();
+        // The candidate's tree is removed as the run ends, with the rest of the run's scratch.
+        commandRun.removeScratch();
     }
     if(outcome === 'Passed' && commandRun.reportFailure !== undefined) {
         outcome = 'Failed';

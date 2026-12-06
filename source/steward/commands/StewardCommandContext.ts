@@ -15,6 +15,7 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
+import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import { writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import type {
     EnvironmentInterface,
@@ -50,6 +51,7 @@ import type {
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import { isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
+import { readHead } from '@nexus/source/version-control/GitDirectory';
 
 // What a step's StewardCommandContext reads and changes of the run it belongs to.
 export interface RunStateInterface {
@@ -74,6 +76,10 @@ export interface RunStateInterface {
         failure: Omit<FailureInterface, 'type' | 'step'>,
     ) => FindingInterface | undefined;
     readonly secondsSince: (moment: number) => number;
+    // The directory holding the tree the run judges: the checkout when STEWARD_CANDIDATE is unset, and otherwise the
+    // candidate's tree, laid on the run's first ask and shared by every ask after it. A tree that can't be laid throws
+    // StewardCommandRefuse or StewardCommandNotNow, the same one on every ask.
+    readonly candidateTree: () => string;
 }
 
 // Holds an event to the project's declaration, in the order a reader handed it checks, throwing at the first that
@@ -121,6 +127,8 @@ export class StewardCommandContext {
     readonly run: RunStateInterface;
     ended = false;
     failed = false;
+    // The refusal or hold candidateTree threw, which ends the run that way whatever the step does with it.
+    heldBack: StewardCommandRefuse | StewardCommandNotNow | undefined = undefined;
 
     constructor(signal: AbortSignal, step: StepInterface, run: RunStateInterface, standardOutput: ByteSinkInterface) {
         this.signal = signal;
@@ -146,6 +154,41 @@ export class StewardCommandContext {
             throw new Error(`the step reads the variable ${name}, which the project doesn't declare in its inputs`);
         }
         return this.run.environment.variables.get(name);
+    }
+
+    // The commit the run judges: STEWARD_CANDIDATE, or the checkout's `HEAD`, read from git's own files, when that is
+    // unset, and undefined only when `HEAD` can't be read. With no STEWARD_CANDIDATE the tree to judge is the checkout
+    // itself, which may hold edits `HEAD` doesn't.
+    candidate(): string | undefined {
+        return this.inputs.candidate ?? readHead(this.workingDirectory);
+    }
+
+    /*
+     * The directory holding the tree the run judges. With STEWARD_CANDIDATE unset it is the checkout itself, the
+     * project's root. With it set, it is the candidate's tree, laid on the run's first ask from git's own objects in
+     * STEWARD_HISTORY's repository, or the checkout's when that is unset, with no git program and no network, into the
+     * run's scratch outside the checkout, and every step that asks after it is handed the same tree. Nothing in it is
+     * writable, an executable still runs, links are laid as links, and each submodule is laid at its gitlink from
+     * objects the history already holds. The run removes it as it ends.
+     *
+     * A tree that can't be laid throws StewardCommandRefuse (exit 2), naming why: a candidate the history doesn't hold,
+     * a path that would reach out of the tree, case twins on a disk that folds case, a bound passed, a gitlink whose
+     * commit isn't there. One the machine can't write throws StewardCommandNotNow (75). Either ends the run as a step's
+     * own does, even when the step catches it, since the tree it would have judged was never laid.
+     */
+    candidateTree(): string {
+        if(this.ended) {
+            throw new StewardCommandStepEnded();
+        }
+        try {
+            return this.run.candidateTree();
+        }
+        catch(error) {
+            if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
+                this.heldBack ??= error;
+            }
+            throw error;
+        }
     }
 
     // Writes one object while the step is open.

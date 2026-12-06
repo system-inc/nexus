@@ -28,8 +28,8 @@ import type { ClockInterface } from '@nexus/source/time/Clock';
 export const GuardMilliseconds = 5000;
 
 // How one test runs a command: its arguments, the project's root, the variables a runner hands it, whether standard
-// output is a terminal, the fakes that run its outside tools and read its machine, none when absent, and the clock the
-// run reads and its deadline waits on. A test that times a step or passes a deadline hands its own clock and moves it;
+// output is a terminal, the fakes that run its outside tools and read its machine, none when absent, the directory the
+// run makes its scratch in, none when absent, and the clock the run reads and its deadline waits on. A test that times a step or passes a deadline hands its own clock and moves it;
 // absent, the run reads a clock that never moves, so every step takes 0 seconds and no deadline passes.
 export interface SetupInterface {
     readonly arguments: readonly string[];
@@ -38,6 +38,7 @@ export interface SetupInterface {
     readonly terminal?: boolean;
     readonly tools?: ToolRunnerInterface;
     readonly machine?: MachineReaderInterface;
+    readonly temporaryDirectory?: string;
     readonly clock?: ClockInterface;
 }
 
@@ -62,6 +63,7 @@ export async function runCommand(project: ProjectInterface, given: SetupInterfac
         clock: given.clock ?? new TestManualClock(),
         ...(given.tools !== undefined ? { tools: given.tools } : {}),
         ...(given.machine !== undefined ? { machine: given.machine } : {}),
+        ...(given.temporaryDirectory !== undefined ? { temporaryDirectory: given.temporaryDirectory } : {}),
     });
     return {
         exit,

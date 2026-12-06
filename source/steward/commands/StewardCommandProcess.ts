@@ -102,6 +102,7 @@ export function fromProcess(): EnvironmentInterface {
         workingDirectory,
         standardOutputIsTerminal: process.stdout.isTTY,
         clock: SystemClock,
+        temporaryDirectory: NodeOperatingSystem.tmpdir(),
         machine: {
             system: process.platform,
             command: runMachineCommand,

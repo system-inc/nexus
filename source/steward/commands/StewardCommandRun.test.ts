@@ -5,7 +5,9 @@
  * what a person sees beside the report: help that says the steps in the order they run, a step's half line that
  * can't hide the next frame, a project whose declaration can't be told apart refused, the variables and flags a step
  * reads, a failure said on standard error with its rerun and the root taken out, a step cut off by the deadline that
- * writes nothing more, a landing a skipped step holds back, and explain saying a report in plain words.
+ * writes nothing more, a landing a skipped step holds back, and explain saying a report in plain words; and to the
+ * candidate's tree: laid once, read-only, outside the checkout and shared by every step that asks, the checkout itself
+ * with no candidate, a tree that can't be laid refused even when the step catches it, and the run's scratch removed.
  */
 
 // Dependencies - Node
@@ -14,6 +16,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
@@ -63,6 +66,14 @@ import {
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestManualClock } from '@nexus/source/testing/TestManualClock';
+import type { TreeEntryFixtureInterface } from '@nexus/source/version-control/tests/GitFixtures';
+import {
+    commitTextOfTree,
+    ExampleBaseA,
+    layCheckout,
+    treeText,
+    writeLoose,
+} from '@nexus/source/version-control/tests/GitFixtures';
 
 const scratch = new Scratch('steward-run-');
 
@@ -1763,5 +1774,213 @@ Test.group('a measurement never holds back a verify', function() {
             endJson('NotNow'),
         ]);
         Assert.matches(report.reason, /not now, said Speed: the box is busy/u);
+    });
+});
+
+Test.group("the candidate's tree", function() {
+    // A history at root whose candidate commit's tree holds README.md and the entries given, answering the candidate.
+    function layCandidate(root: string, ...entries: TreeEntryFixtureInterface[]): string {
+        const gitDirectory = layCheckout(root);
+        const readme = writeLoose(gitDirectory, 'Blob', utf8ToBytes('laid\n'));
+        const tree = writeLoose(
+            gitDirectory,
+            'Tree',
+            treeText([{ mode: '100644', name: 'README.md', object: readme }, ...entries]),
+        );
+        return writeLoose(gitDirectory, 'Commit', commitTextOfTree(tree, 'The candidate'));
+    }
+
+    // The code a write threw, or what it did when it threw none.
+    function writeTried(path: string): string {
+        try {
+            NodeFileSystem.writeFileSync(path, 'changed\n');
+            return 'written';
+        }
+        catch(error) {
+            return error instanceof Error && 'code' in error ? String(error.code) : 'thrown';
+        }
+    }
+
+    // One step writes into the tree and is refused, the next reads the bytes laid, and both are handed the one tree,
+    // outside the checkout, which the run removes as it ends.
+    Test.case('is laid once, read-only, and shared by every step that asks', async function() {
+        const root = scratch.directory();
+        const candidate = layCandidate(root);
+        const temporary = scratch.directory();
+        const trees: string[] = [];
+        const writes: string[] = [];
+        const candidates: (string | undefined)[] = [];
+        let read = '';
+        const ran = await runCommand(
+            verifyProject(
+                stepOf('Writer', 'Check', function(context: StewardCommandContext) {
+                    const tree = context.candidateTree();
+                    trees.push(tree);
+                    candidates.push(context.candidate());
+                    writes.push(writeTried(NodePath.join(tree, 'README.md')));
+                    writes.push(writeTried(NodePath.join(tree, 'added.txt')));
+                    return Promise.resolve(undefined);
+                }),
+                stepOf('Reader', 'Test', function(context: StewardCommandContext) {
+                    const tree = context.candidateTree();
+                    trees.push(tree);
+                    read = NodeFileSystem.readFileSync(NodePath.join(tree, 'README.md'), 'utf8');
+                    return Promise.resolve(undefined);
+                }),
+            ),
+            {
+                arguments: ['verify'],
+                directory: root,
+                variables: new Map([['STEWARD_CANDIDATE', candidate]]),
+                temporaryDirectory: temporary,
+            },
+        );
+        Assert.equal(ran.exit, 0, ran.standardError);
+        Assert.equal(writes, ['EACCES', 'EACCES']);
+        Assert.equal(read, 'laid\n');
+        Assert.equal(candidates, [candidate]);
+        Assert.count(trees, 2);
+        Assert.equal(trees[0], trees[1], 'each step was handed its own tree');
+        Assert.startsWith(trees[0] ?? '', temporary, "the tree isn't in the run's scratch");
+        Assert.equal(NodeFileSystem.readdirSync(root), ['.git'], 'something was written into the checkout');
+        Assert.equal(NodeFileSystem.readdirSync(temporary), [], "the run's scratch wasn't removed as it ended");
+    });
+
+    // With no candidate the tree to judge is the checkout, and nothing is laid. The commit judged is the checkout's
+    // `HEAD`, and none when `HEAD` can't be read.
+    Test.table(
+        'is the checkout itself when no candidate is named',
+        [
+            { name: 'its HEAD read', withHead: true },
+            { name: 'no HEAD to read', withHead: false },
+        ],
+        async function(testContext, row) {
+            const root = scratch.directory();
+            const head = layCandidate(root);
+            if(row.withHead) {
+                NodeFileSystem.writeFileSync(NodePath.join(root, '.git', 'HEAD'), `${head}\n`);
+            }
+            const temporary = scratch.directory();
+            const asked: (string | undefined)[] = [];
+            const ran = await runCommand(
+                verifyProject(
+                    stepOf('Asker', 'Check', function(context: StewardCommandContext) {
+                        asked.push(context.candidateTree(), context.candidate());
+                        return Promise.resolve(undefined);
+                    }),
+                ),
+                { arguments: ['verify'], directory: root, temporaryDirectory: temporary },
+            );
+            Assert.equal(ran.exit, 0, ran.standardError);
+            Assert.equal(asked, [root, row.withHead ? head : undefined]);
+            Assert.equal(NodeFileSystem.readdirSync(temporary), []);
+        },
+    );
+
+    // The candidate is read from STEWARD_HISTORY's repository when it is set, not the checkout's.
+    Test.case("is read from STEWARD_HISTORY's repository", async function() {
+        const root = scratch.directory();
+        layCheckout(root);
+        const history = scratch.directory();
+        const candidate = layCandidate(history);
+        let read = '';
+        const ran = await runCommand(
+            verifyProject(
+                stepOf('Reader', 'Check', function(context: StewardCommandContext) {
+                    read = NodeFileSystem.readFileSync(NodePath.join(context.candidateTree(), 'README.md'), 'utf8');
+                    return Promise.resolve(undefined);
+                }),
+            ),
+            {
+                arguments: ['verify'],
+                directory: root,
+                variables: new Map([
+                    ['STEWARD_CANDIDATE', candidate],
+                    ['STEWARD_HISTORY', history],
+                ]),
+                temporaryDirectory: scratch.directory(),
+            },
+        );
+        Assert.equal(ran.exit, 0, ran.standardError);
+        Assert.equal(read, 'laid\n');
+    });
+
+    // A tree that can't be laid refuses the run, exit 2, naming why, even when the step catches the refusal and goes
+    // on, and every later ask is refused the same way.
+    Test.table(
+        "that can't be laid is refused",
+        [
+            {
+                name: "a candidate the history doesn't hold",
+                entries: [],
+                candidate: ExampleBaseA,
+                words: [`the candidate ${ExampleBaseA}`, "isn't in the history"],
+            },
+            {
+                name: 'a path with a .. part',
+                entries: [{ mode: '100644', name: '..', object: ExampleBaseA }],
+                candidate: undefined,
+                words: ['has a .. part'],
+            },
+        ],
+        async function(testContext, row) {
+            const root = scratch.directory();
+            const laid = layCandidate(root, ...row.entries);
+            const temporary = scratch.directory();
+            const caught: string[] = [];
+            const ran = await runCommand(
+                verifyProject(
+                    stepOf('Asker', 'Check', function(context: StewardCommandContext) {
+                        for(let ask = 0; ask < 2; ask++) {
+                            try {
+                                context.candidateTree();
+                            }
+                            catch(error) {
+                                caught.push(error instanceof StewardCommandRefuse ? error.reason : 'not a refusal');
+                            }
+                        }
+                        return Promise.resolve(undefined);
+                    }),
+                    stepOf('Later', 'Test'),
+                ),
+                {
+                    arguments: ['verify'],
+                    directory: root,
+                    variables: new Map([['STEWARD_CANDIDATE', row.candidate ?? laid]]),
+                    temporaryDirectory: temporary,
+                },
+            );
+            Assert.equal(ran.exit, 2, ran.standardError);
+            Assert.equal(reportOf(ran).slice(1), [
+                'Started Asker',
+                'Ended Asker Skipped',
+                'Ended Later Skipped',
+                'End Refused',
+            ]);
+            Assert.count(caught, 2);
+            Assert.equal(caught[0], caught[1], 'a later ask was refused another way');
+            for(const said of row.words) {
+                Assert.contains(caught[0] ?? '', said);
+                Assert.contains(ran.standardError, said);
+            }
+            Assert.equal(NodeFileSystem.readdirSync(temporary), [], "the run's scratch wasn't removed as it ended");
+        },
+    );
+
+    // A run handed no temporary directory has no scratch to lay a candidate in, and says so.
+    Test.case('is refused with no temporary directory to lay it in', async function() {
+        const root = scratch.directory();
+        const candidate = layCandidate(root);
+        const ran = await runCommand(
+            verifyProject(
+                stepOf('Asker', 'Check', function(context: StewardCommandContext) {
+                    context.candidateTree();
+                    return Promise.resolve(undefined);
+                }),
+            ),
+            { arguments: ['verify'], directory: root, variables: new Map([['STEWARD_CANDIDATE', candidate]]) },
+        );
+        Assert.equal(ran.exit, 2, ran.standardError);
+        Assert.contains(ran.standardError, 'no temporary directory');
     });
 });

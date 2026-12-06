@@ -127,6 +127,10 @@ export interface EnvironmentInterface {
     // Runs the outside programs a step runs through StewardCommandContext.runTool. Absent runs nothing, and a step that
     // asks is refused, so a test's Environment never starts a real program unless it hands a fake.
     readonly tools?: ToolRunnerInterface;
+    // The directory the run makes its own scratch in, outside the project's root, such as the candidate's laid tree,
+    // all of it removed as the run ends. fromProcess hands the system's temporary directory. Absent makes none, and a
+    // step that asks for the candidate's tree is refused.
+    readonly temporaryDirectory?: string;
     // Hears what crashes outside any promise a step returns: an exception nothing caught, a rejection nothing handled,
     // a timer that throws. fromProcess listens to the process for them; absent hears nothing.
     readonly crashes?: CrashWatchInterface;

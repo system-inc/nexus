@@ -3,7 +3,9 @@
  * packed whole, and packed as a chain of both kinds of delta, through an index with small offsets and one with large;
  * and to an error that names no path on the machine, never a first parent, for anything it can't read whole. Holds
  * readPathEntry to the entry a commit's tree holds at a path, through the trees between, and to none where it holds
- * nothing.
+ * nothing. Holds layCommitTree to a tree laid whole and read-only, its links laid as links and never followed, each
+ * submodule laid from a store the history holds, and to a refusal in words for a path that would reach out of the
+ * tree, case twins on a disk that folds case, each bound passed, and a gitlink whose commit isn't there.
  */
 
 // Dependencies - Node
@@ -16,7 +18,14 @@ import { concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encodin
 import { Assert } from '@nexus/source/errors/Assert';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
-import { GitlinkMode, readFirstParent, readPathEntry } from '@nexus/source/version-control/GitObjects';
+import type { TreeLayBoundsInterface } from '@nexus/source/version-control/GitObjects';
+import {
+    GitlinkMode,
+    layCommitTree,
+    makeLaidTreeWritable,
+    readFirstParent,
+    readPathEntry,
+} from '@nexus/source/version-control/GitObjects';
 import type { PackEntryType } from '@nexus/source/version-control/tests/GitFixtures';
 import {
     commitText,
@@ -37,6 +46,8 @@ import {
 const scratch = new Scratch('git-objects-');
 
 Test.afterAll(function() {
+    // A laid tree is read-only, so it is given its write permission back before it can be removed.
+    makeLaidTreeWritable(scratch.root);
     scratch.remove();
 });
 
@@ -403,5 +414,256 @@ Test.group('readPathEntry reads', function() {
         Assert.throws(() => readPathEntry(laid.gitDirectory, cutCommit, 'README.md'), {
             message: /is cut off in an entry/u,
         });
+    });
+});
+
+// Bounds wide enough for every tree laid here, which a test narrows to one past what its tree holds.
+const wideBounds: TreeLayBoundsInterface = { files: 100, bytes: 1024 * 1024, pathBytes: 4096, depth: 16 };
+
+// One entry of a tree laid here: its mode, its name, and the object it names.
+interface LaidEntryInterface {
+    readonly mode: string;
+    readonly name: string;
+    readonly object: string;
+}
+
+// Lays a commit whose tree holds entries, in the history at gitDirectory, answering the commit.
+function commitOfEntries(gitDirectory: string, entries: readonly LaidEntryInterface[]): string {
+    const tree = writeLoose(gitDirectory, 'Tree', treeText(entries));
+    return writeLoose(gitDirectory, 'Commit', commitTextOfTree(tree, 'Lay a tree'));
+}
+
+// A blob of text in the history at gitDirectory, answering its name.
+function blobOf(gitDirectory: string, text: string): string {
+    return writeLoose(gitDirectory, 'Blob', utf8ToBytes(text));
+}
+
+// The permission bits of what is at path, its link not followed.
+function permissionsOf(path: string): number {
+    return NodeFileSystem.lstatSync(path).mode & 0o777;
+}
+
+// Laying commit throws, saying each of words and naming no path on the machine, and answers the directory the tree
+// was to be laid in.
+function expectRefused(
+    gitDirectory: string,
+    commit: string,
+    bounds: TreeLayBoundsInterface,
+    foldsCase: boolean,
+    ...words: string[]
+): string {
+    const holder = scratch.directory();
+    const destination = NodePath.join(holder, 'tree');
+    const thrown = Assert.throws(function() {
+        layCommitTree(gitDirectory, commit, destination, { bounds, foldsCase });
+    });
+    const message = thrown instanceof Error ? thrown.message : String(thrown);
+    for(const said of words) {
+        Assert.contains(message, said, `the message is ${message}, not saying ${said}`);
+    }
+    Assert.true(!message.includes(scratch.root), `the message names the scratch directory: ${message}`);
+    return holder;
+}
+
+Test.group('layCommitTree lays', function() {
+    // Every kind of entry, laid as its mode says: the bytes as the history holds them, a link pointing where its blob
+    // says even out of the tree, with nothing laid at its target, and nothing writable, an executable still runnable.
+    Test.case('a file, an executable, links and a directory, none of them writable', function() {
+        const gitDirectory = scratch.directory();
+        const readme = blobOf(gitDirectory, 'hello\n');
+        const inner = writeLoose(
+            gitDirectory,
+            'Tree',
+            treeText([{ mode: '100644', name: 'inner.txt', object: readme }]),
+        );
+        const commit = commitOfEntries(gitDirectory, [
+            { mode: '100644', name: 'README.md', object: readme },
+            { mode: '120000', name: 'inward', object: blobOf(gitDirectory, 'README.md') },
+            { mode: '40000', name: 'nested', object: inner },
+            { mode: '120000', name: 'outward', object: blobOf(gitDirectory, '../outside/secret') },
+            { mode: '100755', name: 'run.sh', object: blobOf(gitDirectory, '#!/bin/sh\necho laid\n') },
+        ]);
+        const holder = scratch.directory();
+        const destination = NodePath.join(holder, 'tree');
+        layCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
+
+        Assert.equal(NodeFileSystem.readFileSync(NodePath.join(destination, 'README.md'), 'utf8'), 'hello\n');
+        Assert.equal(NodeFileSystem.readFileSync(NodePath.join(destination, 'nested', 'inner.txt'), 'utf8'), 'hello\n');
+        Assert.equal(NodeFileSystem.readlinkSync(NodePath.join(destination, 'inward')), 'README.md');
+        Assert.equal(NodeFileSystem.readlinkSync(NodePath.join(destination, 'outward')), '../outside/secret');
+        Assert.true(!NodeFileSystem.existsSync(NodePath.join(holder, 'outside')), 'something was laid out of the tree');
+
+        Assert.equal(permissionsOf(destination), 0o555);
+        Assert.equal(permissionsOf(NodePath.join(destination, 'nested')), 0o555);
+        Assert.equal(permissionsOf(NodePath.join(destination, 'README.md')), 0o444);
+        Assert.equal(permissionsOf(NodePath.join(destination, 'nested', 'inner.txt')), 0o444);
+        Assert.equal(permissionsOf(NodePath.join(destination, 'run.sh')), 0o555);
+        Assert.throws(
+            function() {
+                NodeFileSystem.writeFileSync(NodePath.join(destination, 'README.md'), 'changed');
+            },
+            { message: /EACCES/u },
+        );
+        Assert.throws(
+            function() {
+                NodeFileSystem.writeFileSync(NodePath.join(destination, 'nested', 'new.txt'), 'added');
+            },
+            { message: /EACCES/u },
+        );
+    });
+
+    // A submodule's gitlink pins a commit whose objects git keeps in the history's own store or in the submodule's
+    // repository under modules, by its name, a nested one under its parent's; each is laid at its gitlink.
+    Test.case('each submodule at its gitlink, from whichever store holds it', function() {
+        const gitDirectory = scratch.directory();
+        // The library's repository is kept under modules/libraries/library, and the one nested in it under that one's
+        // own modules, as git keeps a submodule named libraries/library.
+        const library = NodePath.join(gitDirectory, 'modules', 'libraries', 'library');
+        const nested = NodePath.join(library, 'modules', 'deep');
+        for(const repository of [library, nested]) {
+            NodeFileSystem.mkdirSync(NodePath.join(repository, 'objects'), { recursive: true });
+            NodeFileSystem.writeFileSync(NodePath.join(repository, 'HEAD'), 'ref: refs/heads/main\n');
+        }
+        const deepCommit = commitOfEntries(nested, [
+            { mode: '100644', name: 'deep.txt', object: blobOf(nested, 'deep\n') },
+        ]);
+        const libraryCommit = commitOfEntries(library, [
+            { mode: '100644', name: 'library.txt', object: blobOf(library, 'library\n') },
+            { mode: GitlinkMode, name: 'deep', object: deepCommit },
+        ]);
+        const ownCommit = commitOfEntries(gitDirectory, [
+            { mode: '100644', name: 'own.txt', object: blobOf(gitDirectory, 'own\n') },
+        ]);
+        const libraries = writeLoose(
+            gitDirectory,
+            'Tree',
+            treeText([{ mode: GitlinkMode, name: 'library', object: libraryCommit }]),
+        );
+        const commit = commitOfEntries(gitDirectory, [
+            { mode: '40000', name: 'libraries', object: libraries },
+            { mode: GitlinkMode, name: 'own', object: ownCommit },
+        ]);
+        const destination = NodePath.join(scratch.directory(), 'tree');
+        layCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
+        const read = function(...parts: string[]): string {
+            return NodeFileSystem.readFileSync(NodePath.join(destination, ...parts), 'utf8');
+        };
+        Assert.equal(read('own', 'own.txt'), 'own\n');
+        Assert.equal(read('libraries', 'library', 'library.txt'), 'library\n');
+        Assert.equal(read('libraries', 'library', 'deep', 'deep.txt'), 'deep\n');
+        Assert.equal(permissionsOf(NodePath.join(destination, 'libraries', 'library', 'deep')), 0o555);
+    });
+});
+
+Test.group('layCommitTree refuses', function() {
+    // A name a tree should never hold, which would lay a path out of the tree or one git itself never checks out, is
+    // refused by its path, and nothing is laid where it points.
+    Test.table(
+        'a path that reaches out of the tree',
+        [
+            { name: 'a .. part', entry: '..', words: ['".."', 'has a .. part'] },
+            { name: 'a .. part inside a name', entry: '../escaped', words: ['"../escaped"', 'has a .. part'] },
+            { name: 'an absolute path', entry: '/escaped', words: ['"/escaped"', 'is absolute'] },
+            { name: 'a name holding a slash', entry: 'a/b', words: ['"a/b"', "isn't one part of a path"] },
+            { name: '.git', entry: '.git', words: ['".git"', 'names .git'] },
+        ],
+        function(testContext, row) {
+            const gitDirectory = scratch.directory();
+            const commit = commitOfEntries(gitDirectory, [
+                { mode: '100644', name: row.entry, object: blobOf(gitDirectory, 'escaped\n') },
+            ]);
+            const holder = expectRefused(gitDirectory, commit, wideBounds, false, ...row.words);
+            Assert.true(
+                !NodeFileSystem.existsSync(NodePath.join(holder, 'escaped')),
+                'a file was laid out of the tree',
+            );
+        },
+    );
+
+    // On a disk that folds case, two names that differ only in case would land on one path, so both are named.
+    Test.case('case twins on a disk that folds case', function() {
+        const gitDirectory = scratch.directory();
+        const inner = writeLoose(
+            gitDirectory,
+            'Tree',
+            treeText([
+                { mode: '100644', name: 'README.md', object: blobOf(gitDirectory, 'upper\n') },
+                { mode: '100644', name: 'readme.md', object: blobOf(gitDirectory, 'lower\n') },
+            ]),
+        );
+        const commit = commitOfEntries(gitDirectory, [{ mode: '40000', name: 'documents', object: inner }]);
+        expectRefused(
+            gitDirectory,
+            commit,
+            wideBounds,
+            true,
+            '"documents/README.md"',
+            '"documents/readme.md"',
+            'differ only in case',
+        );
+    });
+
+    // Each bound, narrowed to one past a tiny tree, refuses it naming the bound.
+    Test.table(
+        'a tree past a bound',
+        [
+            { name: 'files', bounds: { ...wideBounds, files: 2 }, words: ['more than 2 files'] },
+            { name: 'bytes', bounds: { ...wideBounds, bytes: 8 }, words: ['more than 8 bytes'] },
+            {
+                name: 'path bytes',
+                bounds: { ...wideBounds, pathBytes: 10 },
+                words: ['"directory/a.txt"', 'past the bound of 10 bytes'],
+            },
+            {
+                name: 'depth',
+                bounds: { ...wideBounds, depth: 1 },
+                words: ['"directory/deeper"', 'past the bound of 1'],
+            },
+        ],
+        function(testContext, row) {
+            const gitDirectory = scratch.directory();
+            const five = blobOf(gitDirectory, 'five\n');
+            const deeper = writeLoose(
+                gitDirectory,
+                'Tree',
+                treeText([{ mode: '100644', name: 'b.txt', object: five }]),
+            );
+            const directory = writeLoose(
+                gitDirectory,
+                'Tree',
+                treeText([
+                    { mode: '100644', name: 'a.txt', object: five },
+                    { mode: '40000', name: 'deeper', object: deeper },
+                ]),
+            );
+            const commit = commitOfEntries(gitDirectory, [{ mode: '40000', name: 'directory', object: directory }]);
+            expectRefused(gitDirectory, commit, row.bounds, false, ...row.words);
+        },
+    );
+
+    // A gitlink whose commit no store of the history holds names the submodule and the commit, and nothing is fetched.
+    Test.case("a gitlink whose commit the history doesn't hold", function() {
+        const gitDirectory = scratch.directory();
+        const commit = commitOfEntries(gitDirectory, [{ mode: GitlinkMode, name: 'vendor', object: ExampleBaseA }]);
+        expectRefused(
+            gitDirectory,
+            commit,
+            wideBounds,
+            false,
+            '"vendor"',
+            ExampleBaseA,
+            "the history doesn't hold",
+            'never fetches',
+        );
+    });
+
+    // A commit the history doesn't hold names it, and an entry of a mode git never writes names the mode.
+    Test.case('a commit not held, and a mode git never writes', function() {
+        const gitDirectory = scratch.directory();
+        expectRefused(gitDirectory, ExampleBaseB, wideBounds, false, ExampleBaseB, "isn't in the history");
+        const odd = commitOfEntries(gitDirectory, [
+            { mode: '100600', name: 'odd', object: blobOf(gitDirectory, 'odd\n') },
+        ]);
+        expectRefused(gitDirectory, odd, wideBounds, false, '"odd"', 'the mode 100600');
     });
 });
