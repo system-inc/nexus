@@ -1,12 +1,12 @@
 /*
- * The one way code states what must hold, in tests and production alike: `Assert`, each assertion checking one claim
+ * The one way code states what must be true, in tests and production alike: `Assert`, each assertion checking one claim
  * and failing with a message that says what was expected and what came, in plain words, and `Check`, the same claims
- * answered as values rather than thrown. `Assert.holds` holds part of a value, a shape, and `Shape` makes the matchers
- * a shape may hold where any value of a kind will do.
+ * answered as values rather than thrown. `Assert.has` checks that a value has what a shape names, and `Shape` makes
+ * the matchers a shape may carry where any value of a kind will do.
  *
  * Every failure throws an AssertionError, so a catch can tell a broken claim from an expected failure and rethrow it.
- * In production code an assertion carries its reason, the stated cause the claim holds, which a failure says. In a
- * test the reason is optional, since the case's name says what is being held.
+ * In production code an assertion carries its reason, the stated cause the claim is true, which a failure says. In a
+ * test the reason is optional, since the case's name says what is being checked.
  *
  * It runs wherever nexus runs, a browser included, so it imports nothing of Node's. Where Node is there, a test runner
  * can listen for every assertion that fails while a piece of work runs (collectAssertionFailures), so a failure that
@@ -19,7 +19,7 @@ import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 
 // What every assertion throws. Its name tells a broken claim from an error the code meant to throw.
 export class AssertionError extends Error {
-    // Whether something caught this failure on purpose, to hold an assertion to failing, as Assert.throws does. A
+    // Whether something caught this failure on purpose, to check that an assertion fails, as Assert.throws does. A
     // failure caught and not judged is still heard by whoever was collecting failures when it happened.
     judged = false;
 
@@ -68,24 +68,24 @@ function failed(failure: AssertionError): never {
     throw failure;
 }
 
-// What a thrown error is held to: its name, its message, or both. A message given as text must equal the error's whole
+// What a thrown error is checked against: its name, its message, or both. A message given as text must equal the error's whole
 // message; one given as a pattern must be found in it.
 export interface AssertExpectedErrorInterface {
     readonly name?: string;
     readonly message?: string | RegExp;
 }
 
-// What a failed result's message is held to: text it must equal, or a pattern it must hold.
+// What a failed result's message is checked against: text it must equal, or a pattern it must match.
 export interface AssertExpectedFailureInterface {
     readonly message?: string | RegExp;
 }
 
-// A check as a value, in Adamic's host shape: it held, or it failed saying why.
+// A check as a value, in Adamic's host shape: it passed, or it failed saying why.
 export type CheckSuccessType = { readonly kind: 'Success' };
 export type CheckFailureType = { readonly kind: 'Failure'; readonly message: string };
 export type CheckType = CheckSuccessType | CheckFailureType;
 
-// A result in Adamic's host shape, as Assert.succeeded and Assert.failed hold it: kind 'Success' or 'Failure', a
+// A result in Adamic's host shape, as Assert.succeeded and Assert.failed read it: kind 'Success' or 'Failure', a
 // failure saying why in its message.
 export interface AssertResultShapeInterface {
     readonly kind: string;
@@ -192,7 +192,7 @@ function checkFailure(headline: string, details: string | undefined, reason: str
 }
 
 // Throws a check's failure, recorded with whoever is collecting.
-function hold(check: CheckType): void {
+function throwIfFailed(check: CheckType): void {
     if(check.kind === 'Failure') {
         failed(new AssertionError(check.message));
     }
@@ -255,8 +255,8 @@ function isThenable(value: unknown): boolean {
     return typeof Reflect.get(value, 'then') === 'function';
 }
 
-// Whether text holds a message: equal to it when given as text, holding it when given as a pattern.
-function messageHolds(message: string, expected: string | RegExp): boolean {
+// Whether text matches an expected message: equal to it when given as text, containing a match when given as a pattern.
+function messageMatches(message: string, expected: string | RegExp): boolean {
     return typeof expected === 'string' ? message === expected : message.search(expected) !== -1;
 }
 
@@ -266,18 +266,18 @@ function messageDifference(expected: string | RegExp, message: string): string {
 }
 
 /*
- * Shapes: what Assert.holds holds a value to. A shape names part of a value, and every key it names must hold in the
- * value, deeply, while keys it doesn't name are ignored. An array in a shape holds the same length, item by item. A
- * matcher from Shape stands in for a value where any value of a kind, or text of a pattern, will do. Matchers are a
- * closed set: each one Shape makes is kept here, so an object that only looks like one, such as a matcher left over
- * from another test library, is refused by name rather than compared as a plain value.
+ * Shapes: what Assert.has checks a value against. A shape names part of a value: the value must have every key the
+ * shape names, deeply, and keys the shape doesn't name are ignored. An array in a shape must match in length, item by
+ * item. A matcher from Shape stands in for a value where any value of a kind, or text matching a pattern, will do.
+ * Matchers are a closed set: each one Shape makes is kept here, so an object that only looks like one, such as a
+ * matcher left over from another test library, is refused by name rather than compared as a plain value.
  */
 
 // The classes Shape.any takes: any class, and the primitives' own functions, BigInt and Symbol among them though
 // neither can be called with new.
 export type AssertAnyKindType = AssertClassType<unknown> | BigIntConstructor | SymbolConstructor;
 
-// A matcher, as a shape holds one. Its one field says which matcher it is, for a failure that prints the shape.
+// A matcher, as a shape carries one. Its one field says which matcher it is, for a failure that prints the shape.
 export interface AssertShapeMatcherInterface {
     readonly matcher: string;
 }
@@ -293,13 +293,13 @@ export type AssertShapeType<Value> =
             ? { readonly [Key in keyof Value]?: AssertShapeType<Value[Key]> }
             : never);
 
-// What each matcher holds a value to.
+// What each matcher checks a value for.
 type ShapeMatcherRuleType =
     | { readonly kind: 'Any'; readonly type: AssertAnyKindType }
-    | { readonly kind: 'Matching'; readonly pattern: RegExp }
-    | { readonly kind: 'Containing'; readonly part: string }
-    | { readonly kind: 'Including'; readonly items: readonly unknown[] }
-    | { readonly kind: 'Partial'; readonly shape: object }
+    | { readonly kind: 'Matches'; readonly pattern: RegExp }
+    | { readonly kind: 'ContainsPart'; readonly part: string }
+    | { readonly kind: 'ContainsItems'; readonly items: readonly unknown[] }
+    | { readonly kind: 'Has'; readonly shape: object }
     | { readonly kind: 'Exactly'; readonly value: unknown };
 
 // Every matcher Shape made, with its rule. Only an object found here is a matcher.
@@ -311,20 +311,21 @@ function shapeMatcher(description: string, rule: ShapeMatcherRuleType): AssertSh
     return matcher;
 }
 
-// The matchers a shape may hold, as one object so a shape reads `Shape.any(String)`.
+// The matchers a shape may carry, named as Assert's own checks are, as one object so a shape reads
+// `Shape.any(String)`.
 export interface ShapeInterface {
     // Any value of the kind: for String, Number, Boolean, BigInt, Symbol and Function, a primitive of that type or a
     // boxed one; for Object, any object but null; for any other class, an instance of it.
     readonly any: (type: AssertAnyKindType) => AssertShapeMatcherInterface;
-    // Text in which the pattern is found.
-    readonly matching: (pattern: RegExp) => AssertShapeMatcherInterface;
-    // Text that holds the part.
-    readonly containing: (part: string) => AssertShapeMatcherInterface;
-    // An array holding at least these items, in any order, each matched exactly as Shape.exactly matches.
-    readonly including: (items: readonly unknown[]) => AssertShapeMatcherInterface;
-    // The shape held as a shape, keys it doesn't name ignored, even inside Shape.exactly or Shape.including.
-    readonly partial: (shape: object) => AssertShapeMatcherInterface;
-    // The value held exactly, every key named on both sides, as Assert.equal holds it, with matchers inside it read.
+    // Text in which the pattern is found, as Assert.matches reads it.
+    readonly matches: (pattern: RegExp) => AssertShapeMatcherInterface;
+    // Text containing the part, or an array containing at least these items in any order, each compared exactly as
+    // Shape.exactly compares, as Assert.contains reads a text or a collection.
+    readonly contains: (partOrItems: string | readonly unknown[]) => AssertShapeMatcherInterface;
+    // A value that has what the shape names, keys it doesn't name ignored, even inside Shape.exactly or an item of
+    // Shape.contains.
+    readonly has: (shape: object) => AssertShapeMatcherInterface;
+    // The value exactly, every key named on both sides, as Assert.equal compares it, with matchers inside it read.
     readonly exactly: (value: unknown) => AssertShapeMatcherInterface;
 }
 
@@ -332,37 +333,37 @@ export const Shape: ShapeInterface = {
     any: function(type: AssertAnyKindType): AssertShapeMatcherInterface {
         return shapeMatcher(`Shape.any(${type.name})`, { kind: 'Any', type });
     },
-    matching: function(pattern: RegExp): AssertShapeMatcherInterface {
-        return shapeMatcher(`Shape.matching(${String(pattern)})`, { kind: 'Matching', pattern });
+    matches: function(pattern: RegExp): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.matches(${String(pattern)})`, { kind: 'Matches', pattern });
     },
-    containing: function(part: string): AssertShapeMatcherInterface {
-        return shapeMatcher(`Shape.containing(${describeValue(part)})`, { kind: 'Containing', part });
+    contains: function(partOrItems: string | readonly unknown[]): AssertShapeMatcherInterface {
+        const description = `Shape.contains(${describeValue(partOrItems)})`;
+        return typeof partOrItems === 'string'
+            ? shapeMatcher(description, { kind: 'ContainsPart', part: partOrItems })
+            : shapeMatcher(description, { kind: 'ContainsItems', items: partOrItems });
     },
-    including: function(items: readonly unknown[]): AssertShapeMatcherInterface {
-        return shapeMatcher(`Shape.including(${describeValue(items)})`, { kind: 'Including', items });
-    },
-    partial: function(shape: object): AssertShapeMatcherInterface {
-        return shapeMatcher(`Shape.partial(${describeValue(shape)})`, { kind: 'Partial', shape });
+    has: function(shape: object): AssertShapeMatcherInterface {
+        return shapeMatcher(`Shape.has(${describeValue(shape)})`, { kind: 'Has', shape });
     },
     exactly: function(value: unknown): AssertShapeMatcherInterface {
         return shapeMatcher(`Shape.exactly(${describeValue(value)})`, { kind: 'Exactly', value });
     },
 };
 
-// How a shape is held where it stands: as a shape, keys it doesn't name ignored, or exactly.
+// How a shape is read where it stands: as what the value has, keys it doesn't name ignored, or exactly.
 type ShapeModeType = 'Shape' | 'Exactly';
 
-// The keys from the value at the top down to where a shape stopped holding.
+// The keys from the value at the top down to where the value stopped having what the shape names.
 type ShapePathType = readonly (string | number | symbol)[];
 
-// Where the walk stands: the path to here, and the shape objects it is inside, so a shape that holds itself ends the
+// Where the walk stands: the path to here, and the shape objects it is inside, so a shape that contains itself ends the
 // walk rather than walking forever.
 interface ShapePlaceInterface {
     readonly path: ShapePathType;
     readonly shapes: readonly object[];
 }
 
-// Where a shape stopped holding, what went wrong there, and the values that show it.
+// Where the value stopped having what the shape names, what went wrong there, and the values that show it.
 interface ShapeMismatchInterface {
     readonly path: ShapePathType;
     readonly problem: string;
@@ -385,7 +386,7 @@ function pathText(path: ShapePathType): string {
     return text;
 }
 
-// The object a value is, or undefined for a primitive or null. A function is an object here, since it holds keys.
+// The object a value is, or undefined for a primitive or null. A function is an object here, since it has keys.
 function objectOf(value: unknown): object | undefined {
     if((typeof value === 'object' && value !== null) || typeof value === 'function') {
         return value;
@@ -437,9 +438,9 @@ function comparedWhole(object: object): boolean {
     );
 }
 
-// Whether a value holds a matcher, Shape's or another library's, anywhere inside it. Bytes hold none. The objects
+// Whether a value contains a matcher, Shape's or another library's, anywhere inside it. Bytes contain none. The objects
 // it is inside are carried down, so a cycle ends the walk.
-function holdsMatcher(value: unknown, ancestors: readonly object[]): boolean {
+function containsMatcher(value: unknown, ancestors: readonly object[]): boolean {
     const object = objectOf(value);
     if(object === undefined || ArrayBuffer.isView(object) || ancestors.includes(object)) {
         return false;
@@ -451,7 +452,7 @@ function holdsMatcher(value: unknown, ancestors: readonly object[]): boolean {
     if(object instanceof Map) {
         const entries: Iterable<readonly [unknown, unknown]> = object;
         for(const entry of entries) {
-            if(holdsMatcher(entry[0], inside) || holdsMatcher(entry[1], inside)) {
+            if(containsMatcher(entry[0], inside) || containsMatcher(entry[1], inside)) {
                 return true;
             }
         }
@@ -460,14 +461,14 @@ function holdsMatcher(value: unknown, ancestors: readonly object[]): boolean {
     if(object instanceof Set) {
         const members: Iterable<unknown> = object;
         for(const member of members) {
-            if(holdsMatcher(member, inside)) {
+            if(containsMatcher(member, inside)) {
                 return true;
             }
         }
         return false;
     }
     for(const key of shapeKeys(object)) {
-        if(holdsMatcher(Reflect.get(object, key), inside)) {
+        if(containsMatcher(Reflect.get(object, key), inside)) {
             return true;
         }
     }
@@ -478,12 +479,8 @@ function shapeMismatch(path: ShapePathType, problem: string, details: string | u
     return { path, problem, details };
 }
 
-// A value held to a shape value that holds no matcher, by Assert.equal's rules.
-function holdsEqual(
-    actual: unknown,
-    expected: unknown,
-    place: ShapePlaceInterface,
-): ShapeMismatchInterface | undefined {
+// A value compared with a shape value that contains no matcher, by Assert.equal's rules.
+function isEqualAt(actual: unknown, expected: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
     if(deepStrictEqual(actual, expected)) {
         return undefined;
     }
@@ -491,15 +488,15 @@ function holdsEqual(
 }
 
 // A value compared whole, which a matcher inside can't be read in, so one there is refused rather than compared.
-function holdsWhole(actual: unknown, shape: object, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
-    if(holdsMatcher(shape, [])) {
+function isWholeAt(actual: unknown, shape: object, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
+    if(containsMatcher(shape, [])) {
         return shapeMismatch(
             place.path,
-            `the shape holds a matcher inside ${kindOf(shape)}, which is compared whole and can't read one`,
+            `the shape has a matcher inside ${kindOf(shape)}, which is compared whole and can't read one`,
             `shape: ${describeValue(shape)}`,
         );
     }
-    return holdsEqual(actual, shape, place);
+    return isEqualAt(actual, shape, place);
 }
 
 function notAnObject(actual: unknown, place: ShapePlaceInterface): ShapeMismatchInterface {
@@ -515,8 +512,8 @@ function placeAt(place: ShapePlaceInterface, key: string | number | symbol, shap
     return { path: [...place.path, key], shapes: [...place.shapes, shape] };
 }
 
-// An array held to an array in a shape: the same length, each item held in the mode the shape is held in.
-function holdsArray(
+// An array compared with an array in a shape: the same length, each item read in the mode the shape is read in.
+function hasArray(
     actual: unknown,
     shape: readonly unknown[],
     place: ShapePlaceInterface,
@@ -529,13 +526,13 @@ function holdsArray(
     if(actualLength !== shape.length) {
         return shapeMismatch(
             place.path,
-            `the array holds ${String(actualLength)} item${actualLength === 1 ? '' : 's'}, not ${String(shape.length)}`,
+            `the array has ${String(actualLength)} item${actualLength === 1 ? '' : 's'}, not ${String(shape.length)}`,
             `expected: ${describeValue(shape)}\ncame:     ${describeValue(actual)}`,
         );
     }
     for(let index = 0; index < shape.length; index++) {
         const item: unknown = Reflect.get(actual, index);
-        const mismatch = holdsIn(mode, item, shape[index], placeAt(place, index, shape));
+        const mismatch = hasIn(mode, item, shape[index], placeAt(place, index, shape));
         if(mismatch !== undefined) {
             return mismatch;
         }
@@ -543,8 +540,8 @@ function holdsArray(
     return undefined;
 }
 
-// An object's key held to the shape's value for it: missing, or held in the mode the shape is held in.
-function holdsKey(
+// An object's key compared with the shape's value for it: missing, or read in the mode the shape is read in.
+function hasKey(
     actual: object,
     shape: object,
     key: string | symbol,
@@ -553,7 +550,7 @@ function holdsKey(
 ): ShapeMismatchInterface | undefined {
     const keyPlace = placeAt(place, key, shape);
     const expected: unknown = Reflect.get(shape, key);
-    // A shape finds a key wherever the value holds it, a getter on its class included; an exact shape, only among the
+    // A shape finds a key wherever the value has it, a getter on its class included; an exact shape, only among the
     // value's own keys, as Assert.equal reads them.
     const present =
         mode === 'Shape' ? Reflect.has(actual, key) : Object.prototype.propertyIsEnumerable.call(actual, key);
@@ -564,11 +561,11 @@ function holdsKey(
             `expected: ${describeValue(expected)}\nin:       ${describeValue(actual)}`,
         );
     }
-    return holdsIn(mode, Reflect.get(actual, key), expected, keyPlace);
+    return hasIn(mode, Reflect.get(actual, key), expected, keyPlace);
 }
 
 // Whether a value is of the kind Shape.any names.
-function anyHolds(type: AssertAnyKindType, value: unknown): boolean {
+function isAnyOf(type: AssertAnyKindType, value: unknown): boolean {
     if(type === String) {
         return typeof value === 'string' || value instanceof String;
     }
@@ -593,8 +590,8 @@ function anyHolds(type: AssertAnyKindType, value: unknown): boolean {
     return value instanceof type;
 }
 
-// An array holding at least the items, in any order, each found by an item it holds exactly.
-function holdsIncluding(
+// An array containing at least the items, in any order, each found by an item it contains exactly.
+function containsItems(
     items: readonly unknown[],
     actual: unknown,
     place: ShapePlaceInterface,
@@ -602,15 +599,15 @@ function holdsIncluding(
     if(!Array.isArray(actual)) {
         return notAnArray(actual, place);
     }
-    const held: readonly unknown[] = actual;
+    const candidates: readonly unknown[] = actual;
     for(const item of items) {
-        const found = held.some(function(candidate) {
-            return holdsExactly(candidate, item, place) === undefined;
+        const found = candidates.some(function(candidate) {
+            return hasExactly(candidate, item, place) === undefined;
         });
         if(!found) {
             return shapeMismatch(
                 place.path,
-                'the array holds no item like one the shape wants',
+                'the array contains no item like one the shape wants',
                 `item:  ${describeValue(item)}\narray: ${describeValue(actual)}`,
             );
         }
@@ -618,22 +615,22 @@ function holdsIncluding(
     return undefined;
 }
 
-// A matcher's rule held against a value.
-function holdsMatcherRule(
+// A matcher's rule checked against a value.
+function hasMatcherRule(
     rule: ShapeMatcherRuleType,
     actual: unknown,
     place: ShapePlaceInterface,
 ): ShapeMismatchInterface | undefined {
     switch(rule.kind) {
         case 'Any':
-            return anyHolds(rule.type, actual)
+            return isAnyOf(rule.type, actual)
                 ? undefined
                 : shapeMismatch(
                       place.path,
                       `expected any ${rule.type.name}, came ${kindOf(actual)}`,
                       `came: ${describeValue(actual)}`,
                   );
-        case 'Matching':
+        case 'Matches':
             if(typeof actual === 'string' && actual.search(rule.pattern) !== -1) {
                 return undefined;
             }
@@ -644,38 +641,38 @@ function holdsMatcherRule(
                     : `expected text matching a pattern, came ${kindOf(actual)}`,
                 `pattern: ${String(rule.pattern)}\ncame:    ${describeValue(actual)}`,
             );
-        case 'Containing':
+        case 'ContainsPart':
             if(typeof actual === 'string' && actual.includes(rule.part)) {
                 return undefined;
             }
             return shapeMismatch(
                 place.path,
                 typeof actual === 'string'
-                    ? "the text doesn't hold the part"
-                    : `expected text holding a part, came ${kindOf(actual)}`,
+                    ? "the text doesn't contain the part"
+                    : `expected text containing a part, came ${kindOf(actual)}`,
                 `part: ${describeValue(rule.part)}\ncame: ${describeValue(actual)}`,
             );
-        case 'Including':
-            return holdsIncluding(rule.items, actual, place);
-        case 'Partial':
-            return holdsAsShape(actual, rule.shape, place);
+        case 'ContainsItems':
+            return containsItems(rule.items, actual, place);
+        case 'Has':
+            return hasShape(actual, rule.shape, place);
         case 'Exactly':
-            return holdsExactly(actual, rule.value, place);
+            return hasExactly(actual, rule.value, place);
         default: {
             // Every rule has its case, so a rule added without one doesn't compile here.
             const unknownRule: never = rule;
-            return shapeMismatch(place.path, 'the shape holds a matcher with no rule', describeValue(unknownRule));
+            return shapeMismatch(place.path, 'the shape has a matcher with no rule', describeValue(unknownRule));
         }
     }
 }
 
-function holdsIn(
+function hasIn(
     mode: ShapeModeType,
     actual: unknown,
     shape: unknown,
     place: ShapePlaceInterface,
 ): ShapeMismatchInterface | undefined {
-    return mode === 'Shape' ? holdsAsShape(actual, shape, place) : holdsExactly(actual, shape, place);
+    return mode === 'Shape' ? hasShape(actual, shape, place) : hasExactly(actual, shape, place);
 }
 
 /*
@@ -713,32 +710,32 @@ function shapeReading(shape: unknown, place: ShapePlaceInterface): ShapeReadingT
 function foreignMatcherMismatch(shape: object, place: ShapePlaceInterface): ShapeMismatchInterface {
     return shapeMismatch(
         place.path,
-        "the shape holds a matcher Shape doesn't know, such as another test library's",
+        "the shape has a matcher Shape doesn't know, such as another test library's",
         `shape: ${describeValue(shape)}`,
     );
 }
 
-// A value held to a shape: every key the shape names holds, and keys it doesn't name are ignored.
-function holdsAsShape(actual: unknown, shape: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
+// Whether a value has what a shape names: every key the shape names, deeply, and keys it doesn't name ignored.
+function hasShape(actual: unknown, shape: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
     const reading = shapeReading(shape, place);
     switch(reading.kind) {
         case 'Matcher':
-            return holdsMatcherRule(reading.rule, actual, place);
+            return hasMatcherRule(reading.rule, actual, place);
         case 'Equal':
-            return holdsEqual(actual, shape, place);
+            return isEqualAt(actual, shape, place);
         case 'Foreign':
             return foreignMatcherMismatch(reading.shape, place);
         case 'Array':
-            return holdsArray(actual, reading.items, place, 'Shape');
+            return hasArray(actual, reading.items, place, 'Shape');
         case 'Whole':
-            return holdsWhole(actual, reading.shape, place);
+            return isWholeAt(actual, reading.shape, place);
         case 'Keyed': {
             const actualObject = objectOf(actual);
             if(actualObject === undefined) {
                 return notAnObject(actual, place);
             }
             for(const key of shapeKeys(reading.shape)) {
-                const mismatch = holdsKey(actualObject, reading.shape, key, place, 'Shape');
+                const mismatch = hasKey(actualObject, reading.shape, key, place, 'Shape');
                 if(mismatch !== undefined) {
                     return mismatch;
                 }
@@ -753,8 +750,8 @@ function holdsAsShape(actual: unknown, shape: unknown, place: ShapePlaceInterfac
     }
 }
 
-// An object held exactly to an object in a shape: the same prototype, the same own keys, each held exactly.
-function holdsKeysExactly(
+// An object compared exactly with an object in a shape: the same prototype, the same own keys, each exact.
+function hasKeysExactly(
     actual: unknown,
     shape: object,
     place: ShapePlaceInterface,
@@ -781,7 +778,7 @@ function holdsKeysExactly(
         }
     }
     for(const key of expectedKeys) {
-        const mismatch = holdsKey(actualObject, shape, key, place, 'Exactly');
+        const mismatch = hasKey(actualObject, shape, key, place, 'Exactly');
         if(mismatch !== undefined) {
             return mismatch;
         }
@@ -790,12 +787,12 @@ function holdsKeysExactly(
 }
 
 /*
- * A value held to a shape exactly, as Assert.equal holds it, with any matchers inside the shape read where they stand.
- * The walk goes key by key to name where the two part. Where the shape holds no matcher, Assert.equal's own rules have
+ * Whether a value is exactly the shape, as Assert.equal compares, with any matchers inside the shape read where they
+ * stand. The walk goes key by key to name where the two part. Where the shape contains no matcher, Assert.equal's own rules have
  * the last word, so a difference the walk can't see, such as a hole against an undefined, still fails, here.
  */
-function holdsExactly(actual: unknown, shape: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
-    const readsMatchers = holdsMatcher(shape, []);
+function hasExactly(actual: unknown, shape: unknown, place: ShapePlaceInterface): ShapeMismatchInterface | undefined {
+    const readsMatchers = containsMatcher(shape, []);
     if(!readsMatchers && deepStrictEqual(actual, shape)) {
         return undefined;
     }
@@ -803,18 +800,18 @@ function holdsExactly(actual: unknown, shape: unknown, place: ShapePlaceInterfac
     let mismatch: ShapeMismatchInterface | undefined;
     switch(reading.kind) {
         case 'Matcher':
-            return holdsMatcherRule(reading.rule, actual, place);
+            return hasMatcherRule(reading.rule, actual, place);
         case 'Equal':
-            return holdsEqual(actual, shape, place);
+            return isEqualAt(actual, shape, place);
         case 'Foreign':
             return foreignMatcherMismatch(reading.shape, place);
         case 'Whole':
-            return holdsWhole(actual, reading.shape, place);
+            return isWholeAt(actual, reading.shape, place);
         case 'Array':
-            mismatch = holdsArray(actual, reading.items, place, 'Exactly');
+            mismatch = hasArray(actual, reading.items, place, 'Exactly');
             break;
         case 'Keyed':
-            mismatch = holdsKeysExactly(actual, reading.shape, place);
+            mismatch = hasKeysExactly(actual, reading.shape, place);
             break;
         default: {
             // Every reading has its case, so a reading added without one doesn't compile here.
@@ -825,7 +822,7 @@ function holdsExactly(actual: unknown, shape: unknown, place: ShapePlaceInterfac
     if(mismatch !== undefined || readsMatchers) {
         return mismatch;
     }
-    return holdsEqual(actual, shape, place);
+    return isEqualAt(actual, shape, place);
 }
 
 // The checks, each a function of who checked; Check and Assert are both built from these.
@@ -924,7 +921,7 @@ function checkCount(checker: CheckerType, collection: AssertSizedType, count: nu
         return checkSuccess;
     }
     return checkFailure(
-        `${checker}.count failed: it holds ${sizeWords(collection, size)}, not ${String(count)}`,
+        `${checker}.count failed: it has ${sizeWords(collection, size)}, not ${String(count)}`,
         `collection: ${describeValue(collection)}`,
         reason,
     );
@@ -936,7 +933,7 @@ function checkEmpty(checker: CheckerType, collection: AssertSizedType, reason?: 
         return checkSuccess;
     }
     return checkFailure(
-        `${checker}.empty failed: it holds ${sizeWords(collection, size)}`,
+        `${checker}.empty failed: it has ${sizeWords(collection, size)}`,
         `collection: ${describeValue(collection)}`,
         reason,
     );
@@ -959,18 +956,18 @@ function checkContains<Item>(
             return checkSuccess;
         }
         return checkFailure(
-            `${checker}.contains failed: the text doesn't hold the part`,
+            `${checker}.contains failed: the text doesn't contain the part`,
             `part: ${describeValue(item)}\ntext: ${describeValue(collection)}`,
             reason,
         );
     }
-    for(const held of collection) {
-        if(deepStrictEqual(held, item)) {
+    for(const member of collection) {
+        if(deepStrictEqual(member, item)) {
             return checkSuccess;
         }
     }
     return checkFailure(
-        `${checker}.contains failed: the collection doesn't hold the item`,
+        `${checker}.contains failed: the collection doesn't contain the item`,
         `item:       ${describeValue(item)}\ncollection: ${describeValue(collection)}`,
         reason,
     );
@@ -985,17 +982,17 @@ function checkDoesNotContain<Item>(
     if(typeof collection === 'string') {
         if(typeof item === 'string' && collection.includes(item)) {
             return checkFailure(
-                `${checker}.doesNotContain failed: the text holds the part`,
+                `${checker}.doesNotContain failed: the text contains the part`,
                 `part: ${describeValue(item)}\ntext: ${describeValue(collection)}`,
                 reason,
             );
         }
         return checkSuccess;
     }
-    for(const held of collection) {
-        if(deepStrictEqual(held, item)) {
+    for(const member of collection) {
+        if(deepStrictEqual(member, item)) {
             return checkFailure(
-                `${checker}.doesNotContain failed: the collection holds the item`,
+                `${checker}.doesNotContain failed: the collection contains the item`,
                 `item:       ${describeValue(item)}\ncollection: ${describeValue(collection)}`,
                 reason,
             );
@@ -1115,13 +1112,13 @@ function checkEndsWith(checker: CheckerType, text: string, part: string, reason?
     );
 }
 
-function checkHolds(checker: CheckerType, actual: unknown, shape: unknown, reason?: string): CheckType {
-    const mismatch = holdsAsShape(actual, shape, { path: [], shapes: [] });
+function checkHas(checker: CheckerType, actual: unknown, shape: unknown, reason?: string): CheckType {
+    const mismatch = hasShape(actual, shape, { path: [], shapes: [] });
     if(mismatch === undefined) {
         return checkSuccess;
     }
     return checkFailure(
-        `${checker}.holds failed: at ${pathText(mismatch.path)}, ${mismatch.problem}`,
+        `${checker}.has failed: at ${pathText(mismatch.path)}, ${mismatch.problem}`,
         mismatch.details,
         reason,
     );
@@ -1153,7 +1150,7 @@ function checkFailed(
 ): CheckType {
     if(result.kind !== 'Failure') {
         return checkFailure(
-            `${checker}.failed didn't hold: the result is a ${result.kind}`,
+            `${checker}.failed didn't pass: the result is a ${result.kind}`,
             `result: ${describeValue(result)}`,
             reason,
         );
@@ -1164,23 +1161,23 @@ function checkFailed(
     const message = resultMessage(result);
     if(message === undefined) {
         return checkFailure(
-            `${checker}.failed didn't hold: the failure has no message`,
+            `${checker}.failed didn't pass: the failure has no message`,
             `result: ${describeValue(result)}`,
             reason,
         );
     }
-    if(messageHolds(message, expected.message)) {
+    if(messageMatches(message, expected.message)) {
         return checkSuccess;
     }
     return checkFailure(
-        `${checker}.failed didn't hold: the failure's message ${typeof expected.message === 'string' ? 'differs' : "doesn't match"}`,
+        `${checker}.failed didn't pass: the failure's message ${typeof expected.message === 'string' ? 'differs' : "doesn't match"}`,
         messageDifference(expected.message, message),
         reason,
     );
 }
 
-// Holds what was thrown to what was expected of it, failing in the assertion's own words.
-function holdThrown(
+// Checks what was thrown against what was expected of it, failing in the assertion's own words.
+function judgeThrown(
     assertion: string,
     thrown: unknown,
     expected: AssertExpectedErrorInterface | undefined,
@@ -1204,7 +1201,7 @@ function holdThrown(
     if(message === undefined) {
         failWith(`${assertion} failed: what was thrown has no message`, `thrown: ${describeValue(thrown)}`, reason);
     }
-    if(!messageHolds(message, expected.message)) {
+    if(!messageMatches(message, expected.message)) {
         failWith(
             `${assertion} failed: the error's message ${typeof expected.message === 'string' ? 'differs' : "doesn't match"}`,
             messageDifference(expected.message, message),
@@ -1223,11 +1220,11 @@ function throws(call: () => unknown, expected?: AssertExpectedErrorInterface, re
         if(thrown instanceof AssertionError) {
             thrown.judged = true;
         }
-        holdThrown('Assert.throws', thrown, expected, reason);
+        judgeThrown('Assert.throws', thrown, expected, reason);
         return thrown;
     }
     if(isThenable(returned)) {
-        // The promise is left settling on its own; a rejection it holds is the caller's to await with Assert.rejects.
+        // The promise is left settling on its own; a rejection it carries is the caller's to await with Assert.rejects.
         return failWith(
             'Assert.throws failed: the call returned a promise, which rejects rather than throws; use Assert.rejects',
             undefined,
@@ -1278,7 +1275,7 @@ async function rejects(
         if(rejection instanceof AssertionError) {
             rejection.judged = true;
         }
-        holdThrown('Assert.rejects', rejection, expected, reason);
+        judgeThrown('Assert.rejects', rejection, expected, reason);
         return rejection;
     }
     return failWith('Assert.rejects failed: the promise resolved', `resolved: ${describeValue(resolved)}`, reason);
@@ -1303,7 +1300,7 @@ async function resolves<Value>(
 
 // The assertions, as one object so a call reads `Assert.equal(...)`. Each throws an AssertionError when its claim
 // fails, and every one but fail and impossible takes an optional reason last, said with its failure: required by the
-// house in production code, where it states why the claim holds.
+// house in production code, where it states why the claim is true.
 export interface AssertInterface {
     // The condition is true: the boolean, not a truthy value, so `Assert.true(text)` doesn't compile. Narrows on it.
     readonly true: (condition: boolean, reason?: string) => asserts condition;
@@ -1322,7 +1319,7 @@ export interface AssertInterface {
     readonly equal: <Value>(actual: Value, expected: Value, reason?: string) => void;
     readonly notEqual: <Value>(actual: Value, unexpected: Value, reason?: string) => void;
     // The two are the very same value, by Object.is: the same object, not an equal one. Narrows actual to expected's type,
-    // as `===` does in an if, so a discriminant held to one literal narrows the union it's read from.
+    // as `===` does in an if, so a discriminant asserted to be one literal narrows the union it's read from.
     readonly same: <Value, Expected extends Value>(
         actual: Value,
         expected: Expected,
@@ -1341,11 +1338,11 @@ export interface AssertInterface {
         allowed: readonly Allowed[],
         reason?: string,
     ) => asserts value is Allowed;
-    // The collection holds exactly count items, or the text count characters.
+    // The collection has exactly count items, or the text count characters.
     readonly count: (collection: AssertSizedType, count: number, reason?: string) => void;
     readonly empty: (collection: AssertSizedType, reason?: string) => void;
     readonly notEmpty: (collection: AssertSizedType, reason?: string) => void;
-    // The text holds the part, or the collection holds an item deeply and strictly equal to the item.
+    // The text contains the part, or the collection contains an item deeply and strictly equal to the item.
     readonly contains: {
         (text: string, part: string, reason?: string): void;
         <Item>(collection: Iterable<Item>, item: Item, reason?: string): void;
@@ -1365,10 +1362,10 @@ export interface AssertInterface {
     readonly doesNotMatch: (text: string, pattern: RegExp, reason?: string) => void;
     readonly startsWith: (text: string, part: string, reason?: string) => void;
     readonly endsWith: (text: string, part: string, reason?: string) => void;
-    // The call throws, and what it throws is held to expected when given. Answers what was thrown. A call that returns
+    // The call throws, and what it throws is checked against expected when given. Answers what was thrown. A call that returns
     // a promise fails: a promise rejects rather than throws, which is Assert.rejects.
     readonly throws: (call: () => unknown, expected?: AssertExpectedErrorInterface, reason?: string) => unknown;
-    // The promise rejects, or the call returns one that rejects, held to expected when given. Answers the rejection.
+    // The promise rejects, or the call returns one that rejects, checked against expected when given. Answers the rejection.
     readonly rejects: (
         promiseOrCall: Promise<unknown> | (() => Promise<unknown>),
         expected?: AssertExpectedErrorInterface,
@@ -1379,14 +1376,14 @@ export interface AssertInterface {
         promiseOrCall: Promise<Value> | (() => Promise<Value>),
         reason?: string,
     ) => Promise<Value>;
-    // The shape holds in the value: every key the shape names holds, deeply, keys it doesn't name are ignored, an
-    // array holds the same length item by item, and a matcher from Shape holds where it stands. A failure names the
-    // path where the shape stopped holding. Typed by actual, so a key the value can't hold doesn't compile; name the
-    // type argument as unknown to hold a shape the types can't see.
-    readonly holds: <Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string) => void;
-    // The check passed: a helper answers a CheckType, and the caller holds it here.
+    // The value has what the shape names: every key the shape names, deeply, keys it doesn't name ignored, an array
+    // of the same length item by item, and whatever a matcher from Shape accepts where it stands. "Assert the job has
+    // state Done." A failure names the path where the value stopped having it. Typed by actual, so a key the value
+    // can't have doesn't compile; name the type argument as unknown for a shape the types can't see.
+    readonly has: <Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string) => void;
+    // The check passed: a helper answers a CheckType, and the caller asserts it here.
     readonly passes: (check: CheckType, reason?: string) => void;
-    // The result is a success, or a failure whose message is held to expected when given; narrowed to it.
+    // The result is a success, or a failure whose message is checked against expected when given; narrowed to it.
     readonly succeeded: <Result extends AssertResultShapeInterface>(
         result: Result,
         reason?: string,
@@ -1400,10 +1397,10 @@ export interface AssertInterface {
 
 export const Assert: AssertInterface = {
     true: function(condition: boolean, reason?: string): asserts condition {
-        hold(checkTrue('Assert', condition, reason));
+        throwIfFailed(checkTrue('Assert', condition, reason));
     },
     false: function(condition: boolean, reason?: string): asserts condition is false {
-        hold(checkFalse('Assert', condition, reason));
+        throwIfFailed(checkFalse('Assert', condition, reason));
     },
     exists: function<Value>(value: Value, reason?: string): NonNullable<Value> {
         if(value === null || value === undefined) {
@@ -1412,7 +1409,7 @@ export const Assert: AssertInterface = {
         return value;
     },
     missing: function<Value>(value: Value, reason?: string): asserts value is Extract<Value, null | undefined> {
-        hold(checkMissing('Assert', value, reason));
+        throwIfFailed(checkMissing('Assert', value, reason));
     },
     impossible: function(value: never): never {
         return failWith(
@@ -1425,85 +1422,85 @@ export const Assert: AssertInterface = {
         return failed(new AssertionError(`Assert.fail: ${message}`));
     },
     equal: function<Value>(actual: Value, expected: Value, reason?: string): void {
-        hold(checkEqual('Assert', actual, expected, reason));
+        throwIfFailed(checkEqual('Assert', actual, expected, reason));
     },
     notEqual: function<Value>(actual: Value, unexpected: Value, reason?: string): void {
-        hold(checkNotEqual('Assert', actual, unexpected, reason));
+        throwIfFailed(checkNotEqual('Assert', actual, unexpected, reason));
     },
     same: function<Value, Expected extends Value>(
         actual: Value,
         expected: Expected,
         reason?: string,
     ): asserts actual is Expected {
-        hold(checkSame<Value>('Assert', actual, expected, reason));
+        throwIfFailed(checkSame<Value>('Assert', actual, expected, reason));
     },
     notSame: function<Value>(actual: Value, unexpected: Value, reason?: string): void {
-        hold(checkNotSame('Assert', actual, unexpected, reason));
+        throwIfFailed(checkNotSame('Assert', actual, unexpected, reason));
     },
     instanceOf: function<Instance>(
         value: unknown,
         type: AssertClassType<Instance>,
         reason?: string,
     ): asserts value is Instance {
-        hold(checkInstanceOf('Assert', value, type, reason));
+        throwIfFailed(checkInstanceOf('Assert', value, type, reason));
     },
     oneOf: function<Value, Allowed extends Value>(
         value: Value,
         allowed: readonly Allowed[],
         reason?: string,
     ): asserts value is Allowed {
-        hold(checkOneOf<Value>('Assert', value, allowed, reason));
+        throwIfFailed(checkOneOf<Value>('Assert', value, allowed, reason));
     },
     count: function(collection: AssertSizedType, count: number, reason?: string): void {
-        hold(checkCount('Assert', collection, count, reason));
+        throwIfFailed(checkCount('Assert', collection, count, reason));
     },
     empty: function(collection: AssertSizedType, reason?: string): void {
-        hold(checkEmpty('Assert', collection, reason));
+        throwIfFailed(checkEmpty('Assert', collection, reason));
     },
     notEmpty: function(collection: AssertSizedType, reason?: string): void {
-        hold(checkNotEmpty('Assert', collection, reason));
+        throwIfFailed(checkNotEmpty('Assert', collection, reason));
     },
     contains: function<Item>(collection: string | Iterable<Item>, item: string | Item, reason?: string): void {
-        hold(checkContains('Assert', collection, item, reason));
+        throwIfFailed(checkContains('Assert', collection, item, reason));
     },
     doesNotContain: function<Item>(collection: string | Iterable<Item>, item: string | Item, reason?: string): void {
-        hold(checkDoesNotContain('Assert', collection, item, reason));
+        throwIfFailed(checkDoesNotContain('Assert', collection, item, reason));
     },
     atLeast: function<Value extends number | bigint>(value: Value, bound: Value, reason?: string): void {
-        hold(checkAtLeast('Assert', value, bound, reason));
+        throwIfFailed(checkAtLeast('Assert', value, bound, reason));
     },
     atMost: function<Value extends number | bigint>(value: Value, bound: Value, reason?: string): void {
-        hold(checkAtMost('Assert', value, bound, reason));
+        throwIfFailed(checkAtMost('Assert', value, bound, reason));
     },
     between: function<Value extends number | bigint>(value: Value, low: Value, high: Value, reason?: string): void {
-        hold(checkBetween('Assert', value, low, high, reason));
+        throwIfFailed(checkBetween('Assert', value, low, high, reason));
     },
     near: function(actual: number, expected: number, tolerance: number, reason?: string): void {
-        hold(checkNear('Assert', actual, expected, tolerance, reason));
+        throwIfFailed(checkNear('Assert', actual, expected, tolerance, reason));
     },
     matches: function(text: string, pattern: RegExp, reason?: string): void {
-        hold(checkMatches('Assert', text, pattern, reason));
+        throwIfFailed(checkMatches('Assert', text, pattern, reason));
     },
     doesNotMatch: function(text: string, pattern: RegExp, reason?: string): void {
-        hold(checkDoesNotMatch('Assert', text, pattern, reason));
+        throwIfFailed(checkDoesNotMatch('Assert', text, pattern, reason));
     },
     startsWith: function(text: string, part: string, reason?: string): void {
-        hold(checkStartsWith('Assert', text, part, reason));
+        throwIfFailed(checkStartsWith('Assert', text, part, reason));
     },
     endsWith: function(text: string, part: string, reason?: string): void {
-        hold(checkEndsWith('Assert', text, part, reason));
+        throwIfFailed(checkEndsWith('Assert', text, part, reason));
     },
-    holds: function<Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string): void {
-        hold(checkHolds('Assert', actual, shape, reason));
+    has: function<Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string): void {
+        throwIfFailed(checkHas('Assert', actual, shape, reason));
     },
     throws,
     rejects,
     resolves,
     passes: function(check: CheckType, reason?: string): void {
         if(check.kind === 'Failure') {
-            // The check's own failure, said under the assertion that held it, the reason after the headline as anywhere.
+            // The check's own failure, said under the assertion that checked it, the reason after the headline as anywhere.
             const [headline = '', ...details] = check.message.split('\n');
-            hold(
+            throwIfFailed(
                 checkFailure(
                     `Assert.passes failed: ${headline}`,
                     details.length === 0 ? undefined : details.join('\n'),
@@ -1516,14 +1513,14 @@ export const Assert: AssertInterface = {
         result: Result,
         reason?: string,
     ): asserts result is Extract<Result, { readonly kind: 'Success' }> {
-        hold(checkSucceeded('Assert', result, reason));
+        throwIfFailed(checkSucceeded('Assert', result, reason));
     },
     failed: function<Result extends AssertResultShapeInterface>(
         result: Result,
         expected?: AssertExpectedFailureInterface,
         reason?: string,
     ): asserts result is Extract<Result, { readonly kind: 'Failure' }> {
-        hold(checkFailed('Assert', result, expected, reason));
+        throwIfFailed(checkFailed('Assert', result, expected, reason));
     },
 };
 
@@ -1563,7 +1560,7 @@ export interface CheckInterface {
     readonly doesNotMatch: (text: string, pattern: RegExp, reason?: string) => CheckType;
     readonly startsWith: (text: string, part: string, reason?: string) => CheckType;
     readonly endsWith: (text: string, part: string, reason?: string) => CheckType;
-    readonly holds: <Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string) => CheckType;
+    readonly has: <Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string) => CheckType;
     readonly succeeded: (result: CheckResultShapeType, reason?: string) => CheckType;
     readonly failed: (
         result: CheckResultShapeType,
@@ -1653,8 +1650,8 @@ export const Check: CheckInterface = {
     endsWith: function(text: string, part: string, reason?: string): CheckType {
         return checkEndsWith('Check', text, part, reason);
     },
-    holds: function<Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string): CheckType {
-        return checkHolds('Check', actual, shape, reason);
+    has: function<Value>(actual: Value, shape: NoInfer<AssertShapeType<Value>>, reason?: string): CheckType {
+        return checkHas('Check', actual, shape, reason);
     },
     succeeded: function(result: CheckResultShapeType, reason?: string): CheckType {
         return checkSucceeded('Check', result, reason);

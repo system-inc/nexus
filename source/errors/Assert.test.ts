@@ -1,7 +1,10 @@
-// Holds every assertion to what it passes, to the whole message it fails with, to its Check twin answering the same
-// failure as a value, and to the types it narrows; and holds AssertionError and collectAssertionFailures to what they
-// promise. Assert.throws and Assert.rejects hold each failure here but their own, which are caught by hand, so neither
-// judges itself.
+/*
+ * Checks every assertion against what it passes, the whole message it fails with, its Check twin answering the same
+ * failure as a value, and the types it narrows; and checks AssertionError and collectAssertionFailures against what
+ * they promise. Assert.throws and Assert.rejects check each failure here but their own, which are caught by hand, so
+ * neither
+ * judges itself.
+ */
 
 // Dependencies - Nexus
 import {
@@ -14,12 +17,12 @@ import {
 } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
-// Holds call to failing with an AssertionError whose whole message is message.
+// Asserts that call fails with an AssertionError whose whole message is message.
 function failsSaying(call: () => unknown, message: string): void {
     Assert.throws(call, { name: 'AssertionError', message });
 }
 
-// Holds a promise, or a call returning one, to rejecting with an AssertionError whose whole message is message.
+// Asserts that a promise, or a call returning one, rejects with an AssertionError whose whole message is message.
 async function rejectsSaying(
     promiseOrCall: Promise<unknown> | (() => Promise<unknown>),
     message: string,
@@ -34,7 +37,7 @@ function letFailureGo(): void {
 
 /*
  * The message of the AssertionError call throws, or undefined when it throws none, caught here rather than by
- * Assert.throws: a broken Assert.throws holding its own failures would pass them. The failure is collected apart, so
+ * Assert.throws: a broken Assert.throws checking its own failures would pass them. The failure is collected apart, so
  * the case doesn't count it as one something swallowed.
  */
 function failureMessageOf(call: () => unknown): string | undefined {
@@ -75,7 +78,7 @@ function sidesOf(shape: ShapeType): number {
     }
 }
 
-// A guard that says every value is never, so a value typed never can be held at runtime, as a switch's default holds
+// A guard that says every value is never, so a value typed never can be checked at runtime, as a switch's default checks
 // one that came from outside the types.
 function isNever(value: unknown): value is never {
     return value !== Symbol.for('never');
@@ -212,15 +215,15 @@ Test.group('Assert.exists', function() {
             Assert.exists(null);
         }, 'Assert.exists failed: the value is null');
         failsSaying(function() {
-            Assert.exists(undefined, 'the map holds every key');
-        }, 'Assert.exists failed: the value is undefined\nreason: the map holds every key');
+            Assert.exists(undefined, 'the map has every key');
+        }, 'Assert.exists failed: the value is undefined\nreason: the map has every key');
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.exists(null), { kind: 'Failure', message: 'Check.exists failed: the value is null' });
-        Assert.equal(Check.exists(undefined, 'the map holds every key'), {
+        Assert.equal(Check.exists(undefined, 'the map has every key'), {
             kind: 'Failure',
-            message: 'Check.exists failed: the value is undefined\nreason: the map holds every key',
+            message: 'Check.exists failed: the value is undefined\nreason: the map has every key',
         });
     });
 });
@@ -375,7 +378,7 @@ Test.group('Assert.same', function() {
         Assert.same('text', 'text');
     });
 
-    Test.case('narrows a union by the discriminant it holds to one value', function() {
+    Test.case('narrows a union by the discriminant it asserts is one value', function() {
         const results: readonly ({ readonly kind: 'Read'; readonly port: number } | { readonly kind: 'Refused' })[] = [
             { kind: 'Read', port: 8080 },
         ];
@@ -393,8 +396,8 @@ Test.group('Assert.same', function() {
 
     Test.case('fails a value that differs, saying both', function() {
         failsSaying(function() {
-            Assert.same(1, 2, 'the cache answers what it holds');
-        }, 'Assert.same failed: the values differ\nreason: the cache answers what it holds\nexpected: 2\ncame:     1');
+            Assert.same(1, 2, 'the cache answers what it keeps');
+        }, 'Assert.same failed: the values differ\nreason: the cache answers what it keeps\nexpected: 2\ncame:     1');
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
@@ -447,8 +450,8 @@ Test.group('Assert.instanceOf', function() {
             Assert.instanceOf('2026-12-05', Date);
         }, "Assert.instanceOf failed: the value is a string, not a Date\ncame: '2026-12-05'");
         failsSaying(function() {
-            Assert.instanceOf(pointOfOneClass(), Date, 'the field holds a time');
-        }, 'Assert.instanceOf failed: the value is a Point, not a Date\nreason: the field holds a time\ncame: Point { x: 1 }');
+            Assert.instanceOf(pointOfOneClass(), Date, 'the field is a time');
+        }, 'Assert.instanceOf failed: the value is a Point, not a Date\nreason: the field is a time\ncame: Point { x: 1 }');
     });
 
     Test.case('says an before a name that opens on a vowel', function() {
@@ -520,22 +523,22 @@ Test.group('Assert.count', function() {
         },
     );
 
-    Test.case('fails saying how many it holds and of what', function() {
+    Test.case('fails saying how many it has and of what', function() {
         failsSaying(function() {
             Assert.count([1, 2], 3);
-        }, 'Assert.count failed: it holds 2 items, not 3\ncollection: [ 1, 2 ]');
+        }, 'Assert.count failed: it has 2 items, not 3\ncollection: [ 1, 2 ]');
         failsSaying(function() {
             Assert.count('abc', 2, 'codes are two letters');
-        }, "Assert.count failed: it holds 3 characters, not 2\nreason: codes are two letters\ncollection: 'abc'");
+        }, "Assert.count failed: it has 3 characters, not 2\nreason: codes are two letters\ncollection: 'abc'");
     });
 
     Test.table(
         'says one in the singular and every other count in the plural',
         [
-            { name: 'no items', collection: [], said: 'it holds 0 items, not 5\ncollection: []' },
-            { name: 'one item', collection: [7], said: 'it holds 1 item, not 5\ncollection: [ 7 ]' },
-            { name: 'one character', collection: 'a', said: "it holds 1 character, not 5\ncollection: 'a'" },
-            { name: 'no characters', collection: '', said: "it holds 0 characters, not 5\ncollection: ''" },
+            { name: 'no items', collection: [], said: 'it has 0 items, not 5\ncollection: []' },
+            { name: 'one item', collection: [7], said: 'it has 1 item, not 5\ncollection: [ 7 ]' },
+            { name: 'one character', collection: 'a', said: "it has 1 character, not 5\ncollection: 'a'" },
+            { name: 'no characters', collection: '', said: "it has 0 characters, not 5\ncollection: ''" },
         ],
         function(testContext, row) {
             failsSaying(function() {
@@ -547,7 +550,7 @@ Test.group('Assert.count', function() {
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.count(new Set(['a']), 2), {
             kind: 'Failure',
-            message: "Check.count failed: it holds 1 item, not 2\ncollection: Set(1) { 'a' }",
+            message: "Check.count failed: it has 1 item, not 2\ncollection: Set(1) { 'a' }",
         });
     });
 });
@@ -567,26 +570,26 @@ Test.group('Assert.empty', function() {
         },
     );
 
-    Test.case('fails saying how many it holds', function() {
+    Test.case('fails saying how many it has', function() {
         failsSaying(function() {
             Assert.empty([1, 2]);
-        }, 'Assert.empty failed: it holds 2 items\ncollection: [ 1, 2 ]');
+        }, 'Assert.empty failed: it has 2 items\ncollection: [ 1, 2 ]');
         failsSaying(function() {
             Assert.empty('a', 'the field was cleared');
-        }, "Assert.empty failed: it holds 1 character\nreason: the field was cleared\ncollection: 'a'");
+        }, "Assert.empty failed: it has 1 character\nreason: the field was cleared\ncollection: 'a'");
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.empty(new Map([['a', 1]])), {
             kind: 'Failure',
-            message: "Check.empty failed: it holds 1 item\ncollection: Map(1) { 'a' => 1 }",
+            message: "Check.empty failed: it has 1 item\ncollection: Map(1) { 'a' => 1 }",
         });
     });
 });
 
 Test.group('Assert.notEmpty', function() {
     Test.table(
-        'passes each kind of collection holding one',
+        'passes each kind of collection containing one',
         [
             { name: 'text', collection: 'a' },
             { name: 'array', collection: [undefined] },
@@ -614,12 +617,12 @@ Test.group('Assert.notEmpty', function() {
 });
 
 Test.group('Assert.contains', function() {
-    Test.case('passes text holding the part', function() {
+    Test.case('passes text containing the part', function() {
         Assert.contains('the quick fox', 'quick');
         Assert.contains('the quick fox', '');
     });
 
-    Test.case('passes a collection holding an item deeply equal', function() {
+    Test.case('passes a collection containing an item deeply equal', function() {
         Assert.contains([1, 2, 3], 2);
         Assert.contains([{ x: 1 }], { x: 1 });
         Assert.contains(new Set(['a', 'b']), 'b');
@@ -628,13 +631,13 @@ Test.group('Assert.contains', function() {
     Test.case('fails text without the part, saying both', function() {
         failsSaying(function() {
             Assert.contains('the quick fox', 'slow', 'the summary names the speed');
-        }, "Assert.contains failed: the text doesn't hold the part\nreason: the summary names the speed\npart: 'slow'\ntext: 'the quick fox'");
+        }, "Assert.contains failed: the text doesn't contain the part\nreason: the summary names the speed\npart: 'slow'\ntext: 'the quick fox'");
     });
 
     Test.case('fails a collection without the item, saying both', function() {
         failsSaying(function() {
             Assert.contains([1, 2], 3);
-        }, "Assert.contains failed: the collection doesn't hold the item\nitem:       3\ncollection: [ 1, 2 ]");
+        }, "Assert.contains failed: the collection doesn't contain the item\nitem:       3\ncollection: [ 1, 2 ]");
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
@@ -642,11 +645,11 @@ Test.group('Assert.contains', function() {
         Assert.equal(Check.contains(new Set([1]), 2), {
             kind: 'Failure',
             message:
-                "Check.contains failed: the collection doesn't hold the item\nitem:       2\ncollection: Set(1) { 1 }",
+                "Check.contains failed: the collection doesn't contain the item\nitem:       2\ncollection: Set(1) { 1 }",
         });
         Assert.equal(Check.contains('abc', 'z'), {
             kind: 'Failure',
-            message: "Check.contains failed: the text doesn't hold the part\npart: 'z'\ntext: 'abc'",
+            message: "Check.contains failed: the text doesn't contain the part\npart: 'z'\ntext: 'abc'",
         });
     });
 });
@@ -661,27 +664,27 @@ Test.group('Assert.doesNotContain', function() {
         Assert.doesNotContain([{ x: 1 }], { x: 2 });
     });
 
-    Test.case('fails text holding the part, saying both', function() {
+    Test.case('fails text containing the part, saying both', function() {
         failsSaying(function() {
             Assert.doesNotContain('the quick fox', 'quick');
-        }, "Assert.doesNotContain failed: the text holds the part\npart: 'quick'\ntext: 'the quick fox'");
+        }, "Assert.doesNotContain failed: the text contains the part\npart: 'quick'\ntext: 'the quick fox'");
     });
 
-    Test.case('fails a collection holding the item, saying both', function() {
+    Test.case('fails a collection containing the item, saying both', function() {
         failsSaying(function() {
             Assert.doesNotContain([{ x: 1 }], { x: 1 }, 'the item was removed');
-        }, 'Assert.doesNotContain failed: the collection holds the item\nreason: the item was removed\nitem:       { x: 1 }\ncollection: [ { x: 1 } ]');
+        }, 'Assert.doesNotContain failed: the collection contains the item\nreason: the item was removed\nitem:       { x: 1 }\ncollection: [ { x: 1 } ]');
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.doesNotContain('abc', 'z'), { kind: 'Success' });
         Assert.equal(Check.doesNotContain('abc', 'b'), {
             kind: 'Failure',
-            message: "Check.doesNotContain failed: the text holds the part\npart: 'b'\ntext: 'abc'",
+            message: "Check.doesNotContain failed: the text contains the part\npart: 'b'\ntext: 'abc'",
         });
         Assert.equal(Check.doesNotContain([1], 1), {
             kind: 'Failure',
-            message: 'Check.doesNotContain failed: the collection holds the item\nitem:       1\ncollection: [ 1 ]',
+            message: 'Check.doesNotContain failed: the collection contains the item\nitem:       1\ncollection: [ 1 ]',
         });
     });
 });
@@ -717,8 +720,8 @@ Test.group('Assert.atMost', function() {
 
     Test.case('fails a value above the bound, saying both', function() {
         failsSaying(function() {
-            Assert.atMost(3, 2, 'a pair holds two');
-        }, 'Assert.atMost failed: 3 is above 2\nreason: a pair holds two\nat most: 2\ncame:    3');
+            Assert.atMost(3, 2, 'a pair has two');
+        }, 'Assert.atMost failed: 3 is above 2\nreason: a pair has two\nat most: 2\ncame:    3');
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
@@ -832,10 +835,10 @@ Test.group('Assert.doesNotMatch', function() {
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.doesNotMatch('abc', /z/u), { kind: 'Success' });
-        Assert.equal(Check.doesNotMatch('abc', /b/u, 'the code holds no b'), {
+        Assert.equal(Check.doesNotMatch('abc', /b/u, 'the code has no b'), {
             kind: 'Failure',
             message:
-                "Check.doesNotMatch failed: the pattern is in the text\nreason: the code holds no b\npattern: /b/u\ntext:    'abc'",
+                "Check.doesNotMatch failed: the pattern is in the text\nreason: the code has no b\npattern: /b/u\ntext:    'abc'",
         });
     });
 });
@@ -896,27 +899,27 @@ class Order {
     }
 }
 
-// Another library's matcher, as a test moved from Jest or Vitest might still hold one.
+// Another library's matcher, as a test moved from Jest or Vitest might still carry one.
 const foreignMatcher = {
     asymmetricMatch: function(): boolean {
         return true;
     },
 };
 
-Test.group('Assert.holds', function() {
-    Test.case("passes when every key the shape names holds, deeply, ignoring keys it doesn't name", function() {
+Test.group('Assert.has', function() {
+    Test.case("passes when the value has every key the shape names, deeply, ignoring keys it doesn't name", function() {
         const job = { id: 7, state: 'Done', owner: { name: 'loom', seat: 2 }, steps: ['plan', 'run'] };
-        Assert.holds(job, { state: 'Done' });
-        Assert.holds(job, { owner: { name: 'loom' }, steps: ['plan', 'run'] });
-        Assert.holds(job, {});
+        Assert.has(job, { state: 'Done' });
+        Assert.has(job, { owner: { name: 'loom' }, steps: ['plan', 'run'] });
+        Assert.has(job, {});
     });
 
-    Test.case('reads a key wherever the value holds it, a getter on its class included', function() {
-        Assert.holds(new Order(['tea', 'cake']), { size: 2 });
+    Test.case('finds a key wherever the value has it, a getter on its class included', function() {
+        Assert.has(new Order(['tea', 'cake']), { size: 2 });
     });
 
-    Test.case('holds an array to the same length, each item held as a shape', function() {
-        Assert.holds(
+    Test.case('reads an array as the same length, each item as a shape', function() {
+        Assert.has(
             [
                 { id: 1, state: 'Done' },
                 { id: 2, state: 'Running' },
@@ -925,95 +928,98 @@ Test.group('Assert.holds', function() {
         );
     });
 
-    Test.case('holds a primitive by Object.is and a value of its own kind, such as a Date or a Map, whole', function() {
-        Assert.holds(Number.NaN, Number.NaN);
-        Assert.holds({ at: new Date(0), tags: new Map([['a', 1]]) }, { at: new Date(0), tags: new Map([['a', 1]]) });
-        failsSaying(function() {
-            Assert.holds(0, -0);
-        }, 'Assert.holds failed: at value, the values differ\nexpected: -0\ncame:     0');
-        failsSaying(function() {
-            Assert.holds({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', 2]]) });
-        }, "Assert.holds failed: at value.tags, the values differ\nexpected: Map(1) { 'a' => 2 }\ncame:     Map(1) { 'a' => 1 }");
-    });
+    Test.case(
+        'compares a primitive by Object.is and a value of its own kind, such as a Date or a Map, whole',
+        function() {
+            Assert.has(Number.NaN, Number.NaN);
+            Assert.has({ at: new Date(0), tags: new Map([['a', 1]]) }, { at: new Date(0), tags: new Map([['a', 1]]) });
+            failsSaying(function() {
+                Assert.has(0, -0);
+            }, 'Assert.has failed: at value, the values differ\nexpected: -0\ncame:     0');
+            failsSaying(function() {
+                Assert.has({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', 2]]) });
+            }, "Assert.has failed: at value.tags, the values differ\nexpected: Map(1) { 'a' => 2 }\ncame:     Map(1) { 'a' => 1 }");
+        },
+    );
 
     Test.case('fails where a value differs, naming the path to it, with the reason after the headline', function() {
         failsSaying(function() {
-            Assert.holds({ job: { state: 'Running' } }, { job: { state: 'Done' } }, 'the queue drains');
-        }, "Assert.holds failed: at value.job.state, the values differ\nreason: the queue drains\nexpected: 'Done'\ncame:     'Running'");
+            Assert.has({ job: { state: 'Running' } }, { job: { state: 'Done' } }, 'the queue drains');
+        }, "Assert.has failed: at value.job.state, the values differ\nreason: the queue drains\nexpected: 'Done'\ncame:     'Running'");
     });
 
     Test.case('names an index, a key that is no identifier and a symbol key as code reads them', function() {
         const marked = Symbol('marked');
         failsSaying(function() {
-            Assert.holds({ lists: [{ 'due-date': 1 }] }, { lists: [{ 'due-date': 2 }] });
-        }, 'Assert.holds failed: at value.lists[0]["due-date"], the values differ\nexpected: 2\ncame:     1');
+            Assert.has({ lists: [{ 'due-date': 1 }] }, { lists: [{ 'due-date': 2 }] });
+        }, 'Assert.has failed: at value.lists[0]["due-date"], the values differ\nexpected: 2\ncame:     1');
         failsSaying(function() {
-            Assert.holds({ [marked]: true }, { [marked]: false });
-        }, 'Assert.holds failed: at value[Symbol(marked)], the values differ\nexpected: false\ncame:     true');
+            Assert.has({ [marked]: true }, { [marked]: false });
+        }, 'Assert.has failed: at value[Symbol(marked)], the values differ\nexpected: false\ncame:     true');
     });
 
-    Test.case('fails a missing key, even one the shape holds as undefined', function() {
+    Test.case('fails a missing key, even one the shape names as undefined', function() {
         failsSaying(function() {
-            Assert.holds<unknown>({ id: 7 }, { note: undefined });
-        }, 'Assert.holds failed: at value.note, the key is missing\nexpected: undefined\nin:       { id: 7 }');
+            Assert.has<unknown>({ id: 7 }, { note: undefined });
+        }, 'Assert.has failed: at value.note, the key is missing\nexpected: undefined\nin:       { id: 7 }');
     });
 
-    Test.case('fails a value that is no object where the shape names keys, or no array where it holds one', function() {
+    Test.case('fails a value that is no object where the shape names keys, or no array where it has one', function() {
         failsSaying(function() {
-            Assert.holds<unknown>({ owner: null }, { owner: { name: 'loom' } });
-        }, 'Assert.holds failed: at value.owner, expected an object, came null\ncame: null');
+            Assert.has<unknown>({ owner: null }, { owner: { name: 'loom' } });
+        }, 'Assert.has failed: at value.owner, expected an object, came null\ncame: null');
         failsSaying(function() {
-            Assert.holds<unknown>({ steps: 'plan' }, { steps: ['plan'] });
-        }, "Assert.holds failed: at value.steps, expected an array, came a string\ncame: 'plan'");
+            Assert.has<unknown>({ steps: 'plan' }, { steps: ['plan'] });
+        }, "Assert.has failed: at value.steps, expected an array, came a string\ncame: 'plan'");
     });
 
     Test.case('fails an array of another length, showing both', function() {
         failsSaying(function() {
-            Assert.holds(['plan', 'run'], ['plan']);
-        }, "Assert.holds failed: at value, the array holds 2 items, not 1\nexpected: [ 'plan' ]\ncame:     [ 'plan', 'run' ]");
+            Assert.has(['plan', 'run'], ['plan']);
+        }, "Assert.has failed: at value, the array has 2 items, not 1\nexpected: [ 'plan' ]\ncame:     [ 'plan', 'run' ]");
     });
 
     Test.case("refuses another library's matcher by name rather than comparing it as a value", function() {
         failsSaying(function() {
-            Assert.holds<unknown>({ id: 7 }, { id: foreignMatcher });
-        }, "Assert.holds failed: at value.id, the shape holds a matcher Shape doesn't know, such as another test library's\nshape: { asymmetricMatch: [Function: asymmetricMatch] }");
+            Assert.has<unknown>({ id: 7 }, { id: foreignMatcher });
+        }, "Assert.has failed: at value.id, the shape has a matcher Shape doesn't know, such as another test library's\nshape: { asymmetricMatch: [Function: asymmetricMatch] }");
     });
 
-    Test.case("holds an object that only looks like Shape's matcher as the plain value it is", function() {
+    Test.case("compares an object that only looks like Shape's matcher as the plain value it is", function() {
         failsSaying(function() {
-            Assert.holds<unknown>({ name: 'loom' }, { name: { matcher: 'Shape.any(String)' } });
-        }, "Assert.holds failed: at value.name, expected an object, came a string\ncame: 'loom'");
+            Assert.has<unknown>({ name: 'loom' }, { name: { matcher: 'Shape.any(String)' } });
+        }, "Assert.has failed: at value.name, expected an object, came a string\ncame: 'loom'");
     });
 
     Test.case("refuses a matcher inside a Map or Set, which is compared whole and can't read one", function() {
         failsSaying(function() {
-            Assert.holds<unknown>({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', Shape.any(Number)]]) });
-        }, "Assert.holds failed: at value.tags, the shape holds a matcher inside a Map, which is compared whole and can't read one\nshape: Map(1) { 'a' => { matcher: 'Shape.any(Number)' } }");
+            Assert.has<unknown>({ tags: new Map([['a', 1]]) }, { tags: new Map([['a', Shape.any(Number)]]) });
+        }, "Assert.has failed: at value.tags, the shape has a matcher inside a Map, which is compared whole and can't read one\nshape: Map(1) { 'a' => { matcher: 'Shape.any(Number)' } }");
     });
 
-    Test.case('ends at a shape that holds itself, holding the value there by Assert.equal', function() {
+    Test.case('ends at a shape that contains itself, comparing the value there by Assert.equal', function() {
         const shape: { name: string; self?: unknown } = { name: 'loop' };
         shape.self = shape;
         const value: { name: string; self?: unknown } = { name: 'loop' };
         value.self = value;
-        Assert.holds<unknown>(value, shape);
+        Assert.has<unknown>(value, shape);
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
-        Assert.equal(Check.holds({ id: 7, state: 'Done' }, { state: 'Done' }), { kind: 'Success' });
-        Assert.equal(Check.holds({ state: 'Running' }, { state: 'Done' }), {
+        Assert.equal(Check.has({ id: 7, state: 'Done' }, { state: 'Done' }), { kind: 'Success' });
+        Assert.equal(Check.has({ state: 'Running' }, { state: 'Done' }), {
             kind: 'Failure',
-            message: "Check.holds failed: at value.state, the values differ\nexpected: 'Done'\ncame:     'Running'",
+            message: "Check.has failed: at value.state, the values differ\nexpected: 'Done'\ncame:     'Running'",
         });
     });
 });
 
 Test.group('Shape.any', function() {
     Test.case(
-        "holds a primitive or a boxed one for a primitive's function, and any object but null for Object",
+        "accepts a primitive or a boxed one for a primitive's function, and any object but null for Object",
         function() {
             const boxed: unknown = Object('loom');
-            Assert.holds<unknown>(
+            Assert.has<unknown>(
                 {
                     text: 'loom',
                     boxed,
@@ -1038,106 +1044,103 @@ Test.group('Shape.any', function() {
                 },
             );
             failsSaying(function() {
-                Assert.holds<unknown>({ owner: null }, { owner: Shape.any(Object) });
-            }, 'Assert.holds failed: at value.owner, expected any Object, came null\ncame: null');
+                Assert.has<unknown>({ owner: null }, { owner: Shape.any(Object) });
+            }, 'Assert.has failed: at value.owner, expected any Object, came null\ncame: null');
             failsSaying(function() {
-                Assert.holds<unknown>({ count: '3' }, { count: Shape.any(Number) });
-            }, "Assert.holds failed: at value.count, expected any Number, came a string\ncame: '3'");
+                Assert.has<unknown>({ count: '3' }, { count: Shape.any(Number) });
+            }, "Assert.has failed: at value.count, expected any Number, came a string\ncame: '3'");
         },
     );
 
-    Test.case('holds an instance of any other class, a subclass included', function() {
-        Assert.holds<unknown>({ failure: new TypeError('no') }, { failure: Shape.any(Error) });
+    Test.case('accepts an instance of any other class, a subclass included', function() {
+        Assert.has<unknown>({ failure: new TypeError('no') }, { failure: Shape.any(Error) });
         failsSaying(function() {
-            Assert.holds<unknown>({ at: '2026-12-05' }, { at: Shape.any(Date) });
-        }, "Assert.holds failed: at value.at, expected any Date, came a string\ncame: '2026-12-05'");
+            Assert.has<unknown>({ at: '2026-12-05' }, { at: Shape.any(Date) });
+        }, "Assert.has failed: at value.at, expected any Date, came a string\ncame: '2026-12-05'");
     });
 });
 
-Test.group('Shape.matching and Shape.containing', function() {
-    Test.case('hold text in which the pattern is found, or which holds the part', function() {
-        Assert.holds({ id: 'job-17' }, { id: Shape.matching(/^job-\d+$/u) });
-        Assert.holds({ note: 'the queue drained' }, { note: Shape.containing('drained') });
+Test.group('Shape.matches and Shape.contains on text', function() {
+    Test.case('accept text in which the pattern is found, or which contains the part', function() {
+        Assert.has({ id: 'job-17' }, { id: Shape.matches(/^job-\d+$/u) });
+        Assert.has({ note: 'the queue drained' }, { note: Shape.contains('drained') });
     });
 
     Test.case('fail other text, or a value that is no text, saying which', function() {
         failsSaying(function() {
-            Assert.holds({ id: 'task-17' }, { id: Shape.matching(/^job-/u) });
-        }, "Assert.holds failed: at value.id, the pattern isn't in the text\npattern: /^job-/u\ncame:    'task-17'");
+            Assert.has({ id: 'task-17' }, { id: Shape.matches(/^job-/u) });
+        }, "Assert.has failed: at value.id, the pattern isn't in the text\npattern: /^job-/u\ncame:    'task-17'");
         failsSaying(function() {
-            Assert.holds<unknown>({ id: 17 }, { id: Shape.matching(/^job-/u) });
-        }, 'Assert.holds failed: at value.id, expected text matching a pattern, came a number\npattern: /^job-/u\ncame:    17');
+            Assert.has<unknown>({ id: 17 }, { id: Shape.matches(/^job-/u) });
+        }, 'Assert.has failed: at value.id, expected text matching a pattern, came a number\npattern: /^job-/u\ncame:    17');
         failsSaying(function() {
-            Assert.holds({ note: 'the queue stalled' }, { note: Shape.containing('drained') });
-        }, "Assert.holds failed: at value.note, the text doesn't hold the part\npart: 'drained'\ncame: 'the queue stalled'");
+            Assert.has({ note: 'the queue stalled' }, { note: Shape.contains('drained') });
+        }, "Assert.has failed: at value.note, the text doesn't contain the part\npart: 'drained'\ncame: 'the queue stalled'");
     });
 });
 
-Test.group('Shape.including', function() {
-    Test.case('holds an array holding at least the items, in any order, each matched exactly', function() {
-        Assert.holds({ tags: ['c', 'a', 'b'] }, { tags: Shape.including(['a', 'b']) });
-        Assert.holds({ tags: ['a'] }, { tags: Shape.including([]) });
+Test.group('Shape.contains on an array', function() {
+    Test.case('accepts an array containing at least the items, in any order, each matched exactly', function() {
+        Assert.has({ tags: ['c', 'a', 'b'] }, { tags: Shape.contains(['a', 'b']) });
+        Assert.has({ tags: ['a'] }, { tags: Shape.contains([]) });
         failsSaying(function() {
-            Assert.holds({ jobs: [{ id: 1, state: 'Done' }] }, { jobs: Shape.including([{ id: 1 }]) });
-        }, "Assert.holds failed: at value.jobs, the array holds no item like one the shape wants\nitem:  { id: 1 }\narray: [ { id: 1, state: 'Done' } ]");
+            Assert.has({ jobs: [{ id: 1, state: 'Done' }] }, { jobs: Shape.contains([{ id: 1 }]) });
+        }, "Assert.has failed: at value.jobs, the array contains no item like one the shape wants\nitem:  { id: 1 }\narray: [ { id: 1, state: 'Done' } ]");
     });
 
-    Test.case('reads matchers in its items, so Shape.partial makes an item a shape', function() {
-        Assert.holds(
+    Test.case('reads matchers in its items, so Shape.has makes an item a shape', function() {
+        Assert.has(
             {
                 jobs: [
                     { id: 1, state: 'Done' },
                     { id: 2, state: 'Running' },
                 ],
             },
-            { jobs: Shape.including([Shape.partial({ state: 'Running' }), { id: 1, state: Shape.any(String) }]) },
+            { jobs: Shape.contains([Shape.has({ state: 'Running' }), { id: 1, state: Shape.any(String) }]) },
         );
     });
 
     Test.case('fails a value that is no array', function() {
         failsSaying(function() {
-            Assert.holds<unknown>({ tags: 'a' }, { tags: Shape.including(['a']) });
-        }, "Assert.holds failed: at value.tags, expected an array, came a string\ncame: 'a'");
+            Assert.has<unknown>({ tags: 'a' }, { tags: Shape.contains(['a']) });
+        }, "Assert.has failed: at value.tags, expected an array, came a string\ncame: 'a'");
     });
 });
 
-Test.group('Shape.exactly and Shape.partial', function() {
-    Test.case('hold a value exactly, every key named on both sides, with matchers inside read', function() {
-        Assert.holds(
-            { job: { id: 1, state: 'Done' } },
-            { job: Shape.exactly({ id: Shape.any(Number), state: 'Done' }) },
-        );
-        Assert.holds({ job: { id: 1 } }, Shape.exactly({ job: { id: 1 } }));
+Test.group('Shape.exactly and Shape.has', function() {
+    Test.case('accept a value exactly, every key named on both sides, with matchers inside read', function() {
+        Assert.has({ job: { id: 1, state: 'Done' } }, { job: Shape.exactly({ id: Shape.any(Number), state: 'Done' }) });
+        Assert.has({ job: { id: 1 } }, Shape.exactly({ job: { id: 1 } }));
         failsSaying(function() {
-            Assert.holds({ job: { id: 1, state: 'Done' } }, { job: Shape.exactly({ id: Shape.any(Number) }) });
-        }, "Assert.holds failed: at value.job.state, the key is one the exact shape doesn't name\ncame: 'Done'");
+            Assert.has({ job: { id: 1, state: 'Done' } }, { job: Shape.exactly({ id: Shape.any(Number) }) });
+        }, "Assert.has failed: at value.job.state, the key is one the exact shape doesn't name\ncame: 'Done'");
         failsSaying(function() {
-            Assert.holds({ job: { id: 1, state: 'Done' } }, Shape.exactly({ job: { id: 1 } }));
-        }, "Assert.holds failed: at value.job.state, the key is one the exact shape doesn't name\ncame: 'Done'");
+            Assert.has({ job: { id: 1, state: 'Done' } }, Shape.exactly({ job: { id: 1 } }));
+        }, "Assert.has failed: at value.job.state, the key is one the exact shape doesn't name\ncame: 'Done'");
         failsSaying(function() {
-            Assert.holds({ job: { id: 1, steps: [1, 2] } }, Shape.exactly({ job: { id: 1, steps: [1, 3] } }));
-        }, 'Assert.holds failed: at value.job.steps[1], the values differ\nexpected: 3\ncame:     2');
+            Assert.has({ job: { id: 1, steps: [1, 2] } }, Shape.exactly({ job: { id: 1, steps: [1, 3] } }));
+        }, 'Assert.has failed: at value.job.steps[1], the values differ\nexpected: 3\ncame:     2');
     });
 
     Test.case(
         'leave the last word to Assert.equal where the walk sees no difference, as a hole against an undefined',
         function() {
             failsSaying(function() {
-                Assert.holds<unknown>({ list: new Array<unknown>(1) }, Shape.exactly({ list: [undefined] }));
-            }, 'Assert.holds failed: at value.list, the values differ\nexpected: [ undefined ]\ncame:     [ <1 empty item> ]');
+                Assert.has<unknown>({ list: new Array<unknown>(1) }, Shape.exactly({ list: [undefined] }));
+            }, 'Assert.has failed: at value.list, the values differ\nexpected: [ undefined ]\ncame:     [ <1 empty item> ]');
         },
     );
 
-    Test.case('hold a class instance exactly only to a shape of its own class', function() {
+    Test.case('accept a class instance exactly only against a shape of its own class', function() {
         failsSaying(function() {
-            Assert.holds<unknown>(new Order(['tea']), Shape.exactly({ lines: [Shape.any(String)] }));
-        }, "Assert.holds failed: at value, expected an Object, came an Order\ncame: Order { lines: [ 'tea' ] }");
+            Assert.has<unknown>(new Order(['tea']), Shape.exactly({ lines: [Shape.any(String)] }));
+        }, "Assert.has failed: at value, expected an Object, came an Order\ncame: Order { lines: [ 'tea' ] }");
     });
 
-    Test.case('lets Shape.partial ignore keys inside an exact value', function() {
-        Assert.holds(
+    Test.case('lets Shape.has ignore keys inside an exact value', function() {
+        Assert.has(
             { job: { id: 1, owner: { name: 'loom', seat: 2 } } },
-            Shape.exactly({ job: { id: 1, owner: Shape.partial({ name: 'loom' }) } }),
+            Shape.exactly({ job: { id: 1, owner: Shape.has({ name: 'loom' }) } }),
         );
     });
 });
@@ -1151,7 +1154,7 @@ Test.group('Assert.throws', function() {
         Assert.same(thrown, error);
     });
 
-    Test.case('passes an error whose name and message are held', function() {
+    Test.case('passes an error whose name and message are checked', function() {
         Assert.throws(
             function() {
                 throw new RangeError('too far');
@@ -1240,7 +1243,7 @@ Test.group('Assert.throws', function() {
         );
     });
 
-    Test.case('fails a thrown value without a message when a message is held', function() {
+    Test.case('fails a thrown value without a message when a message is checked', function() {
         Assert.equal(
             failureMessageOf(function() {
                 Assert.throws(
@@ -1261,7 +1264,7 @@ Test.group('Assert.rejects', function() {
         Assert.same(await Assert.rejects(Promise.reject(error)), error);
     });
 
-    Test.case('passes a call whose promise rejects, held to its name and message', async function() {
+    Test.case('passes a call whose promise rejects, checked by its name and message', async function() {
         await Assert.rejects(
             async function() {
                 await Promise.resolve();
@@ -1347,7 +1350,7 @@ Test.group('Assert.resolves', function() {
 });
 
 Test.group('Assert.passes', function() {
-    Test.case('passes a check that held', function() {
+    Test.case('passes a check that passed', function() {
         Assert.passes(Check.true(true));
         Assert.passes({ kind: 'Success' });
     });
@@ -1405,7 +1408,7 @@ Test.group('Assert.failed', function() {
         Assert.equal(result.message, 'disk full');
     });
 
-    Test.case('passes a failure whose message is held as text or a pattern', function() {
+    Test.case('passes a failure whose message is checked as text or a pattern', function() {
         Assert.failed(failing('disk full'), { message: 'disk full' });
         Assert.failed(failing('disk full'), { message: /full/u });
     });
@@ -1413,35 +1416,35 @@ Test.group('Assert.failed', function() {
     Test.case('fails a success, saying the result', function() {
         failsSaying(function() {
             Assert.failed(succeeding(1), undefined, 'a closed account refuses');
-        }, "Assert.failed didn't hold: the result is a Success\nreason: a closed account refuses\nresult: { kind: 'Success', value: 1 }");
+        }, "Assert.failed didn't pass: the result is a Success\nreason: a closed account refuses\nresult: { kind: 'Success', value: 1 }");
     });
 
     Test.case("fails a failure whose message differs or doesn't match, saying both", function() {
         failsSaying(function() {
             Assert.failed(failing('disk busy'), { message: 'disk full' });
-        }, "Assert.failed didn't hold: the failure's message differs\nexpected: 'disk full'\ncame:     'disk busy'");
+        }, "Assert.failed didn't pass: the failure's message differs\nexpected: 'disk full'\ncame:     'disk busy'");
         failsSaying(function() {
             Assert.failed(failing('disk busy'), { message: /full/u });
-        }, "Assert.failed didn't hold: the failure's message doesn't match\npattern: /full/u\ncame:     'disk busy'");
+        }, "Assert.failed didn't pass: the failure's message doesn't match\npattern: /full/u\ncame:     'disk busy'");
     });
 
-    Test.case('fails a failure without a message when a message is held', function() {
+    Test.case('fails a failure without a message when a message is checked', function() {
         failsSaying(function() {
             Assert.failed({ kind: 'Failure' }, { message: 'disk full' });
-        }, "Assert.failed didn't hold: the failure has no message\nresult: { kind: 'Failure' }");
+        }, "Assert.failed didn't pass: the failure has no message\nresult: { kind: 'Failure' }");
     });
 
     Test.case('has a Check twin answering the same failure headed Check', function() {
         Assert.equal(Check.failed(failing('disk full'), { message: 'disk full' }), { kind: 'Success' });
         Assert.equal(Check.failed(succeeding(1)), {
             kind: 'Failure',
-            message: "Check.failed didn't hold: the result is a Success\nresult: { kind: 'Success', value: 1 }",
+            message: "Check.failed didn't pass: the result is a Success\nresult: { kind: 'Success', value: 1 }",
         });
     });
 });
 
 Test.group('Check.all', function() {
-    Test.case('answers success when every check held, or there was none', function() {
+    Test.case('answers success when every check passed, or there was none', function() {
         Assert.equal(Check.all([Check.true(true), Check.equal(1, 1)]), { kind: 'Success' });
         Assert.equal(Check.all([]), { kind: 'Success' });
     });
@@ -1450,7 +1453,7 @@ Test.group('Check.all', function() {
         Assert.equal(Check.all([Check.true(false), Check.equal(1, 1), Check.empty([1])]), {
             kind: 'Failure',
             message:
-                'Check.true failed: the condition is false\n\nCheck.empty failed: it holds 1 item\ncollection: [ 1 ]',
+                'Check.true failed: the condition is false\n\nCheck.empty failed: it has 1 item\ncollection: [ 1 ]',
         });
     });
 });

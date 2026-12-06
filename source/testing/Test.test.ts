@@ -103,13 +103,13 @@ Test.group('a failed assertion says', function() {
             failureMessage(function() {
                 Assert.contains('a cut tree', 'whole');
             }),
-            "Assert.contains failed: the text doesn't hold the part\npart: 'whole'\ntext: 'a cut tree'",
+            "Assert.contains failed: the text doesn't contain the part\npart: 'whole'\ntext: 'a cut tree'",
         );
         Assert.equal(
             failureMessage(function() {
                 Assert.contains([1, 2], 3);
             }),
-            "Assert.contains failed: the collection doesn't hold the item\nitem:       3\ncollection: [ 1, 2 ]",
+            "Assert.contains failed: the collection doesn't contain the item\nitem:       3\ncollection: [ 1, 2 ]",
         );
     });
 

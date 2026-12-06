@@ -209,7 +209,7 @@ Test.group('each assertion fails what it must and passes what it may', function(
         }, /^Assert\.succeeded failed: the result is a Failure\nmessage: 'the port is past 65535'$/u);
         failsAssertion(function() {
             Assert.failed({ kind: 'Success' });
-        }, /^Assert\.failed didn't hold: the result is a Success/u);
+        }, /^Assert\.failed didn't pass: the result is a Success/u);
         failsAssertion(function() {
             Assert.failed({ kind: 'Failure', message: 'the port is past 65535' }, { message: /host/u });
         }, /the failure's message doesn't match/u);
