@@ -4,7 +4,13 @@
 // judges itself.
 
 // Dependencies - Nexus
-import { Assert, AssertionError, Check, collectAssertionFailures } from '@nexus/source/errors/Assert';
+import {
+    Assert,
+    AssertionError,
+    Check,
+    collectAssertionFailures,
+    rethrowAssertionError,
+} from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
 // Holds call to failing with an AssertionError whose whole message is message.
@@ -1223,6 +1229,31 @@ Test.group('AssertionError', function() {
         });
         Assert.instanceOf(rejection, AssertionError);
         Assert.true(rejection.judged);
+    });
+});
+
+Test.group('rethrowAssertionError', function() {
+    Test.case('throws an AssertionError again, the very same one, telling no collector a second time', function() {
+        const error = new AssertionError('broken');
+        const told: AssertionError[] = [];
+        const thrown = collectAssertionFailures(
+            function(failure) {
+                told.push(failure);
+            },
+            function() {
+                return Assert.throws(function() {
+                    rethrowAssertionError(error);
+                });
+            },
+        );
+        Assert.same(thrown, error);
+        Assert.empty(told);
+    });
+
+    Test.case('lets any other value pass, for the catch to handle', function() {
+        for(const value of [new Error('expected'), 'expected', undefined]) {
+            rethrowAssertionError(value);
+        }
     });
 });
 

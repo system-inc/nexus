@@ -29,6 +29,17 @@ export class AssertionError extends Error {
 }
 
 /*
+ * The first call in a catch that expects a failure: a broken claim is never the failure a catch means, so an
+ * AssertionError goes on up, and any other value comes back for the catch to handle. It throws the same error, not a
+ * new one, and tells no collector again, since the assertion told them when it failed.
+ */
+export function rethrowAssertionError(error: unknown): void {
+    if(error instanceof AssertionError) {
+        throw error;
+    }
+}
+
+/*
  * Where Node is there, the async context of "a collector is listening": every assertion that fails inside work run
  * by collectAssertionFailures is told to its listener before it throws, however deep in the code it failed and
  * whatever caught it after. Read through process.getBuiltinModule, so no bundle for a browser has a Node module to
