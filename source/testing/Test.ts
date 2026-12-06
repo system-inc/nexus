@@ -3,6 +3,12 @@
  * Every file that imports it is sealed: when the file ends, it fails if it held no test case, or if it left a handle open, an
  * environment variable changed or a file written beside itself (see TestSeal.ts).
  *
+ * Its file system seal covers only file access through nexus's file-system module (source/file-system/), and only in
+ * report mode. Each case and its per-case hooks run under a policy that reads in the project (the nearest .git above
+ * the test file) and the case's temporary directories, and writes in its temporary directories; a path outside is
+ * logged on the case as "would refuse: ...", never failed. A direct node:fs call, a child process and a native addon
+ * are not seen; the nexus files that call node:fs directly are listed in source/file-system/tests/DirectFileSystemUsers.json.
+ *
  * It fails closed. A skip carries its reason, a test group that holds no test case fails, and there is no way to run one
  * test case alone from the file itself, since a committed `only` silently stops every other test; the runner's name filter does
  * that instead. Nothing here patches a global: a stand-in reaches the code under test because the test passes it in.
@@ -22,9 +28,11 @@ import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
+import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
+import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
-import type { TestFakeType } from '@nexus/source/testing/TestFake';
-import { testFake } from '@nexus/source/testing/TestFake';
+import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
+import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import { TestRandom, testRandomHash } from '@nexus/source/testing/TestRandom';
 import { TestConcurrentCasesName } from '@nexus/source/testing/TestReporter';
@@ -60,14 +68,24 @@ export class TestContext {
     private readonly concurrent: boolean;
     // The test file that registered the case, or undefined when the stack named none.
     private readonly testFile: string | undefined;
+    // Records a failure on the case, as a failed assertion is, so the case fails even when the code around it catches it.
+    private readonly recordFailure: (failure: AssertionError) => void;
     private readonly messages: string[] = [];
+    // The temporary directories the case made, which its file system seal lets it read and write.
+    private readonly madeDirectories: string[] = [];
     private clockHeld: TestManualClock | undefined;
     private randomHeld: TestRandom | undefined;
 
-    constructor(randomSeed: number, concurrent: boolean, testFile: string | undefined) {
+    constructor(
+        randomSeed: number,
+        concurrent: boolean,
+        testFile: string | undefined,
+        recordFailure: (failure: AssertionError) => void,
+    ) {
         this.randomSeed = randomSeed;
         this.concurrent = concurrent;
         this.testFile = testFile;
+        this.recordFailure = recordFailure;
     }
 
     // Says something about the case in the run's report, beside its verdict, as Go's t.Log does.
@@ -155,10 +173,16 @@ export class TestContext {
     // when the test ends.
     temporaryDirectory(): string {
         const directory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-'));
+        this.madeDirectories.push(directory);
         this.undoings.push(function() {
             NodeFileSystem.rmSync(directory, { recursive: true, force: true });
         });
         return directory;
+    }
+
+    // The temporary directories the case has made so far, in the order it made them.
+    temporaryDirectories(): readonly string[] {
+        return this.madeDirectories;
     }
 
     // Sets an environment variable for the rest of the test, or removes it when value is undefined, and puts back what
@@ -199,6 +223,19 @@ export class TestContext {
         implementation: (...values: Arguments) => Result,
     ): TestFakeType<Arguments, Result> {
         return testFake(implementation);
+    }
+
+    /*
+     * An object to pass where Interface is taken, named name in what it says, made from the members given: each given
+     * method a fake recording its calls, read as fake.calls.method. Interface is named at the call, never inferred, so
+     * a member it doesn't have is refused as the test compiles. Calling a method that wasn't given fails the case,
+     * saying which, even when the code under test catches the throw.
+     */
+    fakeOf<Interface extends object>(
+        name: string,
+        given: TestFakeGivenType<NoInfer<Interface>>,
+    ): TestFakeOfType<Interface> {
+        return testFakeOf<Interface>(name, given, this.recordFailure);
     }
 
     // Undoes everything the test made or changed, last first, every undoing running even when one before it throws.
@@ -273,7 +310,8 @@ let testsRegistered = 0;
 // The test case running now, as its body and everything the body awaits see it.
 interface RunningTestInterface {
     readonly name: string;
-    // Every assertion that failed in the case, in order, kept so a failure something caught still fails the case.
+    // Every assertion that failed in the case and every call its fakes refused, in order, kept so a failure something
+    // caught still fails the case.
     readonly failures: AssertionError[];
 }
 
@@ -462,6 +500,86 @@ function callSite(): CallSiteInterface | undefined {
         return { path, line: Number(location?.[2]), column: Number(location?.[3]) };
     }
     return undefined;
+}
+
+// The project each test file is in, found once per file.
+const projectRoots = new Map<string, string>();
+
+// The project a test file is in: the nearest folder above it holding .git, a directory or a worktree's file, or the
+// runner's working directory when there is none or the stack named no file.
+function projectRootOf(testFile: string | undefined): string {
+    if(testFile === undefined) {
+        return process.cwd();
+    }
+    const known = projectRoots.get(testFile);
+    if(known !== undefined) {
+        return known;
+    }
+    let directory = NodePath.dirname(testFile);
+    let root = process.cwd();
+    while(true) {
+        if(NodeFileSystem.existsSync(NodePath.join(directory, '.git'))) {
+            root = directory;
+            break;
+        }
+        const parent = NodePath.dirname(directory);
+        if(parent === directory) {
+            break;
+        }
+        directory = parent;
+    }
+    projectRoots.set(testFile, root);
+    return root;
+}
+
+/*
+ * A case's file system seal, in report mode: it reads in the project and the case's temporary directories, and writes
+ * in its temporary directories and, on an update run, the tests/ folder its golden files are written to. The roots are
+ * read at every check, so a temporary directory counts from when the case makes it. A path outside is logged on the case.
+ */
+function caseFileSystemPolicy(
+    name: string,
+    testFile: string | undefined,
+    testContext: TestContext,
+): FileSystemPolicyInterface {
+    const projectRoot = projectRootOf(testFile);
+    const goldenFolders =
+        process.env[updateGoldenVariable] === '1' && testFile !== undefined
+            ? [NodePath.join(NodePath.dirname(testFile), 'tests')]
+            : [];
+    return {
+        caseName: name,
+        mode: 'Report',
+        get readRoots(): readonly string[] {
+            return [projectRoot, ...testContext.temporaryDirectories()];
+        },
+        get writeRoots(): readonly string[] {
+            return [...testContext.temporaryDirectories(), ...goldenFolders];
+        },
+        record: function(line) {
+            testContext.log(line);
+        },
+    };
+}
+
+// A per-case hook's file system seal, in report mode: a hook has no temporary directories of its own, so it reads in
+// the project and writes nowhere. A path outside is said beside the case the hook ran for. node:test types a hook's
+// context as a test's or a suite's, and only a test's can say a line, which a per-case hook's always is.
+function hookFileSystemPolicy(
+    nodeTestContext: NodeTest.TestContext | NodeTest.SuiteContext,
+    hookFile: string | undefined,
+): FileSystemPolicyInterface {
+    return {
+        caseName: nodeTestContext.name,
+        mode: 'Report',
+        readRoots: [projectRootOf(hookFile)],
+        writeRoots: [],
+        record: function(line) {
+            if('diagnostic' in nodeTestContext) {
+                nodeTestContext.diagnostic(line);
+            }
+        },
+    };
 }
 
 /*
@@ -711,8 +829,15 @@ function registerCase(
             ...(timeout !== undefined ? { timeout } : {}),
         },
         async function(nodeTestContext) {
-            const testContext = new TestContext(testRandomHash(`${String(runSeed)}:${path}`), concurrent, testFile);
             const running: RunningTestInterface = { name, failures: [] };
+            const testContext = new TestContext(
+                testRandomHash(`${String(runSeed)}:${path}`),
+                concurrent,
+                testFile,
+                function(failure) {
+                    running.failures.push(failure);
+                },
+            );
             const environmentBefore = new Map(Object.entries(process.env));
             let bodyFailed = false;
             let bodyError: unknown;
@@ -723,7 +848,12 @@ function registerCase(
                     },
                     function() {
                         return runningTest.run(running, function() {
-                            return body(testContext);
+                            return runWithFileSystemPolicy(
+                                caseFileSystemPolicy(name, testFile, testContext),
+                                function() {
+                                    return body(testContext);
+                                },
+                            );
                         });
                     },
                 );
@@ -951,23 +1081,25 @@ function afterAll(hook: TestHookType): void {
     });
 }
 
-// Runs before each test case of the file, or of the test group it is called in.
+// Runs before each test case of the file, or of the test group it is called in, under the file system seal.
 function beforeEach(hook: TestHookType): void {
     if(groupSkipReason !== undefined) {
         return;
     }
-    NodeTest.beforeEach(async function() {
-        await hook();
+    const hookFile = callSite()?.path;
+    NodeTest.beforeEach(async function(nodeTestContext) {
+        await runWithFileSystemPolicy(hookFileSystemPolicy(nodeTestContext, hookFile), hook);
     });
 }
 
-// Runs after each test case of the file, or of the test group it is called in.
+// Runs after each test case of the file, or of the test group it is called in, under the file system seal.
 function afterEach(hook: TestHookType): void {
     if(groupSkipReason !== undefined) {
         return;
     }
-    NodeTest.afterEach(async function() {
-        await hook();
+    const hookFile = callSite()?.path;
+    NodeTest.afterEach(async function(nodeTestContext) {
+        await runWithFileSystemPolicy(hookFileSystemPolicy(nodeTestContext, hookFile), hook);
     });
 }
 

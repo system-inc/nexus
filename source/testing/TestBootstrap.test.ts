@@ -333,6 +333,18 @@ const runs = {
             '});',
         ].join('\n'),
     ),
+    // A fake of an interface called on a method it wasn't given, by code that swallows the throw.
+    fakeOfRefusesCaught: runPlanted(
+        'FakeOfRefusesCaught',
+        [
+            'interface ClaudeInterface { ask(prompt: string): string; stream(prompt: string): string; }',
+            "function streamSwallowing(claude: ClaudeInterface): string { try { return claude.stream('hi'); } catch { return 'swallowed'; } }",
+            "Test.case('streams through a fake without stream', function(testContext) {",
+            "    const claude = testContext.fakeOf<ClaudeInterface>('claude', { ask: function(prompt) { return prompt; } });",
+            "    Assert.equal(streamSwallowing(claude), 'swallowed');",
+            '});',
+        ].join('\n'),
+    ),
     // A table's rows are each a case, and a failing row is named on the path under the table's own name.
     table: runPlanted(
         'Table',
@@ -900,6 +912,19 @@ void NodeTest.describe('the test context', function() {
         NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
         NodeAssert.equal(unitOutcome(run), 'Passed');
     });
+
+    void NodeTest.test(
+        "fails the case when a fake's method it wasn't given is called, even when the caller catches it",
+        async function() {
+            const run = await runs.fakeOfRefusesCaught;
+            NodeAssert.equal(run.exitCode, 1);
+            NodeAssert.equal(unitOutcome(run), 'Failed');
+            NodeAssert.match(
+                failureMessages(run),
+                /^`claude\.stream` was called, and the fake doesn't have it\nThe assertion's throw was caught/u,
+            );
+        },
+    );
 });
 
 void NodeTest.describe('the reporter', function() {
