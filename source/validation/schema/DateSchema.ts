@@ -2,6 +2,7 @@
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Class - DateSchema
 // Schema for validating Date values with date-specific validators
@@ -17,7 +18,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
                 return parsed;
             }
         }
-        throw new Error('Not a valid date');
+        throw new SchemaParseError('Not a valid date');
     }
 
     readonly typeName = 'date';

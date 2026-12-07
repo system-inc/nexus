@@ -7,6 +7,7 @@ import type {
     ValidatorMessageOverridesArgumentType,
     ValidatorType,
 } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*
  * A schema is one declaration read two ways.
@@ -41,7 +42,8 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     protected validators: readonly SchemaValidatorInterface[] = [];
     protected defaultValue?: TOutput;
 
-    // Abstract methods that each schema type must implement
+    // Abstract methods that each schema type must implement. parse throws a SchemaParseError for a value not of the
+    // schema's type, the one throw a check or a validate reads as that value's refusal.
     abstract parse(value: unknown): TOutput;
     abstract readonly typeName: string;
 
@@ -101,8 +103,11 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
             this.parse(value);
             return true;
         }
-        catch {
-            return false;
+        catch(error) {
+            if(error instanceof SchemaParseError) {
+                return false;
+            }
+            throw error;
         }
     }
 
@@ -155,7 +160,10 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         try {
             result.value = this.parse(value);
         }
-        catch {
+        catch(error) {
+            if(!(error instanceof SchemaParseError)) {
+                throw error;
+            }
             result.valid = false;
             const receivedType = typeof value;
             result.errors.push({

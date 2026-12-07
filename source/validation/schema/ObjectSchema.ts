@@ -2,6 +2,7 @@
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 import { BaseSchema, type OptionalSchema, type SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
 import type { SchemaValidationResultInterface } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Type - ObjectShape
 // Shape definition for object schemas - a record of field names to their schemas
@@ -54,7 +55,7 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
 
     parse(value: unknown): ObjectSchemaOutputType<T> {
         if(typeof value !== 'object' || value === null || Array.isArray(value)) {
-            throw new Error('Not an object');
+            throw new SchemaParseError('Not an object');
         }
         return value as ObjectSchemaOutputType<T>;
     }
@@ -95,7 +96,10 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
         try {
             result.value = this.parse(value);
         }
-        catch {
+        catch(error) {
+            if(!(error instanceof SchemaParseError)) {
+                throw error;
+            }
             const receivedType = typeof value;
             result.valid = false;
             result.errors.push({

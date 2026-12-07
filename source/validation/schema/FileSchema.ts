@@ -2,6 +2,7 @@
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Class - FileSchema
 // Schema for validating File objects with MIME type and size constraints
@@ -12,7 +13,7 @@ export class FileSchema extends BaseSchema<File, File> {
 
     parse(value: unknown): File {
         if(!(value instanceof File)) {
-            throw new Error('Not a File.');
+            throw new SchemaParseError('Not a File.');
         }
         return value;
     }

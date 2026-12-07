@@ -1,6 +1,7 @@
 // Dependencies - Nexus
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 import { BaseSchema, type SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*
  * Class - RecordSchema
@@ -16,7 +17,7 @@ export class RecordSchema<TValueSchema extends BaseSchema<unknown>> extends Base
 
     parse(value: unknown): Record<string, SchemaOutputType<TValueSchema>> {
         if(!this.checkStructure(value)) {
-            throw new Error('Not a record of the expected values');
+            throw new SchemaParseError('Not a record of the expected values');
         }
         // Every own value passed the value schema's check, so each is its output
         return value as Record<string, SchemaOutputType<TValueSchema>>;

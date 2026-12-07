@@ -5,6 +5,7 @@ import type {
     SchemaValidationResultInterface,
     ValidatorMessageOverridesArgumentType,
 } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Class - ArraySchema
 // Schema for validating arrays with item-level validation. Typed by its item schema rather than the item
@@ -19,7 +20,7 @@ export class ArraySchema<TItemSchema extends BaseSchema<unknown>> extends BaseSc
 
     parse(value: unknown): SchemaOutputType<TItemSchema>[] {
         if(!Array.isArray(value)) {
-            throw new Error('Not an array.');
+            throw new SchemaParseError('Not an array.');
         }
         return value as SchemaOutputType<TItemSchema>[];
     }
@@ -89,7 +90,10 @@ export class ArraySchema<TItemSchema extends BaseSchema<unknown>> extends BaseSc
         try {
             result.value = this.parse(value);
         }
-        catch {
+        catch(error) {
+            if(!(error instanceof SchemaParseError)) {
+                throw error;
+            }
             const receivedType = typeof value;
             result.valid = false;
             result.errors.push({

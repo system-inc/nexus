@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { BaseSchema, type SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*
  * Class - UnionSchema
@@ -15,7 +16,7 @@ export class UnionSchema<const TMembers extends readonly BaseSchema<unknown>[]> 
 
     parse(value: unknown): SchemaOutputType<TMembers[number]> {
         if(!this.checkStructure(value)) {
-            throw new Error(`Not any of ${this.members.map((member) => member.typeName).join(', ')}`);
+            throw new SchemaParseError(`Not any of ${this.members.map((member) => member.typeName).join(', ')}`);
         }
         // The member that passed narrows it to its own output, which is one arm of this union
         return value as SchemaOutputType<TMembers[number]>;

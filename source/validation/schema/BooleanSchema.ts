@@ -2,13 +2,14 @@
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Class - BooleanSchema
 // Schema for validating boolean values
 export class BooleanSchema extends BaseSchema<boolean, boolean> {
     parse(value: unknown): boolean {
         if(typeof value !== 'boolean') {
-            throw new Error('Not a boolean');
+            throw new SchemaParseError('Not a boolean');
         }
         return value;
     }

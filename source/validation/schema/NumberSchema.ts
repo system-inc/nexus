@@ -2,13 +2,14 @@
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Class - NumberSchema
 // Schema for validating number values with various number-specific validators
 export class NumberSchema extends BaseSchema<number, number> {
     parse(value: unknown): number {
         if(typeof value !== 'number' || isNaN(value)) {
-            throw new Error('Not a number');
+            throw new SchemaParseError('Not a number');
         }
         return value;
     }

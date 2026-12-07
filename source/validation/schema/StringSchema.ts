@@ -3,6 +3,7 @@ import { isEmailAddress, isUsername } from '@nexus/source/validation/StringForm'
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*
  * Type - UniquenessOutcome
@@ -25,7 +26,7 @@ export type UniquenessOutcomeType = 'Available' | 'Taken' | 'Forbidden' | 'Inval
 export class StringSchema extends BaseSchema<string, string> {
     parse(value: unknown): string {
         if(typeof value !== 'string') {
-            throw new Error('Not a string');
+            throw new SchemaParseError('Not a string');
         }
         return value;
     }

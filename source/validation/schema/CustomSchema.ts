@@ -1,6 +1,7 @@
 // Dependencies - Nexus
 import type { GuardType } from '@nexus/source/validation/Guard';
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*
  * Class - CustomSchema
@@ -18,7 +19,7 @@ export class CustomSchema<TValue> extends BaseSchema<TValue> {
 
     parse(value: unknown): TValue {
         if(!this.guard(value)) {
-            throw new Error(`Not a ${this.typeName}`);
+            throw new SchemaParseError(`Not a ${this.typeName}`);
         }
         return value;
     }
