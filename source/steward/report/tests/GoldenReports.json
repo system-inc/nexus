@@ -1207,5 +1207,72 @@
                 }
             ]
         }
+    },
+    {
+        "name": "ReadsACutThatPassed",
+        "description": "A Cut judges the commit a release will be cut from, the base itself, so its Begin names Cut and the base as the commit judged and the one the steward was built from; a step the project doesn't run on a cut is Skipped with its reason, there is no FirstParent, and no Landing.",
+        "form": "Log",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIiwiY29tbWl0IjoiZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTBmZWRjYmE5OCIsImJhc2UiOiJmZWRjYmE5ODc2NTQzMjEwZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4IiwiYnVpbHRGcm9tIjoiZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTBmZWRjYmE5OCIsImV2ZW50IjoiQ3V0In0=\nsteward-report: 2 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiQnVpbGQiLCJwaGFzZSI6IkJ1aWxkIn0=\nsteward-report: 3 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkJ1aWxkIiwicGhhc2UiOiJCdWlsZCIsIm91dGNvbWUiOiJQYXNzZWQiLCJzZWNvbmRzIjo0MS4yfQ==\nsteward-report: 4 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiTGludCIsInBoYXNlIjoiQ2hlY2sifQ==\nsteward-report: 5 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IkxpbnQiLCJwaGFzZSI6IkNoZWNrIiwib3V0Y29tZSI6IlNraXBwZWQiLCJzZWNvbmRzIjowLCJyZWFzb24iOiJhIGN1dCBydW5zIG9ubHkgdGhlIGJ1aWxkIGFuZCB0aGUgdGVzdHMifQ==\nsteward-report: 6 1/1 eyJ0eXBlIjoiU3RlcFN0YXJ0ZWQiLCJuYW1lIjoiVGVzdHMiLCJwaGFzZSI6IlRlc3QifQ==\nsteward-report: 7 1/1 eyJ0eXBlIjoiU3RlcEVuZGVkIiwibmFtZSI6IlRlc3RzIiwicGhhc2UiOiJUZXN0Iiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjc3OC4zfQ==\nsteward-report: 8 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjgyMC4xfQ==\nsteward-report-end: 8 4895ae7c203fc39418a014e1ee80206ece6f61efd9605c31d1843c3dfaa56ec1\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "fedcba9876543210fedcba9876543210fedcba98",
+                    "base": "fedcba9876543210fedcba9876543210fedcba98",
+                    "builtFrom": "fedcba9876543210fedcba9876543210fedcba98",
+                    "event": "Cut"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Build",
+                    "phase": "Build"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Build",
+                    "phase": "Build",
+                    "outcome": "Passed",
+                    "seconds": 41.2
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Lint",
+                    "phase": "Check"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Lint",
+                    "phase": "Check",
+                    "outcome": "Skipped",
+                    "seconds": 0,
+                    "reason": "a cut runs only the build and the tests"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 778.3
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 820.1
+                }
+            ]
+        }
     }
 ]

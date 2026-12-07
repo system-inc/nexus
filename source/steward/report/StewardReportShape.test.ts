@@ -447,8 +447,8 @@ Test.group("Begin's steps", function() {
 });
 
 Test.group("Begin's event", function() {
-    Test.case('`Begin` names each event a runner sets, Proof among them', function() {
-        for(const event of ['Land', 'Proof', 'Fill', 'Push', 'Ask']) {
+    Test.case('`Begin` names each event a runner sets, Proof and Cut among them', function() {
+        for(const event of ['Land', 'Proof', 'Fill', 'Cut', 'Push', 'Ask']) {
             expectReads(replacedAt(GreenVerify, 0, beginWith(`"event":"${event}"`)), 0, 'Passed');
         }
     });

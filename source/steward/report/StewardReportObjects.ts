@@ -39,14 +39,17 @@ export type MeasurementType = 'Measured' | 'Unchanged' | 'NotQuiet';
 // The type a declaration says one of an event's fields holds.
 export type FieldType = 'String' | 'Number' | 'Boolean';
 
-// A run event: what started the run, as a runner says it in STEWARD_EVENT and Begin names it, never an event a
-// project records. Land judges a candidate before it lands, Proof judges a candidate for a merge that may never land
-// and lands nothing, Fill judges the base itself to warm what's kept, Push runs after a change landed, and Ask is a
-// run asked for by hand, the run event when none is given.
-export type StewardRunEventType = 'Land' | 'Proof' | 'Fill' | 'Push' | 'Ask';
+/*
+ * A run event: what started the run, as a runner says it in STEWARD_EVENT and Begin names it, never an event a
+ * project records. Land judges a candidate before it lands, Proof judges a candidate for a merge that may never land
+ * and lands nothing, Fill judges the base itself to warm what's kept, Cut judges the base itself as the commit a
+ * release will be cut from and lands nothing, Push runs after a change landed, and Ask is a run asked for by hand, the
+ * run event when none is given.
+ */
+export type StewardRunEventType = 'Land' | 'Proof' | 'Fill' | 'Cut' | 'Push' | 'Ask';
 
 // The run events in the order Commands.md's Inputs lists them, the order a refusal names them in.
-export const StewardRunEvents: readonly StewardRunEventType[] = ['Land', 'Proof', 'Fill', 'Push', 'Ask'];
+export const StewardRunEvents: readonly StewardRunEventType[] = ['Land', 'Proof', 'Fill', 'Cut', 'Push', 'Ask'];
 
 // The first object of every report, and only there. Its format and version are this library's, StewardReport
 // version 1, so they are written for the caller and never set by hand.

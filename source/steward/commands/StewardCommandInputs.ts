@@ -156,7 +156,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableEvent} is ${JSON.stringify(eventText)}, and an event is Land, Proof, Fill, Push or Ask`,
+                problem: `${VariableEvent} is ${JSON.stringify(eventText)}, and an event is Land, Proof, Fill, Cut, Push or Ask`,
             };
         }
         event = known;
@@ -166,6 +166,14 @@ export function readInputs(
         return {
             inputs: none,
             problem: `${VariableCandidate} is ${JSON.stringify(candidate)}, and a commit is 40 lowercase hex digits`,
+        };
+    }
+    // A Cut judges one commit a release will be cut from, the base itself, so a candidate beside it would name a second
+    // commit to judge.
+    if(event === 'Cut' && candidate !== undefined) {
+        return {
+            inputs: none,
+            problem: `${VariableEvent} is Cut and ${VariableCandidate} is set, and a cut judges only the commit ${VariableBase} names, never a candidate`,
         };
     }
     const base = variables.get(VariableBase);

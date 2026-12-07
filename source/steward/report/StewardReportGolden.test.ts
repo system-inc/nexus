@@ -79,6 +79,7 @@ const goldenReportRows = [
     { name: 'ReadsALandThatNamesItsEvent' },
     { name: 'RefusesAnEventOutsideItsSet' },
     { name: 'ReadsTheStandardTestCounts' },
+    { name: 'ReadsACutThatPassed' },
 ];
 
 function isJsonObject(value: StrictJsonValueType | undefined): value is JsonObjectType {

@@ -306,6 +306,8 @@ Test.table<OffLandRowInterface>(
             name: 'not on a Fill',
             variables: { STEWARD_EVENT: 'Fill', STEWARD_BASE: ExampleBaseA, STEWARD_CANDIDATE: ExampleBaseB },
         },
+        // A Cut judges the base itself and names no candidate, so there is no merge, and no `HEAD` to read.
+        { name: 'not on a Cut', variables: { STEWARD_EVENT: 'Cut', STEWARD_BASE: ExampleBaseA } },
         { name: 'not on an Ask', variables: { STEWARD_BASE: ExampleBaseA, STEWARD_CANDIDATE: ExampleBaseB } },
     ],
     async function(_, row) {

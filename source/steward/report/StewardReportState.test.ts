@@ -134,10 +134,11 @@ Test.group('objects where their type may not be', function() {
         );
     });
 
-    // Only a Land lands, so a Landing in a report whose Begin names another event, a Proof among them, is misplaced,
-    // and a reader never takes a proof for a land's green. A Begin naming Land, or naming no event, may hold one.
-    Test.case('a Landing in a proof report is misplaced', function() {
-        for(const event of ['Proof', 'Fill', 'Push', 'Ask']) {
+    // Only a Land lands, so a Landing in a report whose Begin names another event, a Proof or a Cut among them, is
+    // misplaced, and a reader never takes a proof or a cut for a land's green. A Begin naming Land, or naming no event,
+    // may hold one.
+    Test.case('a Landing in a proof or a cut report is misplaced', function() {
+        for(const event of ['Proof', 'Fill', 'Cut', 'Push', 'Ask']) {
             expectLog(
                 framedLog(inserted(replacedAt(GreenVerify, 0, beginWithEvent(event)), 6, VerifyLanding)),
                 { exit: 0 },
