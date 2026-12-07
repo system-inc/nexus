@@ -20,7 +20,10 @@ import type { StandardInputGestureType } from '@nexus/source/system/standard-str
 import { createStandardInputGestures } from '@nexus/source/system/standard-streams/StandardInputGestures';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
-// What listening needs of the input: process.stdin's shape, which a test meets with a stand-in.
+/*
+ * What listening needs of the input: process.stdin's shape, which a test meets with a stand-in. Its members are
+ * spelled as Node spells them (`isTTY`, `isRaw`, `setRawMode`, `readableFlowing`), so process.stdin fits as it is.
+ */
 export interface StandardInputListeningInputInterface {
     // Whether the input is a terminal, which alone has a raw mode. A pipe is read as it is.
     readonly isTTY?: boolean;
