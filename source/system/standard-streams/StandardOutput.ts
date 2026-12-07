@@ -1,0 +1,47 @@
+/*
+ * Writing to standard output, the stream a command answers on: StandardOutput, one of the three standard streams beside
+ * StandardInput and StandardError. What a person reads goes here, and what a program reads from a pipe; a refusal or a
+ * warning goes to StandardError, so a pipe carries only the answer.
+ */
+
+// Dependencies - Node
+import * as NodeTty from 'node:tty';
+
+// Standard output's descriptor.
+const standardOutputDescriptor = 1;
+
+// The size of the terminal standard output draws on, in character cells.
+export interface StandardOutputWindowInterface {
+    readonly columns: number;
+    readonly rows: number;
+}
+
+export interface StandardOutputInterface {
+    // Writes text as UTF-8, or bytes as they are, with nothing added.
+    readonly write: (content: string | Uint8Array) => void;
+    // Writes text and a line feed after it; with no text, an empty line.
+    readonly writeLine: (text?: string) => void;
+    // Whether standard output is a terminal a person reads, rather than a pipe or a file.
+    readonly isTerminal: () => boolean;
+    // The terminal's size, or undefined when standard output is no terminal and so has none.
+    readonly window: () => StandardOutputWindowInterface | undefined;
+}
+
+export const StandardOutput: StandardOutputInterface = {
+    write: function(content: string | Uint8Array): void {
+        process.stdout.write(content);
+    },
+    writeLine: function(text = ''): void {
+        process.stdout.write(`${text}\n`);
+    },
+    isTerminal: function(): boolean {
+        // The system's own answer for the descriptor: `process.stdout.isTTY` is typed a boolean but is undefined on a pipe.
+        return NodeTty.isatty(standardOutputDescriptor);
+    },
+    window: function(): StandardOutputWindowInterface | undefined {
+        if(!NodeTty.isatty(standardOutputDescriptor)) {
+            return undefined;
+        }
+        return { columns: process.stdout.columns, rows: process.stdout.rows };
+    },
+};

@@ -1,8 +1,10 @@
 /*
- * What a command was handed on its standard input, read whole, through the house's file system: StandardInput, each
- * call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than throwing. Reading waits until
- * the input ends, so a command that reads it while a person is at the terminal waits for them to end it; a caller that
- * mustn't wait asks whether the input is a terminal first.
+ * What a command was handed on its standard input, read whole: StandardInput, one of the three standard streams beside
+ * StandardOutput and StandardError, each call answering a result in Adamic's host shape rather than throwing, with the
+ * file system's failure kinds (see FileSystemResult.ts), since a refused read of a descriptor fails as a file's does.
+ * Reading waits until the input ends, so a command that reads it while a person is at the terminal waits for them to
+ * end it; a caller that mustn't wait asks whether the input is a terminal first. Reading key by key as a person types
+ * is StandardInputListening's.
  */
 
 // Dependencies - Node
