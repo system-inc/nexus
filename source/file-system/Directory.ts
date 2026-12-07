@@ -10,6 +10,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import type { FileKindType } from '@nexus/source/file-system/File';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
@@ -87,8 +88,12 @@ function isOtherThanDirectoryThere(path: string): boolean {
     try {
         return NodeFileSystem.statSync(path, { throwIfNoEntry: false })?.isDirectory() === false;
     }
-    catch {
-        return false;
+    catch(error) {
+        // A path the system can't look at, as one through a file or a loop of links, says nothing is there.
+        if(isErrorNumberException(error) && typeof error.code === 'string') {
+            return false;
+        }
+        throw error;
     }
 }
 
@@ -120,6 +125,7 @@ export const Directory: DirectoryInterface = {
             return { outcome: 'Success', entries: entries.sort(byName) };
         }
         catch(error) {
+            rethrowIfBug(error);
             return fileSystemFailure(error, 'List', path, { codeMeanings: { ENOTDIR: 'NotDirectory' } });
         }
     },
@@ -139,6 +145,7 @@ export const Directory: DirectoryInterface = {
                 return { outcome: 'Success', created: created !== undefined };
             }
             catch(error) {
+                rethrowIfBug(error);
                 return fileSystemFailure(error, 'Create', path, { codeMeanings: directoryCodeMeanings });
             }
         }
@@ -146,6 +153,7 @@ export const Directory: DirectoryInterface = {
             NodeFileSystem.mkdirSync(NodePath.dirname(path), { recursive: true, ...mode });
         }
         catch(error) {
+            rethrowIfBug(error);
             return fileSystemFailure(error, 'Create', path, { codeMeanings: directoryCodeMeanings });
         }
         try {
@@ -153,6 +161,7 @@ export const Directory: DirectoryInterface = {
             return { outcome: 'Success', created: true };
         }
         catch(error) {
+            rethrowIfBug(error);
             // `EEXIST` is the answer a lock's caller wants when a directory is there, and a mistake when a file is.
             const fileThere =
                 isErrorNumberException(error) && error.code === 'EEXIST' && isOtherThanDirectoryThere(path);
@@ -177,6 +186,7 @@ export const Directory: DirectoryInterface = {
             status = NodeFileSystem.lstatSync(path, { throwIfNoEntry: false });
         }
         catch(error) {
+            rethrowIfBug(error);
             // A path through something that isn't a directory has nothing at it.
             if(isErrorNumberException(error) && error.code === 'ENOTDIR') {
                 return { outcome: 'Success', removed: false };
@@ -200,6 +210,7 @@ export const Directory: DirectoryInterface = {
             return { outcome: 'Success', removed: true };
         }
         catch(error) {
+            rethrowIfBug(error);
             // Removed by someone else between the look and the remove, the goal holds.
             if(isErrorNumberException(error) && error.code === 'ENOENT') {
                 return { outcome: 'Success', removed: false };
@@ -216,6 +227,7 @@ export const Directory: DirectoryInterface = {
             return { outcome: 'Success', path: NodeFileSystem.mkdtempSync(prefix) };
         }
         catch(error) {
+            rethrowIfBug(error);
             return fileSystemFailure(error, 'CreateTemporary', prefix);
         }
     },

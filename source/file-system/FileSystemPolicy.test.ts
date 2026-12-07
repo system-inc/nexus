@@ -294,6 +294,55 @@ Test.group('FileSystemPolicy', function() {
         });
 
         Test.case(
+            'refuses a writer, a child, times, a flush and a hard link outside, and opens nothing',
+            function(testContext) {
+                const places = sealedPlaces(testContext);
+                const outside = NodePath.join(places.outside, 'Sample.txt');
+                const inside = NodePath.join(places.inside, 'Link.txt');
+                Assert.succeeded(File.write(outside, 'theirs'));
+                const statusBefore = File.status(outside);
+                Assert.succeeded(statusBefore);
+                const start = testContext.fake(function(descriptor: number): number {
+                    return descriptor;
+                });
+
+                const answers = runSealed(places, 'Refuse', function() {
+                    return [
+                        File.openWriter(outside, { append: true }),
+                        File.openForChild(outside, start),
+                        File.setTimes(outside, { accessedAtInMilliseconds: 0, modifiedAtInMilliseconds: 0 }),
+                        File.flushToDisk(outside),
+                        // A write through the new name would change the outside file, so its existing end is refused.
+                        File.createHardLink(outside, inside),
+                        File.freeBytes(outside),
+                    ];
+                });
+
+                Assert.equal(
+                    answers.map(function(answer) {
+                        return answer.outcome === 'Failure' ? answer.message.split(':')[0] : answer.outcome;
+                    }),
+                    [
+                        `cannot append to ${outside}`,
+                        `cannot write ${outside}`,
+                        `cannot set the times of ${outside}`,
+                        `cannot flush ${outside}`,
+                        `cannot link ${outside}`,
+                        `cannot read the free space of the volume holding ${outside}`,
+                    ],
+                );
+                Assert.empty(start.calls);
+                Assert.true(File.missing(inside));
+                Assert.equal(File.readText(outside), { outcome: 'Success', text: 'theirs' });
+                Assert.has(File.status(outside), {
+                    outcome: 'Success',
+                    modifiedAtInMilliseconds: statusBefore.modifiedAtInMilliseconds,
+                });
+                Assert.count(places.lines, 6);
+            },
+        );
+
+        Test.case(
             'answers false from exists and true from missing for a path outside, even one that is there',
             function(testContext) {
                 const places = sealedPlaces(testContext);

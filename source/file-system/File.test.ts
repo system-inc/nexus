@@ -4,7 +4,9 @@
  */
 
 // Dependencies - Node
+import * as NodeChildProcess from 'node:child_process';
 import * as NodeFileSystem from 'node:fs';
+import * as NodeModule from 'node:module';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -12,6 +14,7 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
 // Writes text at path, asserting the write succeeded, for a case's setup.
@@ -104,15 +107,19 @@ Test.group('File', function() {
             });
         });
 
-        Test.case('fails Other for a path holding a NUL', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'a\0b');
+        Test.case(
+            'throws on the TypeError node:fs gives a path holding a NUL, a wrong argument and so a bug',
+            function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'a\0b');
 
-            Assert.has(File.readText(path), {
-                outcome: 'Failure',
-                failure: 'Other',
-                code: 'ERR_INVALID_ARG_VALUE',
-            });
-        });
+                Assert.throws(
+                    function() {
+                        return File.readText(path);
+                    },
+                    { name: 'TypeError', message: /null bytes/u },
+                );
+            },
+        );
     });
 
     Test.group('readBytes', function() {
@@ -561,13 +568,13 @@ Test.group('File, ranges, links and watches', function() {
 
             Assert.throws(
                 function() {
-                    File.readByteRange(path, { fromByte: -1, length: 1 });
+                    return File.readByteRange(path, { fromByte: -1, length: 1 });
                 },
                 { name: 'RangeError' },
             );
             Assert.throws(
                 function() {
-                    File.readByteRange(path, { fromByte: 0, length: 1.5 });
+                    return File.readByteRange(path, { fromByte: 0, length: 1.5 });
                 },
                 { name: 'RangeError' },
             );
@@ -686,6 +693,567 @@ Test.group('File, ranges, links and watches', function() {
             });
             Assert.failed(watch, { message: `cannot watch ${path}: no such file` });
             Assert.equal(watch.failure, 'Missing');
+        });
+    });
+});
+
+// The CommonJS exports behind node:fs. Its ESM namespace is sealed, so a function is stood in here and pushed into the
+// live bindings File.ts reads by syncBuiltinESMExports, as LoomUnitBox.test.ts does for node:child_process. A write
+// stream reaches this object itself, so a stand-in for its writes needs no push.
+function isFileSystemModule(value: unknown): value is typeof NodeFileSystem {
+    return typeof value === 'object' && value !== null && 'fsyncSync' in value && 'write' in value;
+}
+const fileSystemExports: unknown = NodeModule.createRequire(import.meta.url)('node:fs');
+
+/*
+ * What one flush to disk was given: a file or a directory, by its inode, which a rename keeps, and for a directory the
+ * names it held then, since a flush only keeps the names already there.
+ */
+type FlushType =
+    | { readonly type: 'File'; readonly inode: number }
+    | { readonly type: 'Directory'; readonly inode: number; readonly names: readonly string[] };
+
+// A system error as Node throws one, carrying its code.
+function systemError(code: string): Error {
+    return Object.assign(new Error(`${code}: stood in by the test`), { code });
+}
+
+// The inode at path, which names the file whatever name it has.
+function inodeAt(path: string): number {
+    return NodeFileSystem.statSync(path).ino;
+}
+
+/*
+ * Records every flush to disk File makes until the test ends, oldest first, then flushes as the system would, unless
+ * refuseWith names a code for that kind of flush, which it throws instead. A directory's descriptor names no path, so
+ * a flush of the case's directory lists its names from the path given, and any other directory's lists none.
+ */
+function recordFlushes(
+    testContext: TestContext,
+    directory: string,
+    refuseWith?: (type: FlushType['type']) => string | undefined,
+): readonly FlushType[] {
+    Assert.true(isFileSystemModule(fileSystemExports), 'node:fs has no fsyncSync to stand in');
+    const fsyncSync = fileSystemExports.fsyncSync;
+    const flushes: FlushType[] = [];
+    fileSystemExports.fsyncSync = function(descriptor: number): void {
+        const status = NodeFileSystem.fstatSync(descriptor);
+        const type = status.isDirectory() ? 'Directory' : 'File';
+        if(type === 'File') {
+            flushes.push({ type, inode: status.ino });
+        }
+        else {
+            flushes.push({
+                type,
+                inode: status.ino,
+                names: status.ino === inodeAt(directory) ? namesIn(directory) : [],
+            });
+        }
+        const code = refuseWith?.(type);
+        if(code !== undefined) {
+            throw systemError(code);
+        }
+        fsyncSync(descriptor);
+    };
+    NodeModule.syncBuiltinESMExports();
+    testContext.afterTest(function() {
+        fileSystemExports.fsyncSync = fsyncSync;
+        NodeModule.syncBuiltinESMExports();
+    });
+    return flushes;
+}
+
+// Whether a descriptor is still open in this process.
+function isOpen(descriptor: number): boolean {
+    try {
+        NodeFileSystem.fstatSync(descriptor);
+        return true;
+    }
+    catch(error) {
+        Assert.has(error, { code: 'EBADF' });
+        return false;
+    }
+}
+
+// Runs a child Node that writes text to its standard output, the descriptor it is handed, and waits for it to end.
+function runChildWriting(descriptor: number, text: string): void {
+    const child = NodeChildProcess.spawnSync(
+        process.execPath,
+        ['--eval', `process.stdout.write(${JSON.stringify(text)})`],
+        { stdio: ['ignore', descriptor, 'ignore'] },
+    );
+    Assert.equal(child.status, 0);
+}
+
+Test.group('File, durable writes, writers, children and times', function() {
+    Test.group('write durable', function() {
+        Test.case('flushes the file, then the directory that holds its name', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const path = NodePath.join(directory, 'Kept.json');
+            writeText(path, 'old, and longer');
+            const flushes = recordFlushes(testContext, directory);
+
+            Assert.equal(File.write(path, 'new', { durable: true, permissions: 0o600 }), { outcome: 'Success' });
+
+            Assert.equal(textAt(path), 'new');
+            Assert.equal(flushes, [
+                { type: 'File', inode: inodeAt(path) },
+                { type: 'Directory', inode: inodeAt(directory), names: ['Kept.json'] },
+            ]);
+        });
+
+        Test.case(
+            'with atomic, flushes the writing file before it takes the name, then the directory',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const path = NodePath.join(directory, 'Kept.json');
+                writeText(path, 'old');
+                const flushes = recordFlushes(testContext, directory);
+
+                Assert.succeeded(File.write(path, 'new', { atomic: true, durable: true, permissions: 0o600 }));
+
+                Assert.equal(textAt(path), 'new');
+                Assert.has(File.status(path), { outcome: 'Success', permissions: 0o600 });
+                Assert.equal(namesIn(directory), ['Kept.json']);
+                // The writing file's inode is the one the name holds now, so the flush was of the content renamed in, and
+                // the directory was flushed once the name held it and the writing name was gone.
+                Assert.equal(flushes, [
+                    { type: 'File', inode: inodeAt(path) },
+                    { type: 'Directory', inode: inodeAt(directory), names: ['Kept.json'] },
+                ]);
+            },
+        );
+
+        Test.case(
+            'with atomic and onlyIfMissing, links the flushed file in, and leaves a taken name as it was',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const path = NodePath.join(directory, 'Journal.json');
+                const flushes = recordFlushes(testContext, directory);
+
+                Assert.succeeded(File.write(path, 'mine', { atomic: true, onlyIfMissing: true, durable: true }));
+                Assert.has(File.write(path, 'again', { atomic: true, onlyIfMissing: true, durable: true }), {
+                    outcome: 'Failure',
+                    failure: 'AlreadyExists',
+                });
+
+                Assert.equal(textAt(path), 'mine');
+                Assert.equal(namesIn(directory), ['Journal.json']);
+                Assert.equal(flushes.slice(0, 2), [
+                    { type: 'File', inode: inodeAt(path) },
+                    { type: 'Directory', inode: inodeAt(directory), names: ['Journal.json'] },
+                ]);
+            },
+        );
+
+        Test.case('flushes nothing without durable', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const flushes = recordFlushes(testContext, directory);
+
+            Assert.succeeded(File.write(NodePath.join(directory, 'Plain.txt'), 'text'));
+            Assert.succeeded(File.write(NodePath.join(directory, 'Atomic.txt'), 'text', { atomic: true }));
+
+            Assert.empty(flushes);
+        });
+
+        Test.case('succeeds when the file system says it cannot flush a directory', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const path = NodePath.join(directory, 'Kept.json');
+            recordFlushes(testContext, directory, function(type) {
+                return type === 'Directory' ? 'EINVAL' : undefined;
+            });
+
+            Assert.succeeded(File.write(path, 'new', { atomic: true, durable: true }));
+            Assert.succeeded(File.write(path, 'newer', { durable: true }));
+
+            Assert.equal(textAt(path), 'newer');
+        });
+
+        Test.case(
+            'fails when the file cannot be flushed, and leaves nothing a reader could take for whole',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const atomicPath = NodePath.join(directory, 'Atomic.json');
+                const newPath = NodePath.join(directory, 'New.json');
+                writeText(atomicPath, 'old');
+                recordFlushes(testContext, directory, function(type) {
+                    return type === 'File' ? 'EIO' : undefined;
+                });
+
+                Assert.equal(File.write(atomicPath, 'new', { atomic: true, durable: true }), {
+                    outcome: 'Failure',
+                    failure: 'Other',
+                    message: `cannot write ${atomicPath}: failed (EIO)`,
+                    path: atomicPath,
+                    code: 'EIO',
+                });
+                Assert.has(File.write(newPath, 'new', { onlyIfMissing: true, durable: true }), {
+                    outcome: 'Failure',
+                    code: 'EIO',
+                });
+
+                Assert.equal(textAt(atomicPath), 'old');
+                Assert.equal(namesIn(directory), ['Atomic.json']);
+            },
+        );
+    });
+
+    Test.group('flushToDisk', function() {
+        Test.case('flushes a file and a directory', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const path = NodePath.join(directory, 'Database.db');
+            writeText(path, 'pages');
+            const flushes = recordFlushes(testContext, directory);
+
+            Assert.equal(File.flushToDisk(path), { outcome: 'Success' });
+            Assert.equal(File.flushToDisk(directory), { outcome: 'Success' });
+
+            Assert.equal(flushes, [
+                { type: 'File', inode: inodeAt(path) },
+                { type: 'Directory', inode: inodeAt(directory), names: ['Database.db'] },
+            ]);
+        });
+
+        Test.case(
+            'succeeds for a directory the file system cannot flush, and fails for such a file',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const path = NodePath.join(directory, 'Database.db');
+                writeText(path, 'pages');
+                recordFlushes(testContext, directory, function() {
+                    return 'EINVAL';
+                });
+
+                Assert.succeeded(File.flushToDisk(directory));
+                Assert.failed(File.flushToDisk(path), { message: `cannot flush ${path}: failed (EINVAL)` });
+            },
+        );
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+
+            Assert.equal(File.flushToDisk(path), {
+                outcome: 'Failure',
+                failure: 'Missing',
+                message: `cannot flush ${path}: no such file`,
+                path,
+                code: 'ENOENT',
+            });
+        });
+    });
+
+    Test.group('openWriter', function() {
+        Test.case('writes pieces in order, replacing what the file held', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Export.jsonl');
+            writeText(path, 'an earlier export, longer than this one');
+
+            const opened = File.openWriter(path);
+            Assert.succeeded(opened);
+            opened.writer.write('{"one":1}\n');
+            opened.writer.write(new TextEncoder().encode('{"grüße":2}\n'));
+
+            Assert.equal(await opened.writer.close(), { outcome: 'Success' });
+            Assert.equal(textAt(path), '{"one":1}\n{"grüße":2}\n');
+        });
+
+        Test.case('adds to the end of the file with append', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Transcript.md');
+            writeText(path, 'first session\n');
+
+            const opened = File.openWriter(path, { append: true });
+            Assert.succeeded(opened);
+            opened.writer.write('second session\n');
+
+            Assert.succeeded(await opened.writer.close());
+            Assert.equal(textAt(path), 'first session\nsecond session\n');
+        });
+
+        Test.case('fails at the open when the directory above the file is not there', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent', 'Log.txt');
+
+            Assert.equal(File.openWriter(path, { append: true }), {
+                outcome: 'Failure',
+                failure: 'Missing',
+                message: `cannot append to ${path}: no such file`,
+                path,
+                code: 'ENOENT',
+            });
+        });
+
+        Test.case(
+            'answers a failed write from close, and the process hears it rather than ending',
+            async function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'Log.txt');
+                Assert.true(isFileSystemModule(fileSystemExports), 'node:fs has no write to stand in');
+                const write = fileSystemExports.write;
+                const writev = fileSystemExports.writev;
+                // A write stream writes one piece through write and several buffered pieces through writev; each fails.
+                const failWrite = function(...values: unknown[]): void {
+                    const callback = values.at(-1);
+                    Assert.true(typeof callback === 'function', 'a stream writes with a callback last');
+                    process.nextTick(callback, systemError('EIO'));
+                };
+                fileSystemExports.write = Object.assign(failWrite, { __promisify__: write.__promisify__ });
+                fileSystemExports.writev = Object.assign(failWrite, { __promisify__: writev.__promisify__ });
+                testContext.afterTest(function() {
+                    fileSystemExports.write = write;
+                    fileSystemExports.writev = writev;
+                });
+
+                const opened = File.openWriter(path);
+                Assert.succeeded(opened);
+                opened.writer.write('lost\n');
+                opened.writer.write('let go\n');
+
+                Assert.equal(await opened.writer.close(), {
+                    outcome: 'Failure',
+                    failure: 'Other',
+                    message: `cannot write ${path}: failed (EIO)`,
+                    path,
+                    code: 'EIO',
+                });
+            },
+        );
+
+        Test.case('answers the same from a second close, and throws on a write after one', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Log.txt');
+            const opened = File.openWriter(path);
+            Assert.succeeded(opened);
+
+            Assert.succeeded(await opened.writer.close());
+            Assert.succeeded(await opened.writer.close());
+            Assert.throws(
+                function() {
+                    opened.writer.write('late');
+                },
+                { name: 'BugError', message: `File.openWriter: wrote to ${path} after its writer was closed` },
+            );
+        });
+    });
+
+    Test.group('openForChild', function() {
+        Test.case("hands the child the file's descriptor and closes this process's copy after", function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Child.log');
+            writeText(path, 'an earlier run\n');
+            let handed: number | undefined;
+
+            const started = File.openForChild(path, function(descriptor) {
+                handed = descriptor;
+                runChildWriting(descriptor, 'from the child\n');
+                return 'spawned';
+            });
+
+            Assert.equal(started, { outcome: 'Success', started: 'spawned' });
+            Assert.equal(textAt(path), 'from the child\n');
+            Assert.false(isOpen(Assert.exists(handed)));
+        });
+
+        Test.case('adds the child output to the end of the file with append', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Child.log');
+            writeText(path, 'an earlier run\n');
+
+            Assert.succeeded(
+                File.openForChild(
+                    path,
+                    function(descriptor) {
+                        runChildWriting(descriptor, 'this run\n');
+                    },
+                    { append: true },
+                ),
+            );
+
+            Assert.equal(textAt(path), 'an earlier run\nthis run\n');
+        });
+
+        Test.case('closes its copy when start throws, and throws on', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Child.log');
+            let handed: number | undefined;
+
+            Assert.throws(
+                function() {
+                    return File.openForChild(path, function(descriptor) {
+                        handed = descriptor;
+                        throw new Error('spawn failed');
+                    });
+                },
+                { message: 'spawn failed' },
+            );
+
+            Assert.false(isOpen(Assert.exists(handed)));
+        });
+
+        Test.case(
+            'fails without calling start when the open fails, as onlyIfMissing on a taken name',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const taken = NodePath.join(directory, 'Taken.patch');
+                writeText(taken, 'here first');
+                const start = testContext.fake(function(descriptor: number): number {
+                    return descriptor;
+                });
+
+                Assert.equal(File.openForChild(taken, start, { onlyIfMissing: true }), {
+                    outcome: 'Failure',
+                    failure: 'AlreadyExists',
+                    message: `cannot write ${taken}: already exists`,
+                    path: taken,
+                    code: 'EEXIST',
+                });
+                Assert.failed(File.openForChild(NodePath.join(directory, 'Absent', 'Child.log'), start), {
+                    message: `cannot write ${NodePath.join(directory, 'Absent', 'Child.log')}: no such file`,
+                });
+                Assert.empty(start.calls);
+                Assert.equal(textAt(taken), 'here first');
+            },
+        );
+    });
+
+    Test.group('setTimes', function() {
+        Test.case('sets when the file was last read and last changed', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Sample.txt');
+            writeText(path, 'text');
+
+            Assert.equal(
+                File.setTimes(path, {
+                    accessedAtInMilliseconds: 1_700_000_000_500,
+                    modifiedAtInMilliseconds: 1_600_000_000_000,
+                }),
+                { outcome: 'Success' },
+            );
+
+            Assert.has(File.status(path), {
+                outcome: 'Success',
+                accessedAtInMilliseconds: 1_700_000_000_500,
+                modifiedAtInMilliseconds: 1_600_000_000_000,
+            });
+        });
+
+        Test.case("takes another file's status as it is, to carry its times over", function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const source = NodePath.join(directory, 'Source.jsonl');
+            const copy = NodePath.join(directory, 'Source.jsonl.zst');
+            writeText(source, 'text');
+            writeText(copy, 'compressed');
+            Assert.succeeded(
+                File.setTimes(source, {
+                    accessedAtInMilliseconds: 1_500_000_000_000,
+                    modifiedAtInMilliseconds: 1_400_000_000_000,
+                }),
+            );
+            const sourceStatus = File.status(source);
+            Assert.succeeded(sourceStatus);
+
+            Assert.succeeded(File.setTimes(copy, sourceStatus));
+
+            Assert.has(File.status(copy), {
+                outcome: 'Success',
+                accessedAtInMilliseconds: 1_500_000_000_000,
+                modifiedAtInMilliseconds: 1_400_000_000_000,
+            });
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+
+            Assert.failed(File.setTimes(path, { accessedAtInMilliseconds: 0, modifiedAtInMilliseconds: 0 }), {
+                message: `cannot set the times of ${path}: no such file`,
+            });
+        });
+    });
+
+    Test.group('createHardLink', function() {
+        Test.case(
+            'gives the file a second name, and a write through one is seen through the other',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const existing = NodePath.join(directory, 'Lock');
+                const path = NodePath.join(directory, 'Lock.backup');
+                writeText(existing, 'held');
+
+                Assert.equal(File.createHardLink(existing, path), { outcome: 'Success' });
+                Assert.succeeded(File.append(path, ' by me'));
+
+                Assert.equal(textAt(existing), 'held by me');
+                Assert.equal(inodeAt(path), inodeAt(existing));
+            },
+        );
+
+        Test.case('fails AlreadyExists and replaces nothing when the name is taken', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const existing = NodePath.join(directory, 'Aside');
+            const path = NodePath.join(directory, 'Lock');
+            writeText(existing, 'aside');
+            writeText(path, 'taken since');
+
+            Assert.equal(File.createHardLink(existing, path), {
+                outcome: 'Failure',
+                failure: 'AlreadyExists',
+                message: `cannot link ${path} to ${existing}: already exists`,
+                path,
+                code: 'EEXIST',
+            });
+            Assert.equal(textAt(path), 'taken since');
+        });
+
+        Test.case('fails Missing when nothing is at the existing name', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+
+            Assert.has(File.createHardLink(NodePath.join(directory, 'Absent'), NodePath.join(directory, 'Link')), {
+                outcome: 'Failure',
+                failure: 'Missing',
+            });
+            Assert.equal(namesIn(directory), []);
+        });
+    });
+
+    Test.group('realPath spelledAsOnDisk', function() {
+        Test.case('answers each name as the disk holds it', function(testContext) {
+            const directory = NodeFileSystem.realpathSync.native(testContext.temporaryDirectory());
+            const path = NodePath.join(directory, 'MixedCase.txt');
+            writeText(path, 'text');
+            const respelled = NodePath.join(directory, 'mixedcase.TXT');
+
+            // On a volume that ignores case the respelled path names the file, and only the disk's spelling is real.
+            if(File.exists(respelled)) {
+                Assert.equal(File.realPath(respelled, { spelledAsOnDisk: true }), {
+                    outcome: 'Success',
+                    realPath: path,
+                });
+                Assert.equal(File.realPath(respelled), { outcome: 'Success', realPath: respelled });
+            }
+            else {
+                Assert.equal(File.realPath(path, { spelledAsOnDisk: true }), { outcome: 'Success', realPath: path });
+            }
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+
+            Assert.failed(File.realPath(path, { spelledAsOnDisk: true }), {
+                message: `cannot resolve ${path}: no such file`,
+            });
+        });
+    });
+
+    Test.group('freeBytes', function() {
+        Test.case('answers the bytes free to a writer on the volume holding the path', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const volume = NodeFileSystem.statfsSync(directory);
+            const expected = volume.bavail * volume.bsize;
+
+            const free = File.freeBytes(directory);
+
+            Assert.succeeded(free);
+            // Other writers on the machine change the volume between the two reads, so the answer is held to a gigabyte.
+            Assert.between(free.freeBytes, expected - 1e9, expected + 1e9);
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+
+            Assert.failed(File.freeBytes(path), {
+                message: `cannot read the free space of the volume holding ${path}: no such file`,
+            });
         });
     });
 });

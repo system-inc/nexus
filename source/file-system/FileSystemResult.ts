@@ -21,7 +21,7 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
  * - NotEmpty: the directory holds entries (`ENOTEMPTY`, from onlyIfEmpty).
  * - Refused: the test's seal refused a path outside the project and the case's temporary directories, without
  *   touching the disk. The operating system never answers this; its own refusal is NotPermitted.
- * - Other: every other code (`ELOOP`, `ENAMETOOLONG`, `ENOSPC`, `EROFS`, `EXDEV`, `ERR_INVALID_ARG_VALUE`, ...), named in the
+ * - Other: every other code (`ELOOP`, `ENAMETOOLONG`, `ENOSPC`, `EROFS`, `EXDEV`, ...), named in the
  *   message and in code.
  */
 export type FileSystemFailureKindType =
@@ -90,7 +90,10 @@ export type FileSystemOperationType =
     | 'CreateTemporary'
     | 'Watch'
     | 'Link'
-    | 'ReadLink';
+    | 'ReadLink'
+    | 'Flush'
+    | 'SetTimes'
+    | 'ReadFreeSpace';
 
 // The words a failure's message says each operation in, after "cannot".
 const operationWords: Readonly<Record<FileSystemOperationType, string>> = {
@@ -110,6 +113,9 @@ const operationWords: Readonly<Record<FileSystemOperationType, string>> = {
     Watch: 'watch',
     Link: 'link',
     ReadLink: 'read the link',
+    Flush: 'flush',
+    SetTimes: 'set the times of',
+    ReadFreeSpace: 'read the free space of the volume holding',
 };
 
 // A failure as the module states it: its kind, the code that showed it, and the call, as `cannot <operation> <path>`.
