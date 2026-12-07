@@ -1,7 +1,7 @@
 // The seal on a test file: what the process held when the file began, and what the file left behind when it ended. A
 // file leaks when it ends holding a timer, socket, child or other handle it didn't begin with, with an environment
-// variable changed and not put back, or with a file added or removed beside it, where only its temporary directories
-// may be written.
+// variable changed and not put back, with a name added to the global object and not removed, or with a file added or
+// removed beside it, where only its temporary directories may be written.
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
@@ -12,6 +12,8 @@ export interface TestSealSnapshotInterface {
     // How many of each kind of handle were open, by the name Node gives the kind.
     readonly resources: ReadonlyMap<string, number>;
     readonly environment: ReadonlyMap<string, string | undefined>;
+    // The names on the global object.
+    readonly globalNames: ReadonlySet<string>;
     // The directory the test file sits in, watched for files added or removed, or undefined when the process wasn't
     // started on a file.
     readonly watchedDirectory: string | undefined;
@@ -36,6 +38,15 @@ function resourceCounts(): Map<string, number> {
 
 function environmentEntries(): Map<string, string | undefined> {
     return new Map(Object.entries(process.env));
+}
+
+/*
+ * The names on the global object, the ones a file can register by: `globalThis.name = ...` or a `var` at a script's
+ * top. Its symbol keys are left out, since those are libraries' own caches rather than anything a test wrote, as
+ * undici puts its dispatcher there on the first fetch.
+ */
+function globalNames(): Set<string> {
+    return new Set(Object.getOwnPropertyNames(globalThis));
 }
 
 // Every path under directory, relative to it with forward slashes, walking into no node_modules and no .git.
@@ -72,6 +83,7 @@ export function takeTestSealSnapshot(testFile: string | undefined): TestSealSnap
     return {
         resources: resourceCounts(),
         environment: environmentEntries(),
+        globalNames: globalNames(),
         watchedDirectory,
         files: watchedDirectory === undefined ? new Set() : pathsUnder(watchedDirectory),
     };
@@ -126,6 +138,11 @@ export async function testSealLeaks(
         }
         else {
             leaks.push(`changed the environment variable ${name} and didn't put it back`);
+        }
+    }
+    for(const name of globalNames()) {
+        if(!snapshot.globalNames.has(name)) {
+            leaks.push(`added ${name} to the global object and didn't remove it`);
         }
     }
     if(snapshot.watchedDirectory !== undefined) {
