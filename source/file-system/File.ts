@@ -77,8 +77,11 @@ export interface FileStatusInterface {
 export interface FileInterface {
     // The file's text, read as UTF-8.
     readonly readText: (path: string) => FileSystemResultType<{ readonly text: string }>;
-    // The file's bytes, as Node's Buffer typed as the Uint8Array it is, with no copy.
-    readonly readBytes: (path: string) => FileSystemResultType<{ readonly bytes: Uint8Array }>;
+    /*
+     * The file's bytes, as Node's Buffer typed as the Uint8Array it is, with no copy. Its memory is a plain ArrayBuffer,
+     * never a shared one, so a Blob or a request body takes it as it is.
+     */
+    readonly readBytes: (path: string) => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
     /*
      * The bytes of one range of the file, read without reading the rest: fewer than length when the file ends first, and
      * none when the range starts at or past its end. A range that isn't whole numbers no less than zero is the caller's
@@ -87,7 +90,7 @@ export interface FileInterface {
     readonly readByteRange: (
         path: string,
         range: FileByteRangeInterface,
-    ) => FileSystemResultType<{ readonly bytes: Uint8Array }>;
+    ) => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
     // Writes text as UTF-8, or bytes as they are, replacing what the file held.
     readonly write: (
         path: string,
@@ -128,7 +131,7 @@ export interface FileInterface {
 }
 
 // Reads length bytes at fromByte from an open descriptor, as many as the file holds, into one array.
-function readRangeFromDescriptor(descriptor: number, range: FileByteRangeInterface): Uint8Array {
+function readRangeFromDescriptor(descriptor: number, range: FileByteRangeInterface): Uint8Array<ArrayBuffer> {
     const bytes = new Uint8Array(range.length);
     let filled = 0;
     while(filled < range.length) {
@@ -211,7 +214,7 @@ export const File: FileInterface = {
             return fileSystemFailure(error, 'Read', path);
         }
     },
-    readBytes: function(path: string): FileSystemResultType<{ readonly bytes: Uint8Array }> {
+    readBytes: function(path: string): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
         const refusal = fileSystemPolicyRefusal('Read', 'File.readBytes', 'Read', path);
         if(refusal !== undefined) {
             return refusal;
@@ -226,7 +229,7 @@ export const File: FileInterface = {
     readByteRange: function(
         path: string,
         range: FileByteRangeInterface,
-    ): FileSystemResultType<{ readonly bytes: Uint8Array }> {
+    ): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
         if(
             !Number.isSafeInteger(range.fromByte) ||
             !Number.isSafeInteger(range.length) ||

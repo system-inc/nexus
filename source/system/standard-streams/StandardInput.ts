@@ -25,7 +25,7 @@ export interface StandardInputInterface {
     // Everything on standard input until it ends, read as UTF-8.
     readonly readText: () => FileSystemResultType<{ readonly text: string }>;
     // Everything on standard input until it ends, as bytes.
-    readonly readBytes: () => FileSystemResultType<{ readonly bytes: Uint8Array }>;
+    readonly readBytes: () => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
     // Whether standard input is a terminal a person types at, rather than a pipe or a file.
     readonly isTerminal: () => boolean;
 }
@@ -39,7 +39,7 @@ export const StandardInput: StandardInputInterface = {
             return fileSystemFailure(error, 'Read', standardInputName);
         }
     },
-    readBytes: function(): FileSystemResultType<{ readonly bytes: Uint8Array }> {
+    readBytes: function(): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
         try {
             return { outcome: 'Success', bytes: NodeFileSystem.readFileSync(standardInputDescriptor) };
         }
