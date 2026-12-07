@@ -12,7 +12,6 @@ import {
     EndPrefix,
     expectFile,
     expectLog,
-    expectLogRefusedByName,
     fileOf,
     framedLog,
     FramePrefix,
@@ -154,22 +153,6 @@ Test.group('a frame line', function() {
 
     Test.case('objects 1, 2 and then 4 are a piece out of order', function() {
         expectLog([...green.slice(0, 2), ...green.slice(3)], { exit: 0 }, refusedAtLine('PieceOutOfOrder', 3, 2));
-    });
-
-    Test.case('a frame under the prefix steward-record: is malformed, refused by name', function() {
-        expectLogRefusedByName(
-            replacedAt(green, 0, replacedFirst(lineAt(green, 0), FramePrefix, 'steward-record: ')),
-            refusedAtLine('FrameMalformed', 1, 0),
-            '"steward-record:"',
-        );
-    });
-
-    Test.case('an end line under the prefix steward-record-end: is malformed, refused by name', function() {
-        expectLogRefusedByName(
-            replacedAt(green, 7, replacedFirst(lineAt(green, 7), EndPrefix, 'steward-record-end: ')),
-            refusedAtLine('FrameMalformed', 8, 7),
-            '"steward-record-end:"',
-        );
     });
 });
 

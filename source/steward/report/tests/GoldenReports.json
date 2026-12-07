@@ -516,16 +516,16 @@
         }
     },
     {
-        "name": "RefusesALayByName",
-        "description": "A declaration holding the old field lay, refused by name in install's place, after the Begin before it was read.",
+        "name": "RefusesAFieldADeclarationDoesNotList",
+        "description": "A declaration holding a field its type doesn't list is FieldUnknown at that field, once every field it lists has passed, after the Begin before it was read.",
         "form": "Log",
-        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IkV4cGxhaW4iLCJwcm9qZWN0IjoiZXhhbXBsZSIsImNvbW1pdCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLCJiYXNlIjoiODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiIsImJ1aWx0RnJvbSI6Ijg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYifQ==\nsteward-report: 2 1/1 eyJ0eXBlIjoiRGVjbGFyYXRpb24iLCJjb21tYW5kcyI6eyJWZXJpZnkiOnsic3RlcHMiOlt7Im5hbWUiOiJCdWlsZCIsInBoYXNlIjoiQnVpbGQifSx7Im5hbWUiOiJUZXN0cyIsInBoYXNlIjoiVGVzdCJ9XX19LCJ0b29sY2hhaW5zIjp7ImdvIjoiMS4yNy40In0sImlucHV0cyI6WyJTVEVXQVJEX0VWRU5UIiwiU1RFV0FSRF9DQUNIRSJdLCJtZXRyaWNzIjpbeyJuYW1lIjoid2FybSByb290IiwidW5pdCI6InMiLCJiZXR0ZXIiOiJMb3dlciJ9XSwiZXZlbnRzIjp7IkJsb2NrQnVpbHQiOnsiYmxvY2siOiJTdHJpbmciLCJ1bml0cyI6Ik51bWJlciIsInJlcGxheWVkIjoiTnVtYmVyIiwidm91Y2hlZCI6IkJvb2xlYW4ifX0sImJ1aWx0RnJvbSI6IkJhc2UiLCJsYXkiOnsicGF0aHMiOlsiLmdpdG1vZHVsZXMiLCJnby5tb2QiLCJnby5zdW0iLCJwbnBtLWxvY2sueWFtbCJdLCJtb2R1bGVzIjpbeyJzeXN0ZW0iOiJHaXQiLCJuYW1lIjoibGlicmFyaWVzL3N0cnVjdHVyZSIsInZlcnNpb24iOiI4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmIn0seyJzeXN0ZW0iOiJHbyIsIm5hbWUiOiJnb2xhbmcub3JnL3gvbW9kIiwidmVyc2lvbiI6InYwLjIyLjAifSx7InN5c3RlbSI6IkdvIiwibmFtZSI6ImdvbGFuZy5vcmcveC9zeXMiLCJ2ZXJzaW9uIjoidjAuMjkuMCJ9LHsic3lzdGVtIjoiR28iLCJuYW1lIjoiZ29sYW5nLm9yZy94L3N5cyIsInZlcnNpb24iOiJ2MC4zMC4wIn0seyJzeXN0ZW0iOiJOcG0iLCJuYW1lIjoiQHR5cGVzL25vZGUiLCJ2ZXJzaW9uIjoiMjIuMTAuMSJ9LHsic3lzdGVtIjoiTnBtIiwibmFtZSI6InR5cGVzY3JpcHQiLCJ2ZXJzaW9uIjoiNS43LjIifV19fQ==\nsteward-report: 3 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjAuMn0=\nsteward-report-end: 3 cba5dde056177ba7223fc8dee3a2df1f10970f94906643888fd22b85cff8e354\n",
+        "input": "steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IkV4cGxhaW4iLCJwcm9qZWN0IjoiZXhhbXBsZSIsImNvbW1pdCI6IjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1NjciLCJiYXNlIjoiODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZiIsImJ1aWx0RnJvbSI6Ijg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYifQ==\nsteward-report: 2 1/1 eyJ0eXBlIjoiRGVjbGFyYXRpb24iLCJjb21tYW5kcyI6eyJWZXJpZnkiOnsic3RlcHMiOlt7Im5hbWUiOiJCdWlsZCIsInBoYXNlIjoiQnVpbGQifSx7Im5hbWUiOiJUZXN0cyIsInBoYXNlIjoiVGVzdCJ9XX19LCJ0b29sY2hhaW5zIjp7ImdvIjoiMS4yNy40In0sImlucHV0cyI6WyJTVEVXQVJEX0VWRU5UIiwiU1RFV0FSRF9DQUNIRSJdLCJtZXRyaWNzIjpbeyJuYW1lIjoid2FybSByb290IiwidW5pdCI6InMiLCJiZXR0ZXIiOiJMb3dlciJ9XSwiZXZlbnRzIjp7IkJsb2NrQnVpbHQiOnsiYmxvY2siOiJTdHJpbmciLCJ1bml0cyI6Ik51bWJlciIsInJlcGxheWVkIjoiTnVtYmVyIiwidm91Y2hlZCI6IkJvb2xlYW4ifX0sImJ1aWx0RnJvbSI6IkJhc2UiLCJwYWNrYWdlcyI6eyJwYXRocyI6WyIuZ2l0bW9kdWxlcyIsImdvLm1vZCIsImdvLnN1bSIsInBucG0tbG9jay55YW1sIl0sIm1vZHVsZXMiOlt7InN5c3RlbSI6IkdpdCIsIm5hbWUiOiJsaWJyYXJpZXMvc3RydWN0dXJlIiwidmVyc2lvbiI6Ijg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYifSx7InN5c3RlbSI6IkdvIiwibmFtZSI6ImdvbGFuZy5vcmcveC9tb2QiLCJ2ZXJzaW9uIjoidjAuMjIuMCJ9LHsic3lzdGVtIjoiR28iLCJuYW1lIjoiZ29sYW5nLm9yZy94L3N5cyIsInZlcnNpb24iOiJ2MC4yOS4wIn0seyJzeXN0ZW0iOiJHbyIsIm5hbWUiOiJnb2xhbmcub3JnL3gvc3lzIiwidmVyc2lvbiI6InYwLjMwLjAifSx7InN5c3RlbSI6Ik5wbSIsIm5hbWUiOiJAdHlwZXMvbm9kZSIsInZlcnNpb24iOiIyMi4xMC4xIn0seyJzeXN0ZW0iOiJOcG0iLCJuYW1lIjoidHlwZXNjcmlwdCIsInZlcnNpb24iOiI1LjcuMiJ9XX19\nsteward-report: 3 1/1 eyJ0eXBlIjoiRW5kIiwib3V0Y29tZSI6IlBhc3NlZCIsInNlY29uZHMiOjAuMn0=\nsteward-report-end: 3 f1b89032e202271d6f9c9c25f43a9648dbcccdf77257306df5dcc3bcc444390a\n",
         "exit": 0,
         "expected": {
             "answer": "Refused",
             "reason": "FieldUnknown",
             "object": 2,
-            "field": "lay",
+            "field": "packages",
             "early": 1
         }
     },

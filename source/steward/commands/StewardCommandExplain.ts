@@ -27,7 +27,6 @@ import type {
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
-import { RefusedLinePrefixes } from '@nexus/source/steward/report/StewardReportReading';
 import type { NoteKindType, ReasonType, Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import { EndLinePrefix, FramePrefix } from '@nexus/source/steward/report/StewardReportWriter';
 import { compareCodePoints } from '@nexus/source/text/String';
@@ -158,11 +157,10 @@ export function describeDeclaration(project: string, declaration: DeclarationInt
     return words;
 }
 
-// Tells a log from a file: a log holds frame lines, and a file's every line is a JSON object. A line under a prefix
-// refused by name marks a log too, so the log reader refuses it saying which prefix.
+// Tells a log from a file: a log holds frame lines, and a file's every line is a JSON object.
 function isLog(bytes: Uint8Array): boolean {
     const text = new TextDecoder().decode(bytes);
-    const prefixes = [FramePrefix, EndLinePrefix, ...RefusedLinePrefixes.keys()];
+    const prefixes = [FramePrefix, EndLinePrefix];
     return text.split('\n').some((line) => prefixes.some((prefix) => line.startsWith(prefix)));
 }
 
@@ -207,9 +205,6 @@ function describeRefusal(path: string, refusal: Refusal): string {
         words += `, field ${plain(refusal.field)}`;
     }
     words += ').';
-    if(refusal.named !== undefined) {
-        words += ` ${plain(refusal.named)}.`;
-    }
     return `${words} ${String(refusal.early)} objects read before it.\n`;
 }
 

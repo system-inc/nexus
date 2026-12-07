@@ -192,6 +192,6 @@ export class StewardReportWriter {
     }
 
     private refusal(problem: ProblemInterface, number: number): Refusal {
-        return new Refusal(problem.reason, 0, number, problem.path, this.state.objectCount, problem.named);
+        return new Refusal(problem.reason, 0, number, problem.path, this.state.objectCount);
     }
 }

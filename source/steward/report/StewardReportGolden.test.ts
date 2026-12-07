@@ -50,7 +50,7 @@ const goldenReportRows = [
     { name: 'ReadsEveryKindOfObject' },
     { name: 'ReadsAPartWithAStepNotAsked' },
     { name: 'ReadsADeclarationBuiltFromTheBaseWithAnInstall' },
-    { name: 'RefusesALayByName' },
+    { name: 'RefusesAFieldADeclarationDoesNotList' },
     { name: 'ReadsAFileWithoutItsLastNewline' },
     { name: 'RefusesALineTooLong' },
     { name: 'RefusesACarriageReturn' },

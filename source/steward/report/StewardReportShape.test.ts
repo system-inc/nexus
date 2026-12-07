@@ -15,7 +15,6 @@ import {
     EndPassed,
     expectFile,
     expectLog,
-    expectLogRefusedByName,
     expectObjectRefused,
     expectReads,
     ExplainDeclared,
@@ -160,61 +159,6 @@ Test.group("Begin's format and version", function() {
             '{"type":"Begin","format":"OtherReport","version":1,"command":"Verify","project":"example"}',
             'VersionUnknown',
             'format',
-        );
-    });
-
-    Test.case('the format word StewardRecord is VersionUnknown, refused by name', function() {
-        expectLogRefusedByName(
-            framedLog(
-                replacedAt(
-                    GreenVerify,
-                    0,
-                    '{"type":"Begin","format":"StewardRecord","version":1,"command":"Verify","project":"example"}',
-                ),
-            ),
-            refusedAtObject('VersionUnknown', 1, 'format'),
-            '"StewardRecord"',
-        );
-    });
-
-    // Checked right before command, so a Begin naming its command in verb hears verb, not command missing.
-    Test.case('a Begin carrying verb is FieldUnknown at verb, refused by name', function() {
-        expectLogRefusedByName(
-            framedLog(
-                replacedAt(
-                    GreenVerify,
-                    0,
-                    '{"type":"Begin","format":"StewardReport","version":1,"verb":"Verify","project":"example"}',
-                ),
-            ),
-            refusedAtObject('FieldUnknown', 1, 'verb'),
-            '"verb"',
-        );
-    });
-
-    // Checked right before commands, so a Declaration naming its commands in verbs hears verbs, not commands missing.
-    Test.case('a Declaration carrying verbs is FieldUnknown at verbs, refused by name', function() {
-        expectLogRefusedByName(
-            framedLog([
-                beginExplainFromBase,
-                replacedFirst(ExplainDeclared, '"commands":', '"verbs":'),
-                EndExplainPassed,
-            ]),
-            refusedAtObject('FieldUnknown', 2, 'verbs'),
-            '"verbs"',
-        );
-    });
-
-    // Checked right before install, so a Declaration naming what a box holds in lay hears lay and the name to use.
-    Test.case('a Declaration carrying lay is FieldUnknown at lay, refused by name', function() {
-        expectLogRefusedByName(
-            framedLog([
-                beginExplainFromBase,
-                declaredWith(installOf(installPaths, installModules).replace('"install":', '"lay":')),
-                EndExplainPassed,
-            ]),
-            refusedAtObject('FieldUnknown', 2, 'lay'),
-            '"lay" is a field refused by name; this contract\'s is "install"',
         );
     });
 });

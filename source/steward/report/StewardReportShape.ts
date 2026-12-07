@@ -51,18 +51,6 @@ export const StewardReportFormat = 'StewardReport';
 
 export const StewardReportVersion = 1;
 
-// A format word and fields a steward outside this contract writes, each refused by name, so a report holding one says
-// which name it holds: the format word is VersionUnknown, and a field FieldUnknown, checked right before the field it
-// stands in for, so it hears that name rather than this contract's name missing. Begin's `verb` stands in for
-// `command`, the Declaration's `verbs` for `commands` and its `lay` for `install`.
-export const RefusedFormat = 'StewardRecord';
-
-export const RefusedBeginField = 'verb';
-
-export const RefusedDeclarationField = 'verbs';
-
-export const RefusedInstallField = 'lay';
-
 // How many objects of a type a report may hold.
 export const ObjectCountBounds: ReadonlyMap<ObjectType, number> = new Map<ObjectType, number>([
     ['Failure', 100],
@@ -78,8 +66,6 @@ export interface ProblemInterface {
     readonly path?: string;
     line: number;
     objectNumber: number;
-    // The name refused, in words, when the reason is a name this contract refuses by name.
-    readonly named?: string;
 }
 
 export function fieldProblem(reason: ReasonType, path: string): ProblemInterface {
@@ -198,8 +184,6 @@ interface FieldInterface {
     readonly presence: PresenceType;
     // Checks what depends on this field, right after it passes.
     readonly after?: (object: JsonObjectNodeInterface, path: string) => ProblemInterface | undefined;
-    // A field refused by name in this one's place, FieldUnknown right before this one is checked.
-    readonly refusedInPlaceOf?: string;
 }
 
 interface ArrayKindInterface {
@@ -315,12 +299,6 @@ function checkShape(
             continue;
         }
         const fieldPath = joinPath(path, listed.name);
-        if(listed.refusedInPlaceOf !== undefined && memberOf(object, listed.refusedInPlaceOf) !== undefined) {
-            return {
-                ...fieldProblem('FieldUnknown', joinPath(path, listed.refusedInPlaceOf)),
-                named: `${JSON.stringify(listed.refusedInPlaceOf)} is a field refused by name; this contract's is ${JSON.stringify(listed.name)}`,
-            };
-        }
         const value = memberOf(object, listed.name);
         if(value === undefined) {
             if(listed.presence === 'Required') {
@@ -445,12 +423,6 @@ function checkValue(expected: KindType, node: JsonNodeType, path: string): Probl
         case 'Format':
             if(node.kind !== 'String') {
                 return fieldProblem('FieldWrongType', path);
-            }
-            if(node.value === RefusedFormat) {
-                return {
-                    ...fieldProblem('VersionUnknown', path),
-                    named: `${JSON.stringify(RefusedFormat)} is a format refused by name; Begin's format is ${JSON.stringify(StewardReportFormat)}`,
-                };
             }
             if(node.value !== StewardReportFormat) {
                 return fieldProblem('VersionUnknown', path);
@@ -709,12 +681,7 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
         shapeKind(
             required('format', { form: 'Format' }),
             required('version', { form: 'Version' }),
-            {
-                name: 'command',
-                kind: enumerationKind('Verify', 'Measure', 'Release', 'Generate', 'Explain'),
-                presence: 'Required',
-                refusedInPlaceOf: RefusedBeginField,
-            },
+            required('command', enumerationKind('Verify', 'Measure', 'Release', 'Generate', 'Explain')),
             required('project', plainText),
             optional('commit', commitKind),
             optional('base', commitKind),
@@ -837,11 +804,9 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
     [
         'Declaration',
         shapeKind(
-            {
-                name: 'commands',
-                presence: 'Required',
-                refusedInPlaceOf: RefusedDeclarationField,
-                kind: mapKind(
+            required(
+                'commands',
+                mapKind(
                     enumerationKind('Verify', 'Measure', 'Release', 'Generate'),
                     shapeKind(
                         required(
@@ -858,7 +823,7 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
                     ),
                     0,
                 ),
-            },
+            ),
             required('toolchains', textToText),
             required('inputs', arrayKind(plainText, 0)),
             required(
@@ -877,12 +842,10 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
                 ),
             ),
             optional('builtFrom', enumerationKind('Base')),
-            {
-                name: 'install',
-                kind: shapeKind(required('paths', installPathsKind), required('modules', installModulesKind)),
-                presence: 'Optional',
-                refusedInPlaceOf: RefusedInstallField,
-            },
+            optional(
+                'install',
+                shapeKind(required('paths', installPathsKind), required('modules', installModulesKind)),
+            ),
         ),
     ],
     [

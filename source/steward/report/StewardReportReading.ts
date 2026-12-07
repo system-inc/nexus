@@ -32,14 +32,6 @@ export const ExitOutcomes: ReadonlyMap<number, OutcomeType> = new Map<number, Ou
     [124, 'TimedOut'],
 ]);
 
-// The prefixes of a frame and an end line that a steward outside this contract writes, each to this contract's own.
-// A line starting with one is refused by name, FrameMalformed at its line, so such a log says which prefix it holds
-// rather than reading as a log with no frames and no end line.
-export const RefusedLinePrefixes: ReadonlyMap<string, string> = new Map<string, string>([
-    ['steward-record:', FramePrefix],
-    ['steward-record-end:', EndLinePrefix],
-]);
-
 interface PendingObjectInterface {
     readonly number: number;
     readonly pieces: number;
@@ -214,27 +206,16 @@ export class StewardReportReading {
     logLine(lineNumber: number, line: Uint8Array, tooLong: boolean): ProblemInterface | undefined {
         const isFrame = startsWith(line, FramePrefix);
         const isEndLine = startsWith(line, EndLinePrefix);
-        const refusedPrefix = [...RefusedLinePrefixes.keys()].find((prefix) => startsWith(line, prefix));
-        if(!isFrame && !isEndLine && refusedPrefix === undefined) {
+        if(!isFrame && !isEndLine) {
             return undefined;
         }
         if(tooLong || line.length > FrameLineBound) {
             return lineProblem('LineTooLong', lineNumber);
         }
-        if(isFrame || isEndLine) {
-            // Counted with its newline, as a last line without one is read as if it had one.
-            this.framedBytes += line.length + 1;
-            if(this.framedBytes > ReportFramesBound) {
-                return lineProblem('ReportTooLarge', lineNumber);
-            }
-        }
-        if(refusedPrefix !== undefined) {
-            return {
-                ...lineProblem('FrameMalformed', lineNumber),
-                named: `${JSON.stringify(refusedPrefix)} is a prefix refused by name; this contract's is ${JSON.stringify(
-                    RefusedLinePrefixes.get(refusedPrefix) ?? FramePrefix,
-                )}`,
-            };
+        // Counted with its newline, as a last line without one is read as if it had one.
+        this.framedBytes += line.length + 1;
+        if(this.framedBytes > ReportFramesBound) {
+            return lineProblem('ReportTooLarge', lineNumber);
         }
         const text = bytesToAscii(line);
         if(isEndLine) {
@@ -339,14 +320,7 @@ export class StewardReportReading {
             answer: 'Refused',
             outcome: 'Failed',
             objects: this.objects,
-            refusal: new Refusal(
-                problem.reason,
-                problem.line,
-                problem.objectNumber,
-                problem.path,
-                this.objects.length,
-                problem.named,
-            ),
+            refusal: new Refusal(problem.reason, problem.line, problem.objectNumber, problem.path, this.objects.length),
         };
     }
 

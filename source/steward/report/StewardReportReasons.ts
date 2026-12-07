@@ -45,18 +45,8 @@ export class Refusal extends Error {
     readonly field: string | undefined;
     // How many objects were read before the refusal.
     readonly early: number;
-    // The name refused, in words, when the reason is a name this reader refuses by name (a frame's prefix, Begin's
-    // format or a field of Begin's), so the message says which name rather than a reason alone; absent otherwise.
-    readonly named: string | undefined;
 
-    constructor(
-        reason: ReasonType,
-        line: number,
-        object: number,
-        field: string | undefined,
-        early: number,
-        named?: string,
-    ) {
+    constructor(reason: ReasonType, line: number, object: number, field: string | undefined, early: number) {
         let text = `report refused: ${reason}`;
         if(line > 0) {
             text += ` at line ${String(line)}`;
@@ -67,9 +57,6 @@ export class Refusal extends Error {
         if(field !== undefined) {
             text += ` in field ${JSON.stringify(field)}`;
         }
-        if(named !== undefined) {
-            text += `: ${named}`;
-        }
         super(text);
         this.name = 'Refusal';
         this.reason = reason;
@@ -77,6 +64,5 @@ export class Refusal extends Error {
         this.object = object;
         this.field = field;
         this.early = early;
-        this.named = named;
     }
 }

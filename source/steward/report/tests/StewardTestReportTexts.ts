@@ -298,16 +298,6 @@ export function expectLog(lines: readonly string[], options: ReadOptions, expect
     expectAnswer(readLog(logOf(lines), options), expected);
 }
 
-// Reads a log's lines under exit 0 and holds the answer to the refusal stated, its message naming name, since a
-// reader that refuses a name by name says which name it refused.
-export function expectLogRefusedByName(lines: readonly string[], expected: ExpectedAnswerType, name: string): void {
-    const result = readLog(logOf(lines), { exit: 0 });
-    expectAnswer(result, expected);
-    if(result.answer === 'Refused') {
-        Assert.contains(result.refusal.message, name, `the refusal doesn't name ${name}: ${result.refusal.message}`);
-    }
-}
-
 // Reads a file's bytes with the options and holds the answer to the one stated.
 export function expectFile(bytes: Uint8Array, options: ReadOptions, expected: ExpectedAnswerType): void {
     expectAnswer(readFile(bytes, options), expected);
