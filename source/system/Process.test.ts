@@ -7,7 +7,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { type TestContext, Test } from '@nexus/source/testing/Test';
+import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // What a child that refuses wrote: its exit code, and each stream's text.
 interface RefusalRunInterface {
