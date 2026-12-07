@@ -31,6 +31,30 @@ const trendSignificancePercent = 20;
 // How many samples each side of a trend comparison uses, and so the minimum series length.
 const trendWindowSize = 3;
 
+// The blocks a horizontal bar ends with, by how many eighths of a column its last cell fills: none through seven.
+const barEighthCharacters = ['', '▏', '▎', '▍', '▌', '▋', '▊', '▉'];
+
+// The lines a box can be drawn with.
+export type CommandLineInterfaceBoxBorderType = 'Solid' | 'Rounded' | 'Double' | 'Bold' | 'Classic';
+
+// The corners and edges each box border draws with.
+interface BoxBorderCharactersInterface {
+    readonly topLeft: string;
+    readonly topRight: string;
+    readonly bottomLeft: string;
+    readonly bottomRight: string;
+    readonly horizontal: string;
+    readonly vertical: string;
+}
+
+const boxBorderCharacters: Readonly<Record<CommandLineInterfaceBoxBorderType, BoxBorderCharactersInterface>> = {
+    Solid: { topLeft: '┌', topRight: '┐', bottomLeft: '└', bottomRight: '┘', horizontal: '─', vertical: '│' },
+    Rounded: { topLeft: '╭', topRight: '╮', bottomLeft: '╰', bottomRight: '╯', horizontal: '─', vertical: '│' },
+    Double: { topLeft: '╔', topRight: '╗', bottomLeft: '╚', bottomRight: '╝', horizontal: '═', vertical: '║' },
+    Bold: { topLeft: '┏', topRight: '┓', bottomLeft: '┗', bottomRight: '┛', horizontal: '━', vertical: '┃' },
+    Classic: { topLeft: '+', topRight: '+', bottomLeft: '+', bottomRight: '+', horizontal: '-', vertical: '|' },
+};
+
 /**
  * A major heading, printed inside horizontal rules. The loudest divider a command has; use it for
  * the top of a report, not for every group inside one.
@@ -195,4 +219,233 @@ export function commandLineInterfaceJson(value: unknown): void {
 // How long ago a moment was, compact ("3h"), or empty when there is no moment to measure
 export function commandLineInterfaceAge(date: Date | null): string {
     return date ? timeFromNow(date.getTime(), true) : '';
+}
+
+// Refuses a size that isn't a whole number at least the minimum, naming the size, so a caller's arithmetic slip is
+// told at the call rather than drawn as a broken shape.
+function requireWholeNumber(name: string, value: number, minimum: number): void {
+    if(!Number.isInteger(value) || value < minimum) {
+        throw new RangeError(`${name} is a whole number from ${String(minimum)}, not ${String(value)}`);
+    }
+}
+
+// How a horizontal bar may be drawn differently from the default.
+export interface CommandLineInterfaceBarOptionsInterface {
+    // One character filling the columns past the bar's end, so bars of different lengths show the same scale. Absent
+    // leaves them empty and the bar no wider than itself.
+    readonly track?: string;
+}
+
+/**
+ * A value as a horizontal bar of block characters, `maximum` filling all `width` columns: `████▍`.
+ *
+ * The bar ends in eighths of a column, so values close together still draw apart. Any value above zero draws at least
+ * an eighth, so a small value never reads as none; a value of zero or less, one that isn't finite, or a maximum of
+ * zero or less draws no bar. A value past the maximum fills the width and stops there.
+ *
+ * @example
+ * commandLineInterfaceBar(3, 4, 6) // Returns "████▌"
+ * commandLineInterfaceBar(1, 4, 6, { track: '·' }) // Returns "█▌····"
+ */
+export function commandLineInterfaceBar(
+    value: number,
+    maximum: number,
+    width: number,
+    options: CommandLineInterfaceBarOptionsInterface = {},
+): string {
+    requireWholeNumber('the bar width', width, 0);
+    if(options.track !== undefined && terminalVisibleLength(options.track) !== 1) {
+        throw new RangeError(`a bar's track is one column wide, not '${options.track}'`);
+    }
+    const isDrawn = Number.isFinite(value) && Number.isFinite(maximum) && value > 0 && maximum > 0 && width > 0;
+    const eighths = isDrawn ? Math.min(width * 8, Math.max(1, Math.round((value / maximum) * width * 8))) : 0;
+    const bar = '█'.repeat(Math.floor(eighths / 8)) + (barEighthCharacters[eighths % 8] ?? '');
+    if(options.track === undefined) {
+        return bar;
+    }
+    return bar + options.track.repeat(width - Math.ceil(eighths / 8));
+}
+
+// One column of a column chart: the value its height draws and the label under it.
+export interface CommandLineInterfaceColumnChartPointInterface {
+    readonly label: string;
+    readonly value: number;
+}
+
+// How a column chart may be drawn differently from the default.
+export interface CommandLineInterfaceColumnChartOptionsInterface {
+    // How many rows the tallest column takes. Absent is 8.
+    readonly height?: number;
+    // How many columns of the terminal each point takes. Absent is 1.
+    readonly columnWidth?: number;
+    // How the axis writes the maximum and zero. Absent writes a whole number as it is and any other to two decimals.
+    readonly formatValue?: (value: number) => string;
+}
+
+// A value on the chart's axis: whole numbers as they are, others rounded to two decimals with trailing zeros dropped.
+function formatAxisValue(value: number): string {
+    return String(Math.round(value * 100) / 100);
+}
+
+/*
+ * The labels under a column chart, one at every stride-th point from the first. The stride is the smallest power of two
+ * that leaves each label the room of its widest neighbour and a space, so labels fall at an even rhythm instead of
+ * crowding, and one that would run past the chart's right edge is left off.
+ */
+function columnChartLabelLine(
+    points: readonly CommandLineInterfaceColumnChartPointInterface[],
+    columnWidth: number,
+): string {
+    const labelWidth = Math.max(
+        0,
+        ...points.map(function(point) {
+            return terminalVisibleLength(point.label);
+        }),
+    );
+    if(labelWidth === 0) {
+        return '';
+    }
+    let stride = 1;
+    while(stride * columnWidth < labelWidth + 1 && stride < points.length) {
+        stride *= 2;
+    }
+    const chartWidth = points.length * columnWidth;
+    let line = '';
+    for(let index = 0; index < points.length; index += stride) {
+        const label = points[index]?.label ?? '';
+        const position = index * columnWidth;
+        if(label !== '' && position + terminalVisibleLength(label) <= chartWidth) {
+            line = `${commandLineInterfacePadVisible(line, position)}${label}`;
+        }
+    }
+    return line;
+}
+
+/**
+ * Values as a chart of columns rising from an axis, with the maximum labeled at the top and zero at the axis, and the
+ * points' labels under it, returned as one block for the caller to print. Four points, 4, 0, 12 and 9, two rows high:
+ *
+ * ```
+ * 12 │  █▄
+ *    │▅ ██
+ *  0 └────
+ *     M W
+ * ```
+ *
+ * Columns rise from zero rather than from the smallest value, so their heights compare as the values do, and fill in
+ * eighths of a row, so values close together still draw apart. Any value above zero draws at least an eighth; a value
+ * of zero or less, or one that isn't finite, draws no column. No points draw nothing.
+ */
+export function commandLineInterfaceColumnChart(
+    points: readonly CommandLineInterfaceColumnChartPointInterface[],
+    options: CommandLineInterfaceColumnChartOptionsInterface = {},
+): string {
+    const height = options.height ?? 8;
+    const columnWidth = options.columnWidth ?? 1;
+    requireWholeNumber('the chart height', height, 1);
+    requireWholeNumber('the column width', columnWidth, 1);
+    if(points.length === 0) {
+        return '';
+    }
+
+    const values = points.map(function(point) {
+        return Number.isFinite(point.value) && point.value > 0 ? point.value : 0;
+    });
+    const maximum = Math.max(...values);
+    const formatValue = options.formatValue ?? formatAxisValue;
+    const maximumLabel = formatValue(maximum);
+    const zeroLabel = formatValue(0);
+    const axisLabelWidth = Math.max(terminalVisibleLength(maximumLabel), terminalVisibleLength(zeroLabel));
+    const eighths = values.map(function(value) {
+        return value === 0 ? 0 : Math.max(1, Math.round((value / maximum) * height * 8));
+    });
+
+    const lines: string[] = [];
+    for(let row = height - 1; row >= 0; row--) {
+        const cells = eighths
+            .map(function(columnEighths) {
+                const filled = columnEighths - row * 8;
+                const block = filled >= 8 ? '█' : filled <= 0 ? ' ' : (sparklineBlockCharacters[filled - 1] ?? '█');
+                return block.repeat(columnWidth);
+            })
+            .join('');
+        const label = row === height - 1 ? maximumLabel : '';
+        lines.push(`${commandLineInterfacePadVisible(label, axisLabelWidth, 'Right')} │${cells}`.trimEnd());
+    }
+    lines.push(
+        `${commandLineInterfacePadVisible(zeroLabel, axisLabelWidth, 'Right')} └${'─'.repeat(points.length * columnWidth)}`,
+    );
+    const labelLine = columnChartLabelLine(points, columnWidth);
+    if(labelLine !== '') {
+        lines.push(`${' '.repeat(axisLabelWidth + 2)}${labelLine}`);
+    }
+    return lines.join('\n');
+}
+
+// How a box may be drawn differently from the default.
+export interface CommandLineInterfaceBoxOptionsInterface {
+    // Written into the top border. Absent or empty, the top border is unbroken.
+    readonly title?: string;
+    // Which end of the top border the title sits at. Absent is Left.
+    readonly titleAlignment?: 'Left' | 'Center' | 'Right';
+    // Absent is Rounded.
+    readonly border?: CommandLineInterfaceBoxBorderType;
+    // Spaces between each side border and the content. Absent is 1.
+    readonly padding?: number;
+    // The narrowest the box may be, borders included. Content or a title wider than it widens the box, never cut.
+    readonly width?: number;
+}
+
+/**
+ * Text in a bordered box with an optional title set into its top border, returned as one block for the caller to
+ * print. Two lines titled Totals, at a width of 17:
+ *
+ * ```
+ * ╭─ Totals ──────╮
+ * │ 12 open       │
+ * │ 40 closed     │
+ * ╰───────────────╯
+ * ```
+ *
+ * Content is given as lines, or as text that is split into lines, and widths count what a terminal draws, so lines
+ * can carry color. The box is as wide as its widest line and its title need, or the width asked for if that is wider.
+ */
+export function commandLineInterfaceBox(
+    content: string | readonly string[],
+    options: CommandLineInterfaceBoxOptionsInterface = {},
+): string {
+    const padding = options.padding ?? 1;
+    requireWholeNumber('the box padding', padding, 0);
+    if(options.width !== undefined) {
+        requireWholeNumber('the box width', options.width, 0);
+    }
+    const lines = typeof content === 'string' ? content.split('\n') : content;
+    const border = boxBorderCharacters[options.border ?? 'Rounded'];
+    const titled = options.title === undefined || options.title === '' ? '' : ` ${options.title} `;
+    const titledWidth = terminalVisibleLength(titled);
+
+    const contentWidth = Math.max(0, ...lines.map(terminalVisibleLength));
+    // The title keeps at least one stretch of border on each side, so it reads as set into the border.
+    const innerWidth = Math.max(
+        contentWidth + padding * 2,
+        titled === '' ? 0 : titledWidth + 2,
+        (options.width ?? 0) - 2,
+    );
+
+    const borderRun = innerWidth - titledWidth;
+    const leadingRun =
+        titled === ''
+            ? borderRun
+            : options.titleAlignment === 'Center'
+              ? Math.floor(borderRun / 2)
+              : options.titleAlignment === 'Right'
+                ? borderRun - 1
+                : 1;
+    const top = `${border.topLeft}${border.horizontal.repeat(leadingRun)}${titled}${border.horizontal.repeat(borderRun - leadingRun)}${border.topRight}`;
+    const sideGap = ' '.repeat(padding);
+    const middle = lines.map(function(line) {
+        return `${border.vertical}${sideGap}${commandLineInterfacePadVisible(line, innerWidth - padding * 2)}${sideGap}${border.vertical}`;
+    });
+    const bottom = `${border.bottomLeft}${border.horizontal.repeat(innerWidth)}${border.bottomRight}`;
+    return [top, ...middle, bottom].join('\n');
 }
