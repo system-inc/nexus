@@ -153,6 +153,17 @@ Test.group('EncryptionOperations', function() {
             Assert.equal(decrypted, originalData);
         });
 
+        Test.case('refuses a value shorter than its initialization vector as invalid data', async function() {
+            const testKey = await newAesKey();
+            // Four bytes, as a cookie cut short or tampered with carries, where twelve of initialization vector belong
+            const shortValue = `${EncryptedDataKind.String}:${bytesToBase64(new Uint8Array([1, 2, 3, 4]))}`;
+
+            await Assert.rejects(decryptString(shortValue, testKey), {
+                name: 'Error',
+                message: 'Invalid data: shorter than its initialization vector',
+            });
+        });
+
         Test.case('fails decryption with wrong authenticated data', async function() {
             const testKey = await newAesKey();
 

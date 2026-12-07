@@ -8,6 +8,9 @@ import {
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
 import { Secret } from '@nexus/source/security/secrets/Secret';
 
+// The bytes of initialization vector that lead every encrypted value, as EncryptionOperations writes it.
+const initializationVectorByteLength = 12;
+
 // Decrypts a buffer and returns it decrypted as an ArrayBuffer.
 export async function decrypt(
     data: BufferSource | string,
@@ -22,14 +25,24 @@ export async function decrypt(
     // all string inputs to the system are base64 encoded
     const dataBuffer = typeof data === 'string' ? base64ToBytes(data) : data;
 
+    // A value cut short or tampered with is refused here as invalid data, a failure, where the views below would
+    // throw a RangeError, a bug's kind, for a length they can't cover.
+    if(dataBuffer.byteLength < initializationVectorByteLength) {
+        throw new Error('Invalid data: shorter than its initialization vector');
+    }
+
     // Create views into the buffer, this avoids copying the data
     if(ArrayBuffer.isView(dataBuffer)) {
-        iv = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset, 12);
-        ciphertext = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset + 12, dataBuffer.byteLength - 12);
+        iv = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset, initializationVectorByteLength);
+        ciphertext = new Uint8Array(
+            dataBuffer.buffer,
+            dataBuffer.byteOffset + initializationVectorByteLength,
+            dataBuffer.byteLength - initializationVectorByteLength,
+        );
     }
     else {
-        iv = new Uint8Array(dataBuffer, 0, 12);
-        ciphertext = new Uint8Array(dataBuffer, 12);
+        iv = new Uint8Array(dataBuffer, 0, initializationVectorByteLength);
+        ciphertext = new Uint8Array(dataBuffer, initializationVectorByteLength);
     }
 
     const algorithm: AesGcmParams = {

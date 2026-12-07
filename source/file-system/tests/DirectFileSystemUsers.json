@@ -1,5 +1,4 @@
 {
-    "source/errors/ErrorNumberException.test.ts": "has node:fs throw its own system errors, to check the guard against the real thing",
     "source/file-system/Directory.ts": "the module itself, which every sealed call goes through",
     "source/file-system/File.test.ts": "holds File.realPath to node:fs's own answer for the same path",
     "source/file-system/File.ts": "the module itself, which every sealed call goes through",

@@ -76,10 +76,11 @@ export namespace Cookies {
             cookie = decryptedDeviceCookie;
         }
         catch(error) {
-            // A cookie that will not decrypt is expected after an encryption key rotation or
-            // when a client sends a stale or tampered value, so it is treated as absent and
-            // warned about. A cookie that decrypts but will not parse is our own bad data,
-            // which is why the parse failure below logs as an error instead.
+            // A cookie that will not decrypt is expected after an encryption key rotation or when a client sends a
+            // stale or tampered value, so it is treated as absent and warned about, and a bug in the decryption goes
+            // on up. A cookie that decrypts but will not parse is our own bad data, which is why the parse failure
+            // below logs as an error instead.
+            rethrowIfBug(error);
             console.warn(`Error decrypting ${name} cookie: `, error);
         }
 

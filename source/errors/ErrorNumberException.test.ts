@@ -1,8 +1,8 @@
-// Holds isFileNotFoundError to the error a read of a missing path throws and to nothing else, and errorCauseWithoutPath
-// to the cause Node writes with its code and path taken off.
+// Holds isFileNotFoundError to the error a system call throws for a missing path and to nothing else, and
+// errorCauseWithoutPath to the cause Node writes with its code and path taken off. The real error comes from
+// process.chdir, which throws Node's own system error for a directory that isn't there, as File never throws one.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
@@ -15,8 +15,13 @@ import {
 } from '@nexus/source/errors/ErrorNumberException';
 import { Test } from '@nexus/source/testing/Test';
 
-// The path a read below is refused on, under a directory that isn't there.
-const missingPath = NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-error-number-exception-missing', 'file.txt');
+// The directory a change below is refused on, under a directory that isn't there.
+const missingPath = NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-error-number-exception-missing', 'directory');
+
+// Changes the working directory to one that isn't there, which Node refuses with its own system error.
+function changeToMissingDirectory(): void {
+    process.chdir(missingPath);
+}
 
 // What a call threw, or undefined when it threw nothing.
 function thrownBy(call: () => unknown): unknown {
@@ -30,8 +35,8 @@ function thrownBy(call: () => unknown): unknown {
 }
 
 Test.group('isFileNotFoundError', function() {
-    Test.case('is true for the error a read of a missing file throws', function() {
-        Assert.equal(isFileNotFoundError(thrownBy(() => NodeFileSystem.readFileSync(missingPath))), true);
+    Test.case('is true for the error a change to a missing directory throws', function() {
+        Assert.equal(isFileNotFoundError(thrownBy(changeToMissingDirectory)), true);
     });
 
     Test.case('is false for a system error with another code', function() {
@@ -46,8 +51,8 @@ Test.group('isFileNotFoundError', function() {
 });
 
 Test.group('errorCauseWithoutPath', function() {
-    Test.case("keeps the cause of a missing file's error and names no path", function() {
-        const cause = errorCauseWithoutPath(thrownBy(() => NodeFileSystem.readFileSync(missingPath)));
+    Test.case("keeps the cause of a missing directory's error and names no path", function() {
+        const cause = errorCauseWithoutPath(thrownBy(changeToMissingDirectory));
         Assert.equal(cause, 'no such file or directory');
     });
 
@@ -66,19 +71,8 @@ Test.group('errorCauseWithoutPath', function() {
 
 Test.group('ErrorNumberException', function() {
     Test.group('isErrorNumberException', function() {
-        Test.case('accepts the error a failed file system call throws', function() {
-            const missingFilePath = NodePath.join(
-                NodeOperatingSystem.tmpdir(),
-                'nexus-error-number-exception-missing',
-                'file',
-            );
-            let thrown: unknown;
-            try {
-                NodeFileSystem.readFileSync(missingFilePath);
-            }
-            catch(error) {
-                thrown = error;
-            }
+        Test.case('accepts the error a failed system call throws', function() {
+            const thrown = thrownBy(changeToMissingDirectory);
 
             Assert.equal(isErrorNumberException(thrown) && thrown.code, 'ENOENT');
         });
