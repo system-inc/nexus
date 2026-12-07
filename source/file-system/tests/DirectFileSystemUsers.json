@@ -5,7 +5,6 @@
     "source/file-system/FileSystemPolicy.ts": "the seal itself, which resolves real paths to judge a call and can't judge its own",
     "source/steward/commands/StewardCommandRun.test.ts": "steward's own pass moves it later",
     "source/steward/commands/StewardCommandRun.ts": "steward's own pass moves it later",
-    "source/structured-text/json/Jsonc.test.ts": "not yet moved: nexus's tests move to the module after its production files",
     "source/system/FreeFilePath.ts": "its async twins write and copy through node:fs/promises, and the module is synchronous only",
     "source/system/Process.ts": "reads standard output and standard error by file descriptor with fstatSync, which the module leaves out",
     "source/system/standard-streams/StandardInput.ts": "reads the descriptor a command was handed, which no path names",

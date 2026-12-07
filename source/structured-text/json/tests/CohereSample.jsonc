@@ -1,0 +1,31 @@
+// A sample in the shape of a Cohere configuration: presets it extends, ignore patterns each with a reason and a
+// kind, and overrides that turn rules off for some files. Its patterns and reasons are made up.
+{
+    "extends": ["cohere:react", "cohere:example/preset"],
+    "ignorePatterns": [
+        {
+            "pattern": "data/**",
+            "reason": "Files a program writes as it runs, not source.",
+            "kind": "Generated",
+        },
+        {
+            "pattern": "vendor/*/copied/**",
+            "reason": "Copies of other projects, each checked by its own gate // not a comment.",
+            "kind": "ThirdParty",
+        },
+        {
+            "pattern": "fixtures/**/*.json",
+            "reason": "Recordings held byte for byte, so a formatter must never \"tidy\" them /* or this */.",
+            "kind": "Generated",
+        },
+    ],
+    "overrides": [
+        {
+            "files": ["tools/**", "scripts/*.ts"],
+            "reason": "Command lines that run under Node, where the rule's browser advice doesn't apply.",
+            "rules": {
+                "example/no-direct-fetch": "off" /* turned off here only */,
+            },
+        },
+    ],
+}

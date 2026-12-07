@@ -1,0 +1,37 @@
+/*
+ * A sample in the shape of a TypeScript configuration: compiler options, a paths map whose keys and values hold
+ * a slash and a star, and include and exclude globs. Its names are made up.
+ */
+{
+    // Compiler options, nested one level down
+    "compilerOptions": {
+        "target": "ES2024",
+        "lib": ["DOM", "DOM.Iterable", "ESNext"], // a comment after an array
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "allowJs": false,
+        "jsx": "preserve",
+        "incremental": true,
+        /* a block comment between two members */
+        "baseUrl": ".",
+        "paths": {
+            "@example/*": ["./source/*"],
+            "@example/library/*": ["./libraries/library/source/*"],
+            "@sample": ["./source/Sample.ts"],
+        },
+        "plugins": [
+            {
+                "name": "example-plugin",
+            },
+        ],
+        "types": ["node"],
+    },
+    "include": ["**/*.ts", "**/*.tsx", "types/**/*.d.ts"],
+    "exclude": [
+        "node_modules",
+        "build/**", // what a build writes
+        "**/generated/*.ts",
+    ],
+}

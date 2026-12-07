@@ -1,6 +1,4 @@
 // Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Third-party
@@ -8,6 +6,8 @@ import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
 import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -23,42 +23,20 @@ function parseWithCompiler(text: string): unknown {
     return result.config;
 }
 
-function gitOutput(gitArguments: string[], directory: string): string {
-    return NodeChildProcess.spawnSync('git', gitArguments, { cwd: directory, encoding: 'utf8' }).stdout.trim();
-}
-
 /*
- * The outermost repository the tests run inside. Nexus is checked out as a submodule of the project
- * that consumes it, and tracks no `.jsonc` file of its own, so the listing starts from the top of the
- * consumer however deep in it the run began.
+ * Samples in the shapes of the house's own Cohere.jsonc and TypeScriptConfiguration.jsonc as they stood on Dec 7, not
+ * their contents, which live in private repositories while nexus is public: an extends array, comments, trailing
+ * commas at every depth, globs holding a slash and a star, a paths map, and overrides. Kept here so the case reads only
+ * nexus's own files.
  */
-function outermostRepositoryRoot(): string {
-    let repositoryRoot = gitOutput(['rev-parse', '--show-toplevel'], process.cwd());
-    let superprojectRoot = gitOutput(['rev-parse', '--show-superproject-working-tree'], repositoryRoot);
-    while(superprojectRoot !== '') {
-        repositoryRoot = superprojectRoot;
-        superprojectRoot = gitOutput(['rev-parse', '--show-superproject-working-tree'], repositoryRoot);
-    }
-    return repositoryRoot;
-}
-
-// Every `.jsonc` file the outermost repository tracks, submodules included, as absolute paths.
-function trackedJsoncFiles(): string[] {
-    const repositoryRoot = outermostRepositoryRoot();
-    return gitOutput(['ls-files', '--recurse-submodules', '-z', '*.jsonc'], repositoryRoot)
-        .split('\0')
-        .filter((filePath) => filePath.length > 0)
-        .map((filePath) => NodePath.join(repositoryRoot, filePath));
-}
+const configurationSamplePaths = ['CohereSample.jsonc', 'TypeScriptConfigurationSample.jsonc'].map(function(fileName) {
+    return NodePath.join(import.meta.dirname, 'tests', fileName);
+});
 
 Test.group('parseJsonc', function() {
-    Test.case('reads every tracked .jsonc file as the TypeScript compiler does', function() {
-        const filePaths = trackedJsoncFiles();
-        // An empty listing would make this pass by checking nothing.
-        Assert.true(filePaths.length > 0);
-
-        for(const filePath of filePaths) {
-            const text = NodeFileSystem.readFileSync(filePath, 'utf8');
+    Test.case('reads each configuration sample as the TypeScript compiler does', function() {
+        for(const filePath of configurationSamplePaths) {
+            const text = requireSuccessOutcome(File.readText(filePath)).text;
             const parseOutcome = parseJsonc(text, filePath);
             Assert.equal(
                 { filePath, parseOutcome },
@@ -117,7 +95,7 @@ Test.group('parseJsonc', function() {
     });
 
     Test.case('does not import the TypeScript compiler, which a container bootstrap cannot load', function() {
-        const source = NodeFileSystem.readFileSync(NodePath.join(import.meta.dirname, 'Jsonc.ts'), 'utf8');
+        const source = requireSuccessOutcome(File.readText(NodePath.join(import.meta.dirname, 'Jsonc.ts'))).text;
         Assert.false(/from 'typescript'|require\('typescript'\)/u.test(source));
     });
 });
