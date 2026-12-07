@@ -13,9 +13,12 @@ function standardStreamsShareDestination(): boolean {
         const error = NodeFileSystem.fstatSync(2);
         return output.dev === error.dev && output.ino === error.ino;
     }
-    catch {
+    catch(error) {
         // A closed descriptor can't be read, so the two can't be shown to share a place, and the mirror stays.
-        return false;
+        if(isErrorNumberException(error) && error.code === 'EBADF') {
+            return false;
+        }
+        throw error;
     }
 }
 

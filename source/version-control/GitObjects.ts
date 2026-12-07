@@ -19,8 +19,15 @@ import {
     latin1ToBytes,
     utf8ByteLength,
 } from '@nexus/source/encoding/ByteEncoding';
-import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
+import {
+    errorCauseWithoutPath,
+    isErrorNumberException,
+    isFileNotFoundError,
+} from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
@@ -96,12 +103,13 @@ type StoredEntryType =
     WholeEntryInterface | { readonly type: 'Delta'; readonly delta: Uint8Array; readonly base: ObjectPlaceType };
 
 // Runs read and answers what it answers, or throws what it threw with context said before its message, as each layer
-// of a read names where it was.
+// of a read names where it was. A bug goes on up as it is.
 function explained<Value>(context: string, read: () => Value): Value {
     try {
         return read();
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new Error(`${context}: ${errorMessage(error)}`, { cause: error });
     }
 }
@@ -125,6 +133,7 @@ function openToRead(path: string): number {
         return NodeFileSystem.openSync(path, 'r');
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new Error(errorCauseWithoutPath(error), { cause: error });
     }
 }
@@ -199,6 +208,11 @@ function isZlibHeader(bytes: Uint8Array): boolean {
     return (method & 0x0f) === 8 && method >> 4 <= 7 && (method * 256 + flags) % 31 === 0 && (flags & 0x20) === 0;
 }
 
+// Whether a thrown value is zlib's own word on a stream it can't inflate, its code one of zlib's, as `Z_DATA_ERROR`.
+function isZlibError(error: unknown): boolean {
+    return isErrorNumberException(error) && typeof error.code === 'string' && error.code.startsWith('Z_');
+}
+
 // The most deflated bytes read for a stream that may inflate to most bytes. Deflate grows content it can't shrink by
 // a fraction of a percent, so a stream twice that long is none a deflater wrote, and the bound keeps a pack entry's
 // read from taking the rest of a pack into memory.
@@ -221,16 +235,19 @@ function inflateAt(descriptor: number, start: number, most: number): Uint8Array 
         content = NodeZlib.inflateSync(deflated, { maxOutputLength: Math.max(most, 1) });
     }
     catch(error) {
-        const code = error instanceof Error && 'code' in error ? error.code : undefined;
-        if(code === 'ERR_BUFFER_TOO_LARGE') {
+        // Node says an inflate past maxOutputLength with a RangeError of its own code, which is this bound, not a bug.
+        if(isErrorNumberException(error) && error.code === 'ERR_BUFFER_TOO_LARGE') {
             throw new Error(`it inflates past the ${String(most)} bytes it may take`, { cause: error });
         }
-        if(code === 'Z_BUF_ERROR' && window < available) {
+        if(isErrorNumberException(error) && error.code === 'Z_BUF_ERROR' && window < available) {
             throw new Error(`it doesn't inflate within the ${String(window)} deflated bytes it may take`, {
                 cause: error,
             });
         }
-        throw new Error(`it doesn't inflate: ${errorMessage(error)}`, { cause: error });
+        if(isZlibError(error)) {
+            throw new Error(`it doesn't inflate: ${errorMessage(error)}`, { cause: error });
+        }
+        throw error;
     }
     if(content.length > most) {
         throw new Error(`it inflates past the ${String(most)} bytes it may take`);
@@ -536,6 +553,7 @@ function readAlternatesFile(path: string): string[] {
         descriptor = NodeFileSystem.openSync(path, 'r');
     }
     catch(error) {
+        rethrowIfBug(error);
         if(isFileNotFoundError(error)) {
             return [];
         }
@@ -546,6 +564,7 @@ function readAlternatesFile(path: string): string[] {
         content = readUpTo(descriptor, alternatesFileBytesMost + 1);
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new Error(errorCauseWithoutPath(error), { cause: error });
     }
     finally {
@@ -565,6 +584,10 @@ function readAlternatesFile(path: string): string[] {
         });
         if(alternate === undefined) {
             throw new Error("it names a path that isn't UTF-8, which can't be opened by its text");
+        }
+        // Node refuses a path holding a zero byte as a defect in its caller, so the file's own words are refused here.
+        if(alternate.includes('\0')) {
+            throw new Error("it names a path holding a zero byte, which can't be opened");
         }
         written.push(alternate);
     }
@@ -587,6 +610,7 @@ function realDirectory(path: string): string {
         isDirectory = NodeFileSystem.statSync(real).isDirectory();
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new Error(errorCauseWithoutPath(error), { cause: error });
     }
     if(!isDirectory) {
@@ -596,6 +620,7 @@ function realDirectory(path: string): string {
         NodeFileSystem.closeSync(NodeFileSystem.openSync(real, 'r'));
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new Error(errorCauseWithoutPath(error), { cause: error });
     }
     return real;
@@ -616,6 +641,7 @@ function readAlternates(objectsDirectory: string): string[] {
         own = resolvedPath(objectsDirectory);
     }
     catch(error) {
+        rethrowIfBug(error);
         if(isFileNotFoundError(error)) {
             return [];
         }
@@ -707,6 +733,7 @@ class ObjectStore {
                 entry = this.readPlace(place);
             }
             catch(error) {
+                rethrowIfBug(error);
                 let message = errorMessage(error);
                 if(deltas.length > 0 && place.type === 'Named') {
                     message = `the base ${place.name} of a delta: ${message}`;
@@ -771,6 +798,7 @@ class ObjectStore {
             descriptor = NodeFileSystem.openSync(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)), 'r');
         }
         catch(error) {
+            rethrowIfBug(error);
             if(isFileNotFoundError(error)) {
                 return undefined;
             }
@@ -820,6 +848,7 @@ class ObjectStore {
             return true;
         }
         catch(error) {
+            rethrowIfBug(error);
             if(!isFileNotFoundError(error)) {
                 throw new Error(`the object ${name} can't be looked for: ${errorCauseWithoutPath(error)}`, {
                     cause: error,
@@ -838,6 +867,7 @@ class ObjectStore {
             files = NodeFileSystem.readdirSync(packDirectory);
         }
         catch(error) {
+            rethrowIfBug(error);
             // A store with no pack directory holds no pack to read, as git's own glob of the indexes answers. One whose
             // pack directory can't be listed throws, never an object missing, since what it holds can't be known.
             if(!isFileNotFoundError(error)) {
@@ -858,9 +888,16 @@ class ObjectStore {
     }
 }
 
-// The store of a git directory: a linked worktree's is its repository's, which commondir names.
+// The store of a git directory: a linked worktree's is its repository's, which commondir names. Node refuses a path
+// holding a zero byte as a defect in its caller, so one a commondir names is refused here, in words.
 function gitDirectoryStore(gitDirectory: string): ObjectStore {
-    return new ObjectStore(NodePath.join(commonDirectoryOf(gitDirectory), 'objects'));
+    const directory = NodePath.join(commonDirectoryOf(gitDirectory), 'objects');
+    if(directory.includes('\0')) {
+        throw new Error(
+            "the history's objects directory is named by a path holding a zero byte, which can't be opened",
+        );
+    }
+    return new ObjectStore(directory);
 }
 
 // One entry of a tree as git keeps it: its mode as git writes it, its name, and the name of the object it holds.
@@ -1014,6 +1051,7 @@ export function repositoryHoldsObject(gitDirectory: string, name: string): boole
         }
     }
     catch(error) {
+        rethrowIfBug(error);
         if(isFileNotFoundError(error)) {
             return undefined;
         }
@@ -1070,15 +1108,12 @@ const submoduleWalkDeepest = 64;
 // Whether a directory is a git directory: it holds an objects directory and a `HEAD`, as git's own repositories under
 // modules do. Links are never followed, so the walk stays where git keeps them.
 function holdsGitDirectory(directory: string): boolean {
-    try {
-        return (
-            NodeFileSystem.lstatSync(NodePath.join(directory, 'objects')).isDirectory() &&
-            NodeFileSystem.lstatSync(NodePath.join(directory, 'HEAD')).isFile()
-        );
-    }
-    catch {
+    const objects = File.status(NodePath.join(directory, 'objects'), { followSymbolicLinks: false });
+    if(objects.outcome === 'Failure' || objects.type !== 'Directory') {
         return false;
     }
+    const head = File.status(NodePath.join(directory, 'HEAD'), { followSymbolicLinks: false });
+    return head.outcome === 'Success' && head.type === 'File';
 }
 
 /*
@@ -1093,25 +1128,16 @@ function submoduleGitDirectories(gitDirectory: string): string[] {
         if(depth > submoduleWalkDeepest) {
             return;
         }
-        let names: string[];
-        try {
-            names = NodeFileSystem.readdirSync(directory).sort();
-        }
-        catch {
+        // The listing names each entry's kind as the system keeps it, a link never followed, in name order.
+        const listing = Directory.list(directory);
+        if(listing.outcome === 'Failure') {
             return;
         }
-        for(const name of names) {
-            const path = NodePath.join(directory, name);
-            let isDirectory = false;
-            try {
-                isDirectory = NodeFileSystem.lstatSync(path).isDirectory();
-            }
-            catch {
-                // An entry gone or unreadable between the listing and the look holds nothing to read.
-            }
-            if(!isDirectory) {
+        for(const entry of listing.entries) {
+            if(entry.type !== 'Directory') {
                 continue;
             }
+            const path = NodePath.join(directory, entry.name);
             if(holdsGitDirectory(path)) {
                 found.push(path);
                 visit(NodePath.join(path, 'modules'), depth + 1);
@@ -1181,6 +1207,7 @@ function makeCopiedDirectory(full: string, path: string): void {
         NodeFileSystem.mkdirSync(full, { mode: 0o700 });
     }
     catch(error) {
+        rethrowIfBug(error);
         throw copyWriteError(error, path);
     }
 }
@@ -1200,6 +1227,7 @@ function writeCopiedFile(content: Uint8Array, full: string, path: string, permis
         );
     }
     catch(error) {
+        rethrowIfBug(error);
         throw copyWriteError(error, path);
     }
     try {
@@ -1210,6 +1238,7 @@ function writeCopiedFile(content: Uint8Array, full: string, path: string, permis
         NodeFileSystem.fchmodSync(descriptor, permissions);
     }
     catch(error) {
+        rethrowIfBug(error);
         throw copyWriteError(error, path);
     }
     finally {
@@ -1228,6 +1257,7 @@ function writeCopiedLink(targetBytes: Uint8Array, full: string, path: string): v
         NodeFileSystem.symlinkSync(target, full);
     }
     catch(error) {
+        rethrowIfBug(error);
         throw copyWriteError(error, path);
     }
 }
@@ -1397,6 +1427,7 @@ export function copyCommitTree(
             NodeFileSystem.chmodSync(directory, copiedDirectoryPermissions);
         }
         catch(error) {
+            rethrowIfBug(error);
             throw new GitTreeCopyWriteFailed(`a directory can't be made read-only: ${errorCauseWithoutPath(error)}`, {
                 cause: error,
             });

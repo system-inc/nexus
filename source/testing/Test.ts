@@ -28,6 +28,9 @@ import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
@@ -101,7 +104,7 @@ export class TestContext {
 
     // The text of a file in the tests/ folder beside the case's test file, where a module keeps its test material.
     readTestFile(name: string): string {
-        return NodeFileSystem.readFileSync(this.testFilePath(name, 'readTestFile'), 'utf8');
+        return requireSuccessOutcome(File.readText(this.testFilePath(name, 'readTestFile'))).text;
     }
 
     /*
@@ -118,13 +121,12 @@ export class TestContext {
         const path = this.testFilePath(`${name}.golden`, 'golden');
         const text = typeof value === 'string' ? value : `${JSON.stringify(value, undefined, 4)}\n`;
         if(process.env[updateGoldenVariable] === '1') {
-            NodeFileSystem.mkdirSync(NodePath.dirname(path), { recursive: true });
-            NodeFileSystem.writeFileSync(path, text);
-            goldenWrites.add(NodeFileSystem.realpathSync(path));
-            goldenWrites.add(NodeFileSystem.realpathSync(NodePath.dirname(path)));
+            requireSuccessOutcome(File.write(path, text, { createDirectories: true }));
+            goldenWrites.add(requireSuccessOutcome(File.realPath(path)).realPath);
+            goldenWrites.add(requireSuccessOutcome(File.realPath(NodePath.dirname(path))).realPath);
             return;
         }
-        if(!NodeFileSystem.existsSync(path)) {
+        if(File.missing(path)) {
             Assert.fail(
                 `golden('${name}') failed: tests/${name}.golden doesn't exist; run with ${updateGoldenVariable}=1 ` +
                     "(the runner's --update) to write it, then read what it wrote",
@@ -133,7 +135,7 @@ export class TestContext {
         // Compared line by line, so a difference reads as a diff of the file.
         Assert.equal(
             text.split('\n'),
-            NodeFileSystem.readFileSync(path, 'utf8').split('\n'),
+            requireSuccessOutcome(File.readText(path)).text.split('\n'),
             `golden('${name}') differs from tests/${name}.golden; run with ${updateGoldenVariable}=1 (the runner's --update) to take the new value`,
         );
     }
@@ -176,7 +178,7 @@ export class TestContext {
         const directory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-'));
         this.madeDirectories.push(directory);
         this.undoings.push(function() {
-            NodeFileSystem.rmSync(directory, { recursive: true, force: true });
+            requireSuccessOutcome(Directory.remove(directory));
         });
         return directory;
     }
@@ -489,14 +491,8 @@ const sourceTexts = new Map<string, readonly string[] | undefined>();
 
 function sourceLines(path: string): readonly string[] | undefined {
     if(!sourceTexts.has(path)) {
-        let lines: readonly string[] | undefined;
-        try {
-            lines = NodeFileSystem.readFileSync(path, 'utf8').split('\n');
-        }
-        catch {
-            lines = undefined;
-        }
-        sourceTexts.set(path, lines);
+        const read = File.readText(path);
+        sourceTexts.set(path, read.outcome === 'Success' ? read.text.split('\n') : undefined);
     }
     return sourceTexts.get(path);
 }
@@ -541,7 +537,7 @@ function projectRootOf(testFile: string | undefined): string {
     let directory = NodePath.dirname(testFile);
     let root = process.cwd();
     while(true) {
-        if(NodeFileSystem.existsSync(NodePath.join(directory, '.git'))) {
+        if(File.exists(NodePath.join(directory, '.git'))) {
             root = directory;
             break;
         }

@@ -12,16 +12,18 @@
  * the only thing that says a name is theirs is the creation succeeding.
  *
  * `pathForIndex` names the candidate for an index, and `firstIndex` is where the scan starts, so a
- * caller keeps its own naming (`${index}.mp4`, `${slug}-${padded}.png`). Any error other than
- * `EEXIST` is the caller's and is thrown unchanged.
+ * caller keeps its own naming (`${index}.mp4`, `${slug}-${padded}.png`). Any other failure is the
+ * caller's: the async forms throw the system's error unchanged, and the sync forms, which write and
+ * copy through File, throw it as an OutcomeFailureError.
  */
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeFileSystemPromises from 'node:fs/promises';
 
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
 
 /**
  * Writes `data` to the first free path at or after `firstIndex`, and answers the path it took.
@@ -54,13 +56,12 @@ export function writeFileAtFreePathSync(
 ): string {
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
-        try {
-            NodeFileSystem.writeFileSync(candidatePath, data, { flag: 'wx' });
-            return candidatePath;
+        const written = File.write(candidatePath, data, { onlyIfMissing: true });
+        if(written.outcome === 'Failure' && written.failure === 'AlreadyExists') {
+            continue;
         }
-        catch(error) {
-            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
-        }
+        requireSuccessOutcome(written);
+        return candidatePath;
     }
 }
 
@@ -73,7 +74,11 @@ export async function copyFileToFreePath(
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
         try {
-            await NodeFileSystemPromises.copyFile(sourcePath, candidatePath, NodeFileSystem.constants.COPYFILE_EXCL);
+            await NodeFileSystemPromises.copyFile(
+                sourcePath,
+                candidatePath,
+                NodeFileSystemPromises.constants.COPYFILE_EXCL,
+            );
             return candidatePath;
         }
         catch(error) {
@@ -90,12 +95,11 @@ export function copyFileToFreePathSync(
 ): string {
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
-        try {
-            NodeFileSystem.copyFileSync(sourcePath, candidatePath, NodeFileSystem.constants.COPYFILE_EXCL);
-            return candidatePath;
+        const copied = File.copy(sourcePath, candidatePath, { onlyIfMissing: true });
+        if(copied.outcome === 'Failure' && copied.failure === 'AlreadyExists') {
+            continue;
         }
-        catch(error) {
-            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
-        }
+        requireSuccessOutcome(copied);
+        return candidatePath;
     }
 }

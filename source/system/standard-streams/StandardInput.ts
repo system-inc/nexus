@@ -12,6 +12,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodeTty from 'node:tty';
 
 // Dependencies - Nexus
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailure } from '@nexus/source/file-system/FileSystemResult';
 
@@ -36,6 +37,7 @@ export const StandardInput: StandardInputInterface = {
             return { outcome: 'Success', text: NodeFileSystem.readFileSync(standardInputDescriptor, 'utf8') };
         }
         catch(error) {
+            rethrowIfBug(error);
             return fileSystemFailure(error, 'Read', standardInputName);
         }
     },
@@ -44,6 +46,7 @@ export const StandardInput: StandardInputInterface = {
             return { outcome: 'Success', bytes: NodeFileSystem.readFileSync(standardInputDescriptor) };
         }
         catch(error) {
+            rethrowIfBug(error);
             return fileSystemFailure(error, 'Read', standardInputName);
         }
     },
