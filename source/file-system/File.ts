@@ -12,8 +12,8 @@ import * as NodePath from 'node:path';
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
-import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { fileSystemFailure } from '@nexus/source/file-system/FileSystemResult';
+import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
 // What is at a path, as the system tells it.
 export type FileKindType = 'File' | 'Directory' | 'SymbolicLink' | 'Other';
@@ -41,6 +41,31 @@ export interface FileCopyOptionsInterface {
     readonly onlyIfMissing?: boolean;
 }
 
+// Which bytes of a file to read: length bytes starting at fromByte, both whole numbers no less than zero.
+export interface FileByteRangeInterface {
+    readonly fromByte: number;
+    readonly length: number;
+}
+
+// What a watch tells its caller.
+export interface FileWatchHandlersInterface {
+    /*
+     * Told each change at the path. For a directory, name is the entry inside it that changed, when the system says
+     * which; for a file it is the file's own name, or undefined.
+     */
+    readonly changed: (name: string | undefined) => void;
+    /*
+     * Told once when the watch ends by itself, as when what it watched is removed or renamed on a system that ends the
+     * watch for it. The watch is stopped by then. Absent, the end is let go quietly.
+     */
+    readonly ended?: (failure: FileSystemFailureInterface) => void;
+}
+
+// A watch in progress, stopped by its caller when it no longer needs to hear.
+export interface FileWatcherInterface {
+    readonly stop: () => void;
+}
+
 export interface FileStatusInterface {
     readonly type: FileKindType;
     readonly sizeInBytes: number;
@@ -54,6 +79,15 @@ export interface FileInterface {
     readonly readText: (path: string) => FileSystemResultType<{ readonly text: string }>;
     // The file's bytes, as Node's Buffer typed as the Uint8Array it is, with no copy.
     readonly readBytes: (path: string) => FileSystemResultType<{ readonly bytes: Uint8Array }>;
+    /*
+     * The bytes of one range of the file, read without reading the rest: fewer than length when the file ends first, and
+     * none when the range starts at or past its end. A range that isn't whole numbers no less than zero is the caller's
+     * defect, so it throws a RangeError.
+     */
+    readonly readByteRange: (
+        path: string,
+        range: FileByteRangeInterface,
+    ) => FileSystemResultType<{ readonly bytes: Uint8Array }>;
     // Writes text as UTF-8, or bytes as they are, replacing what the file held.
     readonly write: (
         path: string,
@@ -67,6 +101,8 @@ export interface FileInterface {
     readonly exists: (path: string) => boolean;
     // Whether nothing is at the path, the reverse of exists.
     readonly missing: (path: string) => boolean;
+    // Whether the process may run what is at the path: it is there and its permissions let this user execute it.
+    readonly isExecutable: (path: string) => boolean;
     readonly status: (path: string, options?: FileStatusOptionsInterface) => FileSystemResultType<FileStatusInterface>;
     // The path with every symbolic link followed and every . and .. resolved.
     readonly realPath: (path: string) => FileSystemResultType<{ readonly realPath: string }>;
@@ -77,6 +113,41 @@ export interface FileInterface {
     readonly move: (from: string, to: string) => FileSystemResultType;
     readonly copy: (from: string, to: string, options?: FileCopyOptionsInterface) => FileSystemResultType;
     readonly setPermissions: (path: string, permissions: number) => FileSystemResultType;
+    // Creates a symbolic link at path that points to target, written as given, so a relative target stays relative.
+    readonly createSymbolicLink: (target: string, path: string) => FileSystemResultType;
+    // What the symbolic link at path points to, as it was written.
+    readonly readSymbolicLink: (path: string) => FileSystemResultType<{ readonly target: string }>;
+    /*
+     * Watches a file or a directory for changes, telling handlers each one until the watcher is stopped. Fails Missing
+     * when nothing is at the path to watch.
+     */
+    readonly watch: (
+        path: string,
+        handlers: FileWatchHandlersInterface,
+    ) => FileSystemResultType<{ readonly watcher: FileWatcherInterface }>;
+}
+
+// Reads length bytes at fromByte from an open descriptor, as many as the file holds, into one array.
+function readRangeFromDescriptor(descriptor: number, range: FileByteRangeInterface): Uint8Array {
+    const bytes = new Uint8Array(range.length);
+    let filled = 0;
+    while(filled < range.length) {
+        const read = NodeFileSystem.readSync(descriptor, bytes, filled, range.length - filled, range.fromByte + filled);
+        if(read === 0) {
+            break;
+        }
+        filled += read;
+    }
+    return filled === range.length ? bytes : bytes.subarray(0, filled);
+}
+
+// The failure a watch's later error means: a system error by its code, and anything else as Other, since an event
+// handler has no caller to throw to.
+function watchEndFailure(error: unknown, path: string): FileSystemFailureInterface {
+    if(isErrorNumberException(error) && typeof error.code === 'string') {
+        return fileSystemFailure(error, 'Watch', path);
+    }
+    return fileSystemFailureOf({ failure: 'Other', code: undefined, operation: 'Watch', path });
 }
 
 // The kind of what a status describes.
@@ -152,6 +223,41 @@ export const File: FileInterface = {
             return fileSystemFailure(error, 'Read', path);
         }
     },
+    readByteRange: function(
+        path: string,
+        range: FileByteRangeInterface,
+    ): FileSystemResultType<{ readonly bytes: Uint8Array }> {
+        if(
+            !Number.isSafeInteger(range.fromByte) ||
+            !Number.isSafeInteger(range.length) ||
+            range.fromByte < 0 ||
+            range.length < 0
+        ) {
+            throw new RangeError(
+                `File.readByteRange takes whole numbers no less than zero, not ${String(range.fromByte)} and ${String(range.length)}`,
+            );
+        }
+        const refusal = fileSystemPolicyRefusal('Read', 'File.readByteRange', 'Read', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        let descriptor: number;
+        try {
+            descriptor = NodeFileSystem.openSync(path, 'r');
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'Read', path);
+        }
+        try {
+            return { outcome: 'Success', bytes: readRangeFromDescriptor(descriptor, range) };
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'Read', path);
+        }
+        finally {
+            NodeFileSystem.closeSync(descriptor);
+        }
+    },
     write: function(
         path: string,
         content: string | Uint8Array,
@@ -212,6 +318,22 @@ export const File: FileInterface = {
             return true;
         }
         return !NodeFileSystem.existsSync(path);
+    },
+    isExecutable: function(path: string): boolean {
+        if(fileSystemPolicyRefusal('Read', 'File.isExecutable', 'LookFor', path) !== undefined) {
+            return false;
+        }
+        try {
+            NodeFileSystem.accessSync(path, NodeFileSystem.constants.X_OK);
+            return true;
+        }
+        catch(error) {
+            // access answers a path that isn't there, or can't be run, with a code; anything else is a defect.
+            if(!isErrorNumberException(error) || typeof error.code !== 'string') {
+                throw error;
+            }
+            return false;
+        }
     },
     status: function(path: string, options?: FileStatusOptionsInterface): FileSystemResultType<FileStatusInterface> {
         const refusal = fileSystemPolicyRefusal('Read', 'File.status', 'ReadStatus', path);
@@ -315,5 +437,62 @@ export const File: FileInterface = {
         catch(error) {
             return fileSystemFailure(error, 'SetPermissions', path);
         }
+    },
+    createSymbolicLink: function(target: string, path: string): FileSystemResultType {
+        const refusal = fileSystemPolicyRefusal('Write', 'File.createSymbolicLink', 'Link', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            NodeFileSystem.symlinkSync(target, path);
+            return { outcome: 'Success' };
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'Link', path, { target });
+        }
+    },
+    readSymbolicLink: function(path: string): FileSystemResultType<{ readonly target: string }> {
+        const refusal = fileSystemPolicyRefusal('Read', 'File.readSymbolicLink', 'ReadLink', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            return { outcome: 'Success', target: NodeFileSystem.readlinkSync(path) };
+        }
+        catch(error) {
+            // readlink answers `EINVAL` for a path that is there but isn't a link.
+            return fileSystemFailure(error, 'ReadLink', path, { codeMeanings: { EINVAL: 'Other' } });
+        }
+    },
+    watch: function(
+        path: string,
+        handlers: FileWatchHandlersInterface,
+    ): FileSystemResultType<{ readonly watcher: FileWatcherInterface }> {
+        const refusal = fileSystemPolicyRefusal('Read', 'File.watch', 'Watch', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        let watching: NodeFileSystem.FSWatcher;
+        try {
+            watching = NodeFileSystem.watch(path, { recursive: false }, function(eventType, name) {
+                handlers.changed(name ?? undefined);
+            });
+        }
+        catch(error) {
+            return fileSystemFailure(error, 'Watch', path);
+        }
+        let stopped = false;
+        const stop = function(): void {
+            if(!stopped) {
+                stopped = true;
+                watching.close();
+            }
+        };
+        // A watch's error comes as an event, which with no listener would end this process.
+        watching.on('error', function(error) {
+            stop();
+            handlers.ended?.(watchEndFailure(error, path));
+        });
+        return { outcome: 'Success', watcher: { stop } };
     },
 };

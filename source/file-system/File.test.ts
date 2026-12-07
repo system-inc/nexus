@@ -8,6 +8,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -92,7 +93,7 @@ Test.group('File', function() {
         Test.case('fails Other naming the code for a symbolic link that points at itself', function(testContext) {
             const path = NodePath.join(testContext.temporaryDirectory(), 'Loop');
             // The module leaves links out, so the case makes its own through node:fs.
-            NodeFileSystem.symlinkSync(path, path);
+            Assert.succeeded(File.createSymbolicLink(path, path));
 
             Assert.equal(File.readText(path), {
                 outcome: 'Failure',
@@ -316,7 +317,7 @@ Test.group('File', function() {
             const target = NodePath.join(directory, 'Target.txt');
             const link = NodePath.join(directory, 'Link');
             writeText(target, 'text');
-            NodeFileSystem.symlinkSync(target, link);
+            Assert.succeeded(File.createSymbolicLink(target, link));
 
             Assert.has(File.status(link), { outcome: 'Success', type: 'File' });
             Assert.has(File.status(link, { followSymbolicLinks: false }), { outcome: 'Success', type: 'SymbolicLink' });
@@ -335,7 +336,7 @@ Test.group('File', function() {
             const target = NodePath.join(directory, 'Target.txt');
             const link = NodePath.join(directory, 'Link');
             writeText(target, 'text');
-            NodeFileSystem.symlinkSync(target, link);
+            Assert.succeeded(File.createSymbolicLink(target, link));
 
             const real = File.realPath(link);
 
@@ -390,7 +391,7 @@ Test.group('File', function() {
             const target = NodePath.join(directory, 'Target.txt');
             const link = NodePath.join(directory, 'Link');
             writeText(target, 'text');
-            NodeFileSystem.symlinkSync(target, link);
+            Assert.succeeded(File.createSymbolicLink(target, link));
 
             Assert.equal(File.remove(link), { outcome: 'Success', removed: true });
 
@@ -508,6 +509,183 @@ Test.group('File', function() {
             Assert.failed(File.setPermissions(path, 0o600), {
                 message: `cannot set the permissions of ${path}: no such file`,
             });
+        });
+    });
+});
+
+// Waits until check answers true, looking every few milliseconds, or fails once the bound has passed.
+async function eventually(check: () => boolean, what: string): Promise<void> {
+    const deadline = Date.now() + 5_000;
+    while(!check()) {
+        if(Date.now() > deadline) {
+            throw new Error(`waited 5 seconds and ${what} never happened`);
+        }
+        await delay(10);
+    }
+}
+
+Test.group('File, ranges, links and watches', function() {
+    Test.group('readByteRange', function() {
+        Test.case('reads only the bytes of the range', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+
+            const range = File.readByteRange(path, { fromByte: 3, length: 4 });
+            Assert.succeeded(range);
+            Assert.equal(new TextDecoder().decode(range.bytes), '3456');
+        });
+
+        Test.case('reads fewer bytes when the file ends first, and none past its end', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+
+            const tail = File.readByteRange(path, { fromByte: 8, length: 10 });
+            Assert.succeeded(tail);
+            Assert.equal(new TextDecoder().decode(tail.bytes), '89');
+            const past = File.readByteRange(path, { fromByte: 20, length: 4 });
+            Assert.succeeded(past);
+            Assert.equal(past.bytes.byteLength, 0);
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
+
+            Assert.failed(File.readByteRange(path, { fromByte: 0, length: 1 }), {
+                message: `cannot read ${path}: no such file`,
+            });
+        });
+
+        Test.case('throws a RangeError for a range that is not whole numbers no less than zero', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+
+            Assert.throws(
+                function() {
+                    File.readByteRange(path, { fromByte: -1, length: 1 });
+                },
+                { name: 'RangeError' },
+            );
+            Assert.throws(
+                function() {
+                    File.readByteRange(path, { fromByte: 0, length: 1.5 });
+                },
+                { name: 'RangeError' },
+            );
+        });
+    });
+
+    Test.group('isExecutable', function() {
+        Test.case(
+            'answers true for a file this user may run, and false for one it may not or nothing',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const runnable = NodePath.join(directory, 'run.sh');
+                const plain = NodePath.join(directory, 'plain.sh');
+                Assert.succeeded(File.write(runnable, '#!/bin/sh\n', { permissions: 0o755 }));
+                Assert.succeeded(File.write(plain, '#!/bin/sh\n', { permissions: 0o644 }));
+
+                Assert.true(File.isExecutable(runnable));
+                Assert.false(File.isExecutable(plain));
+                Assert.false(File.isExecutable(NodePath.join(directory, 'absent.sh')));
+            },
+        );
+    });
+
+    Test.group('createSymbolicLink and readSymbolicLink', function() {
+        Test.case('creates a link to a target written as given, and reads it back', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            writeText(NodePath.join(directory, 'Target.txt'), 'through the link');
+            const link = NodePath.join(directory, 'Link.txt');
+
+            Assert.succeeded(File.createSymbolicLink('Target.txt', link));
+            Assert.equal(File.readSymbolicLink(link), { outcome: 'Success', target: 'Target.txt' });
+            Assert.equal(textAt(link), 'through the link');
+        });
+
+        Test.case('fails AlreadyExists for a link where something already is', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const taken = NodePath.join(directory, 'Taken.txt');
+            writeText(taken, 'here first');
+
+            const result = File.createSymbolicLink('Target.txt', taken);
+            Assert.failed(result, { message: `cannot link ${taken} to Target.txt: already exists` });
+            Assert.equal(result.failure, 'AlreadyExists');
+        });
+
+        Test.case(
+            'fails Other for a path that is not a link, and Missing for one with nothing at it',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const plain = NodePath.join(directory, 'Plain.txt');
+                writeText(plain, 'not a link');
+
+                const notLink = File.readSymbolicLink(plain);
+                Assert.failed(notLink);
+                Assert.equal(notLink.failure, 'Other');
+                Assert.equal(notLink.code, 'EINVAL');
+                const absent = File.readSymbolicLink(NodePath.join(directory, 'Absent.txt'));
+                Assert.failed(absent);
+                Assert.equal(absent.failure, 'Missing');
+            },
+        );
+    });
+
+    Test.group('watch', function() {
+        Test.case('tells each change to a file until the watcher is stopped', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Watched.txt');
+            writeText(path, 'first');
+            let changes = 0;
+
+            const watch = File.watch(path, {
+                changed: function() {
+                    changes++;
+                },
+            });
+            Assert.succeeded(watch);
+            testContext.afterTest(function() {
+                watch.watcher.stop();
+            });
+            // macOS can miss a write made the moment a file's watch starts, so it writes until one is heard.
+            await eventually(function() {
+                Assert.succeeded(File.append(path, ' more'));
+                return changes > 0;
+            }, 'a change to the file');
+            watch.watcher.stop();
+            const changesWhenStopped = changes;
+            Assert.succeeded(File.append(path, ' third'));
+            await delay(100);
+            Assert.equal(changes, changesWhenStopped);
+        });
+
+        Test.case('names the entry that changed in a watched directory', async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const names: (string | undefined)[] = [];
+
+            const watch = File.watch(directory, {
+                changed: function(name) {
+                    names.push(name);
+                },
+            });
+            Assert.succeeded(watch);
+            testContext.afterTest(function() {
+                watch.watcher.stop();
+            });
+            await eventually(function() {
+                writeText(NodePath.join(directory, 'Arrived.txt'), 'new');
+                return names.includes('Arrived.txt');
+            }, 'the new entry named');
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
+
+            const watch = File.watch(path, {
+                changed: function() {
+                    // Nothing is there to change.
+                },
+            });
+            Assert.failed(watch, { message: `cannot watch ${path}: no such file` });
+            Assert.equal(watch.failure, 'Missing');
         });
     });
 });

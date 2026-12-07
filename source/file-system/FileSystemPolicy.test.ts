@@ -6,7 +6,6 @@
 
 // Dependencies - Node
 import * as NodeAsyncHooks from 'node:async_hooks';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -141,7 +140,7 @@ Test.group('FileSystemPolicy', function() {
             const link = NodePath.join(places.inside, 'Link');
             Assert.succeeded(File.write(target, 'text'));
             // The module leaves links out, so the case makes its own through node:fs.
-            NodeFileSystem.symlinkSync(target, link);
+            Assert.succeeded(File.createSymbolicLink(target, link));
 
             runSealed(places, 'Report', function() {
                 Assert.succeeded(File.readText(link));

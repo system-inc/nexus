@@ -87,7 +87,10 @@ export type FileSystemOperationType =
     | 'SetPermissions'
     | 'List'
     | 'Create'
-    | 'CreateTemporary';
+    | 'CreateTemporary'
+    | 'Watch'
+    | 'Link'
+    | 'ReadLink';
 
 // The words a failure's message says each operation in, after "cannot".
 const operationWords: Readonly<Record<FileSystemOperationType, string>> = {
@@ -104,6 +107,9 @@ const operationWords: Readonly<Record<FileSystemOperationType, string>> = {
     List: 'list',
     Create: 'create',
     CreateTemporary: 'create a temporary directory at',
+    Watch: 'watch',
+    Link: 'link',
+    ReadLink: 'read the link',
 };
 
 // A failure as the module states it: its kind, the code that showed it, and the call, as `cannot <operation> <path>`.
