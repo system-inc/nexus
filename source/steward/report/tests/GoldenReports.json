@@ -1136,5 +1136,76 @@
             "field": "event",
             "early": 0
         }
+    },
+    {
+        "name": "ReadsTheStandardTestCounts",
+        "description": "A step that runs tests counts them under the three standard names, TestsPassed, TestsFailed and TestsSkipped, each with its step, as it ends; its units say which packages ran and which replayed.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}\n{\"type\":\"StepStarted\",\"name\":\"Tests\",\"phase\":\"Test\"}\n{\"type\":\"UnitEnded\",\"step\":\"Tests\",\"name\":\"reader\",\"outcome\":\"Passed\",\"seconds\":12.5}\n{\"type\":\"UnitEnded\",\"step\":\"Tests\",\"name\":\"writer\",\"outcome\":\"Replayed\",\"seconds\":0.1}\n{\"type\":\"Count\",\"step\":\"Tests\",\"name\":\"TestsPassed\",\"value\":41}\n{\"type\":\"Count\",\"step\":\"Tests\",\"name\":\"TestsFailed\",\"value\":0}\n{\"type\":\"Count\",\"step\":\"Tests\",\"name\":\"TestsSkipped\",\"value\":2}\n{\"type\":\"StepEnded\",\"name\":\"Tests\",\"phase\":\"Test\",\"outcome\":\"Passed\",\"seconds\":12.9}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":13.4}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "UnitEnded",
+                    "step": "Tests",
+                    "name": "reader",
+                    "outcome": "Passed",
+                    "seconds": 12.5
+                },
+                {
+                    "type": "UnitEnded",
+                    "step": "Tests",
+                    "name": "writer",
+                    "outcome": "Replayed",
+                    "seconds": 0.1
+                },
+                {
+                    "type": "Count",
+                    "step": "Tests",
+                    "name": "TestsPassed",
+                    "value": 41
+                },
+                {
+                    "type": "Count",
+                    "step": "Tests",
+                    "name": "TestsFailed",
+                    "value": 0
+                },
+                {
+                    "type": "Count",
+                    "step": "Tests",
+                    "name": "TestsSkipped",
+                    "value": 2
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 12.9
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 13.4
+                }
+            ]
+        }
     }
 ]

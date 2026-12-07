@@ -153,6 +153,14 @@ export interface CountInterface {
     readonly step?: string;
 }
 
+// The three count names every project means the same by, so a runner reads them knowing nothing of the project: the
+// tests a step ran that passed, failed and were skipped, one of each per step that runs tests (Report.md, Count).
+export const StewardTestCountNames = {
+    passed: 'TestsPassed',
+    failed: 'TestsFailed',
+    skipped: 'TestsSkipped',
+} as const;
+
 // One measurement, compared by name across runs.
 export interface MetricInterface {
     readonly type: 'Metric';

@@ -144,6 +144,8 @@ One unit of a step's work finished: a package's tests, a target's build, a gener
 | `value` | count                       |
 | `step?` | text: a step of this report |
 
+Three count names mean the same in every project, so a runner reads them knowing nothing of the project: `TestsPassed`, `TestsFailed` and `TestsSkipped`, the tests a step ran that passed, that failed, and that were skipped. A step that runs tests writes one of each, `step` set to its own name, once, as it ends. Every other count's name is the project's own. A runner counts packages (run, replayed, failed) from the step's `UnitEnded` outcomes, never from a count. A project that runs the same tests twice, plainly and under the race detector, runs them as two steps, so each run's units and counts are read by their own step.
+
 ### Metric
 
 | field      | value                                                                                                                                                                                             |
