@@ -220,6 +220,24 @@ function reasonWrittenAs(form: ReportFormInterface, reason: string): string | un
     return ended.reason;
 }
 
+// A Proof's Begin, the one run event beside Ask whose steps may say their scope.
+const proofBegin: StewardReportObjectType = { type: 'Begin', command: 'Verify', project: 'example', event: 'Proof' };
+
+// A Proof's step's scope as a report written with it reads it back.
+function scopeWrittenAs(form: ReportFormInterface, scope: string): string | undefined {
+    const scoped: StewardReportObjectType[] = [
+        proofBegin,
+        { type: 'StepStarted', name: 'Tests', phase: 'Test' },
+        { type: 'StepEnded', name: 'Tests', phase: 'Test', outcome: 'Passed', seconds: 1, scope },
+        { type: 'End', outcome: 'Passed', seconds: 2 },
+    ];
+    const ended = typedObjects(readReport(form, writeReport(form, scoped), { exit: 0 }))[2];
+    if(ended?.type !== 'StepEnded') {
+        throw new Error('the report read back holds another object');
+    }
+    return ended.scope;
+}
+
 // A step's name one character past its bound.
 const longName = 's'.repeat(401);
 
@@ -343,6 +361,20 @@ Test.group('the writer writes a part and an install', function() {
         function(_, row) {
             const reason = `${'r'.repeat(395)}${'\u{feff}'.repeat(10)}rrrr`;
             Assert.equal(reasonWrittenAs(row.form, reason), `${'r'.repeat(395)} rrrr`);
+        },
+    );
+
+    // A scope is a line as a reason is, so the writer cuts one past its bound rather than refusing it, and the step's
+    // end is never lost for the words that say what it judged.
+    Test.table(
+        "a step's scope past its bound is cut, and its breaking characters become one space",
+        [
+            { name: 'a log', form: LogForm },
+            { name: 'a file', form: FileForm },
+        ],
+        function(_, row) {
+            Assert.passes(checkCut('scope', scopeWrittenAs(row.form, 's'.repeat(401)), 400, 401));
+            Assert.equal(scopeWrittenAs(row.form, '3 of 9 packages:\nthe 1 changed'), '3 of 9 packages: the 1 changed');
         },
     );
 });
@@ -546,6 +578,18 @@ const refusedObjects = {
         reason: 'FieldUnknown',
         field: 'reason',
     },
+    scopeInALand: {
+        before: [{ type: 'Begin', command: 'Verify', project: 'example', event: 'Land' }, started],
+        object: { type: 'StepEnded', name: 'Tests', phase: 'Test', outcome: 'Passed', seconds: 1, scope: 's' },
+        reason: 'FieldUnknown',
+        field: 'scope',
+    },
+    scopeOnASkippedStep: {
+        before: [proofBegin],
+        object: { type: 'StepEnded', name: 'Tests', phase: 'Test', outcome: 'Skipped', seconds: 0, scope: 's' },
+        reason: 'FieldUnknown',
+        field: 'scope',
+    },
     installPathOutsideItsGrammar: {
         before: [beginExplain],
         object: declaredWithInstall({ paths: ['go mod'], modules: [] }),
@@ -655,6 +699,10 @@ Test.table(
         { name: 'BuiltFromNotACommit in a file', form: FileForm, refused: refusedObjects.builtFromNotACommit },
         { name: 'ReasonOnAPassedStep on a log', form: LogForm, refused: refusedObjects.reasonOnAPassedStep },
         { name: 'ReasonOnAPassedStep in a file', form: FileForm, refused: refusedObjects.reasonOnAPassedStep },
+        { name: 'ScopeInALand on a log', form: LogForm, refused: refusedObjects.scopeInALand },
+        { name: 'ScopeInALand in a file', form: FileForm, refused: refusedObjects.scopeInALand },
+        { name: 'ScopeOnASkippedStep on a log', form: LogForm, refused: refusedObjects.scopeOnASkippedStep },
+        { name: 'ScopeOnASkippedStep in a file', form: FileForm, refused: refusedObjects.scopeOnASkippedStep },
         {
             name: 'InstallPathOutsideItsGrammar on a log',
             form: LogForm,

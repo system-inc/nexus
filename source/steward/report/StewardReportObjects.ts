@@ -119,6 +119,9 @@ export interface StepEndedInterface {
     // Why a Skipped step didn't run, in words, and only on a Skipped step: `not asked` for a step a run of named steps
     // wasn't asked.
     readonly reason?: string;
+    // What part of the tree the step judged, and why, in words, present only when it judged less than the whole: never
+    // on a Skipped step, and only in a report whose Begin names Proof or Ask, or no event, which means Ask.
+    readonly scope?: string;
 }
 
 // Which shard of how many a unit ran as, index counting from 1 up to of.

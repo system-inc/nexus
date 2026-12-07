@@ -229,6 +229,7 @@ export function encodeObject(
                 });
             }
             builder.optionalLine('reason', object.reason, TextBound);
+            builder.optionalLine('scope', object.scope, TextBound);
             break;
         case 'UnitEnded':
             builder.freeText('step', object.step, TextBound);

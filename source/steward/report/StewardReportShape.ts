@@ -674,6 +674,61 @@ function stepReasonAsOutcome(object: JsonObjectNodeInterface, path: string): Pro
     return checkValue(stepReasonKind, reason, reasonPath);
 }
 
+// Checks a step's scope right after its reason, both decided by `outcome` and by the event Begin names: a step says
+// what part of the tree it judged only when it judged less than the whole, which only a Proof or an Ask may, and a
+// Skipped step judged nothing. scopeAllowed says whether the report's Begin names Proof or Ask, or no event.
+function stepReasonAndScopeAsOutcome(
+    scopeAllowed: boolean,
+): (object: JsonObjectNodeInterface, path: string) => ProblemInterface | undefined {
+    return function(object, path) {
+        const reasonProblem = stepReasonAsOutcome(object, path);
+        if(reasonProblem !== undefined) {
+            return reasonProblem;
+        }
+        const scopePath = joinPath(path, 'scope');
+        const scope = memberOf(object, 'scope');
+        if(scope === undefined) {
+            return undefined;
+        }
+        const outcome = memberOf(object, 'outcome');
+        if(!scopeAllowed || outcome?.kind !== 'String' || outcome.value === 'Skipped') {
+            return fieldProblem('FieldUnknown', scopePath);
+        }
+        return checkValue(stepReasonKind, scope, scopePath);
+    };
+}
+
+// StepEnded's fields, in its table's order, with its scope allowed or not by the event Begin names.
+function stepEndedShape(scopeAllowed: boolean): ShapeKindInterface {
+    return shapeKind(
+        required('name', plainText),
+        required('phase', phaseKind),
+        {
+            name: 'outcome',
+            kind: stepOutcomeKind,
+            presence: 'Required',
+            after: stepReasonAndScopeAsOutcome(scopeAllowed),
+        },
+        required('seconds', secondsKind),
+        optional(
+            'parts',
+            arrayKind(
+                shapeKind(
+                    required('name', plainText),
+                    required('seconds', secondsKind),
+                    optional('beside', { form: 'TrueOnly' }),
+                ),
+                0,
+            ),
+        ),
+        { name: 'reason', kind: stepReasonKind, presence: 'Dependent' },
+        { name: 'scope', kind: stepReasonKind, presence: 'Dependent' },
+    );
+}
+
+// StepEnded's shape in a report whose Begin names Proof or Ask, or no event, where a step may say its scope.
+const stepEndedScopedShape = stepEndedShape(true);
+
 // Every type's fields, in its table's order.
 const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, ShapeKindInterface>([
     [
@@ -704,27 +759,9 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
         ),
     ],
     ['StepStarted', shapeKind(required('name', plainText), required('phase', phaseKind))],
-    [
-        'StepEnded',
-        shapeKind(
-            required('name', plainText),
-            required('phase', phaseKind),
-            { name: 'outcome', kind: stepOutcomeKind, presence: 'Required', after: stepReasonAsOutcome },
-            required('seconds', secondsKind),
-            optional(
-                'parts',
-                arrayKind(
-                    shapeKind(
-                        required('name', plainText),
-                        required('seconds', secondsKind),
-                        optional('beside', { form: 'TrueOnly' }),
-                    ),
-                    0,
-                ),
-            ),
-            { name: 'reason', kind: stepReasonKind, presence: 'Dependent' },
-        ),
-    ],
+    // In a report whose Begin names an event other than Proof or Ask, where no step says its scope. checkObjectShape takes
+    // stepEndedScopedShape in its place in one that does.
+    ['StepEnded', stepEndedShape(false)],
     [
         'UnitEnded',
         shapeKind(
@@ -876,17 +913,27 @@ const objectShapes: ReadonlyMap<string, ShapeKindInterface> = new Map<string, Sh
     ],
 ]);
 
+// The events whose steps may say their scope: Proof, Ask, and none, which means Ask.
+const scopedEvents: readonly string[] = ['Proof', 'Ask', ''];
+
 // An object's type and the first reason its shape fails, if any. textLength is the object's text in bytes, since
-// a Baseline's bound is on its whole text.
+// a Baseline's bound is on its whole text. event is the event the report's Begin names, empty when it names none, which
+// means Ask, or no Begin has been read, since a StepEnded may say its scope only in a Proof or an Ask.
 export function checkObjectShape(
     object: JsonObjectNodeInterface,
     textLength: number,
+    event: string,
 ):
     | { readonly objectType: ObjectType; readonly problem: undefined }
     | { readonly objectType: undefined; readonly problem: ProblemInterface } {
     const typeNode = memberOf(object, 'type');
     const objectType = typeNode?.kind === 'String' ? objectTypes.find((known) => known === typeNode.value) : undefined;
-    const shape = objectType === undefined ? undefined : objectShapes.get(objectType);
+    const shape =
+        objectType === 'StepEnded' && scopedEvents.includes(event)
+            ? stepEndedScopedShape
+            : objectType === undefined
+              ? undefined
+              : objectShapes.get(objectType);
     if(objectType === undefined || shape === undefined) {
         return { objectType: undefined, problem: fieldProblem('TypeUnknown', 'type') };
     }

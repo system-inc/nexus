@@ -1274,5 +1274,137 @@
                 }
             ]
         }
+    },
+    {
+        "name": "ReadsAProofWhoseStepSaysItsScope",
+        "description": "A Proof's step that judged less than the whole tree says what it judged in its scope, a line read like a reason, and the proof passes.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"base\":\"fedcba9876543210fedcba9876543210fedcba98\",\"builtFrom\":\"0123456789abcdef0123456789abcdef01234567\",\"event\":\"Proof\"}\n{\"type\":\"StepStarted\",\"name\":\"Tests\",\"phase\":\"Test\"}\n{\"type\":\"StepEnded\",\"name\":\"Tests\",\"phase\":\"Test\",\"outcome\":\"Passed\",\"seconds\":96.4,\"scope\":\"12 of 140 packages: the 3 changed and their readers\"}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":97.1}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Passed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "fedcba9876543210fedcba9876543210fedcba98",
+                    "builtFrom": "0123456789abcdef0123456789abcdef01234567",
+                    "event": "Proof"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Tests",
+                    "phase": "Test"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Tests",
+                    "phase": "Test",
+                    "outcome": "Passed",
+                    "seconds": 96.4,
+                    "scope": "12 of 140 packages: the 3 changed and their readers"
+                },
+                {
+                    "type": "End",
+                    "outcome": "Passed",
+                    "seconds": 97.1
+                }
+            ]
+        }
+    },
+    {
+        "name": "ReadsAScopeInARunNamingNoEvent",
+        "description": "A Begin that names no event is an Ask's, since an absent run event means Ask, so its step may say its scope.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"base\":\"fedcba9876543210fedcba9876543210fedcba98\",\"builtFrom\":\"0123456789abcdef0123456789abcdef01234567\"}\n{\"type\":\"StepStarted\",\"name\":\"Vet\",\"phase\":\"Check\"}\n{\"type\":\"StepEnded\",\"name\":\"Vet\",\"phase\":\"Check\",\"outcome\":\"Failed\",\"seconds\":8.2,\"scope\":\"14 of 140 packages: the 3 changed and their importers\"}\n{\"type\":\"Failure\",\"step\":\"Vet\",\"message\":\"go vet found a problem\"}\n{\"type\":\"End\",\"outcome\":\"Failed\",\"seconds\":8.9}\n",
+        "exit": 1,
+        "expected": {
+            "answer": "Read",
+            "outcome": "Failed",
+            "notes": [],
+            "objects": [
+                {
+                    "type": "Begin",
+                    "format": "StewardReport",
+                    "version": 1,
+                    "command": "Verify",
+                    "project": "example",
+                    "commit": "0123456789abcdef0123456789abcdef01234567",
+                    "base": "fedcba9876543210fedcba9876543210fedcba98",
+                    "builtFrom": "0123456789abcdef0123456789abcdef01234567"
+                },
+                {
+                    "type": "StepStarted",
+                    "name": "Vet",
+                    "phase": "Check"
+                },
+                {
+                    "type": "StepEnded",
+                    "name": "Vet",
+                    "phase": "Check",
+                    "outcome": "Failed",
+                    "seconds": 8.2,
+                    "scope": "14 of 140 packages: the 3 changed and their importers"
+                },
+                {
+                    "type": "Failure",
+                    "step": "Vet",
+                    "message": "go vet found a problem"
+                },
+                {
+                    "type": "End",
+                    "outcome": "Failed",
+                    "seconds": 8.9
+                }
+            ]
+        }
+    },
+    {
+        "name": "RefusesAScopeInALand",
+        "description": "A Land judges the whole tree, so a step's scope in a report whose Begin names Land is a field on a condition that doesn't hold.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"base\":\"fedcba9876543210fedcba9876543210fedcba98\",\"builtFrom\":\"0123456789abcdef0123456789abcdef01234567\",\"event\":\"Land\"}\n{\"type\":\"StepStarted\",\"name\":\"Tests\",\"phase\":\"Test\"}\n{\"type\":\"StepEnded\",\"name\":\"Tests\",\"phase\":\"Test\",\"outcome\":\"Passed\",\"seconds\":96.4,\"scope\":\"12 of 140 packages: the 3 changed and their readers\"}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":97.1}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldUnknown",
+            "object": 3,
+            "field": "scope",
+            "early": 2
+        }
+    },
+    {
+        "name": "RefusesAScopeOnASkippedStep",
+        "description": "A Skipped step judged nothing and says why in its reason, so a scope on it is a field on a condition that doesn't hold, checked right after the reason.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"base\":\"fedcba9876543210fedcba9876543210fedcba98\",\"builtFrom\":\"0123456789abcdef0123456789abcdef01234567\",\"event\":\"Proof\"}\n{\"type\":\"StepEnded\",\"name\":\"Lint\",\"phase\":\"Check\",\"outcome\":\"Skipped\",\"seconds\":0.1,\"reason\":\"nothing the change touches matches *.md\",\"scope\":\"12 of 140 packages: the 3 changed and their readers\"}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":0.2}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldUnknown",
+            "object": 2,
+            "field": "scope",
+            "early": 1
+        }
+    },
+    {
+        "name": "RefusesAScopePastItsBound",
+        "description": "An Ask's step may say its scope, a line bounded as every other text: 401 characters are past it.",
+        "form": "File",
+        "input": "{\"type\":\"Begin\",\"format\":\"StewardReport\",\"version\":1,\"command\":\"Verify\",\"project\":\"example\",\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"base\":\"fedcba9876543210fedcba9876543210fedcba98\",\"builtFrom\":\"0123456789abcdef0123456789abcdef01234567\",\"event\":\"Ask\"}\n{\"type\":\"StepStarted\",\"name\":\"Tests\",\"phase\":\"Test\"}\n{\"type\":\"StepEnded\",\"name\":\"Tests\",\"phase\":\"Test\",\"outcome\":\"Passed\",\"seconds\":96.4,\"scope\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n{\"type\":\"End\",\"outcome\":\"Passed\",\"seconds\":97.1}\n",
+        "exit": 0,
+        "expected": {
+            "answer": "Refused",
+            "reason": "FieldPastBound",
+            "object": 3,
+            "field": "scope",
+            "early": 2
+        }
     }
 ]

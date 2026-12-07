@@ -248,6 +248,7 @@ export function decodeObject(
         case 'StepEnded': {
             const parts = memberOf(object, 'parts');
             const reason = optionalText(object, 'reason');
+            const scope = optionalText(object, 'scope');
             return {
                 type: 'StepEnded',
                 name: textOf(object, 'name'),
@@ -256,6 +257,7 @@ export function decodeObject(
                 seconds: numberOf(object, 'seconds'),
                 ...(parts?.kind === 'Array' ? { parts: objectsOf(parts).map(decodePart) } : {}),
                 ...(reason === undefined ? {} : { reason }),
+                ...(scope === undefined ? {} : { scope }),
             };
         }
         case 'UnitEnded': {

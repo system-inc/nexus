@@ -79,7 +79,8 @@ export class StewardReportState {
     readonly declaration: EventDeclarationInterface | undefined;
     objectCount = 0;
     command = '';
-    // The event Begin names, empty when it names none. A Landing follows only a Land's Begin, or one naming none.
+    // The event Begin names, empty when it names none. A Landing follows only a Land's Begin, or one naming none, and a
+    // StepEnded says its scope only after a Proof's, an Ask's, or one naming none, which means Ask.
     event = '';
     readonly typeCounts = new Map<ObjectType, number>();
     openStep: StepKeyInterface | undefined = undefined;
@@ -114,7 +115,7 @@ export class StewardReportState {
         if(parsed === undefined) {
             return { admitted: undefined, problem: plainProblem('NotJson') };
         }
-        const shaped = checkObjectShape(parsed.object, bytes.length);
+        const shaped = checkObjectShape(parsed.object, bytes.length, this.event);
         if(shaped.problem !== undefined) {
             return { admitted: undefined, problem: shaped.problem };
         }
