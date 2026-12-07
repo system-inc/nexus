@@ -9,6 +9,9 @@
  * body the server sent, for the caller to branch on. requestJson, which reads a body as one shape, answers Status for a
  * status outside 200 to 299, since an error body is rarely the shape asked for.
  *
+ * requestStream answers once the answer begins, for a body read as it arrives, and says a failure partway through the
+ * body as a value of each read, in the same kinds.
+ *
  * A failure's message names the server by its origin alone, never the whole URL, whose path and query often carry a
  * token or a key; the caller holds the URL and can name it where that is safe.
  */
@@ -73,6 +76,31 @@ export type HttpRequestBytesResultType =
 
 export type HttpRequestJsonResultType<ValueType> =
     | ({ readonly outcome: 'Success'; readonly value: ValueType } & HttpRequestAnswerInterface)
+    | HttpRequestFailureInterface;
+
+// One read of a streamed body: the next piece, the end, or why the body stopped before its end.
+export type HttpRequestPieceResultType =
+    | { readonly outcome: 'Success'; readonly ended: false; readonly bytes: Uint8Array }
+    | { readonly outcome: 'Success'; readonly ended: true }
+    | HttpRequestFailureInterface;
+
+// The rest of a streamed body as text, or why it stopped before its end.
+export type HttpRequestStreamedTextResultType =
+    { readonly outcome: 'Success'; readonly text: string } | HttpRequestFailureInterface;
+
+// A body still arriving, read a piece at a time. Its failures are BodyInterrupted, TimedOut and Stopped, each with the
+// status the answer began with.
+export interface HttpRequestStreamedBodyInterface {
+    // The next piece, the end, or why the body stopped; a read after the end answers the end again.
+    readonly read: () => Promise<HttpRequestPieceResultType>;
+    // The rest of the body, read to its end, as UTF-8 text.
+    readonly readText: () => Promise<HttpRequestStreamedTextResultType>;
+    // Lets the body go, for a caller that leaves before its end, so its connection closes; later reads answer the end.
+    readonly release: () => Promise<void>;
+}
+
+export type HttpRequestStreamResultType =
+    | ({ readonly outcome: 'Success'; readonly body: HttpRequestStreamedBodyInterface } & HttpRequestAnswerInterface)
     | HttpRequestFailureInterface;
 
 /*
@@ -213,6 +241,29 @@ function requestSignal(options: HttpRequestOptionsInterface): AbortSignal | unde
     return signals.length === 1 ? signals[0] : AbortSignal.any(signals);
 }
 
+// Asks, answering the response once it begins, its body not yet read, or why no answer began.
+async function ask(
+    url: string | URL,
+    options: HttpRequestOptionsInterface,
+): Promise<{ readonly outcome: 'Success'; readonly response: Response } | HttpRequestFailureInterface> {
+    // Every option fetch knows is handed to it as given; this call's own three are taken off first.
+    const { timeoutInMilliseconds, stop, fetchable, ...init } = options;
+    const signal = requestSignal(options);
+    try {
+        const response = await (fetchable ?? globalThis).fetch(url, {
+            ...init,
+            ...(signal === undefined ? {} : { signal }),
+        });
+        return { outcome: 'Success', response };
+    }
+    catch(error) {
+        if(isRequestFailure(error, options, undefined)) {
+            return failureOfThrown(error, url, options, undefined);
+        }
+        throw error;
+    }
+}
+
 // Asks, and reads the body with read, answering what read made of it or why either step failed.
 async function requestAndRead<Body>(
     url: string | URL,
@@ -221,28 +272,92 @@ async function requestAndRead<Body>(
 ): Promise<
     { readonly outcome: 'Success'; readonly body: Body; readonly response: Response } | HttpRequestFailureInterface
 > {
-    // Every option fetch knows is handed to it as given; this call's own three are taken off first.
-    const { timeoutInMilliseconds, stop, fetchable, ...init } = options;
-    const signal = requestSignal(options);
-    let response: Response;
+    const asked = await ask(url, options);
+    if(asked.outcome === 'Failure') {
+        return asked;
+    }
     try {
-        response = await (fetchable ?? globalThis).fetch(url, { ...init, ...(signal === undefined ? {} : { signal }) });
+        return { outcome: 'Success', body: await read(asked.response), response: asked.response };
     }
     catch(error) {
-        if(isRequestFailure(error, options, undefined)) {
-            return failureOfThrown(error, url, options, undefined);
+        if(isRequestFailure(error, options, asked.response.status)) {
+            return failureOfThrown(error, url, options, asked.response.status);
         }
         throw error;
     }
-    try {
-        return { outcome: 'Success', body: await read(response), response };
-    }
-    catch(error) {
-        if(isRequestFailure(error, options, response.status)) {
-            return failureOfThrown(error, url, options, response.status);
+}
+
+// A response's body as it arrives, each read's failure said as requestText says one mid-body.
+function streamedBodyOf(
+    response: Response,
+    url: string | URL,
+    options: HttpRequestOptionsInterface,
+): HttpRequestStreamedBodyInterface {
+    // A response with no body, as a 204's, reads as already ended.
+    const reader = response.body?.getReader();
+    // Set once the body has ended or been released, after which every read answers the end.
+    let ended = reader === undefined;
+
+    async function read(): Promise<HttpRequestPieceResultType> {
+        if(ended || reader === undefined) {
+            return { outcome: 'Success', ended: true };
         }
-        throw error;
+        let readResult: ReadableStreamReadResult<unknown>;
+        try {
+            readResult = await reader.read();
+        }
+        catch(error) {
+            // The try holds only the platform's read, which says a body cut off with a TypeError, and a stop or a
+            // timeout with the abort its signal ends with.
+            if(isRequestFailure(error, options, response.status)) {
+                return failureOfThrown(error, url, options, response.status);
+            }
+            throw error;
+        }
+        if(readResult.done) {
+            ended = true;
+            return { outcome: 'Success', ended: true };
+        }
+        // fetch's own body hands over bytes; a fetchable whose response hands over anything else is wrong.
+        if(!(readResult.value instanceof Uint8Array)) {
+            throw new TypeError(`${originOf(url)}'s body handed over a piece that is not bytes`);
+        }
+        return { outcome: 'Success', ended: false, bytes: readResult.value };
     }
+
+    return {
+        read,
+        readText: async function() {
+            const decoder = new TextDecoder();
+            let text = '';
+            while(true) {
+                const piece = await read();
+                if(piece.outcome === 'Failure') {
+                    return piece;
+                }
+                if(piece.ended) {
+                    return { outcome: 'Success', text: text + decoder.decode() };
+                }
+                text += decoder.decode(piece.bytes, { stream: true });
+            }
+        },
+        release: async function() {
+            if(ended || reader === undefined) {
+                return;
+            }
+            ended = true;
+            try {
+                await reader.cancel();
+            }
+            catch(error) {
+                // A body that failed since its last read refuses the cancel with that failure, which leaves it as
+                // released as a cancel would; anything else goes on up.
+                if(!isRequestFailure(error, options, response.status)) {
+                    throw error;
+                }
+            }
+        },
+    };
 }
 
 /**
@@ -309,6 +424,28 @@ export async function requestBytes(
         return answered;
     }
     return { outcome: 'Success', bytes: answered.body, ...answerOf(answered.response) };
+}
+
+/**
+ * Asks the server and answers once its answer begins, with the status, the headers and the body to read as it arrives:
+ * server-sent events, a chat completion, a long-lived stream. Asking fails as requestText's does; each read of the body
+ * answers its own failure. timeoutInMilliseconds and stop cover the whole body, as they do for requestText, and a
+ * caller that leaves before the body's end releases it.
+ *
+ * @example
+ * const answer = await requestStream(eventsUrl, { stop: watchdog.signal });
+ * if(answer.outcome === 'Failure') return answer;
+ * const piece = await answer.body.read();
+ */
+export async function requestStream(
+    url: string | URL,
+    options: HttpRequestOptionsInterface = {},
+): Promise<HttpRequestStreamResultType> {
+    const asked = await ask(url, options);
+    if(asked.outcome === 'Failure') {
+        return asked;
+    }
+    return { outcome: 'Success', body: streamedBodyOf(asked.response, url, options), ...answerOf(asked.response) };
 }
 
 /**

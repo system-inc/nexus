@@ -7,6 +7,12 @@
  * apply but still counts as bytes arriving.
  */
 
+// Dependencies - Nexus
+import type {
+    HttpRequestFailureInterface,
+    HttpRequestStreamedBodyInterface,
+} from '@nexus/source/protocols/http/HttpRequest';
+
 // One frame of a server-sent event stream.
 export interface HttpEventStreamFrameInterface {
     event: string;
@@ -37,41 +43,36 @@ export function httpEventStreamFrameFromBlock(block: string): HttpEventStreamFra
 }
 
 /*
- * Read a server-sent event response frame by frame until it ends, its connection aborts, or onFrame returns
- * false. onBytes hears every chunk, heartbeat comments included, so a caller's silence watchdog counts a
- * heartbeat as life. A response with no body reads as already ended.
+ * Read a server-sent event body frame by frame until it ends, onFrame returns false, or the body fails partway, which
+ * answers as the failure each read of a streamed body says (BodyInterrupted, TimedOut, Stopped). onBytes hears every
+ * piece, heartbeat comments included, so a caller's silence watchdog counts a heartbeat as life. The body is released
+ * whichever way the read ends.
  */
 export async function readHttpEventStream(
-    response: Response,
+    body: HttpRequestStreamedBodyInterface,
     onFrame: (frame: HttpEventStreamFrameInterface) => boolean,
     onBytes?: () => void,
-): Promise<void> {
-    if(!response.body) return;
-    const reader = response.body.getReader();
+): Promise<{ readonly outcome: 'Success' } | HttpRequestFailureInterface> {
     const decoder = new TextDecoder();
     let buffer = '';
     try {
         while(true) {
-            const readResult = await reader.read();
-            if(readResult.done) return;
-            const chunk: unknown = readResult.value;
-            // A stream that hands over something other than bytes is not an event stream.
-            if(!(chunk instanceof Uint8Array)) return;
+            const piece = await body.read();
+            if(piece.outcome === 'Failure') return piece;
+            if(piece.ended) return { outcome: 'Success' };
             onBytes?.();
-            buffer += decoder.decode(chunk, { stream: true }).replace(/\r\n?/g, '\n');
+            buffer += decoder.decode(piece.bytes, { stream: true }).replace(/\r\n?/g, '\n');
             let boundary = buffer.indexOf('\n\n');
             while(boundary !== -1) {
                 const frame = httpEventStreamFrameFromBlock(buffer.slice(0, boundary));
                 buffer = buffer.slice(boundary + 2);
-                if(frame && !onFrame(frame)) return;
+                if(frame && !onFrame(frame)) return { outcome: 'Success' };
                 boundary = buffer.indexOf('\n\n');
             }
         }
     }
     finally {
-        // Stop the body when the caller leaves early. A stream that already ended or aborted ignores it.
-        await reader.cancel().catch(function() {
-            // Already closed.
-        });
+        // Let the body go when the caller leaves early; a body that already ended or failed ignores it.
+        await body.release();
     }
 }

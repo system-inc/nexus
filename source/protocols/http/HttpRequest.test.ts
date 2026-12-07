@@ -7,7 +7,13 @@ import type * as NodeNet from 'node:net';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { requestBytes, requestJson, requestText } from '@nexus/source/protocols/http/HttpRequest';
+import {
+    type HttpRequestStreamedBodyInterface,
+    requestBytes,
+    requestJson,
+    requestStream,
+    requestText,
+} from '@nexus/source/protocols/http/HttpRequest';
 import { Test } from '@nexus/source/testing/Test';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 
@@ -51,6 +57,19 @@ function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResp
             setTimeout(function() {
                 response.socket?.destroy();
             }, 20);
+            return;
+        case '/pieces':
+            // Two pieces with a pause between, so the second can't arrive with the first.
+            response.writeHead(200, { 'content-type': 'text/plain', 'x-answer': 'streamed' });
+            response.write('one ');
+            setTimeout(function() {
+                response.end('two ✓');
+            }, 20);
+            return;
+        case '/drip':
+            // One piece, then silence; the client's timeout, stop or release ends it.
+            response.writeHead(200);
+            response.write('first');
             return;
         case undefined:
         default:
@@ -228,6 +247,150 @@ Test.group('requestText', function() {
         await Assert.rejects(requestText(`${origin}/text`, { method: 'GET', body: 'not allowed' }), {
             name: 'TypeError',
         });
+    });
+});
+
+// Every piece of a streamed body to its end, as text, or the failure that stopped it.
+async function readEveryPiece(body: HttpRequestStreamedBodyInterface): Promise<string[]> {
+    const pieces: string[] = [];
+    while(true) {
+        const piece = await body.read();
+        Assert.succeeded(piece);
+        if(piece.ended) {
+            return pieces;
+        }
+        pieces.push(new TextDecoder().decode(piece.bytes));
+    }
+}
+
+Test.group('requestStream', function() {
+    Test.case(
+        'answers the status and headers once the answer begins, and the body a piece at a time',
+        async function() {
+            const result = await requestStream(`${origin}/pieces`);
+            Assert.succeeded(result);
+            Assert.equal(result.status, 200);
+            Assert.true(result.ok);
+            Assert.equal(result.headers.get('x-answer'), 'streamed');
+            Assert.equal(await readEveryPiece(result.body), ['one ', 'two ✓']);
+        },
+    );
+
+    Test.case('answers ended again for a read after the body has ended', async function() {
+        const result = await requestStream(`${origin}/text`);
+        Assert.succeeded(result);
+        await readEveryPiece(result.body);
+        const again = await result.body.read();
+        Assert.succeeded(again);
+        Assert.true(again.ended);
+    });
+
+    Test.case('reads the rest of the body as text', async function() {
+        const result = await requestStream(`${origin}/missing`);
+        Assert.succeeded(result);
+        Assert.false(result.ok);
+        const text = await result.body.readText();
+        Assert.succeeded(text);
+        Assert.equal(text.text, 'no such thing');
+    });
+
+    Test.case('answers Unreachable for a port nothing listens on, as requestText does', async function() {
+        const result = await requestStream(`${closedPortOrigin}/a/path?token=secret`);
+        Assert.failed(result, { message: `cannot reach ${closedPortOrigin}: connection refused (ECONNREFUSED)` });
+        Assert.equal(result.failure, 'Unreachable');
+    });
+
+    Test.case('answers TimedOut when no answer begins in time', async function() {
+        const result = await requestStream(`${origin}/silent`, { timeoutInMilliseconds: 100 });
+        Assert.failed(result, { message: `${origin} didn't answer in full in time` });
+        Assert.equal(result.failure, 'TimedOut');
+    });
+
+    Test.case('answers a read TimedOut, with the status, when the body stops arriving in time', async function() {
+        const result = await requestStream(`${origin}/drip`, { timeoutInMilliseconds: 100 });
+        Assert.succeeded(result);
+        const first = await result.body.read();
+        Assert.succeeded(first);
+        Assert.false(first.ended);
+        const second = await result.body.read();
+        Assert.failed(second, { message: `${origin} didn't answer in full in time` });
+        Assert.equal(second.failure, 'TimedOut');
+        Assert.equal(second.status, 200);
+    });
+
+    Test.case(
+        "answers a read Stopped when the caller's stop is aborted mid-body, whatever its reason",
+        async function() {
+            const stop = new AbortController();
+            const result = await requestStream(`${origin}/drip`, { stop: stop.signal });
+            Assert.succeeded(result);
+            Assert.succeeded(await result.body.read());
+            setTimeout(function() {
+                stop.abort(new Error('the caller gave up'));
+            }, 20);
+            const stopped = await result.body.read();
+            Assert.failed(stopped, { message: `the request to ${origin} was stopped` });
+            Assert.equal(stopped.failure, 'Stopped');
+        },
+    );
+
+    Test.case('answers a read BodyInterrupted when the connection ends before the body does', async function() {
+        const result = await requestStream(`${origin}/cut`);
+        Assert.succeeded(result);
+        const pieces: string[] = [];
+        let piece = await result.body.read();
+        while(piece.outcome === 'Success' && !piece.ended) {
+            pieces.push(new TextDecoder().decode(piece.bytes));
+            piece = await result.body.read();
+        }
+        Assert.failed(piece);
+        Assert.equal(piece.failure, 'BodyInterrupted');
+        Assert.equal(piece.status, 200);
+        Assert.equal(pieces.join(''), 'partial');
+    });
+
+    Test.case('answers readText BodyInterrupted for a body cut off before its end', async function() {
+        const result = await requestStream(`${origin}/cut`);
+        Assert.succeeded(result);
+        const text = await result.body.readText();
+        Assert.failed(text);
+        Assert.equal(text.failure, 'BodyInterrupted');
+    });
+
+    Test.case('releases a body the caller leaves before its end, and reads it as ended after', async function() {
+        const result = await requestStream(`${origin}/drip`);
+        Assert.succeeded(result);
+        Assert.succeeded(await result.body.read());
+        await result.body.release();
+        const after = await result.body.read();
+        Assert.succeeded(after);
+        Assert.true(after.ended);
+    });
+
+    Test.case('reads a response with no body as already ended', async function() {
+        const result = await requestStream('https://example.com/a', {
+            fetchable: {
+                fetch: async function() {
+                    return new Response(null, { status: 204 });
+                },
+            },
+        });
+        Assert.succeeded(result);
+        Assert.equal(result.status, 204);
+        Assert.equal(await readEveryPiece(result.body), []);
+    });
+
+    Test.case('throws on what a fetchable throws that is no failure of the network', async function() {
+        await Assert.rejects(
+            requestStream('https://example.com/a', {
+                fetchable: {
+                    fetch: async function() {
+                        throw new RangeError('a bug in the fetchable');
+                    },
+                },
+            }),
+            { name: 'RangeError', message: 'a bug in the fetchable' },
+        );
     });
 });
 
