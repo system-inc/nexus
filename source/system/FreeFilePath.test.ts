@@ -1,10 +1,11 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
 import {
     copyFileToFreePath,
     copyFileToFreePathSync,
@@ -37,7 +38,7 @@ Test.group('FreeFilePath', function() {
             const paths = await Promise.all(contents.map((content) => writeFileAtFreePath(indexedPath, 0, content)));
 
             Assert.count(new Set(paths), contents.length);
-            const written = paths.map((path) => NodeFileSystem.readFileSync(path, 'utf8')).sort();
+            const written = paths.map((path) => requireSuccessOutcome(File.readText(path)).text).sort();
             Assert.equal(written, [...contents].sort());
         });
 
@@ -45,12 +46,12 @@ Test.group('FreeFilePath', function() {
             const directory = testContext.temporaryDirectory();
             const indexedPath = indexedPathIn(directory);
 
-            NodeFileSystem.writeFileSync(indexedPath(0), 'already here');
+            Assert.succeeded(File.write(indexedPath(0), 'already here'));
 
             const path = await writeFileAtFreePath(indexedPath, 0, 'new');
 
             Assert.equal(path, indexedPath(1));
-            Assert.equal(NodeFileSystem.readFileSync(indexedPath(0), 'utf8'), 'already here');
+            Assert.equal(requireSuccessOutcome(File.readText(indexedPath(0))).text, 'already here');
         });
 
         Test.case('starts the scan at the first index', async function(testContext) {
@@ -78,12 +79,12 @@ Test.group('FreeFilePath', function() {
             const directory = testContext.temporaryDirectory();
             const indexedPath = indexedPathIn(directory);
 
-            NodeFileSystem.writeFileSync(indexedPath(1), 'already here');
+            Assert.succeeded(File.write(indexedPath(1), 'already here'));
 
             const path = writeFileAtFreePathSync(indexedPath, 1, 'new');
 
             Assert.equal(path, indexedPath(2));
-            Assert.equal(NodeFileSystem.readFileSync(indexedPath(1), 'utf8'), 'already here');
+            Assert.equal(requireSuccessOutcome(File.readText(indexedPath(1))).text, 'already here');
         });
     });
 
@@ -93,14 +94,14 @@ Test.group('FreeFilePath', function() {
             const indexedPath = indexedPathIn(directory);
 
             const sourcePath = NodePath.join(directory, 'source.bin');
-            NodeFileSystem.writeFileSync(sourcePath, 'copied');
-            NodeFileSystem.writeFileSync(indexedPath(0), 'already here');
+            Assert.succeeded(File.write(sourcePath, 'copied'));
+            Assert.succeeded(File.write(indexedPath(0), 'already here'));
 
             const path = await copyFileToFreePath(indexedPath, 0, sourcePath);
 
             Assert.equal(path, indexedPath(1));
-            Assert.equal(NodeFileSystem.readFileSync(path, 'utf8'), 'copied');
-            Assert.equal(NodeFileSystem.readFileSync(indexedPath(0), 'utf8'), 'already here');
+            Assert.equal(requireSuccessOutcome(File.readText(path)).text, 'copied');
+            Assert.equal(requireSuccessOutcome(File.readText(indexedPath(0))).text, 'already here');
         });
     });
 
@@ -110,14 +111,14 @@ Test.group('FreeFilePath', function() {
             const indexedPath = indexedPathIn(directory);
 
             const sourcePath = NodePath.join(directory, 'source.bin');
-            NodeFileSystem.writeFileSync(sourcePath, 'copied');
-            NodeFileSystem.writeFileSync(indexedPath(0), 'already here');
+            Assert.succeeded(File.write(sourcePath, 'copied'));
+            Assert.succeeded(File.write(indexedPath(0), 'already here'));
 
             const path = copyFileToFreePathSync(indexedPath, 0, sourcePath);
 
             Assert.equal(path, indexedPath(1));
-            Assert.equal(NodeFileSystem.readFileSync(path, 'utf8'), 'copied');
-            Assert.equal(NodeFileSystem.readFileSync(indexedPath(0), 'utf8'), 'already here');
+            Assert.equal(requireSuccessOutcome(File.readText(path)).text, 'copied');
+            Assert.equal(requireSuccessOutcome(File.readText(indexedPath(0))).text, 'already here');
         });
     });
 });

@@ -136,8 +136,13 @@ function decodeCanonicalBase64(text: string): Uint8Array | undefined {
     try {
         decoded = base64ToBytes(text);
     }
-    catch {
-        return undefined;
+    catch(error) {
+        // atob refuses text that isn't base64, padding in the middle or a length that isn't whole groups, with an
+        // InvalidCharacterError.
+        if(error instanceof DOMException && error.name === 'InvalidCharacterError') {
+            return undefined;
+        }
+        throw error;
     }
     return bytesToBase64(decoded) === text ? decoded : undefined;
 }

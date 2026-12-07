@@ -1,9 +1,9 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
 import { readPackageJson } from '@nexus/source/system/PackageJson';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -15,7 +15,7 @@ const workersFolderSliceSchema = Schema.object({
 Test.group('PackageJson', function() {
     function writePackageJson(rootDirectory: string, contents: string): string {
         const packageJsonFile = NodePath.join(rootDirectory, 'package.json');
-        NodeFileSystem.writeFileSync(packageJsonFile, contents);
+        Assert.succeeded(File.write(packageJsonFile, contents));
         return packageJsonFile;
     }
 

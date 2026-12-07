@@ -2,10 +2,9 @@
 // contract reads it, a duplicate key refused, and answered as plain values, which Assert.equal compares deeply with an
 // object's keys in any order. A reader's answer is said in the same shape, as a golden report states it.
 
-// Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
-
 // Dependencies - Nexus
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import type { JsonNodeType, StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
 import { numberValue, parseStrictJson } from '@nexus/source/structured-text/json/StrictJson';
@@ -43,7 +42,7 @@ export function parseJsonValue(text: string, saying: string): StrictJsonValueTyp
 }
 
 export function readJsonValue(path: string): StrictJsonValueType {
-    return parseJsonValue(NodeFileSystem.readFileSync(path, 'utf8'), path);
+    return parseJsonValue(requireSuccessOutcome(File.readText(path)).text, path);
 }
 
 // A reader's answer as a plain value, in the shape a golden report states its expected answer: each object as the

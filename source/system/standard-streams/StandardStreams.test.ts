@@ -1,11 +1,13 @@
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -18,24 +20,28 @@ import { Test } from '@nexus/source/testing/Test';
  * also runs the child, and the child imports the helper from its source file.
  */
 const oneMebibyte = 1024 * 1024;
-const temporaryDirectory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'standard-streams-'));
+const temporaryDirectory = requireSuccessOutcome(
+    Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'standard-streams-')),
+).path;
 const helperPath = NodePath.join(import.meta.dirname, 'StandardStreams.ts');
 const childPath = NodePath.join(temporaryDirectory, 'Child.ts');
-NodeFileSystem.writeFileSync(
-    childPath,
-    [
-        `import * as NodeFileSystem from 'node:fs';`,
-        `import { blockStandardStreams } from ${JSON.stringify(helperPath)};`,
-        `const [mode, markerPath] = process.argv.slice(2);`,
-        `if(mode === 'blocking') blockStandardStreams();`,
-        `process.stdout.write('x'.repeat(${oneMebibyte}));`,
-        `process.exit(0);`,
-        `NodeFileSystem.writeFileSync(markerPath, 'code after the exit ran');`,
-    ].join('\n'),
+requireSuccessOutcome(
+    File.write(
+        childPath,
+        [
+            `import * as NodeFileSystem from 'node:fs';`,
+            `import { blockStandardStreams } from ${JSON.stringify(helperPath)};`,
+            `const [mode, markerPath] = process.argv.slice(2);`,
+            `if(mode === 'blocking') blockStandardStreams();`,
+            `process.stdout.write('x'.repeat(${oneMebibyte}));`,
+            `process.exit(0);`,
+            `NodeFileSystem.writeFileSync(markerPath, 'code after the exit ran');`,
+        ].join('\n'),
+    ),
 );
 
 Test.afterAll(function() {
-    NodeFileSystem.rmSync(temporaryDirectory, { recursive: true, force: true });
+    Assert.succeeded(Directory.remove(temporaryDirectory));
 });
 
 // Runs the child through a slow reader and answers the bytes that arrived and whether the marker exists.
@@ -55,7 +61,7 @@ function runChild(mode: 'blocking' | 'bare'): Promise<{ bytes: number; markerExi
             }, 5);
         });
         child.on('close', function() {
-            resolve({ bytes, markerExists: NodeFileSystem.existsSync(markerPath) });
+            resolve({ bytes, markerExists: File.exists(markerPath) });
         });
     });
 }

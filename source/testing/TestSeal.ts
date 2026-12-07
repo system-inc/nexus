@@ -4,8 +4,12 @@
 // may be written.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 
 // What the process held when the file began.
 export interface TestSealSnapshotInterface {
@@ -42,14 +46,14 @@ function environmentEntries(): Map<string, string | undefined> {
 function pathsUnder(directory: string): Set<string> {
     const paths = new Set<string>();
     const walk = function(relative: string): void {
-        const entries = NodeFileSystem.readdirSync(NodePath.join(directory, relative), { withFileTypes: true });
-        for(const entry of entries) {
+        const listing = requireSuccessOutcome(Directory.list(NodePath.join(directory, relative)));
+        for(const entry of listing.entries) {
             if(entry.name === 'node_modules' || entry.name === '.git') {
                 continue;
             }
             const path = relative === '' ? entry.name : `${relative}/${entry.name}`;
             paths.add(path);
-            if(entry.isDirectory()) {
+            if(entry.type === 'Directory') {
                 walk(path);
             }
         }
@@ -60,10 +64,11 @@ function pathsUnder(directory: string): Set<string> {
 
 // The directory a test file sits in, or undefined when the path names no file.
 function testFileDirectory(testFile: string | undefined): string | undefined {
-    if(testFile === undefined || !NodeFileSystem.existsSync(testFile) || !NodeFileSystem.statSync(testFile).isFile()) {
+    if(testFile === undefined) {
         return undefined;
     }
-    return NodePath.dirname(testFile);
+    const status = File.status(testFile);
+    return status.outcome === 'Success' && status.type === 'File' ? NodePath.dirname(testFile) : undefined;
 }
 
 // What the process holds now, with the directory of testFile watched for files added or removed.
@@ -135,7 +140,9 @@ export async function testSealLeaks(
             // macOS's /var and /private/var.
             if(
                 !snapshot.files.has(path) &&
-                acceptedPaths?.has(NodeFileSystem.realpathSync(NodePath.join(snapshot.watchedDirectory, path))) !== true
+                acceptedPaths?.has(
+                    requireSuccessOutcome(File.realPath(NodePath.join(snapshot.watchedDirectory, path))).realPath,
+                ) !== true
             ) {
                 leaks.push(`wrote ${path} beside itself, outside its temporary directories`);
             }

@@ -1,9 +1,10 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import {
     findNearestAncestorDirectory,
     findNearestAncestorFile,
@@ -15,7 +16,7 @@ import { Test } from '@nexus/source/testing/Test';
 // Makes one/two/three under rootDirectory and answers the deepest, where each walk starts.
 function deepDirectoryIn(rootDirectory: string): string {
     const deepDirectory = NodePath.join(rootDirectory, 'one', 'two', 'three');
-    NodeFileSystem.mkdirSync(deepDirectory, { recursive: true });
+    Assert.succeeded(Directory.create(deepDirectory));
     return deepDirectory;
 }
 
@@ -77,7 +78,7 @@ Test.group('DirectoryWalk', function() {
             const rootDirectory = testContext.temporaryDirectory();
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
-            NodeFileSystem.writeFileSync(NodePath.join(rootDirectory, 'marker.json'), '{}');
+            Assert.succeeded(File.write(NodePath.join(rootDirectory, 'marker.json'), '{}'));
             const found = findNearestAncestorFile(deepDirectory, 'marker.json');
             Assert.equal(found, NodePath.join(rootDirectory, 'marker.json'));
         });
@@ -87,8 +88,8 @@ Test.group('DirectoryWalk', function() {
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
             const middleDirectory = NodePath.join(rootDirectory, 'one');
-            NodeFileSystem.writeFileSync(NodePath.join(rootDirectory, 'marker.json'), '{}');
-            NodeFileSystem.writeFileSync(NodePath.join(middleDirectory, 'marker.json'), '{}');
+            Assert.succeeded(File.write(NodePath.join(rootDirectory, 'marker.json'), '{}'));
+            Assert.succeeded(File.write(NodePath.join(middleDirectory, 'marker.json'), '{}'));
 
             const found = findNearestAncestorFile(deepDirectory, 'marker.json');
             Assert.equal(found, NodePath.join(middleDirectory, 'marker.json'));
@@ -108,8 +109,8 @@ Test.group('DirectoryWalk', function() {
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
             // The precedence that lets a caller list its own convention ahead of the fallbacks.
-            NodeFileSystem.writeFileSync(NodePath.join(rootDirectory, 'second.ts'), '');
-            NodeFileSystem.writeFileSync(NodePath.join(rootDirectory, 'first.ts'), '');
+            Assert.succeeded(File.write(NodePath.join(rootDirectory, 'second.ts'), ''));
+            Assert.succeeded(File.write(NodePath.join(rootDirectory, 'first.ts'), ''));
 
             const found = findNearestAncestorFileOfAny(deepDirectory, ['first.ts', 'second.ts']);
             Assert.equal(found, NodePath.join(rootDirectory, 'first.ts'));
@@ -124,8 +125,8 @@ Test.group('DirectoryWalk', function() {
              * configuration that governs the caller.
              */
             const middleDirectory = NodePath.join(rootDirectory, 'one');
-            NodeFileSystem.writeFileSync(NodePath.join(rootDirectory, 'first.ts'), '');
-            NodeFileSystem.writeFileSync(NodePath.join(middleDirectory, 'second.ts'), '');
+            Assert.succeeded(File.write(NodePath.join(rootDirectory, 'first.ts'), ''));
+            Assert.succeeded(File.write(NodePath.join(middleDirectory, 'second.ts'), ''));
 
             const found = findNearestAncestorFileOfAny(deepDirectory, ['first.ts', 'second.ts']);
             Assert.equal(found, NodePath.join(middleDirectory, 'second.ts'));

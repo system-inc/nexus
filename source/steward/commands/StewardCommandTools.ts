@@ -2,11 +2,11 @@
 // is handed, what it says passed on line by line with the project's root taken out, and its end kept for a Failure.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
+import { File } from '@nexus/source/file-system/File';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
 import { Run } from '@nexus/source/system/Run';
 import { compareCodePoints } from '@nexus/source/text/String';
@@ -238,14 +238,13 @@ export function toolDirectory(workingDirectory: string, tool: ToolInterface): st
     return NodePath.join(workingDirectory, ...tool.directory.split('/'));
 }
 
+// Whether a file this user may run is at path, a link followed to what it points to.
 function isRunnable(path: string): boolean {
-    try {
-        NodeFileSystem.accessSync(path, NodeFileSystem.constants.X_OK);
-        return NodeFileSystem.statSync(path).isFile();
-    }
-    catch {
+    if(!File.isExecutable(path)) {
         return false;
     }
+    const status = File.status(path);
+    return status.outcome === 'Success' && status.type === 'File';
 }
 
 // Finds a program on a path, as a shell would: a name holding a slash is taken as it is, and any other is looked for in

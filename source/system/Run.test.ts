@@ -1,5 +1,4 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
@@ -8,6 +7,9 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import { Run } from '@nexus/source/system/Run';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -16,10 +18,12 @@ import { Test } from '@nexus/source/testing/Test';
  * (which variables a child sees, what it reads, which process a stop reaches) is only true of a
  * real process. Nothing here reaches past this machine.
  */
-const temporaryDirectory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'run-'));
+const temporaryDirectory = requireSuccessOutcome(
+    Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'run-')),
+).path;
 
 Test.afterAll(function() {
-    NodeFileSystem.rmSync(temporaryDirectory, { recursive: true, force: true });
+    Assert.succeeded(Directory.remove(temporaryDirectory));
 });
 
 // Collects what a child writes on its two streams.
@@ -59,8 +63,9 @@ function collectOutput(): {
 // Waits until a file exists, for at most a few seconds, so a test hears from a process it can't wait on directly.
 async function waitForFile(path: string): Promise<string> {
     for(let attempt = 0; attempt < 200; attempt++) {
-        if(NodeFileSystem.existsSync(path)) {
-            return NodeFileSystem.readFileSync(path, 'utf8');
+        const read = File.readText(path);
+        if(read.outcome === 'Success') {
+            return read.text;
         }
         await delay(25);
     }
@@ -240,7 +245,7 @@ Test.case('a stop reaches only the child its spawn returned, never the grandchil
     Assert.equal(await child.exited, { code: null, signal: 'SIGKILL' });
 
     // The grandchild still holds the output open, and answers once asked: the stop never reached it.
-    NodeFileSystem.writeFileSync(goPath, 'go');
+    Assert.succeeded(File.write(goPath, 'go'));
     Assert.equal(await waitForFile(answerPath), 'alive');
     await child.outputEnded;
 });
@@ -261,7 +266,7 @@ Test.case('output a grandchild holds open past the bound is let go and said', as
     Assert.true(Date.now() - startedAt < 5000);
 
     // Let the grandchild end on its own.
-    NodeFileSystem.writeFileSync(goPath, 'go');
+    Assert.succeeded(File.write(goPath, 'go'));
     Assert.equal(await waitForFile(answerPath), 'alive');
 });
 
@@ -285,7 +290,7 @@ Test.case('standard error a grandchild holds open past the bound is let go too',
     Assert.true(Date.now() - startedAt < 5000);
 
     // Let the grandchild end on its own.
-    NodeFileSystem.writeFileSync(goPath, 'go');
+    Assert.succeeded(File.write(goPath, 'go'));
     Assert.equal(await waitForFile(answerPath), 'alive');
 });
 

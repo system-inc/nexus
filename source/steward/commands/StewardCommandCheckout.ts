@@ -4,6 +4,7 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
@@ -39,6 +40,7 @@ export function candidateMissingFromHistory(
         holds = repositoryHoldsObject(historyGitDirectory(root, history), candidate);
     }
     catch(error) {
+        rethrowIfBug(error);
         return new StewardCommandRefuse(
             `${VariableHistory} can't be looked in for the candidate ${candidate}: ${errorMessage(error)}`,
         );

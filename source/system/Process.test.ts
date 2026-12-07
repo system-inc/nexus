@@ -2,11 +2,11 @@
 
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
 import { isProcessRunning } from '@nexus/source/system/Process';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
@@ -22,10 +22,12 @@ interface RefusalRunInterface {
 function refusingScript(directory: string): string {
     const script = NodePath.join(directory, 'Refuse.ts');
     const processModule = NodePath.join(import.meta.dirname, 'Process.ts');
-    NodeFileSystem.writeFileSync(
-        script,
-        `import { exitProcessWithError } from ${JSON.stringify(processModule)};\n` +
-            "exitProcessWithError('the command was refused\\nUsage: refuse <name>');\n",
+    Assert.succeeded(
+        File.write(
+            script,
+            `import { exitProcessWithError } from ${JSON.stringify(processModule)};\n` +
+                "exitProcessWithError('the command was refused\\nUsage: refuse <name>');\n",
+        ),
     );
     return script;
 }
@@ -34,21 +36,16 @@ function refusingScript(directory: string): string {
 function runJoined(testContext: TestContext): RefusalRunInterface {
     const directory = testContext.temporaryDirectory();
     const joinedPath = NodePath.join(directory, 'joined.txt');
-    const descriptor = NodeFileSystem.openSync(joinedPath, 'w');
-    try {
-        const result = NodeChildProcess.spawnSync(process.execPath, ['--import', 'tsx', refusingScript(directory)], {
+    const script = refusingScript(directory);
+    const opened = File.openForChild(joinedPath, function(descriptor) {
+        return NodeChildProcess.spawnSync(process.execPath, ['--import', 'tsx', script], {
             stdio: ['ignore', descriptor, descriptor],
         });
-        return {
-            exitCode: result.status,
-            joined: NodeFileSystem.readFileSync(joinedPath, 'utf8'),
-            output: '',
-            error: '',
-        };
-    }
-    finally {
-        NodeFileSystem.closeSync(descriptor);
-    }
+    });
+    Assert.succeeded(opened);
+    const joined = File.readText(joinedPath);
+    Assert.succeeded(joined);
+    return { exitCode: opened.started.status, joined: joined.text, output: '', error: '' };
 }
 
 // Runs the refusing script with stdout and stderr to separate pipes, as `| tail` leaves stderr on the terminal.
@@ -66,12 +63,14 @@ function entryPointScripts(directory: string): { readonly answer: string; readon
     const answer = NodePath.join(directory, 'Answer.ts');
     const importer = NodePath.join(directory, 'Importer.ts');
     const processModule = NodePath.join(import.meta.dirname, 'Process.ts');
-    NodeFileSystem.writeFileSync(
-        answer,
-        `import { isProcessEntryPoint } from ${JSON.stringify(processModule)};\n` +
-            "console.log('entry: ' + String(isProcessEntryPoint(import.meta.url)));\n",
+    Assert.succeeded(
+        File.write(
+            answer,
+            `import { isProcessEntryPoint } from ${JSON.stringify(processModule)};\n` +
+                "console.log('entry: ' + String(isProcessEntryPoint(import.meta.url)));\n",
+        ),
     );
-    NodeFileSystem.writeFileSync(importer, "import './Answer.ts';\n");
+    Assert.succeeded(File.write(importer, "import './Answer.ts';\n"));
     return { answer, importer };
 }
 
@@ -106,7 +105,7 @@ Test.group('isProcessEntryPoint', function() {
         const directory = testContext.temporaryDirectory();
         const scripts = entryPointScripts(directory);
         const link = NodePath.join(directory, 'Linked.ts');
-        NodeFileSystem.symlinkSync(scripts.answer, link);
+        Assert.succeeded(File.createSymbolicLink(scripts.answer, link));
         Assert.equal(runNode([link]), 'entry: true\n');
     });
 

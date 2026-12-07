@@ -10,12 +10,14 @@
 
 // Dependencies - Node
 import * as NodeCrypto from 'node:crypto';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
@@ -142,8 +144,8 @@ Test.group('readFirstParent reads', function() {
         const repository = scratch.directory();
         const merge = writeLoose(repository, 'Commit', commitText('Merge', ExampleBaseA));
         const worktree = NodePath.join(repository, 'worktrees', 'side');
-        NodeFileSystem.mkdirSync(worktree, { recursive: true });
-        NodeFileSystem.writeFileSync(NodePath.join(worktree, 'commondir'), '../..\n');
+        Assert.succeeded(Directory.create(worktree));
+        Assert.succeeded(File.write(NodePath.join(worktree, 'commondir'), '../..\n'));
         Assert.equal(readFirstParent(worktree, merge), ExampleBaseA);
     });
 });
@@ -202,8 +204,7 @@ Test.table<UnreadableCaseInterface>(
             words: "isn't deflated",
             lay: function(gitDirectory: string): string {
                 const path = NodePath.join(gitDirectory, 'objects', mergeName.slice(0, 2), mergeName.slice(2));
-                NodeFileSystem.mkdirSync(NodePath.dirname(path), { recursive: true });
-                NodeFileSystem.writeFileSync(path, 'plain text');
+                Assert.succeeded(File.write(path, 'plain text', { createDirectories: true }));
                 return mergeName;
             },
         },
@@ -219,9 +220,9 @@ Test.table<UnreadableCaseInterface>(
             words: "isn't a pack index of version 2",
             lay: function(gitDirectory: string): string {
                 const indexPath = writePack(gitDirectory, [wholeEntry('Commit', mergeText)], false);
-                const index = new Uint8Array(NodeFileSystem.readFileSync(indexPath));
+                const index = new Uint8Array(requireSuccessOutcome(File.readBytes(indexPath)).bytes);
                 new DataView(index.buffer, index.byteOffset, index.byteLength).setUint32(4, 3);
-                NodeFileSystem.writeFileSync(indexPath, index);
+                Assert.succeeded(File.write(indexPath, index));
                 return mergeName;
             },
         },
@@ -440,7 +441,7 @@ function blobOf(gitDirectory: string, text: string): string {
 
 // The permission bits of what is at path, its link not followed.
 function permissionsOf(path: string): number {
-    return NodeFileSystem.lstatSync(path).mode & 0o777;
+    return requireSuccessOutcome(File.status(path, { followSymbolicLinks: false })).permissions & 0o777;
 }
 
 // Copying commit throws, saying each of words and naming no path on the machine, and answers the directory the tree
@@ -487,32 +488,32 @@ Test.group('copyCommitTree copies', function() {
         const destination = NodePath.join(holder, 'tree');
         copyCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
 
-        Assert.equal(NodeFileSystem.readFileSync(NodePath.join(destination, 'README.md'), 'utf8'), 'hello\n');
-        Assert.equal(NodeFileSystem.readFileSync(NodePath.join(destination, 'nested', 'inner.txt'), 'utf8'), 'hello\n');
-        Assert.equal(NodeFileSystem.readlinkSync(NodePath.join(destination, 'inward')), 'README.md');
-        Assert.equal(NodeFileSystem.readlinkSync(NodePath.join(destination, 'outward')), '../outside/secret');
-        Assert.true(
-            !NodeFileSystem.existsSync(NodePath.join(holder, 'outside')),
-            'something was copied out of the tree',
+        Assert.equal(requireSuccessOutcome(File.readText(NodePath.join(destination, 'README.md'))).text, 'hello\n');
+        Assert.equal(
+            requireSuccessOutcome(File.readText(NodePath.join(destination, 'nested', 'inner.txt'))).text,
+            'hello\n',
         );
+        Assert.equal(
+            requireSuccessOutcome(File.readSymbolicLink(NodePath.join(destination, 'inward'))).target,
+            'README.md',
+        );
+        Assert.equal(
+            requireSuccessOutcome(File.readSymbolicLink(NodePath.join(destination, 'outward'))).target,
+            '../outside/secret',
+        );
+        Assert.true(!File.exists(NodePath.join(holder, 'outside')), 'something was copied out of the tree');
 
         Assert.equal(permissionsOf(destination), 0o555);
         Assert.equal(permissionsOf(NodePath.join(destination, 'nested')), 0o555);
         Assert.equal(permissionsOf(NodePath.join(destination, 'README.md')), 0o444);
         Assert.equal(permissionsOf(NodePath.join(destination, 'nested', 'inner.txt')), 0o444);
         Assert.equal(permissionsOf(NodePath.join(destination, 'run.sh')), 0o555);
-        Assert.throws(
-            function() {
-                NodeFileSystem.writeFileSync(NodePath.join(destination, 'README.md'), 'changed');
-            },
-            { message: /EACCES/u },
-        );
-        Assert.throws(
-            function() {
-                NodeFileSystem.writeFileSync(NodePath.join(destination, 'nested', 'new.txt'), 'added');
-            },
-            { message: /EACCES/u },
-        );
+        Assert.failed(File.write(NodePath.join(destination, 'README.md'), 'changed'), {
+            message: /permission denied/u,
+        });
+        Assert.failed(File.write(NodePath.join(destination, 'nested', 'new.txt'), 'added'), {
+            message: /permission denied/u,
+        });
     });
 
     // A submodule's gitlink pins a commit whose objects git keeps in the history's own store or in the submodule's
@@ -524,8 +525,8 @@ Test.group('copyCommitTree copies', function() {
         const library = NodePath.join(gitDirectory, 'modules', 'libraries', 'library');
         const nested = NodePath.join(library, 'modules', 'deep');
         for(const repository of [library, nested]) {
-            NodeFileSystem.mkdirSync(NodePath.join(repository, 'objects'), { recursive: true });
-            NodeFileSystem.writeFileSync(NodePath.join(repository, 'HEAD'), 'ref: refs/heads/main\n');
+            Assert.succeeded(Directory.create(NodePath.join(repository, 'objects')));
+            Assert.succeeded(File.write(NodePath.join(repository, 'HEAD'), 'ref: refs/heads/main\n'));
         }
         const deepCommit = commitOfEntries(nested, [
             { mode: '100644', name: 'deep.txt', object: blobOf(nested, 'deep\n') },
@@ -549,7 +550,7 @@ Test.group('copyCommitTree copies', function() {
         const destination = NodePath.join(scratch.directory(), 'tree');
         copyCommitTree(gitDirectory, commit, destination, { bounds: wideBounds, foldsCase: false });
         const read = function(...parts: string[]): string {
-            return NodeFileSystem.readFileSync(NodePath.join(destination, ...parts), 'utf8');
+            return requireSuccessOutcome(File.readText(NodePath.join(destination, ...parts))).text;
         };
         Assert.equal(read('own', 'own.txt'), 'own\n');
         Assert.equal(read('libraries', 'library', 'library.txt'), 'library\n');
@@ -561,13 +562,13 @@ Test.group('copyCommitTree copies', function() {
     // are in the repository its commondir names, whose modules may not be there at all.
     Test.case("a submodule kept under a linked worktree's own git directory", function() {
         const repository = scratch.directory();
-        NodeFileSystem.mkdirSync(NodePath.join(repository, 'objects'), { recursive: true });
+        Assert.succeeded(Directory.create(NodePath.join(repository, 'objects')));
         const worktree = NodePath.join(repository, 'worktrees', 'side');
-        NodeFileSystem.mkdirSync(worktree, { recursive: true });
-        NodeFileSystem.writeFileSync(NodePath.join(worktree, 'commondir'), '../..\n');
+        Assert.succeeded(Directory.create(worktree));
+        Assert.succeeded(File.write(NodePath.join(worktree, 'commondir'), '../..\n'));
         const library = NodePath.join(worktree, 'modules', 'library');
-        NodeFileSystem.mkdirSync(NodePath.join(library, 'objects'), { recursive: true });
-        NodeFileSystem.writeFileSync(NodePath.join(library, 'HEAD'), 'ref: refs/heads/main\n');
+        Assert.succeeded(Directory.create(NodePath.join(library, 'objects')));
+        Assert.succeeded(File.write(NodePath.join(library, 'HEAD'), 'ref: refs/heads/main\n'));
         const libraryCommit = commitOfEntries(library, [
             { mode: '100644', name: 'library.txt', object: blobOf(library, 'library\n') },
         ]);
@@ -575,7 +576,7 @@ Test.group('copyCommitTree copies', function() {
         const destination = NodePath.join(scratch.directory(), 'tree');
         copyCommitTree(worktree, commit, destination, { bounds: wideBounds, foldsCase: false });
         Assert.equal(
-            NodeFileSystem.readFileSync(NodePath.join(destination, 'library', 'library.txt'), 'utf8'),
+            requireSuccessOutcome(File.readText(NodePath.join(destination, 'library', 'library.txt'))).text,
             'library\n',
         );
     });
@@ -599,10 +600,7 @@ Test.group('copyCommitTree refuses', function() {
                 { mode: '100644', name: row.entry, object: blobOf(gitDirectory, 'escaped\n') },
             ]);
             const holder = expectRefused(gitDirectory, commit, wideBounds, false, ...row.words);
-            Assert.true(
-                !NodeFileSystem.existsSync(NodePath.join(holder, 'escaped')),
-                'a file was copied out of the tree',
-            );
+            Assert.true(!File.exists(NodePath.join(holder, 'escaped')), 'a file was copied out of the tree');
         },
     );
 

@@ -16,6 +16,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
@@ -152,6 +153,7 @@ async function runEntry(
         };
     }
     catch(error) {
+        rethrowIfBug(error);
         return {
             outcome: 'NotEnded',
             saying: `${commandLine(entryArguments)} couldn't start: ${error instanceof Error ? error.message : String(error)}`,

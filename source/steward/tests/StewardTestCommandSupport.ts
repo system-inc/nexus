@@ -2,11 +2,10 @@
 // a word or two an object, a step and a project built in a line, a fake tool runner, and waits that fail a test rather
 // than hang the suite.
 
-// Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
-
 // Dependencies - Nexus
 import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { MachineReaderInterface } from '@nexus/source/steward/commands/StewardCommandMachine';
 import type {
@@ -89,7 +88,7 @@ export function readRunLog(ran: RanInterface): ReadReportType {
 
 // Reads the report a run wrote to a file, throwing unless it reads whole.
 export function readRunFile(path: string, exit: number): ReadReportType {
-    const result = readFile(NodeFileSystem.readFileSync(path), { exit });
+    const result = readFile(requireSuccessOutcome(File.readBytes(path)).bytes, { exit });
     if(result.answer !== 'Read') {
         throw new Error(`the report in ${path} refused for ${result.refusal.reason}`);
     }

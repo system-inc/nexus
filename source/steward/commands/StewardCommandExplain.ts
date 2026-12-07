@@ -1,11 +1,11 @@
 // What a project checks and needs, as explain's report holds it, and a report said in plain words.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
+import { File } from '@nexus/source/file-system/File';
+import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardVariables } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { plain } from '@nexus/source/steward/commands/StewardCommandOutput';
@@ -396,17 +396,14 @@ export function explainReportAt(
     workingDirectory: string,
 ): { readonly words: string; readonly readable: boolean } {
     const full = NodePath.isAbsolute(path) ? path : NodePath.join(workingDirectory, path);
-    let bytes: Uint8Array;
-    try {
-        bytes = NodeFileSystem.readFileSync(full);
-    }
-    catch(error) {
+    const read = File.readBytes(full);
+    if(read.outcome === 'Failure') {
         return {
-            words: `The report ${JSON.stringify(path)} can't be read: ${errorCauseWithoutPath(error)}.\n`,
+            words: `The report ${JSON.stringify(path)} can't be read: ${fileSystemFailureCause(read)}.\n`,
             readable: false,
         };
     }
-    const result = isLog(bytes) ? readLog(bytes, {}) : readFile(bytes, {});
+    const result = isLog(read.bytes) ? readLog(read.bytes, {}) : readFile(read.bytes, {});
     if(result.answer === 'Refused') {
         return { words: describeRefusal(path, result.refusal), readable: false };
     }

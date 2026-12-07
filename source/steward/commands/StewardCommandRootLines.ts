@@ -5,6 +5,7 @@
 import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import type { TailBuffer } from '@nexus/source/encoding/TailBuffer';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 
 // How long a line runTool holds back while it waits for the line to end. A root split across two writes is taken out
@@ -16,6 +17,9 @@ export class StewardCommandRootLines implements ByteSinkInterface {
     readonly kept: TailBuffer;
     readonly person: ByteSinkInterface;
     pending: Uint8Array = new Uint8Array(0);
+    // The first failure the person's stream threw, kept rather than said, since the stream it would be said on is the
+    // one that failed. Absent while every write has reached it.
+    personFailure: unknown = undefined;
 
     constructor(roots: readonly string[], kept: TailBuffer, person: ByteSinkInterface) {
         this.roots = roots;
@@ -56,8 +60,10 @@ export class StewardCommandRootLines implements ByteSinkInterface {
         try {
             this.person.write(relative);
         }
-        catch {
+        catch(error) {
+            rethrowIfBug(error);
             // The words are kept above.
+            this.personFailure ??= error;
         }
     }
 }

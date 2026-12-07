@@ -3,6 +3,7 @@
 // rather than being judged as though it were the merge.
 
 // Dependencies - Nexus
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import {
     candidateMissingFromHistory,
@@ -64,6 +65,7 @@ function checkFirstParent(context: StewardCommandContext): Promise<StepVerdictTy
         parent = readFirstParent(gitDirectory, candidate);
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new StewardCommandRefuse(
             `the candidate ${candidate} can't be read from ${source}: ${errorMessage(error)}`,
         );

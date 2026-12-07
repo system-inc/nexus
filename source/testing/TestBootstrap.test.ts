@@ -9,19 +9,23 @@
 // Dependencies - Node
 import * as NodeAssert from 'node:assert/strict';
 import * as NodeChildProcess from 'node:child_process';
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 import * as NodeTest from 'node:test';
 
 // Dependencies - Nexus
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 
 const reporterPath = NodePath.join(import.meta.dirname, 'TestReporter.ts');
-const plantedRoot = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-bootstrap-'));
+const plantedRoot = requireSuccessOutcome(
+    Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-bootstrap-')),
+).path;
 
 NodeTest.after(function() {
-    NodeFileSystem.rmSync(plantedRoot, { recursive: true, force: true });
+    requireSuccessOutcome(Directory.remove(plantedRoot));
 });
 
 // What a planted run wrote: its exit code and every line its reporter wrote, read as objects.
@@ -97,15 +101,16 @@ function runPlanted(
     variables: Readonly<Record<string, string>> = {},
     testFiles: Readonly<Record<string, string>> = {},
 ): Promise<PlantedRunInterface> {
-    const directory = NodeFileSystem.mkdtempSync(NodePath.join(plantedRoot, `${name}-`));
+    const directory = requireSuccessOutcome(Directory.createTemporary(NodePath.join(plantedRoot, `${name}-`))).path;
     for(const [testFileName, text] of Object.entries(testFiles)) {
-        NodeFileSystem.mkdirSync(NodePath.join(directory, 'tests'), { recursive: true });
-        NodeFileSystem.writeFileSync(NodePath.join(directory, 'tests', testFileName), text);
+        requireSuccessOutcome(
+            File.write(NodePath.join(directory, 'tests', testFileName), text, { createDirectories: true }),
+        );
     }
     const file = NodePath.join(directory, `${name}.ts`);
-    NodeFileSystem.writeFileSync(file, `${plantedImports}${source}\n`);
+    requireSuccessOutcome(File.write(file, `${plantedImports}${source}\n`));
     // Loaded as a module, as the tree's own test files are, so a planted file may await at its top level.
-    NodeFileSystem.writeFileSync(NodePath.join(directory, 'package.json'), '{ "type": "module" }\n');
+    requireSuccessOutcome(File.write(NodePath.join(directory, 'package.json'), '{ "type": "module" }\n'));
     return runTestFile(name, file, variables);
 }
 

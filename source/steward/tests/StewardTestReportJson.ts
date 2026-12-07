@@ -4,10 +4,12 @@
 // every seconds field is 0 there.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import type {
     CommandType,
     OutcomeType,
@@ -101,7 +103,9 @@ export function reportJsonOf(ran: RanInterface): ReportJsonType[] {
 // The report a run wrote to path under its project's root, as --report names it, read handed the run's exit.
 export function reportJsonInFile(ran: RanInterface, path: string): ReportJsonType[] {
     return objectsOf(
-        readFile(NodeFileSystem.readFileSync(NodePath.join(ran.directory, ...path.split('/'))), { exit: ran.exit }),
+        readFile(requireSuccessOutcome(File.readBytes(NodePath.join(ran.directory, ...path.split('/')))).bytes, {
+            exit: ran.exit,
+        }),
         `in ${path}`,
     );
 }
@@ -135,20 +139,12 @@ export function holdsFrames(output: string): boolean {
 // Every file under directory, by its path relative to it with forward slashes, to its content.
 export function filesUnder(directory: string): Record<string, string> {
     const files: Record<string, string> = {};
-    const walk = function(current: string): void {
-        for(const entry of NodeFileSystem.readdirSync(current, { withFileTypes: true })) {
-            const full = NodePath.join(current, entry.name);
-            if(entry.isDirectory()) {
-                walk(full);
-            }
-            else {
-                files[NodePath.relative(directory, full).split(NodePath.sep).join('/')] = NodeFileSystem.readFileSync(
-                    full,
-                    'utf8',
-                );
-            }
+    for(const entry of requireSuccessOutcome(Directory.list(directory, { recursive: true })).entries) {
+        if(entry.type !== 'Directory') {
+            files[entry.name.split(NodePath.sep).join('/')] = requireSuccessOutcome(
+                File.readText(NodePath.join(directory, entry.name)),
+            ).text;
         }
-    };
-    walk(directory);
+    }
     return files;
 }

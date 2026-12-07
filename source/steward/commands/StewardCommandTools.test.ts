@@ -3,7 +3,6 @@
 // runner refuses, and how a deadline, a stop or output held open ends it. Every tool here is a fake; none starts.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -11,6 +10,8 @@ import type { TrackedPromiseType } from '@nexus/source/coordination/TrackedPromi
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandToolStopped } from '@nexus/source/steward/commands/StewardCommandToolStopped';
@@ -242,7 +243,7 @@ Test.group('what a tool is handed', function() {
         'takes the root out of a line split across writes, and out of its resolved spelling',
         async function(testContext) {
             const directory = scratch.directory();
-            const resolved = NodeFileSystem.realpathSync(directory);
+            const resolved = requireSuccessOutcome(File.realPath(directory)).realPath;
             const fakeRun = testContext.fake(function(_: AbortSignal, command: ToolCommandInterface) {
                 command.standardError.write(bytesOf(command.directory.slice(0, 6)));
                 command.standardError.write(bytesOf(`${command.directory.slice(6)}/a.go:1: split\n`));

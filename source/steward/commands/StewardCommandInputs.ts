@@ -2,11 +2,11 @@
 // steward itself was loaded, read for a cache a step can write (contract/Commands.md, The entry).
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { File } from '@nexus/source/file-system/File';
 import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import { parseStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
@@ -113,8 +113,12 @@ export function decodeBase64Strictly(text: string): Uint8Array | undefined {
     try {
         decoded = base64ToBytes(joined);
     }
-    catch {
-        return undefined;
+    catch(error) {
+        // atob refuses text that isn't base64 with an InvalidCharacterError, which the pattern above leaves it none of.
+        if(error instanceof DOMException && error.name === 'InvalidCharacterError') {
+            return undefined;
+        }
+        throw error;
     }
     // Padding bits are zero exactly when the bytes encode back to the same text.
     return bytesToBase64(decoded) === joined ? decoded : undefined;
@@ -127,14 +131,11 @@ function checkDirectory(variable: string, value: string, workingDirectory: strin
         return `${variable} is set but empty, and names no directory`;
     }
     const path = NodePath.isAbsolute(value) ? value : NodePath.join(workingDirectory, value);
-    let information: NodeFileSystem.Stats;
-    try {
-        information = NodeFileSystem.statSync(path);
-    }
-    catch {
+    const status = File.status(path);
+    if(status.outcome === 'Failure') {
         return `${variable} names no directory that can be read`;
     }
-    if(!information.isDirectory()) {
+    if(status.type !== 'Directory') {
         return `${variable} names a file, and it must name a directory`;
     }
     return undefined;

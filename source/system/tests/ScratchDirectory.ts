@@ -2,32 +2,38 @@
 // removed whole when the file ends, and a way to lay files in one.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 
 export class Scratch {
     readonly root: string;
 
     constructor(prefix: string) {
-        this.root = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), prefix));
+        this.root = requireSuccessOutcome(
+            Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), prefix)),
+        ).path;
     }
 
     // A fresh, empty directory of its own.
     directory(): string {
-        return NodeFileSystem.mkdtempSync(NodePath.join(this.root, 'case-'));
+        return requireSuccessOutcome(Directory.createTemporary(NodePath.join(this.root, 'case-'))).path;
     }
 
     remove(): void {
-        NodeFileSystem.rmSync(this.root, { recursive: true, force: true });
+        requireSuccessOutcome(Directory.remove(this.root));
     }
 }
 
 // Writes each file, by its path relative to directory with forward slashes, making the directories it needs.
 export function layFiles(directory: string, files: Readonly<Record<string, string>>): void {
     for(const [path, content] of Object.entries(files)) {
-        const full = NodePath.join(directory, ...path.split('/'));
-        NodeFileSystem.mkdirSync(NodePath.dirname(full), { recursive: true });
-        NodeFileSystem.writeFileSync(full, content);
+        requireSuccessOutcome(
+            File.write(NodePath.join(directory, ...path.split('/')), content, { createDirectories: true }),
+        );
     }
 }

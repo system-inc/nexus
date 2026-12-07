@@ -4,12 +4,14 @@
 
 // Dependencies - Node
 import * as NodeCrypto from 'node:crypto';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 import * as NodeZlib from 'node:zlib';
 
 // Dependencies - Nexus
 import { bytesToHex, concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 
 // The tree and commits the tests' histories hold. A commit names its tree and parents only by name, so the tree is
 // never written: reading a commit's first parent reads nothing else.
@@ -90,8 +92,7 @@ export function deflated(text: Uint8Array): Uint8Array {
 // Lays a loose file under name holding header then content deflated, whatever name the content has.
 export function writeLooseAs(gitDirectory: string, name: string, header: Uint8Array, content: Uint8Array): void {
     const path = NodePath.join(gitDirectory, 'objects', name.slice(0, 2), name.slice(2));
-    NodeFileSystem.mkdirSync(NodePath.dirname(path), { recursive: true });
-    NodeFileSystem.writeFileSync(path, deflated(concatenateBytes([header, content])));
+    requireSuccessOutcome(File.write(path, deflated(concatenateBytes([header, content])), { createDirectories: true }));
 }
 
 // Lays a loose object of kind and content in a git directory's store, and answers its name.
@@ -269,10 +270,10 @@ export function writePack(gitDirectory: string, entries: readonly PackEntryType[
     const index = concatenateBytes([withoutHash, sha1(withoutHash)]);
 
     const directory = NodePath.join(gitDirectory, 'objects', 'pack');
-    NodeFileSystem.mkdirSync(directory, { recursive: true });
+    requireSuccessOutcome(Directory.create(directory));
     const stem = NodePath.join(directory, `pack-${bytesToHex(packHash)}`);
-    NodeFileSystem.writeFileSync(`${stem}.pack`, pack);
-    NodeFileSystem.writeFileSync(`${stem}.idx`, index);
+    requireSuccessOutcome(File.write(`${stem}.pack`, pack));
+    requireSuccessOutcome(File.write(`${stem}.idx`, index));
     return `${stem}.idx`;
 }
 
@@ -280,9 +281,9 @@ export function writePack(gitDirectory: string, entries: readonly PackEntryType[
 // commits in, answering the git directory.
 export function layCheckout(root: string, head?: string): string {
     const gitDirectory = NodePath.join(root, '.git');
-    NodeFileSystem.mkdirSync(NodePath.join(gitDirectory, 'objects'), { recursive: true });
+    requireSuccessOutcome(Directory.create(NodePath.join(gitDirectory, 'objects')));
     if(head !== undefined) {
-        NodeFileSystem.writeFileSync(NodePath.join(gitDirectory, 'HEAD'), `${head}\n`);
+        requireSuccessOutcome(File.write(NodePath.join(gitDirectory, 'HEAD'), `${head}\n`));
     }
     return gitDirectory;
 }

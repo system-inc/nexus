@@ -5,6 +5,7 @@
 // Dependencies - Nexus
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { Refusal } from '@nexus/source/steward/report/StewardReportReasons';
@@ -184,6 +185,7 @@ export class StewardReportWriter {
             this.destination.write(bytes);
         }
         catch(error) {
+            rethrowIfBug(error);
             this.broken = new StewardReportWriterBroken(
                 `${saying}: ${error instanceof Error ? error.message : String(error)}`,
             );

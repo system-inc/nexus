@@ -4,10 +4,11 @@
 //     await main(project);
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 
 // Dependencies - Nexus
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { File } from '@nexus/source/file-system/File';
 import type { EnvironmentInterface, ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
 import {
@@ -72,6 +73,16 @@ async function runMachineCommand(
     return printed + decoder.decode();
 }
 
+// Reads one of the machine's files whole, as /proc/cpuinfo, rejecting with the failure's message when it can't be
+// read, which leaves its field out.
+function readMachineFile(path: string): Promise<string> {
+    const read = File.readText(path);
+    if(read.outcome === 'Failure') {
+        return Promise.reject(new Error(read.message));
+    }
+    return Promise.resolve(read.text);
+}
+
 // The Environment of the running process.
 export function fromProcess(): EnvironmentInterface {
     const variables = new Map<string, string>();
@@ -84,8 +95,12 @@ export function fromProcess(): EnvironmentInterface {
     try {
         workingDirectory = process.cwd();
     }
-    catch {
-        // A working directory that can't be read stays empty, and run refuses rather than guess one.
+    catch(error) {
+        // A working directory that can't be read, as one removed under the process, is a system error, and stays empty,
+        // and run refuses rather than guess one.
+        if(!isErrorNumberException(error) || typeof error.code !== 'string') {
+            throw error;
+        }
     }
     return {
         standardOutput: {
@@ -107,7 +122,7 @@ export function fromProcess(): EnvironmentInterface {
         machine: {
             system: process.platform,
             command: runMachineCommand,
-            readFile: (path) => NodeFileSystem.promises.readFile(path, 'utf8'),
+            readFile: readMachineFile,
             cores: () => NodeOperatingSystem.availableParallelism(),
         },
         tools: {

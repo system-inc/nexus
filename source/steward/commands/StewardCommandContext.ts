@@ -2,7 +2,6 @@
 // streams, and a method for each report object a step may add, each written under the step's own name.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -10,8 +9,10 @@ import { bytesAreEqual, bytesToHex } from '@nexus/source/encoding/ByteEncoding';
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { GuardedByteSink } from '@nexus/source/encoding/GuardedByteSink';
 import { TailBuffer } from '@nexus/source/encoding/TailBuffer';
-import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
+import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { sha256 } from '@nexus/source/security/cryptography/Hash';
@@ -469,6 +470,7 @@ export class StewardCommandContext {
             this.artifact(artifact);
         }
         catch(error) {
+            rethrowIfBug(error);
             const removed = File.remove(path);
             if(removed.outcome === 'Failure') {
                 throw new Error(
@@ -540,33 +542,33 @@ export class StewardCommandContext {
         this.checkGeneratedPath(path);
         const full = NodePath.join(this.workingDirectory, ...path.split('/'));
         const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+        // A file not there is written new, and one gone between the read and the look at its mode takes the default.
         let mode = 0o644;
-        try {
-            const existing = NodeFileSystem.readFileSync(full);
-            if(bytesAreEqual(existing, bytes)) {
+        const existing = File.readBytes(full);
+        if(existing.outcome === 'Success') {
+            if(bytesAreEqual(existing.bytes, bytes)) {
                 return;
             }
-            mode = NodeFileSystem.statSync(full).mode & 0o777;
-        }
-        catch(error) {
-            if(!isFileNotFoundError(error)) {
-                throw new Error(`steward: reading ${path}: ${errorCauseWithoutPath(error)}`, { cause: error });
+            const status = File.status(full);
+            if(status.outcome === 'Success') {
+                mode = status.permissions & 0o777;
+            }
+            else if(status.code !== 'ENOENT') {
+                throw new Error(`steward: reading ${path}: ${fileSystemFailureCause(status)}`);
             }
         }
-        try {
-            NodeFileSystem.mkdirSync(NodePath.dirname(full), { recursive: true });
+        else if(existing.code !== 'ENOENT') {
+            throw new Error(`steward: reading ${path}: ${fileSystemFailureCause(existing)}`);
         }
-        catch(error) {
-            throw new Error(`steward: making the directory for ${path}: ${errorCauseWithoutPath(error)}`, {
-                cause: error,
-            });
+        const directory = Directory.create(NodePath.dirname(full));
+        if(directory.outcome === 'Failure') {
+            throw new Error(`steward: making the directory for ${path}: ${fileSystemFailureCause(directory)}`);
         }
-        try {
-            NodeFileSystem.writeFileSync(full, bytes, { mode });
-            NodeFileSystem.chmodSync(full, mode);
-        }
-        catch(error) {
-            throw new Error(`steward: writing ${path}: ${errorCauseWithoutPath(error)}`, { cause: error });
+        // The mode is set after the write too, since a write over a file already there keeps the mode it had.
+        const written = File.write(full, bytes, { permissions: mode });
+        const permitted = written.outcome === 'Success' ? File.setPermissions(full, mode) : written;
+        if(permitted.outcome === 'Failure') {
+            throw new Error(`steward: writing ${path}: ${fileSystemFailureCause(permitted)}`);
         }
         this.run.generatedChanged.push(path);
         this.write({
@@ -594,36 +596,29 @@ export class StewardCommandContext {
         }
         this.checkGeneratedPath(path);
         const full = NodePath.join(this.workingDirectory, ...path.split('/'));
-        let information: NodeFileSystem.Stats;
-        try {
-            information = NodeFileSystem.lstatSync(full);
-        }
-        catch(error) {
-            if(isFileNotFoundError(error)) {
+        const status = File.status(full, { followSymbolicLinks: false });
+        if(status.outcome === 'Failure') {
+            if(status.code === 'ENOENT') {
                 return;
             }
-            throw new Error(`steward: reading ${path}: ${errorCauseWithoutPath(error)}`, { cause: error });
+            throw new Error(`steward: reading ${path}: ${fileSystemFailureCause(status)}`);
         }
-        if(information.isDirectory()) {
+        if(status.type === 'Directory') {
             throw new Error(`steward: ${path} is a directory, and generate removes files one at a time, by name`);
         }
-        try {
-            NodeFileSystem.unlinkSync(full);
-        }
-        catch(error) {
-            throw new Error(`steward: removing ${path}: ${errorCauseWithoutPath(error)}`, { cause: error });
+        const removed = File.remove(full);
+        if(removed.outcome === 'Failure') {
+            throw new Error(`steward: removing ${path}: ${fileSystemFailureCause(removed)}`);
         }
         // A directory is removed only when it is empty, so the walk up stops at the first that still holds something,
-        // and never reaches past the project's root.
+        // or that can't be removed, and never reaches past the project's root.
         for(
             let directory = NodePath.dirname(full);
             directory !== this.workingDirectory && directory.startsWith(this.workingDirectory + NodePath.sep);
             directory = NodePath.dirname(directory)
         ) {
-            try {
-                NodeFileSystem.rmdirSync(directory);
-            }
-            catch {
+            const emptied = Directory.remove(directory, { onlyIfEmpty: true });
+            if(emptied.outcome === 'Failure' || !emptied.removed) {
                 break;
             }
         }
@@ -721,6 +716,7 @@ export class StewardCommandContext {
             );
         }
         catch(error) {
+            rethrowIfBug(error);
             failure = error;
         }
         finally {

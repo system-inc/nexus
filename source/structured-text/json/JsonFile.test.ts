@@ -1,9 +1,9 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
 import { readJsonFile } from '@nexus/source/structured-text/json/JsonFile';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -13,7 +13,7 @@ const counterSchema = Schema.object({ count: Schema.number() });
 Test.group('readJsonFile', function() {
     function writeFile(rootDirectory: string, contents: string): string {
         const file = NodePath.join(rootDirectory, 'value.json');
-        NodeFileSystem.writeFileSync(file, contents);
+        Assert.succeeded(File.write(file, contents));
         return file;
     }
 

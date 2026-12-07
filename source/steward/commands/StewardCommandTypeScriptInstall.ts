@@ -4,13 +4,14 @@
 // explained, in git's own objects, never from a .gitmodules on disk, which a runner's copied tree may hold apart from it.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
-import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { File } from '@nexus/source/file-system/File';
+import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
@@ -40,15 +41,14 @@ const gitModulesPathPattern = /^\s*path\s*=\s*(.*?)\s*$/u;
 // Reads a file at the project's root, or undefined when it isn't there. Any other failure throws, naming the file and
 // not the machine's path to it.
 function readRootFile(root: string, path: string): string | undefined {
-    try {
-        return NodeFileSystem.readFileSync(NodePath.join(root, path), 'utf8');
+    const read = File.readText(NodePath.join(root, path));
+    if(read.outcome === 'Success') {
+        return read.text;
     }
-    catch(error) {
-        if(isFileNotFoundError(error)) {
-            return undefined;
-        }
-        throw new Error(`${path} can't be read: ${errorCauseWithoutPath(error)}`, { cause: error });
+    if(read.code === 'ENOENT') {
+        return undefined;
     }
+    throw new Error(`${path} can't be read: ${fileSystemFailureCause(read)}`);
 }
 
 // Holds a module's name or version to the text a report holds: never empty, and at most TextBound code points, since a
@@ -151,6 +151,7 @@ function readGitModules(pins: PinSourceInterface): string | undefined {
         bytes = readBlob(pins.gitDirectory, entry.object);
     }
     catch(error) {
+        rethrowIfBug(error);
         throw new Error(`the commit ${pins.commit}'s ${GitModulesPath} can't be read: ${errorMessage(error)}`, {
             cause: error,
         });
@@ -178,6 +179,7 @@ function gitModules(paths: readonly string[], source: PinSourceInterface): Insta
             entry = readPathEntry(source.gitDirectory, source.commit, path);
         }
         catch(error) {
+            rethrowIfBug(error);
             throw new Error(`the submodule ${path}'s pin can't be read: ${errorMessage(error)}`, { cause: error });
         }
         if(entry?.mode !== GitlinkMode) {
