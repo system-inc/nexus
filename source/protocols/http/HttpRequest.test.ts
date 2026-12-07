@@ -202,6 +202,21 @@ Test.group('requestText', function() {
         },
     );
 
+    Test.case("answers Unreachable for each browser's words for a request the network failed", async function() {
+        for(const words of ['Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.']) {
+            const result = await requestText('https://example.com/a', {
+                fetchable: {
+                    fetch: async function() {
+                        throw new TypeError(words);
+                    },
+                },
+            });
+            Assert.failed(result);
+            Assert.equal(result.failure, 'Unreachable');
+            Assert.equal(result.message, 'cannot reach https://example.com: failed');
+        }
+    });
+
     Test.case('throws on a request fetch refuses for what it was given, which no network failed', async function() {
         // A body on a `GET` is refused by fetch itself, with a TypeError of its own words, before any connection.
         await Assert.rejects(requestText(`${origin}/text`, { method: 'GET', body: 'not allowed' }), {

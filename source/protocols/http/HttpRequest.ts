@@ -75,6 +75,18 @@ export type HttpRequestJsonResultType<ValueType> =
     | ({ readonly outcome: 'Success'; readonly value: ValueType } & HttpRequestAnswerInterface)
     | HttpRequestFailureInterface;
 
+/*
+ * The messages each fetch says a request it couldn't make in, for a reason of the network's, with a TypeError: Node's
+ * undici, Chromium, WebKit and Firefox. Structure runs nexus in browsers, where a server that can't be reached is said
+ * in the browser's words, so each is a failure here rather than a defect.
+ */
+const unreachableMessages: ReadonlySet<string> = new Set([
+    'fetch failed',
+    'Failed to fetch',
+    'Load failed',
+    'NetworkError when attempting to fetch resource.',
+]);
+
 // The words a few common codes are said in; any other code is named as it is.
 const codeWords: Readonly<Partial<Record<string, string>>> = {
     ECONNREFUSED: 'connection refused',
@@ -168,9 +180,9 @@ function failureOfThrown(
     if(code === 'ERR_INVALID_URL') {
         return requestFailure('InvalidUrl', url, {});
     }
-    // Undici says a request it couldn't make, for a reason of the network's, as "fetch failed" with the cause, and a
-    // body cut off as "terminated"; any other TypeError is one fetch raised for what it was given.
-    if(status === undefined && error.message !== 'fetch failed') {
+    // A fetch says a request it couldn't make, for a reason of the network's, in its own words, and a body cut off as
+    // "terminated"; any other TypeError is one fetch raised for what it was given.
+    if(status === undefined && !unreachableMessages.has(error.message)) {
         throw error;
     }
     if(status !== undefined) {
