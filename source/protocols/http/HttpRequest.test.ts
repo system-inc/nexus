@@ -7,6 +7,7 @@ import type * as NodeNet from 'node:net';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import {
     type HttpRequestStreamedBodyInterface,
     requestBytes,
@@ -65,6 +66,22 @@ function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResp
             setTimeout(function() {
                 response.end('two ✓');
             }, 20);
+            return;
+        case '/sized':
+            // Ten bytes, its length declared.
+            response.writeHead(200, { 'content-length': '10' });
+            response.end('0123456789');
+            return;
+        case '/chunked':
+            // Eleven bytes in three pieces with no declared length, so only counting can bound it.
+            response.writeHead(200);
+            response.write('01234');
+            setTimeout(function() {
+                response.write('56789');
+                setTimeout(function() {
+                    response.end('!');
+                }, 10);
+            }, 10);
             return;
         case '/drip':
             // One piece, then silence; the client's timeout, stop or release ends it.
@@ -399,6 +416,93 @@ Test.group('requestBytes', function() {
         const result = await requestBytes(`${origin}/text`);
         Assert.succeeded(result);
         Assert.equal(new TextDecoder().decode(result.bytes), 'hello ✓');
+    });
+});
+
+// A fetchable whose body is 64 pieces of a kibibyte each, far past any bound below, declaring the length given and
+// counting how many pieces it was asked for. It ends, so a bound that fails reads it whole rather than hanging.
+function longBodyFetchable(declaredLength: string | undefined): {
+    fetchable: FetchableInterface;
+    piecesAsked: () => number;
+} {
+    let piecesAsked = 0;
+    return {
+        fetchable: {
+            fetch: async function() {
+                const stream = new ReadableStream<Uint8Array>({
+                    pull: function(controller) {
+                        piecesAsked += 1;
+                        controller.enqueue(new Uint8Array(1024));
+                        if(piecesAsked === 64) {
+                            controller.close();
+                        }
+                    },
+                });
+                return new Response(stream, {
+                    headers: declaredLength === undefined ? {} : { 'content-length': declaredLength },
+                });
+            },
+        },
+        piecesAsked: function() {
+            return piecesAsked;
+        },
+    };
+}
+
+Test.group('maximumBytes', function() {
+    Test.case('reads a body exactly at the bound whole, declared or counted', async function() {
+        const declared = await requestText(`${origin}/sized`, { maximumBytes: 10 });
+        Assert.succeeded(declared);
+        Assert.equal(declared.text, '0123456789');
+        const counted = await requestText(`${origin}/chunked`, { maximumBytes: 11 });
+        Assert.succeeded(counted);
+        Assert.equal(counted.text, '0123456789!');
+    });
+
+    Test.case('answers TooLarge for a counted body one byte past the bound', async function() {
+        const result = await requestText(`${origin}/chunked`, { maximumBytes: 10 });
+        Assert.failed(result, { message: `${origin}'s answer is larger than 10 bytes` });
+        Assert.equal(result.failure, 'TooLarge');
+        Assert.equal(result.status, 200);
+    });
+
+    Test.case('answers TooLarge for a declared length past the bound', async function() {
+        const result = await requestBytes(`${origin}/sized`, { maximumBytes: 9 });
+        Assert.failed(result, { message: `${origin}'s answer is larger than 9 bytes` });
+        Assert.equal(result.failure, 'TooLarge');
+    });
+
+    Test.case('counts a body whose declared length is under the bound but whose body is not', async function() {
+        const lying = longBodyFetchable('4');
+        const result = await requestBytes('https://example.com/a', {
+            maximumBytes: 2_500,
+            fetchable: lying.fetchable,
+        });
+        Assert.failed(result);
+        Assert.equal(result.failure, 'TooLarge');
+    });
+
+    Test.case('reads no further than the bound and one piece past it', async function() {
+        const long = longBodyFetchable(undefined);
+        const result = await requestBytes('https://example.com/a', {
+            maximumBytes: 2_500,
+            fetchable: long.fetchable,
+        });
+        Assert.failed(result);
+        Assert.equal(result.failure, 'TooLarge');
+        // Three pieces pass the bound; a stream may ask one piece ahead of the read.
+        Assert.true(long.piecesAsked() <= 4);
+    });
+
+    Test.case('bounds requestJson, which reads through requestText', async function() {
+        const result = await requestJson(`${origin}/json`, isNamed, { maximumBytes: 4 });
+        Assert.failed(result);
+        Assert.equal(result.failure, 'TooLarge');
+    });
+
+    Test.case('throws on a bound that is not a positive whole number, which is a bug in the caller', async function() {
+        await Assert.rejects(requestText(`${origin}/text`, { maximumBytes: 0 }), { name: 'RangeError' });
+        await Assert.rejects(requestText(`${origin}/text`, { maximumBytes: 1.5 }), { name: 'RangeError' });
     });
 });
 

@@ -10,13 +10,15 @@
  * status outside 200 to 299, since an error body is rarely the shape asked for.
  *
  * requestStream answers once the answer begins, for a body read as it arrives, and says a failure partway through the
- * body as a value of each read, in the same kinds.
+ * body as a value of each read, in the same kinds. requestText, requestBytes and requestJson read through the same
+ * streamed body, counting it, so a maximumBytes asked for holds however long the server says the body is.
  *
  * A failure's message names the server by its origin alone, never the whole URL, whose path and query often carry a
  * token or a key; the caller holds the URL and can name it where that is safe.
  */
 
 // Dependencies - Nexus
+import { concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import { parseUrl } from '@nexus/source/protocols/url/Url';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
@@ -32,9 +34,11 @@ import { type CheckableType, guardFromCheckable } from '@nexus/source/validation
  * - BodyInterrupted: the answer began, and the connection ended before its body did.
  * - Status: requestJson only, the status is outside 200 to 299; the failure carries it and the body's text.
  * - Invalid: requestJson only, the body isn't JSON, or isn't the shape asked for.
+ * - TooLarge: the body is longer than the maximumBytes asked for, by its declared length or by counting it as it came;
+ *   the body is let go at that point, never read whole.
  */
 export type HttpRequestFailureKindType =
-    'InvalidUrl' | 'Unreachable' | 'TimedOut' | 'Stopped' | 'BodyInterrupted' | 'Status' | 'Invalid';
+    'InvalidUrl' | 'Unreachable' | 'TimedOut' | 'Stopped' | 'BodyInterrupted' | 'Status' | 'Invalid' | 'TooLarge';
 
 export interface HttpRequestOptionsInterface extends Omit<RequestInit, 'signal'> {
     // How long the request and the read of its whole body may take together. Absent is no limit of this call's own.
@@ -45,6 +49,12 @@ export interface HttpRequestOptionsInterface extends Omit<RequestInit, 'signal'>
     readonly fetchable?: FetchableInterface;
 }
 
+// The options of a call that reads the whole body: requestText, requestBytes and requestJson.
+export interface HttpRequestWholeBodyOptionsInterface extends HttpRequestOptionsInterface {
+    // The most bytes the body may have, a positive whole number; a longer body answers TooLarge. Absent is no bound.
+    readonly maximumBytes?: number;
+}
+
 export interface HttpRequestFailureInterface {
     readonly outcome: 'Failure';
     readonly failure: HttpRequestFailureKindType;
@@ -53,7 +63,7 @@ export interface HttpRequestFailureInterface {
     // The system's name for why the server couldn't be reached, as Node gave it (`ECONNREFUSED`, `ENOTFOUND`,
     // `UND_ERR_SOCKET`); undefined when there was none.
     readonly code: string | undefined;
-    // The status the server answered with, for BodyInterrupted, Status and Invalid; undefined before an answer began.
+    // The status the server answered with, for BodyInterrupted, Status, Invalid and TooLarge; undefined before an answer began.
     readonly status: number | undefined;
     // The body's text, for Status and Invalid, so the caller can say what the server said; empty otherwise.
     readonly text: string;
@@ -158,7 +168,13 @@ function isAbortNamed(error: unknown, name: 'AbortError' | 'TimeoutError'): bool
 function requestFailure(
     failure: HttpRequestFailureKindType,
     url: string | URL,
-    details: { readonly code?: string; readonly status?: number; readonly text?: string; readonly words?: string },
+    details: {
+        readonly code?: string;
+        readonly status?: number;
+        readonly text?: string;
+        readonly words?: string;
+        readonly maximumBytes?: number;
+    },
 ): HttpRequestFailureInterface {
     const origin = originOf(url);
     const codeText = details.code === undefined ? 'failed' : `${codeWords[details.code] ?? 'failed'} (${details.code})`;
@@ -170,6 +186,7 @@ function requestFailure(
         BodyInterrupted: `${origin}'s answer was cut off: ${codeText}`,
         Status: `${origin} answered ${String(details.status)}`,
         Invalid: `${origin}'s answer ${details.words ?? 'is not the shape asked for'}`,
+        TooLarge: `${origin}'s answer is larger than ${String(details.maximumBytes)} bytes`,
     };
     return {
         outcome: 'Failure',
@@ -259,29 +276,6 @@ async function ask(
     catch(error) {
         if(isRequestFailure(error, options, undefined)) {
             return failureOfThrown(error, url, options, undefined);
-        }
-        throw error;
-    }
-}
-
-// Asks, and reads the body with read, answering what read made of it or why either step failed.
-async function requestAndRead<Body>(
-    url: string | URL,
-    options: HttpRequestOptionsInterface,
-    read: (response: Response) => Promise<Body>,
-): Promise<
-    { readonly outcome: 'Success'; readonly body: Body; readonly response: Response } | HttpRequestFailureInterface
-> {
-    const asked = await ask(url, options);
-    if(asked.outcome === 'Failure') {
-        return asked;
-    }
-    try {
-        return { outcome: 'Success', body: await read(asked.response), response: asked.response };
-    }
-    catch(error) {
-        if(isRequestFailure(error, options, asked.response.status)) {
-            return failureOfThrown(error, url, options, asked.response.status);
         }
         throw error;
     }
@@ -386,6 +380,50 @@ export async function responseBodyText(response: Response): Promise<string | und
     }
 }
 
+// Asks, and reads the whole body as bytes through its streamed body, refusing it past maximumBytes when one is given.
+async function requestWholeBody(
+    url: string | URL,
+    options: HttpRequestWholeBodyOptionsInterface,
+): Promise<
+    | { readonly outcome: 'Success'; readonly bytes: Uint8Array; readonly response: Response }
+    | HttpRequestFailureInterface
+> {
+    // The bound is this call's own, so it is taken off before the rest is handed to fetch.
+    const { maximumBytes, ...requestOptions } = options;
+    if(maximumBytes !== undefined && (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1)) {
+        throw new RangeError(`maximumBytes must be a positive whole number, not ${String(maximumBytes)}`);
+    }
+    const asked = await ask(url, requestOptions);
+    if(asked.outcome === 'Failure') {
+        return asked;
+    }
+    const body = streamedBodyOf(asked.response, url, requestOptions);
+    // A declared length past the bound refuses the body before any of it is read. A body that declares less, or
+    // nothing, is still counted below, since a declared length is the server's word, not the body.
+    const declaredLength = Number(asked.response.headers.get('content-length') ?? Number.NaN);
+    if(maximumBytes !== undefined && declaredLength > maximumBytes) {
+        await body.release();
+        return requestFailure('TooLarge', url, { status: asked.response.status, maximumBytes });
+    }
+    const pieces: Uint8Array[] = [];
+    let byteCount = 0;
+    while(true) {
+        const piece = await body.read();
+        if(piece.outcome === 'Failure') {
+            return piece;
+        }
+        if(piece.ended) {
+            return { outcome: 'Success', bytes: concatenateBytes(pieces), response: asked.response };
+        }
+        byteCount += piece.bytes.length;
+        if(maximumBytes !== undefined && byteCount > maximumBytes) {
+            await body.release();
+            return requestFailure('TooLarge', url, { status: asked.response.status, maximumBytes });
+        }
+        pieces.push(piece.bytes);
+    }
+}
+
 // What an answer's status and headers say, for a success to carry: a response's, or an earlier success's.
 function answerOf(answer: HttpRequestAnswerInterface): HttpRequestAnswerInterface {
     return { status: answer.status, ok: answer.ok, headers: answer.headers };
@@ -401,29 +439,26 @@ function answerOf(answer: HttpRequestAnswerInterface): HttpRequestAnswerInterfac
  */
 export async function requestText(
     url: string | URL,
-    options: HttpRequestOptionsInterface = {},
+    options: HttpRequestWholeBodyOptionsInterface = {},
 ): Promise<HttpRequestTextResultType> {
-    const answered = await requestAndRead(url, options, async function(response) {
-        return response.text();
-    });
+    const answered = await requestWholeBody(url, options);
     if(answered.outcome === 'Failure') {
         return answered;
     }
-    return { outcome: 'Success', text: answered.body, ...answerOf(answered.response) };
+    // Decoded as fetch's own text() decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
+    return { outcome: 'Success', text: new TextDecoder().decode(answered.bytes), ...answerOf(answered.response) };
 }
 
 // Asks the server and reads its whole body as bytes.
 export async function requestBytes(
     url: string | URL,
-    options: HttpRequestOptionsInterface = {},
+    options: HttpRequestWholeBodyOptionsInterface = {},
 ): Promise<HttpRequestBytesResultType> {
-    const answered = await requestAndRead(url, options, async function(response) {
-        return new Uint8Array(await response.arrayBuffer());
-    });
+    const answered = await requestWholeBody(url, options);
     if(answered.outcome === 'Failure') {
         return answered;
     }
-    return { outcome: 'Success', bytes: answered.body, ...answerOf(answered.response) };
+    return { outcome: 'Success', bytes: answered.bytes, ...answerOf(answered.response) };
 }
 
 /**
@@ -460,7 +495,7 @@ export async function requestStream(
 export async function requestJson<ValueType>(
     url: string | URL,
     isValue: CheckableType<ValueType>,
-    options: HttpRequestOptionsInterface = {},
+    options: HttpRequestWholeBodyOptionsInterface = {},
 ): Promise<HttpRequestJsonResultType<ValueType>> {
     const answered = await requestText(url, options);
     if(answered.outcome === 'Failure') {
