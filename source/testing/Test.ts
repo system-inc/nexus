@@ -30,11 +30,12 @@ import * as NodeUtil from 'node:util';
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
-import { TestRandom, testRandomHash } from '@nexus/source/testing/TestRandom';
+import { TestRandom } from '@nexus/source/testing/TestRandom';
 import { TestConcurrentCasesName } from '@nexus/source/testing/TestReporter';
 import { takeTestSealSnapshot, testSealLeaks } from '@nexus/source/testing/TestSeal';
 
@@ -858,7 +859,7 @@ function registerCase(
         async function(nodeTestContext) {
             const running: RunningTestInterface = { name, failures: [] };
             const testContext = new TestContext(
-                testRandomHash(`${String(runSeed)}:${path}`),
+                hashSeedText(`${String(runSeed)}:${path}`),
                 concurrent,
                 testFile,
                 function(failure) {
