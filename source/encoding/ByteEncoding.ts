@@ -133,27 +133,30 @@ export function concatenateBytes(parts: readonly Uint8Array[]): Uint8Array<Array
     return joined as Uint8Array<ArrayBuffer>;
 }
 
+// How many bytes go to `String.fromCharCode` at once: large enough to keep the call count low on a
+// multi-megabyte image, small enough to stay well under every engine's limit on spread arguments.
+const binaryStringChunkBytes = 0x8000;
+
 /**
  * Reads raw bytes as ASCII, one character per byte.
  *
  * For inspecting binary headers and magic numbers, where the leading bytes are known to be ASCII
  * and the rest is arbitrary. Unlike a UTF-8 decode this never combines bytes into a multi-byte
  * character or substitutes a replacement character, so byte positions and string indexes stay
- * aligned. Bytes above 0x7F are kept as their raw code point rather than rejected — the caller is
- * matching a prefix, not validating text. Replaces the old `Buffer.from(...).toString('ascii')`.
+ * aligned. Bytes above 0x7F are kept as their raw code point rather than rejected, since the caller
+ * is matching a prefix, not validating text.
+ *
+ * Builds the text a chunk at a time, as bytesToBase64 does, because a caller may read a whole object
+ * of tens of megabytes this way, and one string append per byte is millions of appends.
  */
 export function bytesToAscii(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
-    let text = '';
-    for(const byte of bytes) {
-        text += String.fromCharCode(byte);
+    const textChunks: string[] = [];
+    for(let offset = 0; offset < bytes.length; offset += binaryStringChunkBytes) {
+        textChunks.push(String.fromCharCode(...bytes.subarray(offset, offset + binaryStringChunkBytes)));
     }
-    return text;
+    return textChunks.join('');
 }
-
-// How many bytes go to `String.fromCharCode` at once: large enough to keep the call count low on a
-// multi-megabyte image, small enough to stay well under every engine's limit on spread arguments.
-const binaryStringChunkBytes = 0x8000;
 
 /**
  * Encodes raw bytes into a standard base64 string.

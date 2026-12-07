@@ -6,6 +6,7 @@ import {
     base64ToBytes,
     base64UrlToBytes,
     base64UrlToUtf8,
+    bytesToAscii,
     bytesToBase64,
     bytesToBase64Url,
     bytesToUtf8,
@@ -170,6 +171,34 @@ Test.group('base64', function() {
     Test.case('round-trips through base64ToBytes', function() {
         Assert.equal(Array.from(base64ToBytes(bytesToBase64(largeBytes))), Array.from(largeBytes));
         Assert.equal(bytesToBase64(new Uint8Array(0)), '');
+    });
+});
+
+Test.group('bytesToAscii', function() {
+    Test.case('reads every byte value as the character of the same code', function() {
+        const everyByte = new Uint8Array(256).map(function(byte, index) {
+            return index;
+        });
+        const text = bytesToAscii(everyByte);
+        Assert.equal(text.length, 256);
+        for(const [index, byte] of everyByte.entries()) {
+            Assert.equal(text.charCodeAt(index), byte);
+        }
+    });
+
+    Test.case('reads input spanning several chunks the same as one byte at a time', function() {
+        let text = '';
+        for(const byte of largeBytes) {
+            text += String.fromCharCode(byte);
+        }
+        Assert.equal(bytesToAscii(largeBytes), text);
+        Assert.equal(bytesToAscii(new Uint8Array(0)), '');
+    });
+
+    Test.case('reads only the bytes a view covers', function() {
+        const view = new Uint8Array(largeBytes.buffer, 3, 0x8000 + 2);
+        Assert.equal(bytesToAscii(view).length, 0x8000 + 2);
+        Assert.equal(bytesToAscii(view).charCodeAt(0), largeBytes[3]);
     });
 });
 
