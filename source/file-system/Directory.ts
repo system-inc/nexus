@@ -85,7 +85,16 @@ function kindOfEntry(entry: NodeFileSystem.Dirent): FileKindType {
     if(entry.isSymbolicLink()) {
         return 'SymbolicLink';
     }
-    return entry.isFIFO() ? 'NamedPipe' : 'Other';
+    if(entry.isFIFO()) {
+        return 'NamedPipe';
+    }
+    if(entry.isSocket()) {
+        return 'Socket';
+    }
+    if(entry.isCharacterDevice()) {
+        return 'CharacterDevice';
+    }
+    return entry.isBlockDevice() ? 'BlockDevice' : 'Other';
 }
 
 // Every entry below root, named relative to it, walking into no directory whose name skipped holds.

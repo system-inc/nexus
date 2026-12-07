@@ -53,7 +53,7 @@ Test.group('StandardInput', function() {
     });
 
     Test.case(
-        'says a pipe from a shell is a named pipe, a redirected file a file, and a socket another kind',
+        'says a pipe from a shell is a named pipe, a redirected file a file, and a socket a socket',
         function(testContext) {
             const file = NodePath.join(testContext.temporaryDirectory(), 'input.txt');
             Assert.succeeded(File.write(file, 'from a file\n'));
@@ -72,7 +72,7 @@ Test.group('StandardInput', function() {
                 inShell(`${child} < ${JSON.stringify(file)}`),
                 JSON.stringify({ outcome: 'Success', kind: 'File' }),
             );
-            Assert.equal(readInChild('kind', { text: '' }), JSON.stringify({ outcome: 'Success', kind: 'Other' }));
+            Assert.equal(readInChild('kind', { text: '' }), JSON.stringify({ outcome: 'Success', kind: 'Socket' }));
         },
     );
 });

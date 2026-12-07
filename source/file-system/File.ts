@@ -24,8 +24,9 @@ import type {
 } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
-// What is at a path, as the system tells it.
-export type FileKindType = 'File' | 'Directory' | 'SymbolicLink' | 'NamedPipe' | 'Other';
+// What is at a path, as the system tells it. Other is what none of these names, as a door on Solaris.
+export type FileKindType =
+    'File' | 'Directory' | 'SymbolicLink' | 'NamedPipe' | 'Socket' | 'CharacterDevice' | 'BlockDevice' | 'Other';
 
 export interface FileWriteOptionsInterface {
     // Creates the missing directories above the file first.
@@ -120,6 +121,11 @@ export interface FileReaderInterface {
     ) => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
     // How long the file is now. Asking after close is the caller's defect, so it throws.
     readonly sizeInBytes: () => FileSystemResultType<{ readonly sizeInBytes: number }>;
+    /*
+     * The status of what this reader holds open, as File.statusOfDescriptor answers it, so what was opened is judged
+     * rather than whatever the path names since. Asking after close is the caller's defect, so it throws.
+     */
+    readonly status: () => FileSystemResultType<FileStatusInterface & { readonly identity: FileIdentityInterface }>;
     // Closes the file. A close the system refuses is let go, since nothing was written.
     readonly close: () => void;
 }
@@ -177,6 +183,44 @@ export interface FileStatusOptionsInterface {
     readonly followSymbolicLinks?: boolean;
 }
 
+// How File.openReader opens a file.
+export interface FileReaderOpenOptionsInterface {
+    /*
+     * Fails IsSymbolicLink when false and a link is at the path, opened with `O_NOFOLLOW`, so a link put there after the
+     * path was looked at is refused rather than read through. A link in a directory above the path is still followed.
+     * True, the default, opens what a link points to.
+     */
+    readonly followSymbolicLinks?: boolean;
+    /*
+     * Opens with `O_NONBLOCK`, so a named pipe nothing writes to answers at once rather than holding the process until
+     * something does. A regular file reads as it would without it.
+     */
+    readonly withoutBlocking?: boolean;
+}
+
+export interface FileWatchOptionsInterface {
+    /*
+     * Hears every directory below a watched directory too, naming a change by its path below the watched one, as
+     * 'a/b.ts'. Node watches this way through the system's own on macOS and Windows, and on Linux since Node 20 by
+     * watching each directory below; on any other system the watch throws, Node's refusal of a feature it lacks.
+     */
+    readonly recursive?: boolean;
+    /*
+     * Keeps the process running while the watch goes on when true, the default; false lets the process end with the
+     * watch still on, as a service that watches beside its real work wants.
+     */
+    readonly persistent?: boolean;
+}
+
+/*
+ * What a change at a watched path was, as the system tells it: Renamed when a name came or went, as a file created,
+ * removed or renamed, which for a watched file means its name no longer names what was watched; Changed when the
+ * content or the status of what is there changed. macOS folds a rename made close behind a write into one event, which
+ * Node says as Changed, under the new name when the system gives it, so a caller that must not miss a rename also asks
+ * whether the name it watched still names the file.
+ */
+export type FileWatchChangeType = 'Changed' | 'Renamed';
+
 export interface FileCopyOptionsInterface {
     // Fails AlreadyExists when something is already at the target, rather than replacing it.
     readonly onlyIfMissing?: boolean;
@@ -191,10 +235,11 @@ export interface FileByteRangeInterface {
 // What a watch tells its caller.
 export interface FileWatchHandlersInterface {
     /*
-     * Told each change at the path. For a directory, name is the entry inside it that changed, when the system says
-     * which; for a file it is the file's own name, or undefined.
+     * Told each change at the path. For a directory, name is the entry inside it that changed, or with recursive its
+     * path below the directory, when the system says which; for a file it is the file's own name, or undefined. change
+     * says what kind of change it was.
      */
-    readonly changed: (name: string | undefined) => void;
+    readonly changed: (name: string | undefined, change: FileWatchChangeType) => void;
     /*
      * Told once when the watch ends by itself, as when what it watched is removed or renamed on a system that ends the
      * watch for it. The watch is stopped by then. Absent, the end is let go quietly.
@@ -280,6 +325,7 @@ export interface FileInterface {
     readonly watch: (
         path: string,
         handlers: FileWatchHandlersInterface,
+        options?: FileWatchOptionsInterface,
     ) => FileSystemResultType<{ readonly watcher: FileWatcherInterface }>;
     /*
      * Flushes what is at path to disk: a file's content, or a directory's names, as after a move or a remove a crash
@@ -361,8 +407,14 @@ export interface FileInterface {
     ) => FileSystemResultType<{ readonly pipe: FilePipeWriterInterface }>;
     // Opens the named pipe at the path for reading without waiting, whether or not anything writes to it.
     readonly openPipeForReading: (path: string) => FileSystemResultType<{ readonly pipe: FilePipeReaderInterface }>;
-    // Opens the file to read ranges of it through one descriptor, as a pack read at many places needs.
-    readonly openReader: (path: string) => FileSystemResultType<{ readonly reader: FileReaderInterface }>;
+    /*
+     * Opens the file to read ranges of it through one descriptor, as a pack read at many places needs, and to ask the
+     * status of what it opened.
+     */
+    readonly openReader: (
+        path: string,
+        options?: FileReaderOpenOptionsInterface,
+    ) => FileSystemResultType<{ readonly reader: FileReaderInterface }>;
     /*
      * Writes as File.write does, emptying the file first unless append, on a thread of the system's, so the process
      * goes on while a large file is written.
@@ -522,7 +574,35 @@ function kindOf(status: NodeFileSystem.Stats | NodeFileSystem.BigIntStats): File
     if(status.isSymbolicLink()) {
         return 'SymbolicLink';
     }
-    return status.isFIFO() ? 'NamedPipe' : 'Other';
+    if(status.isFIFO()) {
+        return 'NamedPipe';
+    }
+    if(status.isSocket()) {
+        return 'Socket';
+    }
+    if(status.isCharacterDevice()) {
+        return 'CharacterDevice';
+    }
+    return status.isBlockDevice() ? 'BlockDevice' : 'Other';
+}
+
+/*
+ * The status of what an open descriptor names, with its identity, read as bigints for an exact identity; the times come
+ * from the nanoseconds, so none is lost to rounding. Throws what fstat throws.
+ */
+function descriptorStatus(
+    descriptor: number,
+): { readonly outcome: 'Success' } & FileStatusInterface & { readonly identity: FileIdentityInterface } {
+    const status = NodeFileSystem.fstatSync(descriptor, { bigint: true });
+    return {
+        outcome: 'Success',
+        type: kindOf(status),
+        sizeInBytes: Number(status.size),
+        accessedAtInMilliseconds: Number(status.atimeNs) / 1_000_000,
+        modifiedAtInMilliseconds: Number(status.mtimeNs) / 1_000_000,
+        permissions: Number(status.mode & 0o7777n),
+        identity: { device: status.dev, inode: status.ino },
+    };
 }
 
 // Closes a descriptor, letting go of a close the system refuses, since the process's exit takes it back anyway.
@@ -618,15 +698,19 @@ function refuseClosedPipe(closed: boolean, call: string, path: string): void {
     }
 }
 
-// Whether a directory is at the path itself, a symbolic link not followed, for File.remove to name what it met.
-function isDirectoryAt(path: string): boolean {
+/*
+ * What is at the path itself, a symbolic link not followed, for a call to name what it met when the system's code could
+ * mean more than one thing; undefined when nothing is there.
+ */
+function kindAt(path: string): FileKindType | undefined {
     try {
-        return NodeFileSystem.lstatSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
+        const status = NodeFileSystem.lstatSync(path, { throwIfNoEntry: false });
+        return status === undefined ? undefined : kindOf(status);
     }
     catch(error) {
-        // A path the system can't look at, as one through a file or a loop of links, holds no directory to name.
+        // A path the system can't look at, as one through a file or a loop of links, holds nothing to name.
         if(isErrorNumberException(error) && typeof error.code === 'string') {
-            return false;
+            return undefined;
         }
         throw error;
     }
@@ -858,7 +942,7 @@ export const File: FileInterface = {
             if(
                 isErrorNumberException(error) &&
                 (error.code === 'EPERM' || error.code === 'EISDIR') &&
-                isDirectoryAt(path)
+                kindAt(path) === 'Directory'
             ) {
                 return fileSystemFailure(error, 'Remove', path, { codeMeanings: { [error.code]: 'IsDirectory' } });
             }
@@ -982,6 +1066,7 @@ export const File: FileInterface = {
     watch: function(
         path: string,
         handlers: FileWatchHandlersInterface,
+        options?: FileWatchOptionsInterface,
     ): FileSystemResultType<{ readonly watcher: FileWatcherInterface }> {
         const refusal = fileSystemPolicyRefusal('Read', 'File.watch', 'Watch', path);
         if(refusal !== undefined) {
@@ -989,9 +1074,13 @@ export const File: FileInterface = {
         }
         let watching: NodeFileSystem.FSWatcher;
         try {
-            watching = NodeFileSystem.watch(path, { recursive: false }, function(eventType, name) {
-                handlers.changed(name ?? undefined);
-            });
+            watching = NodeFileSystem.watch(
+                path,
+                { recursive: options?.recursive === true, persistent: options?.persistent !== false },
+                function(eventType, name) {
+                    handlers.changed(name ?? undefined, eventType === 'rename' ? 'Renamed' : 'Changed');
+                },
+            );
         }
         catch(error) {
             rethrowIfBug(error);
@@ -1026,7 +1115,7 @@ export const File: FileInterface = {
                 isErrorNumberException(error) &&
                 typeof error.code === 'string' &&
                 directoryFlushRefusals.has(error.code) &&
-                isDirectoryAt(path)
+                kindAt(path) === 'Directory'
             ) {
                 return { outcome: 'Success' };
             }
@@ -1477,17 +1566,37 @@ export const File: FileInterface = {
             },
         };
     },
-    openReader: function(path: string): FileSystemResultType<{ readonly reader: FileReaderInterface }> {
+    openReader: function(
+        path: string,
+        options?: FileReaderOpenOptionsInterface,
+    ): FileSystemResultType<{ readonly reader: FileReaderInterface }> {
         const refusal = fileSystemPolicyRefusal('Read', 'File.openReader', 'Read', path);
         if(refusal !== undefined) {
             return refusal;
         }
+        const followsSymbolicLinks = options?.followSymbolicLinks !== false;
+        const flags =
+            NodeFileSystem.constants.O_RDONLY |
+            (followsSymbolicLinks ? 0 : NodeFileSystem.constants.O_NOFOLLOW) |
+            (options?.withoutBlocking === true ? NodeFileSystem.constants.O_NONBLOCK : 0);
         let descriptor: number;
         try {
-            descriptor = NodeFileSystem.openSync(path, 'r');
+            descriptor = NodeFileSystem.openSync(path, flags);
         }
         catch(error) {
             rethrowIfBug(error);
+            /*
+             * `O_NOFOLLOW` meeting a link answers `ELOOP` on macOS and Linux and `EMLINK` on FreeBSD, codes a loop of
+             * links above the path answers too, so what is at the path decides the kind.
+             */
+            if(
+                !followsSymbolicLinks &&
+                isErrorNumberException(error) &&
+                (error.code === 'ELOOP' || error.code === 'EMLINK') &&
+                kindAt(path) === 'SymbolicLink'
+            ) {
+                return fileSystemFailure(error, 'Read', path, { codeMeanings: { [error.code]: 'IsSymbolicLink' } });
+            }
             return fileSystemFailure(error, 'Read', path);
         }
         let closed = false;
@@ -1516,6 +1625,18 @@ export const File: FileInterface = {
                     refuseClosed('asked the size of');
                     try {
                         return { outcome: 'Success', sizeInBytes: NodeFileSystem.fstatSync(descriptor).size };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        return fileSystemFailure(error, 'ReadStatus', path);
+                    }
+                },
+                status: function(): FileSystemResultType<
+                    FileStatusInterface & { readonly identity: FileIdentityInterface }
+                > {
+                    refuseClosed('asked the status of');
+                    try {
+                        return descriptorStatus(descriptor);
                     }
                     catch(error) {
                         rethrowIfBug(error);
@@ -1557,17 +1678,7 @@ export const File: FileInterface = {
         descriptor: number,
     ): FileSystemResultType<FileStatusInterface & { readonly identity: FileIdentityInterface }> {
         try {
-            // Read as bigints for an exact identity; the times come from the nanoseconds, so none is lost to rounding.
-            const status = NodeFileSystem.fstatSync(descriptor, { bigint: true });
-            return {
-                outcome: 'Success',
-                type: kindOf(status),
-                sizeInBytes: Number(status.size),
-                accessedAtInMilliseconds: Number(status.atimeNs) / 1_000_000,
-                modifiedAtInMilliseconds: Number(status.mtimeNs) / 1_000_000,
-                permissions: Number(status.mode & 0o7777n),
-                identity: { device: status.dev, inode: status.ino },
-            };
+            return descriptorStatus(descriptor);
         }
         catch(error) {
             rethrowIfBug(error);

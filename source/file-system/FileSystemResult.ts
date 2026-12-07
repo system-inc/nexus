@@ -19,6 +19,8 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
  *   where the path is read or asked about, as Adamic says "no such file" for both.
  * - NotPermitted: the operating system refused the call (`EACCES`, `EPERM`).
  * - IsDirectory: a file's operation met a directory (`EISDIR`, `ERR_FS_EISDIR`, and File.remove given a directory).
+ * - IsSymbolicLink: a call told to follow no link met one at the path (`ELOOP`, or `EMLINK` on FreeBSD, from
+ *   File.openReader with followSymbolicLinks false).
  * - NotDirectory: a directory's operation met something else where the path itself must be a directory (`ENOTDIR` from
  *   Directory.list, Directory.create and Directory.remove; `EEXIST` from Directory.create when a file sits there).
  * - AlreadyExists: something is already at the path an onlyIfMissing call would create (`EEXIST`).
@@ -36,6 +38,7 @@ export type FileSystemFailureKindType =
     | 'Missing'
     | 'NotPermitted'
     | 'IsDirectory'
+    | 'IsSymbolicLink'
     | 'NotDirectory'
     | 'AlreadyExists'
     | 'NotEmpty'
@@ -69,6 +72,8 @@ function failureWords(failure: FileSystemFailureKindType, code: string | undefin
             return 'permission denied';
         case 'IsDirectory':
             return 'is a directory';
+        case 'IsSymbolicLink':
+            return 'is a symbolic link';
         case 'NotDirectory':
             return 'not a directory';
         case 'AlreadyExists':

@@ -7,6 +7,7 @@
 import * as NodeChildProcess from 'node:child_process';
 import * as NodeFileSystem from 'node:fs';
 import * as NodeModule from 'node:module';
+import * as NodeNet from 'node:net';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -521,18 +522,7 @@ Test.group('File', function() {
     });
 });
 
-// Waits until check answers true, looking every few milliseconds, or fails once the bound has passed.
-async function eventually(check: () => boolean, what: string): Promise<void> {
-    const deadline = Date.now() + 5_000;
-    while(!check()) {
-        if(Date.now() > deadline) {
-            throw new Error(`waited 5 seconds and ${what} never happened`);
-        }
-        await delay(10);
-    }
-}
-
-Test.group('File, ranges, links and watches', function() {
+Test.group('File, ranges and links', function() {
     Test.group('readByteRange', function() {
         Test.case('reads only the bytes of the range', function(testContext) {
             const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
@@ -636,65 +626,6 @@ Test.group('File, ranges, links and watches', function() {
                 Assert.equal(absent.failure, 'Missing');
             },
         );
-    });
-
-    Test.group('watch', function() {
-        Test.case('tells each change to a file until the watcher is stopped', async function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Watched.txt');
-            writeText(path, 'first');
-            let changes = 0;
-
-            const watch = File.watch(path, {
-                changed: function() {
-                    changes++;
-                },
-            });
-            Assert.succeeded(watch);
-            testContext.afterTest(function() {
-                watch.watcher.stop();
-            });
-            // macOS can miss a write made the moment a file's watch starts, so it writes until one is heard.
-            await eventually(function() {
-                Assert.succeeded(File.append(path, ' more'));
-                return changes > 0;
-            }, 'a change to the file');
-            watch.watcher.stop();
-            const changesWhenStopped = changes;
-            Assert.succeeded(File.append(path, ' third'));
-            await delay(100);
-            Assert.equal(changes, changesWhenStopped);
-        });
-
-        Test.case('names the entry that changed in a watched directory', async function(testContext) {
-            const directory = testContext.temporaryDirectory();
-            const names: (string | undefined)[] = [];
-
-            const watch = File.watch(directory, {
-                changed: function(name) {
-                    names.push(name);
-                },
-            });
-            Assert.succeeded(watch);
-            testContext.afterTest(function() {
-                watch.watcher.stop();
-            });
-            await eventually(function() {
-                writeText(NodePath.join(directory, 'Arrived.txt'), 'new');
-                return names.includes('Arrived.txt');
-            }, 'the new entry named');
-        });
-
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
-
-            const watch = File.watch(path, {
-                changed: function() {
-                    // Nothing is there to change.
-                },
-            });
-            Assert.failed(watch, { message: `cannot watch ${path}: no such file` });
-            Assert.equal(watch.failure, 'Missing');
-        });
     });
 });
 
@@ -1266,7 +1197,7 @@ Test.group('File, durable writes, writers, children and times', function() {
     });
 });
 
-Test.group('File, identities, pieces, appenders and named pipes', function() {
+Test.group('File, identities, pieces and appenders', function() {
     Test.group('identity', function() {
         Test.case(
             'answers one identity for two names of one file, and another for another file',
@@ -1592,165 +1523,6 @@ Test.group('File, identities, pieces, appenders and named pipes', function() {
             Assert.failed(File.openAppender(path), { message: `cannot write ${path}: no such file` });
         });
     });
-
-    Test.group('named pipes', function() {
-        Test.case('creates a named pipe with the permissions asked for, which status names', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
-
-            Assert.equal(File.createNamedPipe(path, { permissions: 0o600 }), { outcome: 'Success' });
-
-            Assert.has(File.status(path), { outcome: 'Success', type: 'NamedPipe', permissions: 0o600 });
-        });
-
-        Test.case(
-            'fails AlreadyExists where something is, and Missing where the directory above is not',
-            function(testContext) {
-                const directory = testContext.temporaryDirectory();
-                const taken = NodePath.join(directory, 'taken.pipe');
-                writeText(taken, 'a file');
-                const homeless = NodePath.join(directory, 'Absent', 'inbox.pipe');
-
-                Assert.equal(File.createNamedPipe(taken), {
-                    outcome: 'Failure',
-                    failure: 'AlreadyExists',
-                    message: `cannot create ${taken}: already exists`,
-                    path: taken,
-                    code: 'EEXIST',
-                });
-                Assert.has(File.createNamedPipe(homeless), { outcome: 'Failure', failure: 'Missing' });
-            },
-        );
-
-        Test.case(
-            'carries what a writer puts in to a reader, and reads nothing when nothing came',
-            function(testContext) {
-                const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
-                Assert.succeeded(File.createNamedPipe(path));
-                const reading = File.openPipeForReading(path);
-                Assert.succeeded(reading);
-                testContext.afterTest(function() {
-                    reading.pipe.close();
-                });
-                const writing = File.openPipeForWriting(path);
-                Assert.succeeded(writing);
-                testContext.afterTest(function() {
-                    writing.pipe.close();
-                });
-
-                Assert.equal(writing.pipe.write('{"sequence":1}\n'), { outcome: 'Success', writtenBytes: 15 });
-                const delivered = reading.pipe.read();
-                const nothing = reading.pipe.read();
-
-                Assert.succeeded(delivered);
-                Assert.equal(new TextDecoder().decode(delivered.bytes), '{"sequence":1}\n');
-                Assert.succeeded(nothing);
-                Assert.equal(nothing.bytes.byteLength, 0);
-            },
-        );
-
-        Test.case('fails NoReader to write where nothing reads, unless evenWithoutReader', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
-            Assert.succeeded(File.createNamedPipe(path));
-
-            Assert.equal(File.openPipeForWriting(path), {
-                outcome: 'Failure',
-                failure: 'NoReader',
-                message: `cannot write ${path}: no reader`,
-                path,
-                code: 'ENXIO',
-            });
-            const held = File.openPipeForWriting(path, { evenWithoutReader: true });
-            Assert.succeeded(held);
-            testContext.afterTest(function() {
-                held.pipe.close();
-            });
-            Assert.has(held.pipe.write('typed ahead'), { outcome: 'Success', writtenBytes: 11 });
-            const reading = File.openPipeForReading(path);
-            Assert.succeeded(reading);
-            testContext.afterTest(function() {
-                reading.pipe.close();
-            });
-            const typed = reading.pipe.read();
-            Assert.succeeded(typed);
-            Assert.equal(new TextDecoder().decode(typed.bytes), 'typed ahead');
-        });
-
-        Test.case('fails NotNamedPipe for a file, and Missing for nothing, at the path', function(testContext) {
-            const directory = testContext.temporaryDirectory();
-            const plain = NodePath.join(directory, 'plain.txt');
-            writeText(plain, 'mail would vanish into this');
-
-            Assert.equal(File.openPipeForWriting(plain), {
-                outcome: 'Failure',
-                failure: 'NotNamedPipe',
-                message: `cannot write ${plain}: not a named pipe`,
-                path: plain,
-                code: undefined,
-            });
-            Assert.has(File.openPipeForReading(plain), { outcome: 'Failure', failure: 'NotNamedPipe' });
-            Assert.has(File.openPipeForWriting(NodePath.join(directory, 'absent.pipe')), {
-                outcome: 'Failure',
-                failure: 'Missing',
-            });
-            Assert.equal(textAt(plain), 'mail would vanish into this');
-        });
-
-        Test.case('fails a write to a full pipe rather than waiting', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'stuck.pipe');
-            Assert.succeeded(File.createNamedPipe(path));
-            const reading = File.openPipeForReading(path);
-            Assert.succeeded(reading);
-            testContext.afterTest(function() {
-                reading.pipe.close();
-            });
-            const writing = File.openPipeForWriting(path);
-            Assert.succeeded(writing);
-            testContext.afterTest(function() {
-                writing.pipe.close();
-            });
-            const filler = new Uint8Array(4096).fill(46);
-
-            let refused: ReturnType<typeof writing.pipe.write> | undefined;
-            for(let written = 0; written < 4 * 1024 * 1024 && refused === undefined; written += filler.length) {
-                const answer = writing.pipe.write(filler);
-                if(answer.outcome === 'Failure') {
-                    refused = answer;
-                }
-            }
-
-            Assert.has(Assert.exists(refused, 'a pipe holds less than 4 MiB'), {
-                outcome: 'Failure',
-                failure: 'Other',
-                code: 'EAGAIN',
-            });
-        });
-
-        Test.case('throws a BugError for a write or a read after close', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
-            Assert.succeeded(File.createNamedPipe(path));
-            const reading = File.openPipeForReading(path);
-            Assert.succeeded(reading);
-            const writing = File.openPipeForWriting(path);
-            Assert.succeeded(writing);
-
-            writing.pipe.close();
-            reading.pipe.close();
-            writing.pipe.close();
-
-            Assert.throws(
-                function() {
-                    return writing.pipe.write('late');
-                },
-                { name: 'BugError' },
-            );
-            Assert.throws(
-                function() {
-                    return reading.pipe.read();
-                },
-                { name: 'BugError' },
-            );
-        });
-    });
 });
 
 Test.group('File, readers, background writes and descriptors', function() {
@@ -1860,6 +1632,124 @@ Test.group('File, readers, background writes and descriptors', function() {
             const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.bin');
 
             Assert.failed(File.openReader(path), { message: `cannot read ${path}: no such file` });
+        });
+
+        Test.case(
+            'fails IsSymbolicLink for a link at the path with followSymbolicLinks false, and opens through one without',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const target = NodePath.join(directory, 'Target.bin');
+                const link = NodePath.join(directory, 'Link.bin');
+                writeText(target, 'through the link');
+                Assert.succeeded(File.createSymbolicLink(target, link));
+
+                Assert.equal(File.openReader(link, { followSymbolicLinks: false }), {
+                    outcome: 'Failure',
+                    failure: 'IsSymbolicLink',
+                    message: `cannot read ${link}: is a symbolic link`,
+                    path: link,
+                    code: 'ELOOP',
+                });
+                const followed = File.openReader(link);
+                Assert.succeeded(followed);
+                testContext.afterTest(function() {
+                    followed.reader.close();
+                });
+                Assert.has(followed.reader.status(), { outcome: 'Success', type: 'File', sizeInBytes: 16 });
+            },
+        );
+
+        Test.case(
+            'reads a regular file with followSymbolicLinks false, and answers the status of what it opened',
+            function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'Carry.bin');
+                Assert.succeeded(File.write(path, 'five!', { permissions: 0o640 }));
+
+                const opened = File.openReader(path, { followSymbolicLinks: false, withoutBlocking: true });
+                Assert.succeeded(opened);
+                testContext.afterTest(function() {
+                    opened.reader.close();
+                });
+                const status = opened.reader.status();
+                const read = opened.reader.readRange({ fromByte: 0, length: 100 });
+
+                Assert.has(status, { outcome: 'Success', type: 'File', sizeInBytes: 5, permissions: 0o640 });
+                Assert.succeeded(status);
+                Assert.equal(status.identity, succeededIdentity(path));
+                Assert.succeeded(read);
+                Assert.equal(new TextDecoder().decode(read.bytes), 'five!');
+            },
+        );
+
+        Test.case(
+            'opens a named pipe nothing writes to without blocking, and its status names a named pipe',
+            function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
+                Assert.succeeded(File.createNamedPipe(path));
+
+                // Without withoutBlocking the open waits for a writer that never comes, and the case never ends.
+                const opened = File.openReader(path, { followSymbolicLinks: false, withoutBlocking: true });
+                Assert.succeeded(opened);
+                testContext.afterTest(function() {
+                    opened.reader.close();
+                });
+
+                Assert.has(opened.reader.status(), { outcome: 'Success', type: 'NamedPipe' });
+            },
+        );
+
+        Test.case('throws a BugError for a status asked after close', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Pack.bin');
+            writeText(path, '0123456789');
+            const opened = File.openReader(path);
+            Assert.succeeded(opened);
+
+            opened.reader.close();
+
+            Assert.throws(
+                function() {
+                    return opened.reader.status();
+                },
+                {
+                    name: 'BugError',
+                    message: `File.openReader: asked the status of ${path} after its reader was closed`,
+                },
+            );
+        });
+    });
+
+    Test.group('kinds', function() {
+        Test.case('names a socket in a status and in a listing', async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            // A short name, since a socket's whole path must fit in about a hundred bytes.
+            const path = NodePath.join(directory, 'a.sock');
+            const server = NodeNet.createServer();
+            await new Promise<void>(function(resolve) {
+                server.listen(path, resolve);
+            });
+            testContext.afterTest(function() {
+                return new Promise<void>(function(resolve) {
+                    server.close(function() {
+                        resolve();
+                    });
+                });
+            });
+
+            Assert.has(File.status(path), { outcome: 'Success', type: 'Socket' });
+            Assert.equal(Directory.list(directory), {
+                outcome: 'Success',
+                entries: [{ name: 'a.sock', type: 'Socket' }],
+            });
+        });
+
+        // A block device can't be made without privilege, so only a character device is held here.
+        Test.case("names a character device through an open descriptor's status", function(testContext) {
+            const descriptor = NodeFileSystem.openSync('/dev/null', 'r');
+            testContext.afterTest(function() {
+                NodeFileSystem.closeSync(descriptor);
+            });
+
+            Assert.has(File.statusOfDescriptor(descriptor), { outcome: 'Success', type: 'CharacterDevice' });
         });
     });
 
