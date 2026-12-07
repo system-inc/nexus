@@ -230,6 +230,104 @@ Test.group('Directory', function() {
         });
     });
 
+    Test.group('list skipping directories by name', function() {
+        Test.case(
+            'leaves out each directory of a skipped name and everything in it, at any depth',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                writeText(NodePath.join(directory, 'package.json'), '{}');
+                writeText(NodePath.join(directory, 'node_modules', 'left', 'package.json'), '{}');
+                writeText(NodePath.join(directory, 'tools', 'package.json'), '{}');
+                writeText(NodePath.join(directory, 'tools', 'node_modules', 'deep', 'package.json'), '{}');
+
+                Assert.equal(Directory.list(directory, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
+                    outcome: 'Success',
+                    entries: [
+                        { name: 'package.json', type: 'File' },
+                        { name: 'tools', type: 'Directory' },
+                        { name: NodePath.join('tools', 'package.json'), type: 'File' },
+                    ],
+                });
+            },
+        );
+
+        Test.case('keeps a file that has a skipped directory name', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            writeText(NodePath.join(directory, 'node_modules'), 'a file, not a directory');
+
+            Assert.has(Directory.list(directory, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
+                outcome: 'Success',
+                entries: [{ name: 'node_modules', type: 'File' }],
+            });
+        });
+
+        Test.case('names a named pipe by its kind', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            Assert.succeeded(File.createNamedPipe(NodePath.join(directory, 'inbox.pipe')));
+
+            Assert.equal(Directory.list(directory, { recursive: true, skipDirectoriesNamed: [] }), {
+                outcome: 'Success',
+                entries: [{ name: 'inbox.pipe', type: 'NamedPipe' }],
+            });
+            Assert.has(Directory.list(directory), {
+                outcome: 'Success',
+                entries: [{ name: 'inbox.pipe', type: 'NamedPipe' }],
+            });
+        });
+
+        Test.case('fails Missing for a directory that is not there', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+
+            Assert.failed(Directory.list(path, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
+                message: `cannot list ${path}: no such file`,
+            });
+        });
+    });
+
+    Test.group('copy', function() {
+        Test.case('copies a directory and everything in it, into one made or one already there', function(testContext) {
+            const root = testContext.temporaryDirectory();
+            const from = NodePath.join(root, 'Fixture');
+            const to = NodePath.join(root, 'Repository');
+            writeText(NodePath.join(from, 'source', 'one.ts'), 'export const one = 1;\n');
+            writeText(NodePath.join(from, 'README.md'), 'fixture\n');
+            writeText(NodePath.join(to, 'README.md'), 'replaced\n');
+            writeText(NodePath.join(to, 'Kept.txt'), 'kept\n');
+
+            Assert.equal(Directory.copy(from, to), { outcome: 'Success' });
+
+            Assert.has(Directory.list(to, { recursive: true }), {
+                outcome: 'Success',
+                entries: [
+                    { name: 'Kept.txt', type: 'File' },
+                    { name: 'README.md', type: 'File' },
+                    { name: 'source', type: 'Directory' },
+                    { name: NodePath.join('source', 'one.ts'), type: 'File' },
+                ],
+            });
+            Assert.equal(File.readText(NodePath.join(to, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
+            Assert.equal(File.readText(NodePath.join(from, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
+        });
+
+        Test.case('fails Missing for no source, and NotDirectory for a file as the source', function(testContext) {
+            const root = testContext.temporaryDirectory();
+            const file = NodePath.join(root, 'Plain.txt');
+            writeText(file, 'text');
+            const absent = NodePath.join(root, 'Absent');
+            const to = NodePath.join(root, 'To');
+
+            Assert.has(Directory.copy(absent, to), { outcome: 'Failure', failure: 'Missing' });
+            Assert.equal(Directory.copy(file, to), {
+                outcome: 'Failure',
+                failure: 'NotDirectory',
+                message: `cannot copy ${file} to ${to}: not a directory`,
+                path: file,
+                code: 'ENOTDIR',
+            });
+            Assert.true(File.missing(to));
+        });
+    });
+
     Test.group('createTemporary', function() {
         Test.case('creates a new empty directory named by the prefix', function(testContext) {
             const prefix = NodePath.join(testContext.temporaryDirectory(), 'work-');

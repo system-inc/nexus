@@ -13,6 +13,7 @@ import * as NodePath from 'node:path';
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
+import type { FileIdentityInterface } from '@nexus/source/file-system/File';
 import { File } from '@nexus/source/file-system/File';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
@@ -763,6 +764,13 @@ function recordFlushes(
     return flushes;
 }
 
+// The identity of the file at path, asserting it was read.
+function succeededIdentity(path: string): FileIdentityInterface {
+    const read = File.identity(path);
+    Assert.succeeded(read);
+    return read.identity;
+}
+
 // Whether a descriptor is still open in this process.
 function isOpen(descriptor: number): boolean {
     try {
@@ -1254,6 +1262,493 @@ Test.group('File, durable writes, writers, children and times', function() {
             Assert.failed(File.freeBytes(path), {
                 message: `cannot read the free space of the volume holding ${path}: no such file`,
             });
+        });
+    });
+});
+
+Test.group('File, identities, pieces, appenders and named pipes', function() {
+    Test.group('identity', function() {
+        Test.case(
+            'answers one identity for two names of one file, and another for another file',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const original = NodePath.join(directory, 'Original.txt');
+                const linked = NodePath.join(directory, 'Linked.txt');
+                const other = NodePath.join(directory, 'Other.txt');
+                writeText(original, 'one file');
+                writeText(other, 'one file');
+                Assert.succeeded(File.createHardLink(original, linked));
+
+                const originalIdentity = File.identity(original);
+                const linkedIdentity = File.identity(linked);
+                const otherIdentity = File.identity(other);
+
+                Assert.succeeded(originalIdentity);
+                Assert.succeeded(linkedIdentity);
+                Assert.succeeded(otherIdentity);
+                Assert.equal(linkedIdentity.identity, originalIdentity.identity);
+                Assert.notEqual(otherIdentity.identity, originalIdentity.identity);
+                Assert.equal(originalIdentity.identity.inode, BigInt(NodeFileSystem.statSync(original).ino));
+            },
+        );
+
+        Test.case('follows a symbolic link unless followSymbolicLinks is false', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const target = NodePath.join(directory, 'Target.txt');
+            const link = NodePath.join(directory, 'Link');
+            writeText(target, 'text');
+            Assert.succeeded(File.createSymbolicLink(target, link));
+
+            const followed = File.identity(link);
+            const itself = File.identity(link, { followSymbolicLinks: false });
+
+            Assert.succeeded(followed);
+            Assert.succeeded(itself);
+            Assert.equal(followed.identity, succeededIdentity(target));
+            Assert.notEqual(itself.identity, followed.identity);
+        });
+
+        // macOS answers /dev/fd's entries with devfs's own device, so only the inode names the file there.
+        Test.case('names the inode of the file an open descriptor holds, through /dev/fd', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Held.txt');
+            writeText(path, 'held');
+            const descriptor = NodeFileSystem.openSync(path, 'r');
+            testContext.afterTest(function() {
+                NodeFileSystem.closeSync(descriptor);
+            });
+
+            Assert.equal(succeededIdentity(`/dev/fd/${String(descriptor)}`).inode, succeededIdentity(path).inode);
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+
+            Assert.failed(File.identity(path), { message: `cannot read the status of ${path}: no such file` });
+        });
+    });
+
+    Test.group('readInPieces', function() {
+        Test.case(
+            'hands every piece in order, each its own and no larger than the size asked for',
+            async function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+                writeText(path, '0123456789');
+                const pieces: Uint8Array[] = [];
+
+                const read = await File.readInPieces(
+                    path,
+                    function(bytes) {
+                        pieces.push(bytes);
+                    },
+                    { pieceSizeInBytes: 4 },
+                );
+
+                Assert.equal(read, { outcome: 'Success' });
+                // Read once every piece is in, so a piece a later read wrote over would show.
+                Assert.equal(
+                    pieces.map(function(bytes) {
+                        return new TextDecoder().decode(bytes);
+                    }),
+                    ['0123', '4567', '89'],
+                );
+            },
+        );
+
+        Test.case('waits on a piece answered with a promise before reading the next', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+            const events: string[] = [];
+
+            Assert.succeeded(
+                await File.readInPieces(
+                    path,
+                    async function(bytes) {
+                        const text = new TextDecoder().decode(bytes);
+                        events.push(`began ${text}`);
+                        await delay(5);
+                        events.push(`ended ${text}`);
+                    },
+                    { pieceSizeInBytes: 5 },
+                ),
+            );
+
+            Assert.equal(events, ['began 01234', 'ended 01234', 'began 56789', 'ended 56789']);
+        });
+
+        Test.case('hands over no piece for an empty file', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Empty.txt');
+            writeText(path, '');
+            const pieces: Uint8Array[] = [];
+
+            Assert.succeeded(
+                await File.readInPieces(path, function(bytes) {
+                    pieces.push(bytes);
+                }),
+            );
+
+            Assert.empty(pieces);
+        });
+
+        Test.case('fails Missing for a path with nothing at it, handing over nothing', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
+            const eachPiece = testContext.fake(function(): undefined {
+                // Nothing is read, so nothing is handed over, and the fake answers as a piece's handler that waits on nothing.
+                return undefined;
+            });
+
+            Assert.equal(await File.readInPieces(path, eachPiece), {
+                outcome: 'Failure',
+                failure: 'Missing',
+                message: `cannot read ${path}: no such file`,
+                path,
+                code: 'ENOENT',
+            });
+            Assert.empty(eachPiece.calls);
+        });
+
+        Test.case('lets what eachPiece throws go on up as its own', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+
+            await Assert.rejects(
+                File.readInPieces(path, function() {
+                    throw new Error('the consumer failed');
+                }),
+                { message: 'the consumer failed' },
+            );
+        });
+
+        Test.case(
+            'throws a RangeError for a piece size that is not a whole number above zero',
+            async function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'Digits.txt');
+                writeText(path, '0123456789');
+
+                await Assert.rejects(
+                    File.readInPieces(
+                        path,
+                        function() {
+                            // Never called.
+                        },
+                        { pieceSizeInBytes: 0 },
+                    ),
+                    { name: 'RangeError' },
+                );
+            },
+        );
+    });
+
+    Test.group('readLines', function() {
+        Test.case(
+            'hands each line without its line feed or carriage return, and a last line with no line feed',
+            async function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'Lines.txt');
+                writeText(path, 'first\r\nsecond\n\nfourth');
+                const lines: string[] = [];
+
+                Assert.succeeded(
+                    await File.readLines(path, function(line) {
+                        lines.push(line);
+                    }),
+                );
+
+                Assert.equal(lines, ['first', 'second', '', 'fourth']);
+            },
+        );
+
+        Test.case('hands no empty last line after a final line feed', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Lines.txt');
+            writeText(path, 'only\n');
+            const lines: string[] = [];
+
+            Assert.succeeded(
+                await File.readLines(path, function(line) {
+                    lines.push(line);
+                }),
+            );
+
+            Assert.equal(lines, ['only']);
+        });
+
+        Test.case('keeps a character whole when its bytes fall in two pieces', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Lines.txt');
+            writeText(path, 'grüße\nwelt\n');
+            const lines: string[] = [];
+
+            Assert.succeeded(
+                await File.readLines(
+                    path,
+                    function(line) {
+                        lines.push(line);
+                    },
+                    { pieceSizeInBytes: 1 },
+                ),
+            );
+
+            Assert.equal(lines, ['grüße', 'welt']);
+        });
+
+        Test.case('fails Missing for a path with nothing at it', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
+
+            Assert.failed(
+                await File.readLines(path, function() {
+                    // Never called.
+                }),
+                { message: `cannot read ${path}: no such file` },
+            );
+        });
+    });
+
+    Test.group('copyInBackground', function() {
+        Test.case('copies a file while the process goes on', async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const from = NodePath.join(directory, 'From.bin');
+            const to = NodePath.join(directory, 'To.bin');
+            writeText(from, 'copied');
+
+            const copying = File.copyInBackground(from, to);
+
+            Assert.equal(await copying, { outcome: 'Success' });
+            Assert.equal(textAt(to), 'copied');
+        });
+
+        Test.case('fails AlreadyExists with onlyIfMissing and Missing for no source', async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const from = NodePath.join(directory, 'From.bin');
+            const to = NodePath.join(directory, 'To.bin');
+            writeText(from, 'copied');
+            writeText(to, 'kept');
+
+            Assert.has(await File.copyInBackground(from, to, { onlyIfMissing: true }), {
+                outcome: 'Failure',
+                failure: 'AlreadyExists',
+                message: `cannot copy ${from} to ${to}: already exists`,
+            });
+            Assert.has(await File.copyInBackground(NodePath.join(directory, 'Absent'), to), {
+                outcome: 'Failure',
+                failure: 'Missing',
+            });
+            Assert.equal(textAt(to), 'kept');
+        });
+    });
+
+    Test.group('openAppender', function() {
+        Test.case('adds to the end in order and cuts back to an earlier length', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Delta.sql');
+            writeText(path, 'an older delta, longer than this one');
+            const opened = File.openAppender(path);
+            Assert.succeeded(opened);
+
+            Assert.succeeded(opened.appender.append('-- header\n'));
+            const tableStart = opened.appender.lengthInBytes();
+            Assert.succeeded(opened.appender.append(new TextEncoder().encode('half a table, grüße\n')));
+            Assert.equal(opened.appender.cutBackTo(tableStart), { outcome: 'Success' });
+            Assert.succeeded(opened.appender.append('the next table\n'));
+            Assert.equal(opened.appender.close(), { outcome: 'Success' });
+
+            Assert.equal(textAt(path), '-- header\nthe next table\n');
+            Assert.equal(opened.appender.lengthInBytes(), 25);
+        });
+
+        Test.case('keeps what the file held with append, and goes on from its end', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Delta.sql');
+            writeText(path, 'kept\n');
+            const opened = File.openAppender(path, { append: true });
+            Assert.succeeded(opened);
+
+            Assert.equal(opened.appender.lengthInBytes(), 5);
+            Assert.succeeded(opened.appender.append('added\n'));
+            Assert.succeeded(opened.appender.close());
+
+            Assert.equal(textAt(path), 'kept\nadded\n');
+        });
+
+        Test.case('throws a RangeError for a cut past the length, and a BugError after close', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Delta.sql');
+            const opened = File.openAppender(path);
+            Assert.succeeded(opened);
+            Assert.succeeded(opened.appender.append('four'));
+
+            Assert.throws(
+                function() {
+                    return opened.appender.cutBackTo(5);
+                },
+                { name: 'RangeError' },
+            );
+            Assert.succeeded(opened.appender.close());
+            Assert.succeeded(opened.appender.close());
+            Assert.throws(
+                function() {
+                    return opened.appender.append('late');
+                },
+                { name: 'BugError' },
+            );
+        });
+
+        Test.case('fails at the open when the directory above the file is not there', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent', 'Delta.sql');
+
+            Assert.failed(File.openAppender(path), { message: `cannot write ${path}: no such file` });
+        });
+    });
+
+    Test.group('named pipes', function() {
+        Test.case('creates a named pipe with the permissions asked for, which status names', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
+
+            Assert.equal(File.createNamedPipe(path, { permissions: 0o600 }), { outcome: 'Success' });
+
+            Assert.has(File.status(path), { outcome: 'Success', type: 'NamedPipe', permissions: 0o600 });
+        });
+
+        Test.case(
+            'fails AlreadyExists where something is, and Missing where the directory above is not',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const taken = NodePath.join(directory, 'taken.pipe');
+                writeText(taken, 'a file');
+                const homeless = NodePath.join(directory, 'Absent', 'inbox.pipe');
+
+                Assert.equal(File.createNamedPipe(taken), {
+                    outcome: 'Failure',
+                    failure: 'AlreadyExists',
+                    message: `cannot create ${taken}: already exists`,
+                    path: taken,
+                    code: 'EEXIST',
+                });
+                Assert.has(File.createNamedPipe(homeless), { outcome: 'Failure', failure: 'Missing' });
+            },
+        );
+
+        Test.case(
+            'carries what a writer puts in to a reader, and reads nothing when nothing came',
+            function(testContext) {
+                const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
+                Assert.succeeded(File.createNamedPipe(path));
+                const reading = File.openPipeForReading(path);
+                Assert.succeeded(reading);
+                testContext.afterTest(function() {
+                    reading.pipe.close();
+                });
+                const writing = File.openPipeForWriting(path);
+                Assert.succeeded(writing);
+                testContext.afterTest(function() {
+                    writing.pipe.close();
+                });
+
+                Assert.equal(writing.pipe.write('{"sequence":1}\n'), { outcome: 'Success', writtenBytes: 15 });
+                const delivered = reading.pipe.read();
+                const nothing = reading.pipe.read();
+
+                Assert.succeeded(delivered);
+                Assert.equal(new TextDecoder().decode(delivered.bytes), '{"sequence":1}\n');
+                Assert.succeeded(nothing);
+                Assert.equal(nothing.bytes.byteLength, 0);
+            },
+        );
+
+        Test.case('fails NoReader to write where nothing reads, unless evenWithoutReader', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
+            Assert.succeeded(File.createNamedPipe(path));
+
+            Assert.equal(File.openPipeForWriting(path), {
+                outcome: 'Failure',
+                failure: 'NoReader',
+                message: `cannot write ${path}: no reader`,
+                path,
+                code: 'ENXIO',
+            });
+            const held = File.openPipeForWriting(path, { evenWithoutReader: true });
+            Assert.succeeded(held);
+            testContext.afterTest(function() {
+                held.pipe.close();
+            });
+            Assert.has(held.pipe.write('typed ahead'), { outcome: 'Success', writtenBytes: 11 });
+            const reading = File.openPipeForReading(path);
+            Assert.succeeded(reading);
+            testContext.afterTest(function() {
+                reading.pipe.close();
+            });
+            const typed = reading.pipe.read();
+            Assert.succeeded(typed);
+            Assert.equal(new TextDecoder().decode(typed.bytes), 'typed ahead');
+        });
+
+        Test.case('fails NotNamedPipe for a file, and Missing for nothing, at the path', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const plain = NodePath.join(directory, 'plain.txt');
+            writeText(plain, 'mail would vanish into this');
+
+            Assert.equal(File.openPipeForWriting(plain), {
+                outcome: 'Failure',
+                failure: 'NotNamedPipe',
+                message: `cannot write ${plain}: not a named pipe`,
+                path: plain,
+                code: undefined,
+            });
+            Assert.has(File.openPipeForReading(plain), { outcome: 'Failure', failure: 'NotNamedPipe' });
+            Assert.has(File.openPipeForWriting(NodePath.join(directory, 'absent.pipe')), {
+                outcome: 'Failure',
+                failure: 'Missing',
+            });
+            Assert.equal(textAt(plain), 'mail would vanish into this');
+        });
+
+        Test.case('fails a write to a full pipe rather than waiting', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'stuck.pipe');
+            Assert.succeeded(File.createNamedPipe(path));
+            const reading = File.openPipeForReading(path);
+            Assert.succeeded(reading);
+            testContext.afterTest(function() {
+                reading.pipe.close();
+            });
+            const writing = File.openPipeForWriting(path);
+            Assert.succeeded(writing);
+            testContext.afterTest(function() {
+                writing.pipe.close();
+            });
+            const filler = new Uint8Array(4096).fill(46);
+
+            let refused: ReturnType<typeof writing.pipe.write> | undefined;
+            for(let written = 0; written < 4 * 1024 * 1024 && refused === undefined; written += filler.length) {
+                const answer = writing.pipe.write(filler);
+                if(answer.outcome === 'Failure') {
+                    refused = answer;
+                }
+            }
+
+            Assert.has(Assert.exists(refused, 'a pipe holds less than 4 MiB'), {
+                outcome: 'Failure',
+                failure: 'Other',
+                code: 'EAGAIN',
+            });
+        });
+
+        Test.case('throws a BugError for a write or a read after close', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'inbox.pipe');
+            Assert.succeeded(File.createNamedPipe(path));
+            const reading = File.openPipeForReading(path);
+            Assert.succeeded(reading);
+            const writing = File.openPipeForWriting(path);
+            Assert.succeeded(writing);
+
+            writing.pipe.close();
+            reading.pipe.close();
+            writing.pipe.close();
+
+            Assert.throws(
+                function() {
+                    return writing.pipe.write('late');
+                },
+                { name: 'BugError' },
+            );
+            Assert.throws(
+                function() {
+                    return reading.pipe.read();
+                },
+                { name: 'BugError' },
+            );
         });
     });
 });

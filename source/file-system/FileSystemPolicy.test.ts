@@ -343,6 +343,46 @@ Test.group('FileSystemPolicy', function() {
         );
 
         Test.case(
+            'refuses identities, pieces, appenders, named pipes and a directory copy outside, and opens nothing',
+            async function(testContext) {
+                const places = sealedPlaces(testContext);
+                const outside = NodePath.join(places.outside, 'Sample.txt');
+                const outsidePipe = NodePath.join(places.outside, 'inbox.pipe');
+                const inside = NodePath.join(places.inside, 'Copy');
+                Assert.succeeded(File.write(outside, 'theirs'));
+                const eachPiece = testContext.fake(function(): undefined {
+                    // Nothing is read, so nothing is handed over, and the fake answers as a piece's handler that waits on nothing.
+                    return undefined;
+                });
+
+                const answers = await runSealed(places, 'Refuse', async function() {
+                    return [
+                        File.identity(outside),
+                        await File.readInPieces(outside, eachPiece),
+                        await File.copyInBackground(outside, inside),
+                        File.openAppender(outside, { append: true }),
+                        File.createNamedPipe(outsidePipe),
+                        File.openPipeForWriting(outside),
+                        File.openPipeForReading(outside),
+                        Directory.copy(places.outside, inside),
+                    ];
+                });
+
+                Assert.equal(
+                    answers.map(function(answer) {
+                        return answer.outcome === 'Failure' ? answer.failure : answer.outcome;
+                    }),
+                    ['Refused', 'Refused', 'Refused', 'Refused', 'Refused', 'Refused', 'Refused', 'Refused'],
+                );
+                Assert.empty(eachPiece.calls);
+                Assert.true(File.missing(inside));
+                Assert.true(File.missing(outsidePipe));
+                Assert.equal(File.readText(outside), { outcome: 'Success', text: 'theirs' });
+                Assert.count(places.lines, 8);
+            },
+        );
+
+        Test.case(
             'answers false from exists and true from missing for a path outside, even one that is there',
             function(testContext) {
                 const places = sealedPlaces(testContext);

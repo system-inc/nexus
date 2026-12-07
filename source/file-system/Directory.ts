@@ -1,6 +1,6 @@
 /*
- * What only directories do, through the house's file system: `Directory`, to list, create, remove with contents, and
- * make a temporary one, each call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than
+ * What only directories do, through the house's file system: `Directory`, to list, create, copy and remove with contents,
+ * and make a temporary one, each call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than
  * throwing, and passing the test's seal first (see FileSystemPolicy.ts). A question about any path, a directory's
  * included, is File's. Synchronous only, as Adamic's host is today.
  */
@@ -20,6 +20,11 @@ import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-syste
 export interface DirectoryListOptionsInterface {
     // Lists every entry below the directory, each named relative to it, as 'a/b.ts'.
     readonly recursive?: boolean;
+    /*
+     * With recursive, leaves out every directory of these names and everything in it, without reading inside, as a walk
+     * that must not descend into node_modules needs.
+     */
+    readonly skipDirectoriesNamed?: readonly string[];
 }
 
 export interface DirectoryCreateOptionsInterface {
@@ -53,6 +58,11 @@ export interface DirectoryInterface {
         path: string,
         options?: DirectoryCreateOptionsInterface,
     ) => FileSystemResultType<{ readonly created: boolean }>;
+    /*
+     * Copies the directory and everything in it to to, which is created when missing; a file already at a copied file's
+     * place is replaced, and anything else already in to stays.
+     */
+    readonly copy: (from: string, to: string) => FileSystemResultType;
     // Removes the directory and everything in it. Nothing there succeeds with removed false, since nothing at the path
     // is what the caller wanted; something that isn't a directory fails NotDirectory.
     readonly remove: (
@@ -72,7 +82,29 @@ function kindOfEntry(entry: NodeFileSystem.Dirent): FileKindType {
     if(entry.isDirectory()) {
         return 'Directory';
     }
-    return entry.isSymbolicLink() ? 'SymbolicLink' : 'Other';
+    if(entry.isSymbolicLink()) {
+        return 'SymbolicLink';
+    }
+    return entry.isFIFO() ? 'NamedPipe' : 'Other';
+}
+
+// Every entry below root, named relative to it, walking into no directory whose name skipped holds.
+function listSkipping(root: string, skipped: ReadonlySet<string>): DirectoryEntryInterface[] {
+    const entries: DirectoryEntryInterface[] = [];
+    const walk = function(relative: string): void {
+        for(const entry of NodeFileSystem.readdirSync(NodePath.join(root, relative), { withFileTypes: true })) {
+            if(entry.isDirectory() && skipped.has(entry.name)) {
+                continue;
+            }
+            const name = relative === '' ? entry.name : NodePath.join(relative, entry.name);
+            entries.push({ name, type: kindOfEntry(entry) });
+            if(entry.isDirectory()) {
+                walk(name);
+            }
+        }
+    };
+    walk('');
+    return entries;
 }
 
 // Orders entries by name in code unit order, the same on every machine and in every locale.
@@ -112,6 +144,12 @@ export const Directory: DirectoryInterface = {
         }
         try {
             const recursive = options?.recursive === true;
+            if(recursive && options?.skipDirectoriesNamed !== undefined) {
+                return {
+                    outcome: 'Success',
+                    entries: listSkipping(path, new Set(options.skipDirectoriesNamed)).sort(byName),
+                };
+            }
             const entries = NodeFileSystem.readdirSync(path, { withFileTypes: true, recursive }).map(
                 function(entry): DirectoryEntryInterface {
                     return {
@@ -171,6 +209,31 @@ export const Directory: DirectoryInterface = {
                 path,
                 fileThere ? { codeMeanings: { EEXIST: 'NotDirectory' } } : {},
             );
+        }
+    },
+    copy: function(from: string, to: string): FileSystemResultType {
+        const refusal =
+            fileSystemPolicyRefusal('Read', 'Directory.copy', 'Copy', from) ??
+            fileSystemPolicyRefusal('Write', 'Directory.copy', 'Copy', to);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        if(isOtherThanDirectoryThere(from)) {
+            return fileSystemFailureOf({
+                failure: 'NotDirectory',
+                code: 'ENOTDIR',
+                operation: 'Copy',
+                path: from,
+                target: to,
+            });
+        }
+        try {
+            NodeFileSystem.cpSync(from, to, { recursive: true });
+            return { outcome: 'Success' };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Copy', from, { target: to });
         }
     },
     remove: function(

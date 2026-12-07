@@ -3,14 +3,17 @@
  * answering a result in Adamic's host shape (see FileSystemResult.ts) rather than throwing, except `exists` and
  * `missing`, which answer a question. It is the proving ground for Adamic's `adamic:file-system/File`, and every call
  * passes the test's seal first (see FileSystemPolicy.ts). Synchronous, as Adamic's host is today, except a writer's
- * writes, which reach the disk while the process goes on, so a long write in pieces never holds up its event loop.
+ * writes, a read in pieces and a copy in the background, which go on while the process does, so a long one never holds
+ * up its event loop.
  */
 
 // Dependencies - Node
+import * as NodeChildProcess from 'node:child_process';
 import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
@@ -22,7 +25,7 @@ import type {
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
 // What is at a path, as the system tells it.
-export type FileKindType = 'File' | 'Directory' | 'SymbolicLink' | 'Other';
+export type FileKindType = 'File' | 'Directory' | 'SymbolicLink' | 'NamedPipe' | 'Other';
 
 export interface FileWriteOptionsInterface {
     // Creates the missing directories above the file first.
@@ -80,6 +83,72 @@ export interface FileWriterInterface {
      * Success. Called again, it answers the same.
      */
     readonly close: () => Promise<FileSystemResultType>;
+}
+
+// A file open for adding to its end in order, which can cut what it holds back to an earlier length; closed by its owner.
+export interface FileAppenderInterface {
+    /*
+     * Adds content at the end, text as UTF-8 and bytes as they are, before it answers. A failure leaves the length at what
+     * did reach the file.
+     */
+    readonly append: (content: string | Uint8Array) => FileSystemResultType;
+    /*
+     * Cuts the file back to lengthInBytes, and the next append goes on from there. A length that isn't a whole number
+     * between zero and the length now is the caller's defect, so it throws a RangeError.
+     */
+    readonly cutBackTo: (lengthInBytes: number) => FileSystemResultType;
+    // How long the file is, as this appender has added to it and cut it.
+    readonly lengthInBytes: () => number;
+    // Closes the file; called again, it answers Success. Appending or cutting after is the caller's defect, so it throws.
+    readonly close: () => FileSystemResultType;
+}
+
+// A file's identity on its machine, read exactly: the device that holds it and its inode there. Two paths with the same
+// identity name one file, whatever their names.
+export interface FileIdentityInterface {
+    readonly device: bigint;
+    readonly inode: bigint;
+}
+
+export interface FileReadInPiecesOptionsInterface {
+    // The most bytes one piece holds, a whole number above zero: 64 KiB unless given.
+    readonly pieceSizeInBytes?: number;
+}
+
+export interface FileNamedPipeCreateOptionsInterface {
+    // The pipe's mode, exactly as given, since the system's mkfifo sets it past the process's umask.
+    readonly permissions?: number;
+}
+
+export interface FilePipeWriteOptionsInterface {
+    /*
+     * Opens even when nothing reads the pipe yet, by holding a read end of its own, so what is written waits in the pipe
+     * for a reader to come, and a reader never sees the pipe end while this writer holds it.
+     */
+    readonly evenWithoutReader?: boolean;
+}
+
+// A named pipe open for writing, closed by its owner.
+export interface FilePipeWriterInterface {
+    /*
+     * Puts content in the pipe without waiting, text as UTF-8 and bytes as they are, and answers how many bytes went in:
+     * fewer than the content's when the pipe had room for only part. A pipe with no room fails Other with `EAGAIN`.
+     * Writing after close is the caller's defect, so it throws.
+     */
+    readonly write: (content: string | Uint8Array) => FileSystemResultType<{ readonly writtenBytes: number }>;
+    // Closes this end. A close the system refuses is let go, since the process's exit takes the descriptor back anyway.
+    readonly close: () => void;
+}
+
+// A named pipe open for reading, closed by its owner.
+export interface FilePipeReaderInterface {
+    /*
+     * What has reached the pipe since the last read, without waiting: no bytes when nothing has. Reading after close is
+     * the caller's defect, so it throws.
+     */
+    readonly read: () => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
+    // Closes this end. A close the system refuses is let go, since the process's exit takes the descriptor back anyway.
+    readonly close: () => void;
 }
 
 export interface FileStatusOptionsInterface {
@@ -219,6 +288,58 @@ export interface FileInterface {
         start: (descriptor: number) => Started,
         options?: FileOpenOptionsInterface,
     ) => FileSystemResultType<{ readonly started: Started }>;
+    // Which file is at the path, exactly, so two paths can be told to name one file or two.
+    readonly identity: (
+        path: string,
+        options?: FileStatusOptionsInterface,
+    ) => FileSystemResultType<{ readonly identity: FileIdentityInterface }>;
+    /*
+     * Reads the file a piece at a time, in order, handing each to eachPiece, so a file of any size never sits in memory
+     * whole. A piece eachPiece answers with a promise is waited on before the next is read, so a slow consumer slows the
+     * read rather than letting pieces pile up. Answers Success once the last piece is handed over, or the failure that
+     * stopped the read; what eachPiece throws goes on up, as its own.
+     */
+    readonly readInPieces: (
+        path: string,
+        eachPiece: (bytes: Uint8Array<ArrayBuffer>) => void | Promise<void>,
+        options?: FileReadInPiecesOptionsInterface,
+    ) => Promise<FileSystemResultType>;
+    /*
+     * Reads the file as UTF-8 a line at a time, in order, handing each to eachLine without its line feed, or the carriage
+     * return before one, and the text after the last line feed as a last line when there is any. Answers as readInPieces
+     * does.
+     */
+    readonly readLines: (
+        path: string,
+        eachLine: (line: string) => void,
+        options?: FileReadInPiecesOptionsInterface,
+    ) => Promise<FileSystemResultType>;
+    // Copies as File.copy does, on a thread of the system's, so the process goes on while a large file copies.
+    readonly copyInBackground: (
+        from: string,
+        to: string,
+        options?: FileCopyOptionsInterface,
+    ) => Promise<FileSystemResultType>;
+    // Opens the file to add to its end in order and cut back, emptying it first unless append.
+    readonly openAppender: (
+        path: string,
+        options?: FileOpenOptionsInterface,
+    ) => FileSystemResultType<{ readonly appender: FileAppenderInterface }>;
+    /*
+     * Creates a named pipe at the path, through the system's mkfifo, since Node makes none. Fails AlreadyExists when
+     * something is already there, and Missing when the directory above isn't.
+     */
+    readonly createNamedPipe: (path: string, options?: FileNamedPipeCreateOptionsInterface) => FileSystemResultType;
+    /*
+     * Opens the named pipe at the path for writing without waiting. Fails NoReader when nothing holds it open to read,
+     * unless evenWithoutReader; Missing when nothing is there; NotNamedPipe when something else is.
+     */
+    readonly openPipeForWriting: (
+        path: string,
+        options?: FilePipeWriteOptionsInterface,
+    ) => FileSystemResultType<{ readonly pipe: FilePipeWriterInterface }>;
+    // Opens the named pipe at the path for reading without waiting, whether or not anything writes to it.
+    readonly openPipeForReading: (path: string) => FileSystemResultType<{ readonly pipe: FilePipeReaderInterface }>;
 }
 
 // Reads length bytes at fromByte from an open descriptor, as many as the file holds, into one array.
@@ -336,7 +457,84 @@ function kindOf(status: NodeFileSystem.Stats): FileKindType {
     if(status.isDirectory()) {
         return 'Directory';
     }
-    return status.isSymbolicLink() ? 'SymbolicLink' : 'Other';
+    if(status.isSymbolicLink()) {
+        return 'SymbolicLink';
+    }
+    return status.isFIFO() ? 'NamedPipe' : 'Other';
+}
+
+// Closes a descriptor, letting go of a close the system refuses, since the process's exit takes it back anyway.
+function closeQuietly(descriptor: number): void {
+    try {
+        NodeFileSystem.closeSync(descriptor);
+    }
+    catch(error) {
+        if(isErrorNumberException(error) && typeof error.code === 'string') {
+            return;
+        }
+        throw error;
+    }
+}
+
+// Closes a file a read in pieces opened, letting go of a close the system refuses, since what was read is read.
+async function closeHandleQuietly(handle: NodeFileSystem.promises.FileHandle): Promise<void> {
+    try {
+        await handle.close();
+    }
+    catch(error) {
+        if(isErrorNumberException(error) && typeof error.code === 'string') {
+            return;
+        }
+        throw error;
+    }
+}
+
+// The bytes content is written as: text as UTF-8, bytes as they are.
+function bytesOf(content: string | Uint8Array): Uint8Array {
+    return typeof content === 'string' ? utf8ToBytes(content) : content;
+}
+
+// The most bytes a piece of a read in pieces holds when the caller names no size, as Node's own read stream reads.
+const defaultPieceSizeInBytes = 64 * 1024;
+
+/*
+ * Opens a named pipe without waiting, with the access flags given, and answers its descriptor, or the failure: Missing
+ * when nothing is at the path, NoReader for a write end nothing reads, NotNamedPipe when something else is there.
+ */
+function openNamedPipe(
+    path: string,
+    accessFlags: number,
+    operation: FileSystemOperationType,
+): FileSystemResultType<{ readonly descriptor: number }> {
+    let descriptor: number;
+    try {
+        descriptor = NodeFileSystem.openSync(path, accessFlags | NodeFileSystem.constants.O_NONBLOCK);
+    }
+    catch(error) {
+        rethrowIfBug(error);
+        // A write end opened without waiting answers `ENXIO` while nothing holds the pipe open to read.
+        return fileSystemFailure(error, operation, path, { codeMeanings: { ENXIO: 'NoReader' } });
+    }
+    try {
+        // What was opened is asked, not the path, so a pipe swapped for a file between the two is still caught.
+        if(NodeFileSystem.fstatSync(descriptor).isFIFO()) {
+            return { outcome: 'Success', descriptor };
+        }
+    }
+    catch(error) {
+        rethrowIfBug(error);
+        closeQuietly(descriptor);
+        return fileSystemFailure(error, operation, path);
+    }
+    closeQuietly(descriptor);
+    return fileSystemFailureOf({ failure: 'NotNamedPipe', code: undefined, operation, path });
+}
+
+// Throws for a call on a named pipe's end after its close, the caller's defect.
+function refuseClosedPipe(closed: boolean, call: string, path: string): void {
+    if(closed) {
+        throw new BugError(`${call}: used the pipe at ${path} after it was closed`);
+    }
 }
 
 // Whether a directory is at the path itself, a symbolic link not followed, for File.remove to name what it met.
@@ -853,5 +1051,358 @@ export const File: FileInterface = {
         finally {
             NodeFileSystem.closeSync(descriptor);
         }
+    },
+    identity: function(
+        path: string,
+        options?: FileStatusOptionsInterface,
+    ): FileSystemResultType<{ readonly identity: FileIdentityInterface }> {
+        const refusal = fileSystemPolicyRefusal('Read', 'File.identity', 'ReadStatus', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            // Read as bigints, since an inode past 2^53 would round as a number and two files could read as one.
+            const status =
+                options?.followSymbolicLinks === false
+                    ? NodeFileSystem.lstatSync(path, { bigint: true })
+                    : NodeFileSystem.statSync(path, { bigint: true });
+            return { outcome: 'Success', identity: { device: status.dev, inode: status.ino } };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'ReadStatus', path);
+        }
+    },
+    readInPieces: async function(
+        path: string,
+        eachPiece: (bytes: Uint8Array<ArrayBuffer>) => void | Promise<void>,
+        options?: FileReadInPiecesOptionsInterface,
+    ): Promise<FileSystemResultType> {
+        const pieceSizeInBytes = options?.pieceSizeInBytes ?? defaultPieceSizeInBytes;
+        if(!Number.isSafeInteger(pieceSizeInBytes) || pieceSizeInBytes < 1) {
+            throw new RangeError(
+                `File.readInPieces takes a piece size that is a whole number above zero, not ${String(pieceSizeInBytes)}`,
+            );
+        }
+        const refusal = fileSystemPolicyRefusal('Read', 'File.readInPieces', 'Read', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        let handle: NodeFileSystem.promises.FileHandle;
+        try {
+            handle = await NodeFileSystem.promises.open(path, 'r');
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Read', path);
+        }
+        try {
+            while(true) {
+                // A new array for each piece, since eachPiece may keep it, as a writer it hands it to does.
+                const bytes = new Uint8Array(pieceSizeInBytes);
+                let readBytes: number;
+                try {
+                    readBytes = (await handle.read(bytes, 0, pieceSizeInBytes, null)).bytesRead;
+                }
+                catch(error) {
+                    rethrowIfBug(error);
+                    return fileSystemFailure(error, 'Read', path);
+                }
+                if(readBytes === 0) {
+                    return { outcome: 'Success' };
+                }
+                await eachPiece(readBytes === pieceSizeInBytes ? bytes : bytes.subarray(0, readBytes));
+            }
+        }
+        finally {
+            await closeHandleQuietly(handle);
+        }
+    },
+    readLines: async function(
+        path: string,
+        eachLine: (line: string) => void,
+        options?: FileReadInPiecesOptionsInterface,
+    ): Promise<FileSystemResultType> {
+        // The decoder holds a character split between two pieces until the rest of it arrives.
+        const decoder = new TextDecoder('utf-8');
+        let partial = '';
+        const handLines = function(text: string): void {
+            const lines = (partial + text).split('\n');
+            partial = lines.pop() ?? '';
+            for(const line of lines) {
+                eachLine(line.endsWith('\r') ? line.slice(0, -1) : line);
+            }
+        };
+        const read = await File.readInPieces(
+            path,
+            function(bytes) {
+                handLines(decoder.decode(bytes, { stream: true }));
+            },
+            options,
+        );
+        if(read.outcome === 'Failure') {
+            return read;
+        }
+        handLines(decoder.decode());
+        if(partial !== '') {
+            eachLine(partial.endsWith('\r') ? partial.slice(0, -1) : partial);
+        }
+        return { outcome: 'Success' };
+    },
+    copyInBackground: async function(
+        from: string,
+        to: string,
+        options?: FileCopyOptionsInterface,
+    ): Promise<FileSystemResultType> {
+        const refusal =
+            fileSystemPolicyRefusal('Read', 'File.copyInBackground', 'Copy', from) ??
+            fileSystemPolicyRefusal('Write', 'File.copyInBackground', 'Copy', to);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            await NodeFileSystem.promises.copyFile(
+                from,
+                to,
+                options?.onlyIfMissing === true ? NodeFileSystem.constants.COPYFILE_EXCL : 0,
+            );
+            return { outcome: 'Success' };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Copy', from, { target: to });
+        }
+    },
+    openAppender: function(
+        path: string,
+        options?: FileOpenOptionsInterface,
+    ): FileSystemResultType<{ readonly appender: FileAppenderInterface }> {
+        const operation = options?.append === true ? 'Append' : 'Write';
+        const refusal = fileSystemPolicyRefusal('Write', 'File.openAppender', operation, path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        // Never opened to append, whose writes go to the end wherever they ask to, so a cut back is written over.
+        const flags =
+            NodeFileSystem.constants.O_WRONLY |
+            NodeFileSystem.constants.O_CREAT |
+            (options?.append === true ? 0 : NodeFileSystem.constants.O_TRUNC) |
+            (options?.onlyIfMissing === true ? NodeFileSystem.constants.O_EXCL : 0);
+        let descriptor: number;
+        let length: number;
+        try {
+            descriptor = NodeFileSystem.openSync(path, flags, options?.permissions);
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, operation, path);
+        }
+        try {
+            length = NodeFileSystem.fstatSync(descriptor).size;
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            closeQuietly(descriptor);
+            return fileSystemFailure(error, operation, path);
+        }
+        let closed = false;
+        const refuseClosed = function(call: string): void {
+            if(closed) {
+                throw new BugError(`File.openAppender: ${call} ${path} after its appender was closed`);
+            }
+        };
+        return {
+            outcome: 'Success',
+            appender: {
+                append: function(content: string | Uint8Array): FileSystemResultType {
+                    refuseClosed('appended to');
+                    const bytes = bytesOf(content);
+                    let written = 0;
+                    try {
+                        while(written < bytes.length) {
+                            written += NodeFileSystem.writeSync(
+                                descriptor,
+                                bytes,
+                                written,
+                                bytes.length - written,
+                                length + written,
+                            );
+                        }
+                        length += written;
+                        return { outcome: 'Success' };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        length += written;
+                        return fileSystemFailure(error, 'Append', path);
+                    }
+                },
+                cutBackTo: function(lengthInBytes: number): FileSystemResultType {
+                    refuseClosed('cut back');
+                    if(!Number.isSafeInteger(lengthInBytes) || lengthInBytes < 0 || lengthInBytes > length) {
+                        throw new RangeError(
+                            `File.openAppender cuts ${path} back to a whole number from 0 to ${String(length)}, not ${String(lengthInBytes)}`,
+                        );
+                    }
+                    try {
+                        NodeFileSystem.ftruncateSync(descriptor, lengthInBytes);
+                        length = lengthInBytes;
+                        return { outcome: 'Success' };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        return fileSystemFailure(error, 'Write', path);
+                    }
+                },
+                lengthInBytes: function(): number {
+                    return length;
+                },
+                close: function(): FileSystemResultType {
+                    if(closed) {
+                        return { outcome: 'Success' };
+                    }
+                    closed = true;
+                    try {
+                        NodeFileSystem.closeSync(descriptor);
+                        return { outcome: 'Success' };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        return fileSystemFailure(error, operation, path);
+                    }
+                },
+            },
+        };
+    },
+    createNamedPipe: function(path: string, options?: FileNamedPipeCreateOptionsInterface): FileSystemResultType {
+        const refusal = fileSystemPolicyRefusal('Write', 'File.createNamedPipe', 'Create', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        // What is at the path, and above it, is asked first, so mkfifo's refusals read as a file system's would.
+        try {
+            if(NodeFileSystem.lstatSync(path, { throwIfNoEntry: false }) !== undefined) {
+                return fileSystemFailureOf({ failure: 'AlreadyExists', code: 'EEXIST', operation: 'Create', path });
+            }
+            if(!NodeFileSystem.statSync(NodePath.dirname(path)).isDirectory()) {
+                return fileSystemFailureOf({ failure: 'NotDirectory', code: 'ENOTDIR', operation: 'Create', path });
+            }
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Create', path);
+        }
+        const made = NodeChildProcess.spawnSync(
+            'mkfifo',
+            [...(options?.permissions === undefined ? [] : ['-m', options.permissions.toString(8)]), '--', path],
+            { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'] },
+        );
+        if(made.error !== undefined) {
+            rethrowIfBug(made.error);
+            return fileSystemFailureOf({
+                failure: 'Other',
+                code: undefined,
+                operation: 'Create',
+                path,
+                words: `failed, since mkfifo could not run (${made.error.message})`,
+            });
+        }
+        if(made.status !== 0) {
+            return fileSystemFailureOf({
+                failure: 'Other',
+                code: undefined,
+                operation: 'Create',
+                path,
+                words: `failed (mkfifo: ${made.stderr.trim()})`,
+            });
+        }
+        return { outcome: 'Success' };
+    },
+    openPipeForWriting: function(
+        path: string,
+        options?: FilePipeWriteOptionsInterface,
+    ): FileSystemResultType<{ readonly pipe: FilePipeWriterInterface }> {
+        const refusal = fileSystemPolicyRefusal('Write', 'File.openPipeForWriting', 'Write', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        const opened = openNamedPipe(
+            path,
+            options?.evenWithoutReader === true ? NodeFileSystem.constants.O_RDWR : NodeFileSystem.constants.O_WRONLY,
+            'Write',
+        );
+        if(opened.outcome === 'Failure') {
+            return opened;
+        }
+        let closed = false;
+        return {
+            outcome: 'Success',
+            pipe: {
+                write: function(content: string | Uint8Array): FileSystemResultType<{ readonly writtenBytes: number }> {
+                    refuseClosedPipe(closed, 'File.openPipeForWriting', path);
+                    try {
+                        return {
+                            outcome: 'Success',
+                            writtenBytes: NodeFileSystem.writeSync(opened.descriptor, bytesOf(content)),
+                        };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        return fileSystemFailure(error, 'Write', path);
+                    }
+                },
+                close: function(): void {
+                    if(!closed) {
+                        closed = true;
+                        closeQuietly(opened.descriptor);
+                    }
+                },
+            },
+        };
+    },
+    openPipeForReading: function(path: string): FileSystemResultType<{ readonly pipe: FilePipeReaderInterface }> {
+        const refusal = fileSystemPolicyRefusal('Read', 'File.openPipeForReading', 'Read', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        const opened = openNamedPipe(path, NodeFileSystem.constants.O_RDONLY, 'Read');
+        if(opened.outcome === 'Failure') {
+            return opened;
+        }
+        let closed = false;
+        return {
+            outcome: 'Success',
+            pipe: {
+                read: function(): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
+                    refuseClosedPipe(closed, 'File.openPipeForReading', path);
+                    const pieces: Uint8Array<ArrayBuffer>[] = [];
+                    try {
+                        while(true) {
+                            const piece = new Uint8Array(defaultPieceSizeInBytes);
+                            // Zero bytes is no writer holding the pipe, and nothing left in it.
+                            const readBytes = NodeFileSystem.readSync(opened.descriptor, piece);
+                            if(readBytes === 0) {
+                                break;
+                            }
+                            pieces.push(piece.subarray(0, readBytes));
+                        }
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        // A pipe a writer holds with nothing in it answers `EAGAIN` rather than waiting.
+                        if(!(isErrorNumberException(error) && error.code === 'EAGAIN')) {
+                            return fileSystemFailure(error, 'Read', path);
+                        }
+                    }
+                    return { outcome: 'Success', bytes: concatenateBytes(pieces) };
+                },
+                close: function(): void {
+                    if(!closed) {
+                        closed = true;
+                        closeQuietly(opened.descriptor);
+                    }
+                },
+            },
+        };
     },
 };

@@ -19,13 +19,26 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
  *   Directory.list, Directory.create and Directory.remove; `EEXIST` from Directory.create when a file sits there).
  * - AlreadyExists: something is already at the path an onlyIfMissing call would create (`EEXIST`).
  * - NotEmpty: the directory holds entries (`ENOTEMPTY`, from onlyIfEmpty).
+ * - NoReader: nothing holds the named pipe open to read what a write would put in it (`ENXIO`, from
+ *   File.openPipeForWriting).
+ * - NotNamedPipe: a named pipe's operation met something else at the path (File.openPipeForWriting and
+ *   File.openPipeForReading).
  * - Refused: the test's seal refused a path outside the project and the case's temporary directories, without
  *   touching the disk. The operating system never answers this; its own refusal is NotPermitted.
  * - Other: every other code (`ELOOP`, `ENAMETOOLONG`, `ENOSPC`, `EROFS`, `EXDEV`, ...), named in the
  *   message and in code.
  */
 export type FileSystemFailureKindType =
-    'Missing' | 'NotPermitted' | 'IsDirectory' | 'NotDirectory' | 'AlreadyExists' | 'NotEmpty' | 'Refused' | 'Other';
+    | 'Missing'
+    | 'NotPermitted'
+    | 'IsDirectory'
+    | 'NotDirectory'
+    | 'AlreadyExists'
+    | 'NotEmpty'
+    | 'NoReader'
+    | 'NotNamedPipe'
+    | 'Refused'
+    | 'Other';
 
 export interface FileSystemFailureInterface {
     readonly outcome: 'Failure';
@@ -58,6 +71,10 @@ function failureWords(failure: FileSystemFailureKindType, code: string | undefin
             return 'already exists';
         case 'NotEmpty':
             return 'not empty';
+        case 'NoReader':
+            return 'no reader';
+        case 'NotNamedPipe':
+            return 'not a named pipe';
         case 'Refused':
             return "refused by the test's seal";
         case 'Other':
