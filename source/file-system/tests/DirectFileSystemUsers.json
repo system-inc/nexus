@@ -2,8 +2,5 @@
     "source/file-system/Directory.ts": "the module itself, which every sealed call goes through",
     "source/file-system/File.test.ts": "holds File.realPath to node:fs's own answer for the same path",
     "source/file-system/File.ts": "the module itself, which every sealed call goes through",
-    "source/file-system/FileSystemPolicy.ts": "the seal itself, which resolves real paths to judge a call and can't judge its own",
-    "source/steward/commands/StewardCommandRun.test.ts": "steward's own pass moves it later",
-    "source/steward/commands/StewardCommandRun.ts": "steward's own pass moves it later",
-    "source/testing/Test.ts": "the runner itself, which makes each case's temporary directories and sets the seal around it"
+    "source/file-system/FileSystemPolicy.ts": "the seal itself, which resolves real paths to judge a call and can't judge its own"
 }

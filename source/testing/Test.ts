@@ -20,7 +20,6 @@
 
 // Dependencies - Node
 import * as NodeAsyncHooks from 'node:async_hooks';
-import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 import * as NodeTest from 'node:test';
@@ -28,11 +27,12 @@ import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
+import { recordIfBug } from '@nexus/source/errors/Bug';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
-import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
@@ -175,7 +175,12 @@ export class TestContext {
     // A new, empty directory of the test's own under the system's temporary directory, removed with everything in it
     // when the test ends.
     temporaryDirectory(): string {
-        const directory = NodeFileSystem.mkdtempSync(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-'));
+        // The runner's own work, made outside the case's seal, which judges a case by these directories once they exist.
+        const directory = requireSuccessOutcome(
+            runOutsideFileSystemPolicy(function() {
+                return Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-'));
+            }),
+        ).path;
         this.madeDirectories.push(directory);
         this.undoings.push(function() {
             requireSuccessOutcome(Directory.remove(directory));
@@ -250,7 +255,14 @@ export class TestContext {
                 await undoing();
             }
             catch(error) {
-                firstError ??= error;
+                // An undoing's bug fails its test as any other error does, so the two are kept alike.
+                if(
+                    !recordIfBug(error, function(bug) {
+                        firstError ??= bug;
+                    })
+                ) {
+                    firstError ??= error;
+                }
             }
         }
         this.undoings.length = 0;
@@ -386,7 +398,14 @@ async function runHooksInReverse(hooks: readonly TestHookType[]): Promise<unknow
             await hook();
         }
         catch(error) {
-            firstError ??= error;
+            // A hook's bug fails its file or group as any other error does, so the two are kept alike.
+            if(
+                !recordIfBug(error, function(bug) {
+                    firstError ??= bug;
+                })
+            ) {
+                firstError ??= error;
+            }
         }
     }
     return firstError;
@@ -678,7 +697,14 @@ function group(name: string, optionsOrBody: TestGroupOptionsInterface | (() => v
             returned = run();
         }
         catch(error) {
-            registration = { threw: true, error };
+            // A body's bug fails its registration as any other error does, so the two are recorded alike.
+            if(
+                !recordIfBug(error, function(bug) {
+                    registration = { threw: true, error: bug };
+                })
+            ) {
+                registration = { threw: true, error };
+            }
         }
         finally {
             groupDepth--;
@@ -883,8 +909,16 @@ function registerCase(
                 );
             }
             catch(error) {
-                bodyFailed = true;
-                bodyError = error;
+                // A test's own bug is its failure as any other error is, so the two are recorded alike.
+                if(
+                    !recordIfBug(error, function(bug) {
+                        bodyFailed = true;
+                        bodyError = bug;
+                    })
+                ) {
+                    bodyFailed = true;
+                    bodyError = error;
+                }
             }
             const undoError = await testContext.undoAll();
             for(const message of testContext.logged()) {

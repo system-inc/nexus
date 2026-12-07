@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { reportIfBug } from '@nexus/source/errors/Bug';
+
 /**
  * A handler stored in the emitter's internal map after its event-specific
  * signature has been erased. `never` parameters let every concrete
@@ -102,6 +105,8 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         // array while we iterate, and splicing during the loop would shift
         // later handlers into visited slots and skip them.
         for(const handler of [...handlers]) {
+            // One handler of many on a shared emit, with no caller to take its throw, so what it throws is reported, a bug
+            // written as one, and the handlers after it still run.
             try {
                 // Signatures were erased on storage; narrow back to a callable
                 // to dispatch with this event's argument tuple.
@@ -109,11 +114,17 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
                 if(result instanceof Promise) {
                     // An arrow, to keep this emitter's reportError in reach.
                     result.catch((error: unknown) => {
+                        if(reportIfBug(error, `an async event handler for "${String(event)}"`)) {
+                            return;
+                        }
                         this.reportError(`Error in async event handler for "${String(event)}":`, error);
                     });
                 }
             }
             catch(error) {
+                if(reportIfBug(error, `an event handler for "${String(event)}"`)) {
+                    continue;
+                }
                 this.reportError(`Error in event handler for "${String(event)}":`, error);
             }
         }

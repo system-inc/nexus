@@ -17,6 +17,9 @@
  * Results come back in the order of the items, not the order the operations finished.
  */
 
+// Dependencies - Nexus
+import { recordIfBug } from '@nexus/source/errors/Bug';
+
 /**
  * Runs `operation` over every item with at most `concurrencyLimit` operations in flight at once, and
  * resolves to their results in item order.
@@ -52,6 +55,15 @@ export async function runWithConcurrencyLimit<Item, Result>(
                 results[index] = await operation(item, index);
             }
             catch(error) {
+                // A bug is kept as the first failure too, so it is the error the call rejects with once every operation
+                // in flight has settled.
+                if(
+                    recordIfBug(error, function(bug) {
+                        firstFailure ??= { error: bug };
+                    })
+                ) {
+                    return;
+                }
                 firstFailure ??= { error };
                 return;
             }

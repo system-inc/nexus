@@ -2,15 +2,16 @@
 // the skeleton every project's steward runs on, so a project's own steward holds only its own steps and calls run.
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import { errorCauseWithoutPath, isFileNotFoundError } from '@nexus/source/errors/ErrorNumberException';
+import { recordIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
+import { errorCauseWithoutPath, isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import {
@@ -129,39 +130,62 @@ type CandidateCopiedType =
     | { readonly type: 'NotCopied'; readonly thrown: StewardCommandRefuse | StewardCommandNotNow };
 
 // Whether the disk holding directory folds case: a file made there under a lowercase name is found under the same name
-// in uppercase. The probe is removed before it answers.
-function diskFoldsCase(directory: string): boolean {
+// in uppercase. The probe is removed before it answers, and a probe that can't be made, looked at or removed answers
+// that failure.
+function diskFoldsCase(directory: string): FileSystemResultType<{ readonly foldsCase: boolean }> {
     const probe = NodePath.join(directory, 'case-probe');
-    NodeFileSystem.writeFileSync(probe, '', { flag: 'wx' });
-    try {
-        NodeFileSystem.lstatSync(NodePath.join(directory, 'CASE-PROBE'));
-        return true;
+    const made = File.write(probe, '', { onlyIfMissing: true });
+    if(made.outcome === 'Failure') {
+        return made;
     }
-    catch(error) {
-        if(isFileNotFoundError(error)) {
-            return false;
-        }
-        throw error;
+    const looked = File.status(NodePath.join(directory, 'CASE-PROBE'), { followSymbolicLinks: false });
+    const removed = File.remove(probe);
+    if(looked.outcome === 'Failure' && looked.code !== 'ENOENT') {
+        return looked;
     }
-    finally {
-        NodeFileSystem.unlinkSync(probe);
+    if(removed.outcome === 'Failure') {
+        return removed;
     }
+    return { outcome: 'Success', foldsCase: looked.outcome === 'Success' };
 }
 
 // Whether path is root or lies under it, each read through its links first, so a scratch reached by a link into the
-// checkout counts as inside.
+// checkout counts as inside. A path whose links can't be read is compared as it is given.
 function liesWithin(path: string, root: string): boolean {
     const resolve = function(given: string): string {
-        try {
-            return NodeFileSystem.realpathSync(given);
-        }
-        catch {
-            return given;
-        }
+        const resolved = File.realPath(given);
+        return resolved.outcome === 'Success' ? resolved.realPath : given;
     };
     const resolvedPath = resolve(path);
     const resolvedRoot = resolve(root);
     return resolvedPath === resolvedRoot || resolvedPath.startsWith(resolvedRoot + NodePath.sep);
+}
+
+// Removes a run's scratch, a copied tree in it given its write permission back first so it can be removed, and answers
+// why it couldn't be, or undefined once it is gone.
+function scratchRemovalFailure(scratch: string): string | undefined {
+    try {
+        makeCopiedTreeWritable(scratch);
+    }
+    catch(error) {
+        // makeCopiedTreeWritable throws the system's own error for a directory it can't look at, change or list.
+        if(isErrorNumberException(error) && typeof error.code === 'string') {
+            return errorCauseWithoutPath(error);
+        }
+        throw error;
+    }
+    const removed = Directory.remove(scratch);
+    return removed.outcome === 'Failure' ? fileSystemFailureCause(removed) : undefined;
+}
+
+// Why the candidate's dependencies weren't installed, when the project's install under test threw.
+function installThrewMessage(thrown: unknown): string {
+    return `the candidate's dependencies can't be installed: ${errorMessage(thrown)}`;
+}
+
+// Why the run is refused, when the project's function deriving its install threw.
+function installNotDerivedMessage(thrown: unknown): string {
+    return `the install can't be derived: ${errorMessage(thrown)}`;
 }
 
 function exitCodeOf(outcome: OutcomeType): number {
@@ -172,69 +196,53 @@ function exitCodeOf(outcome: OutcomeType): number {
 // resolve to, such as macOS's /private/var for /var, when that differs.
 function rootsOf(root: string): string[] {
     const roots = [root];
-    try {
-        const resolved = NodeFileSystem.realpathSync(root);
-        if(resolved !== root) {
-            roots.push(resolved);
-        }
-    }
-    catch {
-        // A root that can't be resolved is spelled only as it was handed.
+    // A root that can't be resolved is spelled only as it was handed.
+    const resolved = File.realPath(root);
+    if(resolved.outcome === 'Success' && resolved.realPath !== root) {
+        roots.push(resolved.realPath);
     }
     return roots;
 }
 
 // Opens the report's destination: framed on standard output for Log, or when none is named and standard output isn't a
 // terminal; plain lines in a file for a path; kept back from a person's terminal otherwise, through a writer that
-// still holds every object to the contract.
+// still holds every object to the contract. A file is emptied as it opens and each line added to its end as it is
+// written, so nothing is left open for the run to close.
 function openReport(
     destination: string | undefined,
     environment: EnvironmentInterface,
     output: LineGuard,
-):
-    | { readonly writer: StewardReportWriter; readonly close: () => void; readonly problem: undefined }
-    | { readonly problem: string } {
-    const closeNothing = function(): void {
-        // Standard output is the process's own, and a report kept back has nothing open, so neither is closed here.
-    };
+): { readonly writer: StewardReportWriter; readonly problem: undefined } | { readonly problem: string } {
     if(destination === undefined && environment.standardOutputIsTerminal) {
         const keptBack: ByteSinkInterface = {
             write: function() {
                 // A person's terminal is kept from the report, which the writer still holds to the contract.
             },
         };
-        return { writer: StewardReportWriter.toFile(keptBack), close: closeNothing, problem: undefined };
+        return { writer: StewardReportWriter.toFile(keptBack), problem: undefined };
     }
     if(destination === undefined || destination === ReportToLog) {
-        return { writer: StewardReportWriter.toLog(output.lineStart), close: closeNothing, problem: undefined };
+        return { writer: StewardReportWriter.toLog(output.lineStart), problem: undefined };
     }
     const path = NodePath.isAbsolute(destination)
         ? destination
         : NodePath.join(environment.workingDirectory, destination);
-    let descriptor: number;
-    try {
-        descriptor = NodeFileSystem.openSync(path, 'w');
-    }
-    catch(error) {
+    const emptied = File.write(path, '');
+    if(emptied.outcome === 'Failure') {
         return {
-            problem: `the report's file ${JSON.stringify(destination)} can't be written: ${errorCauseWithoutPath(error)}`,
+            problem: `the report's file ${JSON.stringify(destination)} can't be written: ${fileSystemFailureCause(emptied)}`,
         };
     }
     const file: ByteSinkInterface = {
         write: function(bytes: Uint8Array): void {
-            let written = 0;
-            while(written < bytes.length) {
-                written += NodeFileSystem.writeSync(descriptor, bytes, written);
+            // The writer takes a sink's throw as the report broken, and says it.
+            const appended = File.append(path, bytes);
+            if(appended.outcome === 'Failure') {
+                throw new Error(fileSystemFailureCause(appended));
             }
         },
     };
-    return {
-        writer: StewardReportWriter.toFile(file),
-        close: function(): void {
-            NodeFileSystem.closeSync(descriptor);
-        },
-        problem: undefined,
-    };
+    return { writer: StewardReportWriter.toFile(file), problem: undefined };
 }
 
 // How a step's run settled: it returned a verdict, it threw, or the command's deadline passed first.
@@ -383,23 +391,24 @@ class CommandRun implements RunStateInterface {
             }
             throw error;
         }
-        let foldsCase: boolean;
-        try {
-            foldsCase = diskFoldsCase(scratch);
-        }
-        catch(error) {
+        const probed = diskFoldsCase(scratch);
+        if(probed.outcome === 'Failure') {
             return {
                 type: 'NotCopied',
                 thrown: new StewardCommandNotNow(
-                    `the run's scratch can't be probed for whether its disk tells case apart: ${errorCauseWithoutPath(error)}`,
+                    `the run's scratch can't be probed for whether its disk tells case apart: ${fileSystemFailureCause(probed)}`,
                 ),
             };
         }
         const directory = NodePath.join(scratch, name);
         try {
-            copyCommitTree(gitDirectory, candidate, directory, { bounds: CandidateCopyBounds, foldsCase });
+            copyCommitTree(gitDirectory, candidate, directory, {
+                bounds: CandidateCopyBounds,
+                foldsCase: probed.foldsCase,
+            });
         }
         catch(error) {
+            rethrowIfBug(error);
             if(error instanceof GitTreeCopyWriteFailed) {
                 return {
                     type: 'NotCopied',
@@ -458,12 +467,16 @@ class CommandRun implements RunStateInterface {
             makeCopiedTreeWritable(copied.directory);
         }
         catch(error) {
-            return {
-                type: 'NotMade',
-                thrown: new StewardCommandNotNow(
-                    `the candidate ${candidate}'s tree can't be made writable in the run's scratch: ${errorCauseWithoutPath(error)}`,
-                ),
-            };
+            // makeCopiedTreeWritable throws the system's own error for a directory it can't look at, change or list.
+            if(isErrorNumberException(error) && typeof error.code === 'string') {
+                return {
+                    type: 'NotMade',
+                    thrown: new StewardCommandNotNow(
+                        `the candidate ${candidate}'s tree can't be made writable in the run's scratch: ${errorCauseWithoutPath(error)}`,
+                    ),
+                };
+            }
+            throw error;
         }
         const making = new StewardCommandContext(
             context.signal,
@@ -486,10 +499,19 @@ class CommandRun implements RunStateInterface {
                 failure = await install(making, copied.directory);
             }
             catch(error) {
-                if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
-                    return { type: 'NotMade', thrown: error };
+                // The install is the project's own code, so a bug it throws is recorded as the install's Failure, as
+                // any other throw of it is, as a step's own throw is its Failure (contract/Commands.md, When a run
+                // judges nothing).
+                if(
+                    !recordIfBug(error, function(bug) {
+                        failure = { message: installThrewMessage(bug) };
+                    })
+                ) {
+                    if(error instanceof StewardCommandRefuse || error instanceof StewardCommandNotNow) {
+                        return { type: 'NotMade', thrown: error };
+                    }
+                    failure = { message: installThrewMessage(error) };
                 }
-                failure = { message: `the candidate's dependencies can't be installed: ${errorMessage(error)}` };
             }
         }
         finally {
@@ -598,12 +620,11 @@ class CommandRun implements RunStateInterface {
                 "the temporary directory lies inside the project's root, and the run's scratch is kept outside the checkout",
             );
         }
-        try {
-            this.scratch = NodeFileSystem.mkdtempSync(NodePath.join(temporary, 'steward-run-'));
+        const made = Directory.createTemporary(NodePath.join(temporary, 'steward-run-'));
+        if(made.outcome === 'Failure') {
+            throw new StewardCommandNotNow(`the run's scratch can't be made: ${fileSystemFailureCause(made)}`);
         }
-        catch(error) {
-            throw new StewardCommandNotNow(`the run's scratch can't be made: ${errorCauseWithoutPath(error)}`);
-        }
+        this.scratch = made.path;
         return this.scratch;
     }
 
@@ -613,14 +634,11 @@ class CommandRun implements RunStateInterface {
         if(this.scratch === undefined) {
             return;
         }
-        try {
-            makeCopiedTreeWritable(this.scratch);
-            NodeFileSystem.rmSync(this.scratch, { recursive: true, force: true });
-        }
-        catch(error) {
+        const kept = scratchRemovalFailure(this.scratch);
+        if(kept !== undefined) {
             writeText(
                 this.environment.standardError,
-                `steward ${this.invocation.word}: the run's scratch can't be removed: ${errorCauseWithoutPath(error)}\n`,
+                `steward ${this.invocation.word}: the run's scratch can't be removed: ${kept}\n`,
             );
         }
         this.scratch = undefined;
@@ -806,7 +824,15 @@ class CommandRun implements RunStateInterface {
                         : this.project.install;
             }
             catch(error) {
-                problem = `the install can't be derived: ${errorMessage(error)}`;
+                // The install is derived by the project's own code, so a bug it throws refuses the run naming it, as
+                // any other throw of it does, and explain still ends with its End.
+                if(
+                    !recordIfBug(error, function(bug) {
+                        problem = installNotDerivedMessage(bug);
+                    })
+                ) {
+                    problem = installNotDerivedMessage(error);
+                }
             }
         }
         if(install !== undefined) {
@@ -817,6 +843,7 @@ class CommandRun implements RunStateInterface {
                 return undefined;
             }
             catch(error) {
+                rethrowIfBug(error);
                 problem = `the declaration can't hold the install: ${errorMessage(error)}`;
             }
         }
@@ -942,6 +969,7 @@ class CommandRun implements RunStateInterface {
                     });
                 }
                 catch(error) {
+                    rethrowIfBug(error);
                     writeText(
                         this.environment.standardError,
                         `steward ${this.invocation.word}: the landing can't be recorded: ${errorMessage(error)}\n`,
@@ -992,10 +1020,22 @@ class CommandRun implements RunStateInterface {
         const began = this.environment.clock.now();
         const context = new StewardCommandContext(signal, step, this, this.output);
         const settled = (async function(): Promise<StepSettledType> {
+            // Where the catch's record puts a bug, declared before the try so the catch opens with recordIfBug.
+            let bug: Error | undefined;
             try {
                 return { kind: 'Returned', verdict: await step.run(context) };
             }
             catch(thrown) {
+                // A bug, the step's own or one in the steward's code it called, settles the step as any throw does, so
+                // it is recorded as the step's Failure with what the crash said and the report is never cut off
+                // (contract/Commands.md, When a run judges nothing).
+                if(
+                    recordIfBug(thrown, function(recorded) {
+                        bug = recorded;
+                    })
+                ) {
+                    return { kind: 'Threw', thrown: bug };
+                }
                 return { kind: 'Threw', thrown };
             }
         })();
@@ -1241,6 +1281,7 @@ class CommandRun implements RunStateInterface {
             this.writer.write(object);
         }
         catch(error) {
+            rethrowIfBug(error);
             this.noteReportFailure(error);
         }
     }
@@ -1337,12 +1378,7 @@ export async function stewardCommandRun(
         opened.writer.close();
     }
     catch(error) {
-        commandRun.noteReportFailure(error);
-    }
-    try {
-        opened.close();
-    }
-    catch(error) {
+        rethrowIfBug(error);
         commandRun.noteReportFailure(error);
     }
     if(outcome === 'Passed' && commandRun.reportFailure !== undefined) {

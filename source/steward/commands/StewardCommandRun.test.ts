@@ -11,13 +11,15 @@
  */
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Directory } from '@nexus/source/file-system/Directory';
+import { File } from '@nexus/source/file-system/File';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -80,6 +82,11 @@ const scratch = new Scratch('steward-run-');
 Test.afterAll(function() {
     scratch.remove();
 });
+
+// The names of what is directly in directory, sorted.
+function entryNames(directory: string): string[] {
+    return requireSuccessOutcome(Directory.list(directory)).entries.map((entry) => entry.name);
+}
 
 // A project holding verify and measure that declares a toolchain, an input, a metric and an event; its Reader step
 // records a Failure with every field a person reads, then throws. Given a clock, Tests and Compile each move it half a
@@ -644,7 +651,7 @@ Test.group('declarations a step writes against', function() {
                 'steward: only generate writes generated ',
             ],
         );
-        Assert.equal(NodeFileSystem.readdirSync(directory), []);
+        Assert.equal(entryNames(directory), []);
     });
 });
 
@@ -670,9 +677,8 @@ Test.group('explain of a report', function() {
                 readRunFile(NodePath.join(directory, 'run.jsonl'), failed.exit);
             }
             else {
-                NodeFileSystem.writeFileSync(
-                    NodePath.join(directory, 'run.log'),
-                    `runner: starting\n${failed.standardOutput}`,
+                Assert.succeeded(
+                    File.write(NodePath.join(directory, 'run.log'), `runner: starting\n${failed.standardOutput}`),
                 );
             }
             const explained = await runCommand(explainedProject(), {
@@ -712,11 +718,13 @@ Test.group('explain of a report', function() {
         ],
         async function(_, given) {
             const directory = scratch.directory();
-            NodeFileSystem.writeFileSync(
-                NodePath.join(directory, 'cut.log'),
-                'steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIn0=\n',
+            Assert.succeeded(
+                File.write(
+                    NodePath.join(directory, 'cut.log'),
+                    'steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIn0=\n',
+                ),
             );
-            NodeFileSystem.writeFileSync(NodePath.join(directory, 'garbage.json'), '{"type":"Begin"}\n');
+            Assert.succeeded(File.write(NodePath.join(directory, 'garbage.json'), '{"type":"Begin"}\n'));
             const ran = await runCommand(explainedProject(), { arguments: ['explain', given.path], directory });
             Assert.equal(ran.exit, 2);
             Assert.contains(ran.standardOutput, given.says);
@@ -1790,15 +1798,10 @@ Test.group("the candidate's tree", function() {
         return writeLoose(gitDirectory, 'Commit', commitTextOfTree(tree, 'The candidate'));
     }
 
-    // The code a write threw, or what it did when it threw none.
+    // The system's code for a write that failed, or written when it didn't.
     function writeTried(path: string): string {
-        try {
-            NodeFileSystem.writeFileSync(path, 'changed\n');
-            return 'written';
-        }
-        catch(error) {
-            return error instanceof Error && 'code' in error ? String(error.code) : 'thrown';
-        }
+        const written = File.write(path, 'changed\n');
+        return written.outcome === 'Success' ? 'written' : (written.code ?? written.failure);
     }
 
     // One step writes into the tree and is refused, the next reads the bytes copied, and both are handed the one tree,
@@ -1824,7 +1827,7 @@ Test.group("the candidate's tree", function() {
                 stepOf('Reader', 'Test', function(context: StewardCommandContext) {
                     const tree = context.candidateTree();
                     trees.push(tree);
-                    read = NodeFileSystem.readFileSync(NodePath.join(tree, 'README.md'), 'utf8');
+                    read = requireSuccessOutcome(File.readText(NodePath.join(tree, 'README.md'))).text;
                     return Promise.resolve(undefined);
                 }),
             ),
@@ -1842,8 +1845,8 @@ Test.group("the candidate's tree", function() {
         Assert.count(trees, 2);
         Assert.equal(trees[0], trees[1], 'each step was handed its own tree');
         Assert.startsWith(trees[0] ?? '', temporary, "the tree isn't in the run's scratch");
-        Assert.equal(NodeFileSystem.readdirSync(root), ['.git'], 'something was written into the checkout');
-        Assert.equal(NodeFileSystem.readdirSync(temporary), [], "the run's scratch wasn't removed as it ended");
+        Assert.equal(entryNames(root), ['.git'], 'something was written into the checkout');
+        Assert.equal(entryNames(temporary), [], "the run's scratch wasn't removed as it ended");
     });
 
     // With no candidate the tree to judge is the checkout, and nothing is copied. The commit judged is the checkout's
@@ -1858,7 +1861,7 @@ Test.group("the candidate's tree", function() {
             const root = scratch.directory();
             const head = writeCandidate(root);
             if(row.withHead) {
-                NodeFileSystem.writeFileSync(NodePath.join(root, '.git', 'HEAD'), `${head}\n`);
+                Assert.succeeded(File.write(NodePath.join(root, '.git', 'HEAD'), `${head}\n`));
             }
             const temporary = scratch.directory();
             const asked: (string | undefined)[] = [];
@@ -1873,7 +1876,7 @@ Test.group("the candidate's tree", function() {
             );
             Assert.equal(ran.exit, 0, ran.standardError);
             Assert.equal(asked, [root, row.withHead ? head : undefined]);
-            Assert.equal(NodeFileSystem.readdirSync(temporary), []);
+            Assert.equal(entryNames(temporary), []);
         },
     );
 
@@ -1887,7 +1890,9 @@ Test.group("the candidate's tree", function() {
         const ran = await runCommand(
             verifyProject(
                 stepOf('Reader', 'Check', function(context: StewardCommandContext) {
-                    read = NodeFileSystem.readFileSync(NodePath.join(context.candidateTree(), 'README.md'), 'utf8');
+                    read = requireSuccessOutcome(
+                        File.readText(NodePath.join(context.candidateTree(), 'README.md')),
+                    ).text;
                     return Promise.resolve(undefined);
                 }),
             ),
@@ -1963,7 +1968,7 @@ Test.group("the candidate's tree", function() {
                 Assert.contains(caught[0] ?? '', said);
                 Assert.contains(ran.standardError, said);
             }
-            Assert.equal(NodeFileSystem.readdirSync(temporary), [], "the run's scratch wasn't removed as it ended");
+            Assert.equal(entryNames(temporary), [], "the run's scratch wasn't removed as it ended");
         },
     );
 

@@ -14,6 +14,7 @@
  */
 
 // Dependencies - Nexus
+import { recordIfBug } from '@nexus/source/errors/Bug';
 import { describeValue } from '@nexus/source/text/ValueDescription';
 import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 
@@ -1205,9 +1206,17 @@ function throws(call: () => unknown, expected?: AssertExpectedErrorInterface, re
         returned = call();
     }
     catch(thrown) {
-        // An assertion's failure caught here on purpose is judged, so whoever collected it lets it stand.
-        if(thrown instanceof AssertionError) {
-            thrown.judged = true;
+        // A bug thrown on purpose is what a check of it expects, so it is judged as any throw is. An assertion's
+        // failure is one, and is marked judged first, so whoever collected it lets it stand.
+        if(
+            recordIfBug(thrown, function() {
+                if(thrown instanceof AssertionError) {
+                    thrown.judged = true;
+                }
+                judgeThrown('Assert.throws', thrown, expected, reason);
+            })
+        ) {
+            return thrown;
         }
         judgeThrown('Assert.throws', thrown, expected, reason);
         return thrown;
@@ -1227,6 +1236,15 @@ function throws(call: () => unknown, expected?: AssertExpectedErrorInterface, re
     );
 }
 
+// Fails an assertion whose call threw before it returned a promise, naming what it threw.
+function failedBeforePromise(assertion: string, thrown: unknown, reason: string | undefined): never {
+    return failWith(
+        `${assertion} failed: the call threw before it returned a promise`,
+        `thrown: ${describeValue(thrown)}`,
+        reason,
+    );
+}
+
 // The promise to await, from a promise or a call that returns one; a call that throws first fails in the assertion's
 // words, since that is a throw and not a settled promise.
 function promiseOf<Value>(
@@ -1241,11 +1259,16 @@ function promiseOf<Value>(
         return promiseOrCall();
     }
     catch(thrown) {
-        return failWith(
-            `${assertion} failed: the call threw before it returned a promise`,
-            `thrown: ${describeValue(thrown)}`,
-            reason,
-        );
+        // A bug thrown before the promise fails the assertion the same way, naming it; failing throws, so the
+        // assertion's failure leaves from inside the record.
+        if(
+            recordIfBug(thrown, function(bug) {
+                failedBeforePromise(assertion, bug, reason);
+            })
+        ) {
+            return failedBeforePromise(assertion, thrown, reason);
+        }
+        return failedBeforePromise(assertion, thrown, reason);
     }
 }
 
@@ -1260,14 +1283,27 @@ async function rejects(
         resolved = await promise;
     }
     catch(rejection) {
-        // An assertion's failure caught here on purpose is judged, so whoever collected it lets it stand.
-        if(rejection instanceof AssertionError) {
-            rejection.judged = true;
+        // A bug rejected with on purpose is what a check of it expects, so it is judged as any rejection is. An
+        // assertion's failure is one, and is marked judged first, so whoever collected it lets it stand.
+        if(
+            recordIfBug(rejection, function() {
+                if(rejection instanceof AssertionError) {
+                    rejection.judged = true;
+                }
+                judgeThrown('Assert.rejects', rejection, expected, reason);
+            })
+        ) {
+            return rejection;
         }
         judgeThrown('Assert.rejects', rejection, expected, reason);
         return rejection;
     }
     return failWith('Assert.rejects failed: the promise resolved', `resolved: ${describeValue(resolved)}`, reason);
+}
+
+// Fails Assert.resolves for a promise that rejected, naming what it rejected with.
+function failedWithRejection(rejection: unknown, reason: string | undefined): never {
+    return failWith('Assert.resolves failed: the promise rejected', `rejection: ${describeValue(rejection)}`, reason);
 }
 
 async function resolves<Value>(
@@ -1279,11 +1315,16 @@ async function resolves<Value>(
         return await promise;
     }
     catch(rejection) {
-        return failWith(
-            'Assert.resolves failed: the promise rejected',
-            `rejection: ${describeValue(rejection)}`,
-            reason,
-        );
+        // A bug rejected with fails the assertion the same way, naming it; failing throws, so the assertion's failure
+        // leaves from inside the record.
+        if(
+            recordIfBug(rejection, function(bug) {
+                failedWithRejection(bug, reason);
+            })
+        ) {
+            return failedWithRejection(rejection, reason);
+        }
+        return failedWithRejection(rejection, reason);
     }
 }
 
