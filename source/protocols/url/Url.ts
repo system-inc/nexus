@@ -31,16 +31,24 @@ export type UrlComponentDecodeResultType =
  * parsed.url.hostname;
  */
 export function parseUrl(text: string, base?: string | URL): UrlParseResultType {
-    // URL.parse answers null where the URL constructor would throw, so nothing here can catch more than it means to.
-    const url = base === undefined ? URL.parse(text) : URL.parse(text, base);
-    if(url === null) {
+    /*
+     * The constructor rather than URL.parse, which answers null without a throw but is missing from browsers this runs
+     * in (Safari before 18). The constructor throws a TypeError for text or a base that isn't a URL and nothing else, so
+     * only that is taken.
+     */
+    try {
+        return { outcome: 'Success', url: base === undefined ? new URL(text) : new URL(text, base) };
+    }
+    catch(error) {
+        if(!(error instanceof TypeError)) {
+            throw error;
+        }
         return {
             outcome: 'Failure',
             failure: 'Invalid',
             message: base === undefined ? 'is not a valid URL' : 'is not a valid URL against its base',
         };
     }
-    return { outcome: 'Success', url };
 }
 
 /**
