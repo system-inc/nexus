@@ -144,16 +144,20 @@ export function localizedTimeZonePath(timeZone: string, localeCode = 'en'): stri
     const m49Code = ianaRegionToM49[ianaRegion];
 
     if(m49Code) {
+        let localizedRegion: string | undefined;
         try {
-            const regionNames = new Intl.DisplayNames(localeCode, { type: 'region' });
-            const localizedRegion = regionNames.of(m49Code);
-            // Verify it actually localized (some browsers return the code as-is)
-            if(localizedRegion && localizedRegion !== m49Code) {
-                return `${localizedRegion} / ${city}`;
+            localizedRegion = new Intl.DisplayNames(localeCode, { type: 'region' }).of(m49Code);
+        }
+        catch(error) {
+            // Intl says a locale it can't read with a RangeError, and its two calls are all the try holds; the IANA
+            // region name below stands in.
+            if(!(error instanceof RangeError)) {
+                throw error;
             }
         }
-        catch {
-            // Fall back to IANA region name
+        // Verify it actually localized (some browsers return the code as-is)
+        if(localizedRegion && localizedRegion !== m49Code) {
+            return `${localizedRegion} / ${city}`;
         }
     }
 

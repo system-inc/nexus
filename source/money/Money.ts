@@ -151,9 +151,13 @@ function renderThroughIntl(
             maximumFractionDigits: fractionDigits.maximum,
         }).format(amountInMoney);
     }
-    catch {
-        const sign = amountInMoney < 0 ? '-' : '';
-        return `${sign}${currency} ${Math.abs(amountInMoney).toFixed(fractionDigits.maximum)}`;
+    catch(error) {
+        // Intl says a currency code or a locale it doesn't know with a RangeError, and its call is all the try holds.
+        if(error instanceof RangeError) {
+            const sign = amountInMoney < 0 ? '-' : '';
+            return `${sign}${currency} ${Math.abs(amountInMoney).toFixed(fractionDigits.maximum)}`;
+        }
+        throw error;
     }
 }
 

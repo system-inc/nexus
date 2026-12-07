@@ -1,7 +1,9 @@
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
+
+// Dependencies - Nexus
+import { File } from '@nexus/source/file-system/File';
 
 /*
  * Formats a source string the way the project's gate would format the file at `filePath`, through
@@ -80,7 +82,7 @@ function cohereCandidatePaths(): string[] {
 function resolveCohereBinary(): string {
     const overridePath = process.env[cohereBinaryOverrideVariable];
     if(overridePath !== undefined && overridePath !== '') {
-        if(NodeFileSystem.existsSync(overridePath)) return overridePath;
+        if(File.exists(overridePath)) return overridePath;
         throw new FormatSourceError(
             'OverrideMissing',
             `$${cohereBinaryOverrideVariable} names ${overridePath}, which does not exist, so nothing was formatted.`,
@@ -89,7 +91,7 @@ function resolveCohereBinary(): string {
 
     const candidates = cohereCandidatePaths();
     const found = candidates.find(function(candidatePath) {
-        return NodeFileSystem.existsSync(candidatePath);
+        return File.exists(candidatePath);
     });
     if(found !== undefined) return found;
     throw new FormatSourceError(

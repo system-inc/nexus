@@ -184,8 +184,12 @@ function instanceOf(value: object, constructor: unknown): boolean {
     try {
         return typeof constructor === 'function' && value instanceof constructor;
     }
-    catch {
-        return false;
+    catch(error) {
+        // instanceof says a constructor it can't check against with a TypeError, and that check is all the try holds.
+        if(error instanceof TypeError) {
+            return false;
+        }
+        throw error;
     }
 }
 

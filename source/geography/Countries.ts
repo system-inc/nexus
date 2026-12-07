@@ -903,19 +903,21 @@ export function getCountryByName(countryName: string): CountryInterface | undefi
 
 // Function to get a localized country name using Intl.DisplayNames
 export function getLocalizedCountryName(countryCode: string, localeCode: string, fallbackName?: string | null): string {
+    let displayName: string | undefined;
     try {
-        const displayNames = new Intl.DisplayNames([localeCode], { type: 'region' });
-        // An empty display name or fallback name means unset, so the next one in line is tried.
-        return (
-            [displayNames.of(countryCode), fallbackName].find(
-                (value) => value !== undefined && value !== null && value !== '',
-            ) ?? countryCode
-        );
+        displayName = new Intl.DisplayNames([localeCode], { type: 'region' }).of(countryCode);
     }
-    catch {
-        // An empty fallback name means unset, so the code itself is shown.
-        return fallbackName === undefined || fallbackName === null || fallbackName === '' ? countryCode : fallbackName;
+    catch(error) {
+        // Intl says a locale or a region code it can't read with a RangeError, and its two calls are all the try holds.
+        if(!(error instanceof RangeError)) {
+            throw error;
+        }
     }
+    // An empty display name or fallback name means unset, so the next one in line is tried, and the code itself last.
+    return (
+        [displayName, fallbackName].find((value) => value !== undefined && value !== null && value !== '') ??
+        countryCode
+    );
 }
 
 // Function to get a country emoji by country name

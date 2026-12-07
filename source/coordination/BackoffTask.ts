@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { SystemClock } from '@nexus/source/time/Clock';
 
@@ -86,6 +87,8 @@ export class BackoffTask<T = unknown> {
                 return result;
             }
             catch(error) {
+                // A bug fails the same way on every attempt, so it goes on up rather than being tried again.
+                rethrowIfBug(error);
                 this.log('error', `Task failed: `, error);
                 if(this.attemptCount >= this.maximumAttempts) {
                     throw error;

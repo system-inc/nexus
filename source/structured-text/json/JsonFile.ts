@@ -119,9 +119,12 @@ export function writeJsonFile(
         text = `${JSON.stringify(value, null, 4)}\n`;
     }
     catch(error) {
-        // A value that won't serialize, as one that holds itself or a BigInt.
-        const message = error instanceof Error ? error.message : String(error);
-        return { outcome: 'Unwritable', message: `${context}: cannot write file ${path} (${message})` };
+        // JSON.stringify says a value that won't serialize, as one that holds itself or a BigInt, with a TypeError, and
+        // its call is all the try holds.
+        if(error instanceof TypeError) {
+            return { outcome: 'Unwritable', message: `${context}: cannot write file ${path} (${error.message})` };
+        }
+        throw error;
     }
     const directory = Directory.create(NodePath.dirname(path));
     if(directory.outcome === 'Failure') {

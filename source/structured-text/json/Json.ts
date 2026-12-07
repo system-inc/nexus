@@ -53,8 +53,11 @@ export function parseJson<ValueType>(
         parsed = JSON.parse(text);
     }
     catch(error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return { outcome: 'Invalid', message: `${context}: not valid JSON (${message})` };
+        // JSON.parse says text that isn't JSON with a SyntaxError, and its call is all the try holds.
+        if(error instanceof SyntaxError) {
+            return { outcome: 'Invalid', message: `${context}: not valid JSON (${error.message})` };
+        }
+        throw error;
     }
 
     if(isValue === undefined) {

@@ -321,9 +321,12 @@ export function bytesToUtf8(
         try {
             return decoder.decode(bytes);
         }
-        catch {
-            // Only a decoder that refuses throws, and only for bytes that aren't UTF-8.
-            return undefined;
+        catch(error) {
+            // A decoder that refuses says bytes that aren't UTF-8 with a TypeError, and its decode is all the try holds.
+            if(error instanceof TypeError) {
+                return undefined;
+            }
+            throw error;
         }
     }
     const slice = startOrOptions === undefined && end === undefined ? bytes : bytes.subarray(startOrOptions, end);

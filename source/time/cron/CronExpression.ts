@@ -530,8 +530,12 @@ function wallClockFormatterForTimeZone(timeZone: string): Intl.DateTimeFormat {
             era: 'short',
         });
     }
-    catch {
-        throw new Error(`Invalid time zone "${timeZone}".`);
+    catch(error) {
+        // Intl says a time zone it doesn't know with a RangeError, and its constructor is all the try holds.
+        if(error instanceof RangeError) {
+            throw new Error(`Invalid time zone "${timeZone}".`, { cause: error });
+        }
+        throw error;
     }
 
     wallClockFormatters.set(timeZone, formatter);

@@ -129,14 +129,9 @@ function normalizeToErrorData(error: unknown, seen?: WeakSet<object>): BaseError
         };
     }
 
-    // Unknown type - create an UnknownValueError-like data
-    try {
-        // Every other kind of value returned above, so only undefined reaches here.
-        return createBaseErrorData('Unknown value caught error: undefined');
-    }
-    catch {
-        return createBaseErrorData('Unknown value caught error');
-    }
+    // Unknown type - create an UnknownValueError-like data. Every other kind of value returned above, so only
+    // undefined reaches here.
+    return createBaseErrorData('Unknown value caught error: undefined');
 }
 
 /**
