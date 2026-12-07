@@ -74,14 +74,19 @@ async function waitForFile(path: string): Promise<string> {
  */
 const lifetimeMilliseconds = 5000;
 
-// A grandchild that holds its parent's standard output open, then writes `alive` to the answer file once the test
-// writes the go file, and exits.
+/*
+ * A grandchild that holds its parent's standard output open, then writes `alive` to the answer file once the test
+ * writes the go file, and exits. The answer is written beside the file and renamed into place, so the answer file
+ * appears whole: waitForFile reads as soon as the file exists, and a file written in place exists empty for a moment
+ * first, which a loaded machine catches.
+ */
 function grandchildSource(goPath: string, answerPath: string): string {
     return [
         `const NodeFileSystem = require('node:fs');`,
         `const timer = setInterval(function() {`,
         `    if(NodeFileSystem.existsSync(${JSON.stringify(goPath)})) {`,
-        `        NodeFileSystem.writeFileSync(${JSON.stringify(answerPath)}, 'alive');`,
+        `        NodeFileSystem.writeFileSync(${JSON.stringify(`${answerPath}.writing`)}, 'alive');`,
+        `        NodeFileSystem.renameSync(${JSON.stringify(`${answerPath}.writing`)}, ${JSON.stringify(answerPath)});`,
         `        process.exit(0);`,
         `    }`,
         `}, 20);`,
