@@ -6,6 +6,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
 import { Program, type ProgramInputType } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -13,7 +14,10 @@ import { Test } from '@nexus/source/testing/Test';
 const standardInputModule = NodePath.join(import.meta.dirname, 'StandardInput.ts');
 
 // Runs a child that reads its standard input through StandardInput and prints what it answered, as JSON.
-function readInChild(read: 'readText' | 'readBytes' | 'isTerminal', input: ProgramInputType | undefined): string {
+function readInChild(
+    read: 'readText' | 'readBytes' | 'isTerminal' | 'kind',
+    input: ProgramInputType | undefined,
+): string {
     const script =
         `import { StandardInput } from ${JSON.stringify(standardInputModule)};\n` +
         `const answer = StandardInput.${read}();\n` +
@@ -47,4 +51,28 @@ Test.group('StandardInput', function() {
     Test.case('answers that a pipe is not a terminal', function() {
         Assert.equal(readInChild('isTerminal', { text: '' }), 'false');
     });
+
+    Test.case(
+        'says a pipe from a shell is a named pipe, a redirected file a file, and a socket another kind',
+        function(testContext) {
+            const file = NodePath.join(testContext.temporaryDirectory(), 'input.txt');
+            Assert.succeeded(File.write(file, 'from a file\n'));
+            const script =
+                `import { StandardInput } from ${JSON.stringify(standardInputModule)};\n` +
+                'process.stdout.write(JSON.stringify(StandardInput.kind()));\n';
+            const child = `${JSON.stringify(process.execPath)} --import tsx --input-type=module --eval "$1"`;
+            const inShell = function(line: string): string {
+                const result = Program.run('/bin/sh', ['-c', line, 'sh', script]);
+                Assert.succeeded(result);
+                return result.standardOutput;
+            };
+
+            Assert.equal(inShell(`printf x | ${child}`), JSON.stringify({ outcome: 'Success', kind: 'NamedPipe' }));
+            Assert.equal(
+                inShell(`${child} < ${JSON.stringify(file)}`),
+                JSON.stringify({ outcome: 'Success', kind: 'File' }),
+            );
+            Assert.equal(readInChild('kind', { text: '' }), JSON.stringify({ outcome: 'Success', kind: 'Other' }));
+        },
+    );
 });

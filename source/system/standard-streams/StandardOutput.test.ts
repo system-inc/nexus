@@ -31,6 +31,16 @@ Test.group('StandardOutput', function() {
         Assert.equal(written, { output: 'a ✓b c\n\n', error: '' });
     });
 
+    Test.case('writes now, answering the bytes it wrote', function() {
+        const written = writtenInChild(
+            "StandardError.write(JSON.stringify(StandardOutput.writeNow('grüße\\n'))); StandardOutput.write('after');",
+        );
+        Assert.equal(written, {
+            output: 'grüße\nafter',
+            error: JSON.stringify({ outcome: 'Success', writtenBytes: 8 }),
+        });
+    });
+
     Test.case('answers that a pipe is no terminal and has no window', function() {
         const written = writtenInChild(
             'StandardError.write(JSON.stringify([StandardOutput.isTerminal(), StandardOutput.window() ?? null]));',
