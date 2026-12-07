@@ -35,8 +35,8 @@ export async function encryptData(
         key = encryptionKey;
     }
 
-    const cipherText: string = await encryptToString(data, key, authenticatedData);
-    return prefix + cipherText;
+    const ciphertext: string = await encryptToString(data, key, authenticatedData);
+    return prefix + ciphertext;
 }
 
 // Encrypts an array of plain text values.

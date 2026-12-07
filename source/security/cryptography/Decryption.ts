@@ -24,15 +24,15 @@ export async function decryptData(
     if(encryptionKey instanceof EncryptionKeyProvider) {
         // All three parts must be present and nothing may follow them. Testing
         // the parts themselves is also what narrows them for the reads below.
-        const [keyId, kind, cipherText, ...extraParts] = data.split(':');
-        if(keyId === undefined || kind === undefined || cipherText === undefined || extraParts.length > 0) {
+        const [keyId, kind, ciphertext, ...extraParts] = data.split(':');
+        if(keyId === undefined || kind === undefined || ciphertext === undefined || extraParts.length > 0) {
             throw new Error('Invalid data');
         }
         // This will throw if the key is not found
         const storageKey = encryptionKey.getEncryptionKey(keyId);
         key = await storageKey.aesKey;
         // Reassemble the data
-        dataToDecrypt = `${kind}:${cipherText}`;
+        dataToDecrypt = `${kind}:${ciphertext}`;
     }
     else {
         dataToDecrypt = data;

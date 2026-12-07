@@ -1,15 +1,15 @@
 // Dependencies - Nexus
 import { base64ToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
-import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
+import {
+    type AuthenticatedDataType,
+    InitializationVectorByteLength,
+} from '@nexus/source/security/cryptography/EncryptionOperations';
 import {
     EncryptedDataKind,
     type EncryptedDataKindType,
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
 import { Secret } from '@nexus/source/security/secrets/Secret';
-
-// The bytes of initialization vector that lead every encrypted value, as EncryptionOperations writes it.
-const initializationVectorByteLength = 12;
 
 // Decrypts a buffer and returns it decrypted as an ArrayBuffer.
 export async function decrypt(
@@ -17,8 +17,7 @@ export async function decrypt(
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
-    // buffersource to uint8array
-    let iv: Uint8Array<ArrayBuffer>;
+    let initializationVector: Uint8Array<ArrayBuffer>;
     let ciphertext: Uint8Array<ArrayBuffer>;
 
     // If data is a string, convert to buffer
@@ -27,27 +26,28 @@ export async function decrypt(
 
     // A value cut short or tampered with is refused here as invalid data, a failure, where the views below would
     // throw a RangeError, a bug's kind, for a length they can't cover.
-    if(dataBuffer.byteLength < initializationVectorByteLength) {
+    if(dataBuffer.byteLength < InitializationVectorByteLength) {
         throw new Error('Invalid data: shorter than its initialization vector');
     }
 
     // Create views into the buffer, this avoids copying the data
     if(ArrayBuffer.isView(dataBuffer)) {
-        iv = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset, initializationVectorByteLength);
+        initializationVector = new Uint8Array(dataBuffer.buffer, dataBuffer.byteOffset, InitializationVectorByteLength);
         ciphertext = new Uint8Array(
             dataBuffer.buffer,
-            dataBuffer.byteOffset + initializationVectorByteLength,
-            dataBuffer.byteLength - initializationVectorByteLength,
+            dataBuffer.byteOffset + InitializationVectorByteLength,
+            dataBuffer.byteLength - InitializationVectorByteLength,
         );
     }
     else {
-        iv = new Uint8Array(dataBuffer, 0, initializationVectorByteLength);
-        ciphertext = new Uint8Array(dataBuffer, initializationVectorByteLength);
+        initializationVector = new Uint8Array(dataBuffer, 0, InitializationVectorByteLength);
+        ciphertext = new Uint8Array(dataBuffer, InitializationVectorByteLength);
     }
 
     const algorithm: AesGcmParams = {
         name: 'AES-GCM',
-        iv,
+        // Web Crypto names this parameter iv, its own spelling of the initialization vector.
+        iv: initializationVector,
     };
     // Secret<string> is an object, so check it before the generic
     // `typeof === 'object'` branch below.
@@ -88,18 +88,18 @@ export function decryptString(
     // Both halves must be present and nothing may follow them, so a malformed
     // value is rejected here rather than having its tail silently dropped.
     // Testing the parts themselves is also what narrows them for the reads below.
-    const [kind, cipherText, ...extraParts] = data.split(':');
-    if(kind === undefined || cipherText === undefined || extraParts.length > 0) {
+    const [kind, ciphertext, ...extraParts] = data.split(':');
+    if(kind === undefined || ciphertext === undefined || extraParts.length > 0) {
         throw new Error('Invalid data');
     }
 
     const type = parseInt(kind, 10) as EncryptedDataKindType;
 
     if(type === EncryptedDataKind.String) {
-        return decryptToString(cipherText, key, authenticatedData);
+        return decryptToString(ciphertext, key, authenticatedData);
     }
     else if(type === EncryptedDataKind.Buffer) {
-        return decrypt(cipherText, key, authenticatedData);
+        return decrypt(ciphertext, key, authenticatedData);
     }
 
     throw new Error('Invalid type');

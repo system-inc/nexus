@@ -13,16 +13,21 @@ import { Secret } from '@nexus/source/security/secrets/Secret';
  */
 export type AuthenticatedDataType = DictionaryType<unknown> | string | Secret<string>;
 
+// The bytes of initialization vector that lead every encrypted value, drawn fresh for each one, which DecryptionOperations
+// reads back off the front.
+export const InitializationVectorByteLength = 12;
+
 // Encrypts a buffer and returns the ciphertext as a Uint8Array.
 export async function encrypt(
     data: BufferSource,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
-    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const initializationVector = crypto.getRandomValues(new Uint8Array(InitializationVectorByteLength));
     const algorithm: AesGcmParams = {
         name: 'AES-GCM',
-        iv,
+        // Web Crypto names this parameter iv, its own spelling of the initialization vector.
+        iv: initializationVector,
     };
     // Secret<string> is an object, so check it before the generic
     // `typeof === 'object'` branch below.
@@ -35,12 +40,12 @@ export async function encrypt(
     else if(typeof authenticatedData === 'string') {
         algorithm.additionalData = utf8ToBytes(authenticatedData);
     }
-    const cyphertext = await crypto.subtle.encrypt(algorithm, key, data);
-    // combine iv and cyphertext
-    const buffer = new Uint8Array(iv.byteLength + cyphertext.byteLength);
-    buffer.set(iv);
-    buffer.set(new Uint8Array(cyphertext), iv.byteLength);
-    return buffer.buffer;
+    const ciphertext = await crypto.subtle.encrypt(algorithm, key, data);
+    // The initialization vector leads the ciphertext, so decrypting needs nothing but the value itself.
+    const initializationVectorAndCiphertext = new Uint8Array(initializationVector.byteLength + ciphertext.byteLength);
+    initializationVectorAndCiphertext.set(initializationVector);
+    initializationVectorAndCiphertext.set(new Uint8Array(ciphertext), initializationVector.byteLength);
+    return initializationVectorAndCiphertext.buffer;
 }
 
 // Encrypts a string and returns it the ciphertext as a Uint8Array.
