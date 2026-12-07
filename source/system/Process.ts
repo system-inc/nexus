@@ -3,6 +3,7 @@ import * as NodeFileSystem from 'node:fs';
 import * as NodeUrl from 'node:url';
 
 // Dependencies - Nexus
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
@@ -61,4 +62,34 @@ export function isProcessEntryPoint(moduleUrl: string): boolean {
         moduleFile.outcome === 'Success' &&
         entryFile.realPath === moduleFile.realPath
     );
+}
+
+/**
+ * Whether a process with this id is running on this machine, asked by sending it signal 0, which delivers nothing and
+ * only checks that the process is there to receive one.
+ *
+ * Only a positive whole number names one process. Zero names this process's group and a negative number a group or
+ * every process this user owns, so asking about them would answer for many processes at once; they answer false here
+ * without asking, as does any number that isn't a process id. A process that exists but belongs to someone else answers
+ * `EPERM`, and it is running, so it answers true. Only `ESRCH`, no such process, answers false; anything else the
+ * system says is thrown on, since this question has no other answer.
+ */
+export function isProcessRunning(processId: number): boolean {
+    if(!Number.isSafeInteger(processId) || processId < 1) {
+        return false;
+    }
+    try {
+        // Signal 0 checks for the process and sends nothing.
+        process.kill(processId, 0);
+        return true;
+    }
+    catch(error) {
+        if(isErrorNumberException(error) && error.code === 'EPERM') {
+            return true;
+        }
+        if(isErrorNumberException(error) && error.code === 'ESRCH') {
+            return false;
+        }
+        throw error;
+    }
 }

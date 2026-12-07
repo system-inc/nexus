@@ -7,6 +7,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { isProcessRunning } from '@nexus/source/system/Process';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // What a child that refuses wrote: its exit code, and each stream's text.
@@ -116,6 +117,34 @@ Test.group('isProcessEntryPoint', function() {
             'entry: false\n',
         );
     });
+});
+
+Test.group('isProcessRunning', function() {
+    Test.case('answers true for this process', function() {
+        Assert.true(isProcessRunning(process.pid));
+    });
+
+    Test.case("answers true for a process that is running but isn't this user's", function() {
+        // Process 1 is the system's own, so asking about it answers `EPERM` unless this runs as root, and true either way.
+        Assert.true(isProcessRunning(1));
+    });
+
+    Test.case('answers false for a process that has exited', function() {
+        const child = NodeChildProcess.spawnSync(process.execPath, ['--eval', '0']);
+        Assert.equal(child.status, 0);
+        Assert.false(isProcessRunning(child.pid));
+    });
+
+    Test.case(
+        'answers false without asking for zero, a negative number, or a number that is no process id',
+        function() {
+            Assert.false(isProcessRunning(0));
+            Assert.false(isProcessRunning(-1));
+            Assert.false(isProcessRunning(1.5));
+            Assert.false(isProcessRunning(Number.NaN));
+            Assert.false(isProcessRunning(Number.MAX_SAFE_INTEGER + 1));
+        },
+    );
 });
 
 Test.group('exitProcessWithError', function() {
