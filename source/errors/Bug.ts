@@ -4,9 +4,9 @@
  * value used as what it isn't (TypeError), a name that isn't there (ReferenceError), code that doesn't parse
  * (SyntaxError), a number out of the range the code meant to keep it in (RangeError), or an error of a class that
  * extends BugError. No catch means to handle a bug, so a catch that must take everything, a real boundary or a cleanup,
- * calls rethrowIfBug first and handles only what comes back. One with no caller to throw to, where a rethrown bug would
- * end a server or silence the rest of a fan-out, calls reportIfBug first instead, which writes the bug loudly and lets
- * the catch go on.
+ * calls rethrowIfBug first and handles only what comes back. One whose job is to turn what it took into a result, a
+ * runner's case or step, calls recordIfBug first, which hands a bug to its record. One with no caller to throw to,
+ * where a rethrown bug would end a server or silence the rest of a fan-out, calls reportIfBug, which writes the bug.
  *
  * Some builtins throw these kinds for ordinary failures: the platform's fetch says a server it couldn't reach with a
  * TypeError, and JSON.parse says text that isn't JSON with a SyntaxError. Those are read through nexus's own calls,
@@ -70,6 +70,28 @@ export function rethrowIfBug(error: unknown): void {
     }
 }
 
+/**
+ * The first call in a catch that must take everything and turns what it took into a result: a test runner's case, a
+ * step runner's step, a collector of failed assertions, a stream that hands its error to its caller through `reject`.
+ * There a bug is still the code being wrong, but the catch's job is to record it, so a bug is handed to record, as an
+ * Error, and answers true for the catch to go on without handling it again. Any other value answers false, for the
+ * catch to handle as the failure it is. record takes the bug as an Error so the result can say it crashed with a bug
+ * rather than that it failed.
+ *
+ * @example
+ * catch(error) {
+ *     if(recordIfBug(error, reject)) return;
+ *     reject(error);
+ * }
+ */
+export function recordIfBug(error: unknown, record: (bug: Error) => void): boolean {
+    if(!isBug(error) || !Error.isError(error)) {
+        return false;
+    }
+    record(error);
+    return true;
+}
+
 // Where reportIfBug writes a bug: the console's error stream, which a server's log and a browser's console both read.
 function writeBugToConsole(text: string): void {
     console.error(text);
@@ -81,7 +103,7 @@ function writeBugToConsole(text: string): void {
  * taking the rest down. There a rethrown bug would end the server or silence the rest, so a bug is written instead,
  * loudly, naming where and with its stack, and answers true for the catch to go on without reporting it again. Any
  * other value answers false, for the catch to report as the failure it is. Everywhere a caller can take it, a catch
- * opens with rethrowIfBug instead.
+ * opens with rethrowIfBug instead. It is recordIfBug whose record writes the bug.
  *
  * `write` is where the bug goes, the console's error stream unless a test hands its own.
  *
@@ -92,12 +114,9 @@ function writeBugToConsole(text: string): void {
  * }
  */
 export function reportIfBug(error: unknown, where: string, write: (text: string) => void = writeBugToConsole): boolean {
-    if(!isBug(error)) {
-        return false;
-    }
-    // A bug's stack says where the code went wrong, which its message alone doesn't; an error with none gives its name
-    // and message, as its stack's first line would.
-    const stack = Error.isError(error) ? (error.stack ?? `${error.name}: ${error.message}`) : String(error);
-    write(`bug in ${where}: ${stack}`);
-    return true;
+    return recordIfBug(error, function(bug) {
+        // A bug's stack says where the code went wrong, which its message alone doesn't; an error with none gives its
+        // name and message, as its stack's first line would.
+        write(`bug in ${where}: ${bug.stack ?? `${bug.name}: ${bug.message}`}`);
+    });
 }

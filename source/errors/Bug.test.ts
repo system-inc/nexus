@@ -1,12 +1,12 @@
-// Holds isBug, rethrowIfBug and reportIfBug to which thrown values are bugs, each kind shown as one and each failure
-// shown coming back for the catch to handle, and BugError to the name and marker its subclasses carry.
+// Holds isBug, rethrowIfBug, recordIfBug and reportIfBug to which thrown values are bugs, each kind shown as one
+// and each failure shown coming back for the catch to handle, and BugError to the name and marker its subclasses carry.
 
 // Dependencies - Node
 import * as NodeVirtualMachine from 'node:vm';
 
 // Dependencies - Nexus
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
-import { BugError, isBug, reportIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
+import { BugError, isBug, recordIfBug, reportIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Test } from '@nexus/source/testing/Test';
 
 // A kind of bug with its own class, as a project's own bug-class errors are.
@@ -134,5 +134,28 @@ Test.group('reportIfBug', function() {
             }),
         );
         Assert.empty(written);
+    });
+});
+
+Test.group('recordIfBug', function() {
+    Test.table('hands a bug to record, the very same error, and answers true', bugRows, function(testContext, row) {
+        const recorded: Error[] = [];
+        Assert.true(
+            recordIfBug(row.value, function(bug) {
+                recorded.push(bug);
+            }),
+        );
+        Assert.equal(recorded.length, 1);
+        Assert.same<unknown, unknown>(recorded[0], row.value);
+    });
+
+    Test.table('records nothing for a failure and answers false', failureRows, function(testContext, row) {
+        const recorded: Error[] = [];
+        Assert.false(
+            recordIfBug(row.value, function(bug) {
+                recorded.push(bug);
+            }),
+        );
+        Assert.empty(recorded);
     });
 });
