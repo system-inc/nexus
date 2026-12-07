@@ -6,7 +6,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
+import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
 
 /*

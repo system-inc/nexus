@@ -14,7 +14,7 @@ import {
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
 import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
-import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
+import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 
 /*
  * One node in a command tree. A node with `run` is invocable; a node with only `subcommands` is a
