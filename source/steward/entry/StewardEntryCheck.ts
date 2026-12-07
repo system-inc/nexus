@@ -371,6 +371,10 @@ export async function checkStewardEntry(
         return problems;
     }
     finally {
-        Directory.remove(created.path);
+        const removed = Directory.remove(created.path);
+        if(removed.outcome === 'Failure') {
+            // The scratch sits under the temporary directory, which the system clears, and the check's report is
+            // about the entry, so a scratch left behind is no problem of the entry's to report.
+        }
     }
 }
