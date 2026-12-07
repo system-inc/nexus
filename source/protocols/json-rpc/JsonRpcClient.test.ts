@@ -1,8 +1,10 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { isBug } from '@nexus/source/errors/Bug';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { JsonRpcClient } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
+import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
 import { parseJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
@@ -94,3 +96,58 @@ Test.case(
         });
     },
 );
+
+// A client whose fetch rejects each call with the next of thrown, as a fetch that never got an answer does, counting the
+// calls it took.
+function rejecting(thrown: Error[]): { readonly client: JsonRpcClient; readonly calls: () => number } {
+    let call = 0;
+    const reject = function(): Promise<Response> {
+        return Promise.reject(thrown[call++] ?? new Error('more calls than rejections'));
+    };
+    return {
+        client: new JsonRpcClient({ url: 'https://rpc.example.test/secret-key', fetch: reject }),
+        calls: () => call,
+    };
+}
+
+Test.case('a server it cannot reach is a JsonRpcRequestError, no bug, retried when the caller asks', async function() {
+    const unreachable = rejecting([new TypeError('fetch failed'), new TypeError('fetch failed')]);
+    const error = await Assert.rejects(unreachable.client.call('eth_blockNumber', [], isString, { retries: 1 }));
+    Assert.instanceOf(error, JsonRpcRequestError);
+    Assert.equal(error.failure, 'Unreachable');
+    Assert.false(isBug(error));
+    Assert.matches(error.message, /eth_blockNumber got no answer: cannot reach https:\/\/rpc\.example\.test/);
+    Assert.false(error.message.includes('secret-key'), 'the message names the server by its origin alone');
+    Assert.equal(unreachable.calls(), 2);
+});
+
+Test.case('a call that runs out of time is a JsonRpcRequestError that says so', async function() {
+    const error = await Assert.rejects(
+        rejecting([new DOMException('The operation timed out.', 'TimeoutError')]).client.call(
+            'eth_blockNumber',
+            [],
+            isString,
+        ),
+    );
+    Assert.instanceOf(error, JsonRpcRequestError);
+    Assert.equal(error.failure, 'TimedOut');
+});
+
+Test.case('a TypeError that is no failure of the network goes on up as itself, never retried', async function() {
+    const broken = rejecting([new TypeError("Cannot read properties of undefined (reading 'x')")]);
+    await Assert.rejects(broken.client.call('eth_blockNumber', [], isString, { retries: 3 }), {
+        name: 'TypeError',
+        message: /Cannot read properties/,
+    });
+    Assert.equal(broken.calls(), 1);
+});
+
+Test.case('a failed status keeps its HttpError, its status text and the message its body states', async function() {
+    const error = await Assert.rejects(
+        answering([() => json({ error: 'rate limited' }, 429)]).client.call('eth_blockNumber', [], isString),
+    );
+    Assert.instanceOf(error, HttpError);
+    Assert.equal(error.statusCode, 429);
+    Assert.equal(error.message, 'rate limited');
+    Assert.equal(error.statusText, 'Too Many Requests');
+});
