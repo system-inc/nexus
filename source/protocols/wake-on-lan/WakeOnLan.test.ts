@@ -63,7 +63,7 @@ Test.case('WakeOnLanSender sends the magic packet to each address it is given', 
     await new Promise<void>(function(resolve) {
         listener.bind(0, '127.0.0.1', resolve);
     });
-    const received = new Promise<Buffer>(function(resolve) {
+    const received = new Promise<Uint8Array>(function(resolve) {
         listener.once('message', resolve);
     });
 
