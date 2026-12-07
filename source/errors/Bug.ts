@@ -97,7 +97,7 @@ export function reportIfBug(error: unknown, where: string, write: (text: string)
     }
     // A bug's stack says where the code went wrong, which its message alone doesn't; an error with none gives its name
     // and message, as its stack's first line would.
-    const stack = error instanceof Error ? (error.stack ?? `${error.name}: ${error.message}`) : String(error);
+    const stack = Error.isError(error) ? (error.stack ?? `${error.name}: ${error.message}`) : String(error);
     write(`bug in ${where}: ${stack}`);
     return true;
 }

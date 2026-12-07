@@ -117,6 +117,15 @@ Test.group('reportIfBug', function() {
         Assert.equal(written, [`bug in the claim sweep: ${error.stack ?? ''}`]);
     });
 
+    Test.case("writes the stack of a bug made in another realm, which instanceof wouldn't know", function() {
+        const error: unknown = NodeVirtualMachine.runInNewContext('new TypeError("elsewhere")');
+        const written: string[] = [];
+        reportIfBug(error, 'the claim sweep', function(text) {
+            written.push(text);
+        });
+        Assert.matches(written[0] ?? '', /^bug in the claim sweep: TypeError: elsewhere\n\s+at /);
+    });
+
     Test.table('writes nothing for a failure and answers false', failureRows, function(testContext, row) {
         const written: string[] = [];
         Assert.false(
