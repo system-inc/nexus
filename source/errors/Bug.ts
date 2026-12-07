@@ -4,7 +4,9 @@
  * value used as what it isn't (TypeError), a name that isn't there (ReferenceError), code that doesn't parse
  * (SyntaxError), a number out of the range the code meant to keep it in (RangeError), or an error of a class that
  * extends BugError. No catch means to handle a bug, so a catch that must take everything, a real boundary or a cleanup,
- * calls rethrowIfBug first and handles only what comes back.
+ * calls rethrowIfBug first and handles only what comes back. One with no caller to throw to, where a rethrown bug would
+ * end a server or silence the rest of a fan-out, calls reportIfBug first instead, which writes the bug loudly and lets
+ * the catch go on.
  *
  * Some builtins throw these kinds for ordinary failures: the platform's fetch says a server it couldn't reach with a
  * TypeError, and JSON.parse says text that isn't JSON with a SyntaxError. Those are read through nexus's own calls,
@@ -66,4 +68,36 @@ export function rethrowIfBug(error: unknown): void {
     if(isBug(error)) {
         throw error;
     }
+}
+
+// Where reportIfBug writes a bug: the console's error stream, which a server's log and a browser's console both read.
+function writeBugToConsole(text: string): void {
+    console.error(text);
+}
+
+/**
+ * The first call in a catch that must take everything and has no caller to throw to: a timer or interval callback in a
+ * server every member runs on, one subscriber of many on a shared emit, or a loader that keeps one broken domain from
+ * taking the rest down. There a rethrown bug would end the server or silence the rest, so a bug is written instead,
+ * loudly, naming where and with its stack, and answers true for the catch to go on without reporting it again. Any
+ * other value answers false, for the catch to report as the failure it is. Everywhere a caller can take it, a catch
+ * opens with rethrowIfBug instead.
+ *
+ * `write` is where the bug goes, the console's error stream unless a test hands its own.
+ *
+ * @example
+ * catch(error) {
+ *     if(reportIfBug(error, 'the claim sweep')) return;
+ *     console.error(`the claim sweep failed: ${errorMessage(error)}`);
+ * }
+ */
+export function reportIfBug(error: unknown, where: string, write: (text: string) => void = writeBugToConsole): boolean {
+    if(!isBug(error)) {
+        return false;
+    }
+    // A bug's stack says where the code went wrong, which its message alone doesn't; an error with none gives its name
+    // and message, as its stack's first line would.
+    const stack = error instanceof Error ? (error.stack ?? `${error.name}: ${error.message}`) : String(error);
+    write(`bug in ${where}: ${stack}`);
+    return true;
 }

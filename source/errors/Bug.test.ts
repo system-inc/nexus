@@ -1,12 +1,12 @@
-// Holds isBug and rethrowIfBug to which thrown values are bugs, each kind shown as one and each failure shown coming
-// back for the catch to handle, and BugError to the name and marker its subclasses carry.
+// Holds isBug, rethrowIfBug and reportIfBug to which thrown values are bugs, each kind shown as one and each failure
+// shown coming back for the catch to handle, and BugError to the name and marker its subclasses carry.
 
 // Dependencies - Node
 import * as NodeVirtualMachine from 'node:vm';
 
 // Dependencies - Nexus
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
-import { BugError, isBug, rethrowIfBug } from '@nexus/source/errors/Bug';
+import { BugError, isBug, reportIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Test } from '@nexus/source/testing/Test';
 
 // A kind of bug with its own class, as a project's own bug-class errors are.
@@ -93,5 +93,37 @@ Test.group('rethrowIfBug', function() {
         );
         Assert.same(thrown, error);
         Assert.empty(told);
+    });
+});
+
+Test.group('reportIfBug', function() {
+    Test.table('writes a bug, naming where, with its stack, and answers true', bugRows, function(testContext, row) {
+        const written: string[] = [];
+        Assert.true(
+            reportIfBug(row.value, 'the claim sweep', function(text) {
+                written.push(text);
+            }),
+        );
+        Assert.equal(written.length, 1);
+        Assert.matches(written[0] ?? '', /^bug in the claim sweep: /);
+    });
+
+    Test.case("writes a bug's stack, which says where the code went wrong", function() {
+        const error = new TypeError('not a function');
+        const written: string[] = [];
+        reportIfBug(error, 'the claim sweep', function(text) {
+            written.push(text);
+        });
+        Assert.equal(written, [`bug in the claim sweep: ${error.stack ?? ''}`]);
+    });
+
+    Test.table('writes nothing for a failure and answers false', failureRows, function(testContext, row) {
+        const written: string[] = [];
+        Assert.false(
+            reportIfBug(row.value, 'the claim sweep', function(text) {
+                written.push(text);
+            }),
+        );
+        Assert.empty(written);
     });
 });
