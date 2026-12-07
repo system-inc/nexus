@@ -1,4 +1,6 @@
 // Dependencies - Nexus
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
+import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { isEmailAddress, isUsername } from '@nexus/source/validation/StringForm';
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
@@ -238,7 +240,11 @@ export class StringSchema extends BaseSchema<string, string> {
             try {
                 outcome = await checkFunction(stringValue);
             }
-            catch {
+            catch(error) {
+                // A check that couldn't be asked, a server out of reach, reads as a failed check the form can show,
+                // and the reason goes to the console for whoever looks; a bug in the check goes on up.
+                rethrowIfBug(error);
+                console.warn(`The uniqueness check could not be asked: ${errorMessage(error)}`);
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'uniquenessCheckFailed', parameters }],

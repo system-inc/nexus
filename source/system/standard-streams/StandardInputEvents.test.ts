@@ -27,101 +27,88 @@ function keyEvent(
     return { kind: 'Key', key, character, modifierKeys: { ...noModifierKeys, ...modifierKeys }, sequence };
 }
 
-// A sequence as a row's name shows it, its escapes spelled out.
-function visible(text: string): string {
-    return text.replaceAll('\x1b', 'ESC ');
-}
-
-// Every sequence the key table knows, with the key and the modifiers the sequence itself implies.
-const escapeTableRows: readonly {
+// Every sequence the key table knows, as a row: the key and the modifiers the sequence itself implies.
+interface EscapeTableRowInterface {
     readonly name: string;
     readonly text: string;
-    readonly expected: StandardInputKeyEventInterface;
-}[] = (
-    [
-        ['\x1bOP', 'F1'],
-        ['\x1bOQ', 'F2'],
-        ['\x1bOR', 'F3'],
-        ['\x1bOS', 'F4'],
-        ['\x1b[1;1P', 'F1'],
-        ['\x1b[1;1Q', 'F2'],
-        ['\x1b[1;1R', 'F3'],
-        ['\x1b[1;1S', 'F4'],
-        ['\x1b[11~', 'F1'],
-        ['\x1b[12~', 'F2'],
-        ['\x1b[13~', 'F3'],
-        ['\x1b[14~', 'F4'],
-        ['\x1b[[A', 'F1'],
-        ['\x1b[[B', 'F2'],
-        ['\x1b[[C', 'F3'],
-        ['\x1b[[D', 'F4'],
-        ['\x1b[[E', 'F5'],
-        ['\x1b[15~', 'F5'],
-        ['\x1b[17~', 'F6'],
-        ['\x1b[18~', 'F7'],
-        ['\x1b[19~', 'F8'],
-        ['\x1b[20~', 'F9'],
-        ['\x1b[21~', 'F10'],
-        ['\x1b[23~', 'F11'],
-        ['\x1b[24~', 'F12'],
-        ['\x1b[A', 'Up'],
-        ['\x1b[B', 'Down'],
-        ['\x1b[C', 'Right'],
-        ['\x1b[D', 'Left'],
-        ['\x1b[E', 'Clear'],
-        ['\x1b[F', 'End'],
-        ['\x1b[H', 'Home'],
-        ['\x1bOA', 'Up'],
-        ['\x1bOB', 'Down'],
-        ['\x1bOC', 'Right'],
-        ['\x1bOD', 'Left'],
-        ['\x1bOE', 'Clear'],
-        ['\x1bOF', 'End'],
-        ['\x1bOH', 'Home'],
-        ['\x1b[1~', 'Home'],
-        ['\x1b[2~', 'Insert'],
-        ['\x1b[3~', 'Delete'],
-        ['\x1b[4~', 'End'],
-        ['\x1b[5~', 'PageUp'],
-        ['\x1b[6~', 'PageDown'],
-        ['\x1b[[5~', 'PageUp'],
-        ['\x1b[[6~', 'PageDown'],
-        ['\x1b[7~', 'Home'],
-        ['\x1b[8~', 'End'],
-        ['\x1b[a', 'Up', { shift: true }],
-        ['\x1b[b', 'Down', { shift: true }],
-        ['\x1b[c', 'Right', { shift: true }],
-        ['\x1b[d', 'Left', { shift: true }],
-        ['\x1b[e', 'Clear', { shift: true }],
-        ['\x1b[2$', 'Insert', { shift: true }],
-        ['\x1b[3$', 'Delete', { shift: true }],
-        ['\x1b[5$', 'PageUp', { shift: true }],
-        ['\x1b[6$', 'PageDown', { shift: true }],
-        ['\x1b[7$', 'Home', { shift: true }],
-        ['\x1b[8$', 'End', { shift: true }],
-        ['\x1bOa', 'Up', { control: true }],
-        ['\x1bOb', 'Down', { control: true }],
-        ['\x1bOc', 'Right', { control: true }],
-        ['\x1bOd', 'Left', { control: true }],
-        ['\x1bOe', 'Clear', { control: true }],
-        ['\x1b[2^', 'Insert', { control: true }],
-        ['\x1b[3^', 'Delete', { control: true }],
-        ['\x1b[5^', 'PageUp', { control: true }],
-        ['\x1b[6^', 'PageDown', { control: true }],
-        ['\x1b[7^', 'Home', { control: true }],
-        ['\x1b[8^', 'End', { control: true }],
-        ['\x1b[Z', 'Tab', { shift: true }],
-    ] satisfies readonly (
-        | readonly [string, StandardInputKeyType]
-        | readonly [string, StandardInputKeyType, Partial<StandardInputModifierKeysInterface>]
-    )[]
-).map(function(entry) {
-    return {
-        name: `${entry[1]} from ${visible(entry[0])}`,
-        text: entry[0],
-        expected: keyEvent(entry[1], entry[0], entry[2]),
-    };
-});
+    readonly key: StandardInputKeyType;
+    readonly modifiers?: Partial<StandardInputModifierKeysInterface>;
+}
+
+const escapeTableRows: readonly EscapeTableRowInterface[] = [
+    { name: 'F1 from ESC OP', text: '\x1bOP', key: 'F1' },
+    { name: 'F2 from ESC OQ', text: '\x1bOQ', key: 'F2' },
+    { name: 'F3 from ESC OR', text: '\x1bOR', key: 'F3' },
+    { name: 'F4 from ESC OS', text: '\x1bOS', key: 'F4' },
+    { name: 'F1 from ESC [1;1P', text: '\x1b[1;1P', key: 'F1' },
+    { name: 'F2 from ESC [1;1Q', text: '\x1b[1;1Q', key: 'F2' },
+    { name: 'F3 from ESC [1;1R', text: '\x1b[1;1R', key: 'F3' },
+    { name: 'F4 from ESC [1;1S', text: '\x1b[1;1S', key: 'F4' },
+    { name: 'F1 from ESC [11~', text: '\x1b[11~', key: 'F1' },
+    { name: 'F2 from ESC [12~', text: '\x1b[12~', key: 'F2' },
+    { name: 'F3 from ESC [13~', text: '\x1b[13~', key: 'F3' },
+    { name: 'F4 from ESC [14~', text: '\x1b[14~', key: 'F4' },
+    { name: 'F1 from ESC [[A', text: '\x1b[[A', key: 'F1' },
+    { name: 'F2 from ESC [[B', text: '\x1b[[B', key: 'F2' },
+    { name: 'F3 from ESC [[C', text: '\x1b[[C', key: 'F3' },
+    { name: 'F4 from ESC [[D', text: '\x1b[[D', key: 'F4' },
+    { name: 'F5 from ESC [[E', text: '\x1b[[E', key: 'F5' },
+    { name: 'F5 from ESC [15~', text: '\x1b[15~', key: 'F5' },
+    { name: 'F6 from ESC [17~', text: '\x1b[17~', key: 'F6' },
+    { name: 'F7 from ESC [18~', text: '\x1b[18~', key: 'F7' },
+    { name: 'F8 from ESC [19~', text: '\x1b[19~', key: 'F8' },
+    { name: 'F9 from ESC [20~', text: '\x1b[20~', key: 'F9' },
+    { name: 'F10 from ESC [21~', text: '\x1b[21~', key: 'F10' },
+    { name: 'F11 from ESC [23~', text: '\x1b[23~', key: 'F11' },
+    { name: 'F12 from ESC [24~', text: '\x1b[24~', key: 'F12' },
+    { name: 'Up from ESC [A', text: '\x1b[A', key: 'Up' },
+    { name: 'Down from ESC [B', text: '\x1b[B', key: 'Down' },
+    { name: 'Right from ESC [C', text: '\x1b[C', key: 'Right' },
+    { name: 'Left from ESC [D', text: '\x1b[D', key: 'Left' },
+    { name: 'Clear from ESC [E', text: '\x1b[E', key: 'Clear' },
+    { name: 'End from ESC [F', text: '\x1b[F', key: 'End' },
+    { name: 'Home from ESC [H', text: '\x1b[H', key: 'Home' },
+    { name: 'Up from ESC OA', text: '\x1bOA', key: 'Up' },
+    { name: 'Down from ESC OB', text: '\x1bOB', key: 'Down' },
+    { name: 'Right from ESC OC', text: '\x1bOC', key: 'Right' },
+    { name: 'Left from ESC OD', text: '\x1bOD', key: 'Left' },
+    { name: 'Clear from ESC OE', text: '\x1bOE', key: 'Clear' },
+    { name: 'End from ESC OF', text: '\x1bOF', key: 'End' },
+    { name: 'Home from ESC OH', text: '\x1bOH', key: 'Home' },
+    { name: 'Home from ESC [1~', text: '\x1b[1~', key: 'Home' },
+    { name: 'Insert from ESC [2~', text: '\x1b[2~', key: 'Insert' },
+    { name: 'Delete from ESC [3~', text: '\x1b[3~', key: 'Delete' },
+    { name: 'End from ESC [4~', text: '\x1b[4~', key: 'End' },
+    { name: 'PageUp from ESC [5~', text: '\x1b[5~', key: 'PageUp' },
+    { name: 'PageDown from ESC [6~', text: '\x1b[6~', key: 'PageDown' },
+    { name: 'PageUp from ESC [[5~', text: '\x1b[[5~', key: 'PageUp' },
+    { name: 'PageDown from ESC [[6~', text: '\x1b[[6~', key: 'PageDown' },
+    { name: 'Home from ESC [7~', text: '\x1b[7~', key: 'Home' },
+    { name: 'End from ESC [8~', text: '\x1b[8~', key: 'End' },
+    { name: 'Up from ESC [a', text: '\x1b[a', key: 'Up', modifiers: { shift: true } },
+    { name: 'Down from ESC [b', text: '\x1b[b', key: 'Down', modifiers: { shift: true } },
+    { name: 'Right from ESC [c', text: '\x1b[c', key: 'Right', modifiers: { shift: true } },
+    { name: 'Left from ESC [d', text: '\x1b[d', key: 'Left', modifiers: { shift: true } },
+    { name: 'Clear from ESC [e', text: '\x1b[e', key: 'Clear', modifiers: { shift: true } },
+    { name: 'Insert from ESC [2$', text: '\x1b[2$', key: 'Insert', modifiers: { shift: true } },
+    { name: 'Delete from ESC [3$', text: '\x1b[3$', key: 'Delete', modifiers: { shift: true } },
+    { name: 'PageUp from ESC [5$', text: '\x1b[5$', key: 'PageUp', modifiers: { shift: true } },
+    { name: 'PageDown from ESC [6$', text: '\x1b[6$', key: 'PageDown', modifiers: { shift: true } },
+    { name: 'Home from ESC [7$', text: '\x1b[7$', key: 'Home', modifiers: { shift: true } },
+    { name: 'End from ESC [8$', text: '\x1b[8$', key: 'End', modifiers: { shift: true } },
+    { name: 'Up from ESC Oa', text: '\x1bOa', key: 'Up', modifiers: { control: true } },
+    { name: 'Down from ESC Ob', text: '\x1bOb', key: 'Down', modifiers: { control: true } },
+    { name: 'Right from ESC Oc', text: '\x1bOc', key: 'Right', modifiers: { control: true } },
+    { name: 'Left from ESC Od', text: '\x1bOd', key: 'Left', modifiers: { control: true } },
+    { name: 'Clear from ESC Oe', text: '\x1bOe', key: 'Clear', modifiers: { control: true } },
+    { name: 'Insert from ESC [2^', text: '\x1b[2^', key: 'Insert', modifiers: { control: true } },
+    { name: 'Delete from ESC [3^', text: '\x1b[3^', key: 'Delete', modifiers: { control: true } },
+    { name: 'PageUp from ESC [5^', text: '\x1b[5^', key: 'PageUp', modifiers: { control: true } },
+    { name: 'PageDown from ESC [6^', text: '\x1b[6^', key: 'PageDown', modifiers: { control: true } },
+    { name: 'Home from ESC [7^', text: '\x1b[7^', key: 'Home', modifiers: { control: true } },
+    { name: 'End from ESC [8^', text: '\x1b[8^', key: 'End', modifiers: { control: true } },
+    { name: 'Tab from ESC [Z', text: '\x1b[Z', key: 'Tab', modifiers: { shift: true } },
+];
 
 // One key event, read from text that sends one key.
 interface KeyRowInterface {
@@ -132,7 +119,7 @@ interface KeyRowInterface {
 
 Test.group('parseStandardInput', function() {
     Test.table('reads every sequence in the key table', escapeTableRows, function(testContext, row) {
-        Assert.equal(parseStandardInput(row.text, { mouse: false }), [row.expected]);
+        Assert.equal(parseStandardInput(row.text, { mouse: false }), [keyEvent(row.key, row.text, row.modifiers)]);
     });
 
     Test.table(
@@ -246,46 +233,42 @@ Test.group('parseStandardInput', function() {
 
     Test.table(
         'names each punctuation key by its mark',
-        (
-            [
-                ['~', 'Tilde'],
-                ['`', 'GraveAccent'],
-                ['!', 'ExclamationMark'],
-                ['@', 'At'],
-                ['#', 'NumberSign'],
-                ['$', 'Dollar'],
-                ['%', 'Percent'],
-                ['^', 'Caret'],
-                ['&', 'Ampersand'],
-                ['*', 'Asterisk'],
-                ['(', 'LeftParenthesis'],
-                [')', 'RightParenthesis'],
-                ['-', 'Minus'],
-                ['_', 'Underscore'],
-                ['=', 'Equals'],
-                ['+', 'Plus'],
-                ['[', 'LeftBracket'],
-                ['{', 'LeftBrace'],
-                [']', 'RightBracket'],
-                ['}', 'RightBrace'],
-                ['\\', 'Backslash'],
-                ['|', 'VerticalBar'],
-                [';', 'Semicolon'],
-                [':', 'Colon'],
-                ["'", 'SingleQuote'],
-                ['"', 'DoubleQuote'],
-                [',', 'Comma'],
-                ['<', 'LessThan'],
-                ['.', 'Period'],
-                ['>', 'GreaterThan'],
-                ['/', 'ForwardSlash'],
-                ['?', 'QuestionMark'],
-            ] satisfies readonly (readonly [string, StandardInputKeyType])[]
-        ).map(function(entry) {
-            return { name: entry[1], text: entry[0], expected: keyEvent(entry[1], entry[0], {}, entry[0]) };
-        }),
+        [
+            { name: 'Tilde', text: '~', key: 'Tilde' },
+            { name: 'GraveAccent', text: '`', key: 'GraveAccent' },
+            { name: 'ExclamationMark', text: '!', key: 'ExclamationMark' },
+            { name: 'At', text: '@', key: 'At' },
+            { name: 'NumberSign', text: '#', key: 'NumberSign' },
+            { name: 'Dollar', text: '$', key: 'Dollar' },
+            { name: 'Percent', text: '%', key: 'Percent' },
+            { name: 'Caret', text: '^', key: 'Caret' },
+            { name: 'Ampersand', text: '&', key: 'Ampersand' },
+            { name: 'Asterisk', text: '*', key: 'Asterisk' },
+            { name: 'LeftParenthesis', text: '(', key: 'LeftParenthesis' },
+            { name: 'RightParenthesis', text: ')', key: 'RightParenthesis' },
+            { name: 'Minus', text: '-', key: 'Minus' },
+            { name: 'Underscore', text: '_', key: 'Underscore' },
+            { name: 'Equals', text: '=', key: 'Equals' },
+            { name: 'Plus', text: '+', key: 'Plus' },
+            { name: 'LeftBracket', text: '[', key: 'LeftBracket' },
+            { name: 'LeftBrace', text: '{', key: 'LeftBrace' },
+            { name: 'RightBracket', text: ']', key: 'RightBracket' },
+            { name: 'RightBrace', text: '}', key: 'RightBrace' },
+            { name: 'Backslash', text: '\\', key: 'Backslash' },
+            { name: 'VerticalBar', text: '|', key: 'VerticalBar' },
+            { name: 'Semicolon', text: ';', key: 'Semicolon' },
+            { name: 'Colon', text: ':', key: 'Colon' },
+            { name: 'SingleQuote', text: "'", key: 'SingleQuote' },
+            { name: 'DoubleQuote', text: '"', key: 'DoubleQuote' },
+            { name: 'Comma', text: ',', key: 'Comma' },
+            { name: 'LessThan', text: '<', key: 'LessThan' },
+            { name: 'Period', text: '.', key: 'Period' },
+            { name: 'GreaterThan', text: '>', key: 'GreaterThan' },
+            { name: 'ForwardSlash', text: '/', key: 'ForwardSlash' },
+            { name: 'QuestionMark', text: '?', key: 'QuestionMark' },
+        ] satisfies readonly EscapeTableRowInterface[],
         function(testContext, row) {
-            Assert.equal(parseStandardInput(row.text, { mouse: false }), [row.expected]);
+            Assert.equal(parseStandardInput(row.text, { mouse: false }), [keyEvent(row.key, row.text, {}, row.text)]);
         },
     );
 
