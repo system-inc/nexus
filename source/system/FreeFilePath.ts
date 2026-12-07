@@ -13,15 +13,11 @@
  *
  * `pathForIndex` names the candidate for an index, and `firstIndex` is where the scan starts, so a
  * caller keeps its own naming (`${index}.mp4`, `${slug}-${padded}.png`). Any other failure is the
- * caller's: the async forms throw the system's error unchanged, and the sync forms, which write and
- * copy through File, throw it as an OutcomeFailureError.
+ * caller's, thrown as an OutcomeFailureError; the async forms write and copy on a thread of the
+ * system's, so a large file never holds up the event loop.
  */
 
-// Dependencies - Node
-import * as NodeFileSystemPromises from 'node:fs/promises';
-
 // Dependencies - Nexus
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 
@@ -38,13 +34,12 @@ export async function writeFileAtFreePath(
 ): Promise<string> {
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
-        try {
-            await NodeFileSystemPromises.writeFile(candidatePath, data, { flag: 'wx' });
-            return candidatePath;
+        const written = await File.writeInBackground(candidatePath, data, { onlyIfMissing: true });
+        if(written.outcome === 'Failure' && written.failure === 'AlreadyExists') {
+            continue;
         }
-        catch(error) {
-            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
-        }
+        requireSuccessOutcome(written);
+        return candidatePath;
     }
 }
 
@@ -73,17 +68,12 @@ export async function copyFileToFreePath(
 ): Promise<string> {
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
-        try {
-            await NodeFileSystemPromises.copyFile(
-                sourcePath,
-                candidatePath,
-                NodeFileSystemPromises.constants.COPYFILE_EXCL,
-            );
-            return candidatePath;
+        const copied = await File.copyInBackground(sourcePath, candidatePath, { onlyIfMissing: true });
+        if(copied.outcome === 'Failure' && copied.failure === 'AlreadyExists') {
+            continue;
         }
-        catch(error) {
-            if(!isErrorNumberException(error) || error.code !== 'EEXIST') throw error;
-        }
+        requireSuccessOutcome(copied);
+        return candidatePath;
     }
 }
 

@@ -8,13 +8,14 @@
  */
 
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeTty from 'node:tty';
 
 // Dependencies - Nexus
-import { rethrowIfBug } from '@nexus/source/errors/Bug';
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
+import type { FileKindType } from '@nexus/source/file-system/File';
+import { File } from '@nexus/source/file-system/File';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { fileSystemFailure } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
 // The name a failure gives standard input, where a file's failure gives its path.
 const standardInputName = 'standard input';
@@ -29,29 +30,49 @@ export interface StandardInputInterface {
     readonly readBytes: () => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
     // Whether standard input is a terminal a person types at, rather than a pipe or a file.
     readonly isTerminal: () => boolean;
+    /*
+     * What standard input is: NamedPipe for a pipe, File for a file, and Other for a terminal, a socket or /dev/null,
+     * none of which a command should read whole, since each may never end.
+     */
+    readonly kind: () => FileSystemResultType<{ readonly kind: FileKindType }>;
 }
 
 export const StandardInput: StandardInputInterface = {
     readText: function(): FileSystemResultType<{ readonly text: string }> {
-        try {
-            return { outcome: 'Success', text: NodeFileSystem.readFileSync(standardInputDescriptor, 'utf8') };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', standardInputName);
-        }
+        const read = StandardInput.readBytes();
+        // A byte order mark is kept, as Node's own UTF-8 read of the descriptor kept it.
+        return read.outcome === 'Failure'
+            ? read
+            : { outcome: 'Success', text: bytesToUtf8(read.bytes, { byteOrderMark: 'Keep' }) };
     },
     readBytes: function(): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
-        try {
-            return { outcome: 'Success', bytes: NodeFileSystem.readFileSync(standardInputDescriptor) };
+        const read = File.readFromDescriptor(standardInputDescriptor);
+        if(read.outcome === 'Success') {
+            return read;
         }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', standardInputName);
-        }
+        // Named as standard input, where File names a descriptor by its number.
+        return fileSystemFailureOf({
+            failure: read.failure,
+            code: read.code,
+            operation: 'Read',
+            path: standardInputName,
+        });
     },
     isTerminal: function(): boolean {
         // The system's own answer for the descriptor: `process.stdin.isTTY` is typed a boolean but is undefined on a pipe.
         return NodeTty.isatty(standardInputDescriptor);
+    },
+    kind: function(): FileSystemResultType<{ readonly kind: FileKindType }> {
+        const status = File.statusOfDescriptor(standardInputDescriptor);
+        if(status.outcome === 'Success') {
+            return { outcome: 'Success', kind: status.type };
+        }
+        // Named as standard input, where File names a descriptor by its number.
+        return fileSystemFailureOf({
+            failure: status.failure,
+            code: status.code,
+            operation: 'ReadStatus',
+            path: standardInputName,
+        });
     },
 };

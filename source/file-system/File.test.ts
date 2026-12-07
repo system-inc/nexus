@@ -1752,3 +1752,215 @@ Test.group('File, identities, pieces, appenders and named pipes', function() {
         });
     });
 });
+
+Test.group('File, readers, background writes and descriptors', function() {
+    Test.group('write exactPermissions', function() {
+        Test.case("sets the permissions asked for past the process's umask", function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const exact = NodePath.join(directory, 'Exact.txt');
+            const masked = NodePath.join(directory, 'Masked.txt');
+            const umask = process.umask(0o077);
+            testContext.afterTest(function() {
+                process.umask(umask);
+            });
+
+            Assert.succeeded(
+                File.write(exact, 'text', { onlyIfMissing: true, permissions: 0o644, exactPermissions: true }),
+            );
+            Assert.succeeded(File.write(masked, 'text', { onlyIfMissing: true, permissions: 0o644 }));
+
+            Assert.has(File.status(exact), { outcome: 'Success', permissions: 0o644 });
+            Assert.has(File.status(masked), { outcome: 'Success', permissions: 0o600 });
+            Assert.equal(textAt(exact), 'text');
+        });
+
+        Test.case('sets them exactly on a file it replaces in place, too', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Replaced.txt');
+            writeText(path, 'old');
+            Assert.succeeded(File.setPermissions(path, 0o600));
+
+            Assert.succeeded(File.write(path, 'new', { permissions: 0o444, exactPermissions: true }));
+
+            Assert.has(File.status(path), { outcome: 'Success', permissions: 0o444 });
+            Assert.equal(textAt(path), 'new');
+        });
+    });
+
+    Test.group('openReader', function() {
+        Test.case('reads ranges at chosen places through one open file, and its size', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Pack.bin');
+            writeText(path, '0123456789');
+            const opened = File.openReader(path);
+            Assert.succeeded(opened);
+            testContext.afterTest(function() {
+                opened.reader.close();
+            });
+
+            const middle = opened.reader.readRange({ fromByte: 3, length: 4 });
+            const tail = opened.reader.readRange({ fromByte: 8, length: 10 });
+            const past = opened.reader.readRange({ fromByte: 20, length: 2 });
+
+            Assert.succeeded(middle);
+            Assert.equal(new TextDecoder().decode(middle.bytes), '3456');
+            Assert.succeeded(tail);
+            Assert.equal(new TextDecoder().decode(tail.bytes), '89');
+            Assert.succeeded(past);
+            Assert.equal(past.bytes.byteLength, 0);
+            Assert.equal(opened.reader.sizeInBytes(), { outcome: 'Success', sizeInBytes: 10 });
+        });
+
+        Test.case('reads the file it opened, even after the path names another', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const path = NodePath.join(directory, 'Pack.bin');
+            writeText(path, 'opened');
+            const opened = File.openReader(path);
+            Assert.succeeded(opened);
+            testContext.afterTest(function() {
+                opened.reader.close();
+            });
+
+            Assert.succeeded(File.remove(path));
+            writeText(path, 'a newer, longer file');
+
+            const read = opened.reader.readRange({ fromByte: 0, length: 100 });
+            Assert.succeeded(read);
+            Assert.equal(new TextDecoder().decode(read.bytes), 'opened');
+            Assert.equal(opened.reader.sizeInBytes(), { outcome: 'Success', sizeInBytes: 6 });
+        });
+
+        Test.case('throws a RangeError for a bad range, and a BugError after close', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Pack.bin');
+            writeText(path, '0123456789');
+            const opened = File.openReader(path);
+            Assert.succeeded(opened);
+
+            Assert.throws(
+                function() {
+                    return opened.reader.readRange({ fromByte: -1, length: 1 });
+                },
+                { name: 'RangeError' },
+            );
+            opened.reader.close();
+            opened.reader.close();
+            Assert.throws(
+                function() {
+                    return opened.reader.readRange({ fromByte: 0, length: 1 });
+                },
+                { name: 'BugError' },
+            );
+            Assert.throws(
+                function() {
+                    return opened.reader.sizeInBytes();
+                },
+                { name: 'BugError' },
+            );
+        });
+
+        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.bin');
+
+            Assert.failed(File.openReader(path), { message: `cannot read ${path}: no such file` });
+        });
+    });
+
+    Test.group('writeInBackground', function() {
+        Test.case('writes while the process goes on, replacing what the file held', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Download.mp4');
+            writeText(path, 'an older and longer file');
+
+            Assert.equal(await File.writeInBackground(path, new TextEncoder().encode('frames')), {
+                outcome: 'Success',
+            });
+
+            Assert.equal(textAt(path), 'frames');
+        });
+
+        Test.case('adds with append, and fails AlreadyExists with onlyIfMissing', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Log.txt');
+            writeText(path, 'one\n');
+
+            Assert.succeeded(await File.writeInBackground(path, 'two\n', { append: true }));
+            Assert.equal(await File.writeInBackground(path, 'three\n', { onlyIfMissing: true }), {
+                outcome: 'Failure',
+                failure: 'AlreadyExists',
+                message: `cannot write ${path}: already exists`,
+                path,
+                code: 'EEXIST',
+            });
+
+            Assert.equal(textAt(path), 'one\ntwo\n');
+        });
+
+        Test.case('gives a file it creates the permissions asked for', async function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Secret.txt');
+
+            Assert.succeeded(await File.writeInBackground(path, 'text', { permissions: 0o600 }));
+
+            Assert.has(File.status(path), { outcome: 'Success', permissions: 0o600 });
+        });
+    });
+
+    Test.group('descriptors', function() {
+        Test.case("answers an open descriptor's status, its identity the file's own", function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Held.txt');
+            Assert.succeeded(File.write(path, 'five!', { permissions: 0o640 }));
+            const descriptor = NodeFileSystem.openSync(path, 'r');
+            testContext.afterTest(function() {
+                NodeFileSystem.closeSync(descriptor);
+            });
+            const pathStatus = File.status(path);
+            Assert.succeeded(pathStatus);
+
+            const status = File.statusOfDescriptor(descriptor);
+
+            Assert.succeeded(status);
+            Assert.equal(status.type, 'File');
+            Assert.equal(status.sizeInBytes, 5);
+            Assert.equal(status.permissions, 0o640);
+            Assert.equal(status.identity, succeededIdentity(path));
+            // The descriptor's times come from nanoseconds, the path's from Node's milliseconds, which agree to a microsecond.
+            Assert.between(
+                status.modifiedAtInMilliseconds,
+                pathStatus.modifiedAtInMilliseconds - 0.001,
+                pathStatus.modifiedAtInMilliseconds + 0.001,
+            );
+        });
+
+        Test.case('reads all a descriptor gives, and writes to one, counting the bytes', function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const source = NodePath.join(directory, 'Input.txt');
+            const target = NodePath.join(directory, 'Output.txt');
+            writeText(source, 'handed in, grüße');
+            const input = NodeFileSystem.openSync(source, 'r');
+            const output = NodeFileSystem.openSync(target, 'w');
+            testContext.afterTest(function() {
+                NodeFileSystem.closeSync(input);
+                NodeFileSystem.closeSync(output);
+            });
+
+            const read = File.readFromDescriptor(input);
+            Assert.succeeded(read);
+            Assert.equal(new TextDecoder().decode(read.bytes), 'handed in, grüße');
+            Assert.equal(File.writeToDescriptor(output, 'grüße\n'), { outcome: 'Success', writtenBytes: 8 });
+
+            Assert.equal(textAt(target), 'grüße\n');
+        });
+
+        Test.case('fails naming the descriptor for one this process does not hold open', function(testContext) {
+            const path = NodePath.join(testContext.temporaryDirectory(), 'Closed.txt');
+            writeText(path, 'text');
+            const descriptor = NodeFileSystem.openSync(path, 'r');
+            NodeFileSystem.closeSync(descriptor);
+
+            Assert.equal(File.statusOfDescriptor(descriptor), {
+                outcome: 'Failure',
+                failure: 'Other',
+                message: `cannot read the status of descriptor ${String(descriptor)}: failed (EBADF)`,
+                path: `descriptor ${String(descriptor)}`,
+                code: 'EBADF',
+            });
+            Assert.has(File.readFromDescriptor(descriptor), { outcome: 'Failure', code: 'EBADF' });
+            Assert.has(File.writeToDescriptor(descriptor, 'late'), { outcome: 'Failure', code: 'EBADF' });
+        });
+    });
+});

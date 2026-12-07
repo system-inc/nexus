@@ -3,8 +3,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import {
     copyFileToFreePath,
@@ -69,8 +68,8 @@ Test.group('FreeFilePath', function() {
             const missingDirectoryPath = (index: number) => NodePath.join(directory, 'missing', `${index}.txt`);
 
             const rejection = await Assert.rejects(writeFileAtFreePath(missingDirectoryPath, 0, 'new'));
-            Assert.true(isErrorNumberException(rejection));
-            Assert.equal(rejection.code, 'ENOENT');
+            Assert.true(rejection instanceof OutcomeFailureError);
+            Assert.equal(rejection.message, `cannot write ${missingDirectoryPath(0)}: no such file`);
         });
     });
 

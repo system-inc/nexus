@@ -4,7 +4,6 @@
 
 // Dependencies - Node
 import * as NodeCrypto from 'node:crypto';
-import * as NodeFileSystem from 'node:fs';
 import * as NodePath from 'node:path';
 import * as NodeZlib from 'node:zlib';
 
@@ -20,14 +19,14 @@ import {
     utf8ByteLength,
 } from '@nexus/source/encoding/ByteEncoding';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
-import {
-    errorCauseWithoutPath,
-    isErrorNumberException,
-    isFileNotFoundError,
-} from '@nexus/source/errors/ErrorNumberException';
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
+import type { FileReaderInterface } from '@nexus/source/file-system/File';
 import { File } from '@nexus/source/file-system/File';
+import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailureSystemWords } from '@nexus/source/file-system/FileSystemResult';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
@@ -127,45 +126,59 @@ function objectName(kind: ObjectKindType, content: Uint8Array): string {
     return hash.digest('hex');
 }
 
-// Opens a file to read, throwing its cause without its path, which is the machine's own.
-function openToRead(path: string): number {
-    try {
-        return NodeFileSystem.openSync(path, 'r');
+/*
+ * An error saying a file system failure in the system's own words, "no such file or directory", without its path, which
+ * is the machine's own, after context when given.
+ */
+function failureError(failure: FileSystemFailureInterface, context?: string): Error {
+    const words = fileSystemFailureSystemWords(failure);
+    return new Error(context === undefined ? words : `${context}: ${words}`, {
+        cause: new OutcomeFailureError(failure),
+    });
+}
+
+// Opens a file to read at chosen places, throwing its cause without its path.
+function openToRead(path: string): FileReaderInterface {
+    const opened = File.openReader(path);
+    if(opened.outcome === 'Failure') {
+        throw failureError(opened);
     }
-    catch(error) {
-        rethrowIfBug(error);
-        throw new Error(errorCauseWithoutPath(error), { cause: error });
-    }
+    return opened.reader;
 }
 
 // Reads length bytes of an open file at position, throwing when the file ends first.
-function readAt(descriptor: number, length: number, position: number): Uint8Array {
-    const bytes = new Uint8Array(length);
-    let filled = 0;
-    while(filled < length) {
-        const read = NodeFileSystem.readSync(descriptor, bytes, filled, length - filled, position + filled);
-        if(read === 0) {
-            throw new Error(`the file ends ${String(length - filled)} bytes early`);
-        }
-        filled += read;
+function readAt(reader: FileReaderInterface, length: number, position: number): Uint8Array {
+    const read = reader.readRange({ fromByte: position, length });
+    if(read.outcome === 'Failure') {
+        throw failureError(read);
     }
-    return bytes;
+    if(read.bytes.length < length) {
+        throw new Error(`the file ends ${String(length - read.bytes.length)} bytes early`);
+    }
+    return read.bytes;
+}
+
+// How long an open file is, throwing its cause without its path.
+function sizeOf(reader: FileReaderInterface): number {
+    const size = reader.sizeInBytes();
+    if(size.outcome === 'Failure') {
+        throw failureError(size);
+    }
+    return size.sizeInBytes;
 }
 
 // Reads the offset of the index's entry at position, among count entries.
-function readPackOffset(descriptor: number, count: number, position: number): number {
+function readPackOffset(reader: FileReaderInterface, count: number, position: number): number {
     // After the header come count names of 20 bytes and count checksums of 4, then the offsets.
     const small = byteView(
-        explained("an offset can't be read", () =>
-            readAt(descriptor, 4, packIndexHeaderBytes + count * 24 + position * 4),
-        ),
+        explained("an offset can't be read", () => readAt(reader, 4, packIndexHeaderBytes + count * 24 + position * 4)),
     ).getUint32(0);
     if(small < 0x80000000) {
         return small;
     }
     const large = byteView(
         explained("a large offset can't be read", () =>
-            readAt(descriptor, 8, packIndexHeaderBytes + count * 28 + (small - 0x80000000) * 8),
+            readAt(reader, 8, packIndexHeaderBytes + count * 28 + (small - 0x80000000) * 8),
         ),
     ).getBigUint64(0);
     // An offset past what a number holds whole is past the end of any file this machine can read, and is refused
@@ -222,10 +235,10 @@ function deflatedBytesMost(most: number): number {
 
 // Inflates the zlib stream that starts at start in an open file whole, at most most bytes of it, to its end, where
 // zlib checks its checksum. Bytes after the stream's end are not read as part of it, as a pack's next entry follows.
-function inflateAt(descriptor: number, start: number, most: number): Uint8Array {
-    const available = NodeFileSystem.fstatSync(descriptor).size - start;
+function inflateAt(reader: FileReaderInterface, start: number, most: number): Uint8Array {
+    const available = sizeOf(reader) - start;
     const window = Math.min(available, deflatedBytesMost(most));
-    const deflated = readAt(descriptor, Math.max(window, 0), start);
+    const deflated = readAt(reader, Math.max(window, 0), start);
     if(!isZlibHeader(deflated)) {
         throw new Error("it isn't deflated: it doesn't open with a zlib header");
     }
@@ -256,8 +269,8 @@ function inflateAt(descriptor: number, start: number, most: number): Uint8Array 
 }
 
 // Inflates what a pack entry says is size bytes, and holds it to that size.
-function inflateExactly(descriptor: number, start: number, size: number): Uint8Array {
-    const content = inflateAt(descriptor, start, size);
+function inflateExactly(reader: FileReaderInterface, start: number, size: number): Uint8Array {
+    const content = inflateAt(reader, start, size);
     if(content.length !== size) {
         throw new Error(`it says ${String(size)} bytes and inflates to ${String(content.length)}`);
     }
@@ -267,10 +280,10 @@ function inflateExactly(descriptor: number, start: number, size: number): Uint8A
 // Reads the entry at offset in a pack of version 2 or 3: its type and size, then its content deflated, or for a delta
 // where its base is and the delta deflated.
 function readPackEntry(packPath: string, offset: number): StoredEntryType {
-    const descriptor = openToRead(packPath);
+    const reader = openToRead(packPath);
     try {
-        const packBytes = NodeFileSystem.fstatSync(descriptor).size;
-        const header = explained("its header can't be read", () => readAt(descriptor, 12, 0));
+        const packBytes = sizeOf(reader);
+        const header = explained("its header can't be read", () => readAt(reader, 12, 0));
         const version = byteView(header).getUint32(4);
         if(bytesToAscii(header.subarray(0, 4)) !== 'PACK' || (version !== 2 && version !== 3)) {
             throw new Error("it isn't a pack of version 2 or 3");
@@ -278,7 +291,7 @@ function readPackEntry(packPath: string, offset: number): StoredEntryType {
         if(offset < 12 || offset >= packBytes) {
             throw new Error(`the offset ${String(offset)} is outside its entries`);
         }
-        const lead = new PackEntryLead(readAt(descriptor, Math.min(entryLeadBytesMost, packBytes - offset), offset));
+        const lead = new PackEntryLead(readAt(reader, Math.min(entryLeadBytesMost, packBytes - offset), offset));
         let next = lead.readByte();
         if(next === undefined) {
             throw new Error(`the entry at ${String(offset)} can't be read`);
@@ -329,7 +342,7 @@ function readPackEntry(packPath: string, offset: number): StoredEntryType {
             }
         }
         const content = explained(`the entry at ${String(offset)}`, () =>
-            inflateExactly(descriptor, offset + lead.position, size),
+            inflateExactly(reader, offset + lead.position, size),
         );
         if(kind !== undefined) {
             return { type: 'Whole', kind, content };
@@ -341,7 +354,7 @@ function readPackEntry(packPath: string, offset: number): StoredEntryType {
         return { type: 'Delta', delta: content, base };
     }
     finally {
-        NodeFileSystem.closeSync(descriptor);
+        reader.close();
     }
 }
 
@@ -447,9 +460,9 @@ function compareBytes(left: Uint8Array, right: Uint8Array): number {
 // the place of its eight bytes in a table of large offsets. It reads only the bytes it needs, and answers undefined
 // when the index doesn't hold the name.
 function findInPackIndex(indexPath: string, name: Uint8Array): number | undefined {
-    const descriptor = openToRead(indexPath);
+    const reader = openToRead(indexPath);
     try {
-        const header = explained("its header can't be read", () => readAt(descriptor, packIndexHeaderBytes, 0));
+        const header = explained("its header can't be read", () => readAt(reader, packIndexHeaderBytes, 0));
         if(!bytesAreEqual(header.subarray(0, 4), packIndexMagic) || byteView(header).getUint32(4) !== 2) {
             throw new Error("it isn't a pack index of version 2");
         }
@@ -464,11 +477,11 @@ function findInPackIndex(indexPath: string, name: Uint8Array): number | undefine
         while(low < high) {
             const middle = low + Math.floor((high - low) / 2);
             const entry = explained("a name can't be read", () =>
-                readAt(descriptor, 20, packIndexHeaderBytes + middle * 20),
+                readAt(reader, 20, packIndexHeaderBytes + middle * 20),
             );
             const comparison = compareBytes(entry, name);
             if(comparison === 0) {
-                return readPackOffset(descriptor, count, middle);
+                return readPackOffset(reader, count, middle);
             }
             if(comparison < 0) {
                 low = middle + 1;
@@ -480,7 +493,7 @@ function findInPackIndex(indexPath: string, name: Uint8Array): number | undefine
         return undefined;
     }
     finally {
-        NodeFileSystem.closeSync(descriptor);
+        reader.close();
     }
 }
 
@@ -531,45 +544,18 @@ function unquotedLine(line: string): string | undefined {
     });
 }
 
-// Reads at most most bytes of an open file from where it stands, fewer when it ends first.
-function readUpTo(descriptor: number, most: number): Uint8Array {
-    const bytes = new Uint8Array(most);
-    let filled = 0;
-    while(filled < most) {
-        const read = NodeFileSystem.readSync(descriptor, bytes, filled, most - filled, null);
-        if(read === 0) {
-            break;
-        }
-        filled += read;
-    }
-    return bytes.subarray(0, filled);
-}
-
 // The objects directories an alternates file names, as it spells them, none when there is no file. A line holding a
 // path that isn't UTF-8 throws, since Node opens a path only by its text.
 function readAlternatesFile(path: string): string[] {
-    let descriptor: number;
-    try {
-        descriptor = NodeFileSystem.openSync(path, 'r');
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        if(isFileNotFoundError(error)) {
+    // One byte past the most it may take is read, so a file too long is told from one exactly long enough.
+    const read = File.readByteRange(path, { fromByte: 0, length: alternatesFileBytesMost + 1 });
+    if(read.outcome === 'Failure') {
+        if(read.code === 'ENOENT') {
             return [];
         }
-        throw new Error(errorCauseWithoutPath(error), { cause: error });
+        throw failureError(read);
     }
-    let content: Uint8Array;
-    try {
-        content = readUpTo(descriptor, alternatesFileBytesMost + 1);
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        throw new Error(errorCauseWithoutPath(error), { cause: error });
-    }
-    finally {
-        NodeFileSystem.closeSync(descriptor);
-    }
+    const content = read.bytes;
     if(content.length > alternatesFileBytesMost) {
         throw new Error(`it holds more than the ${String(alternatesFileBytesMost)} bytes it may take`);
     }
@@ -594,36 +580,32 @@ function readAlternatesFile(path: string): string[] {
     return written;
 }
 
-// The path made absolute with every link resolved, as git compares alternates. It throws the system's own error.
-function resolvedPath(path: string): string {
-    return NodeFileSystem.realpathSync(NodePath.resolve(path));
+// The path made absolute with every link resolved, as git compares alternates.
+function resolvedPath(path: string): FileSystemResultType<{ readonly realPath: string }> {
+    return File.realPath(NodePath.resolve(path));
 }
 
 // The directory at path, resolved as resolvedPath says, throwing its cause without its path when it is missing, isn't
 // a directory, or can't be opened. It is asked whether it is a directory before it is opened, so a named pipe is never
 // opened and waited on.
 function realDirectory(path: string): string {
-    let real: string;
-    let isDirectory: boolean;
-    try {
-        real = resolvedPath(path);
-        isDirectory = NodeFileSystem.statSync(real).isDirectory();
+    const resolved = resolvedPath(path);
+    if(resolved.outcome === 'Failure') {
+        throw failureError(resolved);
     }
-    catch(error) {
-        rethrowIfBug(error);
-        throw new Error(errorCauseWithoutPath(error), { cause: error });
+    const status = File.status(resolved.realPath);
+    if(status.outcome === 'Failure') {
+        throw failureError(status);
     }
-    if(!isDirectory) {
+    if(status.type !== 'Directory') {
         throw new Error("it isn't a directory");
     }
-    try {
-        NodeFileSystem.closeSync(NodeFileSystem.openSync(real, 'r'));
+    // Listed rather than only asked about, so a directory this process may not read is refused here.
+    const listing = Directory.list(resolved.realPath);
+    if(listing.outcome === 'Failure') {
+        throw failureError(listing);
     }
-    catch(error) {
-        rethrowIfBug(error);
-        throw new Error(errorCauseWithoutPath(error), { cause: error });
-    }
-    return real;
+    return resolved.realPath;
 }
 
 /*
@@ -636,17 +618,14 @@ function realDirectory(path: string): string {
  * alternate as its file spells it, never a path of the machine's. An objects directory that isn't there names none.
  */
 function readAlternates(objectsDirectory: string): string[] {
-    let own: string;
-    try {
-        own = resolvedPath(objectsDirectory);
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        if(isFileNotFoundError(error)) {
+    const resolved = resolvedPath(objectsDirectory);
+    if(resolved.outcome === 'Failure') {
+        if(resolved.code === 'ENOENT') {
             return [];
         }
-        throw new Error(`the objects directory can't be read: ${errorCauseWithoutPath(error)}`, { cause: error });
+        throw failureError(resolved, "the objects directory can't be read");
     }
+    const own = resolved.realPath;
     const found: string[] = [];
     const seen = new Set([own]);
     const follow = function(directory: string, reached: readonly string[], depth: number, naming: string): void {
@@ -793,24 +772,20 @@ class ObjectStore {
     // Reads a loose object: its kind, its size and its content, after a zero byte, deflated together in a file named
     // by its name. A name with no file answers undefined, so the packs are read next.
     readLoose(name: string): WholeEntryInterface | undefined {
-        let descriptor: number;
-        try {
-            descriptor = NodeFileSystem.openSync(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)), 'r');
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            if(isFileNotFoundError(error)) {
+        const opened = File.openReader(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)));
+        if(opened.outcome === 'Failure') {
+            if(opened.code === 'ENOENT') {
                 return undefined;
             }
             // The path is the machine's, and the object's name says which file it was.
-            throw new Error(errorCauseWithoutPath(error), { cause: error });
+            throw failureError(opened);
         }
         let inflated: Uint8Array;
         try {
-            inflated = explained('its loose file', () => inflateAt(descriptor, 0, objectBytesMost + 64));
+            inflated = explained('its loose file', () => inflateAt(opened.reader, 0, objectBytesMost + 64));
         }
         finally {
-            NodeFileSystem.closeSync(descriptor);
+            opened.reader.close();
         }
         const zero = inflated.indexOf(0);
         const header = bytesToAscii(inflated.subarray(0, zero < 0 ? inflated.length : zero));
@@ -843,17 +818,14 @@ class ObjectStore {
 
     // Whether the store's own directory holds an object, loose or packed, leaving its alternates unread.
     holdsHere(name: string): boolean {
-        try {
-            NodeFileSystem.lstatSync(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)));
+        const loose = File.status(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)), {
+            followSymbolicLinks: false,
+        });
+        if(loose.outcome === 'Success') {
             return true;
         }
-        catch(error) {
-            rethrowIfBug(error);
-            if(!isFileNotFoundError(error)) {
-                throw new Error(`the object ${name} can't be looked for: ${errorCauseWithoutPath(error)}`, {
-                    cause: error,
-                });
-            }
+        if(loose.code !== 'ENOENT') {
+            throw failureError(loose, `the object ${name} can't be looked for`);
         }
         return this.findPackedOrNone(name) !== undefined;
     }
@@ -862,19 +834,18 @@ class ObjectStore {
     // or undefined when no pack of it holds the object.
     findPackedOrNone(name: string): PackedPlaceInterface | undefined {
         const packDirectory = NodePath.join(this.directory, 'pack');
-        let files: string[];
-        try {
-            files = NodeFileSystem.readdirSync(packDirectory);
+        const listing = Directory.list(packDirectory);
+        // A store with no pack directory holds no pack to read, as git's own glob of the indexes answers. One whose
+        // pack directory can't be listed throws, never an object missing, since what it holds can't be known.
+        if(listing.outcome === 'Failure' && listing.code !== 'ENOENT') {
+            throw failureError(listing, "the pack directory can't be read");
         }
-        catch(error) {
-            rethrowIfBug(error);
-            // A store with no pack directory holds no pack to read, as git's own glob of the indexes answers. One whose
-            // pack directory can't be listed throws, never an object missing, since what it holds can't be known.
-            if(!isFileNotFoundError(error)) {
-                throw new Error(`the pack directory can't be read: ${errorCauseWithoutPath(error)}`, { cause: error });
-            }
-            files = [];
-        }
+        const files =
+            listing.outcome === 'Success'
+                ? listing.entries.map(function(entry) {
+                      return entry.name;
+                  })
+                : [];
         const indexes = files.filter((file) => file.startsWith('pack-') && file.endsWith('.idx')).sort();
         const raw = hexToBytes(name);
         for(const index of indexes) {
@@ -1045,17 +1016,15 @@ export function readBlob(gitDirectory: string, blob: string): Uint8Array {
 // that can't be read throws, naming why, never an object missing, since what the history holds can't be known.
 export function repositoryHoldsObject(gitDirectory: string, name: string): boolean | undefined {
     const store = gitDirectoryStore(gitDirectory);
-    try {
-        if(!NodeFileSystem.statSync(store.directory).isDirectory()) {
+    const objects = File.status(store.directory);
+    if(objects.outcome === 'Failure') {
+        if(objects.code === 'ENOENT') {
             return undefined;
         }
+        throw failureError(objects, "the history's objects can't be looked for");
     }
-    catch(error) {
-        rethrowIfBug(error);
-        if(isFileNotFoundError(error)) {
-            return undefined;
-        }
-        throw new Error(`the history's objects can't be looked for: ${errorCauseWithoutPath(error)}`, { cause: error });
+    if(objects.type !== 'Directory') {
+        return undefined;
     }
     return store.holds(name);
 }
@@ -1188,61 +1157,35 @@ function checkCopiedName(name: string, path: string, prefix: string): void {
 
 // Something already at a path the copy makes new is another path of the tree, landing on it on a disk that doesn't
 // tell their names apart, and is refused; any other failure to write is the machine's.
-function copyWriteError(error: unknown, path: string): Error {
-    const code = error instanceof Error && 'code' in error ? error.code : undefined;
-    if(code === 'EEXIST') {
+function copyWriteError(failure: FileSystemFailureInterface, path: string): Error {
+    const cause = new OutcomeFailureError(failure);
+    if(failure.code === 'EEXIST') {
         return new Error(
             `the path ${quoted(path)} lands where another path of the tree was copied, on a disk that doesn't tell their names apart`,
-            { cause: error },
+            { cause },
         );
     }
-    return new GitTreeCopyWriteFailed(`${placeOf(path)} can't be copied: ${errorCauseWithoutPath(error)}`, {
-        cause: error,
+    return new GitTreeCopyWriteFailed(`${placeOf(path)} can't be copied: ${fileSystemFailureSystemWords(failure)}`, {
+        cause,
     });
 }
 
 // Makes a directory only the run can write until the copy is done, refusing one already there.
 function makeCopiedDirectory(full: string, path: string): void {
-    try {
-        NodeFileSystem.mkdirSync(full, { mode: 0o700 });
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        throw copyWriteError(error, path);
+    const made = Directory.create(full, { permissions: 0o700, onlyIfMissing: true });
+    if(made.outcome === 'Failure') {
+        throw copyWriteError(made, path);
     }
 }
 
-// Copies a file new with content, refusing anything already at its path and never writing through a link, then takes
-// its write permission away.
+/*
+ * Copies a file new with content, refusing anything already at its path, which a link there is too, so nothing is ever
+ * written through one, and sets its permissions exactly through the file it wrote, as the copy's read-only files take.
+ */
 function writeCopiedFile(content: Uint8Array, full: string, path: string, permissions: number): void {
-    let descriptor: number;
-    try {
-        descriptor = NodeFileSystem.openSync(
-            full,
-            NodeFileSystem.constants.O_WRONLY |
-                NodeFileSystem.constants.O_CREAT |
-                NodeFileSystem.constants.O_EXCL |
-                NodeFileSystem.constants.O_NOFOLLOW,
-            0o600,
-        );
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        throw copyWriteError(error, path);
-    }
-    try {
-        let written = 0;
-        while(written < content.length) {
-            written += NodeFileSystem.writeSync(descriptor, content, written);
-        }
-        NodeFileSystem.fchmodSync(descriptor, permissions);
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        throw copyWriteError(error, path);
-    }
-    finally {
-        NodeFileSystem.closeSync(descriptor);
+    const written = File.write(full, content, { onlyIfMissing: true, permissions, exactPermissions: true });
+    if(written.outcome === 'Failure') {
+        throw copyWriteError(written, path);
     }
 }
 
@@ -1253,12 +1196,9 @@ function writeCopiedLink(targetBytes: Uint8Array, full: string, path: string): v
     if(target === undefined || target === '' || target.includes('\0')) {
         throw new Error(`the link ${quoted(path)} points at a target that isn't a path`);
     }
-    try {
-        NodeFileSystem.symlinkSync(target, full);
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        throw copyWriteError(error, path);
+    const linked = File.createSymbolicLink(target, full);
+    if(linked.outcome === 'Failure') {
+        throw copyWriteError(linked, path);
     }
 }
 
@@ -1423,14 +1363,12 @@ export function copyCommitTree(
     copyTree(treeOf(commit, readKind(own, commit, 'Commit')), destination, '', 0);
     // A directory made read-only can still have its mode changed, so the order is free; the deepest go first.
     for(const directory of directories.toReversed()) {
-        try {
-            NodeFileSystem.chmodSync(directory, copiedDirectoryPermissions);
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            throw new GitTreeCopyWriteFailed(`a directory can't be made read-only: ${errorCauseWithoutPath(error)}`, {
-                cause: error,
-            });
+        const madeReadOnly = File.setPermissions(directory, copiedDirectoryPermissions);
+        if(madeReadOnly.outcome === 'Failure') {
+            throw new GitTreeCopyWriteFailed(
+                `a directory can't be made read-only: ${fileSystemFailureSystemWords(madeReadOnly)}`,
+                { cause: new OutcomeFailureError(madeReadOnly) },
+            );
         }
     }
 }
@@ -1438,21 +1376,15 @@ export function copyCommitTree(
 // Gives directory, and each directory under it, its owner's write permission back, so a copied tree, read-only, can be
 // removed. A link is never followed, so nothing outside the tree is touched; a path that isn't there changes nothing.
 export function makeCopiedTreeWritable(directory: string): void {
-    let information: NodeFileSystem.Stats;
-    try {
-        information = NodeFileSystem.lstatSync(directory);
-    }
-    catch(error) {
-        if(isFileNotFoundError(error)) {
-            return;
-        }
-        throw error;
-    }
-    if(!information.isDirectory()) {
+    const information = File.status(directory, { followSymbolicLinks: false });
+    if(information.outcome === 'Failure' && information.code === 'ENOENT') {
         return;
     }
-    NodeFileSystem.chmodSync(directory, 0o700);
-    for(const name of NodeFileSystem.readdirSync(directory)) {
-        makeCopiedTreeWritable(NodePath.join(directory, name));
+    if(requireSuccessOutcome(information).type !== 'Directory') {
+        return;
+    }
+    requireSuccessOutcome(File.setPermissions(directory, 0o700));
+    for(const entry of requireSuccessOutcome(Directory.list(directory)).entries) {
+        makeCopiedTreeWritable(NodePath.join(directory, entry.name));
     }
 }

@@ -51,6 +51,14 @@ export function runWithFileSystemPolicy<Result>(policy: FileSystemPolicyInterfac
     return policies.run(policy, work);
 }
 
+/*
+ * Runs work outside every policy, as the runner itself makes a case's temporary directories while the case runs: the
+ * seal's own work, which a case's policy would judge as a write outside the case. Nothing a case does goes through here.
+ */
+export function runOutsideFileSystemPolicy<Result>(work: () => Result): Result {
+    return policies.exit(work);
+}
+
 // The real path of as much of path as exists, with the rest joined on after it, so a path not yet written compares by
 // the real directory it would land in. A symbolic link in the part that exists is followed, as the system would.
 function realPathAsFarAsExists(path: string): string {

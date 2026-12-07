@@ -6,6 +6,10 @@
  * Adamic can be held to the same text.
  */
 
+// Dependencies - Node
+import * as NodeOperatingSystem from 'node:os';
+import * as NodeUtil from 'node:util';
+
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 
@@ -153,6 +157,23 @@ export interface FileSystemFailureDescriptionInterface {
 // names a path relative to a project rather than the machine's own path the failure carries.
 export function fileSystemFailureCause(failure: FileSystemFailureInterface): string {
     return failureWords(failure.failure, failure.code);
+}
+
+// The number the system gives each error code it names, as `ENOENT` is 2.
+const systemErrorNumbers: ReadonlyMap<string, number> = new Map(Object.entries(NodeOperatingSystem.constants.errno));
+
+/*
+ * What the system itself says for a failure's code, as Node writes it in an error's message: "no such file or directory"
+ * for `ENOENT`, where the failure's own message says "no such file". A message that quotes the system's words, as git's
+ * do, reads them here. A failure with no system code, as the seal's refusal, says its own words.
+ */
+export function fileSystemFailureSystemWords(failure: FileSystemFailureInterface): string {
+    const number = failure.code === undefined ? undefined : systemErrorNumbers.get(failure.code);
+    if(number === undefined) {
+        return failureWords(failure.failure, failure.code);
+    }
+    // Node takes the negative number libuv uses, where the system's own is positive.
+    return NodeUtil.getSystemErrorMessage(-number);
 }
 
 // A failure the module names itself, as File.remove names IsDirectory when the system says `EPERM` for a directory.

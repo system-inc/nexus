@@ -1,25 +1,30 @@
 // Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
 import * as NodeUrl from 'node:url';
 
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
 function standardStreamsShareDestination(): boolean {
-    try {
-        const output = NodeFileSystem.fstatSync(1);
-        const error = NodeFileSystem.fstatSync(2);
-        return output.dev === error.dev && output.ino === error.ino;
-    }
-    catch(error) {
+    const output = File.statusOfDescriptor(1);
+    const error = File.statusOfDescriptor(2);
+    for(const status of [output, error]) {
         // A closed descriptor can't be read, so the two can't be shown to share a place, and the mirror stays.
-        if(isErrorNumberException(error) && error.code === 'EBADF') {
+        if(status.outcome === 'Failure' && status.code === 'EBADF') {
             return false;
         }
-        throw error;
+        if(status.outcome === 'Failure') {
+            throw new OutcomeFailureError(status);
+        }
     }
+    return (
+        output.outcome === 'Success' &&
+        error.outcome === 'Success' &&
+        output.identity.device === error.identity.device &&
+        output.identity.inode === error.identity.inode
+    );
 }
 
 /**

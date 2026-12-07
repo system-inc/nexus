@@ -13,7 +13,11 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
-import { fileSystemPolicyRefusal, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import {
+    fileSystemPolicyRefusal,
+    runOutsideFileSystemPolicy,
+    runWithFileSystemPolicy,
+} from '@nexus/source/file-system/FileSystemPolicy';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -379,6 +383,24 @@ Test.group('FileSystemPolicy', function() {
                 Assert.true(File.missing(outsidePipe));
                 Assert.equal(File.readText(outside), { outcome: 'Success', text: 'theirs' });
                 Assert.count(places.lines, 8);
+            },
+        );
+
+        Test.case(
+            "lets the runner's own work outside every policy through, and tells the case nothing",
+            function(testContext) {
+                const places = sealedPlaces(testContext);
+                const path = NodePath.join(places.outside, 'Made by the runner.txt');
+
+                const written = runSealed(places, 'Refuse', function() {
+                    return runOutsideFileSystemPolicy(function() {
+                        return File.write(path, 'the seal itself');
+                    });
+                });
+
+                Assert.equal(written, { outcome: 'Success' });
+                Assert.empty(places.lines);
+                Assert.equal(File.readText(path), { outcome: 'Success', text: 'the seal itself' });
             },
         );
 

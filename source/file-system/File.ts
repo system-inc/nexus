@@ -43,6 +43,11 @@ export interface FileWriteOptionsInterface {
      * crash after the write answers can lose neither. A directory createDirectories makes is not flushed itself.
      */
     readonly durable?: boolean;
+    /*
+     * Sets permissions exactly, past the process's umask, through the descriptor the write opened, so a link put at the
+     * path afterward can't turn the change onto another file.
+     */
+    readonly exactPermissions?: boolean;
 }
 
 // How File.openWriter and File.openForChild open a file. Either way a file not there is created.
@@ -101,6 +106,22 @@ export interface FileAppenderInterface {
     readonly lengthInBytes: () => number;
     // Closes the file; called again, it answers Success. Appending or cutting after is the caller's defect, so it throws.
     readonly close: () => FileSystemResultType;
+}
+
+// A file open for reading at chosen places, through one descriptor, closed by its owner.
+export interface FileReaderInterface {
+    /*
+     * The bytes of one range, as File.readByteRange reads them: fewer than length when the file ends first, none from at
+     * or past its end. A range that isn't whole numbers no less than zero, or a read after close, is the caller's
+     * defect, so it throws.
+     */
+    readonly readRange: (
+        range: FileByteRangeInterface,
+    ) => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
+    // How long the file is now. Asking after close is the caller's defect, so it throws.
+    readonly sizeInBytes: () => FileSystemResultType<{ readonly sizeInBytes: number }>;
+    // Closes the file. A close the system refuses is let go, since nothing was written.
+    readonly close: () => void;
 }
 
 // A file's identity on its machine, read exactly: the device that holds it and its inode there. Two paths with the same
@@ -340,6 +361,36 @@ export interface FileInterface {
     ) => FileSystemResultType<{ readonly pipe: FilePipeWriterInterface }>;
     // Opens the named pipe at the path for reading without waiting, whether or not anything writes to it.
     readonly openPipeForReading: (path: string) => FileSystemResultType<{ readonly pipe: FilePipeReaderInterface }>;
+    // Opens the file to read ranges of it through one descriptor, as a pack read at many places needs.
+    readonly openReader: (path: string) => FileSystemResultType<{ readonly reader: FileReaderInterface }>;
+    /*
+     * Writes as File.write does, emptying the file first unless append, on a thread of the system's, so the process
+     * goes on while a large file is written.
+     */
+    readonly writeInBackground: (
+        path: string,
+        content: string | Uint8Array,
+        options?: FileOpenOptionsInterface,
+    ) => Promise<FileSystemResultType>;
+    /*
+     * The status of what an open descriptor this process holds names, as standard output's, with its identity. A
+     * descriptor names no path, so the test's seal has none to judge, and a failure names it as 'descriptor 1'.
+     */
+    readonly statusOfDescriptor: (
+        descriptor: number,
+    ) => FileSystemResultType<FileStatusInterface & { readonly identity: FileIdentityInterface }>;
+    // Everything an open descriptor gives until it ends, as standard input's, waiting for its end.
+    readonly readFromDescriptor: (
+        descriptor: number,
+    ) => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
+    /*
+     * Writes content to an open descriptor before it answers, text as UTF-8 and bytes as they are, and answers how many
+     * bytes went: fewer than the content's when the descriptor took only part, as a pipe without room does.
+     */
+    readonly writeToDescriptor: (
+        descriptor: number,
+        content: string | Uint8Array,
+    ) => FileSystemResultType<{ readonly writtenBytes: number }>;
 }
 
 // Reads length bytes at fromByte from an open descriptor, as many as the file holds, into one array.
@@ -403,24 +454,31 @@ function openFlags(options: FileOpenOptionsInterface | undefined): string {
     return `${options?.append === true ? 'a' : 'w'}${options?.onlyIfMissing === true ? 'x' : ''}`;
 }
 
+// Writes content through an open descriptor, then sets exact permissions and flushes it to disk when asked.
+function writeThroughDescriptor(
+    descriptor: number,
+    content: string | Uint8Array,
+    options: FileWriteOptionsInterface,
+): void {
+    NodeFileSystem.writeFileSync(descriptor, content);
+    if(options.exactPermissions === true && options.permissions !== undefined) {
+        NodeFileSystem.fchmodSync(descriptor, options.permissions);
+    }
+    if(options.durable === true) {
+        NodeFileSystem.fsyncSync(descriptor);
+    }
+}
+
 /*
  * Writes content into a new file at path through a descriptor, flushing it to disk when durable, and fails `EEXIST`
  * when something is already there. A file it created and couldn't finish is removed, so no one later takes it for a
  * whole one.
  */
-function writeNewFile(
-    path: string,
-    content: string | Uint8Array,
-    permissions: number | undefined,
-    durable: boolean,
-): void {
-    const descriptor = NodeFileSystem.openSync(path, 'wx', permissions);
+function writeNewFile(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
+    const descriptor = NodeFileSystem.openSync(path, 'wx', options.permissions);
     let written = false;
     try {
-        NodeFileSystem.writeFileSync(descriptor, content);
-        if(durable) {
-            NodeFileSystem.fsyncSync(descriptor);
-        }
+        writeThroughDescriptor(descriptor, content, options);
         written = true;
     }
     finally {
@@ -431,26 +489,30 @@ function writeNewFile(
     }
 }
 
-// Writes content over what the file at path holds, or into a new one, flushing it to disk before it answers.
-function writeDurablyInPlace(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
+/*
+ * Writes content over what the file at path holds, or into a new one, through a descriptor of its own, for a write that
+ * sets exact permissions or flushes to disk before it answers, and then its directory when durable.
+ */
+function writeInPlace(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
     if(options.onlyIfMissing === true) {
-        writeNewFile(path, content, options.permissions, true);
+        writeNewFile(path, content, options);
     }
     else {
         const descriptor = NodeFileSystem.openSync(path, 'w', options.permissions);
         try {
-            NodeFileSystem.writeFileSync(descriptor, content);
-            NodeFileSystem.fsyncSync(descriptor);
+            writeThroughDescriptor(descriptor, content, options);
         }
         finally {
             NodeFileSystem.closeSync(descriptor);
         }
     }
-    flushDirectory(NodePath.dirname(path));
+    if(options.durable === true) {
+        flushDirectory(NodePath.dirname(path));
+    }
 }
 
 // The kind of what a status describes.
-function kindOf(status: NodeFileSystem.Stats): FileKindType {
+function kindOf(status: NodeFileSystem.Stats | NodeFileSystem.BigIntStats): FileKindType {
     if(status.isFile()) {
         return 'File';
     }
@@ -530,6 +592,25 @@ function openNamedPipe(
     return fileSystemFailureOf({ failure: 'NotNamedPipe', code: undefined, operation, path });
 }
 
+// How a failure names a descriptor, where a file's names its path.
+function descriptorName(descriptor: number): string {
+    return `descriptor ${String(descriptor)}`;
+}
+
+// Throws for a range that isn't whole numbers no less than zero, the caller's defect, naming the call that was given it.
+function refuseBadRange(call: string, range: FileByteRangeInterface): void {
+    if(
+        !Number.isSafeInteger(range.fromByte) ||
+        !Number.isSafeInteger(range.length) ||
+        range.fromByte < 0 ||
+        range.length < 0
+    ) {
+        throw new RangeError(
+            `${call} takes whole numbers no less than zero, not ${String(range.fromByte)} and ${String(range.length)}`,
+        );
+    }
+}
+
 // Throws for a call on a named pipe's end after its close, the caller's defect.
 function refuseClosedPipe(closed: boolean, call: string, path: string): void {
     if(closed) {
@@ -560,7 +641,7 @@ function isDirectoryAt(path: string): boolean {
 function writeAtomically(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
     const writingPath = `${path}.${String(process.pid)}.${crypto.randomUUID()}.writing`;
     try {
-        writeNewFile(writingPath, content, options.permissions, options.durable === true);
+        writeNewFile(writingPath, content, options);
         if(options.onlyIfMissing === true) {
             NodeFileSystem.linkSync(writingPath, path);
             NodeFileSystem.rmSync(writingPath, { force: true });
@@ -609,16 +690,7 @@ export const File: FileInterface = {
         path: string,
         range: FileByteRangeInterface,
     ): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
-        if(
-            !Number.isSafeInteger(range.fromByte) ||
-            !Number.isSafeInteger(range.length) ||
-            range.fromByte < 0 ||
-            range.length < 0
-        ) {
-            throw new RangeError(
-                `File.readByteRange takes whole numbers no less than zero, not ${String(range.fromByte)} and ${String(range.length)}`,
-            );
-        }
+        refuseBadRange('File.readByteRange', range);
         const refusal = fileSystemPolicyRefusal('Read', 'File.readByteRange', 'Read', path);
         if(refusal !== undefined) {
             return refusal;
@@ -667,8 +739,8 @@ export const File: FileInterface = {
             if(options?.atomic === true) {
                 writeAtomically(path, content, options);
             }
-            else if(options?.durable === true) {
-                writeDurablyInPlace(path, content, options);
+            else if(options?.durable === true || options?.exactPermissions === true) {
+                writeInPlace(path, content, options);
             }
             else {
                 NodeFileSystem.writeFileSync(path, content, {
@@ -1404,5 +1476,125 @@ export const File: FileInterface = {
                 },
             },
         };
+    },
+    openReader: function(path: string): FileSystemResultType<{ readonly reader: FileReaderInterface }> {
+        const refusal = fileSystemPolicyRefusal('Read', 'File.openReader', 'Read', path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        let descriptor: number;
+        try {
+            descriptor = NodeFileSystem.openSync(path, 'r');
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Read', path);
+        }
+        let closed = false;
+        const refuseClosed = function(call: string): void {
+            if(closed) {
+                throw new BugError(`File.openReader: ${call} ${path} after its reader was closed`);
+            }
+        };
+        return {
+            outcome: 'Success',
+            reader: {
+                readRange: function(
+                    range: FileByteRangeInterface,
+                ): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
+                    refuseBadRange('File.openReader', range);
+                    refuseClosed('read');
+                    try {
+                        return { outcome: 'Success', bytes: readRangeFromDescriptor(descriptor, range) };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        return fileSystemFailure(error, 'Read', path);
+                    }
+                },
+                sizeInBytes: function(): FileSystemResultType<{ readonly sizeInBytes: number }> {
+                    refuseClosed('asked the size of');
+                    try {
+                        return { outcome: 'Success', sizeInBytes: NodeFileSystem.fstatSync(descriptor).size };
+                    }
+                    catch(error) {
+                        rethrowIfBug(error);
+                        return fileSystemFailure(error, 'ReadStatus', path);
+                    }
+                },
+                close: function(): void {
+                    if(!closed) {
+                        closed = true;
+                        closeQuietly(descriptor);
+                    }
+                },
+            },
+        };
+    },
+    writeInBackground: async function(
+        path: string,
+        content: string | Uint8Array,
+        options?: FileOpenOptionsInterface,
+    ): Promise<FileSystemResultType> {
+        const operation = options?.append === true ? 'Append' : 'Write';
+        const refusal = fileSystemPolicyRefusal('Write', 'File.writeInBackground', operation, path);
+        if(refusal !== undefined) {
+            return refusal;
+        }
+        try {
+            await NodeFileSystem.promises.writeFile(path, content, {
+                flag: openFlags(options),
+                ...(options?.permissions === undefined ? {} : { mode: options.permissions }),
+            });
+            return { outcome: 'Success' };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, operation, path);
+        }
+    },
+    statusOfDescriptor: function(
+        descriptor: number,
+    ): FileSystemResultType<FileStatusInterface & { readonly identity: FileIdentityInterface }> {
+        try {
+            // Read as bigints for an exact identity; the times come from the nanoseconds, so none is lost to rounding.
+            const status = NodeFileSystem.fstatSync(descriptor, { bigint: true });
+            return {
+                outcome: 'Success',
+                type: kindOf(status),
+                sizeInBytes: Number(status.size),
+                accessedAtInMilliseconds: Number(status.atimeNs) / 1_000_000,
+                modifiedAtInMilliseconds: Number(status.mtimeNs) / 1_000_000,
+                permissions: Number(status.mode & 0o7777n),
+                identity: { device: status.dev, inode: status.ino },
+            };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'ReadStatus', descriptorName(descriptor));
+        }
+    },
+    readFromDescriptor: function(
+        descriptor: number,
+    ): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
+        try {
+            return { outcome: 'Success', bytes: NodeFileSystem.readFileSync(descriptor) };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Read', descriptorName(descriptor));
+        }
+    },
+    writeToDescriptor: function(
+        descriptor: number,
+        content: string | Uint8Array,
+    ): FileSystemResultType<{ readonly writtenBytes: number }> {
+        try {
+            return { outcome: 'Success', writtenBytes: NodeFileSystem.writeSync(descriptor, bytesOf(content)) };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Write', descriptorName(descriptor));
+        }
     },
 };
