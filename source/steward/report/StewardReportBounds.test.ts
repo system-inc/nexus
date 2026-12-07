@@ -38,7 +38,6 @@ import {
     refusedAtObject,
     TestsStarted,
 } from '@nexus/source/steward/report/tests/StewardTestReportTexts';
-import type { ReportFormInterface } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { FileForm, LogForm, readReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -406,24 +405,17 @@ const unitObject: StewardReportObjectType = {
     why: 'its imports changed',
 };
 
-const countRows: readonly {
-    readonly name: string;
-    readonly object: StewardReportObjectType;
-    readonly bound: number;
-}[] = [
-    { name: 'the 10,001st UnitEnded', object: unitObject, bound: 10000 },
-    { name: 'the 1,001st Finding', object: findingObject(9, false), bound: 1000 },
-    { name: 'the 101st Failure', object: failureObject, bound: 100 },
-];
-
 // A writer refuses the object a reader would, naming no field, and the report goes on.
 Test.table(
     "a writer refuses an object past its type's count",
-    countRows.flatMap(function(row) {
-        return [LogForm, FileForm].map(function(form: ReportFormInterface) {
-            return { ...row, name: `${row.name} ${form.name === 'Log' ? 'on a log' : 'in a file'}`, form };
-        });
-    }),
+    [
+        { name: 'the 10,001st UnitEnded on a log', object: unitObject, bound: 10000, form: LogForm },
+        { name: 'the 10,001st UnitEnded in a file', object: unitObject, bound: 10000, form: FileForm },
+        { name: 'the 1,001st Finding on a log', object: findingObject(9, false), bound: 1000, form: LogForm },
+        { name: 'the 1,001st Finding in a file', object: findingObject(9, false), bound: 1000, form: FileForm },
+        { name: 'the 101st Failure on a log', object: failureObject, bound: 100, form: LogForm },
+        { name: 'the 101st Failure in a file', object: failureObject, bound: 100, form: FileForm },
+    ],
     function(_, row) {
         const sink = new MemoryByteSink();
         const writer = row.form.newWriter(sink);
