@@ -5,7 +5,7 @@
  * the call threw, writes requireSuccessOutcome(File.readText(path)).text: the success with its fields, or an
  * OutcomeFailureError carrying the failure and its message, one call wide.
  *
- * An OutcomeFailureError is no defect (see Defect.ts): the world said no, the disk or a server or a program, and the
+ * An OutcomeFailureError is no bug (see Bug.ts): the world said no, the disk or a server or a program, and the
  * code was right to ask. A boundary that must take everything handles it as any failure.
  */
 

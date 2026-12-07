@@ -1,0 +1,69 @@
+/*
+ * Telling a bug from a failure. A failure is the world saying no: a file that isn't there, a server that didn't
+ * answer, text that isn't what was asked for. A bug is the code being wrong: a broken claim (an AssertionError), a
+ * value used as what it isn't (TypeError), a name that isn't there (ReferenceError), code that doesn't parse
+ * (SyntaxError), a number out of the range the code meant to keep it in (RangeError), or an error of a class that
+ * extends BugError. No catch means to handle a bug, so a catch that must take everything, a real boundary or a cleanup,
+ * calls rethrowIfBug first and handles only what comes back.
+ *
+ * Some builtins throw these kinds for ordinary failures: the platform's fetch says a server it couldn't reach with a
+ * TypeError, and JSON.parse says text that isn't JSON with a SyntaxError. Those are read through nexus's own calls,
+ * requestText and parseJson, which answer them as values, so a catch never needs to take them.
+ *
+ * A kind is read by its name and a BugError by its `bug` field, never by instanceof, so an error made in another realm
+ * (a vm context, a worker, a test runner's sandbox) is read the same as one made here, as isErrorNumberException reads
+ * them.
+ */
+
+// The names of the error kinds that are bugs whatever threw them.
+const bugNames: ReadonlySet<string> = new Set([
+    'AssertionError',
+    'TypeError',
+    'ReferenceError',
+    'SyntaxError',
+    'RangeError',
+]);
+
+/**
+ * An error that says the code is wrong, for a kind of bug that needs its own class. Extend it, and the error is a bug
+ * wherever it is caught. A claim that something can't happen is Assert's, which throws an AssertionError, also a bug.
+ *
+ * @example
+ * class SchemaDriftError extends BugError {}
+ */
+export class BugError extends Error {
+    // How isBug knows this class from any other, in this realm or another.
+    readonly bug = true;
+
+    constructor(message: string) {
+        super(message);
+        this.name = new.target.name;
+    }
+}
+
+/**
+ * Whether a thrown value is a bug: an error of a bug's kind, or one whose `bug` field is true, as every BugError's is.
+ * Anything else, an error or not, is a failure a catch may handle.
+ */
+export function isBug(value: unknown): boolean {
+    if(!Error.isError(value)) {
+        return false;
+    }
+    return bugNames.has(value.name) || ('bug' in value && value.bug === true);
+}
+
+/**
+ * The first call in a catch that must take everything: a bug goes on up, the same error and not a new one, and any
+ * other value comes back for the catch to handle.
+ *
+ * @example
+ * catch(error) {
+ *     rethrowIfBug(error);
+ *     log(`one item failed: ${errorMessage(error)}`);
+ * }
+ */
+export function rethrowIfBug(error: unknown): void {
+    if(isBug(error)) {
+        throw error;
+    }
+}

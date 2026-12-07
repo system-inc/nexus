@@ -5,7 +5,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { isDefect } from '@nexus/source/errors/Defect';
+import { isBug } from '@nexus/source/errors/Bug';
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Test } from '@nexus/source/testing/Test';
@@ -38,10 +38,10 @@ Test.group('requireSuccessOutcome', function() {
         },
     );
 
-    Test.case('throws a failure that is no defect, for a boundary to handle as any failure', function() {
+    Test.case('throws a failure that is no bug, for a boundary to handle as any failure', function() {
         const thrown = Assert.throws(function() {
             requireSuccessOutcome({ outcome: 'Failure', message: 'the server said no' });
         });
-        Assert.false(isDefect(thrown));
+        Assert.false(isBug(thrown));
     });
 });
