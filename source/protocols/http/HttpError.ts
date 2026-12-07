@@ -2,7 +2,9 @@
 import { BaseErrorSerializer } from '@nexus/source/errors/BaseErrorSerializer';
 import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { HttpHeaderContentType } from '@nexus/source/protocols/http/HttpHeaders';
+import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
 import { isMediaTypeJson, isMediaTypeText } from '@nexus/source/protocols/http/MediaType';
+import { parseJson } from '@nexus/source/structured-text/json/Json';
 
 export class HttpError extends Error {
     // The HTTP headers of the response.
@@ -94,24 +96,20 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
     let cause;
     let message: string | undefined;
     const mediaType = response.headers.get(HttpHeaderContentType) ?? '';
+    // A body that can't be read, or doesn't parse as the JSON it claims, leaves the error without a cause; the status
+    // still says what failed.
     if(isMediaTypeJson(mediaType)) {
-        try {
-            const responseJson: unknown = await response.json();
-            cause = new BaseErrorSerializer(responseJson).error;
-            message = messageFromHttpErrorBody(responseJson);
-        }
-        catch {
-            // A body that does not parse as the JSON it claims leaves the error without a cause; the status still
-            // says what failed.
+        const responseText = await responseBodyText(response);
+        const parsed = responseText === undefined ? undefined : parseJson(responseText, 'the error response body');
+        if(parsed?.outcome === 'Parsed') {
+            cause = new BaseErrorSerializer(parsed.value).error;
+            message = messageFromHttpErrorBody(parsed.value);
         }
     }
     else if(isMediaTypeText(mediaType)) {
-        try {
-            const responseText = await response.text();
+        const responseText = await responseBodyText(response);
+        if(responseText !== undefined) {
             cause = new BaseErrorSerializer(responseText).error;
-        }
-        catch {
-            // An unreadable body leaves the error without a cause; the status still says what failed.
         }
     }
 

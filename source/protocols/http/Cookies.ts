@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import type { SetCookieOptions } from '@nexus/source/protocols/http/SetCookie';
 import { decryptData } from '@nexus/source/security/cryptography/Decryption';
 import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
@@ -35,11 +36,13 @@ export namespace Cookies {
             return undefined;
         }
 
-        // Try to parse the cookie
+        // Try to parse the cookie. A parser answers undefined for a value it can't read; one that throws is reported
+        // and the cookie treated as absent, and a bug in it goes on up.
         try {
             return parser(cookie);
         }
         catch(error) {
+            rethrowIfBug(error);
             console.error(`Error parsing cookie ${name}: `, error);
             return undefined;
         }
@@ -84,11 +87,13 @@ export namespace Cookies {
             return undefined;
         }
 
-        // Try to parse the cookie
+        // Try to parse the cookie. A parser answers undefined for a value it can't read; one that throws is reported
+        // and the cookie treated as absent, and a bug in it goes on up.
         try {
             return parser(cookie);
         }
         catch(error) {
+            rethrowIfBug(error);
             console.error(`Error parsing cookie ${name}: `, error);
             return undefined;
         }

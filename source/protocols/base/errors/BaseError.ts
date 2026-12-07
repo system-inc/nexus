@@ -5,6 +5,8 @@ import { isBaseErrorData } from '@nexus/source/errors/types/BaseErrorData';
 import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
 import { BaseErrorIdentifierKeys } from '@nexus/source/protocols/base/errors/BaseErrorIdentifiers';
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
+import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
+import { parseJson } from '@nexus/source/structured-text/json/Json';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
 // live in BaseErrorIdentifiers beside this file.
@@ -113,19 +115,18 @@ export class BaseError extends Error {
 
     // Helper: Create BaseError from fetch Response with sane defaults
     static async fromResponse(response: Response): Promise<BaseError> {
-        try {
-            // Attempt to parse JSON error body as BaseErrorData
-            const json = await response.json<BaseErrorDataInterface>();
-            return new BaseError(json);
+        // The error body as BaseErrorData, when it can be read and is JSON of that shape
+        const text = await responseBodyText(response);
+        const parsed = text === undefined ? undefined : parseJson(text, 'the error response body', isBaseErrorData);
+        if(parsed?.outcome === 'Parsed') {
+            return new BaseError(parsed.value);
         }
-        catch {
-            // Fallback: Create BaseError with defaults from Response
-            return new BaseError({
-                name: 'HTTPError',
-                statusCode: response.status,
-                message: `HTTP request failed with status ${response.status} ${response.statusText}.`,
-            });
-        }
+        // Fallback: Create BaseError with defaults from Response
+        return new BaseError({
+            name: 'HTTPError',
+            statusCode: response.status,
+            message: `HTTP request failed with status ${response.status} ${response.statusText}.`,
+        });
     }
 
     // Static method: Check if error is an authentication error

@@ -153,11 +153,31 @@ function requestFailure(
     };
 }
 
+// Whether the caller's stop ended the request. An aborted signal ends it with its reason, whatever the caller made it,
+// so the caller's stop is known by being aborted with that very reason.
+function isStoppedByCaller(error: unknown, options: HttpRequestOptionsInterface): boolean {
+    return options.stop?.aborted === true && (error === options.stop.reason || isAbortNamed(error, 'AbortError'));
+}
+
 /*
- * The failure a thrown value means, while asking (status undefined) or while reading the body (its status given), or
- * the value thrown on when it is no failure of the network's: a fetchable's own bug, or a request fetch can't make,
- * such as a body on a `GET`, is the caller's defect.
+ * Whether a thrown value is a failure of the network's, while asking (status undefined) or while reading the body (its
+ * status given): the caller's stop, the timeout by the TimeoutError its signal aborts with, or a TypeError a fetch says
+ * one in. Anything else is no failure of the network's: a fetchable's own bug, or a request fetch can't make, such as a
+ * body on a `GET`, is the caller's defect.
  */
+function isRequestFailure(error: unknown, options: HttpRequestOptionsInterface, status: number | undefined): boolean {
+    if(isStoppedByCaller(error, options) || isAbortNamed(error, 'TimeoutError')) {
+        return true;
+    }
+    if(!(error instanceof TypeError)) {
+        return false;
+    }
+    // A fetch says a request it couldn't make, for a reason of the network's, in its own words, and a body cut off as
+    // "terminated"; any other TypeError while asking is one fetch raised for what it was given.
+    return codeOf(error) === 'ERR_INVALID_URL' || status !== undefined || unreachableMessages.has(error.message);
+}
+
+// The failure a thrown value means, for one isRequestFailure holds for.
 function failureOfThrown(
     error: unknown,
     url: string | URL,
@@ -165,25 +185,15 @@ function failureOfThrown(
     status: number | undefined,
 ): HttpRequestFailureInterface {
     const statusDetail = status === undefined ? {} : { status };
-    // An aborted signal ends the request with its reason, whatever the caller made it, so the caller's stop is known by
-    // being aborted with that very reason, and the timeout by the TimeoutError its signal aborts with.
-    if(options.stop?.aborted === true && (error === options.stop.reason || isAbortNamed(error, 'AbortError'))) {
+    if(isStoppedByCaller(error, options)) {
         return requestFailure('Stopped', url, statusDetail);
     }
     if(isAbortNamed(error, 'TimeoutError')) {
         return requestFailure('TimedOut', url, statusDetail);
     }
-    if(!(error instanceof TypeError)) {
-        throw error;
-    }
     const code = codeOf(error);
     if(code === 'ERR_INVALID_URL') {
         return requestFailure('InvalidUrl', url, {});
-    }
-    // A fetch says a request it couldn't make, for a reason of the network's, in its own words, and a body cut off as
-    // "terminated"; any other TypeError is one fetch raised for what it was given.
-    if(status === undefined && !unreachableMessages.has(error.message)) {
-        throw error;
     }
     if(status !== undefined) {
         return requestFailure('BodyInterrupted', url, { status, ...(code === undefined ? {} : { code }) });
@@ -219,13 +229,45 @@ async function requestAndRead<Body>(
         response = await (fetchable ?? globalThis).fetch(url, { ...init, ...(signal === undefined ? {} : { signal }) });
     }
     catch(error) {
-        return failureOfThrown(error, url, options, undefined);
+        if(isRequestFailure(error, options, undefined)) {
+            return failureOfThrown(error, url, options, undefined);
+        }
+        throw error;
     }
     try {
         return { outcome: 'Success', body: await read(response), response };
     }
     catch(error) {
-        return failureOfThrown(error, url, options, response.status);
+        if(isRequestFailure(error, options, response.status)) {
+            return failureOfThrown(error, url, options, response.status);
+        }
+        throw error;
+    }
+}
+
+/**
+ * The body of a response already in hand as text, or undefined when it can't be read: it was read before, the
+ * connection ended before it did, or the request it answers was stopped or timed out. For a caller given a Response
+ * rather than asking for one, as an error built from a failed answer is.
+ *
+ * @example
+ * const text = await responseBodyText(response);
+ * if(text === undefined) return new HttpError(response.status, response.statusText);
+ */
+export async function responseBodyText(response: Response): Promise<string | undefined> {
+    if(response.bodyUsed) {
+        return undefined;
+    }
+    try {
+        return await response.text();
+    }
+    catch(error) {
+        // The try holds only the platform's read of the body, which says a body cut off with a TypeError, and a stop or
+        // a timeout with the abort its signal ends with.
+        if(error instanceof TypeError || isAbortNamed(error, 'AbortError') || isAbortNamed(error, 'TimeoutError')) {
+            return undefined;
+        }
+        throw error;
     }
 }
 

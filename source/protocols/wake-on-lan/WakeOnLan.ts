@@ -8,6 +8,7 @@ import * as NodeOperatingSystem from 'node:os';
 
 // Dependencies - Nexus
 import { hexToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorFromUnknown } from '@nexus/source/errors/ThrownValue';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
 
@@ -116,23 +117,31 @@ export class WakeOnLanSender {
     }
 
     /*
-     * Sends the packet to every address at once and settles when each send has. It never rejects: a broadcast one
-     * interface can't carry (a VPN tunnel, say) fails on its own while the rest go out, so the result says which
-     * left and which didn't, and the caller decides whether that is enough.
+     * Sends the packet to every address at once and settles when each send has. It never rejects for a failure: a
+     * broadcast one interface can't carry (a VPN tunnel, say) fails on its own while the rest go out, so the result
+     * says which left and which didn't, and the caller decides whether that is enough. A bug goes on up.
      */
     async send(): Promise<WakeOnLanSendResultInterface> {
         const outcomes = await Promise.all(
             this.addresses.map(
                 (address) =>
                     new Promise<{ address: string; error: Error | null }>((resolve) => {
-                        // Node refuses a bad port or address by throwing here rather than through the callback
+                        // Node refuses a bad port, or a socket already closed, by throwing here rather than through
+                        // the callback, each with its code
                         try {
                             this.socket.send(this.magicPacket, this.port, address, function(error) {
                                 resolve({ address, error: error === null ? null : errorFromUnknown(error) });
                             });
                         }
                         catch(error) {
-                            resolve({ address, error: errorFromUnknown(error) });
+                            if(
+                                isErrorNumberException(error) &&
+                                (error.code === 'ERR_SOCKET_BAD_PORT' || error.code === 'ERR_SOCKET_DGRAM_NOT_RUNNING')
+                            ) {
+                                resolve({ address, error });
+                                return;
+                            }
+                            throw error;
                         }
                     }),
             ),

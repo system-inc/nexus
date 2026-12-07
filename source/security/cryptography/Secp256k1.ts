@@ -259,27 +259,40 @@ export function secp256k1PointFromX(x: bigint, yParity: number): Secp256k1PointI
 }
 
 /*
+ * What secp256k1PointFromBytes throws for bytes that are no public key: its own class, not a RangeError, since the
+ * bytes are input from outside and a RangeError says the code is wrong.
+ */
+export class Secp256k1PointBytesError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'Secp256k1PointBytesError';
+    }
+}
+
+/*
  * A public key's point from its `SEC 1` encoding: 65 bytes uncompressed (0x04, x, y) or 33 compressed
- * (0x02 or 0x03 by y's parity, then x). Throws for anything that isn't a point on the curve, so a
- * caller never verifies against a key an attacker shaped off the curve.
+ * (0x02 or 0x03 by y's parity, then x). Throws a Secp256k1PointBytesError for anything that isn't a
+ * point on the curve, so a caller never verifies against a key an attacker shaped off the curve.
  */
 export function secp256k1PointFromBytes(bytes: Uint8Array): Secp256k1PointInterface {
     if(bytes.length === 65 && bytes[0] === 0x04) {
         const x = bytesToBigInt(bytes.subarray(1, 33));
         const y = bytesToBigInt(bytes.subarray(33, 65));
         if(x >= Secp256k1FieldPrime || y >= Secp256k1FieldPrime || fieldMultiply(y, y) !== curveRightSide(x)) {
-            throw new RangeError('Those bytes are not a point on secp256k1.');
+            throw new Secp256k1PointBytesError('Those bytes are not a point on secp256k1.');
         }
         return { x, y, z: 1n };
     }
     if(bytes.length === 33 && (bytes[0] === 0x02 || bytes[0] === 0x03)) {
         const point = secp256k1PointFromX(bytesToBigInt(bytes.subarray(1)), bytes[0] === 0x03 ? 1 : 0);
         if(point === null) {
-            throw new RangeError('Those bytes are not a point on secp256k1.');
+            throw new Secp256k1PointBytesError('Those bytes are not a point on secp256k1.');
         }
         return point;
     }
-    throw new RangeError('A secp256k1 public key is 65 bytes starting 0x04, or 33 starting 0x02 or 0x03.');
+    throw new Secp256k1PointBytesError(
+        'A secp256k1 public key is 65 bytes starting 0x04, or 33 starting 0x02 or 0x03.',
+    );
 }
 
 // A point's `SEC 1` encoding, 65 bytes uncompressed by default or 33 compressed. Throws for infinity.
@@ -438,8 +451,11 @@ export function secp256k1Verify(
     try {
         publicPoint = secp256k1PointFromBytes(publicKey);
     }
-    catch {
-        return false;
+    catch(error) {
+        if(error instanceof Secp256k1PointBytesError) {
+            return false;
+        }
+        throw error;
     }
     const inverse = modularInverse(signature.s, Secp256k1CurveOrder);
     const sum = secp256k1PointAdd(
