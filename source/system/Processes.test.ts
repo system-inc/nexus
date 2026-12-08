@@ -1,9 +1,14 @@
-// Holds Processes to what it reads of ps, by fixed listings for the reading and by a child of this test's own for
-// the machine's processes.
+// Holds Processes to what it reads of ps and lsof, by fixed listings for the reading and by a child of this test's own
+// for the machine's processes.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { Processes, processesFromListing } from '@nexus/source/system/Processes';
+import {
+    namesUnixSocket,
+    Processes,
+    processesFromListing,
+    processIdentifiersHoldingFiles,
+} from '@nexus/source/system/Processes';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -54,6 +59,106 @@ Test.group('processesFromListing', function() {
             failure: 'Unreadable',
             message: "cannot list the processes: ps wrote '  12 not a process'",
         });
+    });
+});
+
+// What `lsof -n -P -w -U -F pn` wrote on macOS: a server holding its socket's path on three descriptors, the one it
+// listens on and two it accepted, beside processes holding other sockets and the peer addresses macOS gives a client.
+const recordedUnixSocketFields = [
+    'p425',
+    'f6',
+    'n->0xf855d026e4778cd9',
+    'p2310',
+    'f6',
+    'n/Users/someone/.colima/_lima/_networks/user-v2/user-v2_ep.sock',
+    'f10',
+    'n->0x149e8e6a092db6c2',
+    'p83129',
+    'f7',
+    'n->0xb5bf9eeb99632403',
+    'f20',
+    'n/private/tmp/codex-daemon-501/41576157df1f',
+    'f31',
+    'n/private/tmp/codex-daemon-501/41576157df1f',
+    'f36',
+    'n/private/tmp/codex-daemon-501/41576157df1f',
+    'p16907',
+    'f12',
+    'n->0x0e05a3b0b2a12bb5',
+    '',
+].join('\n');
+
+// What `lsof -n -P -w -iTCP:2472 -sTCP:LISTEN -F pn` wrote: one server listening on IPv4 and IPv6 alike.
+const recordedTcpListenerFields = ['p8524', 'f13', 'n*:2472', 'f14', 'n[::1]:2472', ''].join('\n');
+
+Test.group('processIdentifiersHoldingFiles', function() {
+    Test.case('names each process holding the file once, however many descriptors it holds it on', function() {
+        Assert.equal(
+            processIdentifiersHoldingFiles(recordedUnixSocketFields, function(name) {
+                return name === '/private/tmp/codex-daemon-501/41576157df1f';
+            }),
+            { outcome: 'Success', processIdentifiers: [83129] },
+        );
+    });
+
+    Test.case('names every process a listener on a port, each once, in the order listed', function() {
+        Assert.equal(
+            processIdentifiersHoldingFiles(`${recordedTcpListenerFields}p9001\nf3\nn127.0.0.1:2472\n`, function() {
+                return true;
+            }),
+            { outcome: 'Success', processIdentifiers: [8524, 9001] },
+        );
+    });
+
+    Test.case('answers no process for a listing with nothing in it, as lsof writes when nothing matches', function() {
+        Assert.equal(
+            processIdentifiersHoldingFiles('', function() {
+                return true;
+            }),
+            { outcome: 'Success', processIdentifiers: [] },
+        );
+    });
+
+    Test.case('answers no process when no file is the one asked for', function() {
+        Assert.equal(
+            processIdentifiersHoldingFiles(recordedUnixSocketFields, function(name) {
+                return name === '/tmp/nothing.sock';
+            }),
+            { outcome: 'Success', processIdentifiers: [] },
+        );
+    });
+
+    Test.table(
+        'answers Unreadable for a line that is no field of lsof, naming the line',
+        [
+            { name: 'a process id that is no number', fields: 'pabc\nn/tmp/a.sock\n', line: 'pabc' },
+            { name: 'a file before any process', fields: 'f3\nn/tmp/a.sock\n', line: 'f3' },
+            { name: 'a line that names no kind', fields: 'p12\n f3\n', line: ' f3' },
+        ],
+        function(_, row) {
+            Assert.equal(
+                processIdentifiersHoldingFiles(row.fields, function() {
+                    return true;
+                }),
+                {
+                    outcome: 'Failure',
+                    failure: 'Unreadable',
+                    message: `cannot list the processes: lsof wrote '${row.line}'`,
+                },
+            );
+        },
+    );
+});
+
+Test.group('namesUnixSocket', function() {
+    Test.case("reads macOS's bare path and Linux's path with the socket's kind after it", function() {
+        Assert.true(namesUnixSocket('/run/app.sock', '/run/app.sock'));
+        Assert.true(namesUnixSocket('/run/app.sock type=STREAM (LISTEN)', '/run/app.sock'));
+    });
+
+    Test.case('refuses a path that only begins the same way', function() {
+        Assert.false(namesUnixSocket('/run/app.sock.old', '/run/app.sock'));
+        Assert.false(namesUnixSocket('->0xb5bf9eeb99632403', '/run/app.sock'));
     });
 });
 
@@ -114,6 +219,17 @@ Test.group('Processes', function() {
             Assert.throws(
                 function() {
                     return Processes.find(processIdentifier);
+                },
+                { name: 'RangeError' },
+            );
+        }
+    });
+
+    Test.case('throws a RangeError for a number that names no TCP port, before asking lsof', function() {
+        for(const port of [0, -1, 65536, 80.5, Number.NaN]) {
+            Assert.throws(
+                function() {
+                    return Processes.listeningOnTcpPort(port);
                 },
                 { name: 'RangeError' },
             );
