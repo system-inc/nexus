@@ -12,6 +12,30 @@ interface SnapshotEventsInterface {
     tick: void;
 }
 
+// A hub's own state, and a later evaluation's reshaped one, which its guard tells apart from the first.
+interface GateStateInterface {
+    readonly lastVersion: number;
+}
+
+interface ReshapedGateStateInterface {
+    readonly lastSerialized: string | null;
+}
+
+function isGateState(value: unknown): value is GateStateInterface {
+    return (
+        typeof value === 'object' && value !== null && 'lastVersion' in value && typeof value.lastVersion === 'number'
+    );
+}
+
+function isReshapedGateState(value: unknown): value is ReshapedGateStateInterface {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'lastSerialized' in value &&
+        (value.lastSerialized === null || typeof value.lastSerialized === 'string')
+    );
+}
+
 type SnapshotFeedType = (hub: EventHubInterface<SnapshotEventsInterface>, start: EventHubFeedStartType) => () => void;
 
 // Feeds that record each start, with why, and each stop, in one list, so a case reads the order they came in.
@@ -199,6 +223,101 @@ Test.group('processEventHub', function() {
             { name: 'TypeError', message: /the feed is wrong/u },
         );
         Assert.equal(hub.listenerCount(), 0);
+    });
+
+    Test.case('carries its state across a reload whose guard takes what was held', function() {
+        const holder = {};
+        const before = processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 0 }, isState: isGateState },
+        });
+        const stopListening = before.listen('tick', function() {
+            // Only the count of listeners is read.
+        });
+        before.setState({ lastVersion: 3 });
+
+        const after = processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 0 }, isState: isGateState },
+        });
+
+        Assert.equal(after.state(), { lastVersion: 3 }, 'the state the first evaluation left');
+        after.setState({ lastVersion: 4 });
+        Assert.equal(before.state(), { lastVersion: 4 }, 'one state, so what either sets the other reads');
+        Assert.equal(after.listenerCount(), 1, 'the listener from before is still on the emitter');
+        stopListening();
+    });
+
+    Test.case('starts its state fresh on a reload whose guard refuses what was held', function() {
+        const holder = {};
+        const before = processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 0 }, isState: isGateState },
+        });
+        const heard: number[] = [];
+        before.listen('snapshot', function(snapshot) {
+            heard.push(snapshot.version);
+        });
+        before.setState({ lastVersion: 3 });
+
+        const after = processEventHub<SnapshotEventsInterface, ReshapedGateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastSerialized: null }, isState: isReshapedGateState },
+        });
+        after.emit('snapshot', { version: 1 });
+
+        Assert.equal(after.state(), { lastSerialized: null }, 'the new evaluation starts from its own initial state');
+        Assert.equal(before.state(), { lastVersion: 0 }, 'the code from before reads its own shape, never the new one');
+        Assert.equal(heard, [1], 'the listener from before still hears the hub');
+        Assert.equal(after.listenerCount(), 1);
+    });
+
+    Test.case('hands its state to the feed through the hub', function() {
+        const holder = {};
+        const fedVersions: number[] = [];
+        processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 5 }, isState: isGateState },
+        });
+        const after = processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 0 }, isState: isGateState },
+            feed: function(fedHub) {
+                fedVersions.push(fedHub.state().lastVersion);
+                return function() {
+                    // Nothing to stop: the feed read the state once as it started.
+                };
+            },
+        });
+
+        after.listen('tick', function() {
+            // Only the feed's start is read.
+        })();
+
+        Assert.equal(fedVersions, [5]);
+    });
+
+    Test.case('a reload with no state lets go of the state held from before', function() {
+        const holder = {};
+        processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 5 }, isState: isGateState },
+        });
+        processEventHub<SnapshotEventsInterface>({ name: 'test.hub', holder });
+        const after = processEventHub<SnapshotEventsInterface, GateStateInterface>({
+            name: 'test.hub',
+            holder,
+            state: { initial: { lastVersion: 0 }, isState: isGateState },
+        });
+
+        Assert.equal(after.state(), { lastVersion: 0 });
     });
 
     Test.case('passes its listener limit to the emitter it makes', function(testContext) {
