@@ -2,7 +2,7 @@
 // step's standard error.
 
 // Dependencies - Nexus
-import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
@@ -53,7 +53,7 @@ export class StewardCommandRootLines implements ByteSinkInterface {
     }
 
     pass(line: Uint8Array): void {
-        const relative = utf8ToBytes(relativeToRoots(new TextDecoder().decode(line), this.roots));
+        const relative = utf8ToBytes(relativeToRoots(bytesToUtf8(line), this.roots));
         this.kept.write(relative);
         // A standard error that can't be written to loses only the copy a person would have read; the result still
         // holds the words.

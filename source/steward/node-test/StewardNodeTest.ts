@@ -11,13 +11,10 @@
  * file, and one read from a run of one file can.
  */
 
-// Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
-import * as NodeUrl from 'node:url';
-
 // Dependencies - Nexus
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ToolResult } from '@nexus/source/steward/commands/StewardCommandTools';
 import type { StewardNodeTestLineInterface } from '@nexus/source/steward/node-test/StewardNodeTestReporter';
@@ -25,6 +22,7 @@ import { StewardNodeTestLinePrefix } from '@nexus/source/steward/node-test/Stewa
 import type { StepOutcomeType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardTestCountNames } from '@nexus/source/steward/report/StewardReportObjects';
 import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { Machine } from '@nexus/source/system/Machine';
 import { isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
 // The most Failures one step's tests write, so a run where everything broke still leaves room in its report.
@@ -68,7 +66,7 @@ export interface NodeTestRanInterface {
 }
 
 // The reporter, as node loads it.
-const reporterPath = NodeUrl.fileURLToPath(new URL('StewardNodeTestReporter.ts', import.meta.url));
+const reporterPath = Path.besideModule(import.meta, 'StewardNodeTestReporter.ts');
 
 // A line the reporter wrote, read back, or undefined for any other line.
 function readLine(text: string): StewardNodeTestLineInterface | undefined {
@@ -210,9 +208,7 @@ export async function runNodeTest(
     context: StewardCommandContext,
     plan: NodeTestPlanInterface,
 ): Promise<NodeTestRanInterface> {
-    const semaphore = new CountingSemaphore(
-        Math.max(1, plan.concurrency ?? NodeOperatingSystem.availableParallelism()),
-    );
+    const semaphore = new CountingSemaphore(Math.max(1, plan.concurrency ?? Machine.processorCount()));
     const ran = await Promise.all(
         plan.files.map(async function(file) {
             await semaphore.acquire();

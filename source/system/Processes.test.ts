@@ -71,7 +71,7 @@ Test.group('Processes', function() {
         'finds a child this test started, with this process as its parent',
         { skip: processTableSkip },
         async function(testContext) {
-            const started = await Program.start(process.execPath, [
+            const started = await Program.startChild(process.execPath, [
                 '--eval',
                 "process.stdout.write('up\\n'); setInterval(() => {}, 1000);",
                 'processes-marker',
@@ -103,7 +103,7 @@ Test.group('Processes', function() {
     );
 
     Test.case('answers no process for one that has exited', { skip: processTableSkip }, async function() {
-        const started = await Program.start(process.execPath, ['--eval', '0']);
+        const started = await Program.startChild(process.execPath, ['--eval', '0']);
         Assert.succeeded(started);
         Assert.succeeded(await started.child.ended);
         Assert.equal(Processes.find(started.child.processIdentifier), { outcome: 'Success', process: undefined });

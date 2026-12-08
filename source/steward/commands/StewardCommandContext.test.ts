@@ -2,9 +2,6 @@
 // findings, metrics, events and a baseline under the step's own name, a landing written only after every step passed on
 // a Land of every step, and generate's files written in place and removed, failing on drift.
 
-// Dependencies - Node
-import * as NodeUtil from 'node:util';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import {
@@ -32,6 +29,7 @@ import {
 } from '@nexus/source/steward/tests/StewardTestReportJson';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
+import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 
 const scratch = new Scratch('steward-context-');
 
@@ -113,7 +111,7 @@ Test.group('steps, their order, and the exit each outcome names', function() {
             const handed = context.inputs.baseline;
             if(
                 handed === undefined ||
-                !NodeUtil.isDeepStrictEqual(
+                !deepStrictEqual(
                     decodeJsonValue(handed, 'the baseline handed'),
                     decodeJsonValue('{"warm root":0.5}', 'the expected baseline'),
                 )

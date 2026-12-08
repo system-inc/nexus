@@ -3,6 +3,7 @@
 // Node children, each ending on its own within a few seconds, so a failing run leaves nothing behind.
 
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
@@ -52,7 +53,7 @@ Test.case(
         const ran = await runNode(
             'process.stdin.pipe(process.stdout); process.stdin.on("end", () => { process.stderr.write("done"); process.exitCode = 4; })',
             [],
-            new TextEncoder().encode('given'),
+            utf8ToBytes('given'),
         );
         Assert.equal(ran, { code: 4, standardOutput: 'given', standardError: 'done' });
     },

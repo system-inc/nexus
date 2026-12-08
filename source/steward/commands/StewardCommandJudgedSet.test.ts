@@ -3,16 +3,14 @@
 // twice, so a candidate that drops a test from its own configuration while keeping the file is still judged on it;
 // built from the candidate, or with no candidate, it is the set read from the tree judged, as read.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow, encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { isArray, isString } from '@nexus/source/validation/Guard';
@@ -41,7 +39,7 @@ function isNameList(value: unknown): value is string[] {
 
 // The set a tree's configuration names, read from its set file.
 function readSet(tree: string): string[] {
-    const read = File.readText(NodePath.join(tree, setFile));
+    const read = File.readText(Path.join(tree, setFile));
     if(read.outcome === 'Failure') {
         throw new Error(read.message);
     }
@@ -57,12 +55,12 @@ function layBaseAndCandidate(
     files: readonly string[],
 ): string {
     const gitDirectory = layCheckout(root);
-    Assert.succeeded(File.write(NodePath.join(root, setFile), JSON.stringify(baseSet)));
+    Assert.succeeded(File.write(Path.join(root, setFile), encodeJson(baseSet)));
     const entries: TreeEntryFixtureInterface[] = [
         {
             mode: '100644',
             name: setFile,
-            object: writeLoose(gitDirectory, 'Blob', utf8ToBytes(JSON.stringify(candidateSet))),
+            object: writeLoose(gitDirectory, 'Blob', utf8ToBytes(encodeJson(candidateSet))),
         },
         ...files.map((file) => ({
             mode: '100644',

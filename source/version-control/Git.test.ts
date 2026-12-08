@@ -2,14 +2,12 @@
 // repositories, splitGitRecords to git's two ways of ending a record, and runGitCommand to the trimmed answer its
 // callers read.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
-import type { ProgramResultType } from '@nexus/source/system/Program';
+import { Path } from '@nexus/source/file-system/Path';
+import type { ProgramResultType } from '@nexus/source/system/ProgramTypes';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import {
     Git,
@@ -72,7 +70,7 @@ function committedRepository(testContext: TestContext): string {
     sealGitForTestCase(testContext);
     const directory = testContext.temporaryDirectory();
     requireSuccessOutcome(Git.run(['init', '--quiet'], { directory }));
-    requireSuccessOutcome(File.write(NodePath.join(directory, 'a.txt'), 'first\n'));
+    requireSuccessOutcome(File.write(Path.join(directory, 'a.txt'), 'first\n'));
     requireSuccessOutcome(Git.run(['add', 'a.txt'], { directory }));
     requireSuccessOutcome(Git.run(['commit', '--quiet', '--message', 'first'], { directory }));
     return directory;
@@ -84,7 +82,7 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
-            requireSuccessOutcome(File.write(NodePath.join(directory, 'a.txt'), 'changed\n'));
+            requireSuccessOutcome(File.write(Path.join(directory, 'a.txt'), 'changed\n'));
             const result = await runner.runGit(['status', '--porcelain'], { directory });
             Assert.has(
                 result,
@@ -120,7 +118,7 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
-            const index = NodePath.join(testContext.temporaryDirectory(), 'index');
+            const index = Path.join(testContext.temporaryDirectory(), 'index');
             const environmentChanges = { GIT_INDEX_FILE: index };
             requireSuccessOutcome(
                 Git.run(['update-index', '--add', '--cacheinfo', `100644,${helloBlob},b.txt`], {
@@ -142,10 +140,7 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
-            testContext.setEnvironmentVariable(
-                'GIT_INDEX_FILE',
-                NodePath.join(testContext.temporaryDirectory(), 'empty'),
-            );
+            testContext.setEnvironmentVariable('GIT_INDEX_FILE', Path.join(testContext.temporaryDirectory(), 'empty'));
             const result = await runner.runGit(['ls-files'], {
                 directory,
                 environmentChanges: { GIT_INDEX_FILE: undefined },
@@ -161,19 +156,19 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
             const other = committedRepository(testContext);
-            testContext.setEnvironmentVariable('GIT_DIR', NodePath.join(other, '.git'));
+            testContext.setEnvironmentVariable('GIT_DIR', Path.join(other, '.git'));
             const realDirectory = requireSuccessOutcome(File.realPath(directory)).realPath;
             const realOther = requireSuccessOutcome(File.realPath(other)).realPath;
 
             const inherited = await runner.runGit(['rev-parse', '--absolute-git-dir'], { directory });
             Assert.succeeded(inherited);
-            Assert.equal(inherited.standardOutput, `${NodePath.join(realOther, '.git')}\n`);
+            Assert.equal(inherited.standardOutput, `${Path.join(realOther, '.git')}\n`);
             const ignoring = await runner.runGit(['rev-parse', '--absolute-git-dir'], {
                 directory,
                 ignoringInheritedRepository: true,
             });
             Assert.succeeded(ignoring);
-            Assert.equal(ignoring.standardOutput, `${NodePath.join(realDirectory, '.git')}\n`);
+            Assert.equal(ignoring.standardOutput, `${Path.join(realDirectory, '.git')}\n`);
         },
     );
 
@@ -185,7 +180,7 @@ Test.group('Git.run and Git.runAsynchronously', function() {
             const directory = testContext.temporaryDirectory();
             const result = await runner.runGit(['rev-parse', 'HEAD'], {
                 directory,
-                environmentChanges: { GIT_CEILING_DIRECTORIES: NodePath.dirname(directory) },
+                environmentChanges: { GIT_CEILING_DIRECTORIES: Path.directory(directory) },
             });
             Assert.failed(result);
             Assert.equal(result.failure, 'ExitedWithCode');
@@ -200,7 +195,7 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
-            requireSuccessOutcome(File.write(NodePath.join(directory, 'a.txt'), 'changed\n'));
+            requireSuccessOutcome(File.write(Path.join(directory, 'a.txt'), 'changed\n'));
             const accepted = await runner.runGit(['diff', '--quiet'], { directory, acceptedExitCodes: [0, 1] });
             Assert.has(
                 accepted,
@@ -355,8 +350,8 @@ Test.group('splitGitRecords', function() {
 
     Test.case('reads paths git would quote in its line output', function(testContext) {
         const directory = committedRepository(testContext);
-        requireSuccessOutcome(File.write(NodePath.join(directory, 'line\nbreak'), ''));
-        requireSuccessOutcome(File.write(NodePath.join(directory, ' spaced é'), ''));
+        requireSuccessOutcome(File.write(Path.join(directory, 'line\nbreak'), ''));
+        requireSuccessOutcome(File.write(Path.join(directory, ' spaced é'), ''));
         const listed = Git.run(['ls-files', '-z', '--others'], { directory });
         Assert.succeeded(listed);
         Assert.equal(splitGitRecords(listed.standardOutput), [' spaced é', 'line\nbreak']);

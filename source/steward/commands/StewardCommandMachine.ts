@@ -4,6 +4,7 @@
 // Dependencies - Nexus
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { MachineInterface } from '@nexus/source/steward/report/StewardReportObjects';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { compareCodePoints } from '@nexus/source/text/String';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
@@ -407,10 +408,10 @@ export async function readMachine(
 export function checkToolchainVersions(project: ProjectInterface): string | undefined {
     for(const name of [...(project.toolchainVersions?.keys() ?? [])].sort(compareCodePoints)) {
         if(project.toolchains?.has(name) !== true) {
-            return `the project names a way to ask the toolchain ${JSON.stringify(name)} its version, and doesn't declare that toolchain`;
+            return `the project names a way to ask the toolchain ${encodeJson(name)} its version, and doesn't declare that toolchain`;
         }
         if(project.toolchainVersions?.get(name)?.name === '') {
-            return `the project's way to ask the toolchain ${JSON.stringify(name)} its version names no program`;
+            return `the project's way to ask the toolchain ${encodeJson(name)} its version names no program`;
         }
     }
     return undefined;

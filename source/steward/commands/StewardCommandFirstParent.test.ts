@@ -3,11 +3,9 @@
 // it can't read; on any other run it isn't there at all. It judges nothing of the project, so a run in which it alone passed
 // is refused.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { ReadObjectInterface } from '@nexus/source/steward/report/StewardReportReader';
@@ -169,7 +167,7 @@ Test.group('FirstParent passes on the merge', function() {
     // STEWARD_HISTORY may name a bare repository, whose directory is its git directory.
     Test.case('in a bare history', async function() {
         const root = scratch.directory();
-        const candidate = writeLoose(NodePath.join(root, 'history'), 'Commit', merge);
+        const candidate = writeLoose(Path.join(root, 'history'), 'Commit', merge);
         const ran = await runWithFirstParent(root, {
             STEWARD_EVENT: 'Land',
             STEWARD_BASE: ExampleBaseA,
@@ -182,7 +180,7 @@ Test.group('FirstParent passes on the merge', function() {
     // STEWARD_HISTORY may name a checkout, whose .git is its git directory.
     Test.case('in a checkout as the history', async function() {
         const root = scratch.directory();
-        const candidate = writeLoose(NodePath.join(root, 'history', '.git'), 'Commit', merge);
+        const candidate = writeLoose(Path.join(root, 'history', '.git'), 'Commit', merge);
         const ran = await runWithFirstParent(root, {
             STEWARD_EVENT: 'Land',
             STEWARD_BASE: ExampleBaseA,

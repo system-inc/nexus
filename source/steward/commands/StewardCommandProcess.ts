@@ -4,6 +4,8 @@
 //     await main(project);
 
 // Dependencies - Nexus
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import type { EnvironmentInterface, ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -11,7 +13,6 @@ import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommand
 import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { Machine } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
-import { Run } from '@nexus/source/system/Run';
 import { SystemClock } from '@nexus/source/time/Clock';
 
 // Hands each exception nothing caught and each rejection nothing handled to onCrash, in place of the process dying
@@ -37,35 +38,17 @@ async function runMachineCommand(
     variables: ReadonlyMap<string, string>,
     argumentsGiven: readonly string[],
 ): Promise<string> {
-    const environment: Record<string, string> = {};
-    for(const [variable, value] of Object.entries(process.env)) {
-        if(value !== undefined) {
-            environment[variable] = value;
-        }
-    }
-    for(const [variable, value] of variables) {
-        environment[variable] = value;
-    }
-    const decoder = new TextDecoder();
-    let printed = '';
-    const end = await Run.runChild(name, argumentsGiven, {
-        environment,
-        standardInput: new Uint8Array(0),
-        output: {
-            standardOutput: function(bytes: Uint8Array): void {
-                printed += decoder.decode(bytes, { stream: true });
-            },
-            standardError: function(): void {
-                // A read's standard error is dropped: the read answers with what it printed, or nothing.
-            },
-        },
+    const result = await Program.runAsynchronously(name, argumentsGiven, {
+        environmentChanges: Object.fromEntries(variables),
+        input: { bytes: new Uint8Array(0) },
+        standardError: 'Ignore',
+        maximumOutputBytes: Infinity,
         stop: signal,
-        heldOutputBoundMilliseconds: DefaultHeldOutputBoundMilliseconds,
+        outputCloseTimeoutInMilliseconds: DefaultHeldOutputBoundMilliseconds,
     });
-    if(end.code !== 0) {
-        throw new Error(`steward: ${name} exited with ${end.code === null ? String(end.signal) : String(end.code)}`);
-    }
-    return printed + decoder.decode();
+    if(result.outcome === 'Success') return result.standardOutput;
+    if(result.processIdentifier === undefined) throw new Error(result.message, { cause: result });
+    throw new Error(`steward: ${name} exited with ${result.exitCode ?? result.signal}`, { cause: result });
 }
 
 // Reads one of the machine's files whole, as /proc/cpuinfo, rejecting with the failure's message when it can't be
@@ -99,20 +82,12 @@ export function fromProcess(): EnvironmentInterface {
     }
     const temporary = Machine.temporaryDirectory();
     return {
-        standardOutput: {
-            write: function(bytes: Uint8Array): void {
-                process.stdout.write(bytes);
-            },
-        },
-        standardError: {
-            write: function(bytes: Uint8Array): void {
-                process.stderr.write(bytes);
-            },
-        },
+        standardOutput: StandardOutput,
+        standardError: StandardError,
         variables,
         executionArguments: [...process.execArgv],
         workingDirectory,
-        standardOutputIsTerminal: process.stdout.isTTY,
+        standardOutputIsTerminal: StandardOutput.isTerminal(),
         clock: SystemClock,
         // A temporary directory the machine can't find is left out, so a step that asks for scratch is refused.
         ...(temporary.outcome === 'Success' ? { temporaryDirectory: temporary.path } : {}),

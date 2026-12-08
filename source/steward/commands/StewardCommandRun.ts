@@ -1,9 +1,6 @@
 // Runs the standard command a command line names, writes its report, and answers the exit code (contract/Commands.md):
 // the skeleton every project's steward runs on, so a project's own steward holds only its own steps and calls run.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { recordIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorCauseWithoutPath, isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
@@ -12,6 +9,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import {
     FlagDryRun,
@@ -71,6 +69,7 @@ import type { StewardReportObjectType } from '@nexus/source/steward/report/Stewa
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { oneLine } from '@nexus/source/text/String';
 import { commonDirectoryOf, gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
@@ -133,12 +132,12 @@ type CandidateCopiedType =
 // in uppercase. The probe is removed before it answers, and a probe that can't be made, looked at or removed answers
 // that failure.
 function diskFoldsCase(directory: string): FileSystemResultType<{ readonly foldsCase: boolean }> {
-    const probe = NodePath.join(directory, 'case-probe');
+    const probe = Path.join(directory, 'case-probe');
     const made = File.write(probe, '', { onlyIfMissing: true });
     if(made.outcome === 'Failure') {
         return made;
     }
-    const looked = File.status(NodePath.join(directory, 'CASE-PROBE'), { followSymbolicLinks: false });
+    const looked = File.status(Path.join(directory, 'CASE-PROBE'), { followSymbolicLinks: false });
     const removed = File.remove(probe);
     if(looked.outcome === 'Failure' && looked.code !== 'ENOENT') {
         return looked;
@@ -158,7 +157,7 @@ function liesWithin(path: string, root: string): boolean {
     };
     const resolvedPath = resolve(path);
     const resolvedRoot = resolve(root);
-    return resolvedPath === resolvedRoot || resolvedPath.startsWith(resolvedRoot + NodePath.sep);
+    return resolvedPath === resolvedRoot || resolvedPath.startsWith(resolvedRoot + Path.separator);
 }
 
 // Removes a run's scratch, a copied tree in it given its write permission back first so it can be removed, and answers
@@ -224,13 +223,11 @@ function openReport(
     if(destination === undefined || destination === ReportToLog) {
         return { writer: StewardReportWriter.toLog(output.lineStart), problem: undefined };
     }
-    const path = NodePath.isAbsolute(destination)
-        ? destination
-        : NodePath.join(environment.workingDirectory, destination);
+    const path = Path.isAbsolute(destination) ? destination : Path.join(environment.workingDirectory, destination);
     const emptied = File.write(path, '');
     if(emptied.outcome === 'Failure') {
         return {
-            problem: `the report's file ${JSON.stringify(destination)} can't be written: ${fileSystemFailureCause(emptied)}`,
+            problem: `the report's file ${encodeJson(destination)} can't be written: ${fileSystemFailureCause(emptied)}`,
         };
     }
     const file: ByteSinkInterface = {
@@ -400,7 +397,7 @@ class CommandRun implements RunStateInterface {
                 ),
             };
         }
-        const directory = NodePath.join(scratch, name);
+        const directory = Path.join(scratch, name);
         try {
             copyCommitTree(gitDirectory, candidate, directory, {
                 bounds: CandidateCopyBounds,
@@ -558,22 +555,22 @@ class CommandRun implements RunStateInterface {
         const files = new Map<string, string>([
             ['HEAD', `${candidate}\n`],
             ['config', '[core]\n\trepositoryformatversion = 0\n\tbare = false\n'],
-            ['objects/info/alternates', `${NodePath.resolve(common, 'objects')}\n`],
+            ['objects/info/alternates', `${Path.absolute('objects', Path.absolute(common, process.cwd()))}\n`],
         ]);
-        const shallow = File.readText(NodePath.join(common, 'shallow'));
+        const shallow = File.readText(Path.join(common, 'shallow'));
         if(shallow.outcome === 'Success') {
             files.set('shallow', shallow.text);
         }
-        const dotGit = NodePath.join(directory, '.git');
+        const dotGit = Path.join(directory, '.git');
         for(const [path, text] of files) {
-            const written = File.write(NodePath.join(dotGit, ...path.split('/')), text, { createDirectories: true });
+            const written = File.write(Path.join(dotGit, ...path.split('/')), text, { createDirectories: true });
             if(written.outcome === 'Failure') {
                 return new StewardCommandNotNow(
                     `the work tree's git can't be written in the run's scratch: ${fileSystemFailureCause(written)}`,
                 );
             }
         }
-        const references = Directory.create(NodePath.join(dotGit, 'refs', 'heads'));
+        const references = Directory.create(Path.join(dotGit, 'refs', 'heads'));
         if(references.outcome === 'Failure') {
             return new StewardCommandNotNow(
                 `the work tree's git can't be written in the run's scratch: ${fileSystemFailureCause(references)}`,
@@ -620,7 +617,7 @@ class CommandRun implements RunStateInterface {
                 "the temporary directory lies inside the project's root, and the run's scratch is kept outside the checkout",
             );
         }
-        const made = Directory.createTemporary(NodePath.join(temporary, 'steward-run-'));
+        const made = Directory.createTemporary(Path.join(temporary, 'steward-run-'));
         if(made.outcome === 'Failure') {
             throw new StewardCommandNotNow(`the run's scratch can't be made: ${fileSystemFailureCause(made)}`);
         }
@@ -765,7 +762,7 @@ class CommandRun implements RunStateInterface {
             if(name === FirstParentStepName) {
                 return `--${FlagStep} ${name} names the library's own step, which runs only on Land or Proof with ${VariableBase} set, and this run is not one`;
             }
-            return `--${FlagStep} ${JSON.stringify(name)} names no step ${this.invocation.word} holds`;
+            return `--${FlagStep} ${encodeJson(name)} names no step ${this.invocation.word} holds`;
         }
         return undefined;
     }
@@ -1136,7 +1133,7 @@ class CommandRun implements RunStateInterface {
             // A caller the compiler didn't check, such as plain JavaScript, can answer anything; only a verdict passes.
             this.writeFailure(
                 step,
-                `the step answered ${JSON.stringify(String(first.verdict))}, which is no verdict: a step answers Passed, Replayed or nothing`,
+                `the step answered ${encodeJson(String(first.verdict))}, which is no verdict: a step answers Passed, Replayed or nothing`,
             );
             return this.failStep(step, seconds);
         }
@@ -1330,7 +1327,7 @@ export async function stewardCommandRun(
     if(parsed.command === undefined) {
         return refuse(parsed.commandProblem ?? 'no command was given');
     }
-    if(!NodePath.isAbsolute(environment.workingDirectory)) {
+    if(environment.workingDirectory === '' || !Path.isAbsolute(environment.workingDirectory)) {
         return refuse("the working directory couldn't be read, and it is the project's root");
     }
     const opened = openReport(parsed.reportDestination, environment, output);

@@ -10,15 +10,13 @@
  * The candidate's read-only copy holds no git and is said nowhere either.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -34,6 +32,7 @@ import {
     runCommand,
     stepOf,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
@@ -225,21 +224,21 @@ Test.group("a candidate's code, judged by a steward built from the base", functi
             verify: { steps: [testsStep] },
             // Installs the one dependency the tree's lockfile names, from the tree's own vendor directory.
             installUnderTest: function(context: StewardCommandContext, tree: string) {
-                const locked = File.readText(NodePath.join(tree, 'lock.txt'));
+                const locked = File.readText(Path.join(tree, 'lock.txt'));
                 Assert.succeeded(locked);
                 const named = locked.text.trim();
                 installed.push(named);
-                const source = File.readText(NodePath.join(tree, 'vendor', named, 'index.mjs'));
+                const source = File.readText(Path.join(tree, 'vendor', named, 'index.mjs'));
                 Assert.succeeded(source);
-                const dependency = NodePath.join(tree, 'node_modules', 'dependency');
+                const dependency = Path.join(tree, 'node_modules', 'dependency');
                 Assert.succeeded(
                     File.write(
-                        NodePath.join(dependency, 'package.json'),
+                        Path.join(dependency, 'package.json'),
                         '{ "name": "dependency", "type": "module", "exports": "./index.mjs" }\n',
                         { createDirectories: true },
                     ),
                 );
-                Assert.succeeded(File.write(NodePath.join(dependency, 'index.mjs'), source.text));
+                Assert.succeeded(File.write(Path.join(dependency, 'index.mjs'), source.text));
                 return Promise.resolve(undefined);
             },
         };
@@ -315,7 +314,7 @@ Test.group('the work tree', function() {
             [
                 ['/fake/bin/git', tree],
                 ['/fake/bin/node', tree],
-                ['/fake/bin/node', NodePath.join(tree, 'packages')],
+                ['/fake/bin/node', Path.join(tree, 'packages')],
             ],
         );
         Assert.equal(namesIn(temporary), [], "the run's scratch wasn't removed as it ended");
@@ -334,7 +333,7 @@ Test.group('the work tree', function() {
                         stepOf('Writer', 'Build', async function(context: StewardCommandContext) {
                             const tree = await context.treeUnderTest();
                             for(const path of ['README.md', 'source/a.mjs', 'made.txt', 'source/.cache/made.txt']) {
-                                const written = File.write(NodePath.join(tree, ...path.split('/')), 'made\n', {
+                                const written = File.write(Path.join(tree, ...path.split('/')), 'made\n', {
                                     createDirectories: true,
                                 });
                                 said.push(`${path} ${written.outcome}`);
@@ -369,7 +368,7 @@ Test.group('the work tree', function() {
             if(command.path === '/fake/bin/git') {
                 return Promise.resolve({ code: 0 });
             }
-            command.standardError.write(bytesOf(`${NodePath.join(command.directory, 'test.mjs')}:1 failed\n`));
+            command.standardError.write(bytesOf(`${Path.join(command.directory, 'test.mjs')}:1 failed\n`));
             return Promise.resolve({ code: 1 });
         });
         const ran = await runCommand(
@@ -383,7 +382,7 @@ Test.group('the work tree', function() {
                             spelled = [tree, real.outcome === 'Success' ? real.realPath : tree];
                             const lines = (await context.runTool({ name: 'node', underTest: true })).lines();
                             throw context.fail({
-                                message: `the tests in ${NodePath.join(tree, 'test.mjs')} failed`,
+                                message: `the tests in ${Path.join(tree, 'test.mjs')} failed`,
                                 ...(lines !== undefined ? { lines } : {}),
                             });
                         }),
@@ -401,7 +400,7 @@ Test.group('the work tree', function() {
         Assert.equal(ran.exit, 1, ran.standardError);
         // The report is framed in base64 on a log, so it is read back as the JSON of each object.
         const report = readRunLog(ran)
-            .objects.map((read) => JSON.stringify(read.object))
+            .objects.map((read) => encodeJson(read.object))
             .join('\n');
         Assert.count(spelled, 2);
         for(const path of spelled) {
@@ -423,7 +422,7 @@ function snapshotOf(directory: string): string[] {
         if(entry.type !== 'File') {
             return `${entry.name} ${entry.type}`;
         }
-        const read = File.readText(NodePath.join(directory, entry.name));
+        const read = File.readText(Path.join(directory, entry.name));
         return `${entry.name} ${read.outcome === 'Success' ? read.text : 'unreadable'}`;
     });
 }
@@ -433,7 +432,7 @@ Test.group("the work tree's git", function() {
     // the candidate as `HEAD`. The history the objects are borrowed from is left as it was.
     Test.case('is a checkout of the candidate, nothing written into the history', async function() {
         const history = layHistory({ 'README.md': 'base\n' }, { 'README.md': 'candidate\n', 'source/a.mjs': '' });
-        const before = snapshotOf(NodePath.join(history.root, '.git'));
+        const before = snapshotOf(Path.join(history.root, '.git'));
         const said: string[] = [];
         const git = async function(context: StewardCommandContext, given: readonly string[]): Promise<void> {
             const result = await context.runTool({ name: 'git', arguments: given, underTest: true });
@@ -446,7 +445,7 @@ Test.group("the work tree's git", function() {
                     steps: [
                         stepOf('Git', 'Test', async function(context: StewardCommandContext) {
                             const tree = await context.treeUnderTest();
-                            Assert.succeeded(File.write(NodePath.join(tree, 'made.txt'), 'made\n'));
+                            Assert.succeeded(File.write(Path.join(tree, 'made.txt'), 'made\n'));
                             await git(context, ['ls-files']);
                             await git(context, ['status', '--porcelain']);
                             await git(context, ['rev-parse', 'HEAD']);
@@ -469,7 +468,7 @@ Test.group("the work tree's git", function() {
             'status --porcelain: ?? made.txt',
             `rev-parse HEAD: ${history.candidate}`,
         ]);
-        Assert.equal(snapshotOf(NodePath.join(history.root, '.git')), before, 'something was written into the history');
+        Assert.equal(snapshotOf(Path.join(history.root, '.git')), before, 'something was written into the history');
     });
 
     // A box without git can't make the work tree a checkout, so it holds the run for another box.
@@ -534,7 +533,7 @@ Test.group("the candidate's read-only copy", function() {
                             const tree = context.candidateTree();
                             const real = File.realPath(tree);
                             spelled = [tree, real.outcome === 'Success' ? real.realPath : tree];
-                            const readme = NodePath.join(tree, 'README.md');
+                            const readme = Path.join(tree, 'README.md');
                             throw context.fail({ message: `${readme} says candidate` });
                         }),
                     ],
@@ -549,7 +548,7 @@ Test.group("the candidate's read-only copy", function() {
         );
         Assert.equal(ran.exit, 1, ran.standardError);
         const report = readRunLog(ran)
-            .objects.map((read) => JSON.stringify(read.object))
+            .objects.map((read) => encodeJson(read.object))
             .join('\n');
         Assert.count(spelled, 2);
         for(const path of spelled) {
@@ -611,7 +610,7 @@ Test.group('the tree under test, on a run not built from the base with a candida
             Assert.equal(asked, [history.root]);
             Assert.equal(
                 fakeRun.calls.map((call: readonly [AbortSignal, ToolCommandInterface]) => call[1].directory),
-                [NodePath.join(history.root, 'packages', 'app')],
+                [Path.join(history.root, 'packages', 'app')],
             );
             Assert.equal(install.calls, []);
         },
@@ -678,7 +677,7 @@ Test.group("a work tree that can't be made", function() {
         const asked = await runAsker(
             history,
             function(context: StewardCommandContext, tree: string) {
-                Assert.succeeded(File.write(NodePath.join(NodePath.dirname(tree), 'candidate'), 'in the way\n'));
+                Assert.succeeded(File.write(Path.join(Path.directory(tree), 'candidate'), 'in the way\n'));
                 try {
                     context.candidateTree();
                 }

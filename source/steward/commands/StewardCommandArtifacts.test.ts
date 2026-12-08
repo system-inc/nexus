@@ -7,9 +7,6 @@
  * that names no directory is refused before any step.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sha256 } from '@nexus/source/encoding/hashing/Hash';
@@ -17,6 +14,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { MessageBound } from '@nexus/source/steward/report/StewardReportShape';
@@ -72,7 +70,7 @@ function keepBoth(context: StewardCommandContext): void {
 function layProject(): string {
     const root = scratch.directory();
     Assert.succeeded(
-        File.write(NodePath.join(root, ...checksumsPath.split('/')), checksumsBytes, { createDirectories: true }),
+        File.write(Path.join(root, ...checksumsPath.split('/')), checksumsBytes, { createDirectories: true }),
     );
     return root;
 }
@@ -161,7 +159,7 @@ Test.group('STEWARD_ARTIFACTS', function() {
         const files = entriesUnder(artifacts);
         Assert.equal(files, [checksumsName, archiveName]);
         Assert.equal(
-            files.map((name) => describedBytes(name, bytesAt(NodePath.join(artifacts, name)))),
+            files.map((name) => describedBytes(name, bytesAt(Path.join(artifacts, name)))),
             [...rows].sort((first, second) => (first.name < second.name ? -1 : first.name > second.name ? 1 : 0)),
         );
         Assert.equal(rows, [describedBytes(archiveName, archiveBytes), describedBytes(checksumsName, checksumsBytes)]);
@@ -199,7 +197,7 @@ Test.group('STEWARD_ARTIFACTS', function() {
         Assert.equal(ran.exit, 1, ran.standardError);
         Assert.contains(ran.standardError, `the artifact ${archiveName} was kept already`, ran.standardError);
         Assert.equal(entriesUnder(artifacts), [archiveName]);
-        Assert.equal(bytesAt(NodePath.join(artifacts, archiveName)), archiveBytes);
+        Assert.equal(bytesAt(Path.join(artifacts, archiveName)), archiveBytes);
         Assert.equal(artifactsOf(ran), [describedBytes(archiveName, archiveBytes)]);
     });
 

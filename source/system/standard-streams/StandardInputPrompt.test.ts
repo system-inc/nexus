@@ -2,18 +2,19 @@
 // and a child, given a pipe that stays open, for what only process.stdin can show.
 
 // Dependencies - Node
-import * as NodePath from 'node:path';
 import * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import type { PromptInterface } from '@nexus/source/system/standard-streams/StandardInputPrompt';
 import { createPrompt } from '@nexus/source/system/standard-streams/StandardInputPrompt';
 import { Test } from '@nexus/source/testing/Test';
 
 // The module under test, by its path, for a child to import.
-const promptModule = NodePath.join(import.meta.dirname, 'StandardInputPrompt.ts');
+const promptModule = Path.join(import.meta.dirname, 'StandardInputPrompt.ts');
 
 // A prompt over an input the case writes to, with everything the prompt wrote.
 interface PromptHarnessInterface {
@@ -137,18 +138,18 @@ Test.group('Prompt', function() {
              * nothing, so it fires only in a process something else holds.
              */
             const script =
-                `import { Prompt } from ${JSON.stringify(promptModule)};\n` +
+                `import { Prompt } from ${encodeJson(promptModule)};\n` +
                 "const answered = await Prompt.askQuestion('? ');\n" +
                 'process.stderr.write(JSON.stringify(answered));\n' +
                 "setTimeout(() => { process.stderr.write(' and held'); process.exit(3); }, 2_000).unref();\n";
-            const child = `${JSON.stringify(process.execPath)} --import tsx --input-type=module --eval "$1"`;
+            const child = `${encodeJson(process.execPath)} --import tsx --input-type=module --eval "$1"`;
             const result = Program.run(
                 '/bin/sh',
                 ['-c', `(echo hello; while sleep 0.2; do echo; done) | ${child}`, 'sh', script],
                 { timeoutInMilliseconds: 30_000 },
             );
 
-            Assert.equal(result.standardError, JSON.stringify({ outcome: 'Answered', answer: 'hello' }));
+            Assert.equal(result.standardError, encodeJson({ outcome: 'Answered', answer: 'hello' }));
             Assert.succeeded(result);
             Assert.equal(result.standardOutput, '? ');
         });

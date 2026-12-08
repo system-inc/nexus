@@ -18,6 +18,7 @@ import type {
 import type { CommandType as ReportCommand } from '@nexus/source/steward/report/StewardReportObjects';
 import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 
 // The flags Run itself reads. A project's flag may not take one of their names.
 export const FlagReport = 'report';
@@ -170,14 +171,14 @@ export function parseStewardCommandArguments(
         // person it was taken.
         const beside = argumentsGiven[1];
         if(beside !== undefined) {
-            parsed.commandProblem = `--help with no command takes nothing beside it, and was given ${JSON.stringify(beside)}; name the command first, as steward <command> --help`;
+            parsed.commandProblem = `--help with no command takes nothing beside it, and was given ${encodeJson(beside)}; name the command first, as steward <command> --help`;
         }
         return parsed;
     }
     parsed.word = first;
     parsed.command = CommandWords.find((known) => known.word === first)?.command;
     if(parsed.command === undefined) {
-        parsed.commandProblem = `${JSON.stringify(first)} is no command; name one of ${commandList()}`;
+        parsed.commandProblem = `${encodeJson(first)} is no command; name one of ${commandList()}`;
         return parsed;
     }
     if(parsed.command !== 'Explain') {
@@ -275,10 +276,10 @@ export function validateProject(project: ProjectInterface): string | undefined {
                 return `the project's ${known.word} names a step ${step.name}, which is the library's own step's name`;
             }
             if(names.has(step.name)) {
-                return `the project's ${known.word} names two steps ${JSON.stringify(step.name)}, and a report holds each name once`;
+                return `the project's ${known.word} names two steps ${encodeJson(step.name)}, and a report holds each name once`;
             }
             if(!PhaseOrder.includes(step.phase)) {
-                return `the project's ${known.word} step ${JSON.stringify(step.name)} has the phase ${JSON.stringify(step.phase)}, which isn't one of the contract's`;
+                return `the project's ${known.word} step ${encodeJson(step.name)} has the phase ${encodeJson(step.phase)}, which isn't one of the contract's`;
             }
             names.add(step.name);
         }
@@ -292,7 +293,7 @@ export function validateProject(project: ProjectInterface): string | undefined {
         }
         for(const flag of held.flags ?? []) {
             if(!flagNamePattern.test(flag.name)) {
-                return `the project's ${known.word} flag ${JSON.stringify(
+                return `the project's ${known.word} flag ${encodeJson(
                     flag.name,
                 )} isn't a flag's name: small letters and digits, joined by dashes, given without its leading dashes`;
             }

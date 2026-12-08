@@ -3,6 +3,7 @@
 // than hang the suite.
 
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
@@ -77,7 +78,7 @@ export async function runCommand(project: ProjectInterface, given: SetupInterfac
 
 // Reads the report framed on a run's standard output, throwing unless it reads whole.
 export function readRunLog(ran: RanInterface): ReadReportType {
-    const result = readLog(new TextEncoder().encode(ran.standardOutput), { exit: ran.exit });
+    const result = readLog(utf8ToBytes(ran.standardOutput), { exit: ran.exit });
     if(result.answer !== 'Read') {
         throw new Error(
             `the report on standard output refused for ${result.refusal.reason}\nstandard output:\n${ran.standardOutput}`,
@@ -215,5 +216,5 @@ export function untilAborted(signal: AbortSignal): Promise<void> {
 }
 
 export function bytesOf(text: string): Uint8Array {
-    return new TextEncoder().encode(text);
+    return utf8ToBytes(text);
 }

@@ -10,9 +10,6 @@
  * with no candidate, a tree that can't be copied refused even when the step catches it, and the run's scratch removed.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
@@ -20,6 +17,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -65,6 +63,7 @@ import {
     skippedJson,
     startedJson,
 } from '@nexus/source/steward/tests/StewardTestReportJson';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestManualClock } from '@nexus/source/testing/TestManualClock';
@@ -330,7 +329,7 @@ Test.group('what a step reads', function() {
                                 context.variable('EXAMPLE_ROOT'),
                                 context.variable('EXAMPLE_UNSET'),
                             ]
-                                .map((value) => (value === undefined ? 'undefined' : JSON.stringify(value)))
+                                .map((value) => (value === undefined ? 'undefined' : encodeJson(value)))
                                 .join(' '),
                         );
                         return undefined;
@@ -674,11 +673,11 @@ Test.group('explain of a report', function() {
             Assert.equal(failed.exit, 1);
             if(row.form === 'File') {
                 Assert.doesNotContain(failed.standardOutput, 'steward-report');
-                readRunFile(NodePath.join(directory, 'run.jsonl'), failed.exit);
+                readRunFile(Path.join(directory, 'run.jsonl'), failed.exit);
             }
             else {
                 Assert.succeeded(
-                    File.write(NodePath.join(directory, 'run.log'), `runner: starting\n${failed.standardOutput}`),
+                    File.write(Path.join(directory, 'run.log'), `runner: starting\n${failed.standardOutput}`),
                 );
             }
             const explained = await runCommand(explainedProject(), {
@@ -720,11 +719,11 @@ Test.group('explain of a report', function() {
             const directory = scratch.directory();
             Assert.succeeded(
                 File.write(
-                    NodePath.join(directory, 'cut.log'),
+                    Path.join(directory, 'cut.log'),
                     'steward-report: 1 1/1 eyJ0eXBlIjoiQmVnaW4iLCJmb3JtYXQiOiJTdGV3YXJkUmVwb3J0IiwidmVyc2lvbiI6MSwiY29tbWFuZCI6IlZlcmlmeSIsInByb2plY3QiOiJleGFtcGxlIn0=\n',
                 ),
             );
-            Assert.succeeded(File.write(NodePath.join(directory, 'garbage.json'), '{"type":"Begin"}\n'));
+            Assert.succeeded(File.write(Path.join(directory, 'garbage.json'), '{"type":"Begin"}\n'));
             const ran = await runCommand(explainedProject(), { arguments: ['explain', given.path], directory });
             Assert.equal(ran.exit, 2);
             Assert.contains(ran.standardOutput, given.says);
@@ -1820,14 +1819,14 @@ Test.group("the candidate's tree", function() {
                     const tree = context.candidateTree();
                     trees.push(tree);
                     candidates.push(context.candidate());
-                    writes.push(writeTried(NodePath.join(tree, 'README.md')));
-                    writes.push(writeTried(NodePath.join(tree, 'added.txt')));
+                    writes.push(writeTried(Path.join(tree, 'README.md')));
+                    writes.push(writeTried(Path.join(tree, 'added.txt')));
                     return Promise.resolve(undefined);
                 }),
                 stepOf('Reader', 'Test', function(context: StewardCommandContext) {
                     const tree = context.candidateTree();
                     trees.push(tree);
-                    read = requireSuccessOutcome(File.readText(NodePath.join(tree, 'README.md'))).text;
+                    read = requireSuccessOutcome(File.readText(Path.join(tree, 'README.md'))).text;
                     return Promise.resolve(undefined);
                 }),
             ),
@@ -1861,7 +1860,7 @@ Test.group("the candidate's tree", function() {
             const root = scratch.directory();
             const head = writeCandidate(root);
             if(row.withHead) {
-                Assert.succeeded(File.write(NodePath.join(root, '.git', 'HEAD'), `${head}\n`));
+                Assert.succeeded(File.write(Path.join(root, '.git', 'HEAD'), `${head}\n`));
             }
             const temporary = scratch.directory();
             const asked: (string | undefined)[] = [];
@@ -1890,9 +1889,7 @@ Test.group("the candidate's tree", function() {
         const ran = await runCommand(
             verifyProject(
                 stepOf('Reader', 'Check', function(context: StewardCommandContext) {
-                    read = requireSuccessOutcome(
-                        File.readText(NodePath.join(context.candidateTree(), 'README.md')),
-                    ).text;
+                    read = requireSuccessOutcome(File.readText(Path.join(context.candidateTree(), 'README.md'))).text;
                     return Promise.resolve(undefined);
                 }),
             ),

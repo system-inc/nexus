@@ -1,11 +1,8 @@
 // What a step is handed: its signal, the runner's inputs, its command's flags, the project's root and the output
 // streams, and a method for each report object a step may add, each written under the step's own name.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
-import { bytesAreEqual, bytesToHex } from '@nexus/source/encoding/ByteEncoding';
+import { bytesAreEqual, bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sha256 } from '@nexus/source/encoding/hashing/Hash';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
@@ -13,6 +10,7 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
@@ -54,6 +52,7 @@ import type { StewardReportWriter } from '@nexus/source/steward/report/StewardRe
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 import { GuardedByteSink } from '@nexus/source/streams/GuardedByteSink';
 import { TailBuffer } from '@nexus/source/streams/TailBuffer';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { isFileName, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
 
@@ -107,7 +106,7 @@ function pathStillExists(tree: string, name: string): boolean {
     if(!isRelativePath(name)) {
         return false;
     }
-    const status = File.status(NodePath.join(tree, ...name.split('/')), { followSymbolicLinks: false });
+    const status = File.status(Path.join(tree, ...name.split('/')), { followSymbolicLinks: false });
     return status.outcome === 'Success';
 }
 
@@ -119,13 +118,13 @@ export function checkEventDeclared(
 ): void {
     const match = declared.find((candidate) => candidate.name === event.name);
     if(match === undefined) {
-        throw new Error(`steward: the event ${JSON.stringify(event.name)} isn't one the project declares`);
+        throw new Error(`steward: the event ${encodeJson(event.name)} isn't one the project declares`);
     }
     for(const field of event.fields) {
         const listed = match.fields.find((candidate) => candidate.name === field.name);
         if(listed === undefined) {
             throw new Error(
-                `steward: the event ${event.name} has a field ${JSON.stringify(field.name)} its declaration doesn't list`,
+                `steward: the event ${event.name} has a field ${encodeJson(field.name)} its declaration doesn't list`,
             );
         }
         const given =
@@ -332,7 +331,7 @@ export class StewardCommandContext {
     unit(unit: Omit<UnitEndedInterface, 'type' | 'step'>): void {
         if(unit.outcome === 'Replayed' && this.inputs.replay === 'None') {
             throw new Error(
-                `steward: the unit ${JSON.stringify(unit.name)} says it was replayed, and ${VariableReplay} is None, so every unit runs`,
+                `steward: the unit ${encodeJson(unit.name)} says it was replayed, and ${VariableReplay} is None, so every unit runs`,
             );
         }
         this.write({ ...unit, type: 'UnitEnded', step: this.step.name });
@@ -392,11 +391,11 @@ export class StewardCommandContext {
     metric(metric: Omit<MetricInterface, 'type'>): void {
         const declared = (this.run.project.metrics ?? []).find((candidate) => candidate.name === metric.name);
         if(declared === undefined) {
-            throw new Error(`steward: the metric ${JSON.stringify(metric.name)} isn't one the project declares`);
+            throw new Error(`steward: the metric ${encodeJson(metric.name)} isn't one the project declares`);
         }
         if(declared.unit !== metric.unit || declared.better !== metric.better) {
             throw new Error(
-                `steward: the metric ${JSON.stringify(metric.name)} is declared in ${declared.unit}, ${
+                `steward: the metric ${encodeJson(metric.name)} is declared in ${declared.unit}, ${
                     declared.better
                 } is better, and was given in ${metric.unit}, ${metric.better} is better`,
             );
@@ -439,7 +438,7 @@ export class StewardCommandContext {
         }
         if(!isFileName(name)) {
             throw new Error(
-                `steward: an artifact's name is one file name, with no slash and not . or .., and was given ${JSON.stringify(name)}`,
+                `steward: an artifact's name is one file name, with no slash and not . or .., and was given ${encodeJson(name)}`,
             );
         }
         if(this.run.artifactsKept.has(name)) {
@@ -457,7 +456,7 @@ export class StewardCommandContext {
             this.run.artifactsKept.add(name);
             return;
         }
-        const path = NodePath.join(NodePath.resolve(this.workingDirectory, this.inputs.artifacts), name);
+        const path = Path.join(Path.absolute(this.inputs.artifacts, this.workingDirectory), name);
         // Atomic, so a runner reading the directory never meets half a file, and only if missing, so a file the
         // directory already held is never taken for this run's.
         const written = File.write(path, bytes, { atomic: true, onlyIfMissing: true });
@@ -485,7 +484,7 @@ export class StewardCommandContext {
 
     // The bytes of the file at path, read from the project's root when relative, for the artifact name.
     private readArtifact(name: string, path: string): Uint8Array {
-        const read = File.readBytes(NodePath.resolve(this.workingDirectory, path));
+        const read = File.readBytes(Path.absolute(path, this.workingDirectory));
         if(read.outcome === 'Failure') {
             throw new Error(`steward: the artifact ${name}'s file can't be read: ${fileSystemFailureCause(read)}`);
         }
@@ -518,9 +517,7 @@ export class StewardCommandContext {
             throw new Error('steward: a verify of named steps lands nothing, since it judged only part of the change');
         }
         if(!isLowercaseHex(tree, 40)) {
-            throw new Error(
-                `steward: a landing's tree is 40 lowercase hex digits, and was given ${JSON.stringify(tree)}`,
-            );
+            throw new Error(`steward: a landing's tree is 40 lowercase hex digits, and was given ${encodeJson(tree)}`);
         }
         if(this.run.landing !== undefined) {
             throw new Error('steward: a run lands one tree, and a landing was given already');
@@ -540,8 +537,8 @@ export class StewardCommandContext {
             throw new Error('steward: only generate writes generated files');
         }
         this.checkGeneratedPath(path);
-        const full = NodePath.join(this.workingDirectory, ...path.split('/'));
-        const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+        const full = Path.join(this.workingDirectory, ...path.split('/'));
+        const bytes = typeof content === 'string' ? utf8ToBytes(content) : content;
         // A file not there is written new, and one gone between the read and the look at its mode takes the default.
         let mode = 0o644;
         const existing = File.readBytes(full);
@@ -560,7 +557,7 @@ export class StewardCommandContext {
         else if(existing.code !== 'ENOENT') {
             throw new Error(`steward: reading ${path}: ${fileSystemFailureCause(existing)}`);
         }
-        const directory = Directory.create(NodePath.dirname(full));
+        const directory = Directory.create(Path.directory(full));
         if(directory.outcome === 'Failure') {
             throw new Error(`steward: making the directory for ${path}: ${fileSystemFailureCause(directory)}`);
         }
@@ -595,7 +592,7 @@ export class StewardCommandContext {
             throw new Error('steward: only generate removes generated files');
         }
         this.checkGeneratedPath(path);
-        const full = NodePath.join(this.workingDirectory, ...path.split('/'));
+        const full = Path.join(this.workingDirectory, ...path.split('/'));
         const status = File.status(full, { followSymbolicLinks: false });
         if(status.outcome === 'Failure') {
             if(status.code === 'ENOENT') {
@@ -613,9 +610,9 @@ export class StewardCommandContext {
         // A directory is removed only when it is empty, so the walk up stops at the first that still holds something,
         // or that can't be removed, and never reaches past the project's root.
         for(
-            let directory = NodePath.dirname(full);
-            directory !== this.workingDirectory && directory.startsWith(this.workingDirectory + NodePath.sep);
-            directory = NodePath.dirname(directory)
+            let directory = Path.directory(full);
+            directory !== this.workingDirectory && directory.startsWith(this.workingDirectory + Path.separator);
+            directory = Path.directory(directory)
         ) {
             const emptied = Directory.remove(directory, { onlyIfEmpty: true });
             if(emptied.outcome === 'Failure' || !emptied.removed) {
@@ -635,7 +632,7 @@ export class StewardCommandContext {
     private checkGeneratedPath(path: string): void {
         if(!isRelativePath(path)) {
             throw new Error(
-                `steward: a generated file's path is relative to the project's root, with no empty, . or .. segment, and was given ${JSON.stringify(path)}`,
+                `steward: a generated file's path is relative to the project's root, with no empty, . or .. segment, and was given ${encodeJson(path)}`,
             );
         }
     }

@@ -2,18 +2,16 @@
 // is a `/bin/sh` script running a minimal steward on node: a whole entry finds nothing, and each fault planted in one is
 // found and named by the check it breaks.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardEntryCheckType } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { checkStewardEntry } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { explainReport, LogForm, writeReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import { Run } from '@nexus/source/system/Run';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -24,8 +22,8 @@ import { Test } from '@nexus/source/testing/Test';
 function fakeStewardSource(reportText: string, scratchParent: string): string {
     return `'use strict';
 const NodePath = require('node:path');
-const report = ${JSON.stringify(reportText)};
-const scratchParent = ${JSON.stringify(scratchParent)};
+const report = ${encodeJson(reportText)};
+const scratchParent = ${encodeJson(scratchParent)};
 const given = process.argv.slice(2);
 function refuse(problem) {
     process.stderr.write('steward: refused: ' + problem + '\\n');
@@ -75,19 +73,19 @@ function fakeRepository(
     permissions: number,
 ): FakeRepositoryInterface {
     const directory = testContext.temporaryDirectory();
-    const root = NodePath.join(directory, 'repository');
-    const scratchParent = NodePath.join(directory, 'scratch');
-    const fake = NodePath.join(directory, 'fake-steward.cjs');
+    const root = Path.join(directory, 'repository');
+    const scratchParent = Path.join(directory, 'scratch');
+    const fake = Path.join(directory, 'fake-steward.cjs');
     Assert.succeeded(Directory.create(scratchParent));
     Assert.succeeded(
         File.write(fake, fakeStewardSource(bytesToUtf8(writeReport(LogForm, explainReport())), scratchParent)),
     );
-    Assert.succeeded(File.write(NodePath.join(root, 'README.md'), '# A repository\n', { createDirectories: true }));
+    Assert.succeeded(File.write(Path.join(root, 'README.md'), '# A repository\n', { createDirectories: true }));
     if(entryOf !== undefined) {
         const entry = `#!/bin/sh\n${entryOf(`'${process.execPath}' '${fake}'`)}\n`;
-        Assert.succeeded(File.write(NodePath.join(root, 'steward'), entry, { permissions }));
+        Assert.succeeded(File.write(Path.join(root, 'steward'), entry, { permissions }));
         // Written with the mode asked for whatever the process's umask, so a row's mode is the one it names.
-        Assert.succeeded(File.setPermissions(NodePath.join(root, 'steward'), permissions));
+        Assert.succeeded(File.setPermissions(Path.join(root, 'steward'), permissions));
     }
     return { root, scratchParent };
 }
@@ -199,13 +197,8 @@ Test.case('a root that is a link is snapshotted as the directory it points to', 
         (runFake: string) => `echo built > steward-built\nexec ${runFake} "$@"`,
         0o755,
     );
-    const linked = NodePath.join(NodePath.dirname(repository.root), 'linked');
-    await Run.program(process.execPath, [
-        '-e',
-        "require('node:fs').symlinkSync(process.argv[1], process.argv[2])",
-        repository.root,
-        linked,
-    ]);
+    const linked = Path.join(Path.directory(repository.root), 'linked');
+    Assert.succeeded(File.createSymbolicLink(repository.root, linked));
     const linkStatus = File.status(linked, { followSymbolicLinks: false });
     Assert.succeeded(linkStatus);
     Assert.equal(linkStatus.type, 'SymbolicLink');
@@ -237,8 +230,8 @@ Test.case('a path skipped is passed over, and .git always is', async function(te
             `mkdir -p .git cache\necho built > .git/written\necho built > cache/written\nexec ${runFake} "$@"`,
         0o755,
     );
-    Assert.succeeded(Directory.create(NodePath.join(repository.root, '.git')));
-    Assert.succeeded(Directory.create(NodePath.join(repository.root, 'cache')));
+    Assert.succeeded(Directory.create(Path.join(repository.root, '.git')));
+    Assert.succeeded(Directory.create(Path.join(repository.root, 'cache')));
     const problems = await checkStewardEntry(repository.root, {
         temporaryDirectory: repository.scratchParent,
         skipPaths: ['cache'],

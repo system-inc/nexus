@@ -7,18 +7,13 @@
  * answers, and a way past a hook's GIT_DIR. runGitCommand is the older call, trimmed, for its callers.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
-import {
-    Program,
-    type ProgramResultType,
-    type ProgramRunAsynchronousOptionsInterface,
-} from '@nexus/source/system/Program';
+import { Path } from '@nexus/source/file-system/Path';
+import { Program } from '@nexus/source/system/Program';
+import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 
 export interface GitRunOptionsInterface {
     // The directory git runs in, and finds its repository from. Absent is this process's working directory.
@@ -344,7 +339,7 @@ export function getChangedFiles(root: string): string[] {
         // Descend into this level's own submodules. Reading `.gitmodules` at every level rather
         // than only at the root is the whole fix: each submodule declares its own children, and
         // nothing but recursion finds a submodule two levels down.
-        const gitModules = File.readText(NodePath.join(directory, '.gitmodules'));
+        const gitModules = File.readText(Path.join(directory || '.', '.gitmodules'));
         if(gitModules.outcome === 'Failure' && gitModules.failure === 'Missing') {
             return;
         }
@@ -355,7 +350,7 @@ export function getChangedFiles(root: string): string[] {
             return submodulePath === undefined ? [] : [submodulePath.trim()];
         });
         for(const submodulePath of submodulePaths) {
-            const fullPath = NodePath.join(directory, submodulePath);
+            const fullPath = Path.join(directory || '.', submodulePath);
             if(File.exists(fullPath)) {
                 collectFrom(fullPath, prefix ? `${prefix}/${submodulePath}` : submodulePath);
             }
@@ -488,13 +483,13 @@ export function getFileAtHead(filePath: string, directory: string): string | und
         return undefined;
     }
 
-    const relativePath = NodePath.relative(repositoryRoot, NodePath.resolve(filePath));
+    const relativePath = Path.relative(Path.absolute(filePath || '.', process.cwd()), repositoryRoot);
     // Outside this repository: `git show` would resolve it against the wrong tree.
     if(relativePath.startsWith('..')) {
         return undefined;
     }
 
-    const result = runGitCommand(['show', `HEAD:${relativePath}`], directory);
+    const result = runGitCommand(['show', `HEAD:${relativePath === '.' ? '' : relativePath}`], directory);
     if(!result.ok) {
         return undefined;
     }
@@ -620,11 +615,12 @@ export function listWorkingTreeHazards(repositoryDirectory: string, excludedPath
         hazards.push('the git directory could not be read');
     }
     else {
+        const root = Path.absolute(repositoryDirectory || '.', process.cwd());
         const markerPaths = markers.stdout.split('\n');
         const descriptions = new Set<string>();
         operationInProgressMarkers.forEach(function(marker, markerIndex) {
             const markerPath = markerPaths[markerIndex];
-            if(markerPath && File.exists(NodePath.resolve(repositoryDirectory, markerPath))) {
+            if(markerPath && File.exists(Path.absolute(markerPath, root))) {
                 descriptions.add(marker.description);
             }
         });

@@ -1,11 +1,10 @@
 // What a project checks and needs, as explain's report holds it, and a report said in plain words.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 import { orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardVariables } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { plain } from '@nexus/source/steward/commands/StewardCommandOutput';
@@ -29,6 +28,7 @@ import type { ReadResultType } from '@nexus/source/steward/report/StewardReportR
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { NoteKindType, ReasonType, Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import { EndLinePrefix, FramePrefix } from '@nexus/source/steward/report/StewardReportWriter';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { compareCodePoints } from '@nexus/source/text/String';
 
 // The commands a declaration may hold, in the order the contract lists them.
@@ -159,7 +159,7 @@ export function describeDeclaration(project: string, declaration: DeclarationInt
 
 // Tells a log from a file: a log holds frame lines, and a file's every line is a JSON object.
 function isLog(bytes: Uint8Array): boolean {
-    const text = new TextDecoder().decode(bytes);
+    const text = bytesToUtf8(bytes);
     const prefixes = [FramePrefix, EndLinePrefix];
     return text.split('\n').some((line) => prefixes.some((prefix) => line.startsWith(prefix)));
 }
@@ -194,7 +194,7 @@ const refusalWords: ReadonlyMap<ReasonType, string> = new Map<ReasonType, string
 ]);
 
 function describeRefusal(path: string, refusal: Refusal): string {
-    let words = `The report ${JSON.stringify(path)} doesn't read, so it is no report: ${refusalWords.get(refusal.reason) ?? refusal.reason} (${refusal.reason}`;
+    let words = `The report ${encodeJson(path)} doesn't read, so it is no report: ${refusalWords.get(refusal.reason) ?? refusal.reason} (${refusal.reason}`;
     if(refusal.line > 0) {
         words += `, line ${String(refusal.line)}`;
     }
@@ -395,11 +395,11 @@ export function explainReportAt(
     path: string,
     workingDirectory: string,
 ): { readonly words: string; readonly readable: boolean } {
-    const full = NodePath.isAbsolute(path) ? path : NodePath.join(workingDirectory, path);
+    const full = path !== '' && Path.isAbsolute(path) ? path : Path.join(workingDirectory, path);
     const read = File.readBytes(full);
     if(read.outcome === 'Failure') {
         return {
-            words: `The report ${JSON.stringify(path)} can't be read: ${fileSystemFailureCause(read)}.\n`,
+            words: `The report ${encodeJson(path)} can't be read: ${fileSystemFailureCause(read)}.\n`,
             readable: false,
         };
     }

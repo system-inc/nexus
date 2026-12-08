@@ -10,16 +10,15 @@
  * shows each one, and a test can say which check found a fault without matching an error's text.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
-import { Run } from '@nexus/source/system/Run';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { Program } from '@nexus/source/system/Program';
+import type { ProgramChildExitInterface } from '@nexus/source/system/ProgramTypes';
 
 // Which of the entry's promises a problem says it broke.
 export type StewardEntryCheckType =
@@ -68,7 +67,7 @@ const quotedTextBound = 300;
 type EntryRunType =
     | {
           readonly outcome: 'Ended';
-          readonly exit: Run.ChildExitInterface;
+          readonly exit: ProgramChildExitInterface;
           readonly standardOutput: Uint8Array;
           readonly standardError: string;
       }
@@ -81,7 +80,7 @@ type TreeSnapshotType = ReadonlyMap<string, string>;
 function commandLine(entryArguments: readonly string[]): string {
     return ['./steward', ...entryArguments]
         .map(function(argument) {
-            return /^[A-Za-z0-9._/:=-]+$/u.test(argument) ? argument : JSON.stringify(argument);
+            return /^[A-Za-z0-9._/:=-]+$/u.test(argument) ? argument : encodeJson(argument);
         })
         .join(' ');
 }
@@ -91,12 +90,12 @@ function quoted(text: string): string {
     if(text.length === 0) {
         return 'nothing';
     }
-    return JSON.stringify(text.length > quotedTextBound ? `${text.slice(0, quotedTextBound)}...` : text);
+    return encodeJson(text.length > quotedTextBound ? `${text.slice(0, quotedTextBound)}...` : text);
 }
 
 // How a run exited, in words.
-function exitSaid(exit: Run.ChildExitInterface): string {
-    return exit.code === null ? `was ended by ${String(exit.signal)}` : `exited ${String(exit.code)}`;
+function exitSaid(exit: ProgramChildExitInterface): string {
+    return exit.exitCode === null ? `was ended by ${String(exit.signal)}` : `exited ${String(exit.exitCode)}`;
 }
 
 // This process's variables with every STEWARD_ one left out, so a check run inside a steward's own run judges the
@@ -120,8 +119,6 @@ async function runEntry(
     entryArguments: readonly string[],
     runBoundMilliseconds: number,
 ): Promise<EntryRunType> {
-    const standardOutput = new MemoryByteSink();
-    const standardError = new MemoryByteSink();
     const stop = new AbortController();
     let boundPassed = false;
     const timer = setTimeout(function() {
@@ -129,15 +126,18 @@ async function runEntry(
         stop.abort();
     }, runBoundMilliseconds);
     try {
-        const end = await Run.runChild('./steward', entryArguments, {
+        const end = await Program.runForBytesAsynchronously('./steward', entryArguments, {
             environment: entryEnvironment(scratch),
             directory: root,
-            standardInput: new Uint8Array(0),
-            output: { standardOutput: standardOutput.write, standardError: standardError.write },
+            input: { bytes: new Uint8Array(0) },
+            maximumOutputBytes: Infinity,
             stop: stop.signal,
-            stopSignal: 'SIGKILL',
-            heldOutputBoundMilliseconds,
+            stopping: { signal: 'SIGKILL' },
+            outputCloseTimeoutInMilliseconds: heldOutputBoundMilliseconds,
         });
+        if(end.outcome === 'Failure' && end.processIdentifier === undefined) {
+            return { outcome: 'NotEnded', saying: `${commandLine(entryArguments)} couldn't start: ${end.message}` };
+        }
         if(boundPassed) {
             return {
                 outcome: 'NotEnded',
@@ -146,9 +146,9 @@ async function runEntry(
         }
         return {
             outcome: 'Ended',
-            exit: { code: end.code, signal: end.signal },
-            standardOutput: standardOutput.bytes(),
-            standardError: standardError.text(),
+            exit: { exitCode: end.exitCode ?? null, signal: end.outcome === 'Failure' ? (end.signal ?? null) : null },
+            standardOutput: end.standardOutput,
+            standardError: end.standardError,
         };
     }
     catch(error) {
@@ -171,7 +171,7 @@ function snapshotTree(root: string, skipPaths: readonly string[]): TreeSnapshotT
     const snapshot = new Map<string, string>();
     const waiting = ['.'];
     for(let relative = waiting.pop(); relative !== undefined; relative = waiting.pop()) {
-        const path = relative === '.' ? root : NodePath.join(root, ...relative.split('/'));
+        const path = relative === '.' ? root : Path.join(root, ...relative.split('/'));
         const status = File.status(path, { followSymbolicLinks: false });
         if(status.outcome === 'Failure') {
             snapshot.set(relative, `unreadable ${status.failure}`);
@@ -227,7 +227,7 @@ function checkHelp(run: EntryRunType): StewardEntryProblemInterface[] {
         return [{ check: 'Help', message: run.saying }];
     }
     const problems: StewardEntryProblemInterface[] = [];
-    if(run.exit.code !== 0) {
+    if(run.exit.exitCode !== 0) {
         problems.push({
             check: 'Help',
             message: `${line} ${exitSaid(run.exit)}, where help exits 0; standard error said ${quoted(run.standardError)}`,
@@ -247,7 +247,7 @@ function checkUnknownCommand(run: EntryRunType): StewardEntryProblemInterface[] 
         return [{ check: 'UnknownCommand', message: run.saying }];
     }
     const problems: StewardEntryProblemInterface[] = [];
-    if(run.exit.code !== 2) {
+    if(run.exit.exitCode !== 2) {
         problems.push({
             check: 'UnknownCommand',
             message: `${line} ${exitSaid(run.exit)}, where the steward refuses an unknown command with 2`,
@@ -269,13 +269,13 @@ function checkExplain(run: EntryRunType): StewardEntryProblemInterface[] {
         return [{ check: 'Explain', message: run.saying }];
     }
     const problems: StewardEntryProblemInterface[] = [];
-    if(run.exit.code !== 0) {
+    if(run.exit.exitCode !== 0) {
         problems.push({
             check: 'Explain',
             message: `${line} ${exitSaid(run.exit)}, where explain exits 0; standard error said ${quoted(run.standardError)}`,
         });
     }
-    const read = readLog(run.standardOutput, run.exit.code === null ? {} : { exit: run.exit.code });
+    const read = readLog(run.standardOutput, run.exit.exitCode === null ? {} : { exit: run.exit.exitCode });
     if(read.answer === 'Refused') {
         problems.push({
             check: 'Explain',
@@ -299,13 +299,13 @@ function checkArguments(run: EntryRunType): StewardEntryProblemInterface[] {
         return [{ check: 'Arguments', message: run.saying }];
     }
     const problems: StewardEntryProblemInterface[] = [];
-    if(run.exit.code !== 2) {
+    if(run.exit.exitCode !== 2) {
         problems.push({
             check: 'Arguments',
             message: `${line} ${exitSaid(run.exit)}, where the steward refuses a flag it doesn't take with 2`,
         });
     }
-    if(!run.standardError.includes(quotedFlag) && !run.standardError.includes(JSON.stringify(quotedFlag))) {
+    if(!run.standardError.includes(quotedFlag) && !run.standardError.includes(encodeJson(quotedFlag))) {
         problems.push({
             check: 'Arguments',
             message: `${line} didn't name the flag whole on standard error, so the entry changed it on the way; standard error said ${quoted(run.standardError)}`,
@@ -320,7 +320,7 @@ export async function checkStewardEntry(
     root: string,
     options: StewardEntryCheckOptionsInterface = {},
 ): Promise<readonly StewardEntryProblemInterface[]> {
-    const entry = NodePath.join(root, 'steward');
+    const entry = Path.join(root, 'steward');
     const status = File.status(entry);
     if(status.outcome === 'Failure') {
         return [{ check: 'Present', message: `there is no steward at the root to run: ${status.message}` }];
@@ -341,7 +341,7 @@ export async function checkStewardEntry(
     const created = Directory.createTemporary(
         options.temporaryDirectory === undefined
             ? 'steward-entry-check-'
-            : NodePath.join(options.temporaryDirectory, 'steward-entry-check-'),
+            : Path.join(options.temporaryDirectory, 'steward-entry-check-'),
     );
     if(created.outcome === 'Failure') {
         throw new Error(`the check couldn't make its scratch: ${created.message}`);

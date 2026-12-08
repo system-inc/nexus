@@ -2,7 +2,7 @@
 // one that measures, releases, lands or generates, the commits a runner hands, and the reports explain is handed.
 
 // Dependencies - Nexus
-import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { FirstParentDescription } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -241,15 +241,13 @@ export const StaleTree: Readonly<Record<string, string>> = {
     'index.txt': 'old index\n',
 };
 
-const decoder = new TextDecoder();
-
 // A green verify's report framed on a log, ending with its end line.
-const greenLog = decoder.decode(writeReport(LogForm, greenVerifyReport()));
+const greenLog = bytesToUtf8(writeReport(LogForm, greenVerifyReport()));
 
 // The reports explain is handed: a failed run's file, a green run's log among a runner's lines, and a log cut off
 // before its end line.
 export const RedReportFile: Readonly<Record<string, string>> = {
-    'run.jsonl': decoder.decode(writeReport(FileForm, redReleaseReport())),
+    'run.jsonl': bytesToUtf8(writeReport(FileForm, redReleaseReport())),
 };
 export const GreenReportLog: Readonly<Record<string, string>> = { 'run.log': `runner: starting\n${greenLog}` };
 export const CutReportLog: Readonly<Record<string, string>> = {

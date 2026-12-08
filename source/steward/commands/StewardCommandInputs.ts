@@ -1,14 +1,13 @@
 // The variables a runner hands a steward, read strictly by their grammar (contract/Commands.md, Inputs), and how the
 // steward itself was loaded, read for a cache a step can write (contract/Commands.md, The entry).
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { decodeStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 
@@ -130,7 +129,7 @@ function checkDirectory(variable: string, value: string, workingDirectory: strin
     if(value === '') {
         return `${variable} is set but empty, and names no directory`;
     }
-    const path = NodePath.isAbsolute(value) ? value : NodePath.join(workingDirectory, value);
+    const path = Path.isAbsolute(value) ? value : Path.join(workingDirectory, value);
     const status = File.status(path);
     if(status.outcome === 'Failure') {
         return `${variable} names no directory that can be read`;
@@ -157,7 +156,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableEvent} is ${JSON.stringify(eventText)}, and an event is Land, Proof, Fill, Cut, Push or Ask`,
+                problem: `${VariableEvent} is ${encodeJson(eventText)}, and an event is Land, Proof, Fill, Cut, Push or Ask`,
             };
         }
         event = known;
@@ -166,7 +165,7 @@ export function readInputs(
     if(candidate !== undefined && !isLowercaseHex(candidate, 40)) {
         return {
             inputs: none,
-            problem: `${VariableCandidate} is ${JSON.stringify(candidate)}, and a commit is 40 lowercase hex digits`,
+            problem: `${VariableCandidate} is ${encodeJson(candidate)}, and a commit is 40 lowercase hex digits`,
         };
     }
     // A Cut judges one commit a release will be cut from, the base itself, so a candidate beside it would name a second
@@ -181,7 +180,7 @@ export function readInputs(
     if(base !== undefined && !isLowercaseHex(base, 40)) {
         return {
             inputs: none,
-            problem: `${VariableBase} is ${JSON.stringify(base)}, and a commit is 40 lowercase hex digits`,
+            problem: `${VariableBase} is ${encodeJson(base)}, and a commit is 40 lowercase hex digits`,
         };
     }
     const history = variables.get(VariableHistory);
@@ -230,7 +229,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableReplay} is ${JSON.stringify(replayText)}, and a replay is Kept or None`,
+                problem: `${VariableReplay} is ${encodeJson(replayText)}, and a replay is Kept or None`,
             };
         }
         replay = known;
@@ -242,7 +241,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableBuiltFrom} is ${JSON.stringify(builtFromText)}, and a build is Candidate or Base`,
+                problem: `${VariableBuiltFrom} is ${encodeJson(builtFromText)}, and a build is Candidate or Base`,
             };
         }
         builtFrom = known;

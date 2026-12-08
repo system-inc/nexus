@@ -1,17 +1,17 @@
 // Holds StandardInput to what it reads, run in a child given its input through Program, since this process's own
 // standard input is the test runner's.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
-import { Program, type ProgramInputType } from '@nexus/source/system/Program';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { Program } from '@nexus/source/system/Program';
+import type { ProgramInputType } from '@nexus/source/system/ProgramTypes';
 import { Test } from '@nexus/source/testing/Test';
 
 // The module under test, by its path, for the child to import.
-const standardInputModule = NodePath.join(import.meta.dirname, 'StandardInput.ts');
+const standardInputModule = Path.join(import.meta.dirname, 'StandardInput.ts');
 
 // Runs a child that reads its standard input through StandardInput and prints what it answered, as JSON.
 function readInChild(
@@ -19,7 +19,7 @@ function readInChild(
     input: ProgramInputType | undefined,
 ): string {
     const script =
-        `import { StandardInput } from ${JSON.stringify(standardInputModule)};\n` +
+        `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
         `const answer = StandardInput.${read}();\n` +
         "process.stdout.write(JSON.stringify(typeof answer === 'boolean' ? answer : " +
         "answer.outcome === 'Success' && 'bytes' in answer ? [...answer.bytes] : answer));\n";
@@ -36,21 +36,21 @@ Test.group('StandardInput', function() {
     Test.case('reads everything on standard input as text', function() {
         Assert.equal(
             readInChild('readText', { text: 'first line\nsecond ✓\n' }),
-            JSON.stringify({ outcome: 'Success', text: 'first line\nsecond ✓\n' }),
+            encodeJson({ outcome: 'Success', text: 'first line\nsecond ✓\n' }),
         );
     });
 
     Test.case('reads everything on standard input as bytes', function() {
-        Assert.equal(readInChild('readBytes', { bytes: new Uint8Array([0, 255, 10]) }), JSON.stringify([0, 255, 10]));
+        Assert.equal(readInChild('readBytes', { bytes: new Uint8Array([0, 255, 10]) }), encodeJson([0, 255, 10]));
     });
 
     Test.case('reads empty text when the input ends at once', function() {
-        Assert.equal(readInChild('readText', undefined), JSON.stringify({ outcome: 'Success', text: '' }));
+        Assert.equal(readInChild('readText', undefined), encodeJson({ outcome: 'Success', text: '' }));
     });
 
     Test.case('reads standard input a line at a time, as it arrives', function() {
         const script =
-            `import { StandardInput } from ${JSON.stringify(standardInputModule)};\n` +
+            `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
             'const reads = [];\n' +
             'for await(const read of StandardInput.readLines()) reads.push(read);\n' +
             'process.stdout.write(JSON.stringify(reads));\n';
@@ -61,7 +61,7 @@ Test.group('StandardInput', function() {
         Assert.succeeded(result);
         Assert.equal(
             result.standardOutput,
-            JSON.stringify(
+            encodeJson(
                 ['first', 'second ✓', '', 'last'].map(function(line) {
                     return { outcome: 'Success', line };
                 }),
@@ -76,24 +76,21 @@ Test.group('StandardInput', function() {
     Test.case(
         'says a pipe from a shell is a named pipe, a redirected file a file, and a socket a socket',
         function(testContext) {
-            const file = NodePath.join(testContext.temporaryDirectory(), 'input.txt');
+            const file = Path.join(testContext.temporaryDirectory(), 'input.txt');
             Assert.succeeded(File.write(file, 'from a file\n'));
             const script =
-                `import { StandardInput } from ${JSON.stringify(standardInputModule)};\n` +
+                `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
                 'process.stdout.write(JSON.stringify(StandardInput.kind()));\n';
-            const child = `${JSON.stringify(process.execPath)} --import tsx --input-type=module --eval "$1"`;
+            const child = `${encodeJson(process.execPath)} --import tsx --input-type=module --eval "$1"`;
             const inShell = function(line: string): string {
                 const result = Program.run('/bin/sh', ['-c', line, 'sh', script]);
                 Assert.succeeded(result);
                 return result.standardOutput;
             };
 
-            Assert.equal(inShell(`printf x | ${child}`), JSON.stringify({ outcome: 'Success', kind: 'NamedPipe' }));
-            Assert.equal(
-                inShell(`${child} < ${JSON.stringify(file)}`),
-                JSON.stringify({ outcome: 'Success', kind: 'File' }),
-            );
-            Assert.equal(readInChild('kind', { text: '' }), JSON.stringify({ outcome: 'Success', kind: 'Socket' }));
+            Assert.equal(inShell(`printf x | ${child}`), encodeJson({ outcome: 'Success', kind: 'NamedPipe' }));
+            Assert.equal(inShell(`${child} < ${encodeJson(file)}`), encodeJson({ outcome: 'Success', kind: 'File' }));
+            Assert.equal(readInChild('kind', { text: '' }), encodeJson({ outcome: 'Success', kind: 'Socket' }));
         },
     );
 });

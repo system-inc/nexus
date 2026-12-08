@@ -1,13 +1,13 @@
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
-import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -20,22 +20,21 @@ import { Test } from '@nexus/source/testing/Test';
  * also runs the child, and the child imports the helper from its source file.
  */
 const oneMebibyte = 1024 * 1024;
-const temporaryDirectory = requireSuccessOutcome(
-    Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'standard-streams-')),
-).path;
-const helperPath = NodePath.join(import.meta.dirname, 'StandardStreams.ts');
-const childPath = NodePath.join(temporaryDirectory, 'Child.ts');
+const temporaryDirectory = requireSuccessOutcome(Directory.createTemporary('standard-streams-')).path;
+const helperPath = Path.join(import.meta.dirname, 'StandardStreams.ts');
+const childPath = Path.join(temporaryDirectory, 'Child.ts');
 requireSuccessOutcome(
     File.write(
         childPath,
         [
-            `import * as NodeFileSystem from 'node:fs';`,
-            `import { blockStandardStreams } from ${JSON.stringify(helperPath)};`,
+            `import { requireSuccessOutcome } from ${encodeJson(Path.join(import.meta.dirname, '../../errors/Outcome.ts'))};`,
+            `import { File } from ${encodeJson(Path.join(import.meta.dirname, '../../file-system/File.ts'))};`,
+            `import { blockStandardStreams } from ${encodeJson(helperPath)};`,
             `const [mode, markerPath] = process.argv.slice(2);`,
             `if(mode === 'blocking') blockStandardStreams();`,
             `process.stdout.write('x'.repeat(${oneMebibyte}));`,
             `process.exit(0);`,
-            `NodeFileSystem.writeFileSync(markerPath, 'code after the exit ran');`,
+            `requireSuccessOutcome(File.write(markerPath, 'code after the exit ran'));`,
         ].join('\n'),
     ),
 );
@@ -46,7 +45,7 @@ Test.afterAll(function() {
 
 // Runs the child through a slow reader and answers the bytes that arrived and whether the marker exists.
 function runChild(mode: 'blocking' | 'bare'): Promise<{ bytes: number; markerExists: boolean }> {
-    const markerPath = NodePath.join(temporaryDirectory, `marker-${mode}.txt`);
+    const markerPath = Path.join(temporaryDirectory, `marker-${mode}.txt`);
     return new Promise(function(resolve, reject) {
         const child = NodeChildProcess.spawn(process.execPath, [...process.execArgv, childPath, mode, markerPath], {
             stdio: ['ignore', 'pipe', 'inherit'],
@@ -60,7 +59,11 @@ function runChild(mode: 'blocking' | 'bare'): Promise<{ bytes: number; markerExi
                 child.stdout.resume();
             }, 5);
         });
-        child.on('close', function() {
+        child.on('close', function(code, signal) {
+            if(code !== 0) {
+                reject(new Error(`the stream fixture exited with ${code ?? signal}`));
+                return;
+            }
             resolve({ bytes, markerExists: File.exists(markerPath) });
         });
     });

@@ -6,14 +6,12 @@
  * holds only through an alternate is copied and read.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
@@ -46,7 +44,7 @@ type HistoryKindType = 'Repository' | 'UnreadablePack' | 'MissingAlternate' | 'N
 // Writes the alternates file of the objects directory under gitDirectory, holding lines.
 function writeAlternates(gitDirectory: string, ...lines: string[]): void {
     Assert.succeeded(
-        File.write(NodePath.join(gitDirectory, 'objects', 'info', 'alternates'), `${lines.join('\n')}\n`, {
+        File.write(Path.join(gitDirectory, 'objects', 'info', 'alternates'), `${lines.join('\n')}\n`, {
             createDirectories: true,
         }),
     );
@@ -60,7 +58,7 @@ function historyOf(testContext: TestContext, kind: HistoryKindType): string {
     }
     const gitDirectory = layCheckout(history);
     if(kind === 'UnreadablePack') {
-        const pack = NodePath.join(gitDirectory, 'objects', 'pack');
+        const pack = Path.join(gitDirectory, 'objects', 'pack');
         Assert.succeeded(Directory.create(pack));
         makeUnreadable(testContext, pack);
     }
@@ -82,7 +80,7 @@ async function runCandidateTree(
     const ran = await runCommand(
         verifyProject(
             stepOf('Reader', 'Check', function(context: StewardCommandContext) {
-                const read = File.readText(NodePath.join(context.candidateTree(), 'README.md'));
+                const read = File.readText(Path.join(context.candidateTree(), 'README.md'));
                 readme = read.outcome === 'Success' ? read.text : undefined;
                 return Promise.resolve(undefined);
             }),
@@ -194,11 +192,11 @@ Test.table(
 function historyThroughAlternate(): { readonly history: string; readonly candidate: string } {
     const history = scratch.directory();
     const gitDirectory = layCheckout(history);
-    const reference = NodePath.join(history, 'reference');
+    const reference = Path.join(history, 'reference');
     const readme = writeLoose(reference, 'Blob', utf8ToBytes('held by the reference\n'));
     const tree = writeLoose(reference, 'Tree', treeText([{ mode: '100644', name: 'README.md', object: readme }]));
     const candidate = writeLoose(reference, 'Commit', commitTextOfTree(tree, 'Merge', ExampleBaseB, ExampleBaseA));
-    writeAlternates(gitDirectory, NodePath.join(reference, 'objects'));
+    writeAlternates(gitDirectory, Path.join(reference, 'objects'));
     return { history, candidate };
 }
 

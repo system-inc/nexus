@@ -5,12 +5,10 @@
  * its package.json or pnpm fails another way. Every pnpm here is a fake; none starts.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import {
     pnpmInstallUnderTest,
@@ -153,7 +151,7 @@ Test.table('pnpm installs the candidate offline', rows, async function(testConte
     ]);
     // The work tree, in the run's scratch: never the checkout.
     Assert.startsWith(command?.directory ?? '', temporary);
-    Assert.equal(NodePath.basename(command?.directory ?? ''), 'under-test');
+    Assert.equal(command?.directory ? Path.name(command.directory) : undefined, 'under-test');
     Assert.equal(trees, row.exit === 0 ? [command?.directory] : []);
     if(row.saying !== undefined) {
         Assert.contains(ran.standardError, row.saying);

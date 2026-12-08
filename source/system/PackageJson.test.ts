@@ -1,9 +1,8 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { readPackageJson } from '@nexus/source/system/PackageJson';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -14,7 +13,7 @@ const workersFolderSliceSchema = Schema.object({
 
 Test.group('PackageJson', function() {
     function writePackageJson(rootDirectory: string, contents: string): string {
-        const packageJsonFile = NodePath.join(rootDirectory, 'package.json');
+        const packageJsonFile = Path.join(rootDirectory, 'package.json');
         Assert.succeeded(File.write(packageJsonFile, contents));
         return packageJsonFile;
     }
@@ -24,7 +23,7 @@ Test.group('PackageJson', function() {
 
         const file = writePackageJson(
             rootDirectory,
-            JSON.stringify({ name: 'example', base: { workersFolder: './workers' } }),
+            encodeJson({ name: 'example', base: { workersFolder: './workers' } }),
         );
 
         const readOutcome = readPackageJson(file, workersFolderSliceSchema);
@@ -37,7 +36,7 @@ Test.group('PackageJson', function() {
     Test.case('reports Missing rather than throwing when the file is not there', function(testContext) {
         const rootDirectory = testContext.temporaryDirectory();
 
-        const readOutcome = readPackageJson(NodePath.join(rootDirectory, 'nothing-here.json'));
+        const readOutcome = readPackageJson(Path.join(rootDirectory, 'nothing-here.json'));
         Assert.equal(readOutcome.outcome, 'Missing');
     });
 
@@ -65,7 +64,7 @@ Test.group('PackageJson', function() {
          * walk keeps climbing past it, while one holding a package.json that will not parse still
          * marks a package boundary, so `findWorkspaceRoot` counts it as a fallback.
          */
-        const missingOutcome = readPackageJson(NodePath.join(rootDirectory, 'absent.json'));
+        const missingOutcome = readPackageJson(Path.join(rootDirectory, 'absent.json'));
         const invalidOutcome = readPackageJson(writePackageJson(rootDirectory, '{'));
 
         Assert.equal(missingOutcome.outcome, 'Missing');

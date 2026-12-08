@@ -3,15 +3,13 @@
 // deriveTypeScriptInstall to its declaration, and explain calls it as it runs. The submodules are read from the commit
 // explained, in git's own objects, never from a .gitmodules on disk, which a runner's copied tree may hold apart from it.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
@@ -21,6 +19,7 @@ import {
     isInstallPath,
     TextBound,
 } from '@nexus/source/steward/report/StewardReportShape';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { codePointCount, compareCodePoints } from '@nexus/source/text/String';
 import type { TreeEntryInterface } from '@nexus/source/version-control/GitObjects';
 import { GitlinkMode, readBlob, readPathEntry } from '@nexus/source/version-control/GitObjects';
@@ -41,7 +40,7 @@ const gitModulesPathPattern = /^\s*path\s*=\s*(.*?)\s*$/u;
 // Reads a file at the project's root, or undefined when it isn't there. Any other failure throws, naming the file and
 // not the machine's path to it.
 function readRootFile(root: string, path: string): string | undefined {
-    const read = File.readText(NodePath.join(root, path));
+    const read = File.readText(Path.join(root, path));
     if(read.outcome === 'Success') {
         return read.text;
     }
@@ -57,7 +56,7 @@ function checkModuleText(locked: InstallModuleInterface, field: 'name' | 'versio
     const value = locked[field];
     if(value === '' || codePointCount(value) > TextBound) {
         throw new Error(
-            `the ${locked.system} module ${JSON.stringify(locked.name.slice(0, 80))} has a ${field} that is empty or past ${String(TextBound)} characters`,
+            `the ${locked.system} module ${encodeJson(locked.name.slice(0, 80))} has a ${field} that is empty or past ${String(TextBound)} characters`,
         );
     }
 }
@@ -171,7 +170,7 @@ function gitModules(paths: readonly string[], source: PinSourceInterface): Insta
     for(const path of paths) {
         if(!isInstallPath(path)) {
             throw new Error(
-                `${GitModulesPath} names the submodule ${JSON.stringify(path.slice(0, 160))}, a path outside the grammar a runner copies a path by`,
+                `${GitModulesPath} names the submodule ${encodeJson(path.slice(0, 160))}, a path outside the grammar a runner copies a path by`,
             );
         }
         let entry: TreeEntryInterface | undefined;

@@ -1,13 +1,14 @@
 // How a step runs an outside program: found on the path, run under the step's signal with exactly the variables it
 // is handed, what it says passed on line by line with the project's root taken out, and its end kept for a Failure.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
+import { Path } from '@nexus/source/file-system/Path';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { Run } from '@nexus/source/system/Run';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
+import { Program } from '@nexus/source/system/Program';
 import { compareCodePoints } from '@nexus/source/text/String';
 import { isRelativePath } from '@nexus/source/validation/StringForm';
 
@@ -145,7 +146,7 @@ export class ToolResult {
 
     // What the tool said, as text.
     outputText(): string {
-        return new TextDecoder().decode(this.output);
+        return bytesToUtf8(this.output);
     }
 
     // In a sentence a step can give a Failure, that the tool exited and something it started still held its output,
@@ -186,7 +187,7 @@ export function toolVariables(runVariables: ReadonlyMap<string, string>, tool: T
     for(const name of tool.variables?.keys() ?? []) {
         if(name === '' || name.includes('=') || name.includes('\u0000')) {
             throw new Error(
-                `steward: ${tool.name} is given a variable named ${JSON.stringify(name)}, and a variable's name is not empty and holds no = or NUL`,
+                `steward: ${tool.name} is given a variable named ${encodeJson(name)}, and a variable's name is not empty and holds no = or NUL`,
             );
         }
     }
@@ -214,7 +215,7 @@ export function awaitOutput(exit: ToolExitInterface, boundMilliseconds: number):
     if(exit.outputEnded === undefined) {
         return Promise.resolve(false);
     }
-    return Run.awaitOutputEnd(
+    return waitForChildProcessOutputToClose(
         exit.outputEnded,
         exit.stopReading ??
             function() {
@@ -231,14 +232,14 @@ export function toolDirectory(workingDirectory: string, tool: ToolInterface): st
     }
     if(!isRelativePath(tool.directory)) {
         throw new Error(
-            `steward: a tool runs in a directory relative to the project's root, with no empty, . or .. segment, and was given ${JSON.stringify(tool.directory)}`,
+            `steward: a tool runs in a directory relative to the project's root, with no empty, . or .. segment, and was given ${encodeJson(tool.directory)}`,
         );
     }
-    return NodePath.join(workingDirectory, ...tool.directory.split('/'));
+    return Path.join(workingDirectory, ...tool.directory.split('/'));
 }
 
 /*
- * Runs one program through nexus's Run layer, with the command's variables and none of the process's own, and answers
+ * Runs one program through Program, with the command's variables and none of the process's own, and answers
  * once it exits. When signal is aborted, the child process its own spawn returned is stopped with `SIGKILL`, a kill
  * the program can't trap, as Go's exec stops one, and nothing else: what the program started is never signalled. The
  * two output streams are read apart and handed on as each arrives, so when both go to one sink, the words keep their
@@ -252,21 +253,25 @@ export async function runToolCommand(signal: AbortSignal, command: ToolCommandIn
             environment[entry.slice(0, equals)] = entry.slice(equals + 1);
         }
     }
-    const child = Run.startChild(command.path, command.arguments, {
+    const started = await Program.startChild(command.path, command.arguments, {
         environment,
         directory: command.directory,
-        standardInput: command.standardInput,
-        output: {
-            standardOutput: function(bytes) {
+        input: { bytes: command.standardInput },
+        standardOutput: {
+            write: (bytes) => {
                 command.standardOutput.write(bytes);
             },
-            standardError: function(bytes) {
+        },
+        standardError: {
+            write: (bytes) => {
                 command.standardError.write(bytes);
             },
         },
         stop: signal,
-        stopSignal: 'SIGKILL',
+        stopping: { signal: 'SIGKILL' },
     });
+    if(started.outcome === 'Failure') throw new Error(started.message, { cause: started });
+    const child = started.child;
     const exit = await child.exited;
-    return { code: exit.code ?? -1, outputEnded: child.outputEnded, stopReading: child.stopReading };
+    return { code: exit.exitCode ?? -1, outputEnded: child.outputClosed, stopReading: child.stopReadingOutput };
 }

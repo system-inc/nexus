@@ -1,9 +1,6 @@
-// Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { Program } from '@nexus/source/system/Program';
 
 /*
@@ -38,9 +35,8 @@ export type FormatSourceFailureType = 'OverrideMissing' | 'CohereNotFound' | 'Co
  * A refusal from formatSource, named rather than a bare Error.
  *
  * Base lints this shelf with `base/no-bare-throw`, and nexus cannot raise through Base's tiers: it
- * sits beneath them. So the failure carries its own name, as Run.ProgramError does for a child
- * process, and `failure` says which refusal it was, so a generator can branch on it rather than on
- * the message. The message stays the diagnosis: where cohere was looked for, or what it said.
+ * sits beneath them. The `failure` field identifies the refusal so a generator can branch on it.
+ * The message explains where cohere was looked for or what it said.
  */
 export class FormatSourceError extends Error {
     override readonly name = 'FormatSourceError';
@@ -59,7 +55,7 @@ export class FormatSourceError extends Error {
  * directory, where a generator is run from, as it was for Prettier.
  */
 function installedCoherePath(): string {
-    return NodePath.join(process.cwd(), 'node_modules', '.bin', cohereBinaryFileName);
+    return Path.join(process.cwd(), 'node_modules', '.bin', cohereBinaryFileName);
 }
 
 /*
@@ -102,51 +98,20 @@ function resolveCohereBinary(): string {
  * Throws, with cohere's own words, when cohere is missing or fails. A source that does not parse, or
  * a file type cohere does not format, comes back as given, as the gate leaves such a file alone.
  */
-export function formatSource(source: string, filePath: string): Promise<string> {
-    return new Promise<string>(function(resolve, reject) {
-        // Resolved inside the promise, so a missing binary is a rejection the caller's await
-        // receives, like every other failure here, rather than a throw at the call.
-        const cohereBinaryPath = resolveCohereBinary();
-
-        // The override is resolved and removed from the child's environment: the dispatcher honors
-        // it too, and handed both the variable and the binary it names, it resolves to itself and
-        // loops.
-        const environment = { ...process.env };
-        delete environment[cohereBinaryOverrideVariable];
-
-        const child = NodeChildProcess.spawn(cohereBinaryPath, ['--fix', '--format', '--stdin-filepath', filePath], {
-            env: environment,
-            stdio: ['pipe', 'pipe', 'pipe'],
-        });
-
-        // Decoded as UTF-8 by the streams themselves, so a character split across two chunks
-        // arrives whole.
-        let formatted = '';
-        let errorOutput = '';
-        child.stdout.setEncoding('utf8');
-        child.stderr.setEncoding('utf8');
-        child.stdout.on('data', function(text: string) {
-            formatted += text;
-        });
-        child.stderr.on('data', function(text: string) {
-            errorOutput += text;
-        });
-        child.on('error', function(error) {
-            reject(new FormatSourceError('CohereNotRunnable', `could not run ${cohereBinaryPath}: ${error.message}`));
-        });
-        child.on('close', function(code) {
-            if(code !== 0) {
-                reject(
-                    new FormatSourceError(
-                        'CohereFailed',
-                        `${cohereBinaryPath} exited ${code} formatting ${filePath}, ` +
-                            `so nothing was formatted: ${errorOutput.trim()}`,
-                    ),
-                );
-                return;
-            }
-            resolve(formatted);
-        });
-        child.stdin.end(source);
+export async function formatSource(source: string, filePath: string): Promise<string> {
+    const binary = resolveCohereBinary();
+    // The dispatcher must not inherit its own override, or it starts itself again.
+    const result = await Program.runAsynchronously(binary, ['--fix', '--format', '--stdin-filepath', filePath], {
+        environmentChanges: { [cohereBinaryOverrideVariable]: undefined },
+        input: { text: source },
+        maximumOutputBytes: Infinity,
     });
+    if(result.outcome === 'Success') return result.standardOutput;
+    if(result.processIdentifier === undefined) {
+        throw new FormatSourceError('CohereNotRunnable', `could not run ${binary}: ${result.message}`);
+    }
+    throw new FormatSourceError(
+        'CohereFailed',
+        `${binary} exited ${result.exitCode ?? 'null'} formatting ${filePath}, so nothing was formatted: ${result.standardError.trim()}`,
+    );
 }

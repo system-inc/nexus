@@ -2,9 +2,6 @@
 // and directory it is handed, what it said passed on and kept with the project's root taken out, how a missing tool or
 // runner refuses, and how a deadline, a stop or output held open ends it. Every tool here is a fake; none starts.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import type { TrackedPromiseType } from '@nexus/source/coordination/TrackedPromise';
 import { createTrackedPromise } from '@nexus/source/coordination/TrackedPromise';
@@ -12,6 +9,7 @@ import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncodi
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandToolStopped } from '@nexus/source/steward/commands/StewardCommandToolStopped';
@@ -31,6 +29,7 @@ import {
     verifyProject,
     within,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -66,12 +65,12 @@ const exitsAtOnce: ToolRunnerInterface['run'] = function() {
 
 // Whether text holds part, failing with the text when it doesn't.
 function expectContains(text: string, part: string): void {
-    Assert.contains(text, part, `expected to find ${JSON.stringify(part)} in:\n${text}`);
+    Assert.contains(text, part, `expected to find ${encodeJson(part)} in:\n${text}`);
 }
 
 // Whether text leaves part out, failing with the text when it doesn't.
 function expectLacks(text: string, part: string): void {
-    Assert.true(!text.includes(part), `expected not to find ${JSON.stringify(part)} in:\n${text}`);
+    Assert.true(!text.includes(part), `expected not to find ${encodeJson(part)} in:\n${text}`);
 }
 
 Test.group('a tool that cannot be run', function() {
@@ -192,7 +191,7 @@ Test.group('what a tool is handed', function() {
         Assert.equal(ran.exit, 0);
         const result = await seen.promise;
 
-        const toolDirectory = NodePath.join(directory, 'go', 'steward');
+        const toolDirectory = Path.join(directory, 'go', 'steward');
         Assert.equal(
             fakeRun.calls.map(function([, command]) {
                 return [command.path, command.arguments, command.directory];
@@ -367,7 +366,7 @@ Test.group('what a tool is handed', function() {
             Assert.equal(ran.exit, 0);
             Assert.equal(
                 fakeRun.calls.map(function([, command]) {
-                    return new TextDecoder().decode(command.standardInput);
+                    return bytesToUtf8(command.standardInput);
                 }),
                 [row.given ?? ''],
             );

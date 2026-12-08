@@ -1,0 +1,35 @@
+/**
+ * Waits for a child process's captured output streams to close after the process exits. A descendant may still
+ * hold a pipe open. If the timeout expires first, stops reading, waits for closure and returns true.
+ * Returns false when the streams close on their own before the timeout.
+ */
+export async function waitForChildProcessOutputToClose(
+    outputClosed: Promise<void>,
+    stopReading: () => void,
+    timeoutInMilliseconds: number,
+): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeoutExpired = new Promise<'TimedOut'>(function(resolve) {
+        timer = setTimeout(function() {
+            resolve('TimedOut');
+        }, timeoutInMilliseconds);
+    });
+    let first: 'Closed' | 'TimedOut';
+    try {
+        first = await Promise.race([
+            outputClosed.then(function(): 'Closed' {
+                return 'Closed';
+            }),
+            timeoutExpired,
+        ]);
+    }
+    finally {
+        clearTimeout(timer);
+    }
+    if(first === 'Closed') {
+        return false;
+    }
+    stopReading();
+    await outputClosed;
+    return true;
+}
