@@ -104,35 +104,6 @@ export function camelCase(string: string): string {
 }
 
 /**
- * Creates a random lowercase hexadecimal string, 16 characters unless a length is given.
- *
- * Not a UUID and not related to `isUuid` in `validation/StringForm`, which is why the name says hex rather than
- * identifier: this is a short local handle for a DOM key or a filter row, and every caller asks for
- * far fewer than 36 characters. Reach for `crypto.randomUUID` when you want a real UUID, which is
- * what the rest of the codebase calls directly.
- *
- * Built from `Math.random`, so it is collision-unlikely rather than unguessable. Never use it for
- * anything security-bearing.
- *
- * @example
- * randomHexIdentifier() // Returns "9f2c1a7b4e8d0356"
- * randomHexIdentifier(8) // Returns "3b7e91d0"
- */
-export function randomHexIdentifier(length = 16) {
-    let identifier = '';
-
-    const fourHexCharacters = function() {
-        return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
-    };
-
-    for(let characterIndex = 0; characterIndex < length; characterIndex += 4) {
-        identifier += fourHexCharacters();
-    }
-
-    return identifier.substring(0, length);
-}
-
-/**
  * Abbreviates a UUID to its first and last four characters for display.
  *
  * The offsets assume a 36-character UUID. A shorter string yields an empty tail rather than throwing.
