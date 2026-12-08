@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
+
 export const GeneralRandomCharacterSet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 export const LowercaseRandomCharacterSet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -60,6 +63,50 @@ export function generateRandomIdentifier(
     drawBytes: RandomByteSourceType = cryptographicBytes,
 ): string {
     return randomStringFromCharacterSet(length, customizedCharacterSet ?? GeneralRandomCharacterSet, drawBytes);
+}
+
+// The sixteen characters of lowercase hexadecimal, in value order, so a byte's low four bits choose its character.
+const hexCharacterSet = '0123456789abcdef';
+
+/**
+ * Random lowercase hexadecimal text, length characters long, drawn from a CSPRNG, or from drawBytes when given, as a
+ * test passes `testContext.random.fillBytes` to draw the same text again from its seed.
+ *
+ * For a short suffix that keeps a name apart from its neighbors, a staging file's or a run's, where a time or a
+ * process identifier collides within a millisecond and can be guessed. Each character is four bits, so twelve are 48.
+ * Sixteen divides 256, so no byte is ever drawn again. A length that isn't a whole number of zero or more is the
+ * caller's defect, so it throws a RangeError.
+ *
+ * @example
+ * randomHex(6) // Returns "3f9a0c"
+ */
+export function randomHex(length: number, drawBytes: RandomByteSourceType = cryptographicBytes): string {
+    if(!Number.isSafeInteger(length) || length < 0) {
+        throw new RangeError(`randomHex takes a length that is a whole number of zero or more, not ${String(length)}`);
+    }
+    return randomStringFromCharacterSet(length, hexCharacterSet, drawBytes);
+}
+
+/**
+ * A random version 4 UUID, in the lowercase form `isUuid` checks: 122 bits from a CSPRNG, or from drawBytes when
+ * given, and the six bits RFC 9562 section 5.4 fixes, the version and the variant.
+ *
+ * Built here from sixteen drawn bytes, rather than taken from `crypto.randomUUID`, so it takes a byte source as every
+ * draw in this module does: the platform's draws its own bytes, so a test that named its rows with it could never
+ * name them the same way twice, and a failure that hung on an identifier could not be replayed from the case's seed.
+ *
+ * @example
+ * randomUuid() // Returns "0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d"
+ * randomUuid(testContext.random.fillBytes) // The same identifier on every run with the case's seed
+ */
+export function randomUuid(drawBytes: RandomByteSourceType = cryptographicBytes): string {
+    const bytes = new Uint8Array(16);
+    drawBytes(bytes);
+    // Byte 6's high four bits are the version, 0100; byte 8's high two bits are the variant, 10.
+    bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+    bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+    const hex = bytesToHex(bytes);
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 // Fills words with random 32-bit words in place.

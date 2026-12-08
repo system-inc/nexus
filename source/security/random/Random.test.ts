@@ -1,14 +1,18 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
 import {
     GeneralRandomCharacterSet,
     generateRandomIdentifier,
     generateRandomToken,
     LowercaseRandomCharacterSet,
+    randomHex,
     randomIntegerBelow,
     randomShuffled,
+    randomUuid,
 } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
+import { isUuid } from '@nexus/source/validation/StringForm';
 
 /*
  * The draws are random, so the distribution checks allow a wide margin: each bound sits many standard
@@ -81,6 +85,68 @@ Test.case('randomShuffled gives every ordering of three items about equally ofte
     Assert.equal([...counts.keys()].sort(), ['012', '021', '102', '120', '201', '210']);
     for(const [ordering, count] of counts) {
         Assert.true(count > 800 && count < 1200, `${ordering} came up ${count} times`);
+    }
+});
+
+Test.case('randomUuid is a version 4 UUID in lowercase, different each time', function() {
+    const first = randomUuid();
+    Assert.true(isUuid(first), first);
+    // The version is the first character of the third group, the variant the first of the fourth.
+    Assert.equal(first.charAt(14), '4');
+    Assert.oneOf(first.charAt(19), ['8', '9', 'a', 'b']);
+    Assert.notEqual(randomUuid(), first);
+});
+
+Test.case('randomUuid keeps every bit its byte source gave but the six RFC 9562 fixes', function() {
+    // All ones and all zeros show which bits are set aside: the version nibble, 4, and the variant's top two bits, 10.
+    Assert.equal(
+        randomUuid(function(bytes) {
+            bytes.fill(0xff);
+        }),
+        'ffffffff-ffff-4fff-bfff-ffffffffffff',
+    );
+    Assert.equal(
+        randomUuid(function(bytes) {
+            bytes.fill(0);
+        }),
+        '00000000-0000-4000-8000-000000000000',
+    );
+    Assert.equal(
+        randomUuid(function(bytes) {
+            bytes.set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+        }),
+        '00010203-0405-4607-8809-0a0b0c0d0e0f',
+    );
+});
+
+Test.case("a test's seeded randomness draws the same UUID and hex again from the same seed", function(testContext) {
+    // A case passes testContext.random.fillBytes, so a failure replays from the seed the run names.
+    const drawn = randomUuid(testContext.random.fillBytes);
+    Assert.true(isUuid(drawn), drawn);
+    const again = new SeededRandom(testContext.random.seed);
+    Assert.equal(randomUuid(again.fillBytes), drawn);
+    Assert.equal(
+        randomHex(12, new SeededRandom('fixed').fillBytes),
+        randomHex(12, new SeededRandom('fixed').fillBytes),
+    );
+});
+
+Test.case('randomHex is lowercase hex of the length asked, each character from its own byte', function() {
+    const drawn = randomHex(7);
+    Assert.matches(drawn, /^[0-9a-f]{7}$/);
+    Assert.equal(randomHex(0), '');
+    // The low four bits of each byte choose its character, and no byte is ever drawn again: 256 is a multiple of 16.
+    Assert.equal(
+        randomHex(4, function(bytes) {
+            bytes.set([0x00, 0x0f, 0xfa, 0x13]);
+        }),
+        '0fa3',
+    );
+});
+
+Test.case('randomHex refuses a length that is not a whole number of zero or more', function() {
+    for(const length of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+        Assert.throws(() => randomHex(length), { name: 'RangeError', message: /randomHex/ }, String(length));
     }
 });
 
