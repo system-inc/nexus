@@ -8,7 +8,7 @@
 import * as NodeTty from 'node:tty';
 
 // Dependencies - Nexus
-import { File } from '@nexus/source/file-system/File';
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
@@ -46,7 +46,7 @@ export const StandardOutput: StandardOutputInterface = {
         process.stdout.write(`${text}\n`);
     },
     writeNow: function(content: string | Uint8Array): FileSystemResultType<{ readonly writtenBytes: number }> {
-        const written = File.writeToDescriptor(standardOutputDescriptor, content);
+        const written = FileDescriptor.write(standardOutputDescriptor, content);
         if(written.outcome === 'Success') {
             return written;
         }

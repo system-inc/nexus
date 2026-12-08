@@ -20,15 +20,15 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
  * - NotPermitted: the operating system refused the call (`EACCES`, `EPERM`).
  * - IsDirectory: a file's operation met a directory (`EISDIR`, `ERR_FS_EISDIR`, and File.remove given a directory).
  * - IsSymbolicLink: a call told to follow no link met one at the path (`ELOOP`, or `EMLINK` on FreeBSD, from
- *   File.openReader with followSymbolicLinks false).
+ *   FileStream.openReader with followSymbolicLinks false).
  * - NotDirectory: a directory's operation met something else where the path itself must be a directory (`ENOTDIR` from
  *   Directory.list, Directory.create and Directory.remove; `EEXIST` from Directory.create when a file sits there).
  * - AlreadyExists: something is already at the path an onlyIfMissing call would create (`EEXIST`).
  * - NotEmpty: the directory holds entries (`ENOTEMPTY`, from onlyIfEmpty).
  * - NoReader: nothing holds the named pipe open to read what a write would put in it (`ENXIO`, from
- *   File.openPipeForWriting).
- * - NotNamedPipe: a named pipe's operation met something else at the path (File.openPipeForWriting and
- *   File.openPipeForReading).
+ *   FilePipe.openForWriting).
+ * - NotNamedPipe: a named pipe's operation met something else at the path (FilePipe.openForWriting and
+ *   FilePipe.openForReading).
  * - Refused: the test's seal refused a path outside the project and the case's temporary directories, without
  *   touching the disk. The operating system never answers this; its own refusal is NotPermitted.
  * - Other: every other code (`ELOOP`, `ENAMETOOLONG`, `ENOSPC`, `EROFS`, `EXDEV`, ...), named in the
@@ -110,6 +110,7 @@ export type FileSystemOperationType =
     | 'Remove'
     | 'Move'
     | 'Copy'
+    | 'SetOwnership'
     | 'SetPermissions'
     | 'List'
     | 'Create'
@@ -117,6 +118,7 @@ export type FileSystemOperationType =
     | 'Watch'
     | 'Link'
     | 'ReadLink'
+    | 'Close'
     | 'Flush'
     | 'SetTimes'
     | 'ReadFreeSpace';
@@ -132,6 +134,7 @@ const operationWords: Readonly<Record<FileSystemOperationType, string>> = {
     Remove: 'remove',
     Move: 'move',
     Copy: 'copy',
+    SetOwnership: 'set the ownership of',
     SetPermissions: 'set the permissions of',
     List: 'list',
     Create: 'create',
@@ -139,6 +142,7 @@ const operationWords: Readonly<Record<FileSystemOperationType, string>> = {
     Watch: 'watch',
     Link: 'link',
     ReadLink: 'read the link',
+    Close: 'close',
     Flush: 'flush',
     SetTimes: 'set the times of',
     ReadFreeSpace: 'read the free space of the volume holding',

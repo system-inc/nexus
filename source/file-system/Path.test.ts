@@ -13,6 +13,10 @@ Test.group('separator', function() {
         Assert.equal(PortablePath.separator, '/');
     });
 
+    Test.case('separates directories in the machine search path', function() {
+        Assert.equal(Path.listSeparator, process.platform === 'win32' ? ';' : ':');
+    });
+
     Test.case('is what join puts between names', function() {
         Assert.equal(Path.join('a', 'b'), `a${Path.separator}b`);
         Assert.equal(PortablePath.join('a', 'b'), `a${PortablePath.separator}b`);

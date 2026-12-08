@@ -6,18 +6,21 @@
 
 // Dependencies - Node
 import * as NodeAsyncHooks from 'node:async_hooks';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
+import { FilePipe } from '@nexus/source/file-system/FilePipe';
+import { FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
 import {
     fileSystemPolicyRefusal,
     runOutsideFileSystemPolicy,
     runWithFileSystemPolicy,
 } from '@nexus/source/file-system/FileSystemPolicy';
+import { Path } from '@nexus/source/file-system/Path';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -60,7 +63,7 @@ function runSealed<Result>(places: SealedPlacesInterface, mode: FileSystemPolicy
 
 // The call site a line names for a call made from this file: the file, relative to the working directory, and a line.
 const thisFileCallSite = new RegExp(
-    `, ${RegExp.escape(NodePath.relative(process.cwd(), import.meta.filename))}:\\d+\\)$`,
+    `, ${RegExp.escape(Path.relative(import.meta.filename, process.cwd()))}:\\d+\\)$`,
     'u',
 );
 
@@ -80,7 +83,7 @@ Test.group('FileSystemPolicy', function() {
             'lets a read outside the roots go ahead and tells the case the path and the call site',
             function(testContext) {
                 const places = sealedPlaces(testContext);
-                const path = NodePath.join(places.outside, 'Sample.txt');
+                const path = Path.join(places.outside, 'Sample.txt');
                 Assert.succeeded(File.write(path, 'text'));
 
                 const read = runSealed(places, 'Report', function() {
@@ -99,7 +102,7 @@ Test.group('FileSystemPolicy', function() {
 
         Test.case('tells nothing for a read or a write inside the roots', function(testContext) {
             const places = sealedPlaces(testContext);
-            const path = NodePath.join(places.inside, 'One', 'Two', 'Sample.txt');
+            const path = Path.join(places.inside, 'One', 'Two', 'Sample.txt');
 
             runSealed(places, 'Report', function() {
                 Assert.succeeded(File.write(path, 'text', { createDirectories: true }));
@@ -114,7 +117,7 @@ Test.group('FileSystemPolicy', function() {
         Test.case('judges a write by the write roots, not the read roots', function(testContext) {
             const places = sealedPlaces(testContext);
             const readOnly = places.outside;
-            const path = NodePath.join(readOnly, 'Sample.txt');
+            const path = Path.join(readOnly, 'Sample.txt');
 
             const written = runWithFileSystemPolicy(
                 {
@@ -140,8 +143,8 @@ Test.group('FileSystemPolicy', function() {
 
         Test.case('judges a symbolic link inside a root by the real path it leads to', function(testContext) {
             const places = sealedPlaces(testContext);
-            const target = NodePath.join(places.outside, 'Target.txt');
-            const link = NodePath.join(places.inside, 'Link');
+            const target = Path.join(places.outside, 'Target.txt');
+            const link = Path.join(places.inside, 'Link');
             Assert.succeeded(File.write(target, 'text'));
             // The module leaves links out, so the case makes its own through node:fs.
             Assert.succeeded(File.createSymbolicLink(target, link));
@@ -164,7 +167,7 @@ Test.group('FileSystemPolicy', function() {
             Assert.count(places.lines, 1);
             Assert.startsWith(
                 Assert.exists(places.lines[0]),
-                `would refuse: read outside the project: ${NodePath.resolve('Absent-from-the-working-directory.txt')} (File.missing, `,
+                `would refuse: read outside the project: ${Path.absolute('Absent-from-the-working-directory.txt', process.cwd())} (File.missing, `,
             );
         });
 
@@ -173,7 +176,7 @@ Test.group('FileSystemPolicy', function() {
             const home = Assert.exists(process.env.HOME);
 
             runSealed(places, 'Report', function() {
-                Assert.true(File.missing(NodePath.join(home, '.gitconfig')));
+                Assert.true(File.missing(Path.join(home, '.gitconfig')));
             });
 
             Assert.count(places.lines, 1);
@@ -187,8 +190,8 @@ Test.group('FileSystemPolicy', function() {
             'checks both ends of a move, and reads the source and writes the target of a copy',
             function(testContext) {
                 const places = sealedPlaces(testContext);
-                const inside = NodePath.join(places.inside, 'Inside.txt');
-                const outside = NodePath.join(places.outside, 'Outside.txt');
+                const inside = Path.join(places.inside, 'Inside.txt');
+                const outside = Path.join(places.outside, 'Outside.txt');
                 Assert.succeeded(File.write(inside, 'text'));
 
                 runSealed(places, 'Report', function() {
@@ -262,7 +265,7 @@ Test.group('FileSystemPolicy', function() {
     Test.group('in refusal mode', function() {
         Test.case('answers Refused without touching the disk and tells the case', function(testContext) {
             const places = sealedPlaces(testContext);
-            const path = NodePath.join(places.outside, 'Sample.txt');
+            const path = Path.join(places.outside, 'Sample.txt');
 
             const written = runSealed(places, 'Refuse', function() {
                 return File.write(path, 'text');
@@ -285,7 +288,7 @@ Test.group('FileSystemPolicy', function() {
 
         Test.case('refuses a read outside the project in its own words', function(testContext) {
             const places = sealedPlaces(testContext);
-            const path = NodePath.join(places.outside, 'Sample.txt');
+            const path = Path.join(places.outside, 'Sample.txt');
             Assert.succeeded(File.write(path, 'text'));
 
             const read = runSealed(places, 'Refuse', function() {
@@ -301,8 +304,8 @@ Test.group('FileSystemPolicy', function() {
             'refuses a writer, a child, times, a flush and a hard link outside, and opens nothing',
             function(testContext) {
                 const places = sealedPlaces(testContext);
-                const outside = NodePath.join(places.outside, 'Sample.txt');
-                const inside = NodePath.join(places.inside, 'Link.txt');
+                const outside = Path.join(places.outside, 'Sample.txt');
+                const inside = Path.join(places.inside, 'Link.txt');
                 Assert.succeeded(File.write(outside, 'theirs'));
                 const statusBefore = File.status(outside);
                 Assert.succeeded(statusBefore);
@@ -312,8 +315,8 @@ Test.group('FileSystemPolicy', function() {
 
                 const answers = runSealed(places, 'Refuse', function() {
                     return [
-                        File.openWriter(outside, { append: true }),
-                        File.openForChild(outside, start),
+                        FileStream.openWriter(outside, { append: true }),
+                        FileDescriptor.openForChild(outside, start),
                         File.setTimes(outside, { accessedAtInMilliseconds: 0, modifiedAtInMilliseconds: 0 }),
                         File.flushToDisk(outside),
                         // A write through the new name would change the outside file, so its existing end is refused.
@@ -350,9 +353,9 @@ Test.group('FileSystemPolicy', function() {
             'refuses identities, pieces, appenders, named pipes and a directory copy outside, and opens nothing',
             async function(testContext) {
                 const places = sealedPlaces(testContext);
-                const outside = NodePath.join(places.outside, 'Sample.txt');
-                const outsidePipe = NodePath.join(places.outside, 'inbox.pipe');
-                const inside = NodePath.join(places.inside, 'Copy');
+                const outside = Path.join(places.outside, 'Sample.txt');
+                const outsidePipe = Path.join(places.outside, 'inbox.pipe');
+                const inside = Path.join(places.inside, 'Copy');
                 Assert.succeeded(File.write(outside, 'theirs'));
                 const eachPiece = testContext.fake(function(): undefined {
                     // Nothing is read, so nothing is handed over, and the fake answers as a piece's handler that waits on nothing.
@@ -362,12 +365,12 @@ Test.group('FileSystemPolicy', function() {
                 const answers = await runSealed(places, 'Refuse', async function() {
                     return [
                         File.identity(outside),
-                        await File.readInPieces(outside, eachPiece),
-                        await File.copyInBackground(outside, inside),
-                        File.openAppender(outside, { append: true }),
-                        File.createNamedPipe(outsidePipe),
-                        File.openPipeForWriting(outside),
-                        File.openPipeForReading(outside),
+                        await FileStream.readInPieces(outside, eachPiece),
+                        await File.copyAsynchronously(outside, inside),
+                        FileStream.openAppender(outside, { append: true }),
+                        FilePipe.create(outsidePipe),
+                        FilePipe.openForWriting(outside),
+                        FilePipe.openForReading(outside),
                         Directory.copy(places.outside, inside),
                     ];
                 });
@@ -390,7 +393,7 @@ Test.group('FileSystemPolicy', function() {
             "lets the runner's own work outside every policy through, and tells the case nothing",
             function(testContext) {
                 const places = sealedPlaces(testContext);
-                const path = NodePath.join(places.outside, 'Made by the runner.txt');
+                const path = Path.join(places.outside, 'Made by the runner.txt');
 
                 const written = runSealed(places, 'Refuse', function() {
                     return runOutsideFileSystemPolicy(function() {
@@ -408,7 +411,7 @@ Test.group('FileSystemPolicy', function() {
             'answers false from exists and true from missing for a path outside, even one that is there',
             function(testContext) {
                 const places = sealedPlaces(testContext);
-                const path = NodePath.join(places.outside, 'Sample.txt');
+                const path = Path.join(places.outside, 'Sample.txt');
                 Assert.succeeded(File.write(path, 'text'));
 
                 runSealed(places, 'Refuse', function() {

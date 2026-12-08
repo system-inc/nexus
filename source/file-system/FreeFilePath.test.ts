@@ -1,6 +1,3 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -10,7 +7,8 @@ import {
     copyFileToFreePathSync,
     writeFileAtFreePath,
     writeFileAtFreePathSync,
-} from '@nexus/source/system/FreeFilePath';
+} from '@nexus/source/file-system/FreeFilePath';
+import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
 
 /*
@@ -20,7 +18,7 @@ import { Test } from '@nexus/source/testing/Test';
 // Names each candidate file in directory by its index, as the functions under test probe for a free one.
 function indexedPathIn(directory: string): (index: number) => string {
     return function(index) {
-        return NodePath.join(directory, `${index}.txt`);
+        return Path.join(directory, `${index}.txt`);
     };
 }
 
@@ -65,7 +63,7 @@ Test.group('FreeFilePath', function() {
         Test.case('throws an error that is not a taken name', async function(testContext) {
             const directory = testContext.temporaryDirectory();
 
-            const missingDirectoryPath = (index: number) => NodePath.join(directory, 'missing', `${index}.txt`);
+            const missingDirectoryPath = (index: number) => Path.join(directory, 'missing', `${index}.txt`);
 
             const rejection = await Assert.rejects(writeFileAtFreePath(missingDirectoryPath, 0, 'new'));
             Assert.true(rejection instanceof OutcomeFailureError);
@@ -92,7 +90,7 @@ Test.group('FreeFilePath', function() {
             const directory = testContext.temporaryDirectory();
             const indexedPath = indexedPathIn(directory);
 
-            const sourcePath = NodePath.join(directory, 'source.bin');
+            const sourcePath = Path.join(directory, 'source.bin');
             Assert.succeeded(File.write(sourcePath, 'copied'));
             Assert.succeeded(File.write(indexedPath(0), 'already here'));
 
@@ -109,7 +107,7 @@ Test.group('FreeFilePath', function() {
             const directory = testContext.temporaryDirectory();
             const indexedPath = indexedPathIn(directory);
 
-            const sourcePath = NodePath.join(directory, 'source.bin');
+            const sourcePath = Path.join(directory, 'source.bin');
             Assert.succeeded(File.write(sourcePath, 'copied'));
             Assert.succeeded(File.write(indexedPath(0), 'already here'));
 

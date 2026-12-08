@@ -1,16 +1,15 @@
 /*
- * Checks File.watch against a real temporary directory: what a watch hears and names, what kind of change it says, and
+ * Checks FileWatch.watch against a real temporary directory: what a watch hears and names, what kind of change it says, and
  * whether it holds the process open, each answered by this machine's own system.
  */
-
-// Dependencies - Node
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { FileWatch } from '@nexus/source/file-system/FileWatch';
+import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
 
 // Waits until check answers true, looking every few milliseconds, or fails once the bound has passed.
@@ -24,13 +23,13 @@ async function eventually(check: () => boolean, what: string): Promise<void> {
     }
 }
 
-Test.group('File.watch', function() {
+Test.group('FileWatch.watch', function() {
     Test.case('tells each change to a file until the watcher is stopped', async function(testContext) {
-        const path = NodePath.join(testContext.temporaryDirectory(), 'Watched.txt');
+        const path = Path.join(testContext.temporaryDirectory(), 'Watched.txt');
         Assert.succeeded(File.write(path, 'first'));
         let changes = 0;
 
-        const watch = File.watch(path, {
+        const watch = FileWatch.watch(path, {
             changed: function() {
                 changes++;
             },
@@ -55,7 +54,7 @@ Test.group('File.watch', function() {
         const directory = testContext.temporaryDirectory();
         const names: (string | undefined)[] = [];
 
-        const watch = File.watch(directory, {
+        const watch = FileWatch.watch(directory, {
             changed: function(name) {
                 names.push(name);
             },
@@ -65,7 +64,7 @@ Test.group('File.watch', function() {
             watch.watcher.stop();
         });
         await eventually(function() {
-            Assert.succeeded(File.write(NodePath.join(directory, 'Arrived.txt'), 'new'));
+            Assert.succeeded(File.write(Path.join(directory, 'Arrived.txt'), 'new'));
             return names.includes('Arrived.txt');
         }, 'the new entry named');
     });
@@ -74,10 +73,10 @@ Test.group('File.watch', function() {
         'hears a change in a directory below with recursive, named by its path below the watched one',
         async function(testContext) {
             const directory = testContext.temporaryDirectory();
-            Assert.succeeded(Directory.create(NodePath.join(directory, 'Inner')));
+            Assert.succeeded(Directory.create(Path.join(directory, 'Inner')));
             const names: (string | undefined)[] = [];
 
-            const watch = File.watch(
+            const watch = FileWatch.watch(
                 directory,
                 {
                     changed: function(name) {
@@ -91,16 +90,16 @@ Test.group('File.watch', function() {
                 watch.watcher.stop();
             });
             await eventually(function() {
-                Assert.succeeded(File.write(NodePath.join(directory, 'Inner', 'Deep.txt'), 'new'));
-                return names.includes(NodePath.join('Inner', 'Deep.txt'));
+                Assert.succeeded(File.write(Path.join(directory, 'Inner', 'Deep.txt'), 'new'));
+                return names.includes(Path.join('Inner', 'Deep.txt'));
             }, 'the change below named');
         },
     );
 
     Test.case('fails Missing for a path with nothing at it', function(testContext) {
-        const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
+        const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
 
-        const watch = File.watch(path, {
+        const watch = FileWatch.watch(path, {
             changed: function() {
                 // Nothing is there to change.
             },
@@ -113,11 +112,11 @@ Test.group('File.watch', function() {
         "says Changed for a watched file's content and Renamed once its name is taken away",
         async function(testContext) {
             const directory = testContext.temporaryDirectory();
-            const path = NodePath.join(directory, 'os.db-wal');
+            const path = Path.join(directory, 'os.db-wal');
             Assert.succeeded(File.write(path, 'first'));
             const changes: string[] = [];
 
-            const watch = File.watch(path, {
+            const watch = FileWatch.watch(path, {
                 changed: function(name, change) {
                     changes.push(change);
                 },
@@ -132,7 +131,7 @@ Test.group('File.watch', function() {
             }, 'a change to the content');
             // macOS folds a rename close behind a write into one event it says as Changed, so the name goes back and
             // forth until a rename is heard on its own.
-            const aside = NodePath.join(directory, 'os.db-wal.old');
+            const aside = Path.join(directory, 'os.db-wal.old');
             await eventually(function() {
                 Assert.succeeded(File.exists(path) ? File.move(path, aside) : File.move(aside, path));
                 return changes.includes('Renamed');
@@ -153,13 +152,13 @@ Test.group('File.watch', function() {
         };
         const before = holdingWatches();
 
-        const loose = File.watch(directory, { changed: ignoreChanges }, { persistent: false });
+        const loose = FileWatch.watch(directory, { changed: ignoreChanges }, { persistent: false });
         Assert.succeeded(loose);
         testContext.afterTest(function() {
             loose.watcher.stop();
         });
         const afterLoose = holdingWatches();
-        const held = File.watch(directory, { changed: ignoreChanges });
+        const held = FileWatch.watch(directory, { changed: ignoreChanges });
         Assert.succeeded(held);
         testContext.afterTest(function() {
             held.watcher.stop();

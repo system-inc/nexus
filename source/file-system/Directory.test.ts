@@ -3,14 +3,13 @@
  * machine's own system, since the property under test is what the system answers and how the module names it.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { FilePipe } from '@nexus/source/file-system/FilePipe';
+import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
 
 // Writes text at path, and the directories above it, asserting the write succeeded, for a case's setup.
@@ -22,9 +21,9 @@ Test.group('Directory', function() {
     Test.group('list', function() {
         Test.case('names each entry with its type, sorted by name in code unit order', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            writeText(NodePath.join(directory, 'b.txt'), 'text');
-            writeText(NodePath.join(directory, 'a.txt'), 'text');
-            Assert.succeeded(Directory.create(NodePath.join(directory, 'Capital')));
+            writeText(Path.join(directory, 'b.txt'), 'text');
+            writeText(Path.join(directory, 'a.txt'), 'text');
+            Assert.succeeded(Directory.create(Path.join(directory, 'Capital')));
 
             Assert.equal(Directory.list(directory), {
                 outcome: 'Success',
@@ -38,8 +37,8 @@ Test.group('Directory', function() {
 
         Test.case('names every entry below relative to the directory when recursive', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            writeText(NodePath.join(directory, 'One', 'Two', 'Deep.txt'), 'text');
-            writeText(NodePath.join(directory, 'Top.txt'), 'text');
+            writeText(Path.join(directory, 'One', 'Two', 'Deep.txt'), 'text');
+            writeText(Path.join(directory, 'Top.txt'), 'text');
 
             const listing = Directory.list(directory, { recursive: true });
 
@@ -56,7 +55,7 @@ Test.group('Directory', function() {
 
         Test.case('lists only the directory itself unless recursive', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            writeText(NodePath.join(directory, 'One', 'Deep.txt'), 'text');
+            writeText(Path.join(directory, 'One', 'Deep.txt'), 'text');
 
             Assert.equal(Directory.list(directory), {
                 outcome: 'Success',
@@ -65,7 +64,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails Missing for a path with nothing at it', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+            const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.equal(Directory.list(path), {
                 outcome: 'Failure',
@@ -77,7 +76,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails NotDirectory for a file', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Plain.txt');
+            const path = Path.join(testContext.temporaryDirectory(), 'Plain.txt');
             writeText(path, 'text');
 
             Assert.equal(Directory.list(path), {
@@ -92,7 +91,7 @@ Test.group('Directory', function() {
 
     Test.group('create', function() {
         Test.case('creates the directory and every missing one above it', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'One', 'Two');
+            const path = Path.join(testContext.temporaryDirectory(), 'One', 'Two');
 
             Assert.equal(Directory.create(path), { outcome: 'Success', created: true });
 
@@ -106,8 +105,8 @@ Test.group('Directory', function() {
         });
 
         Test.case('gives the directories it creates the permissions asked for', function(testContext) {
-            const parent = NodePath.join(testContext.temporaryDirectory(), 'Parent');
-            const path = NodePath.join(parent, 'Private');
+            const parent = Path.join(testContext.temporaryDirectory(), 'Parent');
+            const path = Path.join(parent, 'Private');
 
             Assert.succeeded(Directory.create(path, { permissions: 0o700 }));
 
@@ -116,7 +115,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails NotDirectory when a file is at the path', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Plain.txt');
+            const path = Path.join(testContext.temporaryDirectory(), 'Plain.txt');
             writeText(path, 'text');
 
             Assert.equal(Directory.create(path), {
@@ -129,15 +128,15 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails NotDirectory when the path runs through a file', function(testContext) {
-            const file = NodePath.join(testContext.temporaryDirectory(), 'Plain.txt');
+            const file = Path.join(testContext.temporaryDirectory(), 'Plain.txt');
             writeText(file, 'text');
-            const path = NodePath.join(file, 'One', 'Two');
+            const path = Path.join(file, 'One', 'Two');
 
             Assert.has(Directory.create(path), { outcome: 'Failure', failure: 'NotDirectory', code: 'ENOTDIR' });
         });
 
         Test.case('creates with onlyIfMissing when nothing is at the path', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Parent', 'Lock');
+            const path = Path.join(testContext.temporaryDirectory(), 'Parent', 'Lock');
 
             Assert.equal(Directory.create(path, { onlyIfMissing: true }), { outcome: 'Success', created: true });
 
@@ -145,7 +144,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails AlreadyExists with onlyIfMissing when the directory is there', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Lock');
+            const path = Path.join(testContext.temporaryDirectory(), 'Lock');
             Assert.succeeded(Directory.create(path));
 
             Assert.equal(Directory.create(path, { onlyIfMissing: true }), {
@@ -158,7 +157,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails NotDirectory with onlyIfMissing when a file is at the path', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Lock');
+            const path = Path.join(testContext.temporaryDirectory(), 'Lock');
             writeText(path, 'text');
 
             Assert.has(Directory.create(path, { onlyIfMissing: true }), {
@@ -171,8 +170,8 @@ Test.group('Directory', function() {
 
     Test.group('remove', function() {
         Test.case('removes a directory and everything in it', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Full');
-            writeText(NodePath.join(path, 'One', 'Deep.txt'), 'text');
+            const path = Path.join(testContext.temporaryDirectory(), 'Full');
+            writeText(Path.join(path, 'One', 'Deep.txt'), 'text');
 
             Assert.equal(Directory.remove(path), { outcome: 'Success', removed: true });
 
@@ -181,19 +180,19 @@ Test.group('Directory', function() {
 
         Test.case('succeeds with removed false when nothing is at the path', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            const file = NodePath.join(directory, 'Plain.txt');
+            const file = Path.join(directory, 'Plain.txt');
             writeText(file, 'text');
 
-            Assert.equal(Directory.remove(NodePath.join(directory, 'Absent')), { outcome: 'Success', removed: false });
-            Assert.equal(Directory.remove(NodePath.join(file, 'Inside')), { outcome: 'Success', removed: false });
-            Assert.equal(Directory.remove(NodePath.join(directory, 'Absent'), { onlyIfEmpty: true }), {
+            Assert.equal(Directory.remove(Path.join(directory, 'Absent')), { outcome: 'Success', removed: false });
+            Assert.equal(Directory.remove(Path.join(file, 'Inside')), { outcome: 'Success', removed: false });
+            Assert.equal(Directory.remove(Path.join(directory, 'Absent'), { onlyIfEmpty: true }), {
                 outcome: 'Success',
                 removed: false,
             });
         });
 
         Test.case('fails NotDirectory for a file and leaves it', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Plain.txt');
+            const path = Path.join(testContext.temporaryDirectory(), 'Plain.txt');
             writeText(path, 'text');
 
             Assert.equal(Directory.remove(path), {
@@ -207,7 +206,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('removes an empty directory with onlyIfEmpty', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Lock');
+            const path = Path.join(testContext.temporaryDirectory(), 'Lock');
             Assert.succeeded(Directory.create(path));
 
             Assert.equal(Directory.remove(path, { onlyIfEmpty: true }), { outcome: 'Success', removed: true });
@@ -216,8 +215,8 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails NotEmpty with onlyIfEmpty and leaves what the directory holds', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Full');
-            const kept = NodePath.join(path, 'Kept.txt');
+            const path = Path.join(testContext.temporaryDirectory(), 'Full');
+            const kept = Path.join(path, 'Kept.txt');
             writeText(kept, 'text');
 
             Assert.equal(Directory.remove(path, { onlyIfEmpty: true }), {
@@ -236,17 +235,17 @@ Test.group('Directory', function() {
             'leaves out each directory of a skipped name and everything in it, at any depth',
             function(testContext) {
                 const directory = testContext.temporaryDirectory();
-                writeText(NodePath.join(directory, 'package.json'), '{}');
-                writeText(NodePath.join(directory, 'node_modules', 'left', 'package.json'), '{}');
-                writeText(NodePath.join(directory, 'tools', 'package.json'), '{}');
-                writeText(NodePath.join(directory, 'tools', 'node_modules', 'deep', 'package.json'), '{}');
+                writeText(Path.join(directory, 'package.json'), '{}');
+                writeText(Path.join(directory, 'node_modules', 'left', 'package.json'), '{}');
+                writeText(Path.join(directory, 'tools', 'package.json'), '{}');
+                writeText(Path.join(directory, 'tools', 'node_modules', 'deep', 'package.json'), '{}');
 
                 Assert.equal(Directory.list(directory, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
                     outcome: 'Success',
                     entries: [
                         { name: 'package.json', type: 'File' },
                         { name: 'tools', type: 'Directory' },
-                        { name: NodePath.join('tools', 'package.json'), type: 'File' },
+                        { name: Path.join('tools', 'package.json'), type: 'File' },
                     ],
                 });
             },
@@ -254,7 +253,7 @@ Test.group('Directory', function() {
 
         Test.case('keeps a file that has a skipped directory name', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            writeText(NodePath.join(directory, 'node_modules'), 'a file, not a directory');
+            writeText(Path.join(directory, 'node_modules'), 'a file, not a directory');
 
             Assert.has(Directory.list(directory, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
                 outcome: 'Success',
@@ -264,7 +263,7 @@ Test.group('Directory', function() {
 
         Test.case('names a named pipe by its kind', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            Assert.succeeded(File.createNamedPipe(NodePath.join(directory, 'inbox.pipe')));
+            Assert.succeeded(FilePipe.create(Path.join(directory, 'inbox.pipe')));
 
             Assert.equal(Directory.list(directory, { recursive: true, skipDirectoriesNamed: [] }), {
                 outcome: 'Success',
@@ -277,7 +276,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails Missing for a directory that is not there', function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+            const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(Directory.list(path, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
                 message: `cannot list ${path}: no such file`,
@@ -288,12 +287,12 @@ Test.group('Directory', function() {
     Test.group('copy', function() {
         Test.case('copies a directory and everything in it, into one made or one already there', function(testContext) {
             const root = testContext.temporaryDirectory();
-            const from = NodePath.join(root, 'Fixture');
-            const to = NodePath.join(root, 'Repository');
-            writeText(NodePath.join(from, 'source', 'one.ts'), 'export const one = 1;\n');
-            writeText(NodePath.join(from, 'README.md'), 'fixture\n');
-            writeText(NodePath.join(to, 'README.md'), 'replaced\n');
-            writeText(NodePath.join(to, 'Kept.txt'), 'kept\n');
+            const from = Path.join(root, 'Fixture');
+            const to = Path.join(root, 'Repository');
+            writeText(Path.join(from, 'source', 'one.ts'), 'export const one = 1;\n');
+            writeText(Path.join(from, 'README.md'), 'fixture\n');
+            writeText(Path.join(to, 'README.md'), 'replaced\n');
+            writeText(Path.join(to, 'Kept.txt'), 'kept\n');
 
             Assert.equal(Directory.copy(from, to), { outcome: 'Success' });
 
@@ -303,19 +302,19 @@ Test.group('Directory', function() {
                     { name: 'Kept.txt', type: 'File' },
                     { name: 'README.md', type: 'File' },
                     { name: 'source', type: 'Directory' },
-                    { name: NodePath.join('source', 'one.ts'), type: 'File' },
+                    { name: Path.join('source', 'one.ts'), type: 'File' },
                 ],
             });
-            Assert.equal(File.readText(NodePath.join(to, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
-            Assert.equal(File.readText(NodePath.join(from, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
+            Assert.equal(File.readText(Path.join(to, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
+            Assert.equal(File.readText(Path.join(from, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
         });
 
         Test.case('fails Missing for no source, and NotDirectory for a file as the source', function(testContext) {
             const root = testContext.temporaryDirectory();
-            const file = NodePath.join(root, 'Plain.txt');
+            const file = Path.join(root, 'Plain.txt');
             writeText(file, 'text');
-            const absent = NodePath.join(root, 'Absent');
-            const to = NodePath.join(root, 'To');
+            const absent = Path.join(root, 'Absent');
+            const to = Path.join(root, 'To');
 
             Assert.has(Directory.copy(absent, to), { outcome: 'Failure', failure: 'Missing' });
             Assert.equal(Directory.copy(file, to), {
@@ -331,7 +330,7 @@ Test.group('Directory', function() {
 
     Test.group('createTemporary', function() {
         Test.case('creates a new empty directory named by the prefix', function(testContext) {
-            const prefix = NodePath.join(testContext.temporaryDirectory(), 'work-');
+            const prefix = Path.join(testContext.temporaryDirectory(), 'work-');
 
             const first = Directory.createTemporary(prefix);
             const second = Directory.createTemporary(prefix);
@@ -344,7 +343,7 @@ Test.group('Directory', function() {
         });
 
         Test.case('fails Missing when the directory the prefix names is not there', function(testContext) {
-            const prefix = NodePath.join(testContext.temporaryDirectory(), 'Absent', 'work-');
+            const prefix = Path.join(testContext.temporaryDirectory(), 'Absent', 'work-');
 
             Assert.equal(Directory.createTemporary(prefix), {
                 outcome: 'Failure',
@@ -359,8 +358,8 @@ Test.group('Directory', function() {
             "creates it under the system's temporary directory, by its real path, for a bare prefix",
             function(testContext) {
                 const directory = testContext.temporaryDirectory();
-                const target = NodePath.join(directory, 'Target');
-                const link = NodePath.join(directory, 'Link');
+                const target = Path.join(directory, 'Target');
+                const link = Path.join(directory, 'Link');
                 Assert.succeeded(Directory.create(target));
                 Assert.succeeded(File.createSymbolicLink(target, link));
                 testContext.setEnvironmentVariable('TMPDIR', link);
@@ -374,7 +373,7 @@ Test.group('Directory', function() {
         );
 
         Test.case("fails as the system's temporary directory does for a bare prefix", function(testContext) {
-            const absent = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+            const absent = Path.join(testContext.temporaryDirectory(), 'Absent');
             testContext.setEnvironmentVariable('TMPDIR', absent);
 
             Assert.equal(Directory.createTemporary('work-'), {
@@ -390,7 +389,7 @@ Test.group('Directory', function() {
 
 // Makes one/two/three under rootDirectory and answers the deepest, where each walk starts.
 function deepDirectoryIn(rootDirectory: string): string {
-    const deepDirectory = NodePath.join(rootDirectory, 'one', 'two', 'three');
+    const deepDirectory = Path.join(rootDirectory, 'one', 'two', 'three');
     Assert.succeeded(Directory.create(deepDirectory));
     return deepDirectory;
 }
@@ -443,8 +442,8 @@ Test.group('Directory ancestors', function() {
             });
             Assert.equal(asked, [
                 deepDirectory,
-                NodePath.join(rootDirectory, 'one', 'two'),
-                NodePath.join(rootDirectory, 'one'),
+                Path.join(rootDirectory, 'one', 'two'),
+                Path.join(rootDirectory, 'one'),
                 rootDirectory,
             ]);
         });
@@ -462,10 +461,10 @@ Test.group('Directory ancestors', function() {
             const rootDirectory = testContext.temporaryDirectory();
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
-            writeText(NodePath.join(rootDirectory, 'marker.json'), '{}');
+            writeText(Path.join(rootDirectory, 'marker.json'), '{}');
             Assert.equal(
                 Directory.findNearestAncestorFile(deepDirectory, 'marker.json'),
-                NodePath.join(rootDirectory, 'marker.json'),
+                Path.join(rootDirectory, 'marker.json'),
             );
         });
 
@@ -473,12 +472,12 @@ Test.group('Directory ancestors', function() {
             const rootDirectory = testContext.temporaryDirectory();
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
-            const middleDirectory = NodePath.join(rootDirectory, 'one');
-            writeText(NodePath.join(rootDirectory, 'marker.json'), '{}');
-            writeText(NodePath.join(middleDirectory, 'marker.json'), '{}');
+            const middleDirectory = Path.join(rootDirectory, 'one');
+            writeText(Path.join(rootDirectory, 'marker.json'), '{}');
+            writeText(Path.join(middleDirectory, 'marker.json'), '{}');
             Assert.equal(
                 Directory.findNearestAncestorFile(deepDirectory, 'marker.json'),
-                NodePath.join(middleDirectory, 'marker.json'),
+                Path.join(middleDirectory, 'marker.json'),
             );
         });
 
@@ -495,11 +494,11 @@ Test.group('Directory ancestors', function() {
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
             // The precedence that lets a caller list its own convention ahead of the fallbacks.
-            writeText(NodePath.join(rootDirectory, 'second.ts'), '');
-            writeText(NodePath.join(rootDirectory, 'first.ts'), '');
+            writeText(Path.join(rootDirectory, 'second.ts'), '');
+            writeText(Path.join(rootDirectory, 'first.ts'), '');
             Assert.equal(
                 Directory.findNearestAncestorFileOfAny(deepDirectory, ['first.ts', 'second.ts']),
-                NodePath.join(rootDirectory, 'first.ts'),
+                Path.join(rootDirectory, 'first.ts'),
             );
         });
 
@@ -508,12 +507,12 @@ Test.group('Directory ancestors', function() {
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
             // A later name in a nearer directory is still the configuration that governs the caller.
-            const middleDirectory = NodePath.join(rootDirectory, 'one');
-            writeText(NodePath.join(rootDirectory, 'first.ts'), '');
-            writeText(NodePath.join(middleDirectory, 'second.ts'), '');
+            const middleDirectory = Path.join(rootDirectory, 'one');
+            writeText(Path.join(rootDirectory, 'first.ts'), '');
+            writeText(Path.join(middleDirectory, 'second.ts'), '');
             Assert.equal(
                 Directory.findNearestAncestorFileOfAny(deepDirectory, ['first.ts', 'second.ts']),
-                NodePath.join(middleDirectory, 'second.ts'),
+                Path.join(middleDirectory, 'second.ts'),
             );
         });
 
@@ -529,7 +528,7 @@ Test.group('Directory ancestors', function() {
             const rootDirectory = testContext.temporaryDirectory();
             const deepDirectory = deepDirectoryIn(rootDirectory);
 
-            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            const middleDirectory = Path.join(rootDirectory, 'one');
             Assert.equal(
                 Directory.findPreferredAncestor(deepDirectory, function(directory) {
                     return directory === middleDirectory ? 'Accept' : 'Skip';
@@ -544,7 +543,7 @@ Test.group('Directory ancestors', function() {
 
             // A workspace's root is the first package.json declaring a base block, and one without it nearer the
             // start must not win.
-            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            const middleDirectory = Path.join(rootDirectory, 'one');
             Assert.equal(
                 Directory.findPreferredAncestor(deepDirectory, function(directory) {
                     if(directory === rootDirectory) {
@@ -562,7 +561,7 @@ Test.group('Directory ancestors', function() {
 
             // Nearest rather than furthest: in a repository with a package.json at several levels, the furthest is the
             // repository's root when the package the caller is in is nearer.
-            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            const middleDirectory = Path.join(rootDirectory, 'one');
             Assert.equal(
                 Directory.findPreferredAncestor(deepDirectory, function(directory) {
                     return directory === middleDirectory || directory === rootDirectory ? 'Remember' : 'Skip';

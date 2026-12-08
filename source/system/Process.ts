@@ -1,15 +1,15 @@
-// Dependencies - Node
-import * as NodeUrl from 'node:url';
-
 // Dependencies - Nexus
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
+import { Path } from '@nexus/source/file-system/Path';
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
 function standardStreamsShareDestination(): boolean {
-    const output = File.statusOfDescriptor(1);
-    const error = File.statusOfDescriptor(2);
+    const output = FileDescriptor.status(1);
+    const error = FileDescriptor.status(2);
     for(const status of [output, error]) {
         // A closed descriptor can't be read, so the two can't be shown to share a place, and the mirror stays.
         if(status.outcome === 'Failure' && status.code === 'EBADF') {
@@ -40,8 +40,7 @@ function standardStreamsShareDestination(): boolean {
  */
 export function exitProcessWithError(message: string): never {
     console.error(message);
-    // `isTTY` is undefined (not false) on a pipe, hence the truthiness check.
-    if(!process.stdout.isTTY && !standardStreamsShareDestination()) {
+    if(!StandardOutput.isTerminal() && !standardStreamsShareDestination()) {
         console.log(message.split('\n')[0]);
     }
     process.exit(1);
@@ -64,7 +63,7 @@ export function isProcessEntryPoint(moduleUrl: string): boolean {
         return false;
     }
     const entryFile = File.realPath(entryPath);
-    const moduleFile = File.realPath(NodeUrl.fileURLToPath(moduleUrl));
+    const moduleFile = File.realPath(Path.fromFileUrl(moduleUrl));
     return (
         entryFile.outcome === 'Success' &&
         moduleFile.outcome === 'Success' &&

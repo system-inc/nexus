@@ -16,10 +16,10 @@
 
 // Dependencies - Node
 import * as NodeModule from 'node:module';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { BugError } from '@nexus/source/errors/Bug';
+import { PortablePath } from '@nexus/source/file-system/Path';
 import type { TestContext } from '@nexus/source/testing/Test';
 
 // The extensions of the files a bundler builds into a page and Node can't load, compared in lowercase.
@@ -48,7 +48,8 @@ let assetImportsStubbed = false;
 
 // Whether a module's URL names an asset, by the extension of its path, whatever query or fragment follows.
 function isAssetUrl(url: string): boolean {
-    return assetExtensions.has(NodePath.posix.extname(new URL(url).pathname).toLowerCase());
+    const parsed = new URL(url);
+    return parsed.pathname !== '' && assetExtensions.has(PortablePath.extension(parsed.pathname).toLowerCase());
 }
 
 /**
@@ -80,7 +81,8 @@ const exportsStoodIn = new WeakMap<object, Set<string>>();
 
 /**
  * Puts standIn in place of the export name of a built-in module, given by its namespace as the test imported it, for
- * every importer, until the test ends, when the real export is put back. Standing in an export another test holds is
+ * every importer, until the test ends, when the real export is put back. Returns the original binding so a stand-in
+ * can record a call and pass it through. Standing in an export another test holds is
  * refused with a BugError, and a namespace that is no built-in's, whose importers no stand-in would reach, with a
  * TypeError.
  *
@@ -92,7 +94,7 @@ const exportsStoodIn = new WeakMap<object, Set<string>>();
 export function standInBuiltinExport<
     Namespace extends object,
     Name extends Exclude<keyof Namespace, 'default'> & string,
->(testContext: TestContext, builtinModule: Namespace, name: Name, standIn: Namespace[Name]): void {
+>(testContext: TestContext, builtinModule: Namespace, name: Name, standIn: Namespace[Name]): Namespace[Name] {
     // A built-in's namespace has as its default the CommonJS exports behind it, the object its bindings are synced from.
     const commonJsExports: unknown = Reflect.get(builtinModule, 'default');
     if(typeof commonJsExports !== 'object' || commonJsExports === null || !Object.hasOwn(commonJsExports, name)) {
@@ -105,6 +107,7 @@ export function standInBuiltinExport<
                 'process, so a case that stands one in runs on its own',
         );
     }
+    const originalBinding = builtinModule[name];
     const real: unknown = Reflect.get(commonJsExports, name);
     if(!Reflect.set(commonJsExports, name, standIn)) {
         throw new TypeError(`standInBuiltinExport: ${name} can't be set on its module's exports`);
@@ -122,4 +125,5 @@ export function standInBuiltinExport<
         NodeModule.syncBuiltinESMExports();
         stoodIn.delete(name);
     });
+    return originalBinding;
 }

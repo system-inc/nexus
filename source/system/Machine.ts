@@ -22,13 +22,13 @@
 
 // Dependencies - Node
 import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 import { Program } from '@nexus/source/system/Program';
 
 /*
@@ -127,7 +127,10 @@ export const Machine: MachineInterface = {
         if(home === '') {
             // An empty `HOME` means none was given, as every shell's `${HOME:-...}` reads it, so the database answers.
             try {
-                return { outcome: 'Success', path: NodePath.resolve(NodeOperatingSystem.userInfo().homedir) };
+                return {
+                    outcome: 'Success',
+                    path: Path.absolute(NodeOperatingSystem.userInfo().homedir || '.', process.cwd()),
+                };
             }
             catch(error) {
                 rethrowIfBug(error);
@@ -137,19 +140,19 @@ export const Machine: MachineInterface = {
                 );
             }
         }
-        if(!NodePath.isAbsolute(home)) {
+        if(!Path.isAbsolute(home)) {
             return machineFailure(
                 'NotAbsolute',
                 `cannot find the home directory: HOME is ${home}, which is not an absolute path`,
             );
         }
         // Resolving an absolute path only normalizes it, so '/Users/someone/' answers as '/Users/someone' does.
-        return { outcome: 'Success', path: NodePath.resolve(home) };
+        return { outcome: 'Success', path: Path.absolute('.', home) };
     },
     temporaryDirectory: function(): MachineResultType<{ readonly path: string }> {
         // Node reads `TMPDIR`, then `TMP` and `TEMP`, or answers /tmp when none is set, without a separator at its end.
         const temporary = NodeOperatingSystem.tmpdir();
-        if(!NodePath.isAbsolute(temporary)) {
+        if(temporary === '' || !Path.isAbsolute(temporary)) {
             return machineFailure(
                 'NotAbsolute',
                 `cannot find the temporary directory: TMPDIR is ${temporary}, which is not an absolute path`,

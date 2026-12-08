@@ -35,7 +35,7 @@ import {
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
-import { File } from '@nexus/source/file-system/File';
+import { FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { encodeCanonicalJson } from '@nexus/source/structured-text/json/CanonicalJson';
 import { isPlainObject } from '@nexus/source/validation/Guard';
@@ -229,7 +229,7 @@ export function startDigest(options?: HashAlgorithmOptionsInterface): HashInProg
 }
 
 /**
- * The digest of a file's bytes, read a piece at a time through File.readInPieces, so a file of any size never sits
+ * The digest of a file's bytes, read a piece at a time through FileStream.readInPieces, so a file of any size never sits
  * in memory whole. Answers the digest, or the file system's failure that stopped the read. The options are checked
  * before the file is opened, so a length the digest can't be cut to throws rather than waiting for the whole read.
  *
@@ -243,7 +243,7 @@ export async function digestFile(
 ): Promise<FileSystemResultType<{ readonly digest: string }>> {
     checkDigestTextOptions('digestFile', options?.algorithm ?? 'Sha256', options);
     const inProgress = startDigest(options);
-    const read = await File.readInPieces(path, function(bytes) {
+    const read = await FileStream.readInPieces(path, function(bytes) {
         inProgress.add(bytes);
     });
     if(read.outcome === 'Failure') {

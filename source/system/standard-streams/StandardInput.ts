@@ -14,7 +14,7 @@ import * as NodeTty from 'node:tty';
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import type { FileKindType } from '@nexus/source/file-system/File';
-import { File } from '@nexus/source/file-system/File';
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
@@ -56,7 +56,7 @@ export const StandardInput: StandardInputInterface = {
             : { outcome: 'Success', text: bytesToUtf8(read.bytes, { byteOrderMark: 'Keep' }) };
     },
     readBytes: function(): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
-        const read = File.readFromDescriptor(standardInputDescriptor);
+        const read = FileDescriptor.readBytes(standardInputDescriptor);
         if(read.outcome === 'Success') {
             return read;
         }
@@ -76,7 +76,7 @@ export const StandardInput: StandardInputInterface = {
         return NodeTty.isatty(standardInputDescriptor);
     },
     kind: function(): FileSystemResultType<{ readonly kind: FileKindType }> {
-        const status = File.statusOfDescriptor(standardInputDescriptor);
+        const status = FileDescriptor.status(standardInputDescriptor);
         if(status.outcome === 'Success') {
             return { outcome: 'Success', kind: status.type };
         }

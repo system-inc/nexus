@@ -1,6 +1,14 @@
 {
+    "source/file-system/AsynchronousFileOperations.ts": "File's asynchronous path operations, with the same seal as File",
     "source/file-system/Directory.ts": "the module itself, which every sealed call goes through",
     "source/file-system/File.test.ts": "holds File.realPath to node:fs's own answer for the same path",
     "source/file-system/File.ts": "the module itself, which every sealed call goes through",
-    "source/file-system/FileSystemPolicy.ts": "the seal itself, which resolves real paths to judge a call and can't judge its own"
+    "source/file-system/FileDescriptor.test.ts": "creates and examines native descriptors independently of the descriptor API under test",
+    "source/file-system/FileDescriptor.ts": "opens files through the seal for descriptor operations and native or child-process interoperability",
+    "source/file-system/FileHandleOperations.ts": "the filesystem capabilities' shared descriptor reads, closes and status conversion",
+    "source/file-system/FilePipe.ts": "creates and opens named pipes through the seal and transfers bytes through their descriptors",
+    "source/file-system/FileStream.test.ts": "checks held descriptor status and injects native write failures",
+    "source/file-system/FileStream.ts": "opens held readers, writers and appenders through the seal, and streams bytes from those handles",
+    "source/file-system/FileSystemPolicy.ts": "the seal itself, which resolves real paths to judge a call and can't judge its own",
+    "source/file-system/FileWatch.ts": "watches paths through the seal and reports native filesystem events"
 }

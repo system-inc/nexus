@@ -4,14 +4,13 @@
 // Dependencies - Node
 import * as NodeModule from 'node:module';
 import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
-import * as NodeUrl from 'node:url';
 
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { standInBuiltinExport, stubAssetImports } from '@nexus/source/testing/ModuleHooks';
 import { Test, TestContext } from '@nexus/source/testing/Test';
 
@@ -32,9 +31,9 @@ Test.group('stubAssetImports', function() {
         async function(testContext) {
             const directory = testContext.temporaryDirectory();
             for(const name of ['logo.svg', 'photo.PNG', 'page.css', 'type.woff2']) {
-                requireSuccessOutcome(File.write(NodePath.join(directory, name), 'not JavaScript'));
+                requireSuccessOutcome(File.write(Path.join(directory, name), 'not JavaScript'));
             }
-            const importer = NodePath.join(directory, 'importer.mjs');
+            const importer = Path.join(directory, 'importer.mjs');
             requireSuccessOutcome(
                 File.write(
                     importer,
@@ -51,7 +50,7 @@ Test.group('stubAssetImports', function() {
             stubAssetImports();
             // Called twice, as two test files sharing a process would, it still registers one hook.
             stubAssetImports();
-            const loaded: unknown = await import(NodeUrl.pathToFileURL(importer).href);
+            const loaded: unknown = await import(Path.toFileUrl(importer));
             Assert.has<unknown>(loaded, {
                 drawn: [null, null, null],
                 kinds: ['function', 'function', 'function'],

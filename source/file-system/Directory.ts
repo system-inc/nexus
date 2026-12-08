@@ -2,7 +2,7 @@
  * What only directories do, through the house's file system: `Directory`, to list, create, copy and remove with contents,
  * and make a temporary one, each call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than
  * throwing, and passing the test's seal first (see FileSystemPolicy.ts). A question about any path, a directory's
- * included, is File's. Synchronous only, as Adamic's host is today.
+ * included, is File's. Both synchronous and asynchronous operations use the same policy and failure values.
  *
  * It also climbs: findNearestAncestor and the members beside it walk up from a directory to the nearest one that answers the
  * caller's question, a project's root, its package.json, its tsconfig.json, so no caller writes the climb by hand.
@@ -10,7 +10,6 @@
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
@@ -34,6 +33,8 @@ export interface DirectoryListOptionsInterface {
 }
 
 export interface DirectoryCreateOptionsInterface {
+    // Fails Missing if a parent is absent when false. True by default.
+    readonly createParents?: boolean;
     // The mode of each directory the call creates, masked by the process's umask, as the system does.
     readonly permissions?: number;
     // Fails AlreadyExists when the directory is already there, as a lock directory needs: the caller that creates it
@@ -59,6 +60,16 @@ export interface DirectoryEntryInterface {
 export type DirectoryAncestorSelectionType = 'Accept' | 'Remember' | 'Skip';
 
 export interface DirectoryInterface {
+    // The immediate children in name order, without blocking the caller's event loop.
+    readonly listAsynchronously: (
+        path: string,
+    ) => Promise<FileSystemResultType<{ readonly entries: readonly DirectoryEntryInterface[] }>>;
+    // Create the directory, with missing parents, in the same way as a recursive Directory.create.
+    readonly createAsynchronously: (
+        path: string,
+        options?: { readonly permissions?: number },
+    ) => Promise<FileSystemResultType<{ readonly created: boolean; readonly firstCreated?: string }>>;
+
     // The directory's entries, sorted by name, so what a caller makes of them doesn't depend on the disk's order.
     readonly list: (
         path: string,
@@ -87,6 +98,13 @@ export interface DirectoryInterface {
      * real path (see Machine.temporaryDirectory); a prefix with a separator, as '/work/runs/backup-', is made where it
      * says.
      */
+    readonly createTemporaryAsynchronously: (
+        prefix: string,
+    ) => Promise<FileSystemResultType<{ readonly path: string }>>;
+    readonly removeAsynchronously: (
+        path: string,
+        options?: DirectoryRemoveOptionsInterface,
+    ) => Promise<FileSystemResultType<{ readonly removed: boolean }>>;
     readonly createTemporary: (prefix: string) => FileSystemResultType<{ readonly path: string }>;
     /*
      * The nearest of start and the directories above it for which holds answers true, asked nearest first, or undefined
@@ -141,11 +159,11 @@ function kindOfEntry(entry: NodeFileSystem.Dirent): FileKindType {
 function listSkipping(root: string, skipped: ReadonlySet<string>): DirectoryEntryInterface[] {
     const entries: DirectoryEntryInterface[] = [];
     const walk = function(relative: string): void {
-        for(const entry of NodeFileSystem.readdirSync(NodePath.join(root, relative), { withFileTypes: true })) {
+        for(const entry of NodeFileSystem.readdirSync(Path.join(root || '.', relative), { withFileTypes: true })) {
             if(entry.isDirectory() && skipped.has(entry.name)) {
                 continue;
             }
-            const name = relative === '' ? entry.name : NodePath.join(relative, entry.name);
+            const name = relative === '' ? entry.name : Path.join(relative, entry.name);
             entries.push({ name, type: kindOfEntry(entry) });
             if(entry.isDirectory()) {
                 walk(name);
@@ -188,12 +206,12 @@ const directoryCodeMeanings = { ENOTDIR: 'NotDirectory', EEXIST: 'NotDirectory' 
  * machine's own words, as a failure to create there.
  */
 function placedPrefix(prefix: string): FileSystemResultType<{ readonly prefix: string }> {
-    if(NodePath.basename(prefix) !== prefix) {
+    if(prefix !== '' && Path.name(prefix) !== prefix) {
         return { outcome: 'Success', prefix };
     }
     const temporary = Machine.temporaryDirectory();
     if(temporary.outcome === 'Success') {
-        return { outcome: 'Success', prefix: NodePath.join(temporary.path, prefix) };
+        return { outcome: 'Success', prefix: Path.join(temporary.path, prefix) };
     }
     return fileSystemFailureOf({
         failure: temporary.failure === 'Missing' || temporary.failure === 'Refused' ? temporary.failure : 'Other',
@@ -250,6 +268,77 @@ function firstFileIn(directory: string, names: readonly string[]): string | unde
 }
 
 export const Directory: DirectoryInterface = {
+    createTemporaryAsynchronously: async function(prefix) {
+        const placed = placedPrefix(prefix);
+        if(placed.outcome === 'Failure') return placed;
+        const refusal = fileSystemPolicyRefusal(
+            'Write',
+            'Directory.createTemporaryAsynchronously',
+            'CreateTemporary',
+            placed.prefix,
+        );
+        if(refusal !== undefined) return refusal;
+        try {
+            return { outcome: 'Success', path: await NodeFileSystem.promises.mkdtemp(placed.prefix) };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'CreateTemporary', placed.prefix);
+        }
+    },
+    removeAsynchronously: async function(path, options) {
+        const refusal = fileSystemPolicyRefusal('Write', 'Directory.removeAsynchronously', 'Remove', path);
+        if(refusal !== undefined) return refusal;
+        try {
+            if(options?.onlyIfEmpty) await NodeFileSystem.promises.rmdir(path);
+            else {
+                const status = await NodeFileSystem.promises.lstat(path);
+                if(!status.isDirectory())
+                    return fileSystemFailureOf({ failure: 'NotDirectory', code: 'ENOTDIR', operation: 'Remove', path });
+                await NodeFileSystem.promises.rm(path, { recursive: true });
+            }
+            return { outcome: 'Success', removed: true };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            if(isErrorNumberException(error) && error.code === 'ENOENT') return { outcome: 'Success', removed: false };
+            return fileSystemFailure(error, 'Remove', path, { codeMeanings: { ENOTDIR: 'NotDirectory' } });
+        }
+    },
+    listAsynchronously: async function(path) {
+        const refusal = fileSystemPolicyRefusal('Read', 'Directory.listAsynchronously', 'List', path);
+        if(refusal !== undefined) return refusal;
+        try {
+            const children = await NodeFileSystem.promises.readdir(path, { withFileTypes: true });
+            return {
+                outcome: 'Success',
+                entries: children.map((entry) => ({ name: entry.name, type: kindOfEntry(entry) })).sort(byName),
+            };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'List', path, { codeMeanings: { ENOTDIR: 'NotDirectory' } });
+        }
+    },
+    createAsynchronously: async function(path, options) {
+        const refusal = fileSystemPolicyRefusal('Write', 'Directory.createAsynchronously', 'Create', path);
+        if(refusal !== undefined) return refusal;
+        try {
+            const firstCreated = await NodeFileSystem.promises.mkdir(path, {
+                recursive: true,
+                mode: options?.permissions,
+            });
+            return {
+                outcome: 'Success',
+                created: firstCreated !== undefined,
+                ...(firstCreated === undefined ? {} : { firstCreated }),
+            };
+        }
+        catch(error) {
+            rethrowIfBug(error);
+            return fileSystemFailure(error, 'Create', path, { codeMeanings: directoryCodeMeanings });
+        }
+    },
     list: function(
         path: string,
         options?: DirectoryListOptionsInterface,
@@ -266,11 +355,12 @@ export const Directory: DirectoryInterface = {
                     entries: listSkipping(path, new Set(options.skipDirectoriesNamed)).sort(byName),
                 };
             }
+            const root = recursive && path !== '' ? Path.absolute(path, process.cwd()) : path;
             const entries = NodeFileSystem.readdirSync(path, { withFileTypes: true, recursive }).map(
                 function(entry): DirectoryEntryInterface {
                     return {
                         name: recursive
-                            ? NodePath.relative(path, NodePath.join(entry.parentPath, entry.name))
+                            ? Path.relative(Path.absolute(Path.join(entry.parentPath, entry.name), process.cwd()), root)
                             : entry.name,
                         type: kindOfEntry(entry),
                     };
@@ -291,11 +381,10 @@ export const Directory: DirectoryInterface = {
         if(refusal !== undefined) {
             return refusal;
         }
-        const mode = options?.permissions === undefined ? {} : { mode: options.permissions };
-        if(options?.onlyIfMissing !== true) {
+        if(options?.onlyIfMissing !== true && options?.createParents !== false) {
             try {
                 // A recursive mkdir answers the first directory it created, or undefined when every one was there.
-                const created = NodeFileSystem.mkdirSync(path, { recursive: true, ...mode });
+                const created = NodeFileSystem.mkdirSync(path, { recursive: true, mode: options?.permissions });
                 return { outcome: 'Success', created: created !== undefined };
             }
             catch(error) {
@@ -304,21 +393,24 @@ export const Directory: DirectoryInterface = {
             }
         }
         try {
-            NodeFileSystem.mkdirSync(NodePath.dirname(path), { recursive: true, ...mode });
+            if(options?.createParents !== false)
+                NodeFileSystem.mkdirSync(Path.directory(path || '.'), { recursive: true, mode: options?.permissions });
         }
         catch(error) {
             rethrowIfBug(error);
             return fileSystemFailure(error, 'Create', path, { codeMeanings: directoryCodeMeanings });
         }
         try {
-            NodeFileSystem.mkdirSync(path, mode);
+            NodeFileSystem.mkdirSync(path, { mode: options?.permissions });
             return { outcome: 'Success', created: true };
         }
         catch(error) {
             rethrowIfBug(error);
             // `EEXIST` is the answer a lock's caller wants when a directory is there, and a mistake when a file is.
-            const fileThere =
-                isErrorNumberException(error) && error.code === 'EEXIST' && isOtherThanDirectoryThere(path);
+            const existing = isErrorNumberException(error) && error.code === 'EEXIST' ? File.status(path) : undefined;
+            if(options?.onlyIfMissing !== true && existing?.outcome === 'Success' && existing.type === 'Directory')
+                return { outcome: 'Success', created: false };
+            const fileThere = existing?.outcome === 'Success' && existing.type !== 'Directory';
             return fileSystemFailure(
                 error,
                 'Create',

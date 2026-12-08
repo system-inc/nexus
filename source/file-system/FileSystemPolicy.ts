@@ -14,15 +14,15 @@
  */
 
 // Dependencies - Node
-import * as NodeAsyncHooks from 'node:async_hooks';
 import * as NodeFileSystem from 'node:fs';
 import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import type { FileSystemFailureInterface, FileSystemOperationType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 
 // What a call does to a path: reads it or asks about it, or changes what is there.
 export type FileSystemAccessType = 'Read' | 'Write';
@@ -44,7 +44,7 @@ export interface FileSystemPolicyInterface {
     readonly record: (line: string) => void;
 }
 
-const policies = new NodeAsyncHooks.AsyncLocalStorage<FileSystemPolicyInterface>();
+const policies = new AsynchronousContext<FileSystemPolicyInterface>();
 
 // Runs work, and everything it awaits, under policy, as the runner runs a case's body and its hooks.
 export function runWithFileSystemPolicy<Result>(policy: FileSystemPolicyInterface, work: () => Result): Result {
@@ -56,7 +56,7 @@ export function runWithFileSystemPolicy<Result>(policy: FileSystemPolicyInterfac
  * seal's own work, which a case's policy would judge as a write outside the case. Nothing a case does goes through here.
  */
 export function runOutsideFileSystemPolicy<Result>(work: () => Result): Result {
-    return policies.exit(work);
+    return policies.runOutside(work);
 }
 
 // The real path of as much of path as exists, with the rest joined on after it, so a path not yet written compares by
@@ -70,30 +70,30 @@ function realPathAsFarAsExists(path: string): string {
             throw error;
         }
     }
-    const parent = NodePath.dirname(path);
+    const parent = Path.directory(path);
     if(parent === path) {
-        return NodePath.resolve(path);
+        return Path.absolute(path, process.cwd());
     }
-    return NodePath.join(realPathAsFarAsExists(parent), NodePath.basename(path));
+    return Path.join(realPathAsFarAsExists(parent), Path.name(path));
 }
 
 // Whether a real path is a root or inside one, each root compared by its own real path.
 function isUnderRoots(realPath: string, roots: readonly string[]): boolean {
     return roots.some(function(root) {
         const realRoot = realPathAsFarAsExists(root);
-        const prefix = realRoot.endsWith(NodePath.sep) ? realRoot : `${realRoot}${NodePath.sep}`;
+        const prefix = realRoot.endsWith(Path.separator) ? realRoot : `${realRoot}${Path.separator}`;
         return realPath === realRoot || realPath.startsWith(prefix);
     });
 }
 
 // A path as a line says it: absolute, with the home directory written as ~, so a log names no one's home.
 function displayPath(path: string): string {
-    const absolute = NodePath.resolve(path);
+    const absolute = Path.absolute(path, process.cwd());
     const home = NodeOperatingSystem.homedir();
     if(absolute === home) {
         return '~';
     }
-    return absolute.startsWith(`${home}${NodePath.sep}`) ? `~${absolute.slice(home.length)}` : absolute;
+    return absolute.startsWith(`${home}${Path.separator}`) ? `~${absolute.slice(home.length)}` : absolute;
 }
 
 /*
@@ -111,10 +111,10 @@ function callSiteText(): string {
         if(path === undefined || line === undefined) {
             continue;
         }
-        if(NodePath.dirname(path) === moduleDirectory && !path.endsWith('.test.ts')) {
+        if(Path.directory(path) === moduleDirectory && !path.endsWith('.test.ts')) {
             continue;
         }
-        const relative = NodePath.relative(process.cwd(), path);
+        const relative = Path.relative(path, process.cwd());
         return `${relative.startsWith('..') ? path : relative}:${line}`;
     }
     return 'an unknown call site';
@@ -140,18 +140,19 @@ export function fileSystemPolicyRefusal(
     operation: FileSystemOperationType,
     path: string,
 ): FileSystemFailureInterface | undefined {
-    const policy = policies.getStore();
+    const policy = policies.get();
     if(policy === undefined) {
         return undefined;
     }
+    const requestedPath = path || '.';
     const realPath =
         access === 'Read'
-            ? realPathAsFarAsExists(path)
-            : NodePath.join(realPathAsFarAsExists(NodePath.dirname(path)), NodePath.basename(path));
+            ? realPathAsFarAsExists(requestedPath)
+            : Path.join(realPathAsFarAsExists(Path.directory(requestedPath)), Path.name(requestedPath));
     if(isUnderRoots(realPath, access === 'Read' ? policy.readRoots : policy.writeRoots)) {
         return undefined;
     }
-    const where = `${displayPath(path)} (${functionName}, ${callSiteText()})`;
+    const where = `${displayPath(requestedPath)} (${functionName}, ${callSiteText()})`;
     const accessWord = access === 'Read' ? 'read' : 'write';
     if(policy.mode === 'Report') {
         policy.record(`would refuse: ${accessWord} ${outsideWords[access]}: ${where}`);

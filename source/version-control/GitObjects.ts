@@ -23,8 +23,8 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
-import type { FileReaderInterface } from '@nexus/source/file-system/File';
 import { File } from '@nexus/source/file-system/File';
+import { type FileReaderInterface, FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureSystemWords } from '@nexus/source/file-system/FileSystemResult';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
@@ -139,7 +139,7 @@ function failureError(failure: FileSystemFailureInterface, context?: string): Er
 
 // Opens a file to read at chosen places, throwing its cause without its path.
 function openToRead(path: string): FileReaderInterface {
-    const opened = File.openReader(path);
+    const opened = FileStream.openReader(path);
     if(opened.outcome === 'Failure') {
         throw failureError(opened);
     }
@@ -772,7 +772,7 @@ class ObjectStore {
     // Reads a loose object: its kind, its size and its content, after a zero byte, deflated together in a file named
     // by its name. A name with no file answers undefined, so the packs are read next.
     readLoose(name: string): WholeEntryInterface | undefined {
-        const opened = File.openReader(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)));
+        const opened = FileStream.openReader(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)));
         if(opened.outcome === 'Failure') {
             if(opened.code === 'ENOENT') {
                 return undefined;

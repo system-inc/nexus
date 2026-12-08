@@ -29,6 +29,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
 import {
@@ -783,7 +784,7 @@ function isSameFile(standardOutput: OutputDestinationType, standardError: Output
 }
 
 /*
- * Opens the file an output stream goes to through File.openForChild, which hands its descriptor to spawn and closes
+ * Opens the file an output stream goes to through FileDescriptor.openForChild, which hands its descriptor to spawn and closes
  * this process's copy once spawn returns, the child spawned holding its own. A stream that goes elsewhere opens
  * nothing.
  */
@@ -794,7 +795,7 @@ function withOutputFile<Spawned>(
     if(typeof destination !== 'object') {
         return spawn(destination);
     }
-    const opened = File.openForChild(destination.file, spawn, { append: destination.append === true });
+    const opened = FileDescriptor.openForChild(destination.file, spawn, { append: destination.append === true });
     return opened.outcome === 'Success' ? opened.started : opened;
 }
 

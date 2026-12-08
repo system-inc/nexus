@@ -1,13 +1,11 @@
 // A test file's own directory under the system's temporary directory, holding every directory its tests make and
 // removed whole when the file ends, and a way to lay files in one.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 
 export class Scratch {
     readonly root: string;
@@ -18,7 +16,7 @@ export class Scratch {
 
     // A fresh, empty directory of its own.
     directory(): string {
-        return requireSuccessOutcome(Directory.createTemporary(NodePath.join(this.root, 'case-'))).path;
+        return requireSuccessOutcome(Directory.createTemporary(Path.join(this.root, 'case-'))).path;
     }
 
     remove(): void {
@@ -30,7 +28,7 @@ export class Scratch {
 export function layFiles(directory: string, files: Readonly<Record<string, string>>): void {
     for(const [path, content] of Object.entries(files)) {
         requireSuccessOutcome(
-            File.write(NodePath.join(directory, ...path.split('/')), content, { createDirectories: true }),
+            File.write(Path.join(directory, ...path.split('/')), content, { createDirectories: true }),
         );
     }
 }

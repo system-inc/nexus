@@ -85,6 +85,8 @@ export interface PathModuleInterface {
 }
 
 export interface PathInterface extends PathFormInterface {
+    // The separator between directories in the process search path.
+    readonly listSeparator: string;
     // The path written with `/`, as a key or a glob reads it. On macOS and Linux, the path as it is.
     readonly toPortable: (path: string) => string;
     /*
@@ -322,6 +324,7 @@ function pathOfFileUrlText(text: string, call: string): string {
 
 export const Path: PathInterface = {
     ...pathForm(localPlatform, 'Path'),
+    listSeparator: NodePath.delimiter,
     toPortable: function(path) {
         refuseEmpty(path, 'Path.toPortable', 'path');
         return path.split(localPlatform.separator).join('/');

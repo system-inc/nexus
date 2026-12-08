@@ -41,6 +41,7 @@ import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncodi
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
+import { FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
 import { randomUuid } from '@nexus/source/security/random/Random';
 
@@ -442,7 +443,7 @@ const madePieceSizeInBytes = 128 * 1024;
 async function* filePieces(
     path: string,
 ): AsyncGenerator<Uint8Array<ArrayBuffer>, FileSystemFailureInterface | undefined, undefined> {
-    const opened = File.openReader(path);
+    const opened = FileStream.openReader(path);
     if(opened.outcome === 'Failure') {
         return opened;
     }
@@ -519,7 +520,7 @@ function openDestination(
         };
     }
     const writingPath = `${destination.path}.${String(process.pid)}.${randomUuid()}.writing`;
-    const opened = File.openAppender(writingPath, { onlyIfMissing: true });
+    const opened = FileStream.openAppender(writingPath, { onlyIfMissing: true });
     if(opened.outcome === 'Failure') {
         return opened;
     }

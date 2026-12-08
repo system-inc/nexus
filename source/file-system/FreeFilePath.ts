@@ -25,7 +25,7 @@ import { File } from '@nexus/source/file-system/File';
  * Writes `data` to the first free path at or after `firstIndex`, and answers the path it took.
  *
  * @example
- * const outputPath = await writeFileAtFreePath((index) => NodePath.join(directory, `${index}.mp4`), 0, bytes);
+ * const outputPath = await writeFileAtFreePath((index) => Path.join(directory, `${index}.mp4`), 0, bytes);
  */
 export async function writeFileAtFreePath(
     pathForIndex: (index: number) => string,
@@ -34,7 +34,7 @@ export async function writeFileAtFreePath(
 ): Promise<string> {
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
-        const written = await File.writeInBackground(candidatePath, data, { onlyIfMissing: true });
+        const written = await File.writeAsynchronously(candidatePath, data, { onlyIfMissing: true });
         if(written.outcome === 'Failure' && written.failure === 'AlreadyExists') {
             continue;
         }
@@ -68,7 +68,7 @@ export async function copyFileToFreePath(
 ): Promise<string> {
     for(let index = firstIndex; ; index++) {
         const candidatePath = pathForIndex(index);
-        const copied = await File.copyInBackground(sourcePath, candidatePath, { onlyIfMissing: true });
+        const copied = await File.copyAsynchronously(sourcePath, candidatePath, { onlyIfMissing: true });
         if(copied.outcome === 'Failure' && copied.failure === 'AlreadyExists') {
             continue;
         }

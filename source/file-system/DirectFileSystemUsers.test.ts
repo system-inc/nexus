@@ -6,9 +6,6 @@
  * come later, with a cohere rule.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Third-party
 import * as TypeScript from 'typescript';
 
@@ -16,6 +13,7 @@ import * as TypeScript from 'typescript';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
@@ -24,7 +22,7 @@ import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 const fileSystemModules = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']);
 
 // Nexus's root, which the list's paths are relative to: the directory above source/.
-const nexusRoot = NodePath.resolve(import.meta.dirname, '..', '..');
+const nexusRoot = Path.absolute('../..', import.meta.dirname);
 
 // Whether a node names one of the file system's modules as a string literal.
 function namesFileSystem(node: TypeScript.Node | undefined): boolean {
@@ -94,7 +92,7 @@ function reachesFileSystem(fileName: string, source: string): boolean {
 
 // Every TypeScript file under nexus's source/ that reaches node:fs, relative to nexus's root.
 function directFileSystemUsers(): string[] {
-    const source = NodePath.join(nexusRoot, 'source');
+    const source = Path.join(nexusRoot, 'source');
     const listing = Directory.list(source, { recursive: true });
     Assert.succeeded(listing, "nexus's source is beside this test");
     const users: string[] = [];
@@ -102,11 +100,11 @@ function directFileSystemUsers(): string[] {
         if(entry.type !== 'File' || !/\.(?:ts|tsx|mts|cts)$/u.test(entry.name)) {
             continue;
         }
-        const path = NodePath.join(source, entry.name);
+        const path = Path.join(source, entry.name);
         const text = File.readText(path);
         Assert.succeeded(text, 'a file the listing named is there to read');
         if(reachesFileSystem(path, text.text)) {
-            users.push(NodePath.join('source', entry.name));
+            users.push(Path.join('source', entry.name));
         }
     }
     return users;

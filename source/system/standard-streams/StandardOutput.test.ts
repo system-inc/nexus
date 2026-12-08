@@ -1,21 +1,20 @@
 // Holds StandardOutput and StandardError to what each writes and where, run in a child whose streams Program captures,
 // since this process's own streams are the test runner's.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs a child that imports both modules and runs the statements given, answering what it wrote to each stream.
 function writtenInChild(statements: string): { readonly output: string; readonly error: string } {
-    const outputModule = NodePath.join(import.meta.dirname, 'StandardOutput.ts');
-    const errorModule = NodePath.join(import.meta.dirname, 'StandardError.ts');
+    const outputModule = Path.join(import.meta.dirname, 'StandardOutput.ts');
+    const errorModule = Path.join(import.meta.dirname, 'StandardError.ts');
     const script =
-        `import { StandardOutput } from ${JSON.stringify(outputModule)};\n` +
-        `import { StandardError } from ${JSON.stringify(errorModule)};\n` +
+        `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
+        `import { StandardError } from ${encodeJson(errorModule)};\n` +
         `${statements}\n`;
     const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script]);
     Assert.succeeded(result);
@@ -37,7 +36,7 @@ Test.group('StandardOutput', function() {
         );
         Assert.equal(written, {
             output: 'grüße\nafter',
-            error: JSON.stringify({ outcome: 'Success', writtenBytes: 8 }),
+            error: encodeJson({ outcome: 'Success', writtenBytes: 8 }),
         });
     });
 

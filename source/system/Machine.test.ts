@@ -6,12 +6,12 @@
 
 // Dependencies - Node
 import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { Machine, shortHostName } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -56,9 +56,9 @@ Test.group('Machine', function() {
     Test.group('temporaryDirectory', function() {
         Test.case('answers the real path of the directory TMPDIR names, through its links', function(testContext) {
             const directory = testContext.temporaryDirectory();
-            const target = NodePath.join(directory, 'Target');
-            const link = NodePath.join(directory, 'Link');
-            Assert.succeeded(File.write(NodePath.join(target, 'Kept.txt'), 'kept', { createDirectories: true }));
+            const target = Path.join(directory, 'Target');
+            const link = Path.join(directory, 'Link');
+            Assert.succeeded(File.write(Path.join(target, 'Kept.txt'), 'kept', { createDirectories: true }));
             Assert.succeeded(File.createSymbolicLink(target, link));
             testContext.setEnvironmentVariable('TMPDIR', `${link}/`);
 
@@ -81,7 +81,7 @@ Test.group('Machine', function() {
         });
 
         Test.case('fails Missing when nothing is at the path TMPDIR names', function(testContext) {
-            const absent = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+            const absent = Path.join(testContext.temporaryDirectory(), 'Absent');
             testContext.setEnvironmentVariable('TMPDIR', absent);
 
             Assert.equal(Machine.temporaryDirectory(), {
