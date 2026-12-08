@@ -33,7 +33,8 @@ import { type CheckableType, guardFromCheckable } from '@nexus/source/validation
  * - Stopped: the caller's stop was aborted before the whole answer had been read.
  * - BodyInterrupted: the answer began, and the connection ended before its body did.
  * - Status: requestJson only, the status is outside 200 to 299; the failure carries it and the body's text.
- * - Invalid: requestJson only, the body isn't JSON, or isn't the shape asked for.
+ * - Invalid: requestJson only, the body isn't JSON, or isn't the shape asked for; or, for requestDeviceText
+ *   (HttpDeviceRequest.ts), which reads the answer itself, the answer isn't HTTP.
  * - TooLarge: the body is longer than the maximumBytes asked for, by its declared length or by counting it as it came;
  *   the body is let go at that point, never read whole.
  */
@@ -164,8 +165,11 @@ function isAbortNamed(error: unknown, name: 'AbortError' | 'TimeoutError'): bool
     return typeof error === 'object' && error !== null && 'name' in error && error.name === name;
 }
 
-// A failure with its message.
-function requestFailure(
+/*
+ * A failure with its message, for every call here and for requestDeviceText, so a request answers the same words
+ * however it was made. words says why, for Unreachable and Invalid, in place of the code's own words.
+ */
+export function requestFailure(
     failure: HttpRequestFailureKindType,
     url: string | URL,
     details: {
@@ -180,7 +184,7 @@ function requestFailure(
     const codeText = details.code === undefined ? 'failed' : `${codeWords[details.code] ?? 'failed'} (${details.code})`;
     const messages: Readonly<Record<HttpRequestFailureKindType, string>> = {
         InvalidUrl: 'cannot request the address given: it is not a valid URL',
-        Unreachable: `cannot reach ${origin}: ${codeText}`,
+        Unreachable: `cannot reach ${origin}: ${details.words ?? codeText}`,
         TimedOut: `${origin} didn't answer in full in time`,
         Stopped: `the request to ${origin} was stopped`,
         BodyInterrupted: `${origin}'s answer was cut off: ${codeText}`,
