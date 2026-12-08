@@ -1,13 +1,59 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
-import * as CronExpression from '@nexus/source/time/cron/CronExpression';
-import { cronExpressionIsValid, dateFromCronExpression } from '@nexus/source/time/cron/CronExpression';
+import * as Cron from '@nexus/source/time/cron/Cron';
+import {
+    cronExpressionIsValid,
+    dateFromCronExpression,
+    getNextCronOccurrences,
+    parseCronExpression,
+} from '@nexus/source/time/cron/Cron';
 
 const fixedDate = new Date('2023-06-15T14:30:25.000Z'); // Thursday
 const fixedTimestamp = fixedDate.getTime();
 
-Test.group('CronExpression', function() {
+Test.group('Cron', function() {
+    Test.case('reads a fixed schedule from the same validated fields used for its next date', function() {
+        const expression = '57 8 * * 1';
+        Assert.equal(parseCronExpression(`  ${expression}  `), {
+            minute: 57,
+            hour: 8,
+            dayOfMonth: '*',
+            month: '*',
+            dayOfWeek: 1,
+            raw: expression,
+        });
+        const start = new Date('2024-01-01T08:57:00Z');
+        const end = new Date('2024-01-08T08:57:00Z');
+        Assert.equal(getNextCronOccurrences(expression, start, end), [start, end]);
+        Assert.equal(dateFromCronExpression(expression, start), end);
+    });
+
+    Test.case('checks the scheduled minute before flooring an inclusive occurrence and applying the cap', function() {
+        const start = new Date('2024-01-01T08:57:00.001Z');
+        const end = new Date('2024-01-04T08:57:00Z');
+        Assert.equal(getNextCronOccurrences('57 8 * * *', start, end, { floorToHour: true, maximumOccurrences: 2 }), [
+            new Date('2024-01-02T08:00:00Z'),
+            new Date('2024-01-03T08:00:00Z'),
+        ]);
+        Assert.empty(getNextCronOccurrences('57 8 * * *', start, end, { maximumOccurrences: 0 }));
+    });
+
+    Test.case('keeps the bounded monthly series UTC rollover for a missing day of the month', function() {
+        Assert.equal(
+            getNextCronOccurrences('0 12 31 * *', new Date('2023-02-01T00:00:00Z'), new Date('2023-03-31T23:59:00Z')),
+            [new Date('2023-03-03T12:00:00Z')],
+        );
+    });
+
+    Test.case('refuses malformed numeric fields before they can become a fixed schedule', function() {
+        const expression = '12junk 8 * * *';
+        Assert.equal(cronExpressionIsValid(expression), false);
+        Assert.equal(parseCronExpression(expression), null);
+        Assert.empty(getNextCronOccurrences(expression, fixedDate, fixedDate));
+        Assert.throws(() => dateFromCronExpression(expression, fixedDate), { message: /not a number/ });
+    });
+
     Test.group('cronExpressionIsValid', function() {
         Test.case('accepts the L / LW / nL / n#m special tokens', function() {
             Assert.equal(cronExpressionIsValid('0 0 L * *'), true); // last day
@@ -23,10 +69,11 @@ Test.group('CronExpression', function() {
             Assert.equal(cronExpressionIsValid('0 0 32W * *'), false); // day > 31
         });
 
-        Test.case('every exported CRON_* constant validates', function() {
-            for(const [name, value] of Object.entries(CronExpression)) {
-                if(name.startsWith('CRON_')) {
-                    Assert.equal([name, cronExpressionIsValid(value as string)], [name, true]);
+        Test.case('every expression preset validates', function() {
+            for(const preset of Cron.CronPresets) Assert.true(cronExpressionIsValid(preset.expression), preset.label);
+            for(const [name, value] of Object.entries(Cron)) {
+                if(name.startsWith('Cron') && typeof value === 'string') {
+                    Assert.equal([name, cronExpressionIsValid(value)], [name, true]);
                 }
             }
         });
