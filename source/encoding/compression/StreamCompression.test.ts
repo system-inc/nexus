@@ -4,8 +4,14 @@
 import * as NodeZlib from 'node:zlib';
 
 // Dependencies - Nexus
-import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { delay } from '@nexus/source/coordination/Delay';
+import { bytesAreEqual, bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress, type CompressionFormatType, decompress } from '@nexus/source/encoding/compression/Compression';
+import { zstandardParameters } from '@nexus/source/encoding/compression/CompressionFormat';
+import {
+    startCompressionWorkers,
+    type StartCompressionWorkersType,
+} from '@nexus/source/encoding/compression/CompressionWorkers';
 import { StreamCompression, streamCompressionOver } from '@nexus/source/encoding/compression/StreamCompression';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
@@ -84,6 +90,64 @@ function namesIn(directory: string): readonly string[] {
             return entry.name;
         })
         .sort();
+}
+
+// The size of a piece the cases on many threads cut their input into, so a megabyte of content is a dozen pieces.
+const smallPieceBytes = 64 * 1024;
+
+// What threads handed in by a case saw: how many times they were started and terminated, and the pieces held at most.
+interface ThreadsSeenInterface {
+    started: number;
+    terminated: number;
+    handed: number;
+    written: number;
+    mostInFlight: number;
+}
+
+/*
+ * Threads that compress each piece on this one, as a thread of startCompressionWorkers would, every third piece taking
+ * longer than the two after it, so later pieces finish first, with a write function that keeps every frame, as
+ * collector does, counting each as written. The piece at failAt, if given, answers Thrown.
+ */
+function unevenThreads(failAt?: number): {
+    readonly seen: ThreadsSeenInterface;
+    readonly startWorkers: StartCompressionWorkersType;
+    readonly destination: { readonly write: (bytes: Uint8Array) => void | Promise<void> };
+    readonly bytes: () => Uint8Array;
+} {
+    const seen: ThreadsSeenInterface = { started: 0, terminated: 0, handed: 0, written: 0, mostInFlight: 0 };
+    const packed = collector();
+    return {
+        seen,
+        startWorkers: function(threads, parameters) {
+            seen.started += 1;
+            return {
+                compress: async function(piece) {
+                    const index = seen.handed;
+                    seen.handed += 1;
+                    seen.mostInFlight = Math.max(seen.mostInFlight, seen.handed - seen.written);
+                    await delay(index % 3 === 0 ? 20 : 1);
+                    if(index === failAt) {
+                        return { outcome: 'Thrown', thrown: new Error('the thread ran out of memory') };
+                    }
+                    return {
+                        outcome: 'Compressed',
+                        frame: new Uint8Array(NodeZlib.zstdCompressSync(piece, { params: parameters })),
+                    };
+                },
+                terminate: async function() {
+                    seen.terminated += 1;
+                },
+            };
+        },
+        destination: {
+            write: function(bytes) {
+                seen.written += 1;
+                return packed.write(bytes);
+            },
+        },
+        bytes: packed.bytes,
+    };
 }
 
 // The zstd command, found on the PATH or in Homebrew's bin, or undefined on a machine without it.
@@ -553,6 +617,289 @@ Test.group('StreamCompression', function() {
     );
 });
 
+Test.group('StreamCompression.compress on many threads', function() {
+    Test.case(
+        'writes a frame a piece on real threads, which decompress reads back byte for byte',
+        async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const content = mixedContent(testContext.random);
+            const sourcePath = Path.join(directory, 'content.bin');
+            const compressedPath = Path.join(directory, 'content.zst');
+            Assert.succeeded(File.write(sourcePath, content));
+            const terminated: string[] = [];
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                {
+                    startWorkers: function(threads, parameters) {
+                        const workers = startCompressionWorkers(threads, parameters);
+                        return {
+                            compress: workers.compress,
+                            terminate: async function() {
+                                await workers.terminate();
+                                terminated.push('terminated');
+                            },
+                        };
+                    },
+                    pieceBytes: smallPieceBytes,
+                },
+            );
+            const compressed = await codec.compress(
+                { path: sourcePath },
+                { path: compressedPath },
+                { format: 'Zstandard', level: 3, threads: 4 },
+            );
+            Assert.succeeded(compressed);
+            Assert.equal(compressed.readBytes, content.length);
+            Assert.equal(terminated, ['terminated']);
+            const compressedBytes = fileBytes(compressedPath);
+            // The output differs from one stream's, so it was written as many frames.
+            Assert.notEqual(compressedBytes, compress(content, { format: 'Zstandard', level: 3 }));
+            const whole = decompress(compressedBytes, { format: 'Zstandard', maximumBytes: content.length });
+            Assert.succeeded(whole);
+            Assert.equal(whole.bytes, content);
+            const streamed = collector();
+            Assert.succeeded(
+                await StreamCompression.decompress({ path: compressedPath }, streamed, {
+                    format: 'Zstandard',
+                    maximumBytes: content.length,
+                }),
+            );
+            Assert.equal(streamed.bytes(), content);
+            Assert.equal(namesIn(directory), ['content.bin', 'content.zst']);
+        },
+    );
+
+    Test.case('reads back what the default pieces write, tens of megabytes on every core', async function(testContext) {
+        // Two of the default 32 MiB pieces and part of a third, from content that varies.
+        const samples = [mixedContent(testContext.random), mixedContent(testContext.random)];
+        const parts: Uint8Array[] = [];
+        for(let index = 0; index < 80; index++) {
+            parts.push(utf8ToBytes(`part ${String(index)} `), samples[index % samples.length] ?? new Uint8Array(0));
+        }
+        const content = concatenateBytes(parts);
+        const packed = collector();
+        const compressed = await StreamCompression.compress({ pieces: asOnePiece(content) }, packed, {
+            format: 'Zstandard',
+            level: 1,
+        });
+        Assert.succeeded(compressed);
+        Assert.equal(compressed.readBytes, content.length);
+        const restored = decompress(packed.bytes(), { format: 'Zstandard', maximumBytes: content.length });
+        Assert.succeeded(restored);
+        // Compared in one pass, since Assert.equal's walk over seventy megabytes takes seconds.
+        Assert.true(bytesAreEqual(restored.bytes, content), 'the bytes read back are the bytes compressed');
+    });
+
+    Test.case(
+        'writes the frames in the input order when later pieces finish first, with few pieces in flight',
+        async function(testContext) {
+            const content = concatenateBytes([mixedContent(testContext.random), mixedContent(testContext.random)]);
+            const threads = unevenThreads();
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                { startWorkers: threads.startWorkers, pieceBytes: smallPieceBytes },
+            );
+            Assert.succeeded(
+                await codec.compress({ pieces: inRandomPieces(content, testContext.random) }, threads.destination, {
+                    format: 'Zstandard',
+                    threads: 3,
+                }),
+            );
+            Assert.equal(threads.seen.handed, Math.ceil(content.length / smallPieceBytes));
+            Assert.equal(threads.seen.written, threads.seen.handed);
+            // Two pieces a thread at most are read and not yet written, so the read waits on a full window.
+            Assert.atMost(threads.seen.mostInFlight, 2 * 3);
+            Assert.true(threads.seen.mostInFlight >= 3, 'the threads were given work at once');
+            Assert.equal([threads.seen.started, threads.seen.terminated], [1, 1]);
+            const restored = decompress(threads.bytes(), { format: 'Zstandard', maximumBytes: content.length });
+            Assert.succeeded(restored);
+            Assert.equal(restored.bytes, content);
+        },
+    );
+
+    Test.case(
+        'answers Interrupted for a source that fails mid-stream, terminates the threads and leaves no file',
+        async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const content = mixedContent(testContext.random);
+            async function* failing(): AsyncGenerator<Uint8Array, void, undefined> {
+                yield content.subarray(0, 10 * smallPieceBytes);
+                throw Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+            }
+            const threads = unevenThreads();
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                { startWorkers: threads.startWorkers, pieceBytes: smallPieceBytes },
+            );
+            const result = await codec.compress(
+                { pieces: failing() },
+                { path: Path.join(directory, 'cut.zst') },
+                {
+                    format: 'Zstandard',
+                    threads: 4,
+                },
+            );
+            Assert.failed(result, { message: 'the input failed before its end: read ECONNRESET' });
+            Assert.has(result, { failure: 'Interrupted', code: 'ECONNRESET' });
+            Assert.equal([threads.seen.started, threads.seen.terminated], [1, 1]);
+            Assert.empty(namesIn(directory));
+        },
+    );
+
+    Test.case(
+        'throws what a thread could not compress, terminates the threads and leaves no file',
+        async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const threads = unevenThreads(4);
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                { startWorkers: threads.startWorkers, pieceBytes: smallPieceBytes },
+            );
+            const result = codec.compress(
+                { pieces: asOnePiece(mixedContent(testContext.random)) },
+                { path: Path.join(directory, 'never.zst') },
+                { format: 'Zstandard', threads: 2 },
+            );
+            await Assert.rejects(result, { message: 'the thread ran out of memory' });
+            Assert.equal([threads.seen.started, threads.seen.terminated], [1, 1]);
+            Assert.empty(namesIn(directory));
+        },
+    );
+
+    Test.case('passes a write failure back and terminates the threads', async function(testContext) {
+        const threads = unevenThreads();
+        const codec = streamCompressionOver(
+            { file: File, fileStream: FileStream },
+            { startWorkers: threads.startWorkers, pieceBytes: smallPieceBytes },
+        );
+        const thrown = new Error('the reader went away');
+        const result = codec.compress(
+            { pieces: asOnePiece(mixedContent(testContext.random)) },
+            {
+                write: function() {
+                    throw thrown;
+                },
+            },
+            { format: 'Zstandard', threads: 2 },
+        );
+        Assert.same(await Assert.rejects(result), thrown);
+        Assert.equal([threads.seen.started, threads.seen.terminated], [1, 1]);
+    });
+
+    Test.case(
+        'one thread writes the single stream Node writes, as an input that fits in one piece does on any number',
+        async function(testContext) {
+            const content = mixedContent(testContext.random);
+            const options = { format: 'Zstandard', level: 7 } as const;
+            // What Node's own writer makes of the content in one write, the bytes one thread wrote before threads were.
+            const nodeStream = NodeZlib.createZstdCompress({ params: zstandardParameters(options) });
+            const nodePieces: Uint8Array[] = [];
+            nodeStream.on('data', function(piece: Uint8Array) {
+                nodePieces.push(piece);
+            });
+            const nodeEnded = new Promise(function(resolve) {
+                nodeStream.on('end', resolve);
+            });
+            nodeStream.end(content);
+            await nodeEnded;
+            const threads = unevenThreads();
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                { startWorkers: threads.startWorkers, pieceBytes: smallPieceBytes },
+            );
+            const oneThread = collector();
+            Assert.succeeded(
+                await codec.compress({ pieces: asOnePiece(content) }, oneThread, { ...options, threads: 1 }),
+            );
+            Assert.equal(oneThread.bytes(), concatenateBytes(nodePieces));
+            const small = content.subarray(0, smallPieceBytes);
+            const smallOnOne = collector();
+            Assert.succeeded(
+                await codec.compress({ pieces: asOnePiece(small) }, smallOnOne, { ...options, threads: 1 }),
+            );
+            const smallOnMany = collector();
+            Assert.succeeded(
+                await codec.compress({ pieces: asOnePiece(small) }, smallOnMany, { ...options, threads: 8 }),
+            );
+            Assert.equal(smallOnMany.bytes(), smallOnOne.bytes());
+            Assert.equal(threads.seen.started, 0, 'no thread starts for an input of one piece');
+        },
+    );
+
+    Test.table(
+        "finds a repeat past the level's window with a long window, on one thread and on many",
+        [
+            { name: 'one thread', threads: 1 },
+            { name: 'four threads', threads: 4 },
+        ],
+        async function(testContext, row) {
+            // A megabyte that doesn't compress, then four more, then the first again: level 1's window of 512 KiB
+            // can't reach back to it, and an 8 MiB long window can.
+            const repeated = randomBytes(1024 * 1024, testContext.random.fillBytes);
+            const farApart = concatenateBytes([
+                repeated,
+                randomBytes(4 * 1024 * 1024, testContext.random.fillBytes),
+                repeated,
+            ]);
+            // The first piece holds the repeat whole, and a short second piece after it starts the threads.
+            const content = concatenateBytes([farApart, utf8ToBytes(RepeatedCompressionText)]);
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                { startWorkers: startCompressionWorkers, pieceBytes: farApart.length },
+            );
+            const plain = collector();
+            Assert.succeeded(
+                await codec.compress({ pieces: asOnePiece(content) }, plain, {
+                    format: 'Zstandard',
+                    level: 1,
+                    threads: row.threads,
+                }),
+            );
+            const long = collector();
+            Assert.succeeded(
+                await codec.compress({ pieces: asOnePiece(content) }, long, {
+                    format: 'Zstandard',
+                    level: 1,
+                    longWindowBytes: 8 * 1024 * 1024,
+                    threads: row.threads,
+                }),
+            );
+            Assert.atMost(long.bytes().length, plain.bytes().length - 900_000);
+            const restored = decompress(long.bytes(), { format: 'Zstandard', maximumBytes: content.length });
+            Assert.succeeded(restored);
+            Assert.true(bytesAreEqual(restored.bytes, content), 'the bytes read back are the bytes compressed');
+        },
+    );
+
+    Test.case('throws for a thread count or a long window outside its range at the call', function() {
+        const cases = [
+            { options: { format: 'Zstandard', threads: 0 }, message: /threads is a whole number from 1, not 0/ },
+            { options: { format: 'Zstandard', threads: 1.5 }, message: /threads is a whole number from 1/ },
+            { options: { format: 'Zstandard', longWindowBytes: 3000 }, message: /a long window is a power of two/ },
+            { options: { format: 'Zstandard', longWindowBytes: 2 ** 28 }, message: /a long window is a power of two/ },
+            { options: { format: 'Gzip', longWindowBytes: 2 ** 20 }, message: /a long window is Zstandard's alone/ },
+        ] as const;
+        for(const row of cases) {
+            Assert.throws(
+                function() {
+                    return StreamCompression.compress(
+                        { pieces: asOnePiece(utf8ToBytes('text')) },
+                        collector(),
+                        row.options,
+                    );
+                },
+                { name: 'RangeError', message: row.message },
+            );
+        }
+        Assert.throws(
+            function() {
+                return compress('text', { format: 'Deflate', longWindowBytes: 2 ** 20 });
+            },
+            { name: 'RangeError', message: /a long window is Zstandard's alone/ },
+        );
+    });
+});
+
 // Why the cases beside the zstd command skip, on a machine without it.
 const skip = zstdCommand === undefined ? 'the zstd command is not installed here' : undefined;
 
@@ -604,6 +951,37 @@ Test.group('StreamCompression.compress and StreamCompression.decompress beside t
                     { path: sourcePath },
                     { path: compressedPath },
                     { format: 'Zstandard', level: 12 },
+                ),
+            );
+            Assert.succeeded(Program.run(zstdCommand ?? 'zstd', ['-q', '-t', compressedPath]));
+            Assert.succeeded(
+                Program.run(zstdCommand ?? 'zstd', ['-q', '-d', compressedPath, '-o', restoredPath], {
+                    standardOutput: 'Ignore',
+                }),
+            );
+            Assert.equal(fileBytes(restoredPath), content);
+        },
+    );
+
+    Test.case(
+        'writes frames on many threads with a 128 MiB long window that the zstd command reads with no flag of its own',
+        { skip },
+        async function(testContext) {
+            const directory = testContext.temporaryDirectory();
+            const content = concatenateBytes([mixedContent(testContext.random), mixedContent(testContext.random)]);
+            const sourcePath = Path.join(directory, 'content.bin');
+            const compressedPath = Path.join(directory, 'content.bin.zst');
+            const restoredPath = Path.join(directory, 'restored.bin');
+            Assert.succeeded(File.write(sourcePath, content));
+            const codec = streamCompressionOver(
+                { file: File, fileStream: FileStream },
+                { startWorkers: startCompressionWorkers, pieceBytes: 4 * smallPieceBytes },
+            );
+            Assert.succeeded(
+                await codec.compress(
+                    { path: sourcePath },
+                    { path: compressedPath },
+                    { format: 'Zstandard', level: 19, longWindowBytes: 128 * 1024 * 1024, threads: 4 },
                 ),
             );
             Assert.succeeded(Program.run(zstdCommand ?? 'zstd', ['-q', '-t', compressedPath]));

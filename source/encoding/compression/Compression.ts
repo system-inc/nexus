@@ -37,7 +37,7 @@ import {
     isCutOffIn,
     littleEndianAt,
     plainBytes,
-    refuseBadLevel,
+    refuseBadCompressOptions,
     refuseBadMaximum,
     SkippableMagicTail,
     ZstandardMagic,
@@ -54,6 +54,13 @@ export interface CompressOptionsInterface {
      * 0, which stores without compressing, to 9 for Gzip and Deflate, 6 unless given.
      */
     readonly level?: number;
+    /*
+     * Zstandard alone: how far back, in bytes, a match may reach, found by long-distance matching, as the zstd command's
+     * `--long` finds them, for data whose repeats lie far apart, as a tar of many similar files holds. A power of two
+     * from 1 KiB to 128 MiB, which is `--long=27` and the most Node's reader and the zstd command read without being
+     * told to allow more. Unset, the level sets the window, 8 MiB at level 19 and less below it, with no long matching.
+     */
+    readonly longWindowBytes?: number;
 }
 
 export interface DecompressOptionsInterface {
@@ -90,7 +97,7 @@ export type DecompressResultType =
  */
 export function compress(content: string | Uint8Array, options: CompressOptionsInterface): Uint8Array<ArrayBuffer> {
     const bytes = typeof content === 'string' ? utf8ToBytes(content) : content;
-    refuseBadLevel(options);
+    refuseBadCompressOptions(options);
     switch(options.format) {
         case 'Zstandard':
             return plainBytes(NodeZlib.zstdCompressSync(bytes, { params: zstandardParameters(options) }));

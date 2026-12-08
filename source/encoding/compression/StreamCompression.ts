@@ -1,6 +1,10 @@
 /*
  * Streaming compression and decompression of files or caller-owned byte streams. Each piece is written before
  * the next output piece is handed on, and a file is published only when its complete contents have been checked.
+ *
+ * Zstandard compresses on every core: the input is cut into pieces, each compressed on a thread of its own into a whole
+ * frame (see CompressionWorkers.ts), and the frames written in the input's order, which any Zstandard reader reads as
+ * one stream, since the format reads every frame in order.
  */
 
 // Dependencies - Node
@@ -21,18 +25,24 @@ import {
     isCutOffIn,
     littleEndianAt,
     plainBytes,
-    refuseBadLevel,
+    refuseBadCompressOptions,
     refuseBadMaximum,
     SkippableMagicTail,
     ZstandardMagic,
     zstandardParameters,
 } from '@nexus/source/encoding/compression/CompressionFormat';
+import {
+    type CompressedPieceType,
+    startCompressionWorkers,
+    type StartCompressionWorkersType,
+} from '@nexus/source/encoding/compression/CompressionWorkers';
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { FileStream, type FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
 import { randomUuid } from '@nexus/source/security/random/Random';
+import { Machine } from '@nexus/source/system/Machine';
 
 /*
  * Where StreamCompression.compress and StreamCompression.decompress read: a file, by its path, a piece at a time, or bytes from anything
@@ -61,6 +71,15 @@ export interface CompressionInterruptedInterface {
     readonly code: string | undefined;
 }
 
+export interface StreamCompressOptionsInterface extends CompressOptionsInterface {
+    /*
+     * How many threads compress Zstandard at once, a whole number from 1, every processor the process may use unless
+     * given. One compresses as a single stream on Node's own writer, as an input that fits in one piece always does.
+     * Gzip and Deflate compress on one thread whatever this says.
+     */
+    readonly threads?: number;
+}
+
 export interface StreamCompressionSuccessInterface {
     readonly outcome: 'Success';
     // How many bytes came from the source.
@@ -84,16 +103,26 @@ export interface StreamCompressionFilesInterface {
     readonly fileStream: Pick<FileStreamInterface, 'openAppender' | 'openReader'>;
 }
 
+// How a Zstandard compress on several threads shares its work out.
+export interface StreamCompressionSharingInterface {
+    // Starts the threads for one call, which the call terminates at its end.
+    readonly startWorkers: StartCompressionWorkersType;
+    // How many bytes of input each thread compresses into a frame; absent, the size pieceBytesFor picks for the options.
+    readonly pieceBytes?: number;
+}
+
 export interface StreamCompressionInterface {
     /**
      * Compresses a file or a stream of any size a piece at a time, as compress does a buffer, into a file or a write
      * function, holding a piece in memory rather than the whole. A file destination is replaced only once the whole is
      * written. Answers how many bytes were read and written, or the failure that stopped it: Interrupted for a source that
-     * failed, or the file system's for a file that couldn't be read or written. A level outside the format's range is the
-     * caller's defect, so it throws a RangeError.
+     * failed, or the file system's for a file that couldn't be read or written. A level, long window or thread count
+     * outside its range is the caller's defect, so it throws a RangeError, and a thread that couldn't compress, as one
+     * out of memory, throws too.
      *
-     * Node's Zstandard writer works on one thread, where the zstd command's `-T0` works on every core, so a large file at a
-     * high level takes several times as long here.
+     * Zstandard compresses on every core unless told fewer threads, as the zstd command's `-T0` does, a piece of the input
+     * per thread, holding a few pieces per thread in memory. Each piece is a frame that can't reach back into the piece
+     * before it, so the output runs a few percent larger than one stream's (see pieceBytesFor).
      *
      * @example
      * const compressed = await StreamCompression.compress({ path: copyPath }, { path: `${copyPath}.zst` }, { format: 'Zstandard' });
@@ -102,7 +131,7 @@ export interface StreamCompressionInterface {
     readonly compress: (
         source: StreamCompressionSourceType,
         destination: StreamCompressionDestinationType,
-        options: CompressOptionsInterface,
+        options: StreamCompressOptionsInterface,
     ) => Promise<StreamCompressionResultType>;
     /**
      * Decompresses a file or a stream of any size a piece at a time, as decompress does a buffer, into a file or a write
@@ -639,13 +668,129 @@ function compressorFor(options: CompressOptionsInterface): NodeZlib.Zlib & NodeJ
     }
 }
 
+// Throws a RangeError for a thread count that isn't a whole number from 1, the caller's defect.
+function refuseBadThreads(options: StreamCompressOptionsInterface): void {
+    if(options.threads !== undefined && (!Number.isSafeInteger(options.threads) || options.threads < 1)) {
+        throw new RangeError(`threads is a whole number from 1, not ${String(options.threads)}`);
+    }
+}
+
+/*
+ * How many bytes of input each thread compresses into a frame of its own. A frame can't reach back into the piece
+ * before it, so each piece starts with none of the window one stream would have, and the larger the piece the less of
+ * it starts that way, while memory holds a few pieces per thread. Measured on 865 MiB of the house's conversations as a
+ * tar, at level 19 with a 128 MiB long window, against the zstd command's own threads on one stream: pieces of 8 MiB
+ * came out 12.7% larger, of 32 MiB 4.6%, of 64 MiB 2.7%, and of 128 MiB 1.4%.
+ *
+ * So a piece is 32 MiB, four of level 19's 8 MiB windows, as the zstd command gives each of its own threads four
+ * windows of work. A long window grows the piece to half the window, 64 MiB for 128 MiB, which halves what the window
+ * loses for twice the memory, about 2 GiB of pieces in flight on sixteen threads.
+ */
+function pieceBytesFor(options: CompressOptionsInterface): number {
+    const pieceBytes = 32 * 1024 * 1024;
+    return options.longWindowBytes === undefined ? pieceBytes : Math.max(pieceBytes, options.longWindowBytes / 2);
+}
+
+/*
+ * How many pieces per thread may be read and not yet written: one compressing and one waiting, read ahead or done and
+ * waiting on an earlier piece, so no thread waits on the read and memory holds no more than this many pieces per thread.
+ */
+const piecesInFlightPerThread = 2;
+
+// The next piece of the source, up to pieceBytes of it, in a buffer of its own: undefined once the source has ended.
+async function nextPiece(run: PiecesRun, pieceBytes: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+    // Allocated at the piece's full size once bytes come, its pages taken only as they are filled.
+    let piece: Uint8Array<ArrayBuffer> | undefined;
+    let filled = 0;
+    while(filled < pieceBytes) {
+        const bytes = await run.takeUpTo(pieceBytes - filled);
+        if(bytes === undefined) {
+            break;
+        }
+        // Copied rather than kept, so a source that reuses its buffer for its next piece changes nothing here.
+        piece ??= new Uint8Array(pieceBytes);
+        piece.set(bytes, filled);
+        filled += bytes.length;
+    }
+    return piece?.subarray(0, filled);
+}
+
+// The first piece, then every byte left in the source, as remainingPieces reads it.
+async function* firstThenRemaining(
+    first: Uint8Array | undefined,
+    run: PiecesRun,
+): AsyncGenerator<Uint8Array, void, undefined> {
+    if(first !== undefined) {
+        yield first;
+    }
+    yield* remainingPieces(run);
+}
+
+// Writes a piece's frame once it is compressed: false once the run has failed and must stop.
+async function writeFrame(run: PiecesRun, compressing: Promise<CompressedPieceType> | undefined): Promise<boolean> {
+    if(compressing === undefined) {
+        return true;
+    }
+    const compressed = await compressing;
+    if(compressed.outcome === 'Thrown') {
+        throw compressed.thrown;
+    }
+    return run.writeMade(compressed.frame);
+}
+
+/*
+ * Compresses the run's source to Zstandard on as many as threads threads, a piece each, and writes their frames in the
+ * input's order. Reading waits while the most pieces in flight are, so a slow destination slows the read. The threads
+ * are terminated at the end, however the run ends.
+ */
+async function compressZstandardInParallel(
+    run: PiecesRun,
+    options: CompressOptionsInterface,
+    threads: number,
+    sharing: StreamCompressionSharingInterface,
+): Promise<void> {
+    const pieceBytes = sharing.pieceBytes ?? pieceBytesFor(options);
+    const first = await nextPiece(run, pieceBytes);
+    // An input that fits in one piece has nothing to share out, so it compresses as one thread does, starting none.
+    if(first === undefined || !(await run.hold(1))) {
+        await transformPieces(run, firstThenRemaining(first, run), compressorFor(options), undefined);
+        return;
+    }
+    const workers = sharing.startWorkers(threads, zstandardParameters(options));
+    try {
+        const inFlight: Promise<CompressedPieceType>[] = [];
+        let piece: Uint8Array<ArrayBuffer> | undefined = first;
+        while(piece !== undefined) {
+            inFlight.push(workers.compress(piece));
+            if(inFlight.length >= threads * piecesInFlightPerThread && !(await writeFrame(run, inFlight.shift()))) {
+                return;
+            }
+            piece = await nextPiece(run, pieceBytes);
+        }
+        if(run.sourceFailure !== undefined) {
+            run.fail(run.sourceFailure);
+            return;
+        }
+        while(inFlight.length > 0) {
+            if(!(await writeFrame(run, inFlight.shift()))) {
+                return;
+            }
+        }
+    }
+    finally {
+        await workers.terminate();
+    }
+}
+
 // StreamCompression.compress once its options have been checked.
 async function compressCheckedInPieces(
     files: StreamCompressionFilesInterface,
+    sharing: StreamCompressionSharingInterface,
     source: StreamCompressionSourceType,
     destination: StreamCompressionDestinationType,
-    options: CompressOptionsInterface,
+    options: StreamCompressOptionsInterface,
 ): Promise<StreamCompressionResultType> {
+    const threads = options.threads ?? Machine.processorCount();
     const compressed = await runInPieces(
         files,
         source,
@@ -653,7 +798,12 @@ async function compressCheckedInPieces(
         options.format,
         Number.POSITIVE_INFINITY,
         async function(run) {
-            await transformPieces(run, remainingPieces(run), compressorFor(options), undefined);
+            if(options.format === 'Zstandard' && threads > 1) {
+                await compressZstandardInParallel(run, options, threads, sharing);
+            }
+            else {
+                await transformPieces(run, remainingPieces(run), compressorFor(options), undefined);
+            }
         },
     );
     if(compressed.outcome === 'Success') {
@@ -664,12 +814,19 @@ async function compressCheckedInPieces(
     throw new BugError(`StreamCompression.compress met a failure only a decompress has: ${compressed.message}`);
 }
 
-// Bind a stream codec to the file capabilities used for path endpoints.
-export function streamCompressionOver(files: StreamCompressionFilesInterface): StreamCompressionInterface {
+/*
+ * Bind a stream codec to the file capabilities used for path endpoints, and to how a Zstandard compress shares its work
+ * out, which a test hands in to set how long each piece takes and how large it is.
+ */
+export function streamCompressionOver(
+    files: StreamCompressionFilesInterface,
+    sharing: StreamCompressionSharingInterface = { startWorkers: startCompressionWorkers },
+): StreamCompressionInterface {
     return {
         compress: function(source, destination, options) {
-            refuseBadLevel(options);
-            return compressCheckedInPieces(files, source, destination, options);
+            refuseBadCompressOptions(options);
+            refuseBadThreads(options);
+            return compressCheckedInPieces(files, sharing, source, destination, options);
         },
         decompress: function(source, destination, options) {
             refuseBadMaximum(options);

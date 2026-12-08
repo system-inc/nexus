@@ -27,8 +27,18 @@ export function plainBytes(buffer: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuf
     return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.length);
 }
 
-// Throws a RangeError for a level outside the format's range, the caller's defect.
-export function refuseBadLevel(options: CompressOptionsInterface): void {
+/*
+ * The long window's bounds in bytes. 1 KiB is the least window Zstandard has; past 128 MiB a frame needs its reader told
+ * to allow more memory, which neither Node's reader nor the zstd command does unless asked, so a longer window would
+ * write archives nothing reads by default.
+ */
+const longWindowRange = { lowest: 1024, highest: 128 * 1024 * 1024 } as const;
+
+/*
+ * Throws a RangeError for options that are the caller's defect: a level outside the format's range, or a long window
+ * that isn't a power of two within its bounds or is asked of a format other than Zstandard.
+ */
+export function refuseBadCompressOptions(options: CompressOptionsInterface): void {
     const range = levelRanges[options.format];
     if(
         options.level !== undefined &&
@@ -39,13 +49,38 @@ export function refuseBadLevel(options: CompressOptionsInterface): void {
                 `${String(range.highest)}, not ${String(options.level)}`,
         );
     }
+    if(options.longWindowBytes === undefined) {
+        return;
+    }
+    if(options.format !== 'Zstandard') {
+        throw new RangeError(`a long window is Zstandard's alone, and ${options.format} has none`);
+    }
+    if(
+        !Number.isInteger(Math.log2(options.longWindowBytes)) ||
+        options.longWindowBytes < longWindowRange.lowest ||
+        options.longWindowBytes > longWindowRange.highest
+    ) {
+        throw new RangeError(
+            `a long window is a power of two from ${String(longWindowRange.lowest)} to ` +
+                `${String(longWindowRange.highest)} bytes, not ${String(options.longWindowBytes)}`,
+        );
+    }
 }
 
-// The parameters Node's Zstandard writer takes for the options: the checksum always, and the level when given.
+/*
+ * The parameters Node's Zstandard writer takes for the options: the checksum always, the level when given, and for a
+ * long window the window's size as a power of two with long-distance matching on, as the zstd command's `--long` sets.
+ */
 export function zstandardParameters(options: CompressOptionsInterface): Record<number, number> {
     return {
         [NodeZlib.constants.ZSTD_c_checksumFlag]: 1,
         ...(options.level === undefined ? {} : { [NodeZlib.constants.ZSTD_c_compressionLevel]: options.level }),
+        ...(options.longWindowBytes === undefined
+            ? {}
+            : {
+                  [NodeZlib.constants.ZSTD_c_windowLog]: Math.log2(options.longWindowBytes),
+                  [NodeZlib.constants.ZSTD_c_enableLongDistanceMatching]: 1,
+              }),
     };
 }
 
