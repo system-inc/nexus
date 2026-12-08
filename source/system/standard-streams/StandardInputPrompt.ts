@@ -7,9 +7,17 @@
  * line, drops the rest. Once a line is read the input is paused with nothing listening, so a command that asked a
  * question ends when its work does, rather than waiting on a pipe that is still open.
  *
- * At a terminal the line is the terminal's own: it echoes and edits as the person types, and Control+C ends the command
- * as `SIGINT` does everywhere else, since nothing here takes the terminal out of its usual mode. The end of the input,
- * Control+D at a terminal or a pipe's end, answers Ended, where readline's question waited for good.
+ * A question's line at a terminal is the terminal's own: it echoes and edits as the person types, and Control+C ends
+ * the command as `SIGINT` does everywhere else, since nothing a question does takes the terminal out of its usual mode.
+ * The end of the input, Control+D at a terminal or a pipe's end, answers Ended, where readline's question waited for
+ * good.
+ *
+ * A chat at a terminal reads each line in raw mode instead, with StandardInputLineEditor's editing and recall of the
+ * lines entered before, as a conversation wants. Raw mode holds only while a line is read, so while an answer runs
+ * the terminal is in its usual mode and Control+C there is `SIGINT`; at the prompt it ends the chat, which answers
+ * Interrupted for the caller to say goodbye. Keys sent after Enter in the same burst, as the later lines of a paste,
+ * go with the line's reading, as they went with readline's. A chat whose input isn't a terminal reads plain lines, as
+ * a question does.
  */
 
 // Dependencies - Node
@@ -17,6 +25,11 @@ import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { readStandardInputEvents } from '@nexus/source/system/standard-streams/StandardInputEventReading';
+import {
+    createStandardInputLineEditor,
+    standardInputLineFrame,
+} from '@nexus/source/system/standard-streams/StandardInputLineEditor';
 
 // What a question answered: the line typed, without its newline, or that the input ended first.
 export type PromptAnswerType =
@@ -38,19 +51,30 @@ export interface PromptChatOptionsInterface {
     readonly answer: (message: string) => Promise<void> | void;
 }
 
+// How a chat ended: its input ended, or, at a terminal, the person pressed Control+C at the prompt.
+export type PromptChatEndType = 'Ended' | 'Interrupted';
+
 export interface PromptInterface {
     // Writes the question and reads one line in answer.
     readonly askQuestion: (question: string) => Promise<PromptAnswerType>;
     // Writes the question until the answer is y, yes, n or no, in any case, or blank with a default.
     readonly askYesOrNo: (question: string, options?: PromptYesOrNoOptionsInterface) => Promise<PromptYesOrNoType>;
-    // Reads a message at a time, each after its prompt, and hands it to the answer, until the input ends.
-    readonly chat: (options: PromptChatOptionsInterface) => Promise<void>;
+    // Reads a message at a time, each after its prompt, and hands it to the answer, until the input ends or Control+C.
+    readonly chat: (options: PromptChatOptionsInterface) => Promise<PromptChatEndType>;
 }
 
 // What a prompt writes its questions to.
 export interface PromptOutputInterface {
     readonly write: (text: string) => unknown;
+    // The terminal's width, which a chat's line wraps at. Absent or 0, as a terminal that was never sized says, is 80.
+    readonly columns?: number;
 }
+
+// How many columns a chat's line wraps at when the output doesn't say.
+const defaultColumns = 80;
+
+// What one line of a chat read: a line, the input's end, or Control+C at a terminal.
+type ChatLineType = PromptAnswerType | { readonly outcome: 'Interrupted' };
 
 export interface PromptStreamsInterface {
     // Absent is process.stdin.
@@ -174,16 +198,84 @@ async function askYesOrNo(
     }
 }
 
-async function chat(streams: PromptStreamsInterface, options: PromptChatOptionsInterface): Promise<void> {
+// Whether the input is a terminal, which alone has a raw mode to read keys in; process.stdin says so by isTTY.
+function isTerminal(input: NodeStream.Readable): boolean {
+    return 'isTTY' in input && input.isTTY === true;
+}
+
+/*
+ * Reads one line at a terminal in raw mode, drawing the prompt and the line as each key edits it, with the lines in
+ * history to recall. Raw mode is given back as the line is in, and the input is then let go as readOneLine lets it go,
+ * so a chat that ends here leaves nothing holding the process.
+ */
+async function readEditedLine(
+    input: NodeStream.Readable,
+    output: PromptOutputInterface,
+    prompt: string,
+    history: readonly string[],
+): Promise<ChatLineType> {
+    const editor = createStandardInputLineEditor(history);
+    let cursorRow = 0;
+    function draw(finished: boolean): void {
+        const frame = standardInputLineFrame({
+            prompt,
+            line: editor.line(),
+            columns: output.columns !== undefined && output.columns > 0 ? output.columns : defaultColumns,
+            previousCursorRow: cursorRow,
+            finished,
+        });
+        cursorRow = frame.cursorRow;
+        output.write(frame.text);
+    }
+
+    output.write(prompt);
+    try {
+        for await(const event of readStandardInputEvents({ input, output })) {
+            const before = editor.line();
+            const outcome = editor.handle(event);
+            if(outcome === 'Editing') {
+                const after = editor.line();
+                // A key that changed nothing, as one the editor ignores, draws nothing.
+                if(after.text !== before.text || after.cursor !== before.cursor) {
+                    draw(false);
+                }
+                continue;
+            }
+            draw(true);
+            if(outcome === 'Entered') {
+                return { outcome: 'Answered', answer: editor.line().text };
+            }
+            return { outcome };
+        }
+        // The events go on for as long as the loop reads them, so the loop above only ever leaves by a return.
+        return { outcome: 'Ended' };
+    }
+    finally {
+        setImmediate(letDescriptorGo, input);
+    }
+}
+
+async function chat(streams: PromptStreamsInterface, options: PromptChatOptionsInterface): Promise<PromptChatEndType> {
+    const input = streams.input ?? process.stdin;
+    const output = streams.output ?? process.stdout;
+    const terminal = isTerminal(input);
+    // The messages entered so far, oldest first, each once in a row, for Up to recall at a terminal.
+    const history: string[] = [];
     while(true) {
-        const asked = await askQuestion(streams, options.prompt);
-        if(asked.outcome === 'Ended') {
-            return;
+        const asked: ChatLineType = terminal
+            ? await readEditedLine(input, output, options.prompt, history)
+            : await askQuestion(streams, options.prompt);
+        if(asked.outcome !== 'Answered') {
+            return asked.outcome;
         }
         const message = asked.answer.trim();
-        if(message !== '') {
-            await options.answer(message);
+        if(message === '') {
+            continue;
         }
+        if(history.at(-1) !== message) {
+            history.push(message);
+        }
+        await options.answer(message);
     }
 }
 

@@ -36,6 +36,7 @@ export interface StandardInputListeningInputInterface {
     readonly on: (event: 'data', listener: (chunk: string | Uint8Array) => void) => unknown;
     readonly off: (event: 'data', listener: (chunk: string | Uint8Array) => void) => unknown;
     readonly pause: () => unknown;
+    readonly resume: () => unknown;
 }
 
 // What listening needs of the output: where the codes that turn mouse reporting on and off are written.
@@ -106,6 +107,11 @@ export function listenToStandardInput(options: StandardInputListeningOptionsInte
         output.write(mouseReportingOn);
     }
     input.on('data', listener);
+    // A stream paused by hand, as a question asked before leaves process.stdin, stays paused when a data listener
+    // arrives, and would never hand over a key.
+    if(input.readableFlowing === false) {
+        input.resume();
+    }
 
     let stopped = false;
     return {

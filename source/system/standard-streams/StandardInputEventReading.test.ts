@@ -18,6 +18,7 @@ interface FakeTerminalInterface {
         readonly on: (event: 'data', listener: (chunk: string | Uint8Array) => void) => void;
         readonly off: (event: 'data', listener: (chunk: string | Uint8Array) => void) => void;
         readonly pause: () => void;
+        readonly resume: () => void;
     };
     readonly output: { readonly write: (text: string) => void };
     // Sends a chunk as the terminal would, to every reader listening.
@@ -51,6 +52,9 @@ function fakeTerminal(): FakeTerminalInterface {
         },
         pause: function() {
             input.readableFlowing = false;
+        },
+        resume: function() {
+            input.readableFlowing = true;
         },
     };
     return {

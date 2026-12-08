@@ -23,6 +23,7 @@ interface FakeTerminalInterface {
         readonly on: (event: 'data', listener: (chunk: string | Uint8Array) => void) => void;
         readonly off: (event: 'data', listener: (chunk: string | Uint8Array) => void) => void;
         readonly pause: () => void;
+        readonly resume: () => void;
     };
     readonly output: { readonly write: (text: string) => void };
     // Sends a chunk as the terminal would.
@@ -55,9 +56,12 @@ function fakeTerminal(found: {
         setEncoding: function(encoding) {
             encodings.push(encoding);
         },
+        // As a Node stream does, a data listener sets the stream flowing unless it was paused by hand.
         on: function(event, listener) {
             emitter.on(event, listener);
-            input.readableFlowing = true;
+            if(input.readableFlowing !== false) {
+                input.readableFlowing = true;
+            }
         },
         off: function(event, listener) {
             emitter.off(event, listener);
@@ -65,6 +69,9 @@ function fakeTerminal(found: {
         pause: function() {
             pauses.count += 1;
             input.readableFlowing = false;
+        },
+        resume: function() {
+            input.readableFlowing = true;
         },
     };
     return {
@@ -115,6 +122,20 @@ Test.group('listenToStandardInput', function() {
         listenToStandardInput({ handle: ignoreEvent, input: terminal.input, output: terminal.output }).stop();
         Assert.equal(terminal.rawModes, [true, true]);
         Assert.equal(terminal.pauses.count, 0);
+    });
+
+    Test.case('sets flowing a stream a question left paused, and pauses it again on stop', function() {
+        const terminal = fakeTerminal({ isTTY: true, isRaw: false, flowing: false });
+        const listener = listenToStandardInput({
+            handle: ignoreEvent,
+            input: terminal.input,
+            output: terminal.output,
+        });
+        Assert.equal(terminal.input.readableFlowing, true, 'a paused stream would never hand over a key');
+
+        listener.stop();
+
+        Assert.equal(terminal.input.readableFlowing, false);
     });
 
     Test.case('reads a pipe without a raw mode', function() {

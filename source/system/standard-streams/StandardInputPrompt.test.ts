@@ -36,6 +36,48 @@ function promptHarness(): PromptHarnessInterface {
     return { prompt, input, written };
 }
 
+// The prompt the terminal cases chat with, whose writing tells the stand-in person to type their next line.
+const chatPrompt = '› ';
+
+// A prompt over a stand-in terminal: a stream that records each raw mode it is put in, and a person at it who types
+// the next chunk of keys each time the chat prompt is written, as a terminal in raw mode sends them.
+interface TerminalHarnessInterface {
+    readonly prompt: PromptInterface;
+    readonly input: NodeStream.PassThrough & { isRaw: boolean };
+    readonly written: string[];
+    readonly rawModes: boolean[];
+}
+
+function terminalHarness(typed: readonly string[]): TerminalHarnessInterface {
+    const written: string[] = [];
+    const rawModes: boolean[] = [];
+    const waiting = [...typed];
+    const input = Object.assign(new NodeStream.PassThrough(), {
+        isTTY: true,
+        isRaw: false,
+        setRawMode: function(mode: boolean) {
+            rawModes.push(mode);
+            input.isRaw = mode;
+        },
+    });
+    const prompt = createPrompt({
+        input,
+        output: {
+            columns: 80,
+            write: function(text) {
+                written.push(text);
+                const chunk = text === chatPrompt ? waiting.shift() : undefined;
+                if(chunk !== undefined) {
+                    setImmediate(function() {
+                        input.write(chunk);
+                    });
+                }
+            },
+        },
+    });
+    return { prompt, input, written, rawModes };
+}
+
 Test.group('Prompt', function() {
     Test.group('askQuestion', function() {
         Test.case('writes the question and answers the line typed, without its newline', async function() {
@@ -154,7 +196,7 @@ Test.group('Prompt', function() {
             const heard: string[] = [];
             harness.input.end('  hello \n\n   \nhow are you\n');
 
-            await harness.prompt.chat({
+            const ended = await harness.prompt.chat({
                 prompt: '› ',
                 answer: async function(message) {
                     heard.push(message);
@@ -162,6 +204,7 @@ Test.group('Prompt', function() {
                 },
             });
 
+            Assert.equal(ended, 'Ended');
             Assert.equal(heard, ['hello', 'how are you']);
             Assert.equal(harness.written, ['› ', '› ', '› ', '› ', '› ']);
         });
@@ -198,6 +241,72 @@ Test.group('Prompt', function() {
                 }),
                 { name: 'TypeError', message: /the answer is wrong/u },
             );
+        });
+
+        Test.case('at a terminal, edits each line and recalls the lines entered before it', async function() {
+            // A typo mended with Left, the line recalled with Up and added to, and Control+D on an empty line.
+            const harness = terminalHarness(['helo\x1b[Dl\r', '\x1b[A!\r', '\x04']);
+            const heard: string[] = [];
+
+            const ended = await harness.prompt.chat({
+                prompt: chatPrompt,
+                answer: function(message) {
+                    heard.push(message);
+                },
+            });
+
+            Assert.equal(ended, 'Ended');
+            Assert.equal(heard, ['hello', 'hello!']);
+            Assert.equal(harness.written.join('').includes('\r\x1b[J› hello\r\n'), true, 'the line, drawn whole');
+            Assert.equal(
+                harness.rawModes,
+                [true, false, true, false, true, false],
+                'raw mode only while a line is read',
+            );
+        });
+
+        Test.case('at a terminal, Control+C answers Interrupted and gives the terminal back', async function() {
+            const harness = terminalHarness(['half a thought\x03']);
+
+            const ended = await harness.prompt.chat({
+                prompt: chatPrompt,
+                answer: function() {
+                    throw new TypeError('no line is answered');
+                },
+            });
+
+            Assert.equal(ended, 'Interrupted');
+            Assert.equal(harness.input.isRaw, false);
+            Assert.equal(harness.input.readableFlowing, false);
+            Assert.equal(harness.input.listenerCount('data'), 0);
+        });
+
+        Test.case('at a terminal, a blank line is neither answered nor kept to recall', async function() {
+            const harness = terminalHarness(['one\r', '  \r', '\x1b[A\r', '\x03']);
+            const heard: string[] = [];
+
+            await harness.prompt.chat({
+                prompt: chatPrompt,
+                answer: function(message) {
+                    heard.push(message);
+                },
+            });
+
+            Assert.equal(heard, ['one', 'one']);
+        });
+
+        Test.case('at a terminal, the same line entered twice is kept to recall once', async function() {
+            const harness = terminalHarness(['one\r', 'two\r', 'two\r', '\x1b[A\x1b[A\r', '\x03']);
+            const heard: string[] = [];
+
+            await harness.prompt.chat({
+                prompt: chatPrompt,
+                answer: function(message) {
+                    heard.push(message);
+                },
+            });
+
+            Assert.equal(heard, ['one', 'two', 'two', 'one']);
         });
     });
 });
