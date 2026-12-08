@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { File } from '@nexus/source/file-system/File';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /*
@@ -11,7 +11,7 @@ import type { CheckableType } from '@nexus/source/validation/Guard';
  * do when it does not parse, and whether to trust the shape. The copies do not agree. Some swallow
  * the failure and continue, some let it throw, and one names the parsed value `pj`.
  *
- * The outcome shape is `parseJsonc`'s, deliberately. A caller's question is the same either way:
+ * The outcome shape is `decodeJsonc`'s, deliberately. A caller's question is the same either way:
  * text arrived from somewhere and either was the format or was not. Reporting rather than throwing
  * is what lets a walk keep climbing past a broken file, which is what three of the callers here
  * already wanted and expressed with an empty catch block.
@@ -58,12 +58,12 @@ export function readPackageJson<ValueType>(
     }
 
     // The overloads keep a call without a guard at `unknown`, so the value is only ever typed by a check
-    const parseOutcome =
+    const decodeOutcome =
         isValue === undefined
-            ? parseJson(fileText.text, packageJsonFile)
-            : parseJson(fileText.text, packageJsonFile, isValue);
-    if(parseOutcome.outcome === 'Invalid') {
-        return { outcome: 'Invalid', message: parseOutcome.message };
+            ? decodeJson(fileText.text, packageJsonFile)
+            : decodeJson(fileText.text, packageJsonFile, isValue);
+    if(decodeOutcome.outcome === 'Invalid') {
+        return { outcome: 'Invalid', message: decodeOutcome.message };
     }
-    return { outcome: 'Read', value: parseOutcome.value };
+    return { outcome: 'Read', value: decodeOutcome.value };
 }

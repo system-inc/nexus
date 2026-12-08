@@ -12,7 +12,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { parseJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { isArray, isString } from '@nexus/source/validation/Guard';
@@ -45,7 +45,7 @@ function readSet(tree: string): string[] {
     if(read.outcome === 'Failure') {
         throw new Error(read.message);
     }
-    return parseJsonOrThrow(read.text, setFile, isNameList);
+    return decodeJsonOrThrow(read.text, setFile, isNameList);
 }
 
 // A checkout at root whose own set file names baseSet, the base's tree, and whose history holds a candidate commit whose

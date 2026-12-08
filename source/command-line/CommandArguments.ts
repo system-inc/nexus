@@ -32,6 +32,7 @@
  */
 
 // Dependencies - Nexus
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { editDistance } from '@nexus/source/text/String';
 
 // Reading against declarations
@@ -315,7 +316,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
     const flagNames = new Set<string>();
     for(const flag of declaration.flags) {
         if(!commandArgumentNamePattern.test(flag.name)) {
-            return `${declaration.subject} declares a flag named ${JSON.stringify(flag.name)}, and a flag's name is small letters and digits joined by dashes, given without its leading dashes`;
+            return `${declaration.subject} declares a flag named ${encodeJson(flag.name)}, and a flag's name is small letters and digits joined by dashes, given without its leading dashes`;
         }
         if(flagNames.has(flag.name)) return `${declaration.subject} declares --${flag.name} twice`;
         flagNames.add(flag.name);
@@ -326,7 +327,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
     let optionalSeen = false;
     for(const [index, positional] of (declaration.positionals ?? []).entries()) {
         if(!commandArgumentNamePattern.test(positional.name)) {
-            return `${declaration.subject} declares a positional named ${JSON.stringify(positional.name)}, and a positional's name is small letters and digits joined by dashes`;
+            return `${declaration.subject} declares a positional named ${encodeJson(positional.name)}, and a positional's name is small letters and digits joined by dashes`;
         }
         if(positionalNames.has(positional.name)) return `${declaration.subject} declares <${positional.name}> twice`;
         positionalNames.add(positional.name);
@@ -341,7 +342,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
         optionalSeen ||= positional.optional === true;
     }
     if(declaration.passThrough !== undefined && !commandArgumentNamePattern.test(declaration.passThrough.name)) {
-        return `${declaration.subject} declares a pass-through named ${JSON.stringify(declaration.passThrough.name)}, and its name is small letters and digits joined by dashes`;
+        return `${declaration.subject} declares a pass-through named ${encodeJson(declaration.passThrough.name)}, and its name is small letters and digits joined by dashes`;
     }
     return undefined;
 }
@@ -494,14 +495,14 @@ function flagTextAfter(
     if(next === undefined) return { refusal: `--${flag.name} needs a value` };
     if(next === '--' || flagShapedPattern.test(next)) {
         // A flag by its name alone, since whatever follows its `=` may be anything
-        const named = quotable ? `the flag ${JSON.stringify(next.split('=')[0])}` : 'a flag';
+        const named = quotable ? `the flag ${encodeJson(next.split('=')[0])}` : 'a flag';
         return {
             refusal: `--${flag.name} needs a value, and the next argument is ${named}; a value spelled like a flag is given as --${flag.name}=<value>`,
         };
     }
     const numberTaken = (flag.takes === 'Number' || flag.takes === 'Integer') && numberPattern.test(next);
     if(next.startsWith('-') && flag.dashAllowed !== true && !numberTaken) {
-        const named = quotable ? ` ${JSON.stringify(next)}` : '';
+        const named = quotable ? ` ${encodeJson(next)}` : '';
         const form = quotable ? next : '<value>';
         return {
             refusal: `--${flag.name} needs a value, and the next argument${named} starts with a dash; give it as --${flag.name}=${form}`,
@@ -521,7 +522,7 @@ function commandArgumentValue(
     text: string,
     quotable: boolean,
 ): string | number | { refusal: string } {
-    const given = quotable ? `, and was given ${JSON.stringify(text)}` : '';
+    const given = quotable ? `, and was given ${encodeJson(text)}` : '';
     if(text === '') {
         return declared.emptyAllowed === true ? '' : { refusal: `${term} was given an empty value` };
     }
@@ -578,7 +579,7 @@ function readCommandArgumentsUntyped(
         !declaration.flags.some((flag) => flag.secret === true) &&
         !positionalDeclarations.some((positional) => positional.secret === true);
     const spelled = function(argument: string, index: number): string {
-        return quotable ? `the argument ${JSON.stringify(argument)}` : `its ${ordinal(index + 1)} argument`;
+        return quotable ? `the argument ${encodeJson(argument)}` : `its ${ordinal(index + 1)} argument`;
     };
 
     const valuesByName = new Map<string, (string | number | true)[]>();
@@ -616,14 +617,14 @@ function readCommandArgumentsUntyped(
             // Only the name is quoted, since whatever follows `=` may be anything, and nothing where a secret is kept
             if(flag === undefined) {
                 const named = quotable
-                    ? `the flag ${JSON.stringify(`--${name}`)}`
+                    ? `the flag ${encodeJson(`--${name}`)}`
                     : `its ${ordinal(index + 1)} argument, a flag it doesn't declare`;
                 return refuse(`${declaration.subject} doesn't take ${named}`, closestFlagName(declaration, name));
             }
             const values = valuesByName.get(name) ?? [];
             if(flag.takes === 'Nothing') {
                 if(equalsIndex >= 0) {
-                    const given = quotable ? JSON.stringify(argument.slice(equalsIndex + 1)) : 'one';
+                    const given = quotable ? encodeJson(argument.slice(equalsIndex + 1)) : 'one';
                     return refuse(`--${name} takes no value, and was given ${given}`);
                 }
                 if(values.length > 0) return refuse(`--${name} was given twice`);
@@ -646,7 +647,7 @@ function readCommandArgumentsUntyped(
             if(values.includes(value)) {
                 return refuse(
                     quotable
-                        ? `--${name} ${JSON.stringify(given.text)} was given twice`
+                        ? `--${name} ${encodeJson(given.text)} was given twice`
                         : `--${name} was given the same value twice`,
                 );
             }

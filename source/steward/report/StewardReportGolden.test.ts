@@ -18,12 +18,10 @@
  * A reader compares its answer with `expected` as JSON values.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { FieldType, StewardDeclaredEventInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import type {
@@ -32,14 +30,15 @@ import type {
     ReadResultType,
 } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
-import { answerAsJson, parseJsonValue, readJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
+import { answerAsJson, decodeJsonValue, readJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
 import { Test } from '@nexus/source/testing/Test';
 
 // A JSON object, its members by key.
 type JsonObjectType = Readonly<Record<string, StrictJsonValueType | undefined>>;
 
-const goldenReports = readJsonValue(NodePath.join(import.meta.dirname, 'tests', 'GoldenReports.json'));
+const goldenReports = readJsonValue(Path.join(import.meta.dirname, 'tests', 'GoldenReports.json'));
 const fieldTypes: readonly FieldType[] = ['String', 'Number', 'Boolean'];
 
 // Every golden report the file holds, by name, in the file's order, each a case of its own.
@@ -162,7 +161,7 @@ Test.group('the golden reports', function() {
             result = readFile(utf8ToBytes(entry.input), options);
         }
         else {
-            throw new Error(`form ${JSON.stringify(entry.form ?? null)} is neither Log nor File`);
+            throw new Error(`form ${encodeJson(entry.form ?? null)} is neither Log nor File`);
         }
 
         Assert.equal(answerAsJson(result), entry.expected ?? null);
@@ -174,8 +173,8 @@ Test.group('the golden reports', function() {
             Assert.missing(encoded.problem, `object ${String(read.number)} doesn't encode again`);
             if(encoded.text !== undefined) {
                 Assert.equal(
-                    parseJsonValue(encoded.text, 'the object written again'),
-                    parseJsonValue(read.text, 'the object as read'),
+                    decodeJsonValue(encoded.text, 'the object written again'),
+                    decodeJsonValue(read.text, 'the object as read'),
                     `object ${String(read.number)} encodes again as ${encoded.text}, from ${read.text}`,
                 );
             }

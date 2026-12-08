@@ -4,6 +4,7 @@ import * as NodeUtil from 'node:util';
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Secret } from '@nexus/source/security/secrets/Secret';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('Secret', function() {
@@ -21,15 +22,15 @@ Test.group('Secret', function() {
     });
 
     Test.group('redaction', function() {
-        Test.case('JSON.stringify renders [redacted]', function() {
+        Test.case('encodeJson renders [redacted]', function() {
             const secret = new Secret('hunter2');
-            Assert.equal(JSON.stringify(secret), '"[redacted]"');
+            Assert.equal(encodeJson(secret), '"[redacted]"');
         });
 
-        Test.case('JSON.stringify of a containing object redacts the field', function() {
+        Test.case('encodeJson of a containing object redacts the field', function() {
             const secret = new Secret('hunter2');
             const wrapper = { name: 'svc', secret };
-            Assert.equal(JSON.stringify(wrapper), '{"name":"svc","secret":"[redacted]"}');
+            Assert.equal(encodeJson(wrapper), '{"name":"svc","secret":"[redacted]"}');
         });
 
         Test.case('template literal renders [redacted]', function() {
@@ -73,7 +74,7 @@ Test.group('Secret', function() {
             // eslint-disable-next-line @typescript-eslint/no-misused-spread -- spreading the instance is what this test asserts copies nothing
             const spread = { ...secret };
             Assert.equal(Object.keys(spread), []);
-            Assert.equal(JSON.stringify(spread), '{}');
+            Assert.equal(encodeJson(spread), '{}');
         });
     });
 
@@ -87,7 +88,7 @@ Test.group('Secret', function() {
 
         Test.case('map result also redacts on serialization', function() {
             const secret = new Secret('hunter2').map((revealedValue) => revealedValue.length);
-            Assert.equal(JSON.stringify(secret), '"[redacted]"');
+            Assert.equal(encodeJson(secret), '"[redacted]"');
             Assert.equal(secret.reveal(), 7);
         });
 

@@ -653,29 +653,18 @@ export const AccountModuleErrors = {
      */
 
     /**
-     * A JSON column on an authentication session or challenge failed the guard
-     * for the shape it is read as.
-     *
-     * `key` names the column, `scopeData` or `challengeData`. Observe mode
-     * (#f86yqc4): the read still returns the stored value, so nothing refused
-     * and nothing changed for the caller. This row is how a stored shape that
-     * disagrees with its interface becomes visible before anything enforces
-     * it. Reported once per process per entity and key, so `entityId` is the
-     * first row seen, not every row.
+     * The stored session or challenge value failed its shape check. In observe mode the caller still
+     * receives the stored value. The process reports once per entity and column (scopeData or
+     * challengeData), with the ID of the first affected row.
      */
     AuthenticationDataShapeUnexpected: {
         data: typeOnly<{ entity: string; entityId: string; key: string }>(),
     },
 
     /**
-     * A JSON column on an authentication session or challenge failed the guard
-     * for the shape it is read as, and the read stopped.
-     *
-     * Kirk's ruling on #f86yqc4: these two columns, the registration scope and
-     * the email verification challenge, decide which address an account is
-     * created under or a verification is sent to, so a value of the wrong shape
-     * stops the flow rather than being read past. Our own flow writes both a
-     * few calls earlier, so reaching this means a bug in that writer.
+     * Registration scope and email challenge data determine the address used to create or verify
+     * an account. The flow stops if either value fails its shape check. The same flow wrote the
+     * value earlier, so a mismatch points to a bug in the writer.
      */
     AuthenticationDataShapeInvalid: {
         statusCode: 500,

@@ -22,7 +22,7 @@ import {
     plainProblem,
 } from '@nexus/source/steward/report/StewardReportShape';
 import type { JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
-import { memberOf, parseStrictJsonObjectBytes } from '@nexus/source/structured-text/json/StrictJson';
+import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/structured-text/json/StrictJson';
 
 // The project's events, as a runner took them from a source it trusts, never from the Declaration the candidate's
 // own steward prints.
@@ -111,7 +111,7 @@ export class StewardReportState {
     ):
         | { readonly admitted: AdmittedInterface; readonly problem: undefined }
         | { readonly admitted: undefined; readonly problem: ProblemInterface } {
-        const parsed = parseStrictJsonObjectBytes(bytes);
+        const parsed = decodeStrictJsonObjectBytes(bytes);
         if(parsed === undefined) {
             return { admitted: undefined, problem: plainProblem('NotJson') };
         }

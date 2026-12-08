@@ -18,7 +18,7 @@ import {
     read,
     replacedAt,
 } from '@nexus/source/steward/report/tests/StewardTestReportTexts';
-import { parseJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
+import { decodeJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
 import { Test } from '@nexus/source/testing/Test';
 
 // Reads objects as a log under exit 0, holds the answer to Read Passed, and holds each object, written again from
@@ -30,8 +30,8 @@ function expectDecodedWhole(objects: readonly string[]): void {
         const encoded = encodeObject(object.object, []);
         Assert.missing(encoded.problem, `object ${String(object.number)} doesn't encode again`);
         Assert.equal(
-            parseJsonValue(encoded.text ?? '', 'the object written again'),
-            parseJsonValue(object.text, 'the object as read'),
+            decodeJsonValue(encoded.text ?? '', 'the object written again'),
+            decodeJsonValue(object.text, 'the object as read'),
             `object ${String(object.number)} encodes again as ${encoded.text ?? ''}, from ${object.text}`,
         );
     }

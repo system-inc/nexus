@@ -20,7 +20,7 @@ import {
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // True only when the two types are the same type, so neither a wider nor a narrower answer passes.
@@ -141,8 +141,8 @@ Test.group('base64url', function() {
     Test.case('reads a JWT header segment', function() {
         // The base64url of {"alg":"ES256","x5c":["one"]} with no padding.
         const header = bytesToBase64Url(utf8ToBytes('{"alg":"ES256","x5c":["one"]}'));
-        Assert.equal(parseJson(base64UrlToUtf8(header), 'JWT header segment'), {
-            outcome: 'Parsed',
+        Assert.equal(decodeJson(base64UrlToUtf8(header), 'JWT header segment'), {
+            outcome: 'Decoded',
             value: { alg: 'ES256', x5c: ['one'] },
         });
     });

@@ -1,6 +1,3 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Third-party
 import * as TypeScript from 'typescript';
 
@@ -8,12 +5,13 @@ import * as TypeScript from 'typescript';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
-import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
+import { Path } from '@nexus/source/file-system/Path';
+import { decodeJsonc } from '@nexus/source/structured-text/json/Jsonc';
 import { Test } from '@nexus/source/testing/Test';
 
 /*
- * The TypeScript compiler's JSONC reader, which parseJsonc replaced, kept here as the oracle: whatever
- * it reads a text as, parseJsonc must read it as too.
+ * The TypeScript compiler's JSONC reader, which decodeJsonc replaced, kept here as the oracle: whatever
+ * it reads a text as, decodeJsonc must read it as too.
  */
 function parseWithCompiler(text: string): unknown {
     const result = TypeScript.parseConfigFileTextToJson('oracle.jsonc', text);
@@ -30,19 +28,19 @@ function parseWithCompiler(text: string): unknown {
  * nexus's own files.
  */
 const configurationSamplePaths = ['CohereSample.jsonc', 'TypeScriptConfigurationSample.jsonc'].map(function(fileName) {
-    return NodePath.join(import.meta.dirname, 'tests', fileName);
+    return Path.join(import.meta.dirname, 'tests', fileName);
 });
 
-Test.group('parseJsonc', function() {
+Test.group('decodeJsonc', function() {
     Test.case('reads each configuration sample as the TypeScript compiler does', function() {
         for(const filePath of configurationSamplePaths) {
             const text = requireSuccessOutcome(File.readText(filePath)).text;
-            const parseOutcome = parseJsonc(text, filePath);
+            const decodeOutcome = decodeJsonc(text, filePath);
             Assert.equal(
-                { filePath, parseOutcome },
+                { filePath, decodeOutcome },
                 {
                     filePath,
-                    parseOutcome: { outcome: 'Parsed', value: parseWithCompiler(text) },
+                    decodeOutcome: { outcome: 'Decoded', value: parseWithCompiler(text) },
                 },
             );
         }
@@ -74,28 +72,28 @@ Test.group('parseJsonc', function() {
             { name: 'an empty file', text: '' },
         ],
         function(testContext, row) {
-            Assert.equal(parseJsonc(row.text, 'case'), { outcome: 'Parsed', value: parseWithCompiler(row.text) });
+            Assert.equal(decodeJsonc(row.text, 'case'), { outcome: 'Decoded', value: parseWithCompiler(row.text) });
         },
     );
 
     Test.case('names the context when the text is not JSONC', function() {
-        const parseOutcome = parseJsonc('{ "a": }', 'ProjectSecrets.jsonc');
-        Assert.equal(parseOutcome.outcome, 'Invalid');
-        if(parseOutcome.outcome === 'Invalid') {
-            Assert.contains(parseOutcome.message, 'ProjectSecrets.jsonc: not valid JSONC');
+        const decodeOutcome = decodeJsonc('{ "a": }', 'ProjectSecrets.jsonc');
+        Assert.equal(decodeOutcome.outcome, 'Invalid');
+        if(decodeOutcome.outcome === 'Invalid') {
+            Assert.contains(decodeOutcome.message, 'ProjectSecrets.jsonc: not valid JSONC');
         }
     });
 
     Test.case('refuses a block comment that never closes', function() {
-        const parseOutcome = parseJsonc('{ "a": 1 /* never closed', 'unclosed.jsonc');
-        Assert.equal(parseOutcome, {
+        const decodeOutcome = decodeJsonc('{ "a": 1 /* never closed', 'unclosed.jsonc');
+        Assert.equal(decodeOutcome, {
             outcome: 'Invalid',
             message: 'unclosed.jsonc: not valid JSONC (a block comment never closes)',
         });
     });
 
     Test.case('does not import the TypeScript compiler, which a container bootstrap cannot load', function() {
-        const source = requireSuccessOutcome(File.readText(NodePath.join(import.meta.dirname, 'Jsonc.ts'))).text;
+        const source = requireSuccessOutcome(File.readText(Path.join(import.meta.dirname, 'Jsonc.ts'))).text;
         Assert.false(/from 'typescript'|require\('typescript'\)/u.test(source));
     });
 });

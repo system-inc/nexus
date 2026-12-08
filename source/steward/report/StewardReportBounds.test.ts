@@ -39,6 +39,7 @@ import {
 } from '@nexus/source/steward/report/tests/StewardTestReportTexts';
 import { FileForm, LogForm, readReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 const testsEnded = '{"type":"StepEnded","name":"Tests","phase":"Test","outcome":"Passed","seconds":1}';
@@ -255,7 +256,7 @@ Test.group('the room a writer keeps back for End', function() {
             if(encoded.text === undefined) {
                 throw new Error(`the End did not encode: ${encoded.problem.reason}`);
             }
-            Assert.atMost(JSON.stringify(row.seconds).length, 24, `seconds are written ${JSON.stringify(row.seconds)}`);
+            Assert.atMost(encodeJson(row.seconds).length, 24, `seconds are written ${encodeJson(row.seconds)}`);
             const framed = frameLines(LargestObjectNumber, utf8ToBytes(encoded.text));
             Assert.atMost(framed?.length ?? Infinity, LargestEndFrameBytes);
         },

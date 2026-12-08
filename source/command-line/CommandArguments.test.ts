@@ -7,6 +7,7 @@ import {
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
 import { Assert } from '@nexus/source/errors/Assert';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // A command that posts, declaring one flag of each shape the reader reads.
@@ -38,7 +39,7 @@ const postUsage =
 function postProblem(commandArguments: string[]): string {
     const read = readCommandArguments(commandArguments, postArguments);
     if(read.outcome === 'Read') {
-        throw new Error(`post read ${JSON.stringify(commandArguments)} when it should have refused it`);
+        throw new Error(`post read ${encodeJson(commandArguments)} when it should have refused it`);
     }
     return read.problem;
 }

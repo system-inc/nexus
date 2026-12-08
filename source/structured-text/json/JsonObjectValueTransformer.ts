@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { JsonValueTransformerInterface } from '@nexus/source/structured-text/json/JsonValueTransformers';
 import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
@@ -19,7 +19,7 @@ export class JsonObjectValueTransformer implements JsonValueTransformerInterface
             return jsonValue;
         }
         if(typeof jsonValue === 'string') {
-            const objectParse = parseJson(jsonValue, 'JSON-encoded object value');
+            const objectParse = decodeJson(jsonValue, 'JSON-encoded object value');
             if(objectParse.outcome === 'Invalid') {
                 throw new Error(objectParse.message);
             }
@@ -33,6 +33,6 @@ export class JsonObjectValueTransformer implements JsonValueTransformerInterface
         if(objectValue === null || objectValue === undefined) {
             return null;
         }
-        return JSON.stringify(objectValue);
+        return encodeJson(objectValue);
     }
 }

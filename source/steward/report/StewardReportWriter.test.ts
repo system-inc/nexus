@@ -2,6 +2,7 @@
 // refuses first, naming the reader's own reason and field, with the report left as it was.
 
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import type {
     DeclarationInterface,
@@ -106,7 +107,7 @@ Test.case('the writer cuts a large object into frames', function() {
     ];
     const output = writeReport(LogForm, objects);
     // A log's frames are ASCII, so a line's characters are its bytes.
-    const lines = new TextDecoder().decode(output).split('\n');
+    const lines = bytesToUtf8(output).split('\n');
     for(const line of lines) {
         Assert.atMost(line.length, FrameLineBound, `a line is ${String(line.length)}`);
     }

@@ -3,13 +3,14 @@
 // reason in every language.
 
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { Test } from '@nexus/source/testing/Test';
 
 // The reason a log of one line is refused for, or Read when it isn't.
 function reasonOf(line: string): string {
-    const result = readLog(new TextEncoder().encode(`${line}\n`), {});
+    const result = readLog(utf8ToBytes(`${line}\n`), {});
     return result.answer === 'Refused' ? result.refusal.reason : result.answer;
 }
 

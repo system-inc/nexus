@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { JsonValueTransformerInterface } from '@nexus/source/structured-text/json/JsonValueTransformers';
 import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
 
@@ -22,7 +23,7 @@ export class DateJsonValueTransformer implements JsonValueTransformerInterface<D
             return new Date(jsonValue);
         }
 
-        throw new Error(`Invalid date value: ${JSON.stringify(jsonValue)}`);
+        throw new Error(`Invalid date value: ${encodeJson(jsonValue)}`);
     }
 
     toJson(date: Date): JsonType {

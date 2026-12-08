@@ -9,7 +9,7 @@ import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncodin
 import { File } from '@nexus/source/file-system/File';
 import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
-import { parseStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
+import { decodeStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 
 // Whether a step may replay a verdict that was kept, as a runner says it in STEWARD_REPLAY. Kept lets a step replay
@@ -203,7 +203,7 @@ export function readInputs(
         if(decoded === undefined) {
             return { inputs: none, problem: `${VariableBaseline} isn't base64` };
         }
-        const parsed = parseStrictJsonBytes(decoded);
+        const parsed = decodeStrictJsonBytes(decoded);
         if(parsed === undefined) {
             return { inputs: none, problem: `${VariableBaseline} is base64, but what it holds isn't JSON` };
         }

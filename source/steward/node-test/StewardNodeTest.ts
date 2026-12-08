@@ -24,7 +24,7 @@ import type { StewardNodeTestLineInterface } from '@nexus/source/steward/node-te
 import { StewardNodeTestLinePrefix } from '@nexus/source/steward/node-test/StewardNodeTestReporter';
 import type { StepOutcomeType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardTestCountNames } from '@nexus/source/steward/report/StewardReportObjects';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
 // The most Failures one step's tests write, so a run where everything broke still leaves room in its report.
@@ -75,7 +75,7 @@ function readLine(text: string): StewardNodeTestLineInterface | undefined {
     if(!text.startsWith(StewardNodeTestLinePrefix)) {
         return undefined;
     }
-    const parsed = parseJson(text.slice(StewardNodeTestLinePrefix.length), "the steward's node:test reporter line");
+    const parsed = decodeJson(text.slice(StewardNodeTestLinePrefix.length), "the steward's node:test reporter line");
     if(parsed.outcome === 'Invalid') {
         return undefined;
     }

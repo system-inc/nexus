@@ -923,7 +923,7 @@ export class Decimal {
      * serialized to JSON.
      *
      * @example
-     * JSON.stringify({ rate: new Decimal('0.0825') }); // '{"rate":"0.0825"}'
+     * encodeJson({ rate: new Decimal('0.0825') }); // '{"rate":"0.0825"}'
      */
     valueOf(): string {
         return this.toStringInternal(true);

@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { bytesToBase64, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { DynamicBuffer } from '@nexus/source/streams/DynamicBuffer';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 
 export async function readableStreamToBase64(readableStream: ReadableStream<Uint8Array>): Promise<string> {
     // Collect the stream chunks into a buffer
@@ -79,7 +79,7 @@ export function transformBytesToJson(
         // Read the data
         const data = buffer.read(dataLength);
         // Push the message to the stream; a frame that is not JSON errors the stream, as a bad prefix does
-        const frameParse = parseJson(textDecoder.decode(data), 'length-prefixed JSON stream frame');
+        const frameParse = decodeJson(textDecoder.decode(data), 'length-prefixed JSON stream frame');
         if(frameParse.outcome === 'Invalid') {
             throw new Error(frameParse.message);
         }

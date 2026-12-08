@@ -1,15 +1,15 @@
 // Dependencies - Nexus
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 
 /**
  * How an attempt to parse JSONC text turned out.
  *
- * The same shape as {@link JsonParseOutcomeType}, because the caller's question is the same one:
+ * The same shape as {@link JsonDecodeOutcomeType}, because the caller's question is the same one:
  * text arrived from somewhere and either was the format or was not. A union rather than a struct, so
  * checking `outcome` narrows the rest.
  */
-export type JsoncParseOutcomeType<ValueType = unknown> =
-    { outcome: 'Parsed'; value: ValueType } | { outcome: 'Invalid'; message: string };
+export type JsoncDecodeOutcomeType<ValueType = unknown> =
+    { outcome: 'Decoded'; value: ValueType } | { outcome: 'Invalid'; message: string };
 
 /*
  * JSONC's two additions to JSON, comments and trailing commas, each overwritten with spaces.
@@ -83,37 +83,22 @@ function overwriteJsoncSyntax(text: string): string | undefined {
 }
 
 /**
- * Parses JSON-with-comments, returning an outcome rather than throwing or exiting.
+ * Parses JSON with comments and trailing commas. A string-aware pass removes the extra syntax
+ * before decodeJson reads the result. This keeps the container bootstrap independent of the
+ * TypeScript compiler. Tests compare results with the compiler's JSONC parser.
  *
- * ## Why not the TypeScript compiler
- *
- * This read JSONC through `typescript`'s `parseConfigFileTextToJson` until a container bootstrap,
- * which ships no compiler, crashed at load because this module imported it (#pk0ryhh). JSONC adds
- * two things to JSON, comments and trailing commas, so a single string-aware pass removes them and
- * `parseJson` does the rest. The compiler is now the test's oracle instead: every `.jsonc` file the
- * repositories own, and the edge cases a hand-rolled stripper gets wrong (a `//` inside a string, an
- * escaped quote, a comment after the last element, nested trailing commas), parse to the same value
- * both ways.
- *
- * ## Why an outcome
- *
- * The version this replaces called `process.exit(1)` on a parse failure, which was right for its one
- * caller and wrong as a shared utility: a web app has no process to exit and a server answering a
- * request needs to say something rather than vanish. Exiting is a decision, so it belongs to the
- * caller that knows whether stopping is the correct next move.
- *
- * `context` names the thing being parsed and is folded into the message, because a bare parse error
- * says nothing about which of the files in play was the broken one.
+ * An invalid document returns an Invalid outcome whose message names the supplied context.
+ * The caller decides whether to report the error, recover, or exit.
  *
  * @example
- * const parseOutcome = parseJsonc(content, 'ProjectSecrets.jsonc');
- * if(parseOutcome.outcome === 'Invalid') {
- *     console.error(parseOutcome.message);
+ * const decodeOutcome = decodeJsonc(content, 'ProjectSecrets.jsonc');
+ * if(decodeOutcome.outcome === 'Invalid') {
+ *     console.error(decodeOutcome.message);
  *     process.exit(1);
  * }
- * return parseOutcome.value; // Narrowed, no null check
+ * return decodeOutcome.value;
  */
-export function parseJsonc<ValueType = unknown>(text: string, context: string): JsoncParseOutcomeType<ValueType> {
+export function decodeJsonc<ValueType = unknown>(text: string, context: string): JsoncDecodeOutcomeType<ValueType> {
     const jsonText = overwriteJsoncSyntax(text);
     if(jsonText === undefined) {
         return { outcome: 'Invalid', message: `${context}: not valid JSONC (a block comment never closes)` };
@@ -121,14 +106,14 @@ export function parseJsonc<ValueType = unknown>(text: string, context: string): 
     // Nothing but comments and whitespace is an empty object, as the compiler's reader had it, so an
     // emptied-out config or secrets file reads as holding nothing rather than as broken.
     if(jsonText.trim() === '') {
-        return { outcome: 'Parsed', value: {} as ValueType };
+        return { outcome: 'Decoded', value: {} as ValueType };
     }
 
-    const parseOutcome = parseJson(jsonText, context);
-    if(parseOutcome.outcome === 'Invalid') {
-        return { outcome: 'Invalid', message: parseOutcome.message.replace('not valid JSON', 'not valid JSONC') };
+    const decodeOutcome = decodeJson(jsonText, context);
+    if(decodeOutcome.outcome === 'Invalid') {
+        return { outcome: 'Invalid', message: decodeOutcome.message.replace('not valid JSON', 'not valid JSONC') };
     }
-    return { outcome: 'Parsed', value: parseOutcome.value as ValueType };
+    return { outcome: 'Decoded', value: decodeOutcome.value as ValueType };
 }
 
 /**
@@ -140,6 +125,6 @@ export function parseJsonc<ValueType = unknown>(text: string, context: string): 
  * for anything meaning to edit one key in place. There is deliberately no edit-in-place helper: the
  * moment one exists, someone uses it and the annotations quietly vanish.
  */
-export function stringifyJsonc(value: unknown): string {
-    return `${JSON.stringify(value, undefined, 4)}\n`;
+export function encodeJsonc(value: unknown): string {
+    return `${encodeJson(value, undefined, 4)}\n`;
 }

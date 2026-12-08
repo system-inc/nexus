@@ -7,7 +7,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import type { JsonNodeType, StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
-import { numberValue, parseStrictJson } from '@nexus/source/structured-text/json/StrictJson';
+import { numberValue, decodeStrictJson } from '@nexus/source/structured-text/json/StrictJson';
 
 // A parsed JSON value as a plain one: an object's members its own properties, defined rather than assigned so a key
 // such as `__proto__` stays a member, and a number its 64-bit value.
@@ -33,8 +33,8 @@ export function jsonValueOf(node: JsonNodeType): StrictJsonValueType {
 }
 
 // Parses JSON text into a plain value, failing the test that asked, saying what it was, when it isn't JSON.
-export function parseJsonValue(text: string, saying: string): StrictJsonValueType {
-    const node = parseStrictJson(text);
+export function decodeJsonValue(text: string, saying: string): StrictJsonValueType {
+    const node = decodeStrictJson(text);
     if(node === undefined) {
         throw new Error(`${saying} isn't JSON`);
     }
@@ -42,7 +42,7 @@ export function parseJsonValue(text: string, saying: string): StrictJsonValueTyp
 }
 
 export function readJsonValue(path: string): StrictJsonValueType {
-    return parseJsonValue(requireSuccessOutcome(File.readText(path)).text, path);
+    return decodeJsonValue(requireSuccessOutcome(File.readText(path)).text, path);
 }
 
 // A reader's answer as a plain value, in the shape a golden report states its expected answer: each object as the
@@ -65,7 +65,7 @@ export function answerAsJson(result: ReadResultType): StrictJsonValueType {
             return { note: note.kind, ...(note.step !== undefined ? { step: note.step } : {}) };
         }),
         objects: result.objects.map(function(read) {
-            return parseJsonValue(read.text, `object ${String(read.number)}`);
+            return decodeJsonValue(read.text, `object ${String(read.number)}`);
         }),
     };
 }

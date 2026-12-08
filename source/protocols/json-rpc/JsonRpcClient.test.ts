@@ -5,7 +5,7 @@ import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { JsonRpcClient } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { parseJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -24,7 +24,7 @@ function answering(answers: ((body: { id: number; method: string }) => Response)
         if(typeof init?.body !== 'string') {
             return Promise.reject(new Error("the client sent a body that isn't a string"));
         }
-        const body = parseJsonOrThrow(init.body, 'JSON-RPC request', requestSchema);
+        const body = decodeJsonOrThrow(init.body, 'JSON-RPC request', requestSchema);
         bodies.push(body);
         const answerOfCall = answers[call++];
         if(answerOfCall === undefined) {

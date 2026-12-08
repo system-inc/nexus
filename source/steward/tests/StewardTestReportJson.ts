@@ -19,7 +19,7 @@ import type {
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { parseJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
+import { decodeJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
 import type { StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
 
 // One object of a report as a JSON value: its members by key.
@@ -84,7 +84,7 @@ function objectsOf(result: ReadResultType, saying: string): ReportJsonType[] {
         throw new Error(`the report ${saying} read with notes, and a steward's own report earns none`);
     }
     return result.objects.map(function(read) {
-        const value = parseJsonValue(read.text, `object ${String(read.number)}`);
+        const value = decodeJsonValue(read.text, `object ${String(read.number)}`);
         if(!isReportObject(value)) {
             throw new Error(`object ${String(read.number)} is no JSON object`);
         }

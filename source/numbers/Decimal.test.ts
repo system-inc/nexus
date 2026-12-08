@@ -21,6 +21,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Decimal } from '@nexus/source/numbers/Decimal';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('Decimal', function() {
@@ -71,7 +72,7 @@ Test.group('Decimal', function() {
             const decimal = new Decimal('19.99');
             Assert.equal(decimal.toJSON(), '19.99');
             Assert.equal(decimal.valueOf(), '19.99');
-            Assert.equal(JSON.stringify({ price: decimal }), '{"price":"19.99"}');
+            Assert.equal(encodeJson({ price: decimal }), '{"price":"19.99"}');
         });
     });
 

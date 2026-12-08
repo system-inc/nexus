@@ -358,7 +358,7 @@ export class MonetaryDecimal {
      * throw. Four other classes in the tree spell it this way for the same reason.
      *
      * @example
-     * JSON.stringify({ amount: new MonetaryDecimal(12000) }) // Returns '{"amount":"12000"}'
+     * encodeJson({ amount: new MonetaryDecimal(12000) }) // Returns '{"amount":"12000"}'
      */
     toJSON(): string {
         return this.toString();

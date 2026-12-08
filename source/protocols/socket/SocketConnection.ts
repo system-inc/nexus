@@ -22,7 +22,7 @@ import {
     socketFailureOfError,
     type SocketResultType,
 } from '@nexus/source/protocols/socket/SocketFailure';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 // The order of the bytes of a length: least significant first, as on x86 and ARM, or most significant first, as the
@@ -473,7 +473,7 @@ export function openSocketConnection(
             if(read.outcome === 'Failure' || read.ended) {
                 return read;
             }
-            const parsed = parseJson(read.line, `a line from ${addressWords}`);
+            const parsed = decodeJson(read.line, `a line from ${addressWords}`);
             if(parsed.outcome === 'Invalid') {
                 return socketFailure('Invalid', `${addressWords} sent a line that is not JSON`, { text: read.line });
             }

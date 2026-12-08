@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
 import type { SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';
@@ -240,28 +240,28 @@ Test.group('validate, for a form', function() {
 
 Test.group('a schema as a reader takes it', function() {
     Test.case('parses JSON against a schema and types the value from it', function() {
-        const parseOutcome = parseJson(
+        const decodeOutcome = decodeJson(
             '{"error":401,"message":"Unauthorized"}',
             'reddit error',
             redditApiErrorResponseSchema,
         );
-        Assert.equal(parseOutcome.outcome, 'Parsed');
-        if(parseOutcome.outcome === 'Parsed') {
-            const isRedditValue: IsExactlyType<typeof parseOutcome.value, RedditApiErrorResponseType> = true;
+        Assert.equal(decodeOutcome.outcome, 'Decoded');
+        if(decodeOutcome.outcome === 'Decoded') {
+            const isRedditValue: IsExactlyType<typeof decodeOutcome.value, RedditApiErrorResponseType> = true;
             Assert.equal(isRedditValue, true);
-            Assert.equal(parseOutcome.value.message, 'Unauthorized');
+            Assert.equal(decodeOutcome.value.message, 'Unauthorized');
         }
-        Assert.equal(parseJson('{"error":true}', 'reddit error', redditApiErrorResponseSchema).outcome, 'Invalid');
+        Assert.equal(decodeJson('{"error":true}', 'reddit error', redditApiErrorResponseSchema).outcome, 'Invalid');
     });
 
     Test.case('keeps a top-level modifier in the type it hands back', function() {
         const nullableRowSchema = Schema.object({ id: Schema.string() }).nullable();
-        const parseOutcome = parseJson('null', 'nullable row', nullableRowSchema);
-        Assert.equal(parseOutcome.outcome, 'Parsed');
-        if(parseOutcome.outcome === 'Parsed') {
-            const isNullableValue: IsExactlyType<typeof parseOutcome.value, { id: string } | null> = true;
+        const decodeOutcome = decodeJson('null', 'nullable row', nullableRowSchema);
+        Assert.equal(decodeOutcome.outcome, 'Decoded');
+        if(decodeOutcome.outcome === 'Decoded') {
+            const isNullableValue: IsExactlyType<typeof decodeOutcome.value, { id: string } | null> = true;
             Assert.equal(isNullableValue, true);
-            Assert.equal(parseOutcome.value, null);
+            Assert.equal(decodeOutcome.value, null);
         }
     });
 });

@@ -1,9 +1,7 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { readJsonFile } from '@nexus/source/structured-text/json/JsonFile';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -12,7 +10,7 @@ const counterSchema = Schema.object({ count: Schema.number() });
 
 Test.group('readJsonFile', function() {
     function writeFile(rootDirectory: string, contents: string): string {
-        const file = NodePath.join(rootDirectory, 'value.json');
+        const file = Path.join(rootDirectory, 'value.json');
         Assert.succeeded(File.write(file, contents));
         return file;
     }
@@ -21,8 +19,8 @@ Test.group('readJsonFile', function() {
         const rootDirectory = testContext.temporaryDirectory();
 
         const readOutcome = readJsonFile(writeFile(rootDirectory, '{"count":2}'), 'counter', counterSchema);
-        Assert.equal(readOutcome.outcome, 'Parsed');
-        if(readOutcome.outcome === 'Parsed') {
+        Assert.equal(readOutcome.outcome, 'Decoded');
+        if(readOutcome.outcome === 'Decoded') {
             // Typed by the schema: arithmetic on `count` compiles with no cast.
             Assert.equal(readOutcome.value.count + 1, 3);
         }
@@ -42,7 +40,7 @@ Test.group('readJsonFile', function() {
     Test.case('is Invalid when the file is not JSON, and Unreadable when it is absent', function(testContext) {
         const rootDirectory = testContext.temporaryDirectory();
 
-        const absentFile = NodePath.join(rootDirectory, 'absent.json');
+        const absentFile = Path.join(rootDirectory, 'absent.json');
         Assert.equal(readJsonFile(writeFile(rootDirectory, '{'), 'counter', counterSchema).outcome, 'Invalid');
         Assert.equal(readJsonFile(absentFile, 'counter', counterSchema).outcome, 'Unreadable');
     });

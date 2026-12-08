@@ -18,7 +18,7 @@ import {
     WhyBound,
 } from '@nexus/source/steward/report/StewardReportShape';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
-import { compactJson, jsonString } from '@nexus/source/structured-text/json/StrictJson';
+import { compactJson, encodeStrictJsonString } from '@nexus/source/structured-text/json/StrictJson';
 import { compareCodePoints } from '@nexus/source/text/String';
 
 // Builds one object's JSON text a field at a time, at its path in the object, handing the encoder every free text.
@@ -42,13 +42,13 @@ class ObjectBuilder {
             this.text += ',';
         }
         this.members++;
-        this.text += `${jsonString(name)}:`;
+        this.text += `${encodeStrictJsonString(name)}:`;
     }
 
     // Free text, with the roots taken out and shortened to its bound.
     freeText(name: string, value: string, bound: number): void {
         this.key(name);
-        this.text += jsonString(this.encoder.free(value, bound));
+        this.text += encodeStrictJsonString(this.encoder.free(value, bound));
     }
 
     optionalFreeText(name: string, value: string | undefined, bound: number): void {
@@ -61,7 +61,7 @@ class ObjectBuilder {
     optionalLine(name: string, value: string | undefined, bound: number): void {
         if(value !== undefined) {
             this.key(name);
-            this.text += jsonString(this.encoder.line(value, bound));
+            this.text += encodeStrictJsonString(this.encoder.line(value, bound));
         }
     }
 
@@ -69,7 +69,7 @@ class ObjectBuilder {
     // name something else, so the reader's check refuses it instead when it doesn't fit.
     exact(name: string, value: string): void {
         this.key(name);
-        this.text += jsonString(value);
+        this.text += encodeStrictJsonString(value);
     }
 
     optionalExact(name: string, value: string | undefined): void {
@@ -147,13 +147,13 @@ class ObjectBuilder {
 
     texts(name: string, values: readonly string[], bound: number): void {
         this.key(name);
-        this.text += `[${values.map((value) => jsonString(this.encoder.free(value, bound))).join(',')}]`;
+        this.text += `[${values.map((value) => encodeStrictJsonString(this.encoder.free(value, bound))).join(',')}]`;
     }
 
     // An array of text held to a grammar, each as it was given, as exact writes one.
     exactTexts(name: string, values: readonly string[]): void {
         this.key(name);
-        this.text += `[${values.map((value) => jsonString(value)).join(',')}]`;
+        this.text += `[${values.map((value) => encodeStrictJsonString(value)).join(',')}]`;
     }
 
     // An object of text to text, keys in code point order so the same map is always the same text.
@@ -321,7 +321,7 @@ export function encodeObject(
             for(const field of object.fields) {
                 fields.key(field.name);
                 if(typeof field.value === 'string') {
-                    fields.text += jsonString(encoder.free(field.value, TextBound));
+                    fields.text += encodeStrictJsonString(encoder.free(field.value, TextBound));
                 }
                 else if(typeof field.value === 'number') {
                     fields.text += fields.numberText(field.value, joinPath(fields.path, field.name));

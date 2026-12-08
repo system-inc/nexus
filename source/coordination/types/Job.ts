@@ -41,7 +41,7 @@ export function isFinalJobStatus(status: JobStatusKindType): boolean {
  * A reference to an entity by its type and identifier.
  *
  * Extends `JsonObjectInterface` because it is written into json payloads, which is also why it
- * carries no methods: it has to survive a round trip through `JSON.stringify` unchanged.
+ * carries no methods: it has to survive a round trip through `encodeJson` unchanged.
  *
  * @example
  * const reference: EntityReferenceInterface = { type: 'CommerceOrder', id: '01H...' };

@@ -3,6 +3,7 @@
 // held otherwise with the first reason of the table that holds. The phase is the plan's, never the report's.
 
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { LandingAnswerType } from '@nexus/source/steward/report/StewardReportLanding';
 import { takeLanding } from '@nexus/source/steward/report/StewardReportLanding';
@@ -149,7 +150,7 @@ Test.group('takeLanding', function() {
 
     Test.case('holds a report that does not read, did not pass, or holds no landing', function() {
         const green = landed([{ name: 'Tests', phase: 'Test' }]);
-        Assert.equal(held(takeLanding(plan, new TextEncoder().encode('not a report\n'))), 'ReportUnread');
+        Assert.equal(held(takeLanding(plan, utf8ToBytes('not a report\n'))), 'ReportUnread');
         Assert.equal(held(takeLanding(plan, green, 1)), 'ReportUnread');
         const noLanding = writeReport(FileForm, [
             { type: 'Begin', command: 'Verify', project: 'example' },
@@ -157,7 +158,7 @@ Test.group('takeLanding', function() {
         ]);
         Assert.equal(held(takeLanding(plan, noLanding)), 'ReportUnread');
         // A Landing after a skip in Test is misplaced, so the report itself doesn't read.
-        const misplaced = new TextEncoder().encode(
+        const misplaced = utf8ToBytes(
             [
                 '{"type":"Begin","format":"StewardReport","version":1,"command":"Verify","project":"example"}',
                 '{"type":"StepEnded","name":"Tests","phase":"Test","outcome":"Skipped","seconds":0,"reason":"no display"}',
@@ -171,7 +172,7 @@ Test.group('takeLanding', function() {
 
     Test.case('holds against a plan that does not read, is no explain, or holds no verify', function() {
         const green = landed([{ name: 'Tests', phase: 'Test' }]);
-        Assert.equal(held(takeLanding(new TextEncoder().encode('{}\n'), green)), 'PlanUnread');
+        Assert.equal(held(takeLanding(utf8ToBytes('{}\n'), green)), 'PlanUnread');
         Assert.equal(held(takeLanding(green, green)), 'PlanUnread');
         const measureOnly = writeReport(FileForm, [
             { type: 'Begin', command: 'Explain', project: 'example' },

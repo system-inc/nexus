@@ -4,31 +4,31 @@
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { JsonNodeType } from '@nexus/source/structured-text/json/StrictJson';
 import {
     compactJson,
+    decodeStrictJson,
+    decodeStrictJsonBytes,
+    decodeStrictJsonObjectBytes,
+    encodeStrictJsonString,
     isFiniteNumber,
     isIntegerLiteral,
-    jsonString,
     memberOf,
     numberValue,
-    parseStrictJson,
-    parseStrictJsonBytes,
-    parseStrictJsonObjectBytes,
 } from '@nexus/source/structured-text/json/StrictJson';
 import { Test } from '@nexus/source/testing/Test';
 
 // The node parsed from text, failing the test when the text is refused.
 function parsed(text: string): JsonNodeType {
-    const node = parseStrictJson(text);
+    const node = decodeStrictJson(text);
     if(node === undefined) {
         throw new Error(`${text} was refused`);
     }
     return node;
 }
 
-Test.group('parseStrictJson', function() {
+Test.group('decodeStrictJson', function() {
     Test.case('each kind of value, with its span in the text', function() {
         Assert.equal(parsed(' null '), { kind: 'Null', start: 1, end: 5 });
         Assert.equal(parsed('true'), { kind: 'Boolean', value: true, start: 0, end: 4 });
@@ -74,18 +74,18 @@ Test.group('parseStrictJson', function() {
     });
 
     Test.case('a key given twice is refused, at any depth', function() {
-        Assert.missing(parseStrictJson('{"a":1,"a":2}'));
-        Assert.missing(parseStrictJson('[{"x":{"a":1,"a":1}}]'));
+        Assert.missing(decodeStrictJson('{"a":1,"a":2}'));
+        Assert.missing(decodeStrictJson('[{"x":{"a":1,"a":1}}]'));
         // The same key in two different objects is two keys.
-        Assert.notEqual(parseStrictJson('[{"a":1},{"a":2}]'), undefined);
+        Assert.notEqual(decodeStrictJson('[{"a":1},{"a":2}]'), undefined);
     });
 
     Test.case('a lone surrogate is refused, raw or escaped, and a pair is kept', function() {
-        Assert.missing(parseStrictJson('"\uD800"'));
-        Assert.missing(parseStrictJson('"\uDC00\uD800"'));
-        Assert.missing(parseStrictJson('"\\uD800"'));
-        Assert.missing(parseStrictJson('"\\uDC00"'));
-        Assert.missing(parseStrictJson('"\\uD800\\u0041"'));
+        Assert.missing(decodeStrictJson('"\uD800"'));
+        Assert.missing(decodeStrictJson('"\uDC00\uD800"'));
+        Assert.missing(decodeStrictJson('"\\uD800"'));
+        Assert.missing(decodeStrictJson('"\\uDC00"'));
+        Assert.missing(decodeStrictJson('"\\uD800\\u0041"'));
         Assert.equal(parsed('"\\uD83D\\uDE00"'), { kind: 'String', value: '😀', start: 0, end: 14 });
         Assert.equal(parsed('"😀"'), { kind: 'String', value: '😀', start: 0, end: 4 });
     });
@@ -110,7 +110,7 @@ Test.group('parseStrictJson', function() {
             'True',
             '\uFEFF{}',
         ]) {
-            Assert.missing(parseStrictJson(text), `${JSON.stringify(text)} was read`);
+            Assert.missing(decodeStrictJson(text), `${encodeJson(text)} was read`);
         }
     });
 
@@ -122,23 +122,23 @@ Test.group('parseStrictJson', function() {
     });
 });
 
-Test.group('parseStrictJsonBytes', function() {
+Test.group('decodeStrictJsonBytes', function() {
     Test.case('any one value is read with the text it was decoded from', function() {
-        const read = parseStrictJsonBytes(utf8ToBytes('[1, "é"]'));
+        const read = decodeStrictJsonBytes(utf8ToBytes('[1, "é"]'));
         Assert.equal(read?.text, '[1, "é"]');
         Assert.equal(read?.node.kind, 'Array');
-        Assert.equal(parseStrictJsonBytes(utf8ToBytes('3.0'))?.text, '3.0');
+        Assert.equal(decodeStrictJsonBytes(utf8ToBytes('3.0'))?.text, '3.0');
     });
 
     Test.case("bytes that aren't UTF-8, or text that isn't strict JSON, are refused", function() {
-        Assert.missing(parseStrictJsonBytes(new Uint8Array([0x22, 0xc3, 0x22])));
-        Assert.missing(parseStrictJsonBytes(utf8ToBytes('{"a":1,"a":1}')));
+        Assert.missing(decodeStrictJsonBytes(new Uint8Array([0x22, 0xc3, 0x22])));
+        Assert.missing(decodeStrictJsonBytes(utf8ToBytes('{"a":1,"a":1}')));
     });
 });
 
-Test.group('parseStrictJsonObjectBytes', function() {
+Test.group('decodeStrictJsonObjectBytes', function() {
     Test.case('an object is read with the text it was decoded from', function() {
-        const read = parseStrictJsonObjectBytes(utf8ToBytes(' {"é":1} '));
+        const read = decodeStrictJsonObjectBytes(utf8ToBytes(' {"é":1} '));
         Assert.equal(read?.text, ' {"é":1} ');
         Assert.equal(
             read?.object.members.map((member) => member.key),
@@ -148,28 +148,28 @@ Test.group('parseStrictJsonObjectBytes', function() {
 
     Test.case("bytes that aren't UTF-8 are refused", function() {
         Assert.missing(
-            parseStrictJsonObjectBytes(new Uint8Array([...utf8ToBytes('{"a":"'), 0xff, ...utf8ToBytes('"}')])),
+            decodeStrictJsonObjectBytes(new Uint8Array([...utf8ToBytes('{"a":"'), 0xff, ...utf8ToBytes('"}')])),
         );
     });
 
     Test.case('a byte order mark is kept as a character, so the text is refused', function() {
-        Assert.missing(parseStrictJsonObjectBytes(new Uint8Array([0xef, 0xbb, 0xbf, ...utf8ToBytes('{}')])));
+        Assert.missing(decodeStrictJsonObjectBytes(new Uint8Array([0xef, 0xbb, 0xbf, ...utf8ToBytes('{}')])));
     });
 
     Test.case('a value that is not an object is refused', function() {
-        Assert.missing(parseStrictJsonObjectBytes(utf8ToBytes('[]')));
-        Assert.missing(parseStrictJsonObjectBytes(utf8ToBytes('1')));
+        Assert.missing(decodeStrictJsonObjectBytes(utf8ToBytes('[]')));
+        Assert.missing(decodeStrictJsonObjectBytes(utf8ToBytes('1')));
     });
 });
 
 // A JSON string any parser reads back as the same text, on one line: quotes, backslashes and every control character
 // escaped, characters past ASCII written as themselves.
-Test.case('jsonString', function() {
+Test.case('encodeStrictJsonString', function() {
     const text = 'a "quoted" \\ line\nand\r\ttab \u0000\u001f é 😀';
-    const written = jsonString(text);
+    const written = encodeStrictJsonString(text);
     Assert.equal(written, '"a \\"quoted\\" \\\\ line\\nand\\r\\ttab \\u0000\\u001f é 😀"');
     // The platform's own parser, which shares nothing with the writer, reads it back as the same text.
-    Assert.equal(parseJson(written, 'the written string'), { outcome: 'Parsed', value: text });
+    Assert.equal(decodeJson(written, 'the written string'), { outcome: 'Decoded', value: text });
     Assert.true(
         ![...written].some(function(character) {
             return (character.codePointAt(0) ?? 0) <= 0x1f;
@@ -177,8 +177,8 @@ Test.case('jsonString', function() {
         `a control character is written as itself in ${written}`,
     );
     // A lone surrogate, which no UTF-8 holds, is replaced, so the strict parser reads the written text.
-    Assert.equal(jsonString('a\uD800b'), '"a\uFFFDb"');
-    Assert.notEqual(parseStrictJson(jsonString('a\uD800b')), undefined);
+    Assert.equal(encodeStrictJsonString('a\uD800b'), '"a\uFFFDb"');
+    Assert.notEqual(decodeStrictJson(encodeStrictJsonString('a\uD800b')), undefined);
 });
 
 // Compacting takes out the whitespace between tokens and only there, and refuses text that isn't exactly one value.

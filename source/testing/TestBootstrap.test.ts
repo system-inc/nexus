@@ -17,7 +17,7 @@ import * as NodeTest from 'node:test';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 
 const reporterPath = NodePath.join(import.meta.dirname, 'TestReporter.ts');
 const plantedRoot = requireSuccessOutcome(
@@ -90,8 +90,8 @@ function runTestFile(
         child.on('close', function(exitCode: number | null) {
             const lines: unknown[] = [];
             for(const line of standardOutput.split('\n')) {
-                const parsed = parseJson(line, `a line ${name}'s reporter wrote`);
-                if(line.startsWith('{') && parsed.outcome === 'Parsed') {
+                const parsed = decodeJson(line, `a line ${name}'s reporter wrote`);
+                if(line.startsWith('{') && parsed.outcome === 'Decoded') {
                     lines.push(parsed.value);
                 }
             }

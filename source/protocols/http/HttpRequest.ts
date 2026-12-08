@@ -21,7 +21,7 @@
 import { concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import { parseUrl } from '@nexus/source/protocols/url/Url';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 /*
@@ -508,7 +508,7 @@ export async function requestJson<ValueType>(
     if(!answered.ok) {
         return requestFailure('Status', url, { status: answered.status, text: answered.text });
     }
-    const parsed = parseJson(answered.text, 'body');
+    const parsed = decodeJson(answered.text, 'body');
     if(parsed.outcome === 'Invalid') {
         return requestFailure('Invalid', url, { status: answered.status, text: answered.text, words: 'is not JSON' });
     }

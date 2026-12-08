@@ -18,7 +18,7 @@ import {
     StaleTree,
 } from '@nexus/source/steward/tests/StewardTestCommandExamples';
 import { runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { parseJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
+import { decodeJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
 import type { ReportJsonType } from '@nexus/source/steward/tests/StewardTestReportJson';
 import {
     beginJson,
@@ -114,8 +114,8 @@ Test.group('steps, their order, and the exit each outcome names', function() {
             if(
                 handed === undefined ||
                 !NodeUtil.isDeepStrictEqual(
-                    parseJsonValue(handed, 'the baseline handed'),
-                    parseJsonValue('{"warm root":0.5}', 'the expected baseline'),
+                    decodeJsonValue(handed, 'the baseline handed'),
+                    decodeJsonValue('{"warm root":0.5}', 'the expected baseline'),
                 )
             ) {
                 throw new Error(`the step was handed the baseline ${handed ?? 'none'}, and expected {"warm root":0.5}`);

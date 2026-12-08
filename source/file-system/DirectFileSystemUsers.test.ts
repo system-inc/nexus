@@ -16,7 +16,7 @@ import * as TypeScript from 'typescript';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
-import { parseJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
@@ -124,7 +124,7 @@ function isReasonsByPath(value: unknown): value is Record<string, string> {
 
 // The list, each file with the one line saying why it reaches node:fs directly.
 function allowedUsers(text: string): ReadonlyMap<string, string> {
-    return new Map(Object.entries(parseJsonOrThrow(text, 'tests/DirectFileSystemUsers.json', isReasonsByPath)));
+    return new Map(Object.entries(decodeJsonOrThrow(text, 'tests/DirectFileSystemUsers.json', isReasonsByPath)));
 }
 
 interface DetectionRowInterface {

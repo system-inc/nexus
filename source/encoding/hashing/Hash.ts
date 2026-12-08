@@ -37,7 +37,7 @@ import {
 import { BugError } from '@nexus/source/errors/Bug';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { stringifyJsonWithSortedKeys } from '@nexus/source/structured-text/json/Json';
+import { encodeCanonicalJson } from '@nexus/source/structured-text/json/CanonicalJson';
 import { isPlainObject } from '@nexus/source/validation/Guard';
 
 /*
@@ -340,7 +340,7 @@ function refuseUnlessJson(value: unknown, place: string, ancestors: readonly obj
 export function digestJson(value: unknown, options?: HashOptionsInterface): string {
     checkDigestTextOptions('digestJson', options?.algorithm ?? 'Sha256', options);
     refuseUnlessJson(value, '', []);
-    return digest(stringifyJsonWithSortedKeys(value), options);
+    return digest(encodeCanonicalJson(value, { keyOrder: 'ArrayIndicesFirst' }), options);
 }
 
 // SHA-256, `FIPS 180-4`.

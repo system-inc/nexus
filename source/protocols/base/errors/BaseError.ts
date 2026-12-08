@@ -6,7 +6,7 @@ import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErro
 import { BaseErrorIdentifierKeys } from '@nexus/source/protocols/base/errors/BaseErrorIdentifiers';
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
 import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
 // live in BaseErrorIdentifiers beside this file.
@@ -117,8 +117,8 @@ export class BaseError extends Error {
     static async fromResponse(response: Response): Promise<BaseError> {
         // The error body as BaseErrorData, when it can be read and is JSON of that shape
         const text = await responseBodyText(response);
-        const parsed = text === undefined ? undefined : parseJson(text, 'the error response body', isBaseErrorData);
-        if(parsed?.outcome === 'Parsed') {
+        const parsed = text === undefined ? undefined : decodeJson(text, 'the error response body', isBaseErrorData);
+        if(parsed?.outcome === 'Decoded') {
             return new BaseError(parsed.value);
         }
         // Fallback: Create BaseError with defaults from Response
@@ -187,9 +187,8 @@ export class BaseError extends Error {
         );
     }
 
-    // Static method: Check if error is an "already authenticated" error
-    // The identifier-less 403 branch is a fallback for backends that answer "already signed in"
-    // with a bare 403 instead of a 409 carrying AlreadyAuthenticated; its removal is tracked as task 0411104
+    // Some backends report an already signed-in session with a 403 and no error identifier.
+    // Accept that response alongside the explicit AlreadyAuthenticated error.
     static isAlreadyAuthenticatedError(error: unknown): error is BaseError {
         if(!(error instanceof BaseError)) return false;
         return (

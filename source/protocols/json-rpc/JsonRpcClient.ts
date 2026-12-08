@@ -25,7 +25,7 @@ import { requestText } from '@nexus/source/protocols/http/HttpRequest';
 import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { parseJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import type { JsonArrayInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -140,7 +140,7 @@ export class JsonRpcClient {
                 }),
             );
         }
-        const parsed = parseJson(answer.text, `${method} response from ${this.url}`, jsonRpcResponseSchema);
+        const parsed = decodeJson(answer.text, `${method} response from ${this.url}`, jsonRpcResponseSchema);
         if(parsed.outcome === 'Invalid') {
             throw new Error(parsed.message);
         }

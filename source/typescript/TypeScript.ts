@@ -4,7 +4,7 @@ import * as NodePath from 'node:path';
 // Dependencies - Nexus
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
-import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
+import { decodeJsonc } from '@nexus/source/structured-text/json/Jsonc';
 
 /**
  * Resolves the project's `tsconfig.json` for an esbuild invocation, or
@@ -54,7 +54,7 @@ export function findNearestTypeScriptConfiguration(startDirectory: string): stri
  * the callers asking this question are asking about the project's own code.
  *
  * Returns an empty array when the file is missing or unparseable, so a caller can fall back rather
- * than branch on an error. Parsing goes through `parseJsonc`, which reads the file the way the
+ * than branch on an error. Parsing goes through `decodeJsonc`, which reads the file the way the
  * TypeScript compiler does: a `tsconfig.json` is JSONC in practice, and a hand-rolled comment
  * stripper gets `//` inside a string literal subtly wrong.
  *
@@ -67,13 +67,13 @@ export function readTypeScriptConfigurationPathAliases(typeScriptConfigurationFi
         return [];
     }
 
-    const parseOutcome = parseJsonc<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
+    const decodeOutcome = decodeJsonc<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
         fileText.text,
         typeScriptConfigurationFile,
     );
-    if(parseOutcome.outcome === 'Invalid') return [];
+    if(decodeOutcome.outcome === 'Invalid') return [];
 
-    const paths = parseOutcome.value.compilerOptions?.paths ?? {};
+    const paths = decodeOutcome.value.compilerOptions?.paths ?? {};
     const aliasPrefixes: string[] = [];
     for(const [alias, targets] of Object.entries(paths)) {
         // A prefix alias ends in `/*`; an exact-match alias names one module and has no prefix.

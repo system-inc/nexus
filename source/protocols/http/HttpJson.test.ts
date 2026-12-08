@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { readJsonRequest, readJsonResponse, readRequestText } from '@nexus/source/protocols/http/HttpJson';
@@ -48,7 +49,7 @@ Test.group('readJsonRequest', function() {
 
     Test.case('reads a body of the schema shape as Parsed', async function() {
         const outcome = await readJsonRequest(jsonRequest('{"name":"Jane","count":2}'), greetingSchema);
-        Assert.equal(outcome, { outcome: 'Parsed', value: { name: 'Jane', count: 2 } });
+        Assert.equal(outcome, { outcome: 'Decoded', value: { name: 'Jane', count: 2 } });
     });
 
     Test.case('reads a body of another shape as Invalid, for the route to answer with a 400', async function() {
@@ -103,7 +104,7 @@ Test.group('readRequestText', function() {
     });
 
     Test.case('reads a character split across chunks whole', async function() {
-        const encoded = new TextEncoder().encode('caf\u00e9');
+        const encoded = utf8ToBytes('caf\u00e9');
         const splitIndex = encoded.length - 1;
         const body = new ReadableStream<Uint8Array>({
             start(controller) {

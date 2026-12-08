@@ -20,7 +20,7 @@
  * ```ts
  * const cookieSecret = new Secret(env.COOKIE_SECRET);
  * console.log(cookieSecret);              // Secret([redacted])
- * JSON.stringify({ secret: cookieSecret }); // {"secret":"[redacted]"}
+ * encodeJson({ secret: cookieSecret }); // {"secret":"[redacted]"}
  * `${cookieSecret}`;                      // "[redacted]"
  *
  * // Explicit, greppable extraction at the crypto boundary:

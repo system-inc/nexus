@@ -425,14 +425,8 @@ export const FileStorageModuleErrors = {
     FileStorageCleanupWebhookFailed: {},
 
     /**
-     * A value in a stored file's JSON metadata failed the guard for the shape
-     * its key is read as.
-     *
-     * Observe mode (#f86yqc4): the read still returns the stored value, so
-     * nothing refused and nothing changed for the caller. This row is how a
-     * stored shape that disagrees with its interface becomes visible before
-     * anything enforces it. Reported once per process per key, so `entityId`
-     * is the first row seen, not every row.
+     * A stored file metadata value failed the shape check for its key. In observe mode the caller
+     * still receives the value. The process reports once per key, with the ID of the first affected row.
      */
     StoredFileMetadataShapeUnexpected: {
         data: typeOnly<{ entity: string; entityId: string; key: string }>(),

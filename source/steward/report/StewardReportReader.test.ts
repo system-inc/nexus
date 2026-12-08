@@ -3,7 +3,7 @@
 // piece arrives.
 
 // Dependencies - Nexus
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { StewardReportLogReader } from '@nexus/source/steward/report/StewardReportLogReader';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
@@ -58,7 +58,7 @@ function exampleLog(): Uint8Array {
 
 // The same log with the second piece of object 3 lost, so the reader refuses it partway through.
 function logMissingAPiece(): Uint8Array {
-    const lines = new TextDecoder().decode(exampleLog()).split('\n');
+    const lines = bytesToUtf8(exampleLog()).split('\n');
     return utf8ToBytes(
         lines
             .filter(function(line) {
@@ -218,7 +218,7 @@ Test.group('the streaming reader gives the whole answer', function() {
         if(refused.answer !== 'Refused') {
             throw new Error('a log missing a piece read');
         }
-        const lines = new TextDecoder().decode(logMissingAPiece()).split('\n');
+        const lines = bytesToUtf8(logMissingAPiece()).split('\n');
         Assert.equal(refused.refusal.reason, 'PieceOutOfOrder');
         Assert.equal(
             refused.refusal.line,
