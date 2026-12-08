@@ -12,7 +12,8 @@
  * - homedir() answers `HOME` as it is, so an empty `HOME` is '' and a relative one builds paths under wherever the
  *   process runs. Here an empty `HOME` reads the user database, as an unset one does, and a relative one fails.
  * - tmpdir() answers the path `TMPDIR` names, and on macOS that runs through /var, a link to /private/var, so a path
- *   made under it never equals the real path a child or a watcher reports. Here it is the real path.
+ *   made under it never equals the real path a child or a watcher reports. Here it is the real path, with the path as
+ *   the system names it beside it, for a caller that must recognize paths built either way.
  * - hostname() answers the full name, and callers cut `.local` off by hand. Here both forms come together.
  * - userInfo() throws for a user the database doesn't know, as in a container run under an unknown identifier, and Node
  *   has no call for a group's name at all.
@@ -64,6 +65,18 @@ export interface MachineHostNameInterface {
     readonly short: string;
 }
 
+// The system's temporary directory, in both the spellings a path under it may arrive in.
+export interface MachineTemporaryDirectoryInterface {
+    // The real path, every link in it followed: '/private/var/folders/xy/abc/T' on macOS. A path made under it equals
+    // the real path a child or a watcher reports.
+    readonly path: string;
+    /*
+     * The path as the system names it, its links kept: '/var/folders/xy/abc/T' on macOS, where `TMPDIR` names it
+     * through the /var link. A path another program builds from `TMPDIR` begins with this one, not with path.
+     */
+    readonly namedPath: string;
+}
+
 // Who the process runs as.
 export interface MachineUserInterface {
     // The user's name in the user database, never the `USER` variable, which a process may set to anything.
@@ -76,8 +89,8 @@ export interface MachineUserInterface {
 export interface MachineInterface {
     // The user's home directory, absolute, without a separator at its end.
     readonly homeDirectory: () => MachineResultType<{ readonly path: string }>;
-    // The system's temporary directory as its real path, every link in it followed.
-    readonly temporaryDirectory: () => MachineResultType<{ readonly path: string }>;
+    // The system's temporary directory as its real path, every link in it followed, and as the system names it.
+    readonly temporaryDirectory: () => MachineResultType<MachineTemporaryDirectoryInterface>;
     // The machine's name. The system always has one, so this never fails.
     readonly hostName: () => MachineHostNameInterface;
     readonly user: () => MachineResultType<MachineUserInterface>;
@@ -149,7 +162,7 @@ export const Machine: MachineInterface = {
         // Resolving an absolute path only normalizes it, so '/Users/someone/' answers as '/Users/someone' does.
         return { outcome: 'Success', path: Path.absolute('.', home) };
     },
-    temporaryDirectory: function(): MachineResultType<{ readonly path: string }> {
+    temporaryDirectory: function(): MachineResultType<MachineTemporaryDirectoryInterface> {
         // Node reads `TMPDIR`, then `TMP` and `TEMP`, or answers /tmp when none is set, without a separator at its end.
         const temporary = NodeOperatingSystem.tmpdir();
         if(temporary === '' || !Path.isAbsolute(temporary)) {
@@ -160,7 +173,8 @@ export const Machine: MachineInterface = {
         }
         const resolved = File.realPath(temporary);
         if(resolved.outcome === 'Success') {
-            return { outcome: 'Success', path: resolved.realPath };
+            // Resolving an absolute path only normalizes it, so the named path keeps its links, as homeDirectory's does.
+            return { outcome: 'Success', path: resolved.realPath, namedPath: Path.absolute('.', temporary) };
         }
         const failure = resolved.failure === 'Missing' || resolved.failure === 'Refused' ? resolved.failure : 'Other';
         return machineFailure(

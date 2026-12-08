@@ -54,18 +54,26 @@ Test.group('Machine', function() {
     });
 
     Test.group('temporaryDirectory', function() {
-        Test.case('answers the real path of the directory TMPDIR names, through its links', function(testContext) {
-            const directory = testContext.temporaryDirectory();
-            const target = Path.join(directory, 'Target');
-            const link = Path.join(directory, 'Link');
-            Assert.succeeded(File.write(Path.join(target, 'Kept.txt'), 'kept', { createDirectories: true }));
-            Assert.succeeded(File.createSymbolicLink(target, link));
-            testContext.setEnvironmentVariable('TMPDIR', `${link}/`);
+        Test.case(
+            'answers the real path of the directory TMPDIR names, through its links, and the path as named',
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const target = Path.join(directory, 'Target');
+                const link = Path.join(directory, 'Link');
+                Assert.succeeded(File.write(Path.join(target, 'Kept.txt'), 'kept', { createDirectories: true }));
+                Assert.succeeded(File.createSymbolicLink(target, link));
+                testContext.setEnvironmentVariable('TMPDIR', `${link}/`);
 
-            Assert.equal(Machine.temporaryDirectory(), {
-                outcome: 'Success',
-                path: requireSuccessOutcome(File.realPath(target)).realPath,
-            });
+                Assert.equal(Machine.temporaryDirectory(), {
+                    outcome: 'Success',
+                    path: requireSuccessOutcome(File.realPath(target)).realPath,
+                    namedPath: link,
+                });
+            },
+        );
+
+        Test.case("names the directory as the system does, as Node's tmpdir answers it", function() {
+            Assert.equal(requireSuccessOutcome(Machine.temporaryDirectory()).namedPath, NodeOperatingSystem.tmpdir());
         });
 
         Test.case('fails NotAbsolute when TMPDIR names a relative path', function(testContext) {
