@@ -24,6 +24,7 @@ import { File } from '@nexus/source/file-system/File';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
 import {
     openSocketConnection,
+    refuseUnlessSocketTimeout,
     type SocketConnectionInterface,
     type SocketConnectionOpenedInterface,
 } from '@nexus/source/protocols/socket/SocketConnection';
@@ -67,6 +68,12 @@ export interface SocketConnectOptionsInterface {
     readonly stop?: AbortSignal;
     // Speaks TLS over the socket: true trusts the system's authorities; the options trust otherwise.
     readonly tls?: true | SocketTlsOptionsInterface;
+    /*
+     * Sends each write as soon as it is made (`TCP_NODELAY`), rather than holding a small one back until the peer has
+     * acknowledged the last, as a protocol of small messages each waiting on an answer needs. Absent is false, the
+     * system's way; it means nothing over a Unix socket.
+     */
+    readonly noDelay?: boolean;
 }
 
 export interface SocketConverseOptionsInterface {
@@ -96,6 +103,9 @@ export interface SocketServeOptionsInterface {
      * connection, as too many files open. The console's error stream unless given, as a server's log reads it.
      */
     readonly writeFailure?: (text: string) => void;
+    // Sends each write on every connection accepted as soon as it is made (`TCP_NODELAY`), as connect's noDelay does;
+    // it means nothing at a path.
+    readonly noDelay?: boolean;
 }
 
 export interface SocketServeAtPathOptionsInterface extends SocketServeOptionsInterface {
@@ -214,15 +224,6 @@ function writeFailureToConsole(text: string): void {
 // The loopback host serveOnLoopback listens on.
 const loopbackHost = '127.0.0.1';
 
-// Refuses a timeout that isn't a finite number no less than zero, the caller's defect.
-function refuseUnlessTimeout(timeoutInMilliseconds: number | undefined): void {
-    if(timeoutInMilliseconds !== undefined && (!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0)) {
-        throw new RangeError(
-            `timeoutInMilliseconds must be a finite number no less than zero, not ${String(timeoutInMilliseconds)}`,
-        );
-    }
-}
-
 // Refuses a port that isn't a whole number from lowest to 65535, the caller's defect.
 function refuseUnlessPort(port: number, lowest: 0 | 1): void {
     if(!Number.isSafeInteger(port) || port < lowest || port > 65_535) {
@@ -292,7 +293,7 @@ function connectWithin(
     deadline: AbortSignal | undefined,
 ): Promise<SocketResultType<SocketConnectionOpenedInterface>> {
     refuseUnlessConnectable(address);
-    refuseUnlessTimeout(options.timeoutInMilliseconds);
+    refuseUnlessSocketTimeout(options.timeoutInMilliseconds);
     const tls = options.tls === true ? {} : options.tls;
     const tlsOptions = tls === undefined ? undefined : tlsTrustOptions(tls);
     const addressWords = socketAddressWords(address);
@@ -306,6 +307,13 @@ function connectWithin(
             tlsOptions === undefined
                 ? NodeNet.createConnection(netOptions)
                 : NodeTls.connect({ ...netOptions, ...tlsOptions });
+        /*
+         * Set on the socket rather than given as connect's option, which tls.connect doesn't pass on: Node holds it
+         * until the socket connects, then sets it on the connection, beneath TLS's when there is one.
+         */
+        if(options.noDelay === true && !('path' in address)) {
+            socket.setNoDelay(true);
+        }
         const readyEvent = tlsOptions === undefined ? 'connect' : 'secureConnect';
         let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -414,7 +422,7 @@ function listen(
 
     // Half open, so a peer that ends its request by ending its writing still hears the answer; each connection's
     // owner closes it.
-    const server = NodeNet.createServer({ allowHalfOpen: true }, function(socket) {
+    const server = NodeNet.createServer({ allowHalfOpen: true, noDelay: options.noDelay ?? false }, function(socket) {
         const peerWords =
             socket.remoteAddress === undefined
                 ? `a client of ${addressWords}`
@@ -495,7 +503,7 @@ export const Socket: SocketInterface = {
         conversation: (connection: SocketConnectionInterface) => Promise<Answer>,
         options: SocketConverseOptionsInterface = {},
     ): Promise<Answer | SocketFailureInterface> {
-        refuseUnlessTimeout(options.timeoutInMilliseconds);
+        refuseUnlessSocketTimeout(options.timeoutInMilliseconds);
         // The deadline is a signal of this call's own, its timer cleared however the conversation ends, so a
         // conversation that finishes in time leaves nothing behind.
         const deadline = new AbortController();
@@ -543,7 +551,7 @@ export const Socket: SocketInterface = {
         return true;
     },
     waitUntilAnswers: async function(address, options) {
-        refuseUnlessTimeout(options.timeoutInMilliseconds);
+        refuseUnlessSocketTimeout(options.timeoutInMilliseconds);
         const intervalInMilliseconds = options.intervalInMilliseconds ?? defaultWaitIntervalInMilliseconds;
         const addressWords = socketAddressWords(address);
         const deadline = Date.now() + options.timeoutInMilliseconds;

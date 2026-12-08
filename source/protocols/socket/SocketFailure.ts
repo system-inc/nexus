@@ -20,8 +20,8 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
  *   `EHOSTDOWN`, `EAI_AGAIN`).
  * - Untrusted: the server's certificate isn't one the connection trusts: not signed by an authority it trusts, past
  *   its dates, for another name, or not the certificate pinned.
- * - TimedOut: the time allowed passed first: for connecting, or for a whole conversation (`ETIMEDOUT` too, the
- *   system's own giving up).
+ * - TimedOut: the time allowed passed first: for connecting, for one read, or for a whole conversation (`ETIMEDOUT`
+ *   too, the system's own giving up).
  * - Stopped: the caller's stop was aborted, or the connection was closed on this side, before the call was done.
  * - Interrupted: the connection ended or failed partway: the peer closed it in the middle of a frame, or reset it
  *   (`ECONNRESET`, `EPIPE`), or a write couldn't be made.

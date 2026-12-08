@@ -7,7 +7,9 @@
  *
  * A read answers the frame, the end, when the peer closed cleanly between frames, or a failure (SocketFailure.ts).
  * A failure of the connection is kept: once a read or a write meets one, the connection is closed and every later call
- * answers it again, so a caller that missed it once can't read on into bytes that no longer line up.
+ * answers it again, so a caller that missed it once can't read on into bytes that no longer line up. Two answers leave
+ * the connection open, since the bytes still line up after them: a read's own timeout passing, and a line that isn't
+ * the JSON asked for.
  */
 
 // Dependencies - Node
@@ -16,6 +18,7 @@ import type * as NodeNet from 'node:net';
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
+import { isIpV4Address } from '@nexus/source/protocols/ip/IpAddress';
 import {
     socketFailure,
     type SocketFailureInterface,
@@ -29,18 +32,39 @@ import { type CheckableType, guardFromCheckable } from '@nexus/source/validation
 // network's own protocols write it.
 export type SocketByteOrderType = 'LittleEndian' | 'BigEndian';
 
+/*
+ * What every read can be told. A read whose own time passes answers TimedOut and leaves the connection open, since it
+ * took nothing: the bytes that came are held for the next read, which can wait again or give up and close.
+ */
+export interface SocketReadOptionsInterface {
+    // How long this read may wait for its frame, a finite number no less than zero. Absent is no limit of the read's
+    // own, beside the connection's stop and deadline.
+    readonly timeoutInMilliseconds?: number;
+}
+
 export interface SocketLengthPrefixOptionsInterface {
     // The order of the four bytes that say the frame's length.
     readonly byteOrder: SocketByteOrderType;
 }
 
-export interface SocketLengthPrefixedReadOptionsInterface extends SocketLengthPrefixOptionsInterface {
+export interface SocketLengthPrefixedReadOptionsInterface
+    extends SocketLengthPrefixOptionsInterface, SocketReadOptionsInterface {
     // The longest frame to take, in bytes, a whole number no less than zero; a longer one answers TooLarge before any of
     // it is held. Absent is no bound but the four bytes'.
     readonly maximumBytes?: number;
 }
 
-export interface SocketLineReadOptionsInterface {
+/*
+ * One end of a connection over the network: its address and port. An IPv4 address the system writes as IPv6, as
+ * `::ffff:192.168.1.5` from a socket that takes both families, is given as the IPv4 address it stands for, since that
+ * is the address the peer and the network know it by.
+ */
+export interface SocketNetworkAddressInterface {
+    readonly host: string;
+    readonly port: number;
+}
+
+export interface SocketLineReadOptionsInterface extends SocketReadOptionsInterface {
     // The longest line to take, in bytes before its line feed, a whole number no less than zero; a longer one answers
     // TooLarge. Absent is no bound, which a peer that never sends a line feed fills memory with.
     readonly maximumBytes?: number;
@@ -70,13 +94,20 @@ export type SocketJsonLineReadResultType<ValueType> =
  * opened or was handed it, who closes it when done.
  */
 export interface SocketConnectionInterface {
+    /*
+     * Where this side of the connection is, as the system bound it: the address a peer on the network reaches this
+     * machine at, and the port. Undefined over a Unix socket, whose ends have no address.
+     */
+    readonly localAddress: SocketNetworkAddressInterface | undefined;
+    // Where the peer is; undefined over a Unix socket.
+    readonly remoteAddress: SocketNetworkAddressInterface | undefined;
     // Whatever has arrived since the last read, as soon as anything has; the end once the peer has closed.
-    readonly read: () => Promise<SocketBytesReadResultType>;
+    readonly read: (options?: SocketReadOptionsInterface) => Promise<SocketBytesReadResultType>;
     /*
      * Exactly count bytes, a whole number no less than zero, waiting until all have arrived. The peer closing before the
      * first answers the end; closing after some of them answers Interrupted.
      */
-    readonly readBytes: (count: number) => Promise<SocketBytesReadResultType>;
+    readonly readBytes: (count: number, options?: SocketReadOptionsInterface) => Promise<SocketBytesReadResultType>;
     /*
      * One frame whose length the four bytes before it say, unsigned, in the byte order given: the frame's bytes, without
      * the four. The end and Interrupted are as readBytes's.
@@ -117,7 +148,7 @@ export interface SocketConnectionInterface {
 }
 
 // What may end a connection before its peer does: the caller's stop, which answers Stopped, and a deadline over a
-// whole conversation, which answers TimedOut.
+// whole conversation, which answers TimedOut. A read's own timeout is the read's, and ends only it.
 export interface SocketConnectionLimitsInterface {
     readonly stop?: AbortSignal | undefined;
     readonly deadline?: AbortSignal | undefined;
@@ -148,6 +179,28 @@ function refuseUnlessCount(value: number, name: string): void {
     if(!Number.isSafeInteger(value) || value < 0) {
         throw new RangeError(`${name} must be a whole number no less than zero, not ${String(value)}`);
     }
+}
+
+// Refuses a timeout that isn't a finite number no less than zero, the caller's defect.
+export function refuseUnlessSocketTimeout(timeoutInMilliseconds: number | undefined): void {
+    if(timeoutInMilliseconds !== undefined && (!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0)) {
+        throw new RangeError(
+            `timeoutInMilliseconds must be a finite number no less than zero, not ${String(timeoutInMilliseconds)}`,
+        );
+    }
+}
+
+// One end of a socket as Node says it, an IPv4-mapped IPv6 address as the IPv4 address it stands for, or undefined
+// when Node says none, as over a Unix socket.
+function networkAddressOf(
+    address: string | undefined,
+    port: number | undefined,
+): SocketNetworkAddressInterface | undefined {
+    if(address === undefined || port === undefined) {
+        return undefined;
+    }
+    const mappedIpV4 = /^::ffff:(?<ipV4>[0-9.]+)$/iu.exec(address)?.groups?.ipV4;
+    return { host: mappedIpV4 !== undefined && isIpV4Address(mappedIpV4) ? mappedIpV4 : address, port };
 }
 
 // The four bytes that say a length, in the byte order given.
@@ -311,17 +364,27 @@ export function openSocketConnection(
      * Waits until take finds a frame among the held bytes, and answers it, or the end, or the failure. take is asked
      * again each time something arrives, told whether the peer has ended; it answers the frame's bytes, a failure of
      * the frame's own (TooLarge), or undefined to wait for more. The peer ending with bytes held that make no frame
-     * answers Interrupted.
+     * answers Interrupted. The read's own timeout passing answers TimedOut with the held bytes kept.
      */
     async function waitFor(
         take: (peerHasEnded: boolean) => Uint8Array<ArrayBuffer> | SocketFailureInterface | undefined,
+        options: SocketReadOptionsInterface,
     ): Promise<Uint8Array<ArrayBuffer> | 'Ended' | SocketFailureInterface> {
+        refuseUnlessSocketTimeout(options.timeoutInMilliseconds);
         if(reading) {
             throw new BugError(
                 `a read on the connection to ${addressWords} began while another waited; read one frame at a time`,
             );
         }
         reading = true;
+        let readTimedOut = false;
+        const readTimer =
+            options.timeoutInMilliseconds === undefined
+                ? undefined
+                : setTimeout(function() {
+                      readTimedOut = true;
+                      wake();
+                  }, options.timeoutInMilliseconds);
         try {
             while(true) {
                 const taken = take(peerEnded);
@@ -346,6 +409,13 @@ export function openSocketConnection(
                         ),
                     );
                 }
+                if(readTimedOut) {
+                    // Not the connection's failure, so it is answered without being kept, and nothing held is let go.
+                    return socketFailure(
+                        'TimedOut',
+                        `${addressWords} didn't send what the read waited for in ${String(options.timeoutInMilliseconds)} ms`,
+                    );
+                }
                 await new Promise<void>(function(resolve) {
                     wakeReader = resolve;
                     takeMoreWhenRoom();
@@ -353,6 +423,7 @@ export function openSocketConnection(
             }
         }
         finally {
+            clearTimeout(readTimer);
             reading = false;
         }
     }
@@ -387,7 +458,7 @@ export function openSocketConnection(
                 return takeHeld(index + 1);
             }
             return peerHasEnded && heldByteCount > 0 ? takeHeld(heldByteCount) : undefined;
-        });
+        }, options);
         if(waited === 'Ended') {
             return { outcome: 'Success', ended: true };
         }
@@ -424,19 +495,22 @@ export function openSocketConnection(
     }
 
     const connection: SocketConnectionInterface = {
-        read: async function() {
+        // Read once here, while the socket is open, since Node says neither end once it has closed.
+        localAddress: networkAddressOf(socket.localAddress, socket.localPort),
+        remoteAddress: networkAddressOf(socket.remoteAddress, socket.remotePort),
+        read: async function(options = {}) {
             return bytesResult(
                 await waitFor(function() {
                     return heldByteCount > 0 ? takeHeld(heldByteCount) : undefined;
-                }),
+                }, options),
             );
         },
-        readBytes: async function(count) {
+        readBytes: async function(count, options = {}) {
             refuseUnlessCount(count, 'count');
             return bytesResult(
                 await waitFor(function() {
                     return heldByteCount >= count ? takeHeld(count) : undefined;
-                }),
+                }, options),
             );
         },
         readLengthPrefixed: async function(options) {
@@ -461,7 +535,7 @@ export function openSocketConnection(
                     }
                     takeHeld(4);
                     return takeHeld(length);
-                }),
+                }, options),
             );
         },
         readLine,

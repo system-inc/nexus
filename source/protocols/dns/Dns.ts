@@ -4,8 +4,12 @@
  * can't be cancelled, since it runs on a thread of the system's, so a caller waiting on a resolver that never answers
  * waited with it. Here the deadline ends the wait, and the lookup's late answer is let go.
  *
+ * Resolving asks the DNS servers themselves, through a resolver of the call's own rather than the system's lookup, so
+ * the hosts file and `.local` names play no part: for a name only DNS answers, as a seed that names other machines.
+ * Its queries can be cancelled, so a deadline or a stop ends them rather than only the wait.
+ *
  * `Dns` is a const typed by DnsInterface, so code that looks names up can later be handed one rather than import it;
- * dnsOver makes one over another lookup, as a test's own.
+ * dnsOver makes one over another lookup and resolver, as a test's own.
  */
 
 // Dependencies - Node
@@ -31,13 +35,23 @@ export interface DnsLookupOptionsInterface {
     readonly stop?: AbortSignal;
 }
 
+export interface DnsResolveOptionsInterface {
+    // Only addresses of this family; absent asks for both at once, IPv4's first in the answer.
+    readonly family?: DnsAddressFamilyType;
+    // How long the queries may take before they are cancelled and resolve answers TimedOut. Absent is the resolver's
+    // own limit, a few seconds a server, tried more than once.
+    readonly timeoutInMilliseconds?: number;
+    // Cancels the queries when aborted, answering Stopped.
+    readonly stop?: AbortSignal;
+}
+
 /*
- * Why a lookup failed, as a closed set:
+ * Why a lookup or a resolve failed, as a closed set:
  * - NotFound: no address has the name (`ENOTFOUND`, `EAI_NONAME`, `ENODATA`).
  * - Unreachable: the name couldn't be looked up just now, as with no network or a resolver that didn't answer
- *   (`EAI_AGAIN`, `ESERVFAIL`, `ECONNREFUSED`).
+ *   (`EAI_AGAIN`, `ESERVFAIL`, `ECONNREFUSED`, `EREFUSED`, `ETIMEOUT`).
  * - TimedOut: timeoutInMilliseconds passed first.
- * - Stopped: the caller's stop was aborted first.
+ * - Stopped: the caller's stop was aborted first, or the queries were cancelled (`ECANCELLED`).
  * - Other: any other code, named in the message and in code.
  */
 export type DnsFailureKindType = 'NotFound' | 'Unreachable' | 'TimedOut' | 'Stopped' | 'Other';
@@ -51,7 +65,7 @@ export interface DnsFailureInterface {
     readonly code: string | undefined;
 }
 
-export type DnsLookupResultType =
+export type DnsAddressesResultType =
     { readonly outcome: 'Success'; readonly addresses: readonly DnsAddressInterface[] } | DnsFailureInterface;
 
 export interface DnsInterface {
@@ -63,7 +77,17 @@ export interface DnsInterface {
      * if(looked.outcome === 'Failure') return looked;
      * const address = looked.addresses[0];
      */
-    readonly lookup: (hostName: string, options?: DnsLookupOptionsInterface) => Promise<DnsLookupResultType>;
+    readonly lookup: (hostName: string, options?: DnsLookupOptionsInterface) => Promise<DnsAddressesResultType>;
+    /**
+     * The addresses the DNS servers give a name, at least one, asked for its IPv4 (`A`) and IPv6 (`AAAA`) records at once
+     * unless a family is given. Both asked, either answering any address is a success; with neither, the failure is
+     * the more telling of the two, a name both say has no address being NotFound, and the message says each.
+     *
+     * @example
+     * const resolved = await Dns.resolve('seed.example.org.', { timeoutInMilliseconds: 5_000 });
+     * if(resolved.outcome === 'Failure') return resolved;
+     */
+    readonly resolve: (hostName: string, options?: DnsResolveOptionsInterface) => Promise<DnsAddressesResultType>;
 }
 
 // A lookup of every address a name has, as Node's own: what dnsOver looks up through.
@@ -71,6 +95,23 @@ export type DnsSystemLookupType = (
     hostName: string,
     options: { readonly all: true; readonly family: 0 | 4 | 6 },
 ) => Promise<readonly { readonly address: string; readonly family: number }[]>;
+
+// A resolver asking the DNS servers, as Node's own: what dnsOver resolves through.
+export interface DnsSystemResolverInterface {
+    // The IPv4 addresses a name's `A` records hold.
+    readonly resolve4: (hostName: string) => Promise<readonly string[]>;
+    // The IPv6 addresses a name's `AAAA` records hold.
+    readonly resolve6: (hostName: string) => Promise<readonly string[]>;
+    // Cancels every query still waiting, each then rejecting with `ECANCELLED`.
+    readonly cancel: () => void;
+}
+
+// What dnsOver makes a Dns over.
+export interface DnsSystemInterface {
+    readonly lookup: DnsSystemLookupType;
+    // A resolver for one resolve's queries alone, so cancelling them cancels no other call's.
+    readonly openResolver: () => DnsSystemResolverInterface;
+}
 
 // The codes each kind other than Other is said in, with their words.
 const kindOfCode: Readonly<Partial<Record<string, { readonly failure: DnsFailureKindType; readonly words: string }>>> =
@@ -81,22 +122,66 @@ const kindOfCode: Readonly<Partial<Record<string, { readonly failure: DnsFailure
         EAI_AGAIN: { failure: 'Unreachable', words: 'the name could not be looked up just now' },
         ESERVFAIL: { failure: 'Unreachable', words: 'the resolver failed' },
         ECONNREFUSED: { failure: 'Unreachable', words: 'the resolver refused' },
+        EREFUSED: { failure: 'Unreachable', words: 'the DNS server refused' },
+        ETIMEOUT: { failure: 'Unreachable', words: 'the DNS servers did not answer' },
+        ECANCELLED: { failure: 'Stopped', words: 'the query was cancelled' },
     };
 
+// How sure a failure is that the name has no address, least first, so the more telling of two is the less sure.
+const failureTelling: Readonly<Record<DnsFailureKindType, number>> = {
+    NotFound: 0,
+    Other: 1,
+    Unreachable: 2,
+    Stopped: 3,
+    TimedOut: 4,
+};
+
 const familyNumbers: Readonly<Record<DnsAddressFamilyType, 4 | 6>> = { IpV4: 4, IpV6: 6 };
+
+// How a family is named in a message.
+const familyWords: Readonly<Record<DnsAddressFamilyType, string>> = { IpV4: 'IPv4', IpV6: 'IPv6' };
 
 function dnsFailure(failure: DnsFailureKindType, message: string, code: string | undefined): DnsFailureInterface {
     return { outcome: 'Failure', failure, message, code };
 }
 
-// Settles with the failure the first of the deadline and the stop makes, and lets go of both when release is called.
+// What an error a lookup or a query threw that is no bug means, its words after "cannot <doing> <name>: ".
+function reasonOfError(error: unknown): {
+    readonly failure: DnsFailureKindType;
+    readonly words: string;
+    readonly code: string | undefined;
+} {
+    const code = isErrorNumberException(error) ? error.code : undefined;
+    const known = code === undefined ? undefined : kindOfCode[code];
+    if(known !== undefined) {
+        return { failure: known.failure, words: `${known.words} (${String(code)})`, code };
+    }
+    return { failure: 'Other', words: `failed${code === undefined ? '' : ` (${code})`}`, code };
+}
+
+// Refuses a name or a timeout no call can use, the caller's defect.
+function refuseUnlessUsable(hostName: string, timeoutInMilliseconds: number | undefined, doing: string): void {
+    if(hostName === '') {
+        throw new TypeError(`a host name to ${doing} must not be empty`);
+    }
+    if(timeoutInMilliseconds !== undefined && (!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0)) {
+        throw new RangeError(
+            `timeoutInMilliseconds must be a finite number no less than zero, not ${String(timeoutInMilliseconds)}`,
+        );
+    }
+}
+
+/*
+ * Settles with the failure the first of the deadline and the stop makes, and lets go of both when release is called.
+ * doing and done name the call in its messages: "cannot look up x in 50 ms", "looking up x was stopped".
+ */
 function limitOf(
-    hostName: string,
-    options: DnsLookupOptionsInterface,
+    words: { readonly doing: string; readonly done: string },
+    options: { readonly timeoutInMilliseconds?: number; readonly stop?: AbortSignal },
 ): { readonly reached: Promise<DnsFailureInterface>; readonly release: () => void } {
     const reached = Promise.withResolvers<DnsFailureInterface>();
     const stopped = function(): void {
-        reached.resolve(dnsFailure('Stopped', `looking up ${hostName} was stopped`, undefined));
+        reached.resolve(dnsFailure('Stopped', `${words.done} was stopped`, undefined));
     };
     const timer =
         options.timeoutInMilliseconds === undefined
@@ -105,7 +190,7 @@ function limitOf(
                   reached.resolve(
                       dnsFailure(
                           'TimedOut',
-                          `cannot look up ${hostName} in ${String(options.timeoutInMilliseconds)} ms`,
+                          `cannot ${words.doing} in ${String(options.timeoutInMilliseconds)} ms`,
                           undefined,
                       ),
                   );
@@ -120,11 +205,46 @@ function limitOf(
     };
 }
 
-// A Dns that looks names up through the lookup given.
-export function dnsOver(systemLookup: DnsSystemLookupType): DnsInterface {
-    async function lookUp(hostName: string, options: DnsLookupOptionsInterface): Promise<DnsLookupResultType> {
+// One family's addresses from a resolver, or why there are none.
+type FamilyResolvedType =
+    | { readonly outcome: 'Success'; readonly addresses: readonly DnsAddressInterface[] }
+    | {
+          readonly outcome: 'Failure';
+          readonly family: DnsAddressFamilyType;
+          readonly failure: DnsFailureKindType;
+          readonly words: string;
+          readonly code: string | undefined;
+      };
+
+async function resolveFamily(
+    resolver: DnsSystemResolverInterface,
+    hostName: string,
+    family: DnsAddressFamilyType,
+): Promise<FamilyResolvedType> {
+    try {
+        const found = await (family === 'IpV4' ? resolver.resolve4(hostName) : resolver.resolve6(hostName));
+        if(found.length === 0) {
+            return { outcome: 'Failure', family, failure: 'NotFound', words: 'no address', code: undefined };
+        }
+        return {
+            outcome: 'Success',
+            addresses: found.map(function(address): DnsAddressInterface {
+                return { address, family };
+            }),
+        };
+    }
+    catch(error) {
+        // A bad argument is Node's TypeError, a bug; anything else the resolver throws is the DNS saying no.
+        rethrowIfBug(error);
+        return { outcome: 'Failure', family, ...reasonOfError(error) };
+    }
+}
+
+// A Dns that looks names up through the system's lookup given, and resolves them through the resolvers it opens.
+export function dnsOver(system: DnsSystemInterface): DnsInterface {
+    async function lookUp(hostName: string, options: DnsLookupOptionsInterface): Promise<DnsAddressesResultType> {
         try {
-            const found = await systemLookup(hostName, {
+            const found = await system.lookup(hostName, {
                 all: true,
                 family: options.family === undefined ? 0 : familyNumbers[options.family],
             });
@@ -139,36 +259,55 @@ export function dnsOver(systemLookup: DnsSystemLookupType): DnsInterface {
         catch(error) {
             // A bad argument is Node's TypeError, a bug; anything else the lookup throws is the system saying no.
             rethrowIfBug(error);
-            const code = isErrorNumberException(error) ? error.code : undefined;
-            const known = code === undefined ? undefined : kindOfCode[code];
-            if(known !== undefined) {
-                return dnsFailure(known.failure, `cannot look up ${hostName}: ${known.words} (${String(code)})`, code);
-            }
-            return dnsFailure(
-                'Other',
-                `cannot look up ${hostName}: failed${code === undefined ? '' : ` (${code})`}`,
-                code,
-            );
+            const reason = reasonOfError(error);
+            return dnsFailure(reason.failure, `cannot look up ${hostName}: ${reason.words}`, reason.code);
         }
+    }
+
+    // Every family asked at once; the addresses any found, in the order asked, or the more telling failure.
+    async function resolveWith(
+        resolver: DnsSystemResolverInterface,
+        hostName: string,
+        options: DnsResolveOptionsInterface,
+    ): Promise<DnsAddressesResultType> {
+        const families: readonly DnsAddressFamilyType[] =
+            options.family === undefined ? ['IpV4', 'IpV6'] : [options.family];
+        const answers = await Promise.all(
+            families.map(function(family) {
+                return resolveFamily(resolver, hostName, family);
+            }),
+        );
+        const addresses = answers.flatMap(function(answer) {
+            return answer.outcome === 'Success' ? answer.addresses : [];
+        });
+        if(addresses.length > 0) {
+            return { outcome: 'Success', addresses };
+        }
+        // Every family answered a failure here, since a success holds at least one address, so there is one at least.
+        const failures = answers.flatMap(function(answer) {
+            return answer.outcome === 'Failure' ? [answer] : [];
+        });
+        const telling = failures.reduce(function(most, failure) {
+            return failureTelling[failure.failure] > failureTelling[most.failure] ? failure : most;
+        });
+        const words =
+            failures.length === 1
+                ? telling.words
+                : failures
+                      .map(function(failure) {
+                          return `${familyWords[failure.family]} ${failure.words}`;
+                      })
+                      .join('; ');
+        return dnsFailure(telling.failure, `cannot resolve ${hostName}: ${words}`, telling.code);
     }
 
     return {
         lookup: async function(hostName, options = {}) {
-            if(hostName === '') {
-                throw new TypeError('a host name to look up must not be empty');
-            }
-            if(
-                options.timeoutInMilliseconds !== undefined &&
-                (!Number.isFinite(options.timeoutInMilliseconds) || options.timeoutInMilliseconds < 0)
-            ) {
-                throw new RangeError(
-                    `timeoutInMilliseconds must be a finite number no less than zero, not ${String(options.timeoutInMilliseconds)}`,
-                );
-            }
+            refuseUnlessUsable(hostName, options.timeoutInMilliseconds, 'look up');
             if(options.stop?.aborted === true) {
                 return dnsFailure('Stopped', `looking up ${hostName} was stopped`, undefined);
             }
-            const limit = limitOf(hostName, options);
+            const limit = limitOf({ doing: `look up ${hostName}`, done: `looking up ${hostName}` }, options);
             try {
                 // The lookup can't be cancelled, so a limit reached first leaves it to finish on its own; the race
                 // has heard its answer by then, so even a failure it ends in is let go quietly.
@@ -178,14 +317,37 @@ export function dnsOver(systemLookup: DnsSystemLookupType): DnsInterface {
                 limit.release();
             }
         },
+        resolve: async function(hostName, options = {}) {
+            refuseUnlessUsable(hostName, options.timeoutInMilliseconds, 'resolve');
+            if(options.stop?.aborted === true) {
+                return dnsFailure('Stopped', `resolving ${hostName} was stopped`, undefined);
+            }
+            const resolver = system.openResolver();
+            const limit = limitOf({ doing: `resolve ${hostName}`, done: `resolving ${hostName}` }, options);
+            try {
+                return await Promise.race([resolveWith(resolver, hostName, options), limit.reached]);
+            }
+            finally {
+                limit.release();
+                // A limit reached first leaves queries waiting, which this ends, so nothing is still asking once
+                // resolve has answered; after every query has settled it does nothing.
+                resolver.cancel();
+            }
+        },
     };
 }
 
-// The system's own, through Node.
-const systemDns = dnsOver(function(hostName, options) {
-    return NodeDnsPromises.lookup(hostName, { all: true, family: options.family });
+// The system's own, through Node: its getaddrinfo lookup, and a c-ares resolver of each resolve's own.
+const systemDns = dnsOver({
+    lookup: function(hostName, options) {
+        return NodeDnsPromises.lookup(hostName, { all: true, family: options.family });
+    },
+    openResolver: function() {
+        return new NodeDnsPromises.Resolver();
+    },
 });
 
 export const Dns: DnsInterface = {
     lookup: systemDns.lookup,
+    resolve: systemDns.resolve,
 };

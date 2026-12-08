@@ -1,11 +1,13 @@
-// Holds a connection's reads and writes to what each answers, against a server on loopback each case starts itself,
-// which writes its side of the conversation in the pieces the case gives, with pauses between, as a network cuts them.
+// Holds a connection's reads, writes and ends to what each answers, against a server on loopback, or at a Unix socket
+// in the case's own temporary directory, each case starts itself, which writes its side of the conversation in the
+// pieces the case gives, with pauses between, as a network cuts them.
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Path } from '@nexus/source/file-system/Path';
 import { Socket } from '@nexus/source/protocols/socket/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
@@ -104,6 +106,39 @@ Test.group('read', function() {
         },
     );
 
+    Test.case(
+        "answers TimedOut when a read's own time passes, keeping what came for the next read",
+        async function(testContext) {
+            const connection = await connectedTo(testContext, async function(serverSide) {
+                Assert.succeeded(await serverSide.write('ab'));
+                await delay(200);
+                Assert.succeeded(await serverSide.write('cdef'));
+                serverSide.close();
+            });
+            const early = await connection.readBytes(6, { timeoutInMilliseconds: 50 });
+            Assert.failed(early, {
+                message: /^127\.0\.0\.1:\d+ didn't send what the read waited for in 50 ms$/u,
+            });
+            Assert.equal(early.failure, 'TimedOut');
+            const whole = await connection.readBytes(6, { timeoutInMilliseconds: 2_000 });
+            Assert.succeeded(whole);
+            Assert.false(whole.ended);
+            Assert.equal(bytesToUtf8(whole.bytes), 'abcdef');
+        },
+    );
+
+    Test.case("answers at once what is held, whatever the read's own time", async function(testContext) {
+        const connection = await connectedTo(testContext, writesInPieces(['first\nsecond\n']));
+        Assert.has(await connection.readLine({ timeoutInMilliseconds: 2_000 }), { line: 'first' });
+        Assert.has(await connection.readLine({ timeoutInMilliseconds: 0 }), { line: 'second' });
+    });
+
+    Test.case('throws a RangeError for a read timeout no read can wait', async function(testContext) {
+        const connection = await connectedTo(testContext, silent);
+        await Assert.rejects(connection.read({ timeoutInMilliseconds: -1 }), { name: 'RangeError' });
+        await Assert.rejects(connection.read({ timeoutInMilliseconds: Number.NaN }), { name: 'RangeError' });
+    });
+
     Test.case("answers Stopped when the caller's stop is aborted while a read waits", async function(testContext) {
         const served = requireSuccessOutcome(await Socket.serveOnLoopback(silent));
         testContext.afterTest(served.server.close);
@@ -114,6 +149,70 @@ Test.group('read', function() {
         const waiting = connection.read();
         stop.abort(new Error('the caller gave up'));
         Assert.has(await waiting, { outcome: 'Failure', failure: 'Stopped' });
+    });
+});
+
+Test.group('localAddress and remoteAddress', function() {
+    Test.case('answer each end of a connection, the one seen from the other side', async function(testContext) {
+        const serverSides = Promise.withResolvers<SocketConnectionInterface>();
+        const served = requireSuccessOutcome(
+            await Socket.serveOnLoopback(async function(serverSide) {
+                serverSides.resolve(serverSide);
+                await silent(serverSide);
+            }),
+        );
+        testContext.afterTest(served.server.close);
+        const connection = requireSuccessOutcome(
+            await Socket.connect({ host: '127.0.0.1', port: served.server.port }, { timeoutInMilliseconds: 2_000 }),
+        ).connection;
+        testContext.afterTest(function() {
+            connection.close();
+        });
+        const serverSide = await serverSides.promise;
+        Assert.equal(connection.remoteAddress, { host: '127.0.0.1', port: served.server.port });
+        Assert.equal(serverSide.localAddress, { host: '127.0.0.1', port: served.server.port });
+        const clientEnd = Assert.exists(connection.localAddress);
+        Assert.equal(clientEnd.host, '127.0.0.1');
+        Assert.equal(serverSide.remoteAddress, clientEnd);
+        // Kept once the connection has closed, as the system no longer says them.
+        connection.close();
+        Assert.equal(connection.remoteAddress, { host: '127.0.0.1', port: served.server.port });
+    });
+
+    Test.case(
+        'answer an IPv4 address the system writes as IPv6 as the IPv4 address it stands for',
+        async function(testContext) {
+            const serverSides = Promise.withResolvers<SocketConnectionInterface>();
+            // A server on IPv6 at loopback's IPv4-mapped address, whose system writes each end in IPv6.
+            const served = requireSuccessOutcome(
+                await Socket.serveOnPort({ host: '::ffff:127.0.0.1', port: 0 }, async function(serverSide) {
+                    serverSides.resolve(serverSide);
+                    await silent(serverSide);
+                }),
+            );
+            testContext.afterTest(served.server.close);
+            const connection = requireSuccessOutcome(
+                await Socket.connect({ host: '127.0.0.1', port: served.server.port }, { timeoutInMilliseconds: 2_000 }),
+            ).connection;
+            testContext.afterTest(function() {
+                connection.close();
+            });
+            const serverSide = await serverSides.promise;
+            Assert.equal(serverSide.localAddress, { host: '127.0.0.1', port: served.server.port });
+            Assert.equal(serverSide.remoteAddress?.host, '127.0.0.1');
+        },
+    );
+
+    Test.case('answer undefined over a Unix socket, whose ends have no address', async function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'ends.socket');
+        const served = requireSuccessOutcome(await Socket.serveAtPath(path, silent));
+        testContext.afterTest(served.server.close);
+        const connection = requireSuccessOutcome(await Socket.connect({ path })).connection;
+        testContext.afterTest(function() {
+            connection.close();
+        });
+        Assert.equal(connection.localAddress, undefined);
+        Assert.equal(connection.remoteAddress, undefined);
     });
 });
 

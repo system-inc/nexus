@@ -166,6 +166,43 @@ Test.group('connect', function() {
         Assert.equal(result.failure, 'Stopped');
     });
 
+    /*
+     * Whether a socket holds small writes back can't be seen from here, and on loopback a peer acknowledges at once, so
+     * the case holds no-delay to talking as any connection does, both ends asking for it and over TLS too.
+     */
+    Test.case('talks with no delay asked for at both ends, plain and over TLS', async function(testContext) {
+        const served = requireSuccessOutcome(await Socket.serveOnLoopback(echoLines, { noDelay: true }));
+        testContext.afterTest(served.server.close);
+        const connected = requireSuccessOutcome(
+            await Socket.connect(
+                { host: '127.0.0.1', port: served.server.port },
+                { noDelay: true, timeoutInMilliseconds: 2_000 },
+            ),
+        );
+        testContext.afterTest(function() {
+            connected.connection.close();
+        });
+        for(const word of ['one', 'two', 'three']) {
+            requireSuccessOutcome(await connected.connection.write(`${word}\n`));
+            Assert.has(await connected.connection.readLine(), { outcome: 'Success', line: `said ${word}` });
+        }
+        const server = await tlsServer(testContext);
+        const overTls = requireSuccessOutcome(
+            await Socket.connect(
+                { host: 'localhost', port: server.port },
+                {
+                    tls: { certificateAuthorities: [server.certificate] },
+                    noDelay: true,
+                    timeoutInMilliseconds: 2_000,
+                },
+            ),
+        );
+        testContext.afterTest(function() {
+            overTls.connection.close();
+        });
+        Assert.has(await overTls.connection.readLine(), { outcome: 'Success', line: 'hello' });
+    });
+
     Test.case('throws for an address no socket can have', async function() {
         await Assert.rejects(Socket.connect({ host: '127.0.0.1', port: 70_000 }), { name: 'RangeError' });
         await Assert.rejects(Socket.connect({ host: '127.0.0.1', port: 0 }), { name: 'RangeError' });
