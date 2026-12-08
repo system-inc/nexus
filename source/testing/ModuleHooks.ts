@@ -4,7 +4,8 @@
  * stubAssetImports lets code a bundler builds load under Node: an import of an image, a style sheet or a font, which
  * the bundler turns into a URL or a component and Node can't read, loads as a module whose default export is a
  * component that draws nothing. Imports are linked before a module's code runs, so it is called before the code
- * under test is imported, and that code is imported with `await import(...)` after it.
+ * under test is imported, and that code is imported with `await import(...)` after it. Its hook is registered through
+ * system/Modules.ts, the one place that registers load hooks.
  *
  * standInBuiltinExport puts a function of the test's in place of one a built-in module exports, as `spawn` or
  * `fsyncSync`, for every module that imports it, until the test ends. A built-in's ESM namespace is sealed, so the
@@ -19,7 +20,8 @@ import * as NodeModule from 'node:module';
 
 // Dependencies - Nexus
 import { BugError } from '@nexus/source/errors/Bug';
-import { PortablePath } from '@nexus/source/file-system/Path';
+import { Path } from '@nexus/source/file-system/Path';
+import { Modules } from '@nexus/source/system/Modules';
 import type { TestContext } from '@nexus/source/testing/Test';
 
 // The extensions of the files a bundler builds into a page and Node can't load, compared in lowercase.
@@ -46,10 +48,9 @@ const assetStubSource = 'export default function AssetStub() { return null; }';
 // Whether the hook is registered, so a second call, from another test file in the same process, registers none.
 let assetImportsStubbed = false;
 
-// Whether a module's URL names an asset, by the extension of its path, whatever query or fragment follows.
-function isAssetUrl(url: string): boolean {
-    const parsed = new URL(url);
-    return parsed.pathname !== '' && assetExtensions.has(PortablePath.extension(parsed.pathname).toLowerCase());
+// Whether a module's file is an asset, by its extension; the path a load hook is shown carries no query or fragment.
+function isAssetPath(path: string | undefined): boolean {
+    return path !== undefined && assetExtensions.has(Path.extension(path).toLowerCase());
 }
 
 /**
@@ -65,13 +66,10 @@ export function stubAssetImports(): void {
     if(assetImportsStubbed) {
         return;
     }
-    NodeModule.registerHooks({
-        load: function(url, context, nextLoad) {
-            if(isAssetUrl(url)) {
-                return { format: 'module', source: assetStubSource, shortCircuit: true };
-            }
-            return nextLoad(url, context);
-        },
+    Modules.hookLoading(function(module) {
+        return isAssetPath(module.path)
+            ? { decision: 'Replace', format: 'Module', source: assetStubSource }
+            : { decision: 'Load' };
     });
     assetImportsStubbed = true;
 }
