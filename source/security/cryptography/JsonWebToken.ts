@@ -22,6 +22,7 @@
 
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import type { SignatureAlgorithmType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
 
 /*
  * Base64 alphabets differ between PEM (standard, RFC 4648 section 4) and JWS
@@ -58,9 +59,14 @@ export interface JsonWebTokenSignOptionsInterface {
     header?: Partial<JsonWebTokenHeaderInterface>;
 }
 
+// What WebCrypto's importKey takes to read a signing key: an elliptic curve key
+// names its curve, and an RSA key the hash it signs through.
+type SigningKeyImportParametersType =
+    { readonly name: string; readonly namedCurve: string } | { readonly name: string; readonly hash: string };
+
 // WebCrypto import parameters per algorithm. ES256 is ECDSA over P-256; RS256
 // is `RSASSA-PKCS1-v1_5`. Both hash with SHA-256, per RFC 7518 section 3.1.
-const algorithmImportParameters: Record<JsonWebTokenAlgorithmType, EcKeyImportParams | RsaHashedImportParams> = {
+const algorithmImportParameters: Record<JsonWebTokenAlgorithmType, SigningKeyImportParametersType> = {
     ES256: { name: 'ECDSA', namedCurve: 'P-256' },
     RS256: { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
 };
@@ -68,7 +74,7 @@ const algorithmImportParameters: Record<JsonWebTokenAlgorithmType, EcKeyImportPa
 // WebCrypto sign parameters per algorithm. ECDSA needs the digest named at sign
 // time (it is not baked into the key), while `RSASSA-PKCS1-v1_5` carries its
 // hash on the imported key and takes only the algorithm name.
-const algorithmSignParameters: Record<JsonWebTokenAlgorithmType, EcdsaParams | AlgorithmIdentifier> = {
+const algorithmSignParameters: Record<JsonWebTokenAlgorithmType, SignatureAlgorithmType> = {
     ES256: { name: 'ECDSA', hash: 'SHA-256' },
     RS256: { name: 'RSASSA-PKCS1-v1_5' },
 };

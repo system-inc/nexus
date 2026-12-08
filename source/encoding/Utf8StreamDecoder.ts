@@ -10,7 +10,7 @@
  */
 
 // Dependencies - Nexus
-import type { Utf8ByteOrderMarkType } from '@nexus/source/encoding/ByteEncoding';
+import { byteView, type Utf8ByteOrderMarkType } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
 
 export interface Utf8StreamDecoderOptionsInterface {
@@ -34,7 +34,9 @@ export class Utf8StreamDecoder {
      */
     decode(piece: ArrayBuffer | ArrayBufferView): string {
         this.refuseFinished('decode');
-        return this.decoder.decode(piece, { stream: true });
+        // Handed over as a DataView, the one view every runtime's TextDecoder takes: @types/node without the DOM
+        // library lists the kinds of view it reads, and the ArrayBufferView interface isn't one of them.
+        return this.decoder.decode(byteView(piece), { stream: true });
     }
 
     /*

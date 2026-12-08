@@ -1,8 +1,12 @@
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import type {
+    BufferSourceType,
+    CryptographyKeyPairInterface,
+} from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
 
 // Creates a new key pair for ECDH.
-export function newKeyPair(): Promise<CryptoKeyPair> {
+export function newKeyPair(): Promise<CryptographyKeyPairInterface> {
     return crypto.subtle.generateKey(
         {
             name: 'ECDH',
@@ -108,7 +112,7 @@ export function importAesKey(privateKey: string): Promise<CryptoKey> {
  *
  * @param privateKey base64 string or raw key bytes
  */
-export function importHmacKey(privateKey: string | BufferSource): Promise<CryptoKey> {
+export function importHmacKey(privateKey: string | BufferSourceType): Promise<CryptoKey> {
     const buffer = typeof privateKey === 'string' ? base64ToBytes(privateKey) : privateKey;
     return crypto.subtle.importKey(
         'raw',

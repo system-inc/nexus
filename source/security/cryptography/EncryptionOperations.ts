@@ -3,6 +3,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
 import { EncryptedDataKind } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
 import { Secret } from '@nexus/source/security/secrets/Secret';
 
 /**
@@ -17,30 +18,45 @@ export type AuthenticatedDataType = DictionaryType<unknown> | string | Secret<st
 // reads back off the front.
 export const InitializationVectorByteLength = 12;
 
+/*
+ * The bytes AES-GCM authenticates alongside the ciphertext, or undefined when there are none, read the same way by
+ * encrypt and decrypt so a value encrypted with some authenticated data decrypts only with the same.
+ */
+export function authenticatedDataBytes(
+    authenticatedData: AuthenticatedDataType | undefined,
+): Uint8Array<ArrayBuffer> | undefined {
+    // Secret<string> is an object, so check it before the generic
+    // `typeof === 'object'` branch below.
+    if(authenticatedData instanceof Secret) {
+        return utf8ToBytes(authenticatedData.reveal());
+    }
+    if(typeof authenticatedData === 'object') {
+        return objectToBuffer(authenticatedData);
+    }
+    if(typeof authenticatedData === 'string') {
+        return utf8ToBytes(authenticatedData);
+    }
+    return undefined;
+}
+
 // Encrypts a buffer and returns the ciphertext as a Uint8Array.
 export async function encrypt(
-    data: BufferSource,
+    data: BufferSourceType,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
     const initializationVector = crypto.getRandomValues(new Uint8Array(InitializationVectorByteLength));
-    const algorithm: AesGcmParams = {
-        name: 'AES-GCM',
-        // Web Crypto names this parameter iv, its own spelling of the initialization vector.
-        iv: initializationVector,
-    };
-    // Secret<string> is an object, so check it before the generic
-    // `typeof === 'object'` branch below.
-    if(authenticatedData instanceof Secret) {
-        algorithm.additionalData = utf8ToBytes(authenticatedData.reveal());
-    }
-    else if(typeof authenticatedData === 'object') {
-        algorithm.additionalData = objectToBuffer(authenticatedData);
-    }
-    else if(typeof authenticatedData === 'string') {
-        algorithm.additionalData = utf8ToBytes(authenticatedData);
-    }
-    const ciphertext = await crypto.subtle.encrypt(algorithm, key, data);
+    const additionalData = authenticatedDataBytes(authenticatedData);
+    const ciphertext = await crypto.subtle.encrypt(
+        {
+            name: 'AES-GCM',
+            // Web Crypto names this parameter iv, its own spelling of the initialization vector.
+            iv: initializationVector,
+            ...(additionalData === undefined ? {} : { additionalData }),
+        },
+        key,
+        data,
+    );
     // The initialization vector leads the ciphertext, so decrypting needs nothing but the value itself.
     const initializationVectorAndCiphertext = new Uint8Array(initializationVector.byteLength + ciphertext.byteLength);
     initializationVectorAndCiphertext.set(initializationVector);
@@ -59,7 +75,7 @@ export function encryptString(
 
 // Encrypts a buffer or string and returns it as a base64 encoded string.
 export async function encryptToString(
-    data: BufferSource | string,
+    data: BufferSourceType | string,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string> {

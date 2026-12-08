@@ -296,7 +296,7 @@ function streamedBodyOf(
         if(ended || reader === undefined) {
             return { outcome: 'Success', ended: true };
         }
-        let readResult: ReadableStreamReadResult<unknown>;
+        let readResult: Awaited<ReturnType<ReadableStreamDefaultReader<unknown>['read']>>;
         try {
             readResult = await reader.read();
         }

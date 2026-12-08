@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import { base64ToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
+import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import {
+    authenticatedDataBytes,
     type AuthenticatedDataType,
     InitializationVectorByteLength,
 } from '@nexus/source/security/cryptography/EncryptionOperations';
@@ -9,11 +9,11 @@ import {
     EncryptedDataKind,
     type EncryptedDataKindType,
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
-import { Secret } from '@nexus/source/security/secrets/Secret';
+import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
 
 // Decrypts a buffer and returns it decrypted as an ArrayBuffer.
 export async function decrypt(
-    data: BufferSource | string,
+    data: BufferSourceType | string,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
@@ -44,29 +44,23 @@ export async function decrypt(
         ciphertext = new Uint8Array(dataBuffer, InitializationVectorByteLength);
     }
 
-    const algorithm: AesGcmParams = {
-        name: 'AES-GCM',
-        // Web Crypto names this parameter iv, its own spelling of the initialization vector.
-        iv: initializationVector,
-    };
-    // Secret<string> is an object, so check it before the generic
-    // `typeof === 'object'` branch below.
-    if(authenticatedData instanceof Secret) {
-        algorithm.additionalData = utf8ToBytes(authenticatedData.reveal());
-    }
-    else if(typeof authenticatedData === 'object') {
-        algorithm.additionalData = objectToBuffer(authenticatedData);
-    }
-    else if(typeof authenticatedData === 'string') {
-        algorithm.additionalData = utf8ToBytes(authenticatedData);
-    }
-    const plaintext = await crypto.subtle.decrypt(algorithm, key, ciphertext);
+    const additionalData = authenticatedDataBytes(authenticatedData);
+    const plaintext = await crypto.subtle.decrypt(
+        {
+            name: 'AES-GCM',
+            // Web Crypto names this parameter iv, its own spelling of the initialization vector.
+            iv: initializationVector,
+            ...(additionalData === undefined ? {} : { additionalData }),
+        },
+        key,
+        ciphertext,
+    );
     return plaintext;
 }
 
 // Decrypts base64 encoded string data and returns it decrypted as an ArrayBuffer.
 export async function decryptToString(
-    data: BufferSource | string,
+    data: BufferSourceType | string,
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string> {

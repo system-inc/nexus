@@ -95,7 +95,7 @@ export async function readRequestText(
     let text = '';
     while(true) {
         // Typed as a byte stream's read is: a request body's chunks are bytes.
-        const chunk: ReadableStreamReadResult<Uint8Array> = await bodyReader.read();
+        const chunk: Awaited<ReturnType<ReadableStreamDefaultReader<Uint8Array>['read']>> = await bodyReader.read();
         if(chunk.done) return text + decoder.decode();
         byteCount += chunk.value.byteLength;
         if(byteCount > options.maximumBytes) {

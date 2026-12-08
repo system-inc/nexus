@@ -3,5 +3,5 @@
  * (e.g. for testing or in environments where fetch isn't available).
  */
 export interface FetchableInterface {
-    fetch: (input: RequestInfo | URL, initial?: RequestInit) => Promise<Response>;
+    fetch: (input: Request | string | URL, initial?: RequestInit) => Promise<Response>;
 }

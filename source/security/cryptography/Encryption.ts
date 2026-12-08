@@ -7,11 +7,12 @@ import type {
     EncryptedObjectType,
     PlainTextDictionaryType,
 } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Encrypts a plain text value.
 export async function encryptData(
-    data: string | BufferSource,
+    data: string | BufferSourceType,
     encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string> {
@@ -43,7 +44,7 @@ export async function encryptData(
 // The items encrypt concurrently: each draws its own random IV and only reads the shared key, so no
 // item depends on another. Results come back in item order.
 export function encryptArray(
-    input: (string | BufferSource)[],
+    input: (string | BufferSourceType)[],
     encryptionKey: CryptoKey | EncryptionKey | EncryptionKeyProvider,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<string[]> {
