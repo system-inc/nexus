@@ -9,7 +9,9 @@ import {
     randomBytes,
     randomHex,
     randomIntegerBelow,
+    randomIntegerInRange,
     randomShuffled,
+    randomUnsigned64BitInteger,
     randomUuid,
 } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
@@ -59,6 +61,83 @@ Test.case('randomIntegerBelow refuses a count that is not a whole number from 1 
             String(count),
         );
     }
+});
+
+Test.case('randomIntegerInRange draws from minimum up to, not including, maximumExclusive', function() {
+    const seen = new Set<number>();
+    // 600 draws over 6 values, as above: every value turns up.
+    for(let draw = 0; draw < 600; draw++) {
+        const value = randomIntegerInRange(-3, 3);
+        Assert.true(Number.isInteger(value) && value >= -3 && value < 3, String(value));
+        seen.add(value);
+    }
+    Assert.equal(
+        [...seen].sort((first, second) => first - second),
+        [-3, -2, -1, 0, 1, 2],
+    );
+    Assert.equal(randomIntegerInRange(41, 42), 41);
+    // A range wider than 2^31 that starts past zero, as AirPlay's session identifiers are.
+    const wide = randomIntegerInRange(1_000_000_000, 4_000_000_000);
+    Assert.true(wide >= 1_000_000_000 && wide < 4_000_000_000, String(wide));
+});
+
+Test.case(
+    'randomIntegerInRange adds the minimum to the word it draws, rejecting as randomIntegerBelow does',
+    function() {
+        // A count of 3 rejects 0xffffffff, so the second word, 7, is used: 7 mod 3 is 1, and 10 + 1 is 11.
+        const words = [0xffffffff, 7];
+        Assert.equal(
+            randomIntegerInRange(10, 13, function(array) {
+                array[0] = words.shift() ?? 0;
+            }),
+            11,
+        );
+        // The last of 2^32 integers, from the largest word.
+        Assert.equal(
+            randomIntegerInRange(5, 5 + 0x1_0000_0000, function(array) {
+                array[0] = 0xffffffff;
+            }),
+            4 + 0x1_0000_0000,
+        );
+    },
+);
+
+Test.case('randomIntegerInRange refuses ends that are not safe integers spanning 1 to 2^32 integers', function() {
+    const refused: readonly (readonly [number, number])[] = [
+        [0, 0],
+        [5, 4],
+        [0, 0x1_0000_0001],
+        [0.5, 2],
+        [0, Number.NaN],
+        [Number.NEGATIVE_INFINITY, 0],
+        [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER + 1],
+    ];
+    for(const [minimum, maximumExclusive] of refused) {
+        Assert.throws(
+            () => randomIntegerInRange(minimum, maximumExclusive),
+            { name: 'RangeError', message: /randomIntegerInRange takes safe integers/ },
+            `${String(minimum)} up to ${String(maximumExclusive)}`,
+        );
+    }
+});
+
+Test.case('randomUnsigned64BitInteger reads eight drawn bytes as one little-endian integer', function() {
+    Assert.equal(
+        randomUnsigned64BitInteger(function(bytes) {
+            bytes.set([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08]);
+        }),
+        0x0807060504030201n,
+    );
+    Assert.equal(
+        randomUnsigned64BitInteger(function(bytes) {
+            bytes.fill(0xff);
+        }),
+        0xffffffffffffffffn,
+    );
+    const drawn = randomUnsigned64BitInteger();
+    Assert.true(drawn >= 0n && drawn < 0x1_0000_0000_0000_0000n, String(drawn));
+    // Two draws of 64 bits are the same once in 2^64.
+    Assert.notEqual(randomUnsigned64BitInteger(), drawn);
 });
 
 Test.case('randomShuffled returns every item once and leaves its input as it was', function() {

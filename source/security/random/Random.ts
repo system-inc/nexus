@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToHex, byteView } from '@nexus/source/encoding/ByteEncoding';
 
 export const GeneralRandomCharacterSet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -167,6 +167,49 @@ export function randomIntegerBelow(count: number, drawWords: RandomWordSourceTyp
             return value % count;
         }
     }
+}
+
+/**
+ * Returns a uniformly random integer from minimum up to, not including, maximumExclusive, as Node's
+ * `crypto.randomInt(min, max)` does, drawn from a CSPRNG through randomIntegerBelow, or from drawWords when given.
+ *
+ * Both ends are safe integers and the range they span holds from 1 to 2^32 integers, the most one 32-bit word can
+ * choose among; any other is the caller's defect, so it throws a RangeError.
+ *
+ * @example
+ * const sessionIdentifier = randomIntegerInRange(1_000_000_000, 4_000_000_000);
+ */
+export function randomIntegerInRange(
+    minimum: number,
+    maximumExclusive: number,
+    drawWords: RandomWordSourceType = cryptographicWords,
+): number {
+    const count = maximumExclusive - minimum;
+    if(
+        !Number.isSafeInteger(minimum) ||
+        !Number.isSafeInteger(maximumExclusive) ||
+        !Number.isSafeInteger(count) ||
+        count < 1 ||
+        count > 0x1_0000_0000
+    ) {
+        throw new RangeError(
+            `randomIntegerInRange takes safe integers spanning from 1 to 2^32 integers, ` +
+                `got ${String(minimum)} up to ${String(maximumExclusive)}`,
+        );
+    }
+    return minimum + randomIntegerBelow(count, drawWords);
+}
+
+/**
+ * A uniformly random unsigned 64-bit integer, from 0 up to 2^64, as a bigint: eight bytes from a CSPRNG, or from
+ * drawBytes when given, read as one little-endian integer, so a test that chooses the bytes chooses the integer as a
+ * wire format that carries it little-endian spells it.
+ *
+ * @example
+ * const nonce = randomUnsigned64BitInteger(); // A Bitcoin peer's version nonce
+ */
+export function randomUnsigned64BitInteger(drawBytes: RandomByteSourceType = cryptographicBytes): bigint {
+    return byteView(randomBytes(8, drawBytes)).getBigUint64(0, true);
 }
 
 /**

@@ -36,6 +36,7 @@
 
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { randomBytes } from '@nexus/source/security/random/Random';
 
 // The field prime, `SEC 2` section 2.4.1.
@@ -95,19 +96,6 @@ function fieldSubtract(left: bigint, right: bigint): bigint {
 
 function fieldMultiply(left: bigint, right: bigint): bigint {
     return (left * right) % Secp256k1FieldPrime;
-}
-
-// base^exponent mod modulus by square and multiply. The exponents here are public constants.
-function modularPower(base: bigint, exponent: bigint, modulus: bigint): bigint {
-    let result = 1n;
-    let square = base % modulus;
-    for(let remaining = exponent; remaining > 0n; remaining >>= 1n) {
-        if((remaining & 1n) === 1n) {
-            result = (result * square) % modulus;
-        }
-        square = (square * square) % modulus;
-    }
-    return result;
 }
 
 /*
