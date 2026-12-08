@@ -14,6 +14,18 @@
 // Dependencies - Nexus
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 
+/*
+ * A Node system error: an `Error` whose `code` names the error number, such as `ENOENT`, with the number, the call and
+ * the path that failed when Node knows them. The shape of Node's `NodeJS.ErrnoException`, written here so the guard
+ * names no runtime's ambient namespace, and assignable to Node's wherever a caller passes it on.
+ */
+export interface ErrorNumberExceptionInterface extends Error {
+    errno?: number;
+    code?: string;
+    path?: string;
+    syscall?: string;
+}
+
 /**
  * Whether a thrown value is a Node system error, an `Error` whose `code`, when present, is a string.
  *
@@ -33,8 +45,7 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
  *     if(!isErrorNumberException(error) || error.code !== 'ENOENT') throw error;
  * }
  */
-// NodeJS.ErrnoException is Node's own spelling of the type, so it stays as Node writes it.
-export function isErrorNumberException(value: unknown): value is NodeJS.ErrnoException {
+export function isErrorNumberException(value: unknown): value is ErrorNumberExceptionInterface {
     if(!Error.isError(value)) return false;
     if(!('code' in value)) return true;
     return value.code === undefined || typeof value.code === 'string';

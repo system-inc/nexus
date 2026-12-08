@@ -9,8 +9,14 @@ import {
     bytesToAscii,
     bytesToBase64,
     bytesToBase64Url,
+    bytesToHex,
+    bytesToUtf16LittleEndian,
     bytesToUtf8,
     canonicalBase64UrlToBytes,
+    hexToBytes,
+    utf8ByteLength,
+    type Utf8ByteOrderMarkType,
+    type Utf8InvalidBytesType,
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
@@ -234,4 +240,311 @@ Test.group('canonicalBase64UrlToBytes', function() {
             Assert.equal(canonicalBase64UrlToBytes('AAAAA'), null);
         },
     );
+});
+
+/*
+ * The platform's codecs are the oracle below: ByteEncoding writes its own in plain TypeScript and answers what each
+ * platform call answers, byte for byte, so every case compares the two and collects the inputs where they differ.
+ */
+
+// A fixed sequence of pseudo-random numbers, so a failure reproduces.
+function seededRandom(seed: number): () => number {
+    let state = seed;
+    return function() {
+        state = (state * 1103515245 + 12345) & 0x7fffffff;
+        return state / 0x80000000;
+    };
+}
+
+function byteList(bytes: Uint8Array): string {
+    return Array.from(bytes, function(byte) {
+        return byte.toString(16).padStart(2, '0');
+    }).join(' ');
+}
+
+// What a decode did: the bytes it answered, or the error it threw, by class, name and message.
+function decodeOutcome(decode: () => Uint8Array): string {
+    try {
+        return byteList(decode());
+    }
+    catch(error) {
+        if(error instanceof DOMException) {
+            return `DOMException ${error.name}: ${error.message}`;
+        }
+        if(error instanceof Error) {
+            return `${error.name}: ${error.message}`;
+        }
+        throw error;
+    }
+}
+
+// The platform's Base64 encoding, from a binary string of one character per byte.
+function platformBase64(bytes: Uint8Array): string {
+    let binary = '';
+    for(const byte of bytes) {
+        binary += String.fromCharCode(byte);
+    }
+    return btoa(binary);
+}
+
+function platformBase64ToBytes(base64: string): Uint8Array {
+    return Uint8Array.from(atob(base64), function(character) {
+        return character.charCodeAt(0);
+    });
+}
+
+const everyByte = Uint8Array.from({ length: 256 }, function(_, index) {
+    return index;
+});
+
+Test.group('Base64 and hex against the platform', function() {
+    Test.case(
+        'every byte value, at every length and so every length mod 3, encodes and decodes as btoa and atob do',
+        function() {
+            const mismatches: string[] = [];
+            for(let start = 0; start < 3; start++) {
+                for(let end = start; end <= 256; end++) {
+                    const bytes = everyByte.subarray(start, end);
+                    const base64 = platformBase64(bytes);
+                    const base64Url = base64.replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+                    if(bytesToBase64(bytes) !== base64) mismatches.push(`bytesToBase64 ${start}..${end}`);
+                    if(bytesToBase64Url(bytes) !== base64Url) mismatches.push(`bytesToBase64Url ${start}..${end}`);
+                    if(byteList(base64ToBytes(base64)) !== byteList(bytes)) {
+                        mismatches.push(`base64ToBytes ${start}..${end}`);
+                    }
+                    if(byteList(base64UrlToBytes(base64Url)) !== byteList(bytes)) {
+                        mismatches.push(`base64UrlToBytes ${start}..${end}`);
+                    }
+                    const hex = Array.from(bytes, function(byte) {
+                        return byte.toString(16).padStart(2, '0');
+                    }).join('');
+                    if(bytesToHex(bytes) !== hex) mismatches.push(`bytesToHex ${start}..${end}`);
+                    if(byteList(hexToBytes(hex.toUpperCase())) !== byteList(bytes)) {
+                        mismatches.push(`hexToBytes ${start}..${end}`);
+                    }
+                }
+            }
+            Assert.equal(mismatches, []);
+        },
+    );
+
+    Test.case('input spanning several chunks encodes and decodes as btoa and atob do', function() {
+        const random = seededRandom(3);
+        for(const length of [0x6000 - 1, 0x6000, 0x6000 + 1, 0x8000 * 3 + 2]) {
+            const bytes = Uint8Array.from({ length }, function() {
+                return Math.floor(random() * 256);
+            });
+            Assert.equal(bytesToBase64(bytes), platformBase64(bytes));
+            Assert.equal(byteList(base64ToBytes(platformBase64(bytes))), byteList(bytes));
+            Assert.equal(byteList(hexToBytes(bytesToHex(bytes))), byteList(bytes));
+        }
+    });
+
+    // Whitespace, padding in and out of place, characters outside the alphabet and lengths base64 can't produce.
+    Test.case('malformed Base64 decodes or throws exactly as atob does, error and message alike', function() {
+        // The last three are outside the alphabet: one in ASCII, one in latin1, and one past latin1.
+        const pieces = `ABQYz9+/-_== \n\t\f\r\v*${String.fromCharCode(0xe9, 0x100)}`;
+        const random = seededRandom(5);
+        const mismatches: string[] = [];
+        for(let trial = 0; trial < 20000; trial++) {
+            let text = '';
+            const length = Math.floor(random() * 10);
+            for(let index = 0; index < length; index++) {
+                text += pieces.charAt(Math.floor(random() * pieces.length));
+            }
+            const platform = decodeOutcome(function() {
+                return platformBase64ToBytes(text);
+            });
+            if(decodeOutcome(() => base64ToBytes(text)) !== platform) {
+                mismatches.push(`base64ToBytes ${JSON.stringify(text)}`);
+            }
+            // base64UrlToBytes is atob over the standard alphabet with the padding restored.
+            const remainder = text.length % 4;
+            const restored =
+                text.replaceAll('-', '+').replaceAll('_', '/') + (remainder > 1 ? '='.repeat(4 - remainder) : '');
+            const platformUrl =
+                remainder === 1
+                    ? 'Error: Invalid base64url: truncated'
+                    : decodeOutcome(function() {
+                          return platformBase64ToBytes(restored);
+                      });
+            if(decodeOutcome(() => base64UrlToBytes(text)) !== platformUrl) {
+                mismatches.push(`base64UrlToBytes ${JSON.stringify(text)}`);
+            }
+        }
+        Assert.equal(mismatches, []);
+    });
+
+    Test.case('hex that is not hex throws, naming its length or the text', function() {
+        Assert.throws(() => hexToBytes('abc'), { message: 'Invalid hex string length: 3' });
+        for(const hex of ['0g', 'g0', ' 0', '0x', 'Ā0', '0İ']) {
+            Assert.throws(() => hexToBytes(hex), { message: `Invalid hex string: ${hex}` });
+        }
+    });
+});
+
+// Bytes chosen to sit on each edge of UTF-8's ranges: ASCII, continuation bytes at their bounds, the leads that are
+// never UTF-8 (C0, C1, F5 to FF), and the leads whose second byte has a narrower range (E0, ED, F0, F4).
+const utf8EdgeBytes = [
+    0x00, 0x41, 0x7f, 0x80, 0x8f, 0x90, 0x9f, 0xa0, 0xbb, 0xbd, 0xbf, 0xc0, 0xc1, 0xc2, 0xdf, 0xe0, 0xe1, 0xec, 0xed,
+    0xee, 0xef, 0xf0, 0xf1, 0xf3, 0xf4, 0xf5, 0xf7, 0xf8, 0xfb, 0xfc, 0xfe, 0xff,
+];
+
+const utf8Options: readonly { invalidBytes: Utf8InvalidBytesType; byteOrderMark: Utf8ByteOrderMarkType }[] = [
+    { invalidBytes: 'Replace', byteOrderMark: 'Drop' },
+    { invalidBytes: 'Replace', byteOrderMark: 'Keep' },
+    { invalidBytes: 'Refuse', byteOrderMark: 'Drop' },
+    { invalidBytes: 'Refuse', byteOrderMark: 'Keep' },
+];
+
+const platformUtf8Decoders = utf8Options.map(function(options) {
+    return new TextDecoder('utf-8', {
+        fatal: options.invalidBytes === 'Refuse',
+        ignoreBOM: options.byteOrderMark === 'Keep',
+    });
+});
+
+// The options under which bytesToUtf8 reads the bytes differently from TextDecoder, each named with the bytes.
+function utf8Mismatches(bytes: Uint8Array): string[] {
+    const mismatches: string[] = [];
+    for(const [index, options] of utf8Options.entries()) {
+        let platform: string | undefined;
+        try {
+            platform = platformUtf8Decoders[index]?.decode(bytes);
+        }
+        catch(error) {
+            // A fatal decoder refuses bytes that aren't UTF-8 with a TypeError, and its decode is all the try holds.
+            if(!(error instanceof TypeError)) throw error;
+            platform = undefined;
+        }
+        if(bytesToUtf8(bytes, options) !== platform) {
+            mismatches.push(`${byteList(bytes)} ${options.invalidBytes} ${options.byteOrderMark}`);
+        }
+    }
+    return mismatches;
+}
+
+Test.group('UTF-8 against the platform', function() {
+    Test.case('every one and two byte sequence reads as TextDecoder reads it, under every option', function() {
+        const mismatches: string[] = [];
+        for(let first = 0; first < 256; first++) {
+            mismatches.push(...utf8Mismatches(new Uint8Array([first])));
+            for(let second = 0; second < 256; second++) {
+                mismatches.push(...utf8Mismatches(new Uint8Array([first, second])));
+            }
+        }
+        Assert.equal(mismatches, []);
+    });
+
+    Test.case('three and four byte sequences on every edge read as TextDecoder reads them', function() {
+        const mismatches: string[] = [];
+        // A lead reads as the edge lead of its range reads, so the edges stand for every lead.
+        const leads = utf8EdgeBytes.filter(function(byte) {
+            return byte >= 0x80;
+        });
+        for(const first of leads) {
+            for(const second of utf8EdgeBytes) {
+                for(const third of utf8EdgeBytes) {
+                    mismatches.push(...utf8Mismatches(new Uint8Array([first, second, third])));
+                    for(const fourth of [0x41, 0x80, 0xbf, 0xc2]) {
+                        mismatches.push(...utf8Mismatches(new Uint8Array([first, second, third, fourth])));
+                    }
+                }
+            }
+        }
+        Assert.equal(mismatches, []);
+    });
+
+    Test.case(
+        'overlong forms, encoded surrogates, truncated sequences and F5 to FF each become U+FFFD as TextDecoder says',
+        function() {
+            // The bytes, how many U+FFFD they read as, and the text after those.
+            const cases: [number[], number, string][] = [
+                [[0xc0, 0x80], 2, ''],
+                [[0xe0, 0x80, 0x80], 3, ''],
+                [[0xf0, 0x80, 0x80, 0x80], 4, ''],
+                [[0xed, 0xa0, 0x80], 3, ''],
+                [[0xed, 0xbf, 0xbf], 3, ''],
+                [[0xf4, 0x90, 0x80, 0x80], 4, ''],
+                [[0xe2, 0x82], 1, ''],
+                [[0xf0, 0x9f, 0x98, 0x41], 1, 'A'],
+                [[0xf5, 0xf6, 0xff, 0x41], 3, 'A'],
+            ];
+            const mismatches: string[] = [];
+            for(const [bytes, replacements, after] of cases) {
+                const expected = String.fromCharCode(0xfffd).repeat(replacements) + after;
+                Assert.equal(bytesToUtf8(new Uint8Array(bytes)), expected, byteList(new Uint8Array(bytes)));
+                mismatches.push(...utf8Mismatches(new Uint8Array(bytes)));
+            }
+            Assert.equal(mismatches, []);
+        },
+    );
+
+    Test.case('random runs of edge bytes, and text across chunks, read as TextDecoder reads them', function() {
+        const random = seededRandom(11);
+        const mismatches: string[] = [];
+        for(let trial = 0; trial < 20000; trial++) {
+            const bytes = Uint8Array.from({ length: Math.floor(random() * 12) }, function() {
+                return utf8EdgeBytes[Math.floor(random() * utf8EdgeBytes.length)] ?? 0;
+            });
+            mismatches.push(...utf8Mismatches(bytes));
+        }
+        // Random bytes put characters of every length, and bytes that aren't UTF-8, across the chunks' edges.
+        for(const length of [0x8000 - 1, 0x8000, 0x8000 * 3 + 5]) {
+            const bytes = Uint8Array.from({ length }, function() {
+                return Math.floor(random() * 256);
+            });
+            mismatches.push(...utf8Mismatches(bytes));
+        }
+        Assert.equal(mismatches, []);
+    });
+
+    Test.case('text, lone surrogates among it, encodes as TextEncoder encodes it, and measures as long', function() {
+        const codeUnits = [
+            0x41, 0x7f, 0x80, 0x7ff, 0x800, 0xd7ff, 0xd800, 0xdbff, 0xdc00, 0xdfff, 0xe000, 0xfeff, 0xffff,
+        ];
+        const encoder = new TextEncoder();
+        const random = seededRandom(13);
+        const mismatches: string[] = [];
+        for(let trial = 0; trial < 20000; trial++) {
+            const text = String.fromCharCode(
+                ...Array.from({ length: Math.floor(random() * 6) }, function() {
+                    return codeUnits[Math.floor(random() * codeUnits.length)] ?? 0;
+                }),
+            );
+            const platform = byteList(encoder.encode(text));
+            if(byteList(utf8ToBytes(text)) !== platform || utf8ByteLength(text) !== encoder.encode(text).length) {
+                mismatches.push(JSON.stringify(text));
+            }
+        }
+        Assert.equal(mismatches, []);
+        Assert.equal(byteList(utf8ToBytes('a\uD800')), '61 ef bf bd');
+        Assert.equal(byteList(utf8ToBytes('\uDC00😀')), 'ef bf bd f0 9f 98 80');
+    });
+});
+
+Test.group('UTF-16 little-endian against the platform', function() {
+    Test.case('lone surrogates, odd lengths and a byte order mark read as TextDecoder reads them', function() {
+        const pieces = [0x00, 0x41, 0xd8, 0xdb, 0xdc, 0xdf, 0xfe, 0xff];
+        const decoder = new TextDecoder('utf-16le');
+        const random = seededRandom(17);
+        const mismatches: string[] = [];
+        for(let trial = 0; trial < 20000; trial++) {
+            const bytes = Uint8Array.from({ length: Math.floor(random() * 9) }, function() {
+                return pieces[Math.floor(random() * pieces.length)] ?? 0;
+            });
+            if(bytesToUtf16LittleEndian(bytes) !== decoder.decode(bytes)) {
+                mismatches.push(byteList(bytes));
+            }
+        }
+        const large = Uint8Array.from({ length: 0x10000 * 2 + 3 }, function() {
+            return Math.floor(random() * 256);
+        });
+        if(bytesToUtf16LittleEndian(large) !== decoder.decode(large)) mismatches.push('large');
+        Assert.equal(mismatches, []);
+        Assert.equal(
+            bytesToUtf16LittleEndian(new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x00, 0xd8])),
+            `A${String.fromCharCode(0xfffd)}`,
+        );
+    });
 });

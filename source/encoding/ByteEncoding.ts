@@ -1,9 +1,14 @@
 /**
- * Web-standard byte/string codecs built on `atob`/`btoa`, available in
- * every runtime (Cloudflare Workers, Node, browsers) with no `Buffer`
- * global and no `nodejs_compat`. The `base64*` helpers use the standard
- * alphabet with padding; the `base64Url*` helpers use the URL-safe
- * alphabet without it.
+ * Byte and string codecs written in plain TypeScript over `Uint8Array`: Base64, Base64 URL, hex, UTF-8, UTF-16
+ * little-endian and latin1. They call no platform codec (no `atob`, `btoa`, `TextEncoder`, `TextDecoder` or
+ * `Buffer`), so they read the same in every runtime (Cloudflare Workers, Node, browsers) and Adamic needs no
+ * platform codec to compile them, and each answers what the platform call it stands in for answers, byte for byte,
+ * malformed input included.
+ * The `base64*` helpers use the standard alphabet with padding; the `base64Url*` helpers use the URL-safe alphabet
+ * without it.
+ *
+ * The platform's UTF-8 and UTF-16 readers are native and several times faster on large inputs; ByteEncoding.test.ts
+ * holds these to the platform's answers, and the speed is the price of one implementation every runtime shares.
  *
  * These live on the floor because runtime-neutral is the floor's definition, not
  * a property one consumer happens to need. They arrived from base, where the
@@ -26,12 +31,149 @@ function toUint8Array(input: ArrayBuffer | ArrayBufferView): Uint8Array {
     return new Uint8Array(input);
 }
 
-// Encodes text as UTF-8 bytes. The replacement for `Buffer.from(text)`.
+// How many code units go to `String.fromCharCode` at once: large enough to keep the call count low on a
+// multi-megabyte input, small enough to stay well under every engine's limit on spread arguments.
+const textChunkCodeUnits = 0x8000;
+
+/*
+ * A chunk to write code units into, sized to the most the text can need up to a whole chunk, since a call reading a
+ * few bytes is common and shouldn't fill a whole chunk's array. Text is written a chunk at a time because one string
+ * append per character is millions of appends on a large input.
+ */
+function emptyCodeUnits(most: number): number[] {
+    return new Array<number>(Math.min(most, textChunkCodeUnits)).fill(0);
+}
+
+// A chunk's code units as text, made by one `String.fromCharCode`, and a last chunk not full by a copy of its filled part.
+function textFromCodeUnits(codeUnits: number[], count: number): string {
+    if(count === codeUnits.length) {
+        return String.fromCharCode(...codeUnits);
+    }
+    return String.fromCharCode(...codeUnits.slice(0, count));
+}
+
+function characterCodes(characters: string): number[] {
+    const codes: number[] = [];
+    for(let index = 0; index < characters.length; index++) {
+        codes.push(characters.charCodeAt(index));
+    }
+    return codes;
+}
+
+// The Base64 alphabets, in value order, so a character's index is its six bits.
+const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const base64Codes = characterCodes(base64Alphabet);
+const base64UrlCodes = characterCodes(base64UrlAlphabet);
+const equalsSignCode = 0x3d;
+
+// Each character code's six bits, by code, with 0xFF for a code outside the alphabets.
+function base64Values(alphabets: readonly string[]): Uint8Array {
+    const values = new Uint8Array(256).fill(0xff);
+    for(const alphabet of alphabets) {
+        for(let index = 0; index < alphabet.length; index++) {
+            values[alphabet.charCodeAt(index)] = index;
+        }
+    }
+    return values;
+}
+
+const standardBase64Values = base64Values([base64Alphabet]);
+// Base64 URL is read as atob reads it once `-` and `_` are swapped back to `+` and `/`, so all four characters read.
+const urlBase64Values = base64Values([base64Alphabet, base64UrlAlphabet]);
+
+const hexCodes = characterCodes('0123456789abcdef');
+
+// Each hex digit's value by character code, in either case, with 0xFF for a character that isn't one.
+const hexValues = new Uint8Array(256).fill(0xff);
+for(let digit = 0; digit < 16; digit++) {
+    hexValues['0123456789abcdef'.charCodeAt(digit)] = digit;
+    hexValues['0123456789ABCDEF'.charCodeAt(digit)] = digit;
+}
+
+const replacementCharacterCode = 0xfffd;
+
+function isLowSurrogate(codeUnit: number): boolean {
+    return codeUnit >= 0xdc00 && codeUnit <= 0xdfff;
+}
+
+// How many bytes the text from a code unit on occupies as UTF-8.
+function utf8ByteLengthFrom(text: string, start: number): number {
+    let length = text.length - start;
+    for(let index = start; index < text.length; index++) {
+        const codeUnit = text.charCodeAt(index);
+        if(codeUnit < 0x80) {
+            continue;
+        }
+        if(codeUnit < 0x800) {
+            length += 1;
+        }
+        else if(codeUnit >= 0xd800 && codeUnit <= 0xdbff && isLowSurrogate(text.charCodeAt(index + 1))) {
+            // A surrogate pair is two code units and four bytes.
+            length += 2;
+            index++;
+        }
+        else {
+            // Every other code unit is three bytes, a lone surrogate among them, which is written as U+FFFD.
+            length += 2;
+        }
+    }
+    return length;
+}
+
+/*
+ * Encodes text as UTF-8 bytes, the replacement for `Buffer.from(text)`. A lone surrogate is no character, so it is
+ * written as U+FFFD (EF BF BD), as TextEncoder writes it.
+ */
 export function utf8ToBytes(text: string): Uint8Array<ArrayBuffer> {
-    // TextEncoder always allocates a fresh (non-shared) ArrayBuffer, so the
-    // cast safely narrows the over-broad ArrayBufferLike lib type to the
-    // Uint8Array<ArrayBuffer> that Web Crypto's BufferSource expects.
-    return new TextEncoder().encode(text) as Uint8Array<ArrayBuffer>;
+    // Much text is ASCII alone, a byte per code unit, so it is written in one pass on that guess, and measured only
+    // from the first code unit that isn't ASCII.
+    const asciiBytes = new Uint8Array(text.length);
+    let asciiLength = 0;
+    while(asciiLength < text.length) {
+        const codeUnit = text.charCodeAt(asciiLength);
+        if(codeUnit >= 0x80) {
+            break;
+        }
+        asciiBytes[asciiLength] = codeUnit;
+        asciiLength++;
+    }
+    if(asciiLength === text.length) {
+        return asciiBytes;
+    }
+    const bytes = new Uint8Array(asciiLength + utf8ByteLengthFrom(text, asciiLength));
+    bytes.set(asciiBytes.subarray(0, asciiLength));
+    let byteIndex = asciiLength;
+    for(let index = asciiLength; index < text.length; index++) {
+        const codeUnit = text.charCodeAt(index);
+        if(codeUnit < 0x80) {
+            bytes[byteIndex] = codeUnit;
+            byteIndex++;
+        }
+        else if(codeUnit < 0x800) {
+            bytes[byteIndex] = 0xc0 | (codeUnit >>> 6);
+            bytes[byteIndex + 1] = 0x80 | (codeUnit & 0x3f);
+            byteIndex += 2;
+        }
+        else if(codeUnit >= 0xd800 && codeUnit <= 0xdbff && isLowSurrogate(text.charCodeAt(index + 1))) {
+            const codePoint = 0x10000 + ((codeUnit - 0xd800) << 10) + (text.charCodeAt(index + 1) - 0xdc00);
+            bytes[byteIndex] = 0xf0 | (codePoint >>> 18);
+            bytes[byteIndex + 1] = 0x80 | ((codePoint >>> 12) & 0x3f);
+            bytes[byteIndex + 2] = 0x80 | ((codePoint >>> 6) & 0x3f);
+            bytes[byteIndex + 3] = 0x80 | (codePoint & 0x3f);
+            byteIndex += 4;
+            index++;
+        }
+        else {
+            // Every other code unit is three bytes, and a lone surrogate among them is written as U+FFFD.
+            const writtenCodeUnit = codeUnit >= 0xd800 && codeUnit <= 0xdfff ? replacementCharacterCode : codeUnit;
+            bytes[byteIndex] = 0xe0 | (writtenCodeUnit >>> 12);
+            bytes[byteIndex + 1] = 0x80 | ((writtenCodeUnit >>> 6) & 0x3f);
+            bytes[byteIndex + 2] = 0x80 | (writtenCodeUnit & 0x3f);
+            byteIndex += 3;
+        }
+    }
+    return bytes;
 }
 
 /**
@@ -43,23 +185,131 @@ export function utf8ToBytes(text: string): Uint8Array<ArrayBuffer> {
  * counting a size should not have to read an allocation to see that.
  */
 export function utf8ByteLength(text: string): number {
-    return new TextEncoder().encode(text).length;
+    return utf8ByteLengthFrom(text, 0);
+}
+
+// Decodes Base64 with no whitespace and its padding where it belongs, the shape nearly every input has, in one pass.
+// Anything else answers undefined, for the forgiving reader to decode or refuse.
+function decodeUnbrokenBase64(text: string, values: Uint8Array): Uint8Array<ArrayBuffer> | undefined {
+    let dataLength = text.length;
+    if(dataLength % 4 === 0 && text.charCodeAt(dataLength - 1) === equalsSignCode) {
+        dataLength -= text.charCodeAt(dataLength - 2) === equalsSignCode ? 2 : 1;
+    }
+    if(dataLength % 4 === 1) {
+        return undefined;
+    }
+    const bytes = new Uint8Array((dataLength * 3) >> 2);
+    const wholeGroupsEnd = dataLength - (dataLength % 4);
+    let byteIndex = 0;
+    for(let index = 0; index < wholeGroupsEnd; index += 4) {
+        // A code past the table's end is outside the alphabet too.
+        const first = values[text.charCodeAt(index)] ?? 0xff;
+        const second = values[text.charCodeAt(index + 1)] ?? 0xff;
+        const third = values[text.charCodeAt(index + 2)] ?? 0xff;
+        const fourth = values[text.charCodeAt(index + 3)] ?? 0xff;
+        if(((first | second | third | fourth) & 0x80) !== 0) {
+            return undefined;
+        }
+        const group = (first << 18) | (second << 12) | (third << 6) | fourth;
+        bytes[byteIndex] = group >>> 16;
+        bytes[byteIndex + 1] = (group >>> 8) & 0xff;
+        bytes[byteIndex + 2] = group & 0xff;
+        byteIndex += 3;
+    }
+    const remaining = dataLength - wholeGroupsEnd;
+    if(remaining > 0) {
+        const first = values[text.charCodeAt(wholeGroupsEnd)] ?? 0xff;
+        const second = values[text.charCodeAt(wholeGroupsEnd + 1)] ?? 0xff;
+        const third = remaining === 3 ? (values[text.charCodeAt(wholeGroupsEnd + 2)] ?? 0xff) : 0;
+        if(((first | second | third) & 0x80) !== 0) {
+            return undefined;
+        }
+        // The bits past the last whole byte are dropped, as atob drops them, whatever they hold.
+        const group = (first << 18) | (second << 12) | (third << 6);
+        bytes[byteIndex] = group >>> 16;
+        if(remaining === 3) {
+            bytes[byteIndex + 1] = (group >>> 8) & 0xff;
+        }
+    }
+    return bytes;
+}
+
+// ASCII whitespace as forgiving Base64 skips it: tab, line feed, form feed, carriage return and space.
+function isAsciiWhitespace(code: number): boolean {
+    return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0c || code === 0x0d;
+}
+
+/*
+ * Decodes Base64 by WHATWG's forgiving rules, as atob does: whitespace anywhere is skipped, up to two `=` may end it
+ * where they complete the last group of four, and a length one past a multiple of four is refused. A refusal is the
+ * DOMException Node's atob throws, which callers narrow their catch to, with its message, found in its order: the
+ * padding from the end, then a character outside the alphabet, then the length, then padding that doesn't complete
+ * a group.
+ */
+function decodeForgivingBase64(text: string, values: Uint8Array): Uint8Array<ArrayBuffer> {
+    let dataEnd = text.length;
+    while(dataEnd > 0 && isAsciiWhitespace(text.charCodeAt(dataEnd - 1))) {
+        dataEnd--;
+    }
+    let equalsSignCount = 0;
+    if(dataEnd > 0 && text.charCodeAt(dataEnd - 1) === equalsSignCode) {
+        dataEnd--;
+        equalsSignCount = 1;
+        while(dataEnd > 0 && isAsciiWhitespace(text.charCodeAt(dataEnd - 1))) {
+            dataEnd--;
+        }
+        if(dataEnd > 0 && text.charCodeAt(dataEnd - 1) === equalsSignCode) {
+            dataEnd--;
+            equalsSignCount = 2;
+        }
+    }
+    let dataCount = 0;
+    for(let index = 0; index < dataEnd; index++) {
+        const code = text.charCodeAt(index);
+        if(isAsciiWhitespace(code)) {
+            continue;
+        }
+        if((values[code] ?? 0xff) === 0xff) {
+            throw new DOMException('Invalid character', 'InvalidCharacterError');
+        }
+        dataCount++;
+    }
+    if(dataCount % 4 === 1) {
+        throw new DOMException('The string to be decoded is not correctly encoded.', 'InvalidCharacterError');
+    }
+    if(equalsSignCount > 0 && (dataCount % 4) + equalsSignCount !== 4) {
+        throw new DOMException('Invalid character', 'InvalidCharacterError');
+    }
+    const bytes = new Uint8Array((dataCount * 3) >> 2);
+    let byteIndex = 0;
+    let bits = 0;
+    let bitCount = 0;
+    for(let index = 0; index < dataEnd && byteIndex < bytes.length; index++) {
+        const value = values[text.charCodeAt(index)] ?? 0xff;
+        if(value === 0xff) {
+            continue;
+        }
+        bits = ((bits << 6) | value) & 0xffffff;
+        bitCount += 6;
+        if(bitCount >= 8) {
+            bitCount -= 8;
+            bytes[byteIndex] = (bits >>> bitCount) & 0xff;
+            byteIndex++;
+        }
+    }
+    return bytes;
 }
 
 /**
- * Decodes a standard base64 string into raw bytes.
+ * Decodes a standard base64 string into raw bytes, as `atob` reads it.
  *
- * Stricter than the old `Buffer.from(value, 'base64')`: the input must be
- * standard, well-formed base64 (it does not accept base64url or stray
- * whitespace).
+ * Stricter than the old `Buffer.from(value, 'base64')`: it does not accept
+ * base64url, and text that isn't base64 throws the DOMException atob throws,
+ * an InvalidCharacterError. Like atob, it forgives whitespace, missing padding
+ * and nonzero bits past the last byte.
  */
 export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for(let index = 0; index < binary.length; index++) {
-        bytes[index] = binary.charCodeAt(index);
-    }
-    return bytes;
+    return decodeUnbrokenBase64(base64, standardBase64Values) ?? decodeForgivingBase64(base64, standardBase64Values);
 }
 
 /**
@@ -71,18 +321,19 @@ export function base64ToBytes(base64: string): Uint8Array<ArrayBuffer> {
  * alphabet and restoring the padding is the whole difference.
  */
 export function base64UrlToBytes(base64Url: string): Uint8Array<ArrayBuffer> {
-    const base64 = base64Url.replaceAll('-', '+').replaceAll('_', '/');
-    // atob requires the length to be a multiple of four. A remainder of 1 is
-    // not a length base64 can produce, so it is malformed rather than unpadded.
-    const remainder = base64.length % 4;
+    // A remainder of 1 is not a length base64 can produce, so it is malformed rather than unpadded.
+    const remainder = base64Url.length % 4;
     if(remainder === 1) {
         throw new Error('Invalid base64url: truncated');
     }
-    return base64ToBytes(remainder === 0 ? base64 : base64 + '='.repeat(4 - remainder));
+    // Text of the alphabet alone reads the same with its padding restored or not, so the padding, which copies the
+    // whole text, is added only for the forgiving reader.
+    return (
+        decodeUnbrokenBase64(base64Url, urlBase64Values) ??
+        decodeForgivingBase64(remainder === 0 ? base64Url : base64Url + '='.repeat(4 - remainder), urlBase64Values)
+    );
 }
 
-// The unpadded base64url alphabet, in value order, so a character's index is its six bits.
-const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const canonicalBase64UrlPattern = /^[A-Za-z0-9_-]*$/;
 
 /**
@@ -130,12 +381,8 @@ export function concatenateBytes(parts: readonly Uint8Array[]): Uint8Array<Array
         joined.set(part, offset);
         offset += part.length;
     }
-    return joined as Uint8Array<ArrayBuffer>;
+    return joined;
 }
-
-// How many bytes go to `String.fromCharCode` at once: large enough to keep the call count low on a
-// multi-megabyte image, small enough to stay well under every engine's limit on spread arguments.
-const binaryStringChunkBytes = 0x8000;
 
 /**
  * Reads raw bytes as ASCII, one character per byte.
@@ -151,64 +398,124 @@ const binaryStringChunkBytes = 0x8000;
  */
 export function bytesToAscii(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
-    const textChunks: string[] = [];
-    for(let offset = 0; offset < bytes.length; offset += binaryStringChunkBytes) {
-        textChunks.push(String.fromCharCode(...bytes.subarray(offset, offset + binaryStringChunkBytes)));
+    const chunks: string[] = [];
+    const codeUnits = emptyCodeUnits(bytes.length);
+    // A chunk of bytes at a time, read by index, which V8 runs several times faster here than a for-of over the bytes.
+    for(let chunkStart = 0; chunkStart < bytes.length; chunkStart += codeUnits.length) {
+        const chunkEnd = Math.min(chunkStart + codeUnits.length, bytes.length);
+        for(let index = chunkStart; index < chunkEnd; index++) {
+            // Every index is below the length, so a byte is always there.
+            codeUnits[index - chunkStart] = bytes[index] ?? 0;
+        }
+        chunks.push(textFromCodeUnits(codeUnits, chunkEnd - chunkStart));
     }
-    return textChunks.join('');
+    return chunks.join('');
+}
+
+/*
+ * Encodes bytes as Base64 in the alphabet given, three bytes to four characters, with `=` padding the last group to
+ * four when asked. Chunks hold whole groups, since every chunk's length is a multiple of four.
+ */
+function encodeBase64(bytes: Uint8Array, alphabetCodes: readonly number[], padded: boolean): string {
+    const chunks: string[] = [];
+    const codeUnits = emptyCodeUnits(Math.ceil(bytes.length / 3) * 4);
+    const wholeGroupsEnd = bytes.length - (bytes.length % 3);
+    let count = 0;
+    // Every index read is below the length and every six bits a place in the alphabet, so no `?? 0` here is ever taken.
+    for(let index = 0; index < wholeGroupsEnd; index += 3) {
+        const group = ((bytes[index] ?? 0) << 16) | ((bytes[index + 1] ?? 0) << 8) | (bytes[index + 2] ?? 0);
+        codeUnits[count] = alphabetCodes[group >>> 18] ?? 0;
+        codeUnits[count + 1] = alphabetCodes[(group >>> 12) & 0x3f] ?? 0;
+        codeUnits[count + 2] = alphabetCodes[(group >>> 6) & 0x3f] ?? 0;
+        codeUnits[count + 3] = alphabetCodes[group & 0x3f] ?? 0;
+        count += 4;
+        if(count === codeUnits.length) {
+            chunks.push(String.fromCharCode(...codeUnits));
+            count = 0;
+        }
+    }
+    const remaining = bytes.length - wholeGroupsEnd;
+    if(remaining > 0) {
+        const group =
+            ((bytes[wholeGroupsEnd] ?? 0) << 16) | (remaining === 2 ? (bytes[wholeGroupsEnd + 1] ?? 0) << 8 : 0);
+        codeUnits[count] = alphabetCodes[group >>> 18] ?? 0;
+        codeUnits[count + 1] = alphabetCodes[(group >>> 12) & 0x3f] ?? 0;
+        count += 2;
+        if(remaining === 2) {
+            codeUnits[count] = alphabetCodes[(group >>> 6) & 0x3f] ?? 0;
+            count++;
+        }
+        if(padded) {
+            while(count % 4 !== 0) {
+                codeUnits[count] = equalsSignCode;
+                count++;
+            }
+        }
+    }
+    if(count > 0) {
+        chunks.push(textFromCodeUnits(codeUnits, count));
+    }
+    return chunks.join('');
 }
 
 /**
  * Encodes raw bytes into a standard base64 string.
  *
- * Builds the binary string a chunk at a time rather than a byte at a time, because callers hand
- * this whole images and audio files, and one string append per byte made a few megabytes noticeably
- * slow where the `Buffer` it replaced was native.
+ * Builds the text a chunk at a time rather than a character at a time, because callers hand
+ * this whole images and audio files, and one string append per character made a few megabytes
+ * noticeably slow.
  */
 export function bytesToBase64(input: ArrayBuffer | ArrayBufferView): string {
-    const bytes = toUint8Array(input);
-    const binaryChunks: string[] = [];
-    for(let offset = 0; offset < bytes.length; offset += binaryStringChunkBytes) {
-        binaryChunks.push(String.fromCharCode(...bytes.subarray(offset, offset + binaryStringChunkBytes)));
-    }
-    return btoa(binaryChunks.join(''));
+    return encodeBase64(toUint8Array(input), base64Codes, true);
 }
 
 // Encodes raw bytes as base64url, without padding.
 export function bytesToBase64Url(input: ArrayBuffer | ArrayBufferView): string {
-    return bytesToBase64(input).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    return encodeBase64(toUint8Array(input), base64UrlCodes, false);
 }
 
 // Encodes raw bytes into a lowercase hex string.
 export function bytesToHex(input: ArrayBuffer | ArrayBufferView): string {
     const bytes = toUint8Array(input);
-    let hex = '';
-    for(const byte of bytes) {
-        hex += byte.toString(16).padStart(2, '0');
+    const chunks: string[] = [];
+    const codeUnits = emptyCodeUnits(bytes.length * 2);
+    const bytesPerChunk = codeUnits.length / 2;
+    // A chunk of bytes at a time, read by index, which V8 runs several times faster here than a for-of over the bytes.
+    for(let chunkStart = 0; chunkStart < bytes.length; chunkStart += bytesPerChunk) {
+        const chunkEnd = Math.min(chunkStart + bytesPerChunk, bytes.length);
+        for(let index = chunkStart; index < chunkEnd; index++) {
+            // Every index is below the length and every nibble a digit's place, so no `?? 0` here is ever taken.
+            const byte = bytes[index] ?? 0;
+            const place = (index - chunkStart) * 2;
+            codeUnits[place] = hexCodes[byte >>> 4] ?? 0;
+            codeUnits[place + 1] = hexCodes[byte & 0x0f] ?? 0;
+        }
+        chunks.push(textFromCodeUnits(codeUnits, (chunkEnd - chunkStart) * 2));
     }
-    return hex;
+    return chunks.join('');
 }
 
 /**
- * Decodes a lowercase/uppercase hex string into raw bytes — the inverse
+ * Decodes a lowercase or uppercase hex string into raw bytes, the inverse
  * of {@link bytesToHex}.
  *
  * Stricter than the old `Buffer.from(value, 'hex')`, which silently
  * stops at the first invalid character: this throws on an odd length or
- * any non-hex character. (Note `parseInt` alone is not enough here —
- * `parseInt('1g', 16)` returns `1` rather than `NaN`, so the input is
- * validated up front.)
+ * any non-hex character.
  */
 export function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
     if(hex.length % 2 !== 0) {
         throw new Error(`Invalid hex string length: ${hex.length}`);
     }
-    if(!/^[0-9a-fA-F]*$/.test(hex)) {
-        throw new Error(`Invalid hex string: ${hex}`);
-    }
     const bytes = new Uint8Array(hex.length / 2);
     for(let index = 0; index < bytes.length; index++) {
-        bytes[index] = parseInt(hex.substring(index * 2, index * 2 + 2), 16);
+        // A code past the table's end isn't a digit either.
+        const high = hexValues[hex.charCodeAt(index * 2)] ?? 0xff;
+        const low = hexValues[hex.charCodeAt(index * 2 + 1)] ?? 0xff;
+        if(((high | low) & 0xf0) !== 0) {
+            throw new Error(`Invalid hex string: ${hex}`);
+        }
+        bytes[index] = (high << 4) | low;
     }
     return bytes;
 }
@@ -257,28 +564,117 @@ export interface Utf8ReadingOptionsInterface {
     readonly byteOrderMark?: Utf8ByteOrderMarkType;
 }
 
-// A decoder, named by what the TextDecoder class makes rather than by an interface of the same name: @types/node 24
-// with no DOM lib declares TextDecoder as a value only, so the name alone doesn't compile as a type there.
-type Utf8DecoderType = InstanceType<typeof TextDecoder>;
-
-// One decoder per pair of options, made on first use. A decoder holds no state between calls that don't stream, so
-// one serves every call.
-const utf8Decoders = new Map<string, Utf8DecoderType>();
-
-function utf8Decoder(invalidBytes: Utf8InvalidBytesType, byteOrderMark: Utf8ByteOrderMarkType): Utf8DecoderType {
-    const key = `${invalidBytes} ${byteOrderMark}`;
-    const cached = utf8Decoders.get(key);
-    if(cached !== undefined) {
-        return cached;
+/*
+ * Decodes UTF-8 by WHATWG's rules, as TextDecoder does. A byte that can't start a character, and a sequence cut short
+ * by a byte that can't continue it or by the end, each become one U+FFFD, and the byte that cut it short is read again
+ * as a start. The second byte's allowed range refuses overlong forms, encoded surrogates and code points past U+10FFFF
+ * where they begin. Refusing answers undefined at the first such byte instead.
+ */
+function decodeUtf8(
+    bytes: Uint8Array,
+    invalidBytes: Utf8InvalidBytesType,
+    byteOrderMark: Utf8ByteOrderMarkType,
+): string | undefined {
+    const chunks: string[] = [];
+    // A byte is at most one code unit, since a character of two code units takes four bytes.
+    const codeUnits = emptyCodeUnits(bytes.length);
+    let count = 0;
+    let index = 0;
+    if(byteOrderMark === 'Drop' && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+        index = 3;
     }
-    // fatal and ignoreBOM are the platform's spelling. fatal makes a bad byte throw instead of becoming U+FFFD, and
-    // ignoreBOM, despite its name, keeps a byte order mark as a character instead of dropping it.
-    const decoder = new TextDecoder('utf-8', {
-        fatal: invalidBytes === 'Refuse',
-        ignoreBOM: byteOrderMark === 'Keep',
-    });
-    utf8Decoders.set(key, decoder);
-    return decoder;
+    while(index < bytes.length) {
+        // A character is at most two code units, so a chunk with room for fewer is made into text first.
+        if(count > 0 && count + 2 > codeUnits.length) {
+            chunks.push(textFromCodeUnits(codeUnits, count));
+            count = 0;
+        }
+        // Every index read is below the length, so no `?? 0` in this loop is ever taken.
+        const lead = bytes[index] ?? 0;
+        index++;
+        if(lead < 0x80) {
+            codeUnits[count] = lead;
+            count++;
+            // ASCII comes in runs, read here without the checks a longer character needs, up to the chunk's end.
+            const runEnd = Math.min(bytes.length, index + codeUnits.length - count);
+            while(index < runEnd) {
+                const byte = bytes[index] ?? 0;
+                if(byte >= 0x80) {
+                    break;
+                }
+                codeUnits[count] = byte;
+                count++;
+                index++;
+            }
+            continue;
+        }
+        // A continuation byte, C0 and C1 (which could only start an overlong form), and F5 to FF start no character.
+        if(lead < 0xc2 || lead > 0xf4) {
+            if(invalidBytes === 'Refuse') {
+                return undefined;
+            }
+            codeUnits[count] = replacementCharacterCode;
+            count++;
+            continue;
+        }
+        // The lead says how many bytes follow it and carries the code point's high bits, fewer the more bytes follow.
+        let needed = 3;
+        if(lead <= 0xdf) {
+            needed = 1;
+        }
+        else if(lead <= 0xef) {
+            needed = 2;
+        }
+        let codePoint = lead & (0x3f >> needed);
+        // Four leads narrow the second byte's range, which refuses an overlong form (E0, F0), an encoded surrogate
+        // (ED) and a code point past U+10FFFF (F4) at the byte where it begins.
+        let lower = 0x80;
+        let upper = 0xbf;
+        if(lead === 0xe0) {
+            lower = 0xa0;
+        }
+        else if(lead === 0xf0) {
+            lower = 0x90;
+        }
+        else if(lead === 0xed) {
+            upper = 0x9f;
+        }
+        else if(lead === 0xf4) {
+            upper = 0x8f;
+        }
+        let seen = 0;
+        while(seen < needed && index < bytes.length) {
+            const next = bytes[index] ?? 0;
+            if(next < lower || next > upper) {
+                break;
+            }
+            codePoint = (codePoint << 6) | (next & 0x3f);
+            lower = 0x80;
+            upper = 0xbf;
+            seen++;
+            index++;
+        }
+        if(seen < needed) {
+            if(invalidBytes === 'Refuse') {
+                return undefined;
+            }
+            codeUnits[count] = replacementCharacterCode;
+            count++;
+        }
+        else if(codePoint > 0xffff) {
+            codeUnits[count] = 0xd800 + ((codePoint - 0x10000) >>> 10);
+            codeUnits[count + 1] = 0xdc00 + ((codePoint - 0x10000) & 0x3ff);
+            count += 2;
+        }
+        else {
+            codeUnits[count] = codePoint;
+            count++;
+        }
+    }
+    if(count > 0) {
+        chunks.push(textFromCodeUnits(codeUnits, count));
+    }
+    return chunks.join('');
 }
 
 /**
@@ -317,20 +713,10 @@ export function bytesToUtf8(
 ): string | undefined {
     const bytes = toUint8Array(input);
     if(typeof startOrOptions === 'object') {
-        const decoder = utf8Decoder(startOrOptions.invalidBytes ?? 'Replace', startOrOptions.byteOrderMark ?? 'Drop');
-        try {
-            return decoder.decode(bytes);
-        }
-        catch(error) {
-            // A decoder that refuses says bytes that aren't UTF-8 with a TypeError, and its decode is all the try holds.
-            if(error instanceof TypeError) {
-                return undefined;
-            }
-            throw error;
-        }
+        return decodeUtf8(bytes, startOrOptions.invalidBytes ?? 'Replace', startOrOptions.byteOrderMark ?? 'Drop');
     }
     const slice = startOrOptions === undefined && end === undefined ? bytes : bytes.subarray(startOrOptions, end);
-    return utf8Decoder('Replace', 'Drop').decode(slice);
+    return decodeUtf8(slice, 'Replace', 'Drop');
 }
 
 /**
@@ -350,11 +736,65 @@ export function base64UrlToUtf8(base64Url: string): string {
  * Named for the byte order rather than for `utf16` alone, because the opposite
  * order is a different decoding of the same bytes and silently produces
  * plausible-looking mojibake rather than an error.
+ *
+ * Reads by WHATWG's rules, as `TextDecoder('utf-16le')` does: a surrogate without
+ * its partner becomes U+FFFD, an odd last byte or a lead surrogate at the end
+ * becomes one U+FFFD, and a byte order mark at the start is dropped.
  */
 export function bytesToUtf16LittleEndian(input: ArrayBuffer | ArrayBufferView, start?: number, end?: number): string {
     const bytes = toUint8Array(input);
     const slice = start === undefined && end === undefined ? bytes : bytes.subarray(start, end);
-    return new TextDecoder('utf-16le').decode(slice);
+    const chunks: string[] = [];
+    const codeUnits = emptyCodeUnits(slice.length >> 1);
+    let count = 0;
+    let index = slice[0] === 0xff && slice[1] === 0xfe ? 2 : 0;
+    // The lead surrogate read last, held for the code unit after it, or -1 when none is held.
+    let leadSurrogate = -1;
+    for(; index + 1 < slice.length; index += 2) {
+        // A held lead surrogate that turns out to be alone is written with the code unit after it, two at once.
+        if(count > 0 && count + 2 > codeUnits.length) {
+            chunks.push(textFromCodeUnits(codeUnits, count));
+            count = 0;
+        }
+        // Both indexes are below the length, so neither `?? 0` is ever taken.
+        const codeUnit = (slice[index] ?? 0) | ((slice[index + 1] ?? 0) << 8);
+        // Most code units are no surrogate and follow none, so they are written before any surrogate check.
+        if(leadSurrogate === -1 && (codeUnit < 0xd800 || codeUnit > 0xdfff)) {
+            codeUnits[count] = codeUnit;
+            count++;
+            continue;
+        }
+        if(leadSurrogate !== -1) {
+            if(isLowSurrogate(codeUnit)) {
+                codeUnits[count] = leadSurrogate;
+                codeUnits[count + 1] = codeUnit;
+                count += 2;
+                leadSurrogate = -1;
+                continue;
+            }
+            codeUnits[count] = replacementCharacterCode;
+            count++;
+            leadSurrogate = -1;
+        }
+        if(codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
+            leadSurrogate = codeUnit;
+        }
+        else if(isLowSurrogate(codeUnit)) {
+            codeUnits[count] = replacementCharacterCode;
+            count++;
+        }
+        else {
+            codeUnits[count] = codeUnit;
+            count++;
+        }
+    }
+    if(count > 0) {
+        chunks.push(textFromCodeUnits(codeUnits, count));
+    }
+    if(leadSurrogate !== -1 || index < slice.length) {
+        chunks.push(String.fromCharCode(replacementCharacterCode));
+    }
+    return chunks.join('');
 }
 
 /**
