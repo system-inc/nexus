@@ -7,11 +7,11 @@ export class StopWatch {
 
     /**
      * Creates a new instance of a StopWatch.
-     * @param startTime Optional start time for the StopWatch.
+     * @param startTimeInMilliseconds Optional start time for the StopWatch.
      */
-    constructor(startTime?: number) {
-        if(startTime) {
-            this.startTime = startTime;
+    constructor(startTimeInMilliseconds?: number) {
+        if(startTimeInMilliseconds) {
+            this.startTime = startTimeInMilliseconds;
         }
     }
 
@@ -20,43 +20,33 @@ export class StopWatch {
      * This method isn't required if you pass in a start time in the constructor.
      * You can optionally pass in a start time to override the current start time.
      */
-    start(startTime?: number) {
-        if(!startTime) {
-            this.startTime = performance.now();
-        }
-        else {
-            this.startTime = startTime;
-        }
+    start(startTimeInMilliseconds?: number) {
+        this.startTime = startTimeInMilliseconds ?? performance.now();
     }
 
     /**
      * Stops the StopWatch.
      * You can optionally pass in a stop time to override the current stop time.
      */
-    stop(name: string, stopTime?: number) {
+    stop(name: string, stopTimeInMilliseconds?: number) {
         this.lastSplit = name;
-        if(!stopTime) {
-            this.stopTime = performance.now();
-        }
-        else {
-            this.stopTime = stopTime;
-        }
+        this.stopTime = stopTimeInMilliseconds ?? performance.now();
     }
 
     /**
      * Adds a split to the StopWatch.
      * @param name The name of the split.
-     * @param time An optional time to override the current time.
+     * @param timeInMilliseconds An optional time to override the current time.
      */
-    split(name: string, time: number = performance.now()): void {
-        this.splits.push({ name, time });
+    split(name: string, timeInMilliseconds: number = performance.now()): void {
+        this.splits.push({ name, time: timeInMilliseconds });
     }
 
     /**
      * Get the duration of a split by comparing it to the previous split.
      * @param name The name of the split.
      */
-    getSplitDuration(name: string): number {
+    splitDurationInMilliseconds(name: string): number {
         const splitIndex = this.splits.findIndex((split) => split.name === name);
         const split = this.splits[splitIndex];
         if(!split) {
@@ -76,7 +66,7 @@ export class StopWatch {
      * @param startSplit The name of the start split.
      * @param endSplit The name of the end split.
      */
-    getDurationBetweenSplits(startSplit: string, endSplit: string): number {
+    durationBetweenSplitsInMilliseconds(startSplit: string, endSplit: string): number {
         // The last split matching each name wins, which is what the original
         // index scan did by overwriting as it went.
         let startTime = this.splits[0]?.time ?? this.startTime;
@@ -96,13 +86,18 @@ export class StopWatch {
      * Get the total elapsed time to a split.
      * @param name The name of the split.
      */
-    getElapsedTimeToSplit(name: string): number {
+    elapsedToSplitInMilliseconds(name: string): number {
         const split = this.splits.find((candidate) => candidate.name === name);
         return split ? split.time - this.startTime : 0;
     }
 
-    // Get the total elapsed time.
-    getTotalElapsedTime(): number {
+    // Milliseconds from the most recent start to the current instant on the monotonic clock.
+    elapsedSinceStartInMilliseconds(): number {
+        return performance.now() - this.startTime;
+    }
+
+    // Milliseconds from the most recent start to the recorded stop.
+    elapsedAtStopInMilliseconds(): number {
         return this.stopTime - this.startTime;
     }
 

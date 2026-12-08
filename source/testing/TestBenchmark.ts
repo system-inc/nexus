@@ -1,5 +1,8 @@
 // What a benchmark's body loops on, handed to it by Test.benchmark in Test.ts.
 
+// Dependencies - Nexus
+import { StopWatch } from '@nexus/source/time/StopWatch';
+
 // How long a timed benchmark loops for.
 const benchmarkMilliseconds = 1000;
 
@@ -11,8 +14,8 @@ const benchmarkMilliseconds = 1000;
 export class TestBenchmark {
     private readonly timing: boolean;
     private loops = 0;
-    private startedAt: number | undefined;
-    private endedAt: number | undefined;
+    private readonly stopWatch = new StopWatch();
+    private elapsedMilliseconds: number | undefined;
 
     constructor(timing: boolean) {
         this.timing = timing;
@@ -20,24 +23,26 @@ export class TestBenchmark {
 
     // Whether to run the body once more: the first call starts the clock, and the last stops it.
     loop(): boolean {
-        const now = performance.now();
-        this.startedAt ??= now;
-        const goOn = this.timing ? now - this.startedAt < benchmarkMilliseconds || this.loops === 0 : this.loops === 0;
-        if(goOn) {
-            this.loops++;
+        if(this.loops === 0) {
+            this.stopWatch.start();
         }
         else {
-            this.endedAt ??= now;
+            const elapsed = this.stopWatch.elapsedSinceStartInMilliseconds();
+            if(!this.timing || elapsed >= benchmarkMilliseconds) {
+                this.elapsedMilliseconds ??= elapsed;
+                return false;
+            }
         }
-        return goOn;
+        this.loops++;
+        return true;
     }
 
     // What one loop took, in words, or undefined when the body never finished looping.
     said(): string | undefined {
-        if(this.startedAt === undefined || this.endedAt === undefined || this.loops === 0) {
+        if(this.elapsedMilliseconds === undefined) {
             return undefined;
         }
-        const nanoseconds = ((this.endedAt - this.startedAt) * 1_000_000) / this.loops;
+        const nanoseconds = (this.elapsedMilliseconds * 1_000_000) / this.loops;
         return `${String(this.loops)} loops, ${nanoseconds.toFixed(0)} ns a loop`;
     }
 }
