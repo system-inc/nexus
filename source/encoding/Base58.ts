@@ -12,7 +12,7 @@
 
 // Dependencies - Nexus
 import { bytesAreEqual, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256Double } from '@nexus/source/security/cryptography/Hash';
+import { sha256Double } from '@nexus/source/encoding/hashing/Hash';
 
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 // Each character's value, or -1 for a character outside the alphabet.

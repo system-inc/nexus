@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 // Calls a write handed on without the object it came from, as a runner that takes only the function does.

@@ -5,9 +5,9 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { File } from '@nexus/source/file-system/File';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 import { Run } from '@nexus/source/system/Run';
 import { compareCodePoints } from '@nexus/source/text/String';
 import { isRelativePath } from '@nexus/source/validation/StringForm';

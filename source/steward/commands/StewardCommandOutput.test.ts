@@ -4,13 +4,13 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import { LineGuard, writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
 import { runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 

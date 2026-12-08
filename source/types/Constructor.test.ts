@@ -16,7 +16,7 @@ import { isObjectRecord } from '@nexus/source/validation/Guard';
 const generatorFunction = function*() {
     // Empty: read for its constructor, never run
 }.constructor as ConstructorType;
-const asyncFunction = async function() {
+const asynchronousFunction = async function() {
     // Empty: read for its constructor, never run
 }.constructor as ConstructorType;
 
@@ -408,7 +408,7 @@ Test.group('Constructor', function() {
                 Assert.equal(isConstructor(Function), false);
                 // GeneratorFunction and AsyncFunction are actually valid constructors
                 Assert.equal(isConstructor(generatorFunction), true);
-                Assert.equal(isConstructor(asyncFunction), true);
+                Assert.equal(isConstructor(asynchronousFunction), true);
             });
         });
     });

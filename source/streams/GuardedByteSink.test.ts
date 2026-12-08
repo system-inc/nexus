@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import { GuardedByteSink } from '@nexus/source/encoding/GuardedByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import { GuardedByteSink } from '@nexus/source/streams/GuardedByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 // A sink that keeps what it is given, and throws on the writes whose numbers, counted from 1, are in throwsOn.

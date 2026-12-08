@@ -50,6 +50,13 @@ function runTestFile(
     // The run is a node:test run of its own, not a child of this one, so the variable that marks a child is left out.
     const environment = { ...process.env };
     Reflect.deleteProperty(environment, 'NODE_TEST_CONTEXT');
+    /*
+     * tsx's disk cache off, so the planted run's seal sees only what the file left open. With the cache on, every tsx
+     * process walks the machine's whole cache folder on an unheld immediate to expire old entries, and with tens of
+     * thousands of entries and dozens of planted runs starting together, that walk is still in flight when the seal
+     * looks, and reads as the file's leak.
+     */
+    environment.TSX_DISABLE_CACHE = '1';
     for(const [variable, value] of Object.entries(variables)) {
         environment[variable] = value;
     }
@@ -188,8 +195,8 @@ const runs = {
             "Test.group('later', function() { Test.case('still runs', function() { Assert.true(true); }); });",
         ].join('\n'),
     ),
-    asyncDescribe: runPlanted(
-        'AsyncDescribe',
+    asynchronousDescribe: runPlanted(
+        'AsynchronousDescribe',
         "Test.group('async', async function() { await Promise.resolve(); Test.case('late', function() { Assert.true(true); }); });",
     ),
     closesInAfterAll: runPlanted(
@@ -667,7 +674,7 @@ void NodeTest.describe('registration fails closed', function() {
     );
 
     void NodeTest.test('an async test group fails the run', async function() {
-        const run = await runs.asyncDescribe;
+        const run = await runs.asynchronousDescribe;
         NodeAssert.equal(run.exitCode, 1);
         NodeAssert.equal(unitOutcome(run), 'Failed');
         NodeAssert.match(failureMessages(run), /has an async body/u);

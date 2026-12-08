@@ -85,7 +85,7 @@ export class TestManualClock implements ClockInterface {
 
     // Advances as advance does, letting the event loop turn after each piece of work, so the promises it settled run
     // their continuations, which may schedule more work, before the clock moves on.
-    async advanceAsync(milliseconds: number): Promise<void> {
+    async advanceAsynchronously(milliseconds: number): Promise<void> {
         const until = this.until(milliseconds);
         await turnOfTheEventLoop();
         for(let due = this.nextDue(until); due !== undefined; due = this.nextDue(until)) {

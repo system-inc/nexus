@@ -16,6 +16,7 @@ import type { FileKindType } from '@nexus/source/file-system/File';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
+import { Machine } from '@nexus/source/system/Machine';
 
 export interface DirectoryListOptionsInterface {
     // Lists every entry below the directory, each named relative to it, as 'a/b.ts'.
@@ -69,8 +70,12 @@ export interface DirectoryInterface {
         path: string,
         options?: DirectoryRemoveOptionsInterface,
     ) => FileSystemResultType<{ readonly removed: boolean }>;
-    // Creates a new, empty directory whose path is prefix followed by six random characters, as
-    // NodePath.join(NodeOperatingSystem.tmpdir(), 'name-'), and answers its path.
+    /*
+     * Creates a new, empty directory whose path is prefix followed by six random characters, and answers its path. A
+     * bare prefix, a name with no separator in it as 'backup-', is made under the system's temporary directory, by its
+     * real path (see Machine.temporaryDirectory); a prefix with a separator, as '/work/runs/backup-', is made where it
+     * says.
+     */
     readonly createTemporary: (prefix: string) => FileSystemResultType<{ readonly path: string }>;
 }
 
@@ -141,6 +146,28 @@ function isOtherThanDirectoryThere(path: string): boolean {
 // Where the path itself must be a directory, `ENOTDIR` says it isn't one, and a recursive mkdir meets `EEXIST` only where
 // a file stands in a directory's place.
 const directoryCodeMeanings = { ENOTDIR: 'NotDirectory', EEXIST: 'NotDirectory' } as const;
+
+/*
+ * Where Directory.createTemporary makes its directory: a bare name under the system's temporary directory, so no caller
+ * joins the two by hand, and any other prefix as it is. A temporary directory the machine can't find fails in the
+ * machine's own words, as a failure to create there.
+ */
+function placedPrefix(prefix: string): FileSystemResultType<{ readonly prefix: string }> {
+    if(NodePath.basename(prefix) !== prefix) {
+        return { outcome: 'Success', prefix };
+    }
+    const temporary = Machine.temporaryDirectory();
+    if(temporary.outcome === 'Success') {
+        return { outcome: 'Success', prefix: NodePath.join(temporary.path, prefix) };
+    }
+    return fileSystemFailureOf({
+        failure: temporary.failure === 'Missing' || temporary.failure === 'Refused' ? temporary.failure : 'Other',
+        code: temporary.code,
+        operation: 'CreateTemporary',
+        path: prefix,
+        words: temporary.message,
+    });
+}
 
 export const Directory: DirectoryInterface = {
     list: function(
@@ -291,16 +318,20 @@ export const Directory: DirectoryInterface = {
         }
     },
     createTemporary: function(prefix: string): FileSystemResultType<{ readonly path: string }> {
-        const refusal = fileSystemPolicyRefusal('Write', 'Directory.createTemporary', 'CreateTemporary', prefix);
+        const placed = placedPrefix(prefix);
+        if(placed.outcome === 'Failure') {
+            return placed;
+        }
+        const refusal = fileSystemPolicyRefusal('Write', 'Directory.createTemporary', 'CreateTemporary', placed.prefix);
         if(refusal !== undefined) {
             return refusal;
         }
         try {
-            return { outcome: 'Success', path: NodeFileSystem.mkdtempSync(prefix) };
+            return { outcome: 'Success', path: NodeFileSystem.mkdtempSync(placed.prefix) };
         }
         catch(error) {
             rethrowIfBug(error);
-            return fileSystemFailure(error, 'CreateTemporary', prefix);
+            return fileSystemFailure(error, 'CreateTemporary', placed.prefix);
         }
     },
 };

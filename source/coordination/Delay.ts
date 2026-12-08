@@ -10,25 +10,63 @@
  */
 
 // Dependencies - Nexus
-import type { ClockInterface } from '@nexus/source/time/Clock';
-import { SystemClock } from '@nexus/source/time/Clock';
+import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import { SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+
+// How a delay waits.
+export interface DelayOptionsInterface {
+    // Where the wait is timed. Absent is SystemClock; a test passes a clock it moves by hand.
+    readonly clock?: ClockInterface;
+    // Ends the wait early when aborted, and lets its timer go. A caller that needs to know whether the whole duration
+    // passed reads the stop's own `aborted`, rather than catching the AbortError Node's timers/promises rejects with.
+    readonly stop?: AbortSignal;
+    /*
+     * Whether the wait keeps the process running until it ends. Absent is true, as a timer does; false lets the process
+     * end during the wait when nothing else holds it, for a wait that is only a timeout or a retry's pause, which should
+     * never be why a command lingers. A clock a test passes holds nothing either way.
+     */
+    readonly holdsProcess?: boolean;
+}
+
+// Whether delay was handed a clock where its options go, read by the clock's schedule, which no option is named.
+function isClock(clockOrOptions: ClockInterface | DelayOptionsInterface): clockOrOptions is ClockInterface {
+    return 'schedule' in clockOrOptions;
+}
 
 /**
- * Waits for a duration in milliseconds, resolving rather than blocking.
+ * Waits for a duration in milliseconds, resolving rather than blocking, or until its stop is aborted. A clock may stand
+ * in for the options, as `delay(1_000, clock)`.
  *
  * Reach for it with `await` when an async function needs a brief gap, such as yielding to the browser
  * before reading layout that depends on a paint.
  *
  * @example
  * await delay(200); // Continues 200ms later
+ * await delay(reconnectInMilliseconds, { stop: interrupted.signal });
+ * if(interrupted.signal.aborted) return;
  */
 export function delay(
     durationInMilliseconds: number,
-    // Where the wait is timed; a test passes a clock it moves by hand.
-    clock: ClockInterface = SystemClock,
+    clockOrOptions: ClockInterface | DelayOptionsInterface = {},
 ): Promise<void> {
+    const options: DelayOptionsInterface = isClock(clockOrOptions) ? { clock: clockOrOptions } : clockOrOptions;
+    const clock = options.clock ?? (options.holdsProcess === false ? UnheldSystemClock : SystemClock);
+    if(options.stop?.aborted === true) {
+        return Promise.resolve();
+    }
     return new Promise(function(resolve) {
-        clock.schedule(resolve, durationInMilliseconds);
+        // Each end lets the other go: the time passing takes the stop's listener off, and the stop cancels the timer. The
+        // listener goes on first, so a clock that runs its work at once still finds it to take off.
+        let timer: ClockTimerInterface | undefined;
+        const stopped = function(): void {
+            timer?.cancel();
+            resolve();
+        };
+        options.stop?.addEventListener('abort', stopped, { once: true });
+        timer = clock.schedule(function() {
+            options.stop?.removeEventListener('abort', stopped);
+            resolve();
+        }, durationInMilliseconds);
     });
 }
 

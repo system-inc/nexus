@@ -15,11 +15,11 @@ import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Run } from '@nexus/source/system/Run';
 
 // Which of the entry's promises a problem says it broke.

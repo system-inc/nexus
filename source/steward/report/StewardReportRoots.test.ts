@@ -3,12 +3,12 @@
 // on the machine.
 
 // Dependencies - Nexus
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { FileForm, LogForm, readReport, typedObjects } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 const root = '/work/project';

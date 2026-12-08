@@ -2,8 +2,8 @@
 // it.
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { recordIfBug } from '@nexus/source/errors/Bug';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 
 export class GuardedByteSink implements ByteSinkInterface {
     readonly inner: ByteSinkInterface;

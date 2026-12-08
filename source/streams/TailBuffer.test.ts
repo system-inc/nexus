@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { TailBuffer } from '@nexus/source/encoding/TailBuffer';
 import { Assert } from '@nexus/source/errors/Assert';
+import { TailBuffer } from '@nexus/source/streams/TailBuffer';
 import { Test } from '@nexus/source/testing/Test';
 
 const textEncoder = new TextEncoder();

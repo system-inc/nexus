@@ -3,7 +3,6 @@
 // than hang the suite.
 
 // Dependencies - Nexus
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
@@ -19,6 +18,7 @@ import type { PhaseType } from '@nexus/source/steward/report/StewardReportObject
 import type { ReadObjectInterface } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { ReadReportType } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 

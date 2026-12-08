@@ -3,10 +3,10 @@
 
 // Dependencies - Nexus
 import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import type { TailBuffer } from '@nexus/source/encoding/TailBuffer';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { TailBuffer } from '@nexus/source/streams/TailBuffer';
 
 // How long a line runTool holds back while it waits for the line to end. A root split across two writes is taken out
 // only once the line is whole, and a line longer than this is passed on as it stands.

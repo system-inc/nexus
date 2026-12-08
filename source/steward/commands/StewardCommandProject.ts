@@ -4,7 +4,6 @@
 //     process.exitCode = await run(project, process.argv.slice(2), fromProcess());
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type {
     MachineReaderInterface,
@@ -18,6 +17,7 @@ import type {
     PhaseType,
     StewardDeclaredEventInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
 // How a step says it ended when it returns: Passed, or Replayed when its verdict was read from a kept one whose every

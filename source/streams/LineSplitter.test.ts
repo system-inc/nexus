@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { LineSplitter } from '@nexus/source/encoding/LineSplitter';
 import { Assert } from '@nexus/source/errors/Assert';
+import { LineSplitter } from '@nexus/source/streams/LineSplitter';
 import { Test } from '@nexus/source/testing/Test';
 
 const textEncoder = new TextEncoder();

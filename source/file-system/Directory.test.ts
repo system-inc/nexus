@@ -8,6 +8,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Test } from '@nexus/source/testing/Test';
@@ -350,6 +351,37 @@ Test.group('Directory', function() {
                 failure: 'Missing',
                 message: `cannot create a temporary directory at ${prefix}: no such file`,
                 path: prefix,
+                code: 'ENOENT',
+            });
+        });
+
+        Test.case(
+            "creates it under the system's temporary directory, by its real path, for a bare prefix",
+            function(testContext) {
+                const directory = testContext.temporaryDirectory();
+                const target = NodePath.join(directory, 'Target');
+                const link = NodePath.join(directory, 'Link');
+                Assert.succeeded(Directory.create(target));
+                Assert.succeeded(File.createSymbolicLink(target, link));
+                testContext.setEnvironmentVariable('TMPDIR', link);
+
+                const made = Directory.createTemporary('work-');
+
+                Assert.succeeded(made);
+                Assert.startsWith(made.path, `${requireSuccessOutcome(File.realPath(target)).realPath}/work-`);
+                Assert.equal(Directory.list(made.path), { outcome: 'Success', entries: [] });
+            },
+        );
+
+        Test.case("fails as the system's temporary directory does for a bare prefix", function(testContext) {
+            const absent = NodePath.join(testContext.temporaryDirectory(), 'Absent');
+            testContext.setEnvironmentVariable('TMPDIR', absent);
+
+            Assert.equal(Directory.createTemporary('work-'), {
+                outcome: 'Failure',
+                failure: 'Missing',
+                message: `cannot create a temporary directory at work-: cannot resolve the temporary directory ${absent}: no such file`,
+                path: 'work-',
                 code: 'ENOENT',
             });
         });

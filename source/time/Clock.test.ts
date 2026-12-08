@@ -1,9 +1,30 @@
 // Holds the machine's clock to running work after its delay, a delay past the longest one timer holds included.
 
+// Dependencies - Node
+import * as NodePath from 'node:path';
+
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+
+// The module under test, by its path, for a child to import.
+const clockModule = NodePath.join(import.meta.dirname, 'Clock.ts');
+
+// Runs a child that schedules work a minute off on the clock named, and answers what it wrote before it ended, or how
+// it failed. The run's own bound stops a child that waits the minute out.
+function scheduleInChild(clock: 'SystemClock' | 'UnheldSystemClock', delayInMilliseconds: number): string {
+    const script =
+        `import { ${clock} } from ${JSON.stringify(clockModule)};\n` +
+        "process.on('exit', () => process.stdout.write('ended'));\n" +
+        `${clock}.schedule(() => process.stdout.write('ran '), ${String(delayInMilliseconds)});\n`;
+    const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
+        timeoutInMilliseconds: 30_000,
+    });
+    Assert.succeeded(result);
+    return result.standardOutput;
+}
 
 function realDelay(milliseconds: number): Promise<void> {
     return new Promise(function(resolve) {
@@ -45,5 +66,42 @@ Test.group('SystemClock', function() {
 
     Test.case('reads the time as Date.now does', function() {
         Assert.near(SystemClock.now(), Date.now(), 1000);
+    });
+});
+
+Test.group('UnheldSystemClock', function() {
+    Test.case('lets the process end before its work runs', function() {
+        // A delay past the longest one timer holds is chained, and the chain holds nothing either.
+        Assert.equal(scheduleInChild('UnheldSystemClock', 60_000), 'ended');
+        Assert.equal(scheduleInChild('UnheldSystemClock', 2_147_483_647 + 1000), 'ended');
+    });
+
+    Test.case('runs work when something else holds the process past its delay', function() {
+        // SystemClock's later work holds the process, so the unheld work, due first, still runs.
+        const script =
+            `import { SystemClock, UnheldSystemClock } from ${JSON.stringify(clockModule)};\n` +
+            "UnheldSystemClock.schedule(() => process.stdout.write('unheld '), 5);\n" +
+            "SystemClock.schedule(() => process.stdout.write('held'), 100);\n";
+        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
+            timeoutInMilliseconds: 30_000,
+        });
+
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, 'unheld held');
+    });
+
+    Test.case('runs nothing it was told to cancel', async function() {
+        let ran = false;
+        UnheldSystemClock.schedule(function() {
+            ran = true;
+        }, 5).cancel();
+        await realDelay(40);
+        Assert.false(ran);
+    });
+});
+
+Test.group('SystemClock holding the process', function() {
+    Test.case('holds the process until its work runs', function() {
+        Assert.equal(scheduleInChild('SystemClock', 50), 'ran ended');
     });
 });

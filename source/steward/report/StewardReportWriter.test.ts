@@ -2,8 +2,6 @@
 // refuses first, naming the reader's own reason and field, with the report left as it was.
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import type {
     DeclarationInterface,
@@ -30,6 +28,8 @@ import {
     typedObjects,
     writeReport,
 } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 // A destination that keeps what it is written until its failingWrite'th write, which throws, as a closed pipe or

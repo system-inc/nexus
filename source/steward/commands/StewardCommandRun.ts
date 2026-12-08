@@ -5,7 +5,6 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { recordIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorCauseWithoutPath, isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
@@ -71,6 +70,7 @@ import type {
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 import { oneLine } from '@nexus/source/text/String';
 import { commonDirectoryOf, gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';

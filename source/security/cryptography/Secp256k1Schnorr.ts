@@ -23,7 +23,7 @@
 
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256Tagged } from '@nexus/source/security/cryptography/Hash';
+import { sha256Tagged } from '@nexus/source/encoding/hashing/Hash';
 import {
     Secp256k1CurveOrder,
     Secp256k1FieldPrime,

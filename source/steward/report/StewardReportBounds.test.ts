@@ -4,7 +4,6 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type {
@@ -39,6 +38,7 @@ import {
     TestsStarted,
 } from '@nexus/source/steward/report/tests/StewardTestReportTexts';
 import { FileForm, LogForm, readReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 const testsEnded = '{"type":"StepEnded","name":"Tests","phase":"Test","outcome":"Passed","seconds":1}';

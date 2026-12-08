@@ -4,7 +4,6 @@
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import type { MachineReaderInterface } from '@nexus/source/steward/commands/StewardCommandMachine';
@@ -27,6 +26,7 @@ import {
     stepOf,
     verifyProject,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';

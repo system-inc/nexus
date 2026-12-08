@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
 import { Assert } from '@nexus/source/errors/Assert';
+import { DynamicBuffer } from '@nexus/source/streams/DynamicBuffer';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('DynamicBuffer', function() {

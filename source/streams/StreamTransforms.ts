@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { bytesToBase64, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { DynamicBuffer } from '@nexus/source/encoding/DynamicBuffer';
+import { DynamicBuffer } from '@nexus/source/streams/DynamicBuffer';
 import { parseJson } from '@nexus/source/structured-text/json/Json';
 
 export async function readableStreamToBase64(readableStream: ReadableStream<Uint8Array>): Promise<string> {

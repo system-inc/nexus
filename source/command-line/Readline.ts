@@ -1,18 +1,13 @@
-// Dependencies - Node
-import * as NodeReadline from 'node:readline';
+// Dependencies - Nexus
+import { Prompt } from '@nexus/source/system/standard-streams/StandardInputPrompt';
 
 export namespace ReadLine {
-    export function askQuestion(query: string): Promise<string> {
-        const rl = NodeReadline.createInterface({
-            input: process.stdin,
-            output: process.stdout,
-        });
-
-        return new Promise(function(resolve) {
-            rl.question(query, function(ans) {
-                rl.close();
-                resolve(ans);
-            });
-        });
+    /*
+     * Writes the question to standard output and answers the line typed on standard input, or empty text when the input
+     * ends first, where node:readline's question waited for good. Prompt.askQuestion says which of the two it was.
+     */
+    export async function askQuestion(query: string): Promise<string> {
+        const asked = await Prompt.askQuestion(query);
+        return asked.outcome === 'Answered' ? asked.answer : '';
     }
 }

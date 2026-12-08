@@ -4,7 +4,6 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import { StewardReportLogReader } from '@nexus/source/steward/report/StewardReportLogReader';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
@@ -18,6 +17,7 @@ import {
     readReport,
     writeReport,
 } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 // What a streaming reader answered and heard, for a test to compare with the whole reader's answer.

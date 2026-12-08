@@ -1,10 +1,203 @@
+/*
+ * Running git, and the questions the house asks of a working tree. `Git.run` and `Git.runAsynchronously` run git through
+ * Program, answering Program's result with what git wrote, untrimmed, so `-z` output and porcelain lines that open
+ * with a space read as git wrote them; `Git.runForBytes` and `Git.runForBytesAsynchronously` answer standard output as the bytes
+ * git wrote, for a blob or an archive. They take what the house's hand-written git helpers each built for themselves:
+ * input on standard input, variables set over the environment, an output bound sized for git, exit codes that are
+ * answers, and a way past a hook's GIT_DIR. runGitCommand is the older call, trimmed, for its callers.
+ */
+
 // Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import {
+    Program,
+    type ProgramResultType,
+    type ProgramRunAsynchronousOptionsInterface,
+} from '@nexus/source/system/Program';
+
+export interface GitRunOptionsInterface {
+    // The directory git runs in, and finds its repository from. Absent is this process's working directory.
+    readonly directory?: string;
+    /*
+     * What git reads on its standard input, text written as UTF-8 or bytes as they are, then closed: for a verb fed
+     * there, as `update-index --index-info`, `patch-id`, `hash-object --stdin` and `cat-file --batch` are. Absent, git
+     * reads nothing and meets the end at once.
+     */
+    readonly input?: { readonly text: string } | { readonly bytes: Uint8Array };
+    /*
+     * Variables set over the environment git inherits, for this run alone, an undefined value removing one: an index of
+     * the caller's own in GIT_INDEX_FILE, a literal pathspec in GIT_LITERAL_PATHSPECS.
+     */
+    readonly environmentChanges?: DictionaryType<string | undefined>;
+    /*
+     * Leaves out the inherited variables that point git at one repository (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and
+     * the rest), so git finds its repository from directory alone. A program a hook starts inherits the hook's, and
+     * under them a git told to run in one checkout reads another. environmentChanges may set any of them again.
+     */
+    readonly ignoringInheritedRepository?: boolean;
+    /*
+     * The exit codes that answer Success, as Program takes them, for a verb whose code is its answer: `[0, 1]` for
+     * `diff --quiet`, 1 a tree that differs; for `cat-file -e`, 1 an object that isn't there; for
+     * `merge-base --is-ancestor`, 1 a commit that isn't one. Absent is zero alone.
+     */
+    readonly acceptedExitCodes?: readonly number[];
+    // How long git may run before it is stopped and the answer is TimedOut. Absent is no limit.
+    readonly timeoutInMilliseconds?: number;
+    // The most bytes each of git's output streams may hold before it is stopped and the answer is OutputTooLarge, or
+    // `Infinity` for no bound. Absent is 256 MiB.
+    readonly maximumOutputBytes?: number;
+}
+
+export interface GitRunAsynchronousOptionsInterface extends GitRunOptionsInterface {
+    // Stops git when aborted, by `SIGTERM` to the process this call started and nothing else. The answer is then
+    // EndedBySignal.
+    readonly stop?: AbortSignal;
+}
+
+/*
+ * Each call answers Program's result: what git wrote, untrimmed, with the code it exited with, or why it failed, its
+ * exit code and standard error with it. A git that isn't installed is NotFound, never an empty success.
+ */
+export interface GitInterface {
+    // Runs git to its end, blocking this process until it exits.
+    readonly run: (gitArguments: readonly string[], options?: GitRunOptionsInterface) => ProgramResultType;
+    // Runs git to its end without blocking.
+    readonly runAsynchronously: (
+        gitArguments: readonly string[],
+        options?: GitRunAsynchronousOptionsInterface,
+    ) => Promise<ProgramResultType>;
+    // Runs git as run does, and answers its standard output as the bytes it wrote: a blob, an archive, a pack.
+    readonly runForBytes: (
+        gitArguments: readonly string[],
+        options?: GitRunOptionsInterface,
+    ) => ProgramResultType<Uint8Array>;
+    // Runs git as runAsynchronously does, and answers its standard output as the bytes it wrote.
+    readonly runForBytesAsynchronously: (
+        gitArguments: readonly string[],
+        options?: GitRunAsynchronousOptionsInterface,
+    ) => Promise<ProgramResultType<Uint8Array>>;
+}
+
+/*
+ * git's own bound on each output stream, well past Program's 1 MiB. What git writes grows with the repository: a
+ * `log`, an `ls-files` of a large tree, a diff, a blob. The house's callers of git raise Node's 1 MiB as far as this,
+ * so none of them needs to raise it here. A bound is still kept, so a runaway is stopped before it holds the
+ * machine's memory.
+ */
+const defaultMaximumOutputBytes = 256 * 1024 * 1024;
+
+/*
+ * The variables that point git at one repository: those git itself clears when it runs a command in another
+ * (`git rev-parse --local-env-vars`), less the three that carry configuration (GIT_CONFIG, GIT_CONFIG_PARAMETERS and
+ * GIT_CONFIG_COUNT), which say how git runs rather than where, so a sealed test's settings survive; and GIT_NAMESPACE,
+ * which narrows the refs a repository shows.
+ */
+const repositoryVariables: ReadonlySet<string> = new Set([
+    'GIT_DIR',
+    'GIT_WORK_TREE',
+    'GIT_IMPLICIT_WORK_TREE',
+    'GIT_INDEX_FILE',
+    'GIT_COMMON_DIR',
+    'GIT_OBJECT_DIRECTORY',
+    'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+    'GIT_GRAFT_FILE',
+    'GIT_NO_REPLACE_OBJECTS',
+    'GIT_REPLACE_REF_BASE',
+    'GIT_SHALLOW_FILE',
+    'GIT_PREFIX',
+    'GIT_NAMESPACE',
+]);
+
+/*
+ * What Program is asked to run git with. Ignoring the inherited repository hands Program this process's environment
+ * less the repository's variables, which environmentChanges are then made over; otherwise Program makes them over this
+ * process's own.
+ */
+function programOptions(options: GitRunAsynchronousOptionsInterface): ProgramRunAsynchronousOptionsInterface {
+    return {
+        maximumOutputBytes: options.maximumOutputBytes ?? defaultMaximumOutputBytes,
+        ...(options.ignoringInheritedRepository === true
+            ? {
+                  environment: Object.fromEntries(
+                      Object.entries(process.env).filter(function([name]) {
+                          return !repositoryVariables.has(name);
+                      }),
+                  ),
+              }
+            : {}),
+        ...(options.environmentChanges === undefined ? {} : { environmentChanges: options.environmentChanges }),
+        ...(options.directory === undefined ? {} : { directory: options.directory }),
+        ...(options.input === undefined ? {} : { input: options.input }),
+        ...(options.acceptedExitCodes === undefined ? {} : { acceptedExitCodes: options.acceptedExitCodes }),
+        ...(options.timeoutInMilliseconds === undefined
+            ? {}
+            : { timeoutInMilliseconds: options.timeoutInMilliseconds }),
+        ...(options.stop === undefined ? {} : { stop: options.stop }),
+    };
+}
+
+/*
+ * git, run with an argument list and never a shell line, so a path, a ref or a message in it is data rather than
+ * syntax.
+ *
+ * @example
+ * const staged = Git.run(['diff', '--cached', '--name-only', '-z'], { directory });
+ * if(staged.outcome === 'Failure') return staged;
+ * const paths = splitGitRecords(staged.standardOutput);
+ *
+ * @example
+ * const differs = Git.run(['diff', '--quiet', 'HEAD'], { directory, acceptedExitCodes: [0, 1] });
+ * if(differs.outcome === 'Success' && differs.exitCode === 1) return 'Dirty';
+ *
+ * @example
+ * const blob = Git.runForBytes(['cat-file', 'blob', objectName], { directory });
+ */
+export const Git: GitInterface = {
+    run: function(gitArguments: readonly string[], options: GitRunOptionsInterface = {}): ProgramResultType {
+        return Program.run('git', gitArguments, programOptions(options));
+    },
+    runAsynchronously: async function(
+        gitArguments: readonly string[],
+        options: GitRunAsynchronousOptionsInterface = {},
+    ): Promise<ProgramResultType> {
+        return Program.runAsynchronously('git', gitArguments, programOptions(options));
+    },
+    runForBytes: function(
+        gitArguments: readonly string[],
+        options: GitRunOptionsInterface = {},
+    ): ProgramResultType<Uint8Array> {
+        return Program.runForBytes('git', gitArguments, programOptions(options));
+    },
+    runForBytesAsynchronously: async function(
+        gitArguments: readonly string[],
+        options: GitRunAsynchronousOptionsInterface = {},
+    ): Promise<ProgramResultType<Uint8Array>> {
+        return Program.runForBytesAsynchronously('git', gitArguments, programOptions(options));
+    },
+};
+
+/*
+ * The records of git's `-z` output: what it wrote between zero bytes, each path or field whole, never quoted, so a
+ * name holding a newline, a tab or a letter past ASCII reads as it is. Most verbs end every record with a zero byte
+ * (`ls-files -z`, `diff -z`, `status -z`) and `log -z` puts one between records, so one zero byte at the end closes
+ * the last record rather than opening an empty one. An empty record between two is kept: `log -z --format=%b` writes
+ * one for a commit with no body.
+ */
+export function splitGitRecords(text: string): string[] {
+    if(text === '') {
+        return [];
+    }
+    const records = text.split('\0');
+    if(text.endsWith('\0')) {
+        records.pop();
+    }
+    return records;
+}
 
 /*
  * The outcome of one git invocation: what it printed, and whether it worked.
@@ -23,30 +216,34 @@ export interface GitCommandResultInterface {
 /*
  * Run a git command and report both what it said and whether it succeeded.
  *
- * An argv array, never a shell string. The arguments here routinely carry values from outside
- * this function — a commit sha, a path, a ref — and a shell string would let any of them break
- * out into the shell. spawnSync with an array passes them as literal arguments, so a path with
- * a space or a ref with a semicolon is data rather than syntax.
+ * An argument list, never a shell string. The arguments here routinely carry values from outside
+ * this function, a commit sha, a path, a ref, and a shell string would let any of them break out
+ * into the shell. Git.run passes them as literal arguments, so a path with a space or a ref with
+ * a semicolon is data rather than syntax.
  *
  * stderr is captured rather than inherited so a probing caller (asking a question that is
  * allowed to fail, like "is this a repository?") does not spray git's diagnostics across a
  * terminal that was in the middle of something else.
  *
- * The one way to run git here. A caller that does not care why a command failed reads `.stdout`,
- * which is the empty string on failure; a caller that needs to tell "it broke" from "there is
- * nothing" reads `.ok`.
+ * A caller that does not care why a command failed reads `.stdout`, which is usually the empty
+ * string on failure; a caller that needs to tell "it broke" from "there is nothing" reads `.ok`.
+ * Both streams are trimmed, which suits a one-line answer and breaks `-z` output and porcelain
+ * lines that open with a space; Git.run answers them untrimmed, with input, environment changes
+ * and why it failed.
+ *
+ * Its output bound is Node's own 1 MiB, which its callers were written against, where Git.run's
+ * is 256 MiB.
  */
 export function runGitCommand(commandArguments: string[], directory?: string): GitCommandResultInterface {
-    const result = NodeChildProcess.spawnSync('git', commandArguments, {
-        cwd: directory,
-        encoding: 'utf8',
+    const result = Git.run(commandArguments, {
+        ...(directory === undefined ? {} : { directory }),
+        maximumOutputBytes: 1024 * 1024,
     });
     return {
-        stdout: (result.stdout ?? '').trim(),
-        stderr: (result.stderr ?? '').trim(),
-        // A spawn that never ran at all (git missing) has a null status, which is a failure and
-        // not a zero.
-        ok: result.status === 0,
+        stdout: result.standardOutput.trim(),
+        stderr: result.standardError.trim(),
+        // A git that never ran at all (git missing) is a failure, never an empty success.
+        ok: result.outcome === 'Success',
     };
 }
 

@@ -16,7 +16,7 @@ import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseErr
  * compiler's view is read: a response body, a request body, a file, a row. A present value of the right type
  * passes, so an empty string is a string and an empty array is an array. Absent passes only an `.optional()`
  * schema, and null only a `.nullable()` one. Synchronous validators such as `minimumLength` run too; async ones
- * (`uniqueness`, `addAsyncValidator`) need the network and do not. `check` is a guard function, bound to its
+ * (`uniqueness`, `addAsynchronousValidator`) need the network and do not. `check` is a guard function, bound to its
  * schema, so it goes anywhere a guard does: `rows.filter(FinanceLedgerRowSchema.check)`.
  *
  * `validate(value)` asks whether a form field's input is acceptable, asynchronously, with every error and
@@ -33,7 +33,7 @@ export type SchemaOutputType<Schema> = Schema extends { parse: (value: unknown) 
 // A validator as a schema holds it: async ones are skipped by `check`, which cannot wait
 interface SchemaValidatorInterface {
     validator: ValidatorType;
-    isAsync: boolean;
+    isAsynchronous: boolean;
 }
 
 // Class - BaseSchema
@@ -90,9 +90,9 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     }
 
     // This schema with one more validator, run by `validate` and, unless async, by `check`
-    protected withValidator(validator: ValidatorType, isAsync = false): this {
+    protected withValidator(validator: ValidatorType, isAsynchronous = false): this {
         const next = this.copy();
-        next.validators = [...this.validators, { validator, isAsync }];
+        next.validators = [...this.validators, { validator, isAsynchronous }];
         return next;
     }
 
@@ -113,7 +113,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
 
     /**
      * The guard for this schema's type: true when a value has the schema's structure and passes every
-     * synchronous validator, narrowing it to the schema's output. Async validators are skipped, since a check
+     * synchronous validator, narrowing it to the schema's output. Asynchronous validators are skipped, since a check
      * cannot wait on the network. Bound to this schema, so it can be passed on as a plain function.
      *
      * @example
@@ -126,7 +126,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
                 return false;
             }
             return this.validators.every(function(schemaValidator) {
-                if(schemaValidator.isAsync) {
+                if(schemaValidator.isAsynchronous) {
                     return true;
                 }
                 const validatorResult = schemaValidator.validator(value, []);
@@ -237,7 +237,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     }
 
     /*
-     * Validator - addAsyncValidator
+     * Validator - addAsynchronousValidator
      * The public escape hatch for validation the schema core cannot perform
      * itself: anything that has to leave the process. A remote uniqueness
      * check ("is this username taken?") is the motivating case — it needs a
@@ -256,7 +256,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
      * must come from `SchemaValidationMessageIdentifierType`. Emitting an
      * unregistered one fails to compile, exactly as it would for a built-in.
      */
-    addAsyncValidator(validator: ValidatorType): this {
+    addAsynchronousValidator(validator: ValidatorType): this {
         return this.withValidator(validator, true);
     }
 

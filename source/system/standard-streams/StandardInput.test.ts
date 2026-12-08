@@ -48,6 +48,27 @@ Test.group('StandardInput', function() {
         Assert.equal(readInChild('readText', undefined), JSON.stringify({ outcome: 'Success', text: '' }));
     });
 
+    Test.case('reads standard input a line at a time, as it arrives', function() {
+        const script =
+            `import { StandardInput } from ${JSON.stringify(standardInputModule)};\n` +
+            'const reads = [];\n' +
+            'for await(const read of StandardInput.readLines()) reads.push(read);\n' +
+            'process.stdout.write(JSON.stringify(reads));\n';
+        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
+            input: { text: 'first\nsecond ✓\r\n\nlast' },
+        });
+
+        Assert.succeeded(result);
+        Assert.equal(
+            result.standardOutput,
+            JSON.stringify(
+                ['first', 'second ✓', '', 'last'].map(function(line) {
+                    return { outcome: 'Success', line };
+                }),
+            ),
+        );
+    });
+
     Test.case('answers that a pipe is not a terminal', function() {
         Assert.equal(readInChild('isTerminal', { text: '' }), 'false');
     });

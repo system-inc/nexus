@@ -64,7 +64,7 @@ export type SchemaValidationMessageIdentifierType =
     | 'passwordSpecial'
     | 'stringNotEmpty'
     // Remote uniqueness checks, emitted by whichever async validator a host
-    // application attaches through `BaseSchema.addAsyncValidator`. The schema
+    // application attaches through `BaseSchema.addAsynchronousValidator`. The schema
     // core never performs the lookup, it only reserves the vocabulary so a
     // renderer can register copy for the outcomes.
     | 'available'

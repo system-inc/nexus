@@ -5,7 +5,7 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 
 // Whether bytes, when written, leave their stream in the middle of a line, or wasMidLine when they are empty.
 function endsMidLine(bytes: Uint8Array, wasMidLine: boolean): boolean {

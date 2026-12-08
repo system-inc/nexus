@@ -4,7 +4,6 @@
 
 // Dependencies - Nexus
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
@@ -14,6 +13,7 @@ import { MessageBound, plainProblem, ReportFramesBound } from '@nexus/source/ste
 import { StewardReportState } from '@nexus/source/steward/report/StewardReportState';
 import { StewardReportWriterBroken } from '@nexus/source/steward/report/StewardReportWriterBroken';
 import { StewardReportWriterClosed } from '@nexus/source/steward/report/StewardReportWriterClosed';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 
 // The longest frame line, under every runner's line cut found so far.
 export const FrameLineBound = 16384;

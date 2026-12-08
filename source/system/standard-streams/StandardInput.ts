@@ -1,10 +1,11 @@
 /*
- * What a command was handed on its standard input, read whole: StandardInput, one of the three standard streams beside
- * StandardOutput and StandardError, each call answering a result in Adamic's host shape rather than throwing, with the
- * file system's failure kinds (see FileSystemResult.ts), since a refused read of a descriptor fails as a file's does.
- * Reading waits until the input ends, so a command that reads it while a person is at the terminal waits for them to
- * end it; a caller that mustn't wait asks whether the input is a terminal first. Reading key by key as a person types
- * is StandardInputListening's.
+ * What a command was handed on its standard input, read whole or a line at a time: StandardInput, one of the three
+ * standard streams beside StandardOutput and StandardError, each call answering a result in Adamic's host shape rather
+ * than throwing, with the file system's failure kinds (see FileSystemResult.ts) for a whole read, since a refused read
+ * of a descriptor fails as a file's does, and StreamLines.ts's for a read by line. Reading whole waits until the input
+ * ends, so a command that reads it while a person is at the terminal waits for them to end it; a caller that mustn't
+ * wait asks whether the input is a terminal first. Asking the person a question is StandardInputPrompt's, and reading
+ * key by key as they type is StandardInputEventReading's.
  */
 
 // Dependencies - Node
@@ -16,6 +17,8 @@ import type { FileKindType } from '@nexus/source/file-system/File';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
+import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
+import { readLines } from '@nexus/source/streams/StreamLines';
 
 // The name a failure gives standard input, where a file's failure gives its path.
 const standardInputName = 'standard input';
@@ -28,6 +31,13 @@ export interface StandardInputInterface {
     readonly readText: () => FileSystemResultType<{ readonly text: string }>;
     // Everything on standard input until it ends, as bytes.
     readonly readBytes: () => FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }>;
+    /*
+     * Each line of standard input as it arrives, then the end, or a failure that ends the read (see StreamLines.ts). A
+     * loop that stops early leaves the input open, and what it hadn't read yet there, for the next reader.
+     */
+    readonly readLines: (
+        options?: StreamLinesOptionsInterface,
+    ) => AsyncGenerator<StreamLineResultType, void, undefined>;
     // Whether standard input is a terminal a person types at, rather than a pipe or a file.
     readonly isTerminal: () => boolean;
     /*
@@ -57,6 +67,9 @@ export const StandardInput: StandardInputInterface = {
             operation: 'Read',
             path: standardInputName,
         });
+    },
+    readLines: function(options = {}) {
+        return readLines(process.stdin.iterator({ destroyOnReturn: false }), options);
     },
     isTerminal: function(): boolean {
         // The system's own answer for the descriptor: `process.stdin.isTTY` is typed a boolean but is undefined on a pipe.

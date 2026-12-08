@@ -3,12 +3,12 @@
 // answer, never an error.
 
 // Dependencies - Nexus
-import { LineSplitter } from '@nexus/source/encoding/LineSplitter';
 import type { ReadOptions, ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { StewardReportReading } from '@nexus/source/steward/report/StewardReportReading';
 import type { ProblemInterface } from '@nexus/source/steward/report/StewardReportShape';
 import { plainProblem } from '@nexus/source/steward/report/StewardReportShape';
 import { FrameLineBound } from '@nexus/source/steward/report/StewardReportWriter';
+import { LineSplitter } from '@nexus/source/streams/LineSplitter';
 
 export class StewardReportLogReader {
     readonly reading: StewardReportReading;

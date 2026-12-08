@@ -2,11 +2,11 @@
 // is NotJson, and a last line without its newline is read as if it had one.
 
 // Dependencies - Nexus
-import { LineSplitter } from '@nexus/source/encoding/LineSplitter';
 import type { ReadOptions, ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { StewardReportReading } from '@nexus/source/steward/report/StewardReportReading';
 import type { ProblemInterface } from '@nexus/source/steward/report/StewardReportShape';
 import { plainProblem } from '@nexus/source/steward/report/StewardReportShape';
+import { LineSplitter } from '@nexus/source/streams/LineSplitter';
 
 export class StewardReportFileReader {
     readonly reading: StewardReportReading;

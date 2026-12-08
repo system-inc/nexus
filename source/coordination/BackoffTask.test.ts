@@ -113,7 +113,7 @@ Test.group('BackoffTask', function() {
             const resultPromise = backoffTask.run();
 
             // Run out the backoff delay after the first attempt fails
-            await clock.advanceAsync(100);
+            await clock.advanceAsynchronously(100);
 
             const result = await resultPromise;
 
@@ -135,7 +135,7 @@ Test.group('BackoffTask', function() {
             const rejection = Assert.rejects(backoffTask.run(), { message: /Task failed/u });
 
             // Run out the backoff delay after the first attempt fails
-            await clock.advanceAsync(100);
+            await clock.advanceAsynchronously(100);
 
             await rejection;
             Assert.count(task.calls, 2);
@@ -171,15 +171,15 @@ Test.group('BackoffTask', function() {
             const resultPromise = backoffTask.run();
 
             // First backoff should be 100ms (1 * 100): nothing is retried a millisecond before it ends
-            await clock.advanceAsync(99);
+            await clock.advanceAsynchronously(99);
             Assert.count(task.calls, 1);
-            await clock.advanceAsync(1);
+            await clock.advanceAsynchronously(1);
             Assert.count(task.calls, 2);
 
             // Second backoff should be 200ms (2 * 100)
-            await clock.advanceAsync(199);
+            await clock.advanceAsynchronously(199);
             Assert.count(task.calls, 2);
-            await clock.advanceAsync(1);
+            await clock.advanceAsynchronously(1);
             Assert.count(task.calls, 3);
 
             const result = await resultPromise;
@@ -201,9 +201,9 @@ Test.group('BackoffTask', function() {
             const resultPromise = backoffTask.run();
 
             // Should be capped at maximumBackoff of 500, not the initial 1000
-            await clock.advanceAsync(499);
+            await clock.advanceAsynchronously(499);
             Assert.count(task.calls, 1);
-            await clock.advanceAsync(1);
+            await clock.advanceAsynchronously(1);
             Assert.count(task.calls, 2);
 
             const result = await resultPromise;
@@ -230,7 +230,7 @@ Test.group('BackoffTask', function() {
             const resultPromise = backoffTask.run();
 
             // Let the first attempt fail, so the task is in its backoff delay
-            await clock.advanceAsync(0);
+            await clock.advanceAsynchronously(0);
 
             // Interrupt during delay (before timer completes)
             backoffTask.interrupt();
@@ -253,7 +253,7 @@ Test.group('BackoffTask', function() {
             const resultPromise = backoffTask.run();
 
             // Let the first attempt fail and start the 100ms backoff delay, stopping just short of its end
-            await clock.advanceAsync(99);
+            await clock.advanceAsynchronously(99);
             Assert.equal(clock.pendingCount(), 1);
 
             // Now interrupt while delay is active
@@ -283,10 +283,10 @@ Test.group('BackoffTask', function() {
             const rejection = Assert.rejects(backoffTask.run(), { message: 'Failed' });
 
             // Let the first attempt fail, then reset the count while the task waits to retry
-            await clock.advanceAsync(0);
+            await clock.advanceAsynchronously(0);
             backoffTask.resetAttempts();
 
-            await clock.advanceAsync(200);
+            await clock.advanceAsynchronously(200);
             await rejection;
 
             // The reset count is read in each log line: the attempt after the reset counts as the first again, so
@@ -366,11 +366,11 @@ Test.group('BackoffTask', function() {
             });
 
             const resultPromise = backoffTask.run();
-            await clock.advanceAsync(0);
+            await clock.advanceAsynchronously(0);
 
             Assert.contains(output.lines, ['Task: test-uuid-123:1 Waiting for 100ms before retrying']);
 
-            await clock.advanceAsync(100);
+            await clock.advanceAsynchronously(100);
             await resultPromise;
         });
     });
@@ -417,7 +417,7 @@ Test.group('BackoffTask', function() {
             const resultPromise = backoffTask.run();
 
             // The retry waits 0ms, so it runs without the clock moving at all
-            await clock.advanceAsync(0);
+            await clock.advanceAsynchronously(0);
             Assert.count(task.calls, 2);
             Assert.equal(clock.now(), 0);
 

@@ -12,11 +12,11 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { sha256 } from '@nexus/source/encoding/hashing/Hash';
 import { Assert } from '@nexus/source/errors/Assert';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
-import { sha256 } from '@nexus/source/security/cryptography/Hash';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { MessageBound } from '@nexus/source/steward/report/StewardReportShape';

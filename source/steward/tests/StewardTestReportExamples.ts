@@ -3,14 +3,14 @@
 // steward could print.
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import type { CheckType } from '@nexus/source/errors/Assert';
 import { Check } from '@nexus/source/errors/Assert';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReadOptions, ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 
 export const ExampleCommit = '0123456789abcdef0123456789abcdef01234567';
 

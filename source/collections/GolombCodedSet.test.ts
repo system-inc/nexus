@@ -1,16 +1,16 @@
 // Dependencies - Nexus
-import { BitStreamReader } from '@nexus/source/encoding/BitStreamReader';
-import { BitStreamWriter } from '@nexus/source/encoding/BitStreamWriter';
-import { bytesToHex, byteView, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import {
     golombCodedSetBuild,
     golombCodedSetMatch,
     golombCodedSetMatchAny,
     golombRiceDecode,
     golombRiceEncode,
-} from '@nexus/source/encoding/GolombCodedSet';
+} from '@nexus/source/collections/GolombCodedSet';
+import { bytesToHex, byteView, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sipHash24 } from '@nexus/source/encoding/hashing/SipHash';
 import { Assert } from '@nexus/source/errors/Assert';
+import { BitStreamReader } from '@nexus/source/streams/BitStreamReader';
+import { BitStreamWriter } from '@nexus/source/streams/BitStreamWriter';
 import { Test } from '@nexus/source/testing/Test';
 
 /*

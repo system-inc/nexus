@@ -85,19 +85,22 @@ Test.group('a manual clock', function() {
         },
     );
 
-    Test.case('advanceAsync lets a settled promise continue before the clock moves on', async function(testContext) {
-        const clock = testContext.clock;
-        const ran: number[] = [];
-        const waited = new Promise<void>(function(resolve) {
-            clock.schedule(resolve, 10);
-        });
-        void waited.then(function() {
-            ran.push(clock.now());
-            clock.schedule(function() {
+    Test.case(
+        'advanceAsynchronously lets a settled promise continue before the clock moves on',
+        async function(testContext) {
+            const clock = testContext.clock;
+            const ran: number[] = [];
+            const waited = new Promise<void>(function(resolve) {
+                clock.schedule(resolve, 10);
+            });
+            void waited.then(function() {
                 ran.push(clock.now());
-            }, 10);
-        });
-        await clock.advanceAsync(25);
-        Assert.equal(ran, [10, 20]);
-    });
+                clock.schedule(function() {
+                    ran.push(clock.now());
+                }, 10);
+            });
+            await clock.advanceAsynchronously(25);
+            Assert.equal(ran, [10, 20]);
+        },
+    );
 });

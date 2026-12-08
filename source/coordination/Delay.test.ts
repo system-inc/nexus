@@ -1,6 +1,10 @@
+// Dependencies - Node
+import * as NodePath from 'node:path';
+
 // Dependencies - Nexus
 import { backoff, backoffNext, delay, randomDelay, waitUntil } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
+import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 
@@ -18,6 +22,91 @@ function randomAnsweringInTurn(values: readonly number[]): () => number {
         return values[answered++] ?? 0.5;
     };
 }
+
+// The module under test, by its path, for a child to import.
+const delayModule = NodePath.join(import.meta.dirname, 'Delay.ts');
+
+Test.group('delay', function() {
+    Test.case('settles once its time has passed on the clock given in its options', async function(testContext) {
+        const clock = testContext.clock;
+        let settledAt: number | undefined;
+        const waiting = delay(500, { clock }).then(function() {
+            settledAt = clock.now();
+        });
+
+        await clock.advanceAsynchronously(499);
+        Assert.equal(settledAt, undefined);
+        await clock.advanceAsynchronously(1);
+        await waiting;
+
+        Assert.equal(settledAt, 500);
+    });
+
+    Test.case('still takes a clock in place of its options', async function(testContext) {
+        const clock = testContext.clock;
+        let settledAt: number | undefined;
+        const waiting = delay(10, clock).then(function() {
+            settledAt = clock.now();
+        });
+        await clock.advanceAsynchronously(20);
+        await waiting;
+
+        Assert.equal(settledAt, 10);
+    });
+
+    Test.case('settles as soon as its stop is aborted, and lets its timer go', async function(testContext) {
+        const clock = testContext.clock;
+        const stop = new AbortController();
+        let settledAt: number | undefined;
+        const waiting = delay(60_000, { clock, stop: stop.signal }).then(function() {
+            settledAt = clock.now();
+        });
+        await clock.advanceAsynchronously(10);
+
+        stop.abort();
+        await waiting;
+
+        Assert.equal(settledAt, 10);
+        Assert.equal(clock.pendingCount(), 0);
+    });
+
+    Test.case('settles at once for a stop already aborted, scheduling nothing', async function(testContext) {
+        const clock = testContext.clock;
+
+        await delay(60_000, { clock, stop: AbortSignal.abort() });
+
+        Assert.equal(clock.pendingCount(), 0);
+    });
+
+    Test.case('settles when its time passes, though its stop is aborted after', async function(testContext) {
+        const clock = testContext.clock;
+        const stop = new AbortController();
+        let settledAt: number | undefined;
+        const waiting = delay(5, { clock, stop: stop.signal }).then(function() {
+            settledAt = clock.now();
+        });
+        await clock.advanceAsynchronously(5);
+        stop.abort();
+        await waiting;
+
+        Assert.equal(settledAt, 5);
+    });
+
+    Test.case('lets the process end during a wait that does not hold it', function() {
+        // A child that waits a minute without holding the process ends at once, before the line after the wait runs. The
+        // wait isn't awaited at the top level, where Node would end with 13 for an await it never settled.
+        const script =
+            `import { delay } from ${JSON.stringify(delayModule)};\n` +
+            "process.on('exit', () => process.stdout.write('ended'));\n" +
+            "void delay(60_000, { holdsProcess: false }).then(() => process.stdout.write('waited'));\n";
+        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
+            timeoutInMilliseconds: 30_000,
+        });
+
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, 'ended');
+    });
+});
 
 Test.group('backoffNext', function() {
     Test.group('parameter validation', function() {
@@ -163,7 +252,7 @@ Test.group('backoff', function() {
             settledAt = clock.now();
         });
         // Past any wait attempt 2 could choose, so a wait jittered by some other random source settles too.
-        await clock.advanceAsync(10000);
+        await clock.advanceAsynchronously(10000);
         await waiting;
         // Backoff = 2000, jitter = 0.5 + 0.8 * 0.5 = 0.9, wait = Math.floor(2000 * 0.9) = 1800
         Assert.equal(settledAt, 1800);
@@ -185,7 +274,7 @@ Test.group('waitUntil', function() {
             },
             { intervalInMilliseconds: 1, timeoutInMilliseconds: 100, clock },
         );
-        await clock.advanceAsync(100);
+        await clock.advanceAsynchronously(100);
         Assert.equal(await waiting, 'ready after 3');
     });
 
@@ -201,7 +290,7 @@ Test.group('waitUntil', function() {
             },
             { intervalInMilliseconds: 1, timeoutInMilliseconds: 100, clock },
         );
-        await clock.advanceAsync(100);
+        await clock.advanceAsynchronously(100);
         Assert.equal(await waiting, true);
     });
 
@@ -218,7 +307,7 @@ Test.group('waitUntil', function() {
             ),
             { message: /Timed out after 40 ms waiting for the gate to open/u },
         );
-        await clock.advanceAsync(40);
+        await clock.advanceAsynchronously(40);
         await rejection;
         // It kept asking at every interval and gave up only after its last ask, at the deadline.
         Assert.equal(askedAt, [0, 5, 10, 15, 20, 25, 30, 35, 40]);
@@ -233,7 +322,7 @@ Test.group('waitUntil', function() {
             },
             { timeoutInMilliseconds: 30, intervalInMilliseconds: 1_000, clock },
         );
-        await clock.advanceAsync(30);
+        await clock.advanceAsynchronously(30);
         Assert.equal(await waiting, true);
     });
 
@@ -250,7 +339,7 @@ Test.group('waitUntil', function() {
             ),
             { message: /the condition broke/u },
         );
-        await clock.advanceAsync(1_000);
+        await clock.advanceAsynchronously(1_000);
         await rejection;
         Assert.equal(asks, 1);
     });

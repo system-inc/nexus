@@ -4,9 +4,9 @@
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
-import { MemoryByteSink } from '@nexus/source/encoding/MemoryByteSink';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
+import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs node with a script as a tool would be run, and waits for its output to end.

@@ -2,7 +2,7 @@
 // reader that wants them back: a test's standard output, a report written to no file.
 
 // Dependencies - Nexus
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 
 export class MemoryByteSink implements ByteSinkInterface {
     // Each write's bytes, in the order they came, copied so a writer that reuses its buffer can't change them after.

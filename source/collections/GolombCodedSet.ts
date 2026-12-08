@@ -21,9 +21,9 @@
  */
 
 // Dependencies - Nexus
-import { BitStreamReader } from '@nexus/source/encoding/BitStreamReader';
-import { BitStreamWriter } from '@nexus/source/encoding/BitStreamWriter';
 import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
+import { BitStreamReader } from '@nexus/source/streams/BitStreamReader';
+import { BitStreamWriter } from '@nexus/source/streams/BitStreamWriter';
 
 // `BIP-158`'s golomb_encode: value's quotient by 2^riceParameter in unary, then its remainder in riceParameter bits.
 export function golombRiceEncode(writer: BitStreamWriter, value: number, riceParameter: number): void {

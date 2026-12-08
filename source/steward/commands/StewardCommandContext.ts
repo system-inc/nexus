@@ -6,16 +6,13 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { bytesAreEqual, bytesToHex } from '@nexus/source/encoding/ByteEncoding';
-import type { ByteSinkInterface } from '@nexus/source/encoding/ByteSink';
-import { GuardedByteSink } from '@nexus/source/encoding/GuardedByteSink';
-import { TailBuffer } from '@nexus/source/encoding/TailBuffer';
+import { sha256 } from '@nexus/source/encoding/hashing/Hash';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
-import { sha256 } from '@nexus/source/security/cryptography/Hash';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
@@ -54,6 +51,9 @@ import type {
     UnitEndedInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
+import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import { GuardedByteSink } from '@nexus/source/streams/GuardedByteSink';
+import { TailBuffer } from '@nexus/source/streams/TailBuffer';
 import { isFileName, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
 

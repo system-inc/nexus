@@ -210,7 +210,7 @@ export class StringSchema extends BaseSchema<string, string> {
     }
 
     /*
-     * Validator - uniqueness (Async)
+     * Validator - uniqueness (Asynchronous)
      * Checks the value against a remote authority — "is this username
      * already taken?" — without knowing anything about how that authority
      * is reached. The caller supplies `checkFunction`, which performs the

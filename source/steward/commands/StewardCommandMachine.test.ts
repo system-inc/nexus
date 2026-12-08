@@ -297,7 +297,7 @@ Test.group('reading the machine', function() {
             ignoring: ['node --version'],
         });
         const reading = readOnce(fake, machineProject({ node: '24.14.1' }), testContext.clock);
-        await testContext.clock.advanceAsync(30);
+        await testContext.clock.advanceAsynchronously(30);
         const machine = await within(reading, 'the read ended once its bound passed');
         fake.release();
         Assert.missing(machine?.model);
