@@ -6,7 +6,7 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import { Assert } from '@nexus/source/errors/Assert';
+import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import type { ProgramResultType } from '@nexus/source/system/Program';
@@ -18,6 +18,9 @@ import {
     splitGitRecords,
 } from '@nexus/source/version-control/Git';
 import { sealGitForTestCase } from '@nexus/source/version-control/GitSealedEnvironment';
+
+// The process id git ran as, which no case can know before its spawn returns it.
+const anyProcessIdentifier = Shape.any(Number);
 
 // A run of git by either of Git's two calls, so each case holds both to one answer.
 type RunGitType = (
@@ -83,7 +86,16 @@ Test.group('Git.run and Git.runAsynchronously', function() {
             const directory = committedRepository(testContext);
             requireSuccessOutcome(File.write(NodePath.join(directory, 'a.txt'), 'changed\n'));
             const result = await runner.runGit(['status', '--porcelain'], { directory });
-            Assert.equal(result, { outcome: 'Success', standardOutput: ' M a.txt\n', standardError: '', exitCode: 0 });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Success',
+                    standardOutput: ' M a.txt\n',
+                    standardError: '',
+                    exitCode: 0,
+                    processIdentifier: anyProcessIdentifier,
+                }),
+            );
         },
     );
 
@@ -190,7 +202,16 @@ Test.group('Git.run and Git.runAsynchronously', function() {
             const directory = committedRepository(testContext);
             requireSuccessOutcome(File.write(NodePath.join(directory, 'a.txt'), 'changed\n'));
             const accepted = await runner.runGit(['diff', '--quiet'], { directory, acceptedExitCodes: [0, 1] });
-            Assert.equal(accepted, { outcome: 'Success', standardOutput: '', standardError: '', exitCode: 1 });
+            Assert.has(
+                accepted,
+                Shape.exactly({
+                    outcome: 'Success',
+                    standardOutput: '',
+                    standardError: '',
+                    exitCode: 1,
+                    processIdentifier: anyProcessIdentifier,
+                }),
+            );
             const unaccepted = await runner.runGit(['diff', '--quiet'], { directory });
             Assert.failed(unaccepted, { message: 'git exited with code 1' });
             Assert.equal(unaccepted.exitCode, 1);
@@ -203,17 +224,21 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
             const result = await runner.runGit(['diff', '--quiet'], { directory, acceptedExitCodes: [1] });
-            Assert.equal(result, {
-                outcome: 'Failure',
-                failure: 'ExitedWithCode',
-                message: 'git exited with code 0',
-                command: 'git',
-                code: undefined,
-                exitCode: 0,
-                signal: undefined,
-                standardOutput: '',
-                standardError: '',
-            });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Failure',
+                    failure: 'ExitedWithCode',
+                    message: 'git exited with code 0',
+                    command: 'git',
+                    code: undefined,
+                    exitCode: 0,
+                    signal: undefined,
+                    processIdentifier: anyProcessIdentifier,
+                    standardOutput: '',
+                    standardError: '',
+                }),
+            );
         },
     );
 
@@ -281,7 +306,16 @@ Test.group('Git.runForBytes and Git.runForBytesAsynchronously', function() {
             const written = Git.run(['hash-object', '-w', '--stdin'], { directory, input: { bytes: content } });
             Assert.succeeded(written);
             const result = await runner.runGit(['cat-file', 'blob', written.standardOutput.trimEnd()], { directory });
-            Assert.equal(result, { outcome: 'Success', standardOutput: content, standardError: '', exitCode: 0 });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Success',
+                    standardOutput: content,
+                    standardError: '',
+                    exitCode: 0,
+                    processIdentifier: anyProcessIdentifier,
+                }),
+            );
         },
     );
 

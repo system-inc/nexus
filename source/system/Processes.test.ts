@@ -82,7 +82,7 @@ Test.group('Processes', function() {
                 started.child.stop();
                 await started.child.ended;
             });
-            const lines = started.child.readLines();
+            const lines = started.child.standardOutput.lines();
             Assert.equal(await lines.next(), { done: false, value: { outcome: 'Success', line: 'up' } });
 
             const found = Processes.find(started.child.processIdentifier);

@@ -55,7 +55,7 @@ export interface GitRunOptionsInterface {
 
 export interface GitRunAsynchronousOptionsInterface extends GitRunOptionsInterface {
     // Stops git when aborted, by `SIGTERM` to the process this call started and nothing else. The answer is then
-    // EndedBySignal.
+    // Stopped.
     readonly stop?: AbortSignal;
 }
 

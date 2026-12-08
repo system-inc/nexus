@@ -6,12 +6,16 @@
  * `{ outcome: 'Failure', failure, message, ... }`, which Assert.succeeded reads, with what the program wrote either way.
  * `Program.runForBytes` and `Program.runForBytesAsynchronously` answer the same with standard output as the bytes it was.
  *
- * `Program.start` answers a handle to a program that goes on running: write to it, read it a line at a time, stop it,
- * wait for its end. `Program.pipeline` runs programs each reading the one before it, as a shell's `|` does, and answers
- * every stage's own result. `Program.findOnPath` answers where a program is, as a shell finds it on `PATH`.
+ * `Program.start` answers a handle to a program that goes on running: write to it, read its output a line or a piece at
+ * a time, stop it, wait for its end. `Program.startInBackground` starts one that outlives this process and answers its
+ * process id. `Program.pipeline` runs programs each reading the one before it, as a shell's `|` does, and answers every
+ * stage's own result. `Program.findOnPath` answers where a program is, as a shell finds it on `PATH`.
+ *
+ * Every output stream, on every call, can go to a file Program opens for it. Every stop, whether a timeout, an outsized
+ * output or the caller's own, is sent as stopping says, and a stop the caller asked for answers Stopped.
  *
  * Arguments are a list, never a line for a shell, so nothing in them is read as shell syntax. Nothing here signals any
- * process but a child its own spawn started, by the handle that spawn returned.
+ * process but a child its own spawn started, by the handle that spawn returned, and never one with no process id.
  */
 
 // Dependencies - Node
@@ -24,6 +28,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
+import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
 import {
     readLines,
@@ -38,8 +43,11 @@ import { Run } from '@nexus/source/system/Run';
  * - DirectoryNotFound: the directory it was to run in isn't there, or isn't a directory. The system says this with the
  *   same `ENOENT` it gives for a missing program, so the directory is looked at to tell the two apart.
  * - NotPermitted: the system refused to start it (`EACCES`, `EPERM`), as for a file that isn't executable.
+ * - FileNotOpened: a file one of its streams was to be written to couldn't be opened, so it was never started; the
+ *   message says why in File's words, and code in the system's.
  * - ExitedWithCode: it ran and exited with a code the caller doesn't accept, which is any but zero unless told.
- * - EndedBySignal: a signal ended it, one this call didn't send for a timeout or an outsized output.
+ * - EndedBySignal: a signal nobody in this call sent ended it.
+ * - Stopped: the caller stopped it, through stop or a started child's stop.
  * - TimedOut: it ran past timeoutInMilliseconds and was stopped.
  * - OutputTooLarge: it wrote more than maximumOutputBytes to a stream this call captures, and was stopped.
  * - Other: every other code the system gave for starting it, named in the message and in code.
@@ -48,14 +56,31 @@ export type ProgramFailureKindType =
     | 'NotFound'
     | 'DirectoryNotFound'
     | 'NotPermitted'
+    | 'FileNotOpened'
     | 'ExitedWithCode'
     | 'EndedBySignal'
+    | 'Stopped'
     | 'TimedOut'
     | 'OutputTooLarge'
     | 'Other';
 
-// What a program's output stream does: captured for the answer, written straight to this process's own, or thrown away.
-export type ProgramOutputType = 'Capture' | 'Inherit' | 'Ignore';
+/*
+ * A file a program's output stream is written to, opened by this process before the program starts, emptied first
+ * unless append, and closed here once the program holds its own copy. A relative path is read from this process's
+ * working directory, since this process opens it. Both streams given one file share one opening, so neither empties
+ * what the other wrote, and one file given to both once to append and once to empty is the caller's defect, a
+ * TypeError.
+ */
+export interface ProgramFileOutputInterface {
+    readonly file: string;
+    readonly append?: boolean;
+}
+
+/*
+ * What a program's output stream does: captured for the answer, written straight to this process's own, thrown away,
+ * or written to a file.
+ */
+export type ProgramOutputType = 'Capture' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface;
 
 /*
  * What a program reads on its standard input: text written as UTF-8 or bytes as they are, then the input closed so the
@@ -80,6 +105,19 @@ export interface ProgramEnvironmentOptionsInterface {
     readonly environmentChanges?: DictionaryType<string | undefined>;
 }
 
+/*
+ * How every stop of a program is sent, whether a timeout, an outsized output or the caller asks for it: the signal
+ * first, to the process the call's own spawn started and nothing else, then `SIGKILL` once insistAfterMilliseconds
+ * have passed with it still running.
+ */
+export interface ProgramStoppingInterface {
+    // The first signal. Absent is `SIGTERM`.
+    readonly signal?: NodeJS.Signals;
+    // How long a stopped program may go on running before `SIGKILL` ends it, a positive whole number. Absent, the
+    // first signal is the only one, and a program that hears it and carries on runs on.
+    readonly insistAfterMilliseconds?: number;
+}
+
 export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInterface {
     // What the program reads on its standard input. Absent, it reads nothing and meets the end at once.
     readonly input?: ProgramInputType;
@@ -88,8 +126,8 @@ export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInt
     // Absent is Capture, so what a failing program said is in the answer. `execFileSync` inherits it unless told.
     readonly standardError?: ProgramOutputType;
     /*
-     * How long the program may run before it is stopped with `SIGTERM` and the answer is TimedOut, a positive whole
-     * number. Absent is no limit.
+     * How long the program may run before it is stopped and the answer is TimedOut, a positive whole number. Absent is
+     * no limit.
      */
     readonly timeoutInMilliseconds?: number;
     /*
@@ -99,6 +137,12 @@ export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInt
      */
     readonly maximumOutputBytes?: number;
     /*
+     * How the program is stopped. run and runForBytes block while it runs, so Node sends their one signal and nothing
+     * can wait to send a second: insistAfterMilliseconds given to either is the caller's defect, and throws a
+     * TypeError.
+     */
+    readonly stopping?: ProgramStoppingInterface;
+    /*
      * The exit codes that answer Success, each a whole number from 0 to 255, for a program whose code says something
      * other than failure: `git diff --quiet` exits 1 for a difference, `grep` 1 for no match. Absent is zero alone. The
      * success carries the code it exited with.
@@ -107,8 +151,8 @@ export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInt
 }
 
 export interface ProgramRunAsynchronousOptionsInterface extends ProgramRunOptionsInterface {
-    // Stops the program when aborted, by `SIGTERM` to the process this call started and nothing else. The answer is
-    // then EndedBySignal.
+    // Stops the program when aborted, as stopping says, to the process this call started and nothing else. The answer
+    // is then Stopped.
     readonly stop?: AbortSignal;
 }
 
@@ -136,14 +180,22 @@ export interface ProgramFailureInterface<
     readonly code: string | undefined;
     // The code it exited with, when it exited by itself.
     readonly exitCode: number | undefined;
-    // The signal that ended it, when one did, the stop a timeout or an outsized output sent included.
+    // The signal that ended it, when one did, the stop a timeout, an outsized output or the caller sent included.
     readonly signal: NodeJS.Signals | undefined;
+    // The process id its spawn returned, for a log; undefined when it never started.
+    readonly processIdentifier: number | undefined;
 }
 
-// A run's answer: what the program wrote and the code it exited with, when that code is one the caller accepts, or why
-// it failed.
+/*
+ * A run's answer: what the program wrote, the code it exited with, when that code is one the caller accepts, and the
+ * process id its spawn returned, or why it failed.
+ */
 export type ProgramResultType<StandardOutputType extends string | Uint8Array = string> =
-    | ({ readonly outcome: 'Success'; readonly exitCode: number } & ProgramOutputInterface<StandardOutputType>)
+    | ({
+          readonly outcome: 'Success';
+          readonly exitCode: number;
+          readonly processIdentifier: number;
+      } & ProgramOutputInterface<StandardOutputType>)
     | ProgramFailureInterface<StandardOutputType>;
 
 export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsInterface {
@@ -154,17 +206,20 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
      */
     readonly input?: 'Written' | 'Inherit';
     /*
-     * `Lines`, and absent too, is read by the caller a line at a time with readLines, `Inherit` written straight to this
-     * process's own, `Ignore` thrown away.
+     * `Stream`, and absent too, is read by the caller through the child's standardOutput, `Inherit` written straight to
+     * this process's own, `Ignore` thrown away, and a file written to it.
      */
-    readonly standardOutput?: 'Lines' | 'Inherit' | 'Ignore';
+    readonly standardOutput?: 'Stream' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface;
     /*
      * Absent is Capture, which for a started child keeps only the last 64 KiB it wrote, from the start of a line: a
      * child that runs for hours may say far more than anyone reads, and the end is where a failing program says why.
+     * `Stream` is read by the caller through the child's standardError, as it arrives, and leaves the end's empty.
      */
-    readonly standardError?: ProgramOutputType;
+    readonly standardError?: 'Capture' | 'Stream' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface;
     // As for run, counted from the start.
     readonly timeoutInMilliseconds?: number;
+    // How the child is stopped, by its timeout or its stop, as for runAsynchronously.
+    readonly stopping?: ProgramStoppingInterface;
     // As for run.
     readonly acceptedExitCodes?: readonly number[];
 }
@@ -179,6 +234,27 @@ export interface ProgramWriteFailureInterface {
 
 export type ProgramWriteResultType = { readonly outcome: 'Success' } | ProgramWriteFailureInterface;
 
+/*
+ * One of a started child's output streams, to read when the child was started with it as `Stream`. One reader takes all
+ * of it, by lines or by bytes, so a second read of either kind, or one of a stream not started as `Stream`, is the
+ * caller's defect and throws a TypeError. It is read as the reader asks, so a reader that falls behind leaves the child
+ * waiting on its pipe rather than this process holding what it wrote, and a child nobody reads waits once its pipe is
+ * full; a caller that won't read starts the stream as anything but `Stream`. A reader that leaves early lets the rest
+ * go, so the child never waits on it.
+ */
+export interface ProgramChildStreamInterface {
+    /*
+     * The stream a line at a time, as StreamLines reads any stream: each line without its newline and read as UTF-8,
+     * its last line too when it ends without one, or TooLong past maximumLineBytes.
+     */
+    readonly lines: (options?: StreamLinesOptionsInterface) => AsyncGenerator<StreamLineResultType, void, undefined>;
+    /*
+     * The stream as the bytes it carries, each piece as the pipe gave it, for a reader that decodes them itself. A pipe
+     * that fails throws its error from the read, which StreamLines, given these pieces, answers as Interrupted.
+     */
+    readonly bytes: () => AsyncGenerator<Uint8Array, void, undefined>;
+}
+
 // A child Program.start started, running until it exits or is stopped, whether or not anyone waits for it.
 export interface ProgramChildInterface {
     // The process id its own spawn returned, for a log or a process table. Signal it only through stop.
@@ -192,21 +268,14 @@ export interface ProgramChildInterface {
     readonly write: (content: string | Uint8Array) => Promise<ProgramWriteResultType>;
     // Closes the child's input, so it meets the end. Called again it does nothing.
     readonly endInput: () => void;
+    // The child's standard output, to read when it was started as `Stream`, as it is unless told.
+    readonly standardOutput: ProgramChildStreamInterface;
+    // The child's standard error, to read when it was started as `Stream`.
+    readonly standardError: ProgramChildStreamInterface;
     /*
-     * The child's standard output a line at a time, as StreamLines reads any stream: each line without its newline and
-     * read as UTF-8, its last line too when it ends without one, or TooLong past maximumLineBytes. Lines are read as the
-     * reader asks for them, so a reader that falls behind leaves the child waiting on its pipe rather than this process
-     * holding what it wrote, and a child nobody reads waits once its pipe is full; a caller that won't read starts it
-     * with Ignore or Inherit. A reader that leaves early lets the rest go, so the child never waits on it. One reader
-     * takes every line, so a second call, or one for a child whose output isn't `Lines`, is the caller's defect and
-     * throws a TypeError.
-     */
-    readonly readLines: (
-        options?: StreamLinesOptionsInterface,
-    ) => AsyncGenerator<StreamLineResultType, void, undefined>;
-    /*
-     * Stops the child by sending the signal, `SIGTERM` unless given, to the process its own spawn started and to
-     * nothing else. Whatever the child started is never signalled. A child that has exited is sent nothing.
+     * Stops the child as stopping says, the signal given here sent first in place of stopping's, to the process its
+     * own spawn started and to nothing else. Whatever the child started is never signalled. Its end is then Stopped. A
+     * child that has exited is sent nothing, and its end stays its own.
      */
     readonly stop: (signal?: NodeJS.Signals) => void;
     /*
@@ -216,9 +285,27 @@ export interface ProgramChildInterface {
     readonly ended: Promise<ProgramResultType>;
 }
 
-// A start's answer: the child, or why it couldn't start (NotFound, DirectoryNotFound, NotPermitted or Other).
+/*
+ * A start's answer: the child, or why it couldn't start (NotFound, DirectoryNotFound, NotPermitted, FileNotOpened or
+ * Other).
+ */
 export type ProgramStartResultType =
     { readonly outcome: 'Success'; readonly child: ProgramChildInterface } | ProgramFailureInterface;
+
+// Where a program started in the background runs, with what variables, and where its output goes.
+export interface ProgramBackgroundOptionsInterface extends ProgramEnvironmentOptionsInterface {
+    // Absent is Ignore. Nobody stays to read a program in the background, so its output goes to a file or nowhere.
+    readonly standardOutput?: 'Ignore' | ProgramFileOutputInterface;
+    // As standardOutput.
+    readonly standardError?: 'Ignore' | ProgramFileOutputInterface;
+}
+
+/*
+ * A background start's answer: the process id its spawn returned, or why it couldn't start, as for start. Nothing waits
+ * for its end, so it has none.
+ */
+export type ProgramBackgroundResultType =
+    { readonly outcome: 'Success'; readonly processIdentifier: number } | ProgramFailureInterface;
 
 // One program in a pipeline: what to run, and the exit codes it may end with, zero alone unless given.
 export interface ProgramStageInterface {
@@ -238,8 +325,10 @@ export interface ProgramPipelineOptionsInterface extends ProgramEnvironmentOptio
     readonly timeoutInMilliseconds?: number;
     // The most bytes each captured stream may hold, as for run. A stream past it stops the whole pipeline.
     readonly maximumOutputBytes?: number;
-    // Stops every stage still running when aborted, each by `SIGTERM` to the process this call started.
+    // Stops every stage still running when aborted, each to the process this call started, and each answers Stopped.
     readonly stop?: AbortSignal;
+    // How each stage is stopped, whatever stops it, as for runAsynchronously.
+    readonly stopping?: ProgramStoppingInterface;
 }
 
 export interface ProgramPipelineFailureInterface {
@@ -253,7 +342,8 @@ export interface ProgramPipelineFailureInterface {
     readonly standardOutput: string;
     /*
      * Every stage's own result, in order, each with its own standard error and the last with its standard output. A
-     * stage that couldn't start ends the list, since the stages after it were never started.
+     * stage that couldn't start ends the list, since the stages after it were never started, and the list is empty when
+     * a file the pipeline writes to couldn't be opened, since no stage was.
      */
     readonly stages: readonly ProgramResultType[];
 }
@@ -305,7 +395,7 @@ export interface ProgramInterface {
      * const started = await Program.start('codex', ['app-server'], { input: 'Written' });
      * if(started.outcome === 'Failure') return started;
      * await started.child.write(`${JSON.stringify(request)}\n`);
-     * for await(const read of started.child.readLines()) {
+     * for await(const read of started.child.standardOutput.lines()) {
      *     if(read.outcome === 'Failure') return read;
      *     handle(read.line);
      * }
@@ -315,6 +405,24 @@ export interface ProgramInterface {
         commandArguments: readonly string[],
         options?: ProgramStartOptionsInterface,
     ) => Promise<ProgramStartResultType>;
+    /**
+     * Starts the program in the background, to outlive this process: in its own session, so a signal to this
+     * process's group never reaches it, with its input closed, and let go, so this process ends when its own work
+     * does. Answers once it is running with the process id its spawn returned, the handle anything that later stops it
+     * names it by, or why it couldn't start.
+     *
+     * @example
+     * const started = await Program.startInBackground(process.execPath, [celebrationScript], {
+     *     standardOutput: { file: logPath, append: true },
+     *     standardError: { file: logPath, append: true },
+     * });
+     * if(started.outcome === 'Failure') return started;
+     */
+    readonly startInBackground: (
+        command: string,
+        commandArguments: readonly string[],
+        options?: ProgramBackgroundOptionsInterface,
+    ) => Promise<ProgramBackgroundResultType>;
     /**
      * Runs the stages each reading the one before it, joined by pipes this process never reads, and settles when every
      * stage has ended. At least one stage, or it throws a RangeError.
@@ -366,19 +474,39 @@ const messageDetailLength = 300;
 // The most bytes of a started child's standard error kept for its end.
 const keptErrorBytes = 64 * 1024;
 
-// The options a run's answer reads: where it ran, its bounds, and the exit codes it accepts.
+// The options every call checks and a run's answer reads: where it ran, its bounds, its stops and its exit codes.
 type ProgramAnswerOptionsType = Pick<
     ProgramRunOptionsInterface,
-    'directory' | 'timeoutInMilliseconds' | 'maximumOutputBytes' | 'acceptedExitCodes'
+    'directory' | 'timeoutInMilliseconds' | 'maximumOutputBytes' | 'stopping' | 'acceptedExitCodes'
 >;
 
 // How a program ended, as each way of running one learns it.
-interface ProgramEndingInterface {
-    readonly code: string | undefined;
+type ProgramEndingType = {
     readonly exitCode: number | null;
     readonly signal: NodeJS.Signals | null;
     readonly timedOut: boolean;
     readonly outputTooLarge: boolean;
+    // The caller stopped it while it ran.
+    readonly stopped: boolean;
+} &
+    // It ran, as the process its spawn returned.
+    (
+        | { readonly code: undefined; readonly processIdentifier: number }
+        /*
+         * spawnSync's error, by the system's code: one that kept it from starting, with no process id, or one it met after
+         * the start, as `EPIPE` for input the program never read.
+         */
+        | { readonly code: string; readonly processIdentifier: number | undefined }
+    );
+
+// What a failure's answer and message are made from.
+interface ProgramFailureDetailsInterface {
+    readonly code: string | undefined;
+    readonly exitCode: number | undefined;
+    readonly signal: NodeJS.Signals | undefined;
+    readonly processIdentifier: number | undefined;
+    // For FileNotOpened, File's message for the file it couldn't open.
+    readonly fileMessage?: string;
 }
 
 // Throws a RangeError for a bound, a time or a set of exit codes that is no such thing, which is the caller's defect.
@@ -409,6 +537,15 @@ function refuseInvalidOptions(options: ProgramAnswerOptionsType): void {
                 `acceptedExitCodes must each be a whole number from 0 to 255, the codes a program can exit with, not ${String(exitCode)}`,
             );
         }
+    }
+    if(
+        options.stopping?.insistAfterMilliseconds !== undefined &&
+        (!Number.isSafeInteger(options.stopping.insistAfterMilliseconds) ||
+            options.stopping.insistAfterMilliseconds < 1)
+    ) {
+        throw new RangeError(
+            `stopping.insistAfterMilliseconds must be a positive whole number, not ${String(options.stopping.insistAfterMilliseconds)}`,
+        );
     }
 }
 
@@ -467,7 +604,7 @@ function lastErrorLine(standardError: string): string | undefined {
 function failureMessage(
     failure: ProgramFailureKindType,
     command: string,
-    details: { code: string | undefined; exitCode: number | undefined; signal: NodeJS.Signals | undefined },
+    details: ProgramFailureDetailsInterface,
     options: ProgramAnswerOptionsType,
     standardError: string,
 ): string {
@@ -478,6 +615,8 @@ function failureMessage(
             return `cannot run ${command} in ${String(options.directory)}: no such directory`;
         case 'NotPermitted':
             return `cannot run ${command}: permission denied`;
+        case 'FileNotOpened':
+            return `cannot run ${command}: ${details.fileMessage ?? `an output file could not be opened (${String(details.code)})`}`;
         case 'ExitedWithCode': {
             const detail = lastErrorLine(standardError);
             const exited = `${command} exited with code ${String(details.exitCode)}`;
@@ -485,6 +624,8 @@ function failureMessage(
         }
         case 'EndedBySignal':
             return `${command} was ended by ${String(details.signal)}`;
+        case 'Stopped':
+            return `${command} was stopped`;
         case 'TimedOut':
             return `${command} ran past ${String(options.timeoutInMilliseconds)} ms and was stopped`;
         case 'OutputTooLarge':
@@ -503,7 +644,7 @@ function failureMessage(
 function programFailure<StandardOutputType extends string | Uint8Array>(
     failure: ProgramFailureKindType,
     command: string,
-    details: { code: string | undefined; exitCode: number | undefined; signal: NodeJS.Signals | undefined },
+    details: ProgramFailureDetailsInterface,
     options: ProgramAnswerOptionsType,
     output: ProgramOutputInterface<StandardOutputType>,
 ): ProgramFailureInterface<StandardOutputType> {
@@ -515,6 +656,7 @@ function programFailure<StandardOutputType extends string | Uint8Array>(
         code: details.code,
         exitCode: details.exitCode,
         signal: details.signal,
+        processIdentifier: details.processIdentifier,
         standardOutput: output.standardOutput,
         standardError: output.standardError,
     };
@@ -523,7 +665,7 @@ function programFailure<StandardOutputType extends string | Uint8Array>(
 // What a run's answer is, once it is known how the program ended.
 function programResult<StandardOutputType extends string | Uint8Array>(
     command: string,
-    ending: ProgramEndingInterface,
+    ending: ProgramEndingType,
     options: ProgramAnswerOptionsType,
     output: ProgramOutputInterface<StandardOutputType>,
 ): ProgramResultType<StandardOutputType> {
@@ -531,6 +673,7 @@ function programResult<StandardOutputType extends string | Uint8Array>(
         code: ending.code,
         exitCode: ending.exitCode ?? undefined,
         signal: ending.signal ?? undefined,
+        processIdentifier: ending.processIdentifier,
     };
     if(ending.code !== undefined) {
         return programFailure(startFailureKind(ending.code, options.directory), command, details, options, output);
@@ -541,13 +684,16 @@ function programResult<StandardOutputType extends string | Uint8Array>(
     if(ending.outputTooLarge) {
         return programFailure('OutputTooLarge', command, details, options, output);
     }
+    if(ending.stopped) {
+        return programFailure('Stopped', command, details, options, output);
+    }
     if(ending.signal !== null) {
         return programFailure('EndedBySignal', command, details, options, output);
     }
     if(ending.exitCode === null || !(options.acceptedExitCodes ?? [0]).includes(ending.exitCode)) {
         return programFailure('ExitedWithCode', command, details, options, output);
     }
-    return { outcome: 'Success', exitCode: ending.exitCode, ...output };
+    return { outcome: 'Success', exitCode: ending.exitCode, processIdentifier: ending.processIdentifier, ...output };
 }
 
 // The failure for a program that couldn't start, with the system's code for why.
@@ -555,7 +701,28 @@ function startFailure(command: string, code: string, options: ProgramAnswerOptio
     return programFailure(
         startFailureKind(code, options.directory),
         command,
-        { code, exitCode: undefined, signal: undefined },
+        { code, exitCode: undefined, signal: undefined, processIdentifier: undefined },
+        options,
+        { standardOutput: '', standardError: '' },
+    );
+}
+
+// The failure for a program never started, since a file its output was to be written to couldn't be opened.
+function fileFailure(
+    command: string,
+    failure: FileSystemFailureInterface,
+    options: ProgramAnswerOptionsType,
+): ProgramFailureInterface {
+    return programFailure(
+        'FileNotOpened',
+        command,
+        {
+            code: failure.code,
+            exitCode: undefined,
+            signal: undefined,
+            processIdentifier: undefined,
+            fileMessage: failure.message,
+        },
         options,
         { standardOutput: '', standardError: '' },
     );
@@ -566,17 +733,81 @@ function withTextOutput(result: ProgramResultType<Uint8Array>): ProgramResultTyp
     return { ...result, standardOutput: bytesToUtf8(result.standardOutput) };
 }
 
-// What Node's stdio option is for one output stream.
-function outputStdio(output: ProgramOutputType | undefined): 'pipe' | 'inherit' | 'ignore' {
+// Where one output stream goes as Program spawns it: a pipe to this process, this process's own, nowhere, or a file.
+type OutputDestinationType = 'pipe' | 'inherit' | 'ignore' | ProgramFileOutputInterface;
+
+// What Node's stdio option is for one output stream: a pipe, this process's own, nothing, or a file's descriptor.
+type OutputStdioType = 'pipe' | 'inherit' | 'ignore' | number;
+
+// Where an output stream goes. Capture and Stream are each read through a pipe, as is a stream told nothing.
+function outputDestination(output: ProgramOutputType | 'Stream' | undefined): OutputDestinationType {
     switch(output) {
         case 'Inherit':
             return 'inherit';
         case 'Ignore':
             return 'ignore';
         case 'Capture':
+        case 'Stream':
         case undefined:
             return 'pipe';
+        default:
+            return output;
     }
+}
+
+/*
+ * Whether both output streams go to one file, each path read from this process's working directory as its opening
+ * reads it. One file given once to append and once to empty can't be both, which is the caller's defect.
+ */
+function isSameFile(standardOutput: OutputDestinationType, standardError: OutputDestinationType): boolean {
+    if(typeof standardOutput !== 'object' || typeof standardError !== 'object') {
+        return false;
+    }
+    if(Path.absolute(standardOutput.file, process.cwd()) !== Path.absolute(standardError.file, process.cwd())) {
+        return false;
+    }
+    if((standardOutput.append === true) !== (standardError.append === true)) {
+        throw new TypeError(
+            `${standardOutput.file} is given to standardOutput and standardError once to append and once to empty, and can't be both`,
+        );
+    }
+    return true;
+}
+
+/*
+ * Opens the file an output stream goes to through File.openForChild, which hands its descriptor to spawn and closes
+ * this process's copy once spawn returns, the child spawned holding its own. A stream that goes elsewhere opens
+ * nothing.
+ */
+function withOutputFile<Spawned>(
+    destination: OutputDestinationType,
+    spawn: (stdio: OutputStdioType) => FileSystemResultType<{ readonly started: Spawned }>,
+): FileSystemResultType<{ readonly started: Spawned }> {
+    if(typeof destination !== 'object') {
+        return spawn(destination);
+    }
+    const opened = File.openForChild(destination.file, spawn, { append: destination.append === true });
+    return opened.outcome === 'Success' ? opened.started : opened;
+}
+
+/*
+ * Spawns with both output streams where they go, each file among them opened first and closed here once spawn
+ * returns, or answers why a file couldn't be opened, spawning nothing. Both streams given one file share one opening.
+ */
+function spawnWithOutputs<Spawned>(
+    standardOutput: OutputDestinationType,
+    standardError: OutputDestinationType,
+    spawn: (standardOutputStdio: OutputStdioType, standardErrorStdio: OutputStdioType) => Spawned,
+): FileSystemResultType<{ readonly started: Spawned }> {
+    const shared = isSameFile(standardOutput, standardError);
+    return withOutputFile(standardOutput, function(standardOutputStdio) {
+        if(shared) {
+            return { outcome: 'Success', started: spawn(standardOutputStdio, standardOutputStdio) };
+        }
+        return withOutputFile(standardError, function(standardErrorStdio) {
+            return { outcome: 'Success', started: spawn(standardOutputStdio, standardErrorStdio) };
+        });
+    });
 }
 
 // What Node's stdio option is for the program's input.
@@ -596,8 +827,9 @@ function inputBytes(input: ProgramInputType | undefined): Uint8Array | undefined
 }
 
 /*
- * A stream spawnSync captured, as the plain bytes it holds, empty when the stream wasn't captured. spawnSync hands a
- * Buffer, which compares unequal to the same bytes held as a Uint8Array, so it is viewed as one, without a copy.
+ * Bytes Node handed over, a stream spawnSync captured or a piece of a pipe, as the plain bytes they are, empty for a
+ * stream that wasn't captured. Node hands a Buffer, which compares unequal to the same bytes held as a Uint8Array, so
+ * it is viewed as one, without a copy.
  */
 function capturedBytes(bytes: Uint8Array | null | undefined): Uint8Array {
     if(bytes === null || bytes === undefined) {
@@ -613,135 +845,55 @@ function runForBytes(
     options: ProgramRunOptionsInterface,
 ): ProgramResultType<Uint8Array> {
     refuseInvalidOptions(options);
+    if(options.stopping?.insistAfterMilliseconds !== undefined) {
+        throw new TypeError(
+            `${command} can't be run with stopping.insistAfterMilliseconds: run blocks while it runs, so its one signal is all it can send, and runAsynchronously insists`,
+        );
+    }
     const input = inputBytes(options.input);
-    const result = NodeChildProcess.spawnSync(command, [...commandArguments], {
-        // `NodeJS.ProcessEnv` may be widened by any package in the consuming project, as Run says, so the plain
-        // dictionary is narrowed only here, where it crosses into Node's typings.
-        env: programEnvironment(options) as NodeJS.ProcessEnv,
-        cwd: options.directory,
-        stdio: [inputStdio(options.input), outputStdio(options.standardOutput), outputStdio(options.standardError)],
-        ...(input === undefined ? {} : { input }),
-        ...(options.timeoutInMilliseconds === undefined ? {} : { timeout: options.timeoutInMilliseconds }),
-        maxBuffer: options.maximumOutputBytes ?? defaultMaximumOutputBytes,
-    });
+    const spawned = spawnWithOutputs(
+        outputDestination(options.standardOutput),
+        outputDestination(options.standardError),
+        function(standardOutputStdio, standardErrorStdio) {
+            return NodeChildProcess.spawnSync(command, [...commandArguments], {
+                // `NodeJS.ProcessEnv` may be widened by any package in the consuming project, as Run says, so the
+                // plain dictionary is narrowed only here, where it crosses into Node's typings.
+                env: programEnvironment(options) as NodeJS.ProcessEnv,
+                cwd: options.directory,
+                stdio: [inputStdio(options.input), standardOutputStdio, standardErrorStdio],
+                ...(input === undefined ? {} : { input }),
+                ...(options.timeoutInMilliseconds === undefined ? {} : { timeout: options.timeoutInMilliseconds }),
+                killSignal: options.stopping?.signal ?? 'SIGTERM',
+                maxBuffer: options.maximumOutputBytes ?? defaultMaximumOutputBytes,
+            });
+        },
+    );
+    if(spawned.outcome === 'Failure') {
+        return { ...fileFailure(command, spawned, options), standardOutput: new Uint8Array() };
+    }
+    const result = spawned.started;
     // spawnSync answers a failure to start, a timeout and an outsized output as its error, by code, and throws only
     // for arguments it can't take at all, which are the caller's defect.
     const errorCode =
         result.error !== undefined && isErrorNumberException(result.error) ? result.error.code : undefined;
-    return programResult(
-        command,
-        {
-            code: errorCode === 'ETIMEDOUT' || errorCode === 'ENOBUFS' ? undefined : errorCode,
-            exitCode: result.status,
-            signal: result.signal,
-            timedOut: errorCode === 'ETIMEDOUT',
-            outputTooLarge: errorCode === 'ENOBUFS',
-        },
-        options,
-        {
-            standardOutput: capturedBytes(result.stdout),
-            standardError: bytesToUtf8(capturedBytes(result.stderr)),
-        },
-    );
-}
-
-// Runs the program to its end without blocking, with standard output held as bytes.
-async function runForBytesAsynchronously(
-    command: string,
-    commandArguments: readonly string[],
-    options: ProgramRunAsynchronousOptionsInterface,
-): Promise<ProgramResultType<Uint8Array>> {
-    refuseInvalidOptions(options);
-    const maximumOutputBytes = options.maximumOutputBytes ?? defaultMaximumOutputBytes;
-    const stopping = new AbortController();
-    let timedOut = false;
-    let outputTooLarge = false;
-    const chunks: { standardOutput: Uint8Array[]; standardError: Uint8Array[] } = {
-        standardOutput: [],
-        standardError: [],
+    const ending = {
+        exitCode: result.status,
+        signal: result.signal,
+        timedOut: errorCode === 'ETIMEDOUT',
+        outputTooLarge: errorCode === 'ENOBUFS',
+        stopped: false,
     };
-    const sizes = { standardOutput: 0, standardError: 0 };
-    // Keeps a captured stream's bytes, and stops the program the moment one stream holds more than its bound.
-    const capture = function(stream: 'standardOutput' | 'standardError', bytes: Uint8Array): void {
-        sizes[stream] += bytes.byteLength;
-        if(sizes[stream] > maximumOutputBytes) {
-            if(!outputTooLarge) {
-                outputTooLarge = true;
-                stopping.abort();
-            }
-            return;
-        }
-        chunks[stream].push(bytes);
+    const output = {
+        standardOutput: capturedBytes(result.stdout),
+        standardError: bytesToUtf8(capturedBytes(result.stderr)),
     };
-    const captures = options.standardOutput !== 'Inherit' && options.standardOutput !== 'Ignore';
-    const capturesError = options.standardError !== 'Inherit' && options.standardError !== 'Ignore';
-
-    const timer =
-        options.timeoutInMilliseconds === undefined
-            ? undefined
-            : setTimeout(function() {
-                  timedOut = true;
-                  stopping.abort();
-              }, options.timeoutInMilliseconds);
-    const stopByCaller = function(): void {
-        stopping.abort();
-    };
-    options.stop?.addEventListener('abort', stopByCaller, { once: true });
-    if(options.stop?.aborted === true) {
-        stopping.abort();
+    // A timeout and an outsized output are spawnSync's own stops of a program that ran.
+    if(errorCode === undefined || ending.timedOut || ending.outputTooLarge) {
+        return programResult(command, { ...ending, code: undefined, processIdentifier: result.pid }, options, output);
     }
-
-    const input = inputBytes(options.input);
-    try {
-        const ending = await Run.runChild(command, commandArguments, {
-            environment: programEnvironment(options),
-            ...(options.directory === undefined ? {} : { directory: options.directory }),
-            standardInput: options.input === 'Inherit' ? 'Inherit' : (input ?? new Uint8Array()),
-            // Run hands a stream it isn't given straight to this process, so Ignore and Inherit both come through
-            // here and the bytes of an ignored stream are dropped.
-            output: {
-                standardOutput: function(bytes) {
-                    if(captures) {
-                        capture('standardOutput', bytes);
-                    }
-                    else if(options.standardOutput === 'Inherit') {
-                        process.stdout.write(bytes);
-                    }
-                },
-                standardError: function(bytes) {
-                    if(capturesError) {
-                        capture('standardError', bytes);
-                    }
-                    else if(options.standardError === 'Inherit') {
-                        process.stderr.write(bytes);
-                    }
-                },
-            },
-            stop: stopping.signal,
-            heldOutputBoundMilliseconds,
-        });
-        return programResult(
-            command,
-            { code: undefined, exitCode: ending.code, signal: ending.signal, timedOut, outputTooLarge },
-            options,
-            {
-                standardOutput: concatenateBytes(chunks.standardOutput),
-                standardError: bytesToUtf8(concatenateBytes(chunks.standardError)),
-            },
-        );
-    }
-    catch(error) {
-        // Run.runChild rejects only when the program couldn't be started, with the system's error; anything
-        // without a code is a defect.
-        if(!isErrorNumberException(error) || typeof error.code !== 'string') {
-            throw error;
-        }
-        return { ...startFailure(command, error.code, options), standardOutput: new Uint8Array() };
-    }
-    finally {
-        clearTimeout(timer);
-        options.stop?.removeEventListener('abort', stopByCaller);
-    }
+    // spawnSync gives a program it never started the process id 0, which no program is.
+    const processIdentifier = result.pid === 0 ? undefined : result.pid;
+    return programResult(command, { ...ending, code: errorCode, processIdentifier }, options, output);
 }
 
 /*
@@ -791,6 +943,52 @@ function childExited(
     });
 }
 
+/*
+ * Whether the child is a process that is running: one its spawn started, with the process id that spawn returned, and
+ * that hasn't exited. Node sets the code or the signal it exited with before it says so.
+ */
+function isRunning(child: NodeChildProcess.ChildProcess): boolean {
+    return child.pid !== undefined && child.exitCode === null && child.signalCode === null;
+}
+
+/*
+ * The one place Program sends a signal: to the process the child's own spawn started, by the handle that spawn
+ * returned, and only while it runs. A child with no process id never started, and Node's kill on one signals process
+ * 0, which is this process's whole group, so it is sent nothing.
+ */
+function signalChild(child: NodeChildProcess.ChildProcess, signal: NodeJS.Signals): void {
+    if(isRunning(child)) {
+        child.kill(signal);
+    }
+}
+
+/*
+ * Stops a running child as stopping says: the signal given, or stopping's, or `SIGTERM`, then `SIGKILL` once
+ * insistAfterMilliseconds have passed with it still running. The wait to insist ends when the child exits, so it holds
+ * nothing open after.
+ */
+function childStopper(
+    child: NodeChildProcess.ChildProcess,
+    stopping: ProgramStoppingInterface | undefined,
+    exit: Promise<unknown>,
+): (signal?: NodeJS.Signals) => void {
+    let insisting: ReturnType<typeof setTimeout> | undefined;
+    void exit.then(function() {
+        clearTimeout(insisting);
+    });
+    return function(signal = stopping?.signal ?? 'SIGTERM') {
+        if(!isRunning(child)) {
+            return;
+        }
+        signalChild(child, signal);
+        if(stopping?.insistAfterMilliseconds !== undefined && insisting === undefined) {
+            insisting = setTimeout(function() {
+                signalChild(child, 'SIGKILL');
+            }, stopping.insistAfterMilliseconds);
+        }
+    };
+}
+
 // Settles once the stream has closed, after its last bytes, whether it ended or reading it stopped.
 function streamClosed(stream: NodeStream.Readable): Promise<void> {
     return new Promise(function(resolve) {
@@ -798,6 +996,146 @@ function streamClosed(stream: NodeStream.Readable): Promise<void> {
             resolve();
         });
     });
+}
+
+// Settles once every stream given has closed. A null stream was never piped to this process, so there is no wait on it.
+async function streamsClosed(streams: readonly (NodeStream.Readable | null)[]): Promise<void> {
+    await Promise.all(
+        streams.flatMap(function(stream) {
+            return stream === null ? [] : [streamClosed(stream)];
+        }),
+    );
+}
+
+// Runs the program to its end without blocking, with standard output held as bytes.
+async function runForBytesAsynchronously(
+    command: string,
+    commandArguments: readonly string[],
+    options: ProgramRunAsynchronousOptionsInterface,
+): Promise<ProgramResultType<Uint8Array>> {
+    refuseInvalidOptions(options);
+    const spawned = spawnWithOutputs(
+        outputDestination(options.standardOutput),
+        outputDestination(options.standardError),
+        function(standardOutputStdio, standardErrorStdio) {
+            return NodeChildProcess.spawn(command, [...commandArguments], {
+                // Narrowed only here, where it crosses into Node's typings, as for run.
+                env: programEnvironment(options) as NodeJS.ProcessEnv,
+                cwd: options.directory,
+                stdio: [inputStdio(options.input), standardOutputStdio, standardErrorStdio],
+                detached: false,
+            });
+        },
+    );
+    if(spawned.outcome === 'Failure') {
+        return { ...fileFailure(command, spawned, options), standardOutput: new Uint8Array() };
+    }
+    const child = spawned.started;
+    const started = childStarted(child);
+    const exit = childExited(child);
+    const stop = childStopper(child, options.stopping, exit);
+
+    const input = inputBytes(options.input);
+    if(input !== undefined && child.stdin !== null) {
+        // A program that exits without reading all of its input ends this write with a broken pipe, which is no
+        // failure of the program's.
+        child.stdin.on('error', function() {
+            // Heard so that it does not crash this process, and otherwise let go.
+        });
+        child.stdin.end(input);
+    }
+
+    // Only a stream this call captures is piped to this process, so each one here is kept, up to its bound.
+    const streams = [
+        { name: 'standardOutput', stream: child.stdout },
+        { name: 'standardError', stream: child.stderr },
+    ] as const;
+    const maximumOutputBytes = options.maximumOutputBytes ?? defaultMaximumOutputBytes;
+    const chunks: { standardOutput: Uint8Array[]; standardError: Uint8Array[] } = {
+        standardOutput: [],
+        standardError: [],
+    };
+    let timedOut = false;
+    let outputTooLarge = false;
+    let stopped = false;
+    for(const entry of streams) {
+        let size = 0;
+        entry.stream?.on('data', function(bytes: Uint8Array) {
+            size += bytes.byteLength;
+            if(size <= maximumOutputBytes) {
+                chunks[entry.name].push(bytes);
+                return;
+            }
+            // Past the bound the program is stopped the moment it passes, and what it wrote after is let go.
+            if(!outputTooLarge) {
+                outputTooLarge = true;
+                stop();
+            }
+        });
+    }
+    const outputClosed = streamsClosed(
+        streams.map(function(entry) {
+            return entry.stream;
+        }),
+    );
+
+    const opened = await started;
+    if(opened.outcome === 'Failure') {
+        return { ...startFailure(command, opened.code, options), standardOutput: new Uint8Array() };
+    }
+    // A program that has exited is stopped by nothing, so its answer stays its own.
+    const timer =
+        options.timeoutInMilliseconds === undefined
+            ? undefined
+            : setTimeout(function() {
+                  if(isRunning(child)) {
+                      timedOut = true;
+                      stop();
+                  }
+              }, options.timeoutInMilliseconds);
+    const stopByCaller = function(): void {
+        if(isRunning(child)) {
+            stopped = true;
+            stop();
+        }
+    };
+    options.stop?.addEventListener('abort', stopByCaller, { once: true });
+    if(options.stop?.aborted === true) {
+        stopByCaller();
+    }
+
+    try {
+        const ending = await exit;
+        await Run.awaitOutputEnd(
+            outputClosed,
+            function() {
+                child.stdout?.destroy();
+                child.stderr?.destroy();
+            },
+            heldOutputBoundMilliseconds,
+        );
+        return programResult(
+            command,
+            {
+                code: undefined,
+                processIdentifier: opened.processIdentifier,
+                exitCode: ending.exitCode,
+                signal: ending.signal,
+                timedOut,
+                outputTooLarge,
+                stopped,
+            },
+            options,
+            {
+                standardOutput: concatenateBytes(chunks.standardOutput),
+                standardError: bytesToUtf8(concatenateBytes(chunks.standardError)),
+            },
+        );
+    }
+    finally {
+        clearTimeout(timer);
+        options.stop?.removeEventListener('abort', stopByCaller);
+    }
 }
 
 // The end of what a child wrote, at most keptErrorBytes, from the start of a line where one begins within it.
@@ -815,6 +1153,58 @@ function inputClosed(command: string): ProgramWriteFailureInterface {
     return { outcome: 'Failure', failure: 'InputClosed', message: `cannot write to ${command}: its input is closed` };
 }
 
+// The pieces of a pipe's bytes as the plain bytes each holds, as Node's Buffers would compare unequal to them.
+async function* plainPieces(source: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array, void, undefined> {
+    for await(const piece of source) {
+        yield capturedBytes(piece);
+    }
+}
+
+/*
+ * What a child writes to a stream, piece by piece, read as the reader asks, so a reader that falls behind leaves the
+ * child's output waiting in its pipe. A reader that leaves before the end lets the rest go, so the child never waits on
+ * a pipe nobody reads.
+ */
+async function* streamPieces(stream: NodeStream.Readable): AsyncGenerator<Uint8Array, void, undefined> {
+    try {
+        yield* plainPieces(stream.iterator({ destroyOnReturn: false }));
+    }
+    finally {
+        stream.resume();
+    }
+}
+
+/*
+ * A started child's output stream as its caller reads it, by one reader. The stream is null when the child wasn't
+ * started with it as `Stream`, and every read of it then throws.
+ */
+function childStream(
+    command: string,
+    name: 'standardOutput' | 'standardError',
+    stream: NodeStream.Readable | null,
+): ProgramChildStreamInterface {
+    let taken = false;
+    // The stream for its one reader. A stream not started as `Stream`, or one already taken, is the caller's defect.
+    const take = function(): NodeStream.Readable {
+        if(stream === null) {
+            throw new TypeError(`${command} was started without ${name}: 'Stream', so it has nothing to read`);
+        }
+        if(taken) {
+            throw new TypeError(`${command}'s ${name} is already being read, and one reader takes all of it`);
+        }
+        taken = true;
+        return stream;
+    };
+    return {
+        lines: function(options = {}) {
+            return readLines(streamPieces(take()), options);
+        },
+        bytes: function() {
+            return streamPieces(take());
+        },
+    };
+}
+
 // The handle to a child that has started, its streams read and its end watched from here on.
 function startedChild(
     command: string,
@@ -825,18 +1215,23 @@ function startedChild(
     let exited = false;
     let inputEnded = false;
     let timedOut = false;
+    let stopped = false;
     const exit = childExited(child).then(function(ending) {
         exited = true;
         // A child that exited never reads its input again, so the pipe to it is let go.
         child.stdin?.destroy();
         return ending;
     });
+    const stop = childStopper(child, options.stopping, exit);
+    // A child that has exited is stopped by nothing, so its end stays its own.
     const timer =
         options.timeoutInMilliseconds === undefined
             ? undefined
             : setTimeout(function() {
-                  timedOut = true;
-                  child.kill('SIGTERM');
+                  if(isRunning(child)) {
+                      timedOut = true;
+                      stop();
+                  }
               }, options.timeoutInMilliseconds);
 
     // A child that exits without reading all of its input ends a write with a broken pipe, which that write answers.
@@ -844,31 +1239,44 @@ function startedChild(
         // Heard so that it does not crash this process; the write it failed answers InputClosed.
     });
 
-    const standardError = child.stderr;
+    // Standard error is kept here only when captured; a stream the caller reads is theirs, and isn't waited on.
+    const capturedError =
+        options.standardError === undefined || options.standardError === 'Capture' ? child.stderr : null;
     let keptError: Uint8Array = new Uint8Array();
-    standardError?.on('data', function(bytes: Uint8Array) {
+    capturedError?.on('data', function(bytes: Uint8Array) {
         keptError = keptEnd(concatenateBytes([keptError, bytes]));
     });
-    const errorEnded = standardError === null ? Promise.resolve() : streamClosed(standardError);
+    const errorEnded = streamsClosed([capturedError]);
 
-    const standardOutput = child.stdout;
-    let reading = false;
+    const standardOutputStream = childStream(
+        command,
+        'standardOutput',
+        options.standardOutput === undefined || options.standardOutput === 'Stream' ? child.stdout : null,
+    );
 
     const ended = (async function(): Promise<ProgramResultType> {
         const ending = await exit;
         clearTimeout(timer);
-        if(standardError !== null) {
+        if(capturedError !== null) {
             await Run.awaitOutputEnd(
                 errorEnded,
                 function() {
-                    standardError.destroy();
+                    capturedError.destroy();
                 },
                 heldOutputBoundMilliseconds,
             );
         }
         return programResult(
             command,
-            { code: undefined, exitCode: ending.exitCode, signal: ending.signal, timedOut, outputTooLarge: false },
+            {
+                code: undefined,
+                processIdentifier,
+                exitCode: ending.exitCode,
+                signal: ending.signal,
+                timedOut,
+                outputTooLarge: false,
+                stopped,
+            },
             options,
             { standardOutput: '', standardError: bytesToUtf8(keptError) },
         );
@@ -900,31 +1308,12 @@ function startedChild(
             inputEnded = true;
             child.stdin.end();
         },
-        readLines: function(lineOptions = {}) {
-            if(standardOutput === null) {
-                throw new TypeError(
-                    `${command} was started without standardOutput: 'Lines', so it has no lines to read`,
-                );
-            }
-            if(reading) {
-                throw new TypeError(`${command}'s lines are already being read, and one reader takes every line`);
-            }
-            reading = true;
-            return (async function*(): AsyncGenerator<StreamLineResultType, void, undefined> {
-                try {
-                    // Read on demand, so a reader that falls behind leaves the child's lines waiting in its pipe.
-                    yield* readLines(standardOutput.iterator({ destroyOnReturn: false }), lineOptions);
-                }
-                finally {
-                    // A reader that leaves before the end lets the rest go, so the child never waits on a pipe nobody
-                    // reads.
-                    standardOutput.resume();
-                }
-            })();
-        },
-        stop: function(signal = 'SIGTERM') {
-            if(!exited) {
-                child.kill(signal);
+        standardOutput: standardOutputStream,
+        standardError: childStream(command, 'standardError', options.standardError === 'Stream' ? child.stderr : null),
+        stop: function(signal) {
+            if(isRunning(child)) {
+                stopped = true;
+                stop(signal);
             }
         },
         ended,
@@ -938,22 +1327,66 @@ async function startProgram(
     options: ProgramStartOptionsInterface,
 ): Promise<ProgramStartResultType> {
     refuseInvalidOptions(options);
-    const child = NodeChildProcess.spawn(command, [...commandArguments], {
-        // Narrowed only here, where it crosses into Node's typings, as for run.
-        env: programEnvironment(options) as NodeJS.ProcessEnv,
-        cwd: options.directory,
-        stdio: [
-            options.input === 'Written' ? 'pipe' : options.input === 'Inherit' ? 'inherit' : 'ignore',
-            options.standardOutput === 'Inherit' ? 'inherit' : options.standardOutput === 'Ignore' ? 'ignore' : 'pipe',
-            outputStdio(options.standardError),
-        ],
-        detached: false,
-    });
-    const started = await childStarted(child);
+    const spawned = spawnWithOutputs(
+        outputDestination(options.standardOutput),
+        outputDestination(options.standardError),
+        function(standardOutputStdio, standardErrorStdio) {
+            return NodeChildProcess.spawn(command, [...commandArguments], {
+                // Narrowed only here, where it crosses into Node's typings, as for run.
+                env: programEnvironment(options) as NodeJS.ProcessEnv,
+                cwd: options.directory,
+                stdio: [
+                    options.input === 'Written' ? 'pipe' : options.input === 'Inherit' ? 'inherit' : 'ignore',
+                    standardOutputStdio,
+                    standardErrorStdio,
+                ],
+                detached: false,
+            });
+        },
+    );
+    if(spawned.outcome === 'Failure') {
+        return fileFailure(command, spawned, options);
+    }
+    const started = await childStarted(spawned.started);
     if(started.outcome === 'Failure') {
         return startFailure(command, started.code, options);
     }
-    return { outcome: 'Success', child: startedChild(command, child, started.processIdentifier, options) };
+    return {
+        outcome: 'Success',
+        child: startedChild(command, spawned.started, started.processIdentifier, options),
+    };
+}
+
+// Starts the program in the background, to outlive this process, and answers its process id once it is running.
+async function startInBackground(
+    command: string,
+    commandArguments: readonly string[],
+    options: ProgramBackgroundOptionsInterface,
+): Promise<ProgramBackgroundResultType> {
+    const spawned = spawnWithOutputs(
+        outputDestination(options.standardOutput ?? 'Ignore'),
+        outputDestination(options.standardError ?? 'Ignore'),
+        function(standardOutputStdio, standardErrorStdio) {
+            return NodeChildProcess.spawn(command, [...commandArguments], {
+                // Narrowed only here, where it crosses into Node's typings, as for run.
+                env: programEnvironment(options) as NodeJS.ProcessEnv,
+                cwd: options.directory,
+                stdio: ['ignore', standardOutputStdio, standardErrorStdio],
+                // Its own session, so it belongs to no group of this process's, and nothing sent to one reaches it.
+                detached: true,
+            });
+        },
+    );
+    if(spawned.outcome === 'Failure') {
+        return fileFailure(command, spawned, options);
+    }
+    const started = await childStarted(spawned.started);
+    if(started.outcome === 'Failure') {
+        return startFailure(command, started.code, options);
+    }
+    // Let go, so this process ends when its own work does, whether the program has ended or not.
+    spawned.started.unref();
+    return { outcome: 'Success', processIdentifier: started.processIdentifier };
 }
 
 // One stage as a pipeline runs it: its child, what it wrote to the streams the pipeline captures, and how it is ending.
@@ -962,12 +1395,15 @@ interface PipelineStageRunInterface {
     readonly child: NodeChildProcess.ChildProcess;
     readonly started: ReturnType<typeof childStarted>;
     readonly exit: ReturnType<typeof childExited>;
+    // Stops the stage as the pipeline's stopping says.
+    readonly stop: ReturnType<typeof childStopper>;
     readonly captured: { readonly standardOutput: Uint8Array[]; readonly standardError: Uint8Array[] };
     // Settles once every stream the pipeline captures of this stage has closed.
     readonly capturedClosed: Promise<void>;
-    exited: boolean;
     timedOut: boolean;
     outputTooLarge: boolean;
+    // Stopped by the caller.
+    stopped: boolean;
     // Stopped by the pipeline because another stage failed, so a signal that ended it only follows from that one's.
     stoppedForAnother: boolean;
 }
@@ -1002,27 +1438,24 @@ function spawnStage(
         { name: 'standardOutput', stream: captures.standardOutput ? child.stdout : null },
         { name: 'standardError', stream: captures.standardError ? child.stderr : null },
     ] as const;
+    const exit = childExited(child);
     const run: PipelineStageRunInterface = {
         stage,
         child,
         started: childStarted(child),
-        exit: childExited(child),
+        exit,
+        stop: childStopper(child, options.stopping, exit),
         captured: { standardOutput: [], standardError: [] },
-        capturedClosed: Promise.all(
-            streams.flatMap(function(entry) {
-                return entry.stream === null ? [] : [streamClosed(entry.stream)];
+        capturedClosed: streamsClosed(
+            streams.map(function(entry) {
+                return entry.stream;
             }),
-        ).then(function() {
-            // Every captured stream has closed.
-        }),
-        exited: false,
+        ),
         timedOut: false,
         outputTooLarge: false,
+        stopped: false,
         stoppedForAnother: false,
     };
-    void run.exit.then(function() {
-        run.exited = true;
-    });
     const maximumOutputBytes = options.maximumOutputBytes ?? defaultMaximumOutputBytes;
     for(const entry of streams) {
         let size = 0;
@@ -1063,10 +1496,12 @@ async function stageEnding(
         run.stage.command,
         {
             code: undefined,
+            processIdentifier: started.processIdentifier,
             exitCode: ending.exitCode,
             signal: ending.signal,
             timedOut: run.timedOut,
             outputTooLarge: run.outputTooLarge,
+            stopped: run.stopped,
         },
         { ...options, acceptedExitCodes: run.stage.acceptedExitCodes },
         {
@@ -1128,59 +1563,74 @@ async function runPipeline(
     const environment = programEnvironment(options);
     const runs: PipelineStageRunInterface[] = [];
 
-    // Stops every stage still running, by `SIGTERM` to the child each spawn started.
+    /*
+     * Stops every stage still running, as stopping says, to the child each spawn started. A stage that has exited, or
+     * never started, is sent nothing and keeps its own end.
+     */
     const stopRunning = function(reason: 'TimedOut' | 'ForAnother' | 'ByCaller'): void {
         for(const run of runs) {
-            /*
-             * A stage that never started has no process to stop, and is never signalled: until Node says why it
-             * couldn't start, its kill sends to process 0, which is this process's whole group.
-             */
-            if(run.exited || run.child.pid === undefined) {
+            if(!isRunning(run.child)) {
                 continue;
             }
             run.timedOut ||= reason === 'TimedOut';
             run.stoppedForAnother ||= reason === 'ForAnother';
-            run.child.kill('SIGTERM');
+            run.stopped ||= reason === 'ByCaller';
+            run.stop();
         }
     };
 
     /*
      * Every stage is spawned before any is awaited, so no stage can exit and have its output read away before the next
      * is given it. A stage that can't start says so at once, by having no process id, and the stages after it are never
-     * spawned, since they would read from nothing.
+     * spawned, since they would read from nothing. The pipeline's files are open while its stages are spawned, each
+     * stage taking its own copy.
      */
-    let previousOutput: NodeStream.Readable | null = null;
-    for(const [index, stage] of stages.entries()) {
-        const last = index === stages.length - 1;
-        const run = spawnStage(
-            stage,
-            [
-                previousOutput ?? inputStdio(options.input),
-                last ? outputStdio(options.standardOutput) : 'pipe',
-                outputStdio(options.standardError),
-            ],
-            environment,
-            options,
-            {
-                standardOutput: last && outputStdio(options.standardOutput) === 'pipe',
-                standardError: outputStdio(options.standardError) === 'pipe',
-            },
-            function() {
-                stopRunning('ForAnother');
-            },
-        );
-        /*
-         * The stage now holds its own copy of the pipe from the stage before, so this process's copy is let go. Were it
-         * kept, a stage whose reader ended would wait on a full pipe forever, rather than meet `SIGPIPE` as it does
-         * under a shell.
-         */
-        previousOutput?.destroy();
-        runs.push(run);
-        if(run.child.pid === undefined) {
-            stopRunning('ForAnother');
-            break;
-        }
-        previousOutput = last ? null : run.child.stdout;
+    const spawned = spawnWithOutputs(
+        outputDestination(options.standardOutput),
+        outputDestination(options.standardError),
+        function(lastOutputStdio, standardErrorStdio) {
+            let previousOutput: NodeStream.Readable | null = null;
+            for(const [index, stage] of stages.entries()) {
+                const last = index === stages.length - 1;
+                const run = spawnStage(
+                    stage,
+                    [previousOutput ?? inputStdio(options.input), last ? lastOutputStdio : 'pipe', standardErrorStdio],
+                    environment,
+                    options,
+                    {
+                        standardOutput: last && lastOutputStdio === 'pipe',
+                        standardError: standardErrorStdio === 'pipe',
+                    },
+                    function() {
+                        stopRunning('ForAnother');
+                    },
+                );
+                /*
+                 * The stage now holds its own copy of the pipe from the stage before, so this process's copy is let go.
+                 * Were it kept, a stage whose reader ended would wait on a full pipe forever, rather than meet `SIGPIPE`
+                 * as it does under a shell.
+                 */
+                previousOutput?.destroy();
+                runs.push(run);
+                if(run.child.pid === undefined) {
+                    stopRunning('ForAnother');
+                    break;
+                }
+                previousOutput = last ? null : run.child.stdout;
+            }
+        },
+    );
+    if(spawned.outcome === 'Failure') {
+        const commands = stages.map(function(stage) {
+            return stage.command;
+        });
+        return {
+            outcome: 'Failure',
+            failure: 'FileNotOpened',
+            message: `cannot run ${commands.join(' | ')}: ${spawned.message}`,
+            standardOutput: '',
+            stages: [],
+        };
     }
 
     const input = inputBytes(options.input);
@@ -1258,6 +1708,13 @@ export const Program: ProgramInterface = {
         options: ProgramStartOptionsInterface = {},
     ): Promise<ProgramStartResultType> {
         return startProgram(command, commandArguments, options);
+    },
+    startInBackground: async function(
+        command: string,
+        commandArguments: readonly string[],
+        options: ProgramBackgroundOptionsInterface = {},
+    ): Promise<ProgramBackgroundResultType> {
+        return startInBackground(command, commandArguments, options);
     },
     pipeline: async function(
         stages: readonly ProgramStageInterface[],

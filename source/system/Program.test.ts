@@ -6,8 +6,8 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { Assert } from '@nexus/source/errors/Assert';
+import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import type { StreamLineResultType } from '@nexus/source/streams/StreamLines';
 import {
@@ -18,7 +18,22 @@ import {
     type ProgramStageInterface,
     type ProgramStartOptionsInterface,
 } from '@nexus/source/system/Program';
-import { Test } from '@nexus/source/testing/Test';
+import { Test, type TestContext } from '@nexus/source/testing/Test';
+
+// The process id of a program that ran, which no case can know before its spawn returns it.
+const anyProcessIdentifier = Shape.any(Number);
+
+/*
+ * The part of a script that keeps it running until it is stopped, or for twenty seconds, which no case waits for, so a
+ * case that fails before its stop never leaves the program running after it.
+ */
+const waitingScript = 'setTimeout(() => {}, 20_000);';
+
+/*
+ * The part of a script that ends it after twenty seconds if it hasn't ended by then, without holding it open, for a
+ * script that waits on its input or on a reader of its output, either of which a failing case may never give it.
+ */
+const boundedScript = 'setTimeout(() => { process.exit(); }, 20_000).unref();';
 
 // A run of node evaluating the script, by either of Program's two calls, so each case holds both to one answer.
 type RunScriptType = (script: string, options?: ProgramRunAsynchronousOptionsInterface) => Promise<ProgramResultType>;
@@ -46,12 +61,26 @@ Test.group('Program.run and Program.runAsynchronously', function() {
             const result = await runner.runScript(
                 "process.stdout.write('out \\u2713\\n'); process.stderr.write('err\\n');",
             );
-            Assert.equal(result, {
-                outcome: 'Success',
-                exitCode: 0,
-                standardOutput: 'out ✓\n',
-                standardError: 'err\n',
-            });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Success',
+                    exitCode: 0,
+                    processIdentifier: anyProcessIdentifier,
+                    standardOutput: 'out ✓\n',
+                    standardError: 'err\n',
+                }),
+            );
+        },
+    );
+
+    Test.table(
+        'answers the process id its spawn returned, the one the program ran as',
+        runners,
+        async function(testContext, runner) {
+            const result = await runner.runScript('process.stdout.write(String(process.pid));');
+            Assert.succeeded(result);
+            Assert.equal(result.processIdentifier, Number(result.standardOutput));
         },
     );
 
@@ -64,7 +93,16 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                     " process.stdin.on('end', () => { process.stdout.write(text.toUpperCase()); });",
                 { input: { text: 'read me' } },
             );
-            Assert.equal(result, { outcome: 'Success', exitCode: 0, standardOutput: 'READ ME', standardError: '' });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Success',
+                    exitCode: 0,
+                    processIdentifier: anyProcessIdentifier,
+                    standardOutput: 'READ ME',
+                    standardError: '',
+                }),
+            );
         },
     );
 
@@ -101,7 +139,16 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         const result = await runner.runScript("process.stdout.write('kept'); process.stderr.write('dropped');", {
             standardError: 'Ignore',
         });
-        Assert.equal(result, { outcome: 'Success', exitCode: 0, standardOutput: 'kept', standardError: '' });
+        Assert.has(
+            result,
+            Shape.exactly({
+                outcome: 'Success',
+                exitCode: 0,
+                processIdentifier: anyProcessIdentifier,
+                standardOutput: 'kept',
+                standardError: '',
+            }),
+        );
     });
 
     Test.table(
@@ -112,17 +159,21 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 "process.stdout.write('partial'); process.stderr.write('first\\nfatal: the last line\\n\\n');" +
                     ' process.exit(3);',
             );
-            Assert.equal(result, {
-                outcome: 'Failure',
-                failure: 'ExitedWithCode',
-                message: `${process.execPath} exited with code 3: fatal: the last line`,
-                command: process.execPath,
-                code: undefined,
-                exitCode: 3,
-                signal: undefined,
-                standardOutput: 'partial',
-                standardError: 'first\nfatal: the last line\n\n',
-            });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Failure',
+                    failure: 'ExitedWithCode',
+                    message: `${process.execPath} exited with code 3: fatal: the last line`,
+                    command: process.execPath,
+                    code: undefined,
+                    exitCode: 3,
+                    signal: undefined,
+                    processIdentifier: anyProcessIdentifier,
+                    standardOutput: 'partial',
+                    standardError: 'first\nfatal: the last line\n\n',
+                }),
+            );
         },
     );
 
@@ -153,11 +204,25 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const started = Date.now();
-            const result = await runner.runScript('setInterval(() => {}, 1000);', { timeoutInMilliseconds: 200 });
+            const result = await runner.runScript(waitingScript, { timeoutInMilliseconds: 200 });
             Assert.failed(result, { message: `${process.execPath} ran past 200 ms and was stopped` });
             Assert.equal(result.failure, 'TimedOut');
             Assert.equal(result.signal, 'SIGTERM');
             Assert.atMost(Date.now() - started, 5_000);
+        },
+    );
+
+    Test.table(
+        'stops a program that runs past its time with the signal stopping names',
+        runners,
+        async function(testContext, runner) {
+            const result = await runner.runScript(waitingScript, {
+                timeoutInMilliseconds: 200,
+                stopping: { signal: 'SIGINT' },
+            });
+            Assert.failed(result, { message: `${process.execPath} ran past 200 ms and was stopped` });
+            Assert.equal(result.failure, 'TimedOut');
+            Assert.equal(result.signal, 'SIGINT');
         },
     );
 
@@ -193,7 +258,16 @@ Test.group('Program.run and Program.runAsynchronously', function() {
             const result = await runner.runScript("process.stdout.write('differs'); process.exit(1);", {
                 acceptedExitCodes: [0, 1],
             });
-            Assert.equal(result, { outcome: 'Success', exitCode: 1, standardOutput: 'differs', standardError: '' });
+            Assert.has(
+                result,
+                Shape.exactly({
+                    outcome: 'Success',
+                    exitCode: 1,
+                    processIdentifier: anyProcessIdentifier,
+                    standardOutput: 'differs',
+                    standardError: '',
+                }),
+            );
         },
     );
 
@@ -252,6 +326,7 @@ Test.group('Program, starting', function() {
             code: 'ENOENT',
             exitCode: undefined,
             signal: undefined,
+            processIdentifier: undefined,
             standardOutput: '',
             standardError: '',
         };
@@ -281,6 +356,7 @@ Test.group('Program, starting', function() {
                 code: 'ENOENT',
                 exitCode: undefined,
                 signal: undefined,
+                processIdentifier: undefined,
                 standardOutput: '',
                 standardError: '',
             };
@@ -312,25 +388,78 @@ Test.group('Program, starting', function() {
     });
 });
 
+/*
+ * A script that hears `SIGTERM` and carries on, so only `SIGKILL` stops it. Once it is listening it writes the marker
+ * file and the line `ready`, so a case stops it only after it would hear the stop.
+ */
+function unyieldingScript(markerPath: string): string {
+    return (
+        "process.on('SIGTERM', () => {});" +
+        ` require('node:fs').writeFileSync(${JSON.stringify(markerPath)}, '');` +
+        ` process.stdout.write('ready\\n'); ${waitingScript}`
+    );
+}
+
+// Waits for the condition to hold, failing the case when it doesn't within ten seconds.
+async function waitUntil(condition: () => boolean, what: string): Promise<void> {
+    for(let waited = 0; waited < 10_000; waited += 20) {
+        if(condition()) {
+            return;
+        }
+        await delay(20);
+    }
+    Assert.fail(`${what} never came within ten seconds`);
+}
+
 Test.group('Program.runAsynchronously, stopping', function() {
-    Test.case('answers EndedBySignal when the caller stops it', async function() {
+    Test.case('answers Stopped when the caller stops it', async function(testContext) {
         const stop = new AbortController();
         const running = Program.runAsynchronously(
             process.execPath,
-            ['--eval', "process.stdout.write('up'); setInterval(() => {}, 1000);"],
+            ['--eval', `process.stdout.write('up'); ${waitingScript}`],
             {
                 stop: stop.signal,
                 standardOutput: 'Capture',
             },
         );
+        // Stopped when the case ends, pass or fail, so the program never outlives it.
+        testContext.afterTest(async function() {
+            stop.abort();
+            await running;
+        });
         setTimeout(function() {
             stop.abort();
         }, 200);
         const result = await running;
-        Assert.failed(result);
-        Assert.equal(result.failure, 'EndedBySignal');
+        Assert.failed(result, { message: `${process.execPath} was stopped` });
+        Assert.equal(result.failure, 'Stopped');
         Assert.equal(result.signal, 'SIGTERM');
     });
+
+    Test.case(
+        'insists with SIGKILL when the program is still running after insistAfterMilliseconds',
+        async function(testContext) {
+            const marker = NodePath.join(testContext.temporaryDirectory(), 'listening');
+            const stop = new AbortController();
+            const running = Program.runAsynchronously(process.execPath, ['--eval', unyieldingScript(marker)], {
+                stop: stop.signal,
+                stopping: { insistAfterMilliseconds: 200 },
+            });
+            // Stopped when the case ends, pass or fail, and its stop insists, so even this program never outlives it.
+            testContext.afterTest(async function() {
+                stop.abort();
+                await running;
+            });
+            await waitUntil(function() {
+                return File.exists(marker);
+            }, 'the marker file');
+            stop.abort();
+            const result = await running;
+            Assert.failed(result, { message: `${process.execPath} was stopped` });
+            Assert.equal(result.failure, 'Stopped');
+            Assert.equal(result.signal, 'SIGKILL');
+        },
+    );
 });
 
 // Bytes that are no UTF-8, which text would turn into replacement characters, and a script that writes them.
@@ -339,14 +468,15 @@ const bytesScript = `process.stdout.write(Uint8Array.from(${JSON.stringify([...w
 
 Test.group('Program.runForBytes and Program.runForBytesAsynchronously', function() {
     Test.case('answers standard output as the bytes the program wrote, and standard error as text', async function() {
-        const expected: ProgramResultType<Uint8Array> = {
+        const expected = Shape.exactly({
             outcome: 'Success',
             exitCode: 0,
+            processIdentifier: anyProcessIdentifier,
             standardOutput: writtenBytes,
             standardError: 'said',
-        };
-        Assert.equal(Program.runForBytes(process.execPath, ['--eval', bytesScript]), expected);
-        Assert.equal(await Program.runForBytesAsynchronously(process.execPath, ['--eval', bytesScript]), expected);
+        });
+        Assert.has(Program.runForBytes(process.execPath, ['--eval', bytesScript]), expected);
+        Assert.has(await Program.runForBytesAsynchronously(process.execPath, ['--eval', bytesScript]), expected);
     });
 
     Test.case('answers a failure with the bytes written before it', async function() {
@@ -365,8 +495,88 @@ Test.group('Program.runForBytes and Program.runForBytesAsynchronously', function
             standardOutput: 'Ignore',
             standardError: 'Ignore',
         });
-        Assert.equal(result, { outcome: 'Success', exitCode: 0, standardOutput: new Uint8Array(), standardError: '' });
+        Assert.has(
+            result,
+            Shape.exactly({
+                outcome: 'Success',
+                exitCode: 0,
+                processIdentifier: anyProcessIdentifier,
+                standardOutput: new Uint8Array(),
+                standardError: '',
+            }),
+        );
     });
+});
+
+// The text of a file a case's program wrote, failing the case when it can't be read.
+function fileText(path: string): string {
+    const read = File.readText(path);
+    Assert.succeeded(read);
+    return read.text;
+}
+
+Test.group('Program, writing output to a file', function() {
+    Test.table('writes a stream to its file, emptying the file first', runners, async function(testContext, runner) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'out.log');
+        Assert.succeeded(File.write(log, 'what was there before\n'));
+        const result = await runner.runScript("process.stdout.write('written\\n');", { standardOutput: { file: log } });
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, '');
+        Assert.equal(fileText(log), 'written\n');
+    });
+
+    Test.table('adds to the end of its file with append', runners, async function(testContext, runner) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'error.log');
+        Assert.succeeded(File.write(log, 'before\n'));
+        const result = await runner.runScript("process.stderr.write('after\\n');", {
+            standardError: { file: log, append: true },
+        });
+        Assert.succeeded(result);
+        Assert.equal(fileText(log), 'before\nafter\n');
+    });
+
+    Test.table(
+        'writes both streams to one file through one opening, neither emptying the other',
+        runners,
+        async function(testContext, runner) {
+            const log = NodePath.join(testContext.temporaryDirectory(), 'both.log');
+            const result = await runner.runScript(
+                "process.stdout.write('out\\n'); process.stderr.write('error\\n'); process.stdout.write('out again\\n');",
+                { standardOutput: { file: log }, standardError: { file: log } },
+            );
+            Assert.succeeded(result);
+            Assert.equal(fileText(log), 'out\nerror\nout again\n');
+        },
+    );
+
+    Test.table(
+        'answers FileNotOpened, and starts nothing, when a file it writes to cannot be opened',
+        runners,
+        async function(testContext, runner) {
+            const log = NodePath.join(testContext.temporaryDirectory(), 'no-such-directory', 'out.log');
+            const result = await runner.runScript("process.stdout.write('never');", { standardOutput: { file: log } });
+            Assert.failed(result, { message: `cannot run ${process.execPath}: cannot write ${log}: no such file` });
+            Assert.equal(result.failure, 'FileNotOpened');
+            Assert.equal(result.code, 'ENOENT');
+            Assert.equal(result.processIdentifier, undefined);
+        },
+    );
+
+    Test.case(
+        'throws a TypeError for one file given to both streams, once to append and once to empty',
+        function(testContext) {
+            const log = NodePath.join(testContext.temporaryDirectory(), 'both.log');
+            Assert.throws(
+                function() {
+                    return Program.run(process.execPath, ['--eval', '0'], {
+                        standardOutput: { file: log, append: true },
+                        standardError: { file: log },
+                    });
+                },
+                { name: 'TypeError' },
+            );
+        },
+    );
 });
 
 // Options that are no such thing, each the caller's defect.
@@ -377,6 +587,7 @@ const refusedOptions: readonly { readonly name: string; readonly options: Progra
     { name: 'a time that is no number', options: { timeoutInMilliseconds: Number.NaN } },
     { name: 'no accepted exit code at all', options: { acceptedExitCodes: [] } },
     { name: 'an exit code no program can exit with', options: { acceptedExitCodes: [0, 256] } },
+    { name: 'an insistence after no time at all', options: { stopping: { insistAfterMilliseconds: 0 } } },
 ];
 
 Test.group('Program, refusing options that are no such thing', function() {
@@ -391,19 +602,49 @@ Test.group('Program, refusing options that are no such thing', function() {
             name: 'RangeError',
         });
     });
+
+    Test.case('throws a TypeError for insistAfterMilliseconds given to a run that blocks', function() {
+        for(const run of [Program.run, Program.runForBytes]) {
+            Assert.throws(
+                function() {
+                    return run(process.execPath, ['--eval', '0'], { stopping: { insistAfterMilliseconds: 100 } });
+                },
+                { name: 'TypeError' },
+            );
+        }
+    });
 });
 
-// Starts node evaluating the script as a child this test holds, failing the case when it can't start.
-async function startScript(script: string, options?: ProgramStartOptionsInterface): Promise<ProgramChildInterface> {
+/*
+ * Starts node evaluating the script as a child the case holds, failing the case when it can't start. When the case
+ * ends, pass or fail, the child is stopped by its own handle: asked first, then sent `SIGKILL` when it hasn't exited a
+ * second later, so not even a child that hears `SIGTERM` and carries on outlives its case. A child that has exited is
+ * sent nothing.
+ */
+async function startScript(
+    testContext: TestContext,
+    script: string,
+    options?: ProgramStartOptionsInterface,
+): Promise<ProgramChildInterface> {
     const started = await Program.start(process.execPath, ['--eval', script], options);
     Assert.succeeded(started);
+    testContext.afterTest(async function() {
+        started.child.stop();
+        const exited = new AbortController();
+        void started.child.ended.then(function() {
+            exited.abort();
+        });
+        await delay(1_000, { stop: exited.signal });
+        started.child.stop('SIGKILL');
+        await started.child.ended;
+    });
     return started.child;
 }
 
 // Every line a child writes, read to the end, failing the case on a read that failed.
 async function readAllLines(child: ProgramChildInterface): Promise<string[]> {
     const lines: string[] = [];
-    for await(const read of child.readLines()) {
+    for await(const read of child.standardOutput.lines()) {
         Assert.succeeded(read);
         lines.push(read.line);
     }
@@ -422,27 +663,47 @@ async function nextLine(lines: AsyncGenerator<StreamLineResultType, void, undefi
 
 // A script that answers each line it reads in capitals, and exits when its input ends.
 const shoutingScript =
-    "const lines = require('node:readline').createInterface({ input: process.stdin });" +
+    `${boundedScript} const lines = require('node:readline').createInterface({ input: process.stdin });` +
     " lines.on('line', (line) => { process.stdout.write(line.toUpperCase() + '\\n'); });";
 
 // A script that writes the given count of numbered lines, as `line 0`, `line 1` and on.
 function numberedLinesScript(count: number): string {
-    return `for(let line = 0; line < ${String(count)}; line++) { process.stdout.write('line ' + line + '\\n'); }`;
+    return (
+        `${boundedScript} for(let line = 0; line < ${String(count)}; line++) {` +
+        " process.stdout.write('line ' + line + '\\n'); }"
+    );
 }
 
 Test.group('Program.start', function() {
-    Test.case('reads what the child writes a line at a time, the last line without its newline too', async function() {
-        const child = await startScript(
-            "process.stdout.write('one\\ntwo\\n'); process.stdout.write('thr'); process.stdout.write('ee');",
-        );
-        Assert.atLeast(child.processIdentifier, 1);
-        Assert.equal(await readAllLines(child), ['one', 'two', 'three']);
-        Assert.equal(await child.ended, { outcome: 'Success', exitCode: 0, standardOutput: '', standardError: '' });
+    Test.case(
+        'reads what the child writes a line at a time, the last line without its newline too',
+        async function(testContext) {
+            const child = await startScript(
+                testContext,
+                "process.stdout.write('one\\ntwo\\n'); process.stdout.write('thr'); process.stdout.write('ee');",
+            );
+            Assert.equal(await readAllLines(child), ['one', 'two', 'three']);
+            Assert.equal(await child.ended, {
+                outcome: 'Success',
+                exitCode: 0,
+                processIdentifier: child.processIdentifier,
+                standardOutput: '',
+                standardError: '',
+            });
+        },
+    );
+
+    Test.case('answers the process id its spawn returned, on the child and on its end', async function(testContext) {
+        const child = await startScript(testContext, 'process.stdout.write(String(process.pid));');
+        Assert.equal(await readAllLines(child), [String(child.processIdentifier)]);
+        const ended = await child.ended;
+        Assert.succeeded(ended);
+        Assert.equal(ended.processIdentifier, child.processIdentifier);
     });
 
-    Test.case('writes to the child as it runs, reads each answer, and ends its input', async function() {
-        const child = await startScript(shoutingScript, { input: 'Written' });
-        const lines = child.readLines();
+    Test.case('writes to the child as it runs, reads each answer, and ends its input', async function(testContext) {
+        const child = await startScript(testContext, shoutingScript, { input: 'Written' });
+        const lines = child.standardOutput.lines();
         Assert.equal(await child.write('hello\n'), { outcome: 'Success' });
         Assert.equal(await nextLine(lines), 'HELLO');
         Assert.equal(await child.write(utf8ToBytes('world ✓\n')), { outcome: 'Success' });
@@ -452,48 +713,108 @@ Test.group('Program.start', function() {
         Assert.succeeded(await child.ended);
     });
 
-    Test.case('answers InputClosed for a write once the child has exited', async function() {
-        const child = await startScript('process.exit(0);', { input: 'Written' });
+    Test.case('answers InputClosed for a write once the child has exited', async function(testContext) {
+        const child = await startScript(testContext, 'process.exit(0);', { input: 'Written' });
         Assert.succeeded(await child.ended);
         const written = await child.write('too late\n');
         Assert.failed(written, { message: `cannot write to ${process.execPath}: its input is closed` });
         Assert.equal(written.failure, 'InputClosed');
     });
 
-    Test.case('stops the child it started with SIGTERM, and answers EndedBySignal', async function() {
-        const child = await startScript("process.stdout.write('up\\n'); setInterval(() => {}, 1000);");
-        Assert.equal(await nextLine(child.readLines()), 'up');
+    Test.case('stops the child it started with SIGTERM, and answers Stopped', async function(testContext) {
+        const child = await startScript(testContext, `process.stdout.write('up\\n'); ${waitingScript}`);
+        Assert.equal(await nextLine(child.standardOutput.lines()), 'up');
         child.stop();
         const ended = await child.ended;
-        Assert.failed(ended, { message: `${process.execPath} was ended by SIGTERM` });
+        Assert.failed(ended, { message: `${process.execPath} was stopped` });
+        Assert.equal(ended.failure, 'Stopped');
         Assert.equal(ended.signal, 'SIGTERM');
         // Stopping a child that has ended sends nothing, so it is safe to call from any cleanup.
         child.stop();
     });
 
-    Test.case('answers TimedOut when the child runs past its time, and stops it', async function() {
-        const child = await startScript('setInterval(() => {}, 1000);', { timeoutInMilliseconds: 200 });
+    Test.case('stops the child with the signal stopping names, or the one stop is given', async function(testContext) {
+        const named = await startScript(testContext, `process.stdout.write('up\\n'); ${waitingScript}`, {
+            stopping: { signal: 'SIGINT' },
+        });
+        Assert.equal(await nextLine(named.standardOutput.lines()), 'up');
+        named.stop();
+        const namedEnd = await named.ended;
+        Assert.failed(namedEnd);
+        Assert.equal(namedEnd.signal, 'SIGINT');
+
+        const given = await startScript(testContext, `process.stdout.write('up\\n'); ${waitingScript}`, {
+            stopping: { signal: 'SIGINT' },
+        });
+        Assert.equal(await nextLine(given.standardOutput.lines()), 'up');
+        given.stop('SIGHUP');
+        const givenEnd = await given.ended;
+        Assert.failed(givenEnd);
+        Assert.equal(givenEnd.failure, 'Stopped');
+        Assert.equal(givenEnd.signal, 'SIGHUP');
+    });
+
+    Test.case('leaves the end of a child that exited before its stop as its own', async function(testContext) {
+        const child = await startScript(testContext, 'process.exitCode = 0;');
+        Assert.succeeded(await child.ended);
+        child.stop();
+        Assert.succeeded(await child.ended);
+    });
+
+    Test.case(
+        'insists with SIGKILL when the child is still running after insistAfterMilliseconds',
+        async function(testContext) {
+            const marker = NodePath.join(testContext.temporaryDirectory(), 'listening');
+            const child = await startScript(testContext, unyieldingScript(marker), {
+                stopping: { insistAfterMilliseconds: 200 },
+            });
+            Assert.equal(await nextLine(child.standardOutput.lines()), 'ready');
+            child.stop();
+            const ended = await child.ended;
+            Assert.failed(ended, { message: `${process.execPath} was stopped` });
+            Assert.equal(ended.signal, 'SIGKILL');
+        },
+    );
+
+    Test.case('answers TimedOut when the child runs past its time, and stops it', async function(testContext) {
+        const child = await startScript(testContext, waitingScript, { timeoutInMilliseconds: 200 });
         const ended = await child.ended;
         Assert.failed(ended, { message: `${process.execPath} ran past 200 ms and was stopped` });
         Assert.equal(ended.failure, 'TimedOut');
     });
 
-    Test.case('keeps the end of what the child says on standard error, and names its last line', async function() {
-        const child = await startScript(
-            "process.stderr.write('noise\\n'.repeat(20_000)); process.stderr.write('fatal: the last line\\n');" +
-                ' process.exitCode = 3;',
-        );
+    Test.case('insists with SIGKILL on a child that runs past its time and hears SIGTERM', async function(testContext) {
+        const marker = NodePath.join(testContext.temporaryDirectory(), 'listening');
+        const child = await startScript(testContext, unyieldingScript(marker), {
+            timeoutInMilliseconds: 1_000,
+            stopping: { insistAfterMilliseconds: 200 },
+        });
         const ended = await child.ended;
-        Assert.failed(ended, { message: `${process.execPath} exited with code 3: fatal: the last line` });
-        Assert.atMost(ended.standardError.length, 64 * 1024);
-        Assert.startsWith(ended.standardError, 'noise\n');
-        Assert.endsWith(ended.standardError, 'noise\nfatal: the last line\n');
+        Assert.failed(ended, { message: `${process.execPath} ran past 1000 ms and was stopped` });
+        Assert.equal(ended.failure, 'TimedOut');
+        Assert.equal(ended.signal, 'SIGKILL');
     });
 
-    Test.case('loses no line when its reader falls behind a child that writes many', async function() {
-        const child = await startScript(numberedLinesScript(20_000));
+    Test.case(
+        'keeps the end of what the child says on standard error, and names its last line',
+        async function(testContext) {
+            const child = await startScript(
+                testContext,
+                "process.stderr.write('noise\\n'.repeat(20_000)); process.stderr.write('fatal: the last line\\n');" +
+                    ' process.exitCode = 3;',
+            );
+            const ended = await child.ended;
+            Assert.failed(ended, { message: `${process.execPath} exited with code 3: fatal: the last line` });
+            Assert.atMost(ended.standardError.length, 64 * 1024);
+            Assert.startsWith(ended.standardError, 'noise\n');
+            Assert.endsWith(ended.standardError, 'noise\nfatal: the last line\n');
+        },
+    );
+
+    Test.case('loses no line when its reader falls behind a child that writes many', async function(testContext) {
+        const child = await startScript(testContext, numberedLinesScript(20_000));
         let count = 0;
-        for await(const read of child.readLines()) {
+        for await(const read of child.standardOutput.lines()) {
             Assert.succeeded(read);
             Assert.equal(read.line, `line ${String(count)}`);
             count++;
@@ -506,24 +827,75 @@ Test.group('Program.start', function() {
         Assert.succeeded(await child.ended);
     });
 
-    Test.case('lets a reader leave early without leaving the child waiting on it', async function() {
-        const child = await startScript(numberedLinesScript(50_000));
-        const lines = child.readLines();
+    Test.case('lets a reader leave early without leaving the child waiting on it', async function(testContext) {
+        const child = await startScript(testContext, numberedLinesScript(50_000));
+        const lines = child.standardOutput.lines();
         Assert.equal(await nextLine(lines), 'line 0');
         await lines.return();
         Assert.succeeded(await child.ended);
     });
 
-    Test.case('refuses to read a stream it ignores, or to write input it was not given', async function() {
-        const child = await startScript("process.stdout.write('dropped');", { standardOutput: 'Ignore' });
-        Assert.throws(
-            function() {
-                return child.readLines();
-            },
-            { name: 'TypeError' },
-        );
-        await Assert.rejects(child.write('no input was asked for'), { name: 'TypeError' });
+    Test.case(
+        'refuses to read a stream not started as Stream, or to write input it was not given',
+        async function(testContext) {
+            const child = await startScript(testContext, "process.stdout.write('dropped');", {
+                standardOutput: 'Ignore',
+            });
+            for(const read of [child.standardOutput.lines, child.standardOutput.bytes, child.standardError.lines]) {
+                Assert.throws(read, { name: 'TypeError' });
+            }
+            await Assert.rejects(child.write('no input was asked for'), { name: 'TypeError' });
+            Assert.succeeded(await child.ended);
+        },
+    );
+
+    Test.case(
+        'reads standard error as it arrives when it is a Stream, and leaves it out of the end',
+        async function(testContext) {
+            const child = await startScript(
+                testContext,
+                "process.stderr.write('warning: first\\n'); process.stderr.write('fatal: last\\n'); process.exitCode = 2;",
+                { standardError: 'Stream' },
+            );
+            const lines: string[] = [];
+            for await(const read of child.standardError.lines()) {
+                Assert.succeeded(read);
+                lines.push(read.line);
+            }
+            Assert.equal(lines, ['warning: first', 'fatal: last']);
+            const ended = await child.ended;
+            Assert.failed(ended, { message: `${process.execPath} exited with code 2` });
+            Assert.equal(ended.standardError, '');
+        },
+    );
+
+    Test.case('reads standard output as the bytes the child wrote, piece by piece', async function(testContext) {
+        const child = await startScript(testContext, bytesScript, { standardError: 'Ignore' });
+        const pieces: Uint8Array[] = [];
+        for await(const piece of child.standardOutput.bytes()) {
+            pieces.push(piece);
+        }
+        Assert.equal(concatenateBytes(pieces), writtenBytes);
         Assert.succeeded(await child.ended);
+    });
+
+    Test.case('gives a stream to one reader, by lines or by bytes', async function(testContext) {
+        const child = await startScript(testContext, "process.stdout.write('once\\n');");
+        const lines = child.standardOutput.lines();
+        Assert.throws(child.standardOutput.bytes, { name: 'TypeError' });
+        Assert.throws(child.standardOutput.lines, { name: 'TypeError' });
+        Assert.equal(await nextLine(lines), 'once');
+        await lines.return();
+        Assert.succeeded(await child.ended);
+    });
+
+    Test.case('writes the output of a started child to its file', async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'child.log');
+        const child = await startScript(testContext, "process.stdout.write('from the child\\n');", {
+            standardOutput: { file: log },
+        });
+        Assert.succeeded(await child.ended);
+        Assert.equal(fileText(log), 'from the child\n');
     });
 
     Test.case('answers NotFound and DirectoryNotFound with no child at all', async function(testContext) {
@@ -549,7 +921,7 @@ const shoutingStage: ProgramStageInterface = {
 // A stage that runs until it is stopped.
 const waitingStage: ProgramStageInterface = {
     command: process.execPath,
-    commandArguments: ['--eval', 'setInterval(() => {}, 1000);'],
+    commandArguments: ['--eval', waitingScript],
 };
 
 Test.group('Program.pipeline', function() {
@@ -650,20 +1022,134 @@ Test.group('Program.pipeline', function() {
         }
     });
 
-    Test.case("stops every stage when the caller's stop is aborted", async function() {
+    Test.case("stops every stage when the caller's stop is aborted", async function(testContext) {
         const stop = new AbortController();
         const running = Program.pipeline([waitingStage, waitingStage], { stop: stop.signal });
+        // Stopped when the case ends, pass or fail, so no stage outlives it.
+        testContext.afterTest(async function() {
+            stop.abort();
+            await running;
+        });
         await delay(200);
         stop.abort();
         const result = await running;
-        Assert.failed(result, {
-            message: `${process.execPath} was ended by SIGTERM; ${process.execPath} was ended by SIGTERM`,
-        });
-        Assert.equal(result.failure, 'EndedBySignal');
+        Assert.failed(result, { message: `${process.execPath} was stopped; ${process.execPath} was stopped` });
+        Assert.equal(result.failure, 'Stopped');
     });
+
+    Test.case("writes the last stage's output to its file", async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'pipeline.log');
+        const result = await Program.pipeline([shoutingStage, shoutingStage], {
+            input: { text: 'piped\n' },
+            standardOutput: { file: log },
+        });
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, '');
+        Assert.equal(fileText(log), 'PIPED\n');
+    });
+
+    Test.case(
+        'answers FileNotOpened, and starts no stage, when its file cannot be opened',
+        async function(testContext) {
+            const log = NodePath.join(testContext.temporaryDirectory(), 'no-such-directory', 'pipeline.log');
+            const result = await Program.pipeline([shoutingStage], { standardError: { file: log } });
+            Assert.failed(result, { message: `cannot run ${process.execPath}: cannot write ${log}: no such file` });
+            Assert.equal(result.failure, 'FileNotOpened');
+            Assert.equal(result.stages, []);
+        },
+    );
 
     Test.case('throws a RangeError for a pipeline of no stages', async function() {
         await Assert.rejects(Program.pipeline([]), { name: 'RangeError' });
+    });
+});
+
+/*
+ * A script for a program in the background: it counts what its input holds, writes that, and three seconds later writes
+ * `done` and exits, so a case sees it still running for a while after its start and then sees it end by itself.
+ */
+const backgroundScript =
+    "let size = 0; process.stdin.on('data', (data) => { size += data.length; });" +
+    " process.stdin.on('end', () => { process.stdout.write('read ' + size + '\\n');" +
+    " setTimeout(() => { process.stdout.write('done\\n'); }, 3_000); });";
+
+// Waits for the file to hold the text, failing the case when it doesn't within ten seconds.
+async function fileHolds(path: string, text: string): Promise<void> {
+    await waitUntil(
+        function() {
+            const read = File.readText(path);
+            return read.outcome === 'Success' && read.text === text;
+        },
+        `${path} holding ${JSON.stringify(text)}`,
+    );
+}
+
+/*
+ * ps starts on a developer's machine, and fails to start inside steward's commit sandbox, which refuses its binary. The
+ * case that reads a process's group from ps says so as a skip there, rather than failing where nothing can be asked.
+ */
+const processGroupSkip =
+    Program.run('ps', ['-o', 'pgid=', '-p', String(process.pid)]).outcome === 'Success'
+        ? undefined
+        : "this machine's processes can't be read here: ps can't start, as inside steward's commit sandbox";
+
+Test.group('Program.startInBackground', function() {
+    Test.case('starts the program with its input closed, and answers its process id', async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'background.log');
+        const started = await Program.startInBackground(process.execPath, ['--eval', backgroundScript], {
+            standardOutput: { file: log },
+        });
+        Assert.succeeded(started);
+        Assert.true(Number.isSafeInteger(started.processIdentifier) && started.processIdentifier > 1);
+        await fileHolds(log, 'read 0\ndone\n');
+    });
+
+    Test.case('starts the program in its own session', { skip: processGroupSkip }, async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'session.log');
+        const started = await Program.startInBackground(process.execPath, ['--eval', backgroundScript], {
+            standardOutput: { file: log },
+        });
+        Assert.succeeded(started);
+        // Its own session makes it the leader of its own process group, whose id is its own process id.
+        const group = Program.run('ps', ['-o', 'pgid=', '-p', String(started.processIdentifier)]);
+        Assert.succeeded(group);
+        Assert.equal(group.standardOutput.trim(), String(started.processIdentifier));
+        await fileHolds(log, 'read 0\ndone\n');
+    });
+
+    Test.case('lets the process that started it end while it runs on', async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'outlived.log');
+        const programModule = NodePath.join(import.meta.dirname, 'Program.ts');
+        const starter =
+            `import { Program } from ${JSON.stringify(programModule)};\n` +
+            'const started = await Program.startInBackground(process.execPath, ' +
+            `['--eval', ${JSON.stringify(backgroundScript)}], { standardOutput: { file: ${JSON.stringify(log)} } });\n` +
+            'process.stdout.write(started.outcome);\n';
+        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', starter], {
+            timeoutInMilliseconds: 30_000,
+        });
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, 'Success');
+        // The starter has ended, and the program it started hasn't yet written its last line.
+        Assert.doesNotMatch(fileText(log), /done/u);
+        await fileHolds(log, 'read 0\ndone\n');
+    });
+
+    Test.case('answers NotFound, with no process id, for a program that is not there', async function(testContext) {
+        const missing = NodePath.join(testContext.temporaryDirectory(), 'no-such-program');
+        const started = await Program.startInBackground(missing, []);
+        Assert.failed(started, { message: `cannot run ${missing}: no such program` });
+        Assert.equal(started.failure, 'NotFound');
+        Assert.equal(started.processIdentifier, undefined);
+    });
+
+    Test.case('answers FileNotOpened, and starts nothing, when its file cannot be opened', async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'no-such-directory', 'background.log');
+        const started = await Program.startInBackground(process.execPath, ['--eval', backgroundScript], {
+            standardError: { file: log, append: true },
+        });
+        Assert.failed(started, { message: `cannot run ${process.execPath}: cannot append to ${log}: no such file` });
+        Assert.equal(started.failure, 'FileNotOpened');
     });
 });
 
