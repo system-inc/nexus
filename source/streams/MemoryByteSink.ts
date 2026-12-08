@@ -2,6 +2,7 @@
 // reader that wants them back: a test's standard output, a report written to no file.
 
 // Dependencies - Nexus
+import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 
 export class MemoryByteSink implements ByteSinkInterface {
@@ -14,20 +15,11 @@ export class MemoryByteSink implements ByteSinkInterface {
 
     // Every byte written, joined in order.
     bytes(): Uint8Array {
-        const length = this.writes.reduce(function(total, written) {
-            return total + written.length;
-        }, 0);
-        const joined = new Uint8Array(length);
-        let offset = 0;
-        for(const written of this.writes) {
-            joined.set(written, offset);
-            offset += written.length;
-        }
-        return joined;
+        return concatenateBytes(this.writes);
     }
 
     // Every byte written, read as UTF-8 text.
     text(): string {
-        return new TextDecoder().decode(this.bytes());
+        return bytesToUtf8(this.bytes());
     }
 }

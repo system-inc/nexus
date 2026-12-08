@@ -6,17 +6,21 @@ import * as NodeHttp from 'node:http';
 import type * as NodeNet from 'node:net';
 
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
+import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import {
     type HttpRequestStreamedBodyInterface,
     requestBytes,
     requestJson,
+    requestResponse,
     requestStream,
     requestText,
+    responseBodyBytes,
 } from '@nexus/source/protocols/http/HttpRequest';
 import { Test } from '@nexus/source/testing/Test';
-import { isObjectRecord } from '@nexus/source/validation/Guard';
+import { Schema } from '@nexus/source/validation/schema/Schema';
 
 // What the server answers each path with.
 function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResponse): void {
@@ -26,11 +30,13 @@ function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResp
             response.end('hello ✓');
             return;
         case '/echo': {
+            const decoder = new Utf8StreamDecoder();
             let body = '';
             request.on('data', function(chunk: Uint8Array) {
-                body += new TextDecoder().decode(chunk);
+                body += decoder.decode(chunk);
             });
             request.on('end', function() {
+                body += decoder.finish();
                 response.writeHead(200);
                 const asked = request.headers['x-asked'];
                 response.end(`${request.method ?? ''} ${typeof asked === 'string' ? asked : ''} ${body}`);
@@ -143,9 +149,31 @@ Test.afterAll(async function() {
 });
 
 // The body requestJson is asked for.
-function isNamed(value: unknown): value is { name: string } {
-    return isObjectRecord(value) && typeof value.name === 'string';
-}
+const named = Schema.object({ name: Schema.string() });
+
+Test.case('a response request keeps its method, headers, body and a non-success status', async function() {
+    const sent = new Request(`${origin}/echo`, { method: 'POST', headers: { 'x-asked': 'kept' }, body: 'one body' });
+    const echoed = await requestResponse(sent);
+    Assert.succeeded(echoed);
+    Assert.equal(await echoed.response.text(), 'POST kept one body');
+    const missing = await requestResponse(`${origin}/missing`);
+    Assert.succeeded(missing);
+    Assert.equal(missing.response.status, 404);
+    Assert.equal(await missing.response.text(), 'no such thing');
+});
+
+Test.case('reads an existing response up to the bound and keeps its status on an oversized body', async function() {
+    const url = 'https://example.com';
+    const atBound = await responseBodyBytes(new Response(new Uint8Array([1, 2])), url, { maximumBytes: 2 });
+    Assert.succeeded(atBound);
+    Assert.equal([...atBound.bytes], [1, 2]);
+    const tooLarge = await responseBodyBytes(new Response(new Uint8Array([1, 2, 3]), { status: 409 }), url, {
+        maximumBytes: 2,
+    });
+    Assert.failed(tooLarge);
+    Assert.equal(tooLarge.failure, 'TooLarge');
+    Assert.equal(tooLarge.status, 409);
+});
 
 Test.group('requestText', function() {
     Test.case('answers the status, headers and whole body as text', async function() {
@@ -276,7 +304,7 @@ async function readEveryPiece(body: HttpRequestStreamedBodyInterface): Promise<s
         if(piece.ended) {
             return pieces;
         }
-        pieces.push(new TextDecoder().decode(piece.bytes));
+        pieces.push(bytesToUtf8(piece.bytes));
     }
 }
 
@@ -357,7 +385,7 @@ Test.group('requestStream', function() {
         const pieces: string[] = [];
         let piece = await result.body.read();
         while(piece.outcome === 'Success' && !piece.ended) {
-            pieces.push(new TextDecoder().decode(piece.bytes));
+            pieces.push(bytesToUtf8(piece.bytes));
             piece = await result.body.read();
         }
         Assert.failed(piece);
@@ -415,7 +443,7 @@ Test.group('requestBytes', function() {
     Test.case('answers the whole body as bytes', async function() {
         const result = await requestBytes(`${origin}/text`);
         Assert.succeeded(result);
-        Assert.equal(new TextDecoder().decode(result.bytes), 'hello ✓');
+        Assert.equal(bytesToUtf8(result.bytes), 'hello ✓');
     });
 });
 
@@ -495,7 +523,7 @@ Test.group('maximumBytes', function() {
     });
 
     Test.case('bounds requestJson, which reads through requestText', async function() {
-        const result = await requestJson(`${origin}/json`, isNamed, { maximumBytes: 4 });
+        const result = await requestJson(`${origin}/json`, named, { maximumBytes: 4 });
         Assert.failed(result);
         Assert.equal(result.failure, 'TooLarge');
     });
@@ -508,13 +536,13 @@ Test.group('maximumBytes', function() {
 
 Test.group('requestJson', function() {
     Test.case('answers the body as the shape asked for', async function() {
-        const result = await requestJson(`${origin}/json`, isNamed);
+        const result = await requestJson(`${origin}/json`, named);
         Assert.succeeded(result);
         Assert.equal(result.value, { name: 'value' });
     });
 
     Test.case('answers Status, with the body, for a status outside 200 to 299', async function() {
-        const result = await requestJson(`${origin}/missing`, isNamed);
+        const result = await requestJson(`${origin}/missing`, named);
         Assert.failed(result, { message: `${origin} answered 404` });
         Assert.equal(result.failure, 'Status');
         Assert.equal(result.status, 404);
@@ -522,22 +550,20 @@ Test.group('requestJson', function() {
     });
 
     Test.case('answers Invalid for a body that is not JSON', async function() {
-        const result = await requestJson(`${origin}/not-json`, isNamed);
+        const result = await requestJson(`${origin}/not-json`, named);
         Assert.failed(result, { message: `${origin}'s answer is not JSON` });
         Assert.equal(result.failure, 'Invalid');
         Assert.equal(result.text, '<html>');
     });
 
     Test.case('answers Invalid for JSON that is not the shape asked for', async function() {
-        const result = await requestJson(`${origin}/json`, function(value: unknown): value is { other: number } {
-            return isObjectRecord(value) && typeof value.other === 'number';
-        });
+        const result = await requestJson(`${origin}/json`, Schema.object({ other: Schema.number() }));
         Assert.failed(result, { message: `${origin}'s answer is not the shape asked for` });
         Assert.equal(result.failure, 'Invalid');
     });
 
     Test.case('answers a failure to reach the server as requestText does', async function() {
-        const result = await requestJson(`${closedPortOrigin}/json`, isNamed);
+        const result = await requestJson(`${closedPortOrigin}/json`, named);
         Assert.failed(result);
         Assert.equal(result.failure, 'Unreachable');
     });

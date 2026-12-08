@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import { bytesToBase64, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToBase64, bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { DynamicBuffer } from '@nexus/source/streams/DynamicBuffer';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 
 export async function readableStreamToBase64(readableStream: ReadableStream<Uint8Array>): Promise<string> {
     // Collect the stream chunks into a buffer
@@ -18,12 +18,11 @@ export async function readableStreamToBase64(readableStream: ReadableStream<Uint
 }
 
 export function transformJsonToBytes<JsonType>() {
-    const textEnoder = new TextEncoder();
     return new TransformStream<JsonType, Uint8Array>({
         transform(chunk: JsonType, controller: TransformStreamDefaultController<Uint8Array>) {
-            const json = JSON.stringify(chunk);
-            const data = textEnoder.encode(json);
-            controller.enqueue(textEnoder.encode(`${data.length.toString()}:`));
+            const json = encodeJson(chunk);
+            const data = utf8ToBytes(json ?? '');
+            controller.enqueue(utf8ToBytes(`${data.length.toString()}:`));
             controller.enqueue(data);
         },
     });
@@ -45,7 +44,6 @@ export function transformBytesToJson(
     writeLeftOver: (message: string, leftOverLength: number) => void = consoleLeftOver,
 ): TransformStream<Uint8Array, unknown> {
     const buffer = new DynamicBuffer();
-    const textDecoder = new TextDecoder();
     const colonCharacterCode = ':'.charCodeAt(0);
 
     function readNext(controller: TransformStreamDefaultController<unknown>): boolean {
@@ -59,7 +57,7 @@ export function transformBytesToJson(
 
         // Get the length string
         // only peek at the prefix, incase we need to wait for all the data to arrive
-        const prefixString = textDecoder.decode(buffer.peek(prefixSeparatorIndex));
+        const prefixString = bytesToUtf8(buffer.peek(prefixSeparatorIndex));
         const prefixLength = prefixString.length + 1;
         const match = /^\d+$/.exec(prefixString);
         if(!match) {
@@ -79,7 +77,7 @@ export function transformBytesToJson(
         // Read the data
         const data = buffer.read(dataLength);
         // Push the message to the stream; a frame that is not JSON errors the stream, as a bad prefix does
-        const frameParse = decodeJson(textDecoder.decode(data), 'length-prefixed JSON stream frame');
+        const frameParse = decodeJson(bytesToUtf8(data), 'length-prefixed JSON stream frame');
         if(frameParse.outcome === 'Invalid') {
             throw new Error(frameParse.message);
         }

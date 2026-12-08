@@ -18,7 +18,8 @@
  */
 
 // Dependencies - Nexus
-import { concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import { parseUrl } from '@nexus/source/protocols/url/Url';
 import { decodeJson } from '@nexus/source/structured-text/json/Json';
@@ -174,7 +175,7 @@ export function requestFailure(
     url: string | URL,
     details: {
         readonly code?: string;
-        readonly status?: number;
+        readonly status?: number | undefined;
         readonly text?: string;
         readonly words?: string;
         readonly maximumBytes?: number;
@@ -204,8 +205,8 @@ export function requestFailure(
 
 // Whether the caller's stop ended the request. An aborted signal ends it with its reason, whatever the caller made it,
 // so the caller's stop is known by being aborted with that very reason.
-function isStoppedByCaller(error: unknown, options: HttpRequestOptionsInterface): boolean {
-    return options.stop?.aborted === true && (error === options.stop.reason || isAbortNamed(error, 'AbortError'));
+function isStoppedByCaller(error: unknown, stop: AbortSignal | undefined): boolean {
+    return stop?.aborted === true && (error === stop.reason || isAbortNamed(error, 'AbortError'));
 }
 
 /*
@@ -214,8 +215,8 @@ function isStoppedByCaller(error: unknown, options: HttpRequestOptionsInterface)
  * one in. Anything else is no failure of the network's: a fetchable's own bug, or a request fetch can't make, such as a
  * body on a `GET`, is the caller's defect.
  */
-function isRequestFailure(error: unknown, options: HttpRequestOptionsInterface, status: number | undefined): boolean {
-    if(isStoppedByCaller(error, options) || isAbortNamed(error, 'TimeoutError')) {
+function isRequestFailure(error: unknown, stop: AbortSignal | undefined, status: number | undefined): boolean {
+    if(isStoppedByCaller(error, stop) || isAbortNamed(error, 'TimeoutError')) {
         return true;
     }
     if(!(error instanceof TypeError)) {
@@ -230,15 +231,14 @@ function isRequestFailure(error: unknown, options: HttpRequestOptionsInterface, 
 function failureOfThrown(
     error: unknown,
     url: string | URL,
-    options: HttpRequestOptionsInterface,
+    stop: AbortSignal | undefined,
     status: number | undefined,
 ): HttpRequestFailureInterface {
-    const statusDetail = status === undefined ? {} : { status };
-    if(isStoppedByCaller(error, options)) {
-        return requestFailure('Stopped', url, statusDetail);
+    if(isStoppedByCaller(error, stop)) {
+        return requestFailure('Stopped', url, { status });
     }
     if(isAbortNamed(error, 'TimeoutError')) {
-        return requestFailure('TimedOut', url, statusDetail);
+        return requestFailure('TimedOut', url, { status });
     }
     const code = codeOf(error);
     if(code === 'ERR_INVALID_URL') {
@@ -262,24 +262,26 @@ function requestSignal(options: HttpRequestOptionsInterface): AbortSignal | unde
     return signals.length === 1 ? signals[0] : AbortSignal.any(signals);
 }
 
-// Asks, answering the response once it begins, its body not yet read, or why no answer began.
-async function ask(
-    url: string | URL,
-    options: HttpRequestOptionsInterface,
+// Return the original response, including non-success HTTP statuses, for a caller that owns its body and headers.
+export async function requestResponse(
+    input: string | URL | Request,
+    options: HttpRequestOptionsInterface = {},
 ): Promise<{ readonly outcome: 'Success'; readonly response: Response } | HttpRequestFailureInterface> {
     // Every option fetch knows is handed to it as given; this call's own three are taken off first.
     const { timeoutInMilliseconds, stop, fetchable, ...init } = options;
-    const signal = requestSignal(options);
+    const requestOptions =
+        input instanceof Request && options.stop === undefined ? { ...options, stop: input.signal } : options;
+    const signal = requestSignal(requestOptions);
     try {
-        const response = await (fetchable ?? globalThis).fetch(url, {
+        const response = await (fetchable ?? globalThis).fetch(input, {
             ...init,
             ...(signal === undefined ? {} : { signal }),
         });
         return { outcome: 'Success', response };
     }
     catch(error) {
-        if(isRequestFailure(error, options, undefined)) {
-            return failureOfThrown(error, url, options, undefined);
+        if(isRequestFailure(error, requestOptions.stop, undefined)) {
+            return failureOfThrown(error, input instanceof Request ? input.url : input, requestOptions.stop, undefined);
         }
         throw error;
     }
@@ -289,7 +291,7 @@ async function ask(
 function streamedBodyOf(
     response: Response,
     url: string | URL,
-    options: HttpRequestOptionsInterface,
+    stop: AbortSignal | undefined,
 ): HttpRequestStreamedBodyInterface {
     // A response with no body, as a 204's, reads as already ended.
     const reader = response.body?.getReader();
@@ -300,15 +302,15 @@ function streamedBodyOf(
         if(ended || reader === undefined) {
             return { outcome: 'Success', ended: true };
         }
-        let readResult: Awaited<ReturnType<ReadableStreamDefaultReader<unknown>['read']>>;
+        let readResult: Awaited<ReturnType<NonNullable<typeof reader>['read']>>;
         try {
             readResult = await reader.read();
         }
         catch(error) {
             // The try holds only the platform's read, which says a body cut off with a TypeError, and a stop or a
             // timeout with the abort its signal ends with.
-            if(isRequestFailure(error, options, response.status)) {
-                return failureOfThrown(error, url, options, response.status);
+            if(isRequestFailure(error, stop, response.status)) {
+                return failureOfThrown(error, url, stop, response.status);
             }
             throw error;
         }
@@ -326,7 +328,7 @@ function streamedBodyOf(
     return {
         read,
         readText: async function() {
-            const decoder = new TextDecoder();
+            const decoder = new Utf8StreamDecoder();
             let text = '';
             while(true) {
                 const piece = await read();
@@ -334,9 +336,9 @@ function streamedBodyOf(
                     return piece;
                 }
                 if(piece.ended) {
-                    return { outcome: 'Success', text: text + decoder.decode() };
+                    return { outcome: 'Success', text: text + decoder.finish() };
                 }
-                text += decoder.decode(piece.bytes, { stream: true });
+                text += decoder.decode(piece.bytes);
             }
         },
         release: async function() {
@@ -350,7 +352,7 @@ function streamedBodyOf(
             catch(error) {
                 // A body that failed since its last read refuses the cancel with that failure, which leaves it as
                 // released as a cancel would; anything else goes on up.
-                if(!isRequestFailure(error, options, response.status)) {
+                if(!isRequestFailure(error, stop, response.status)) {
                     throw error;
                 }
             }
@@ -384,6 +386,55 @@ export async function responseBodyText(response: Response): Promise<string | und
     }
 }
 
+function checkMaximumBytes(maximumBytes: number | undefined): void {
+    if(maximumBytes !== undefined && (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1)) {
+        throw new RangeError(`maximumBytes must be a positive whole number, not ${String(maximumBytes)}`);
+    }
+}
+
+async function boundedBodyBytes(
+    response: Response,
+    url: string | URL,
+    options: Pick<HttpRequestWholeBodyOptionsInterface, 'maximumBytes' | 'stop'>,
+): Promise<{ readonly outcome: 'Success'; readonly bytes: Uint8Array } | HttpRequestFailureInterface> {
+    const { maximumBytes } = options;
+    const body = streamedBodyOf(response, url, options.stop);
+    // A declared length past the bound refuses the body before any of it is read. A body that declares less, or
+    // nothing, is still counted below, since a declared length is the server's word, not the body.
+    const declaredLength = Number(response.headers.get('content-length') ?? Number.NaN);
+    if(maximumBytes !== undefined && declaredLength > maximumBytes) {
+        await body.release();
+        return requestFailure('TooLarge', url, { status: response.status, maximumBytes });
+    }
+    const pieces: Uint8Array[] = [];
+    let byteCount = 0;
+    while(true) {
+        const piece = await body.read();
+        if(piece.outcome === 'Failure') {
+            return piece;
+        }
+        if(piece.ended) {
+            return { outcome: 'Success', bytes: concatenateBytes(pieces) };
+        }
+        byteCount += piece.bytes.length;
+        if(maximumBytes !== undefined && byteCount > maximumBytes) {
+            await body.release();
+            return requestFailure('TooLarge', url, { status: response.status, maximumBytes });
+        }
+        pieces.push(piece.bytes);
+    }
+}
+
+// Read an existing response as bytes, preserving its status on an interrupted or oversized body.
+export function responseBodyBytes(
+    response: Response,
+    url: string | URL,
+    options: Pick<HttpRequestWholeBodyOptionsInterface, 'maximumBytes' | 'stop'> = {},
+): Promise<{ readonly outcome: 'Success'; readonly bytes: Uint8Array } | HttpRequestFailureInterface> {
+    checkMaximumBytes(options.maximumBytes);
+    return boundedBodyBytes(response, url, options);
+}
+
 // Asks, and reads the whole body as bytes through its streamed body, refusing it past maximumBytes when one is given.
 async function requestWholeBody(
     url: string | URL,
@@ -394,38 +445,13 @@ async function requestWholeBody(
 > {
     // The bound is this call's own, so it is taken off before the rest is handed to fetch.
     const { maximumBytes, ...requestOptions } = options;
-    if(maximumBytes !== undefined && (!Number.isSafeInteger(maximumBytes) || maximumBytes < 1)) {
-        throw new RangeError(`maximumBytes must be a positive whole number, not ${String(maximumBytes)}`);
-    }
-    const asked = await ask(url, requestOptions);
+    checkMaximumBytes(maximumBytes);
+    const asked = await requestResponse(url, requestOptions);
     if(asked.outcome === 'Failure') {
         return asked;
     }
-    const body = streamedBodyOf(asked.response, url, requestOptions);
-    // A declared length past the bound refuses the body before any of it is read. A body that declares less, or
-    // nothing, is still counted below, since a declared length is the server's word, not the body.
-    const declaredLength = Number(asked.response.headers.get('content-length') ?? Number.NaN);
-    if(maximumBytes !== undefined && declaredLength > maximumBytes) {
-        await body.release();
-        return requestFailure('TooLarge', url, { status: asked.response.status, maximumBytes });
-    }
-    const pieces: Uint8Array[] = [];
-    let byteCount = 0;
-    while(true) {
-        const piece = await body.read();
-        if(piece.outcome === 'Failure') {
-            return piece;
-        }
-        if(piece.ended) {
-            return { outcome: 'Success', bytes: concatenateBytes(pieces), response: asked.response };
-        }
-        byteCount += piece.bytes.length;
-        if(maximumBytes !== undefined && byteCount > maximumBytes) {
-            await body.release();
-            return requestFailure('TooLarge', url, { status: asked.response.status, maximumBytes });
-        }
-        pieces.push(piece.bytes);
-    }
+    const read = await boundedBodyBytes(asked.response, url, options);
+    return read.outcome === 'Success' ? { ...read, response: asked.response } : read;
 }
 
 // What an answer's status and headers say, for a success to carry: a response's, or an earlier success's.
@@ -450,7 +476,7 @@ export async function requestText(
         return answered;
     }
     // Decoded as fetch's own text() decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
-    return { outcome: 'Success', text: new TextDecoder().decode(answered.bytes), ...answerOf(answered.response) };
+    return { ...answerOf(answered.response), outcome: 'Success', text: bytesToUtf8(answered.bytes) };
 }
 
 // Asks the server and reads its whole body as bytes.
@@ -462,7 +488,7 @@ export async function requestBytes(
     if(answered.outcome === 'Failure') {
         return answered;
     }
-    return { outcome: 'Success', bytes: answered.bytes, ...answerOf(answered.response) };
+    return { ...answerOf(answered.response), outcome: 'Success', bytes: answered.bytes };
 }
 
 /**
@@ -480,11 +506,11 @@ export async function requestStream(
     url: string | URL,
     options: HttpRequestOptionsInterface = {},
 ): Promise<HttpRequestStreamResultType> {
-    const asked = await ask(url, options);
+    const asked = await requestResponse(url, options);
     if(asked.outcome === 'Failure') {
         return asked;
     }
-    return { outcome: 'Success', body: streamedBodyOf(asked.response, url, options), ...answerOf(asked.response) };
+    return { ...answerOf(asked.response), outcome: 'Success', body: streamedBodyOf(asked.response, url, options.stop) };
 }
 
 /**
@@ -515,5 +541,5 @@ export async function requestJson<ValueType>(
     if(!guardFromCheckable(isValue)(parsed.value)) {
         return requestFailure('Invalid', url, { status: answered.status, text: answered.text });
     }
-    return { outcome: 'Success', value: parsed.value, ...answerOf(answered) };
+    return { ...answerOf(answered), outcome: 'Success', value: parsed.value };
 }

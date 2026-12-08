@@ -2,6 +2,7 @@
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { prepareCloudflareRequest } from '@nexus/source/protocols/http/CloudflareRequest';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -18,7 +19,7 @@ Test.group('CloudflareRequest', function() {
                 method: 'GET',
                 headers: { 'Content-Type': 'application/json' },
                 cache: 'no-cache',
-                body: JSON.stringify({ test: 'data' }),
+                body: encodeJson({ test: 'data' }),
             };
 
             const result = prepareCloudflareRequest(request, undefined, writeWarning);
@@ -32,7 +33,7 @@ Test.group('CloudflareRequest', function() {
                 'prepareCloudflareRequest wraps given headers in a Headers instance.',
             );
             Assert.equal(result.headers.get('Content-Type'), 'application/json');
-            Assert.equal(result.body, JSON.stringify({ test: 'data' }));
+            Assert.equal(result.body, encodeJson({ test: 'data' }));
             Assert.equal(writeWarning.calls, [
                 ['Unsupported `cache` fetch option used in Cloudflare Workers; removed.'],
             ]);
@@ -134,14 +135,14 @@ Test.group('CloudflareRequest', function() {
             const request: RequestInit = {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ update: 'data' }),
+                body: encodeJson({ update: 'data' }),
             };
 
             const result = prepareCloudflareRequest(request, undefined, writeWarning);
 
             // Function always creates new object with Headers instance
             Assert.equal(result.method, 'PATCH');
-            Assert.equal(result.body, JSON.stringify({ update: 'data' }));
+            Assert.equal(result.body, encodeJson({ update: 'data' }));
             Assert.instanceOf(result.headers, Headers);
             Assert.instanceOf(
                 result.headers,

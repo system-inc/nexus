@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
 import type { Secret } from '@nexus/source/security/secrets/Secret';
 import type { ClockInterface } from '@nexus/source/time/Clock';
@@ -73,9 +74,8 @@ export async function generateOAuth1aSignature(options: {
     const signingKey = `${rfc3986Encode(options.consumerSecret.reveal())}&${rfc3986Encode(options.tokenSecret.reveal())}`;
 
     // 5. Calculate HMAC-SHA1 signature using Web crypto.subtle API
-    const encoder = new TextEncoder();
-    const keyData = encoder.encode(signingKey);
-    const messageData = encoder.encode(baseString);
+    const keyData = utf8ToBytes(signingKey);
+    const messageData = utf8ToBytes(baseString);
 
     // Import the key
     const cryptoKey = await crypto.subtle.importKey(

@@ -8,6 +8,7 @@
  */
 
 // Dependencies - Nexus
+import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import type {
     HttpRequestFailureInterface,
     HttpRequestStreamedBodyInterface,
@@ -53,7 +54,7 @@ export async function readHttpEventStream(
     onFrame: (frame: HttpEventStreamFrameInterface) => boolean,
     onBytes?: () => void,
 ): Promise<{ readonly outcome: 'Success' } | HttpRequestFailureInterface> {
-    const decoder = new TextDecoder();
+    const decoder = new Utf8StreamDecoder();
     let buffer = '';
     try {
         while(true) {
@@ -61,7 +62,7 @@ export async function readHttpEventStream(
             if(piece.outcome === 'Failure') return piece;
             if(piece.ended) return { outcome: 'Success' };
             onBytes?.();
-            buffer += decoder.decode(piece.bytes, { stream: true }).replace(/\r\n?/g, '\n');
+            buffer += decoder.decode(piece.bytes).replace(/\r\n?/g, '\n');
             let boundary = buffer.indexOf('\n\n');
             while(boundary !== -1) {
                 const frame = httpEventStreamFrameFromBlock(buffer.slice(0, boundary));

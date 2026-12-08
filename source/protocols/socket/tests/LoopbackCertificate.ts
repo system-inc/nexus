@@ -3,12 +3,12 @@
  * tests. Test support: imported only by tests.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { hash } from '@nexus/source/encoding/hashing/Hash';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { Program } from '@nexus/source/system/Program';
 import type { TestContext } from '@nexus/source/testing/Test';
 
@@ -22,11 +22,15 @@ const opensslConfiguration = '[req]\ndistinguished_name = name\n[name]\n';
  * them because Node makes key pairs but not X.509 certificates. The key's curve is written by name, as LibreSSL
  * otherwise writes it out in full and Node refuses it.
  */
-export function loopbackCertificate(testContext: TestContext): { readonly certificate: string; readonly key: string } {
+export function loopbackCertificate(testContext: TestContext): {
+    readonly certificate: string;
+    readonly key: string;
+    readonly fingerprint: string;
+} {
     const directory = testContext.temporaryDirectory();
-    const configurationPath = NodePath.join(directory, 'openssl.cnf');
-    const keyPath = NodePath.join(directory, 'key.pem');
-    const certificatePath = NodePath.join(directory, 'certificate.pem');
+    const configurationPath = Path.join(directory, 'openssl.cnf');
+    const keyPath = Path.join(directory, 'key.pem');
+    const certificatePath = Path.join(directory, 'certificate.pem');
     requireSuccessOutcome(File.write(configurationPath, opensslConfiguration));
     const made = Program.run(
         'openssl',
@@ -61,8 +65,17 @@ export function loopbackCertificate(testContext: TestContext): { readonly certif
             `the TLS cases make their certificate with openssl, which must be on the path: ${made.message}`,
         );
     }
+    const certificate = requireSuccessOutcome(File.readText(certificatePath)).text;
+    // The pin hashes the DER bytes inside the PEM armor; TLS writes them in uppercase hex pairs.
+    const der = base64ToBytes(
+        certificate.replace('-----BEGIN CERTIFICATE-----', '').replace('-----END CERTIFICATE-----', ''),
+    );
+    const fingerprint = hash(der)
+        .toUpperCase()
+        .replace(/(..)(?=.)/g, '$1:');
     return {
-        certificate: requireSuccessOutcome(File.readText(certificatePath)).text,
+        certificate,
+        fingerprint,
         key: requireSuccessOutcome(File.readText(keyPath)).text,
     };
 }

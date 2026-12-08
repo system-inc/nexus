@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import type { FileTypeValidatorInterface, FileValidationResultInterface } from '@nexus/source/files/FileTypeValidator';
 import { readFileTypeBrand } from '@nexus/source/files/MagicBytes';
 
@@ -189,7 +190,7 @@ export class VideoValidator implements FileTypeValidatorInterface {
             }
 
             if(dataStart + size <= bytes.length) {
-                const docType = new TextDecoder().decode(bytes.slice(dataStart, dataStart + size));
+                const docType = bytesToUtf8(bytes.slice(dataStart, dataStart + size));
                 return docType.toLowerCase().trim();
             }
         }

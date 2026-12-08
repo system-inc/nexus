@@ -1,19 +1,17 @@
 // Dependencies - Nexus
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { TailBuffer } from '@nexus/source/streams/TailBuffer';
 import { Test } from '@nexus/source/testing/Test';
-
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
 
 // Writes each text to a buffer of the limit given and answers what it kept, as text, beside the count it dropped.
 function tailOf(limit: number, texts: readonly string[]): { readonly text: string; readonly dropped: number } {
     const buffer = new TailBuffer(limit);
     for(const text of texts) {
-        buffer.write(textEncoder.encode(text));
+        buffer.write(utf8ToBytes(text));
     }
     const contents = buffer.contents();
-    return { text: textDecoder.decode(contents.bytes), dropped: contents.dropped };
+    return { text: bytesToUtf8(contents.bytes), dropped: contents.dropped };
 }
 
 Test.case('under the limit everything is kept and nothing is dropped', function() {
@@ -49,8 +47,8 @@ Test.case('the dropped count adds up across many trims', function() {
 
 Test.case('the bytes kept are its own copy, unchanged when what was written is written over', function() {
     const buffer = new TailBuffer(8);
-    const bytes = textEncoder.encode('abc');
+    const bytes = utf8ToBytes('abc');
     buffer.write(bytes);
     bytes.fill(0x7a);
-    Assert.equal(textDecoder.decode(buffer.contents().bytes), 'abc');
+    Assert.equal(bytesToUtf8(buffer.contents().bytes), 'abc');
 });

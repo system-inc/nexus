@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Test } from '@nexus/source/testing/Test';
@@ -35,7 +36,7 @@ Test.group('MemoryByteSink', function() {
 
     Test.case('reads its bytes as UTF-8, a character split across writes whole', function() {
         const sink = new MemoryByteSink();
-        const encoded = new TextEncoder().encode('naïve ✓');
+        const encoded = utf8ToBytes('naïve ✓');
         sink.write(encoded.subarray(0, 3));
         sink.write(encoded.subarray(3));
         Assert.equal(sink.text(), 'naïve ✓');

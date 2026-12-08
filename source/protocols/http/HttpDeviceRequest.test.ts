@@ -2,9 +2,6 @@
 // HttpServer for a well-made answer, and a socket that writes an answer byte for byte as a device's own server does,
 // plain and over TLS with a certificate the case makes for itself.
 
-// Dependencies - Node
-import * as NodeCrypto from 'node:crypto';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -293,7 +290,7 @@ Test.group('requestDeviceText over TLS', function() {
     // An HTTPS server on loopback with a certificate the case made.
     async function httpsServer(
         testContext: TestContext,
-    ): Promise<{ readonly origin: string; readonly certificate: string }> {
+    ): Promise<{ readonly origin: string; readonly fingerprint: string }> {
         const made = loopbackCertificate(testContext);
         const served = requireSuccessOutcome(
             await HttpServer.serveOnLoopback(
@@ -304,16 +301,15 @@ Test.group('requestDeviceText over TLS', function() {
             ),
         );
         testContext.afterTest(served.server.close);
-        return { origin: served.server.origin, certificate: made.certificate };
+        return { origin: served.server.origin, fingerprint: made.fingerprint };
     }
 
     Test.case('trusts the certificate pinned, and no other', async function(testContext) {
         const server = await httpsServer(testContext);
-        const fingerprint = new NodeCrypto.X509Certificate(server.certificate).fingerprint256;
         Assert.has(
             await requestDeviceText(server.origin, {
                 timeoutInMilliseconds: 2_000,
-                tls: { pinnedCertificateSha256: fingerprint },
+                tls: { pinnedCertificateSha256: server.fingerprint },
             }),
             { outcome: 'Success', text: 'over TLS' },
         );

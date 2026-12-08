@@ -2,6 +2,7 @@
 // back from pieces this file writes, so no connection is made.
 
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     httpEventStreamFrameFromBlock,
@@ -13,7 +14,6 @@ import { Test } from '@nexus/source/testing/Test';
 
 // A streamed body whose pieces are the texts given, then an end, or the error given in place of the end.
 async function streamedBodyOf(pieces: readonly string[], ending?: Error): Promise<HttpRequestStreamedBodyInterface> {
-    const encoder = new TextEncoder();
     const answer = await requestStream('https://example.com/events', {
         fetchable: {
             fetch: async function() {
@@ -24,7 +24,7 @@ async function streamedBodyOf(pieces: readonly string[], ending?: Error): Promis
                         const piece = pieces[next];
                         next += 1;
                         if(piece !== undefined) {
-                            controller.enqueue(encoder.encode(piece));
+                            controller.enqueue(utf8ToBytes(piece));
                         }
                         else if(ending === undefined) {
                             controller.close();

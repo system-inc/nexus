@@ -1,13 +1,14 @@
 // Dependencies - Nexus
 import { arrayFromLength } from '@nexus/source/collections/Array';
 import { noOperation } from '@nexus/source/coordination/Function';
-import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     readableStreamToBase64,
     transformBytesToJson,
     transformJsonToBytes,
 } from '@nexus/source/streams/StreamTransforms';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('StreamTransforms', function() {
@@ -27,8 +28,7 @@ Test.group('StreamTransforms', function() {
             const testData = 'Hello, World!';
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
-                    const encoder = new TextEncoder();
-                    controller.enqueue(encoder.encode(testData));
+                    controller.enqueue(utf8ToBytes(testData));
                     controller.close();
                 },
             });
@@ -42,9 +42,8 @@ Test.group('StreamTransforms', function() {
             const chunks = ['Hello', ', ', 'World', '!'];
             const stream = new ReadableStream<Uint8Array>({
                 start(controller) {
-                    const encoder = new TextEncoder();
                     chunks.forEach(function(chunk) {
-                        controller.enqueue(encoder.encode(chunk));
+                        controller.enqueue(utf8ToBytes(chunk));
                     });
                     controller.close();
                 },
@@ -135,9 +134,8 @@ Test.group('StreamTransforms', function() {
                 chunks.push(value);
             }
 
-            const decoder = new TextDecoder();
-            const result = chunks.map((chunk) => decoder.decode(chunk)).join('');
-            const expectedJson = JSON.stringify(input);
+            const result = chunks.map((chunk) => bytesToUtf8(chunk)).join('');
+            const expectedJson = encodeJson(input);
             const expectedLength = expectedJson.length;
             const expected = `${expectedLength}:${expectedJson}`;
 
@@ -171,12 +169,11 @@ Test.group('StreamTransforms', function() {
                 chunks.push(value);
             }
 
-            const decoder = new TextDecoder();
-            const result = chunks.map((chunk) => decoder.decode(chunk)).join('');
+            const result = chunks.map((chunk) => bytesToUtf8(chunk)).join('');
 
             let expected = '';
             inputs.forEach(function(input) {
-                const json = JSON.stringify(input);
+                const json = encodeJson(input);
                 expected += `${json.length}:${json}`;
             });
 
@@ -216,9 +213,8 @@ Test.group('StreamTransforms', function() {
                 chunks.push(value);
             }
 
-            const decoder = new TextDecoder();
-            const result = chunks.map((chunk) => decoder.decode(chunk)).join('');
-            const expectedJson = JSON.stringify(input);
+            const result = chunks.map((chunk) => bytesToUtf8(chunk)).join('');
+            const expectedJson = encodeJson(input);
             const expected = `${expectedJson.length}:${expectedJson}`;
 
             Assert.equal(result, expected);
@@ -247,12 +243,11 @@ Test.group('StreamTransforms', function() {
                 chunks.push(value);
             }
 
-            const decoder = new TextDecoder();
-            const result = chunks.map((chunk) => decoder.decode(chunk)).join('');
+            const result = chunks.map((chunk) => bytesToUtf8(chunk)).join('');
 
             let expected = '';
             inputs.forEach(function(input) {
-                const json = JSON.stringify(input);
+                const json = encodeJson(input);
                 expected += `${json.length}:${json}`;
             });
 
@@ -263,12 +258,11 @@ Test.group('StreamTransforms', function() {
     Test.group('transformBytesToJson', function() {
         Test.case('transforms bytes back to JSON object', async function() {
             const originalData = { message: 'hello world' };
-            const jsonString = JSON.stringify(originalData);
+            const jsonString = encodeJson(originalData);
             const lengthPrefix = `${jsonString.length}:`;
             const fullData = lengthPrefix + jsonString;
 
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(fullData);
+            const bytes = utf8ToBytes(fullData);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -298,12 +292,11 @@ Test.group('StreamTransforms', function() {
 
             let fullData = '';
             objects.forEach(function(object) {
-                const json = JSON.stringify(object);
+                const json = encodeJson(object);
                 fullData += `${json.length}:${json}`;
             });
 
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(fullData);
+            const bytes = utf8ToBytes(fullData);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -328,12 +321,11 @@ Test.group('StreamTransforms', function() {
 
         Test.case('handles fragmented data across multiple chunks', async function() {
             const originalData = { message: 'hello world', id: 123 };
-            const jsonString = JSON.stringify(originalData);
+            const jsonString = encodeJson(originalData);
             const lengthPrefix = `${jsonString.length}:`;
             const fullData = lengthPrefix + jsonString;
 
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(fullData);
+            const bytes = utf8ToBytes(fullData);
 
             // Split the data into small chunks to test fragmentation
             const chunks: Uint8Array[] = [];
@@ -364,12 +356,11 @@ Test.group('StreamTransforms', function() {
 
         Test.case('handles partial length prefix in separate chunks', async function() {
             const originalData = { test: 'data' };
-            const jsonString = JSON.stringify(originalData);
+            const jsonString = encodeJson(originalData);
             const lengthPrefix = `${jsonString.length}:`;
             const fullData = lengthPrefix + jsonString;
 
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(fullData);
+            const bytes = utf8ToBytes(fullData);
 
             // Split specifically to test partial length prefix
             const chunk1 = bytes.slice(0, 2); // Partial length
@@ -394,8 +385,7 @@ Test.group('StreamTransforms', function() {
 
         Test.case('throws error for invalid length prefix', async function() {
             const invalidData = 'invalid:{"test":"data"}';
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(invalidData);
+            const bytes = utf8ToBytes(invalidData);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -413,8 +403,7 @@ Test.group('StreamTransforms', function() {
 
         Test.case('handles empty length prefix gracefully', async function() {
             const data = ':{"test":"data"}';
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(data);
+            const bytes = utf8ToBytes(data);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -435,8 +424,7 @@ Test.group('StreamTransforms', function() {
             const lengthPrefix = `${malformedJson.length}:`;
             const fullData = lengthPrefix + malformedJson;
 
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(fullData);
+            const bytes = utf8ToBytes(fullData);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -569,8 +557,7 @@ Test.group('StreamTransforms', function() {
     Test.group('edge cases and error scenarios', function() {
         Test.case('handles zero-length JSON data', async function() {
             const data = '0:';
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(data);
+            const bytes = utf8ToBytes(data);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -588,8 +575,7 @@ Test.group('StreamTransforms', function() {
 
         Test.case('handles very large length prefix', async function() {
             const data = '999999999:{"test":"data"}';
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(data);
+            const bytes = utf8ToBytes(data);
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -611,8 +597,7 @@ Test.group('StreamTransforms', function() {
             const writeLeftOver = testContext.fake<[string, number], void>(noOperation);
 
             const partialData = '10:{"test":"'; // Incomplete data
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(partialData);
+            const bytes = utf8ToBytes(partialData);
 
             const readable = new ReadableStream({
                 start(controller) {

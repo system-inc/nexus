@@ -1,19 +1,17 @@
 // Dependencies - Nexus
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { LineSplitter } from '@nexus/source/streams/LineSplitter';
 import { Test } from '@nexus/source/testing/Test';
-
-const textEncoder = new TextEncoder();
-const textDecoder = new TextDecoder();
 
 // Splits the chunks with the limit given and answers each line as text beside whether it was too long.
 function splitLines(limit: number | undefined, chunks: readonly string[]): [string, boolean][] {
     const lines: [string, boolean][] = [];
     const splitter = new LineSplitter(limit, function(line, tooLong) {
-        lines.push([textDecoder.decode(line), tooLong]);
+        lines.push([bytesToUtf8(line), tooLong]);
     });
     for(const chunk of chunks) {
-        splitter.push(textEncoder.encode(chunk));
+        splitter.push(utf8ToBytes(chunk));
     }
     splitter.finish();
     return lines;
@@ -68,9 +66,11 @@ Test.case('a line is its own copy, unchanged when the chunk it came from is writ
     const splitter = new LineSplitter(undefined, function(line) {
         lines.push(line);
     });
-    const chunk = textEncoder.encode('ab');
+    const chunk = utf8ToBytes('ab');
     splitter.push(chunk);
     chunk.fill(0x7a);
-    splitter.push(textEncoder.encode('\n'));
-    Assert.equal(textDecoder.decode(lines[0]), 'ab');
+    splitter.push(utf8ToBytes('\n'));
+    const first = lines[0];
+    Assert.true(first !== undefined);
+    Assert.equal(bytesToUtf8(first), 'ab');
 });

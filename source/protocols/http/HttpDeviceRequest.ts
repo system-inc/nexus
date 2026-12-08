@@ -20,7 +20,7 @@
  */
 
 // Dependencies - Nexus
-import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { HttpMethodKindType } from '@nexus/source/protocols/http/HttpMethod';
 import {
     type HttpRequestFailureInterface,
@@ -429,7 +429,7 @@ export async function requestDeviceText(
                 answered: {
                     outcome: 'Success',
                     // Decoded as requestText decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
-                    text: new TextDecoder().decode(answerBody),
+                    text: bytesToUtf8(answerBody),
                     status: answerHead.status,
                     ok: answerHead.status >= 200 && answerHead.status <= 299,
                     headers: answerHead.headers,

@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import type { FileTypeValidatorInterface, FileValidationResultInterface } from '@nexus/source/files/FileTypeValidator';
 import { readFileTypeBrand } from '@nexus/source/files/MagicBytes';
 
@@ -152,7 +153,7 @@ export class ImageValidator implements FileTypeValidatorInterface {
     private isSvg(bytes: Uint8Array): boolean {
         // Check first 1000 bytes for SVG markers
         const checkLength = Math.min(bytes.length, 1000);
-        const text = new TextDecoder().decode(bytes.slice(0, checkLength));
+        const text = bytesToUtf8(bytes.slice(0, checkLength));
         const lowerText = text.toLowerCase();
 
         // SVG files typically start with <?xml or <svg

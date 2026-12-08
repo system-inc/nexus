@@ -2,7 +2,7 @@
 // and closes after.
 
 // Dependencies - Nexus
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Datagram, type DatagramSocketInterface } from '@nexus/source/protocols/socket/Datagram';
@@ -18,11 +18,13 @@ async function boundOnLoopback(testContext: TestContext): Promise<DatagramSocket
 Test.group('send and receive', function() {
     Test.case('receives what another socket sends, with where it came from', async function(testContext) {
         const receiver = await boundOnLoopback(testContext);
-        const sender = await boundOnLoopback(testContext);
+        const sender = requireSuccessOutcome(await Datagram.bind({ host: '127.0.0.1', sendOnly: true })).socket;
+        testContext.afterTest(sender.close);
+        await Assert.rejects(sender.receive(), { name: 'BugError', message: /send-only/ });
         Assert.succeeded(await sender.send(utf8ToBytes('hello'), { host: '127.0.0.1', port: receiver.port }));
         const received = await receiver.receive({ timeoutInMilliseconds: 2_000 });
         Assert.succeeded(received);
-        Assert.equal(new TextDecoder().decode(received.bytes), 'hello');
+        Assert.equal(bytesToUtf8(received.bytes), 'hello');
         Assert.equal(received.from, { host: '127.0.0.1', port: sender.port });
     });
 
@@ -36,7 +38,7 @@ Test.group('send and receive', function() {
         const words: string[] = [];
         for(let index = 0; index < 3; index++) {
             const received = requireSuccessOutcome(await receiver.receive({ timeoutInMilliseconds: 2_000 }));
-            words.push(new TextDecoder().decode(received.bytes));
+            words.push(bytesToUtf8(received.bytes));
         }
         Assert.equal(words, ['one', 'two', 'three']);
     });

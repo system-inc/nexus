@@ -3,14 +3,17 @@
 // broadcast so it reaches a machine that answers to no address of its own while it sleeps
 
 // Dependencies - Node
-import * as NodeDgram from 'node:dgram';
 import * as NodeOperatingSystem from 'node:os';
 
 // Dependencies - Nexus
 import { hexToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { errorFromUnknown } from '@nexus/source/errors/ThrownValue';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
+import {
+    Datagram,
+    type DatagramSocketInterface,
+    isDatagramDestinationPort,
+} from '@nexus/source/protocols/socket/Datagram';
 
 /*
  * The discard port, where magic packets go by convention. A network card in standby reads every frame for its
@@ -75,13 +78,14 @@ export function localIpV4BroadcastAddresses(): string[] {
  * keeps sending, once a second say, until it answers. Close it when done.
  */
 export class WakeOnLanSender {
-    private readonly socket: NodeDgram.Socket;
+    private readonly socket: DatagramSocketInterface;
     private readonly magicPacket: Uint8Array<ArrayBuffer>;
     private readonly addresses: string[];
     private readonly port: number;
+    private closed = false;
 
     private constructor(
-        socket: NodeDgram.Socket,
+        socket: DatagramSocketInterface,
         magicPacket: Uint8Array<ArrayBuffer>,
         addresses: string[],
         port: number,
@@ -99,21 +103,9 @@ export class WakeOnLanSender {
      */
     static async open(macAddress: string, options?: { addresses?: string[]; port?: number }): Promise<WakeOnLanSender> {
         const magicPacket = wakeOnLanMagicPacket(macAddress);
-        const socket = NodeDgram.createSocket('udp4');
-        await new Promise<void>(function(resolve, reject) {
-            socket.once('error', reject);
-            socket.bind(0, function() {
-                socket.off('error', reject);
-                resolve();
-            });
-        });
-        socket.setBroadcast(true);
-        return new WakeOnLanSender(
-            socket,
-            magicPacket,
-            options?.addresses ?? localIpV4BroadcastAddresses(),
-            options?.port ?? WakeOnLanPort,
-        );
+        const addresses = options?.addresses ?? localIpV4BroadcastAddresses();
+        const { socket } = requireSuccessOutcome(await Datagram.bind({ broadcast: true, sendOnly: true }));
+        return new WakeOnLanSender(socket, magicPacket, addresses, options?.port ?? WakeOnLanPort);
     }
 
     /*
@@ -122,46 +114,36 @@ export class WakeOnLanSender {
      * says which left and which didn't, and the caller decides whether that is enough. A bug goes on up.
      */
     async send(): Promise<WakeOnLanSendResultInterface> {
+        const validPort = isDatagramDestinationPort(this.port);
+        if(this.closed || !validPort) {
+            const message = validPort
+                ? 'Not running'
+                : `Port should be > 0 and < 65536. Received type number (${String(this.port)}).`;
+            return { sentTo: [], failures: this.addresses.map((address) => ({ address, message })) };
+        }
         const outcomes = await Promise.all(
-            this.addresses.map(
-                (address) =>
-                    new Promise<{ address: string; error: Error | null }>((resolve) => {
-                        // Node refuses a bad port, or a socket already closed, by throwing here rather than through
-                        // the callback, each with its code
-                        try {
-                            this.socket.send(this.magicPacket, this.port, address, function(error) {
-                                resolve({ address, error: error === null ? null : errorFromUnknown(error) });
-                            });
-                        }
-                        catch(error) {
-                            if(
-                                isErrorNumberException(error) &&
-                                (error.code === 'ERR_SOCKET_BAD_PORT' || error.code === 'ERR_SOCKET_DGRAM_NOT_RUNNING')
-                            ) {
-                                resolve({ address, error });
-                                return;
-                            }
-                            throw error;
-                        }
-                    }),
-            ),
-        );
-        return {
-            sentTo: outcomes
-                .filter(function(outcome) {
-                    return outcome.error === null;
-                })
-                .map(function(outcome) {
-                    return outcome.address;
-                }),
-            failures: outcomes.flatMap(function(outcome) {
-                return outcome.error === null ? [] : [{ address: outcome.address, message: outcome.error.message }];
+            this.addresses.map(async (address) => {
+                // An empty IPv4 destination selects loopback, as the original sender did.
+                const sent = await this.socket.send(this.magicPacket, {
+                    host: address || '127.0.0.1',
+                    port: this.port,
+                });
+                return { address, sent };
             }),
-        };
+        );
+        const result: WakeOnLanSendResultInterface = { sentTo: [], failures: [] };
+        for(const { address, sent } of outcomes) {
+            if(sent.outcome === 'Success') result.sentTo.push(address);
+            else result.failures.push({ address, message: sent.message });
+        }
+        return result;
     }
 
     close(): void {
-        this.socket.close();
+        if(this.closed) throw Object.assign(new Error('Not running'), { code: 'ERR_SOCKET_DGRAM_NOT_RUNNING' });
+        this.closed = true;
+        // Datagram starts the close immediately; this sender's close has always been synchronous.
+        void this.socket.close();
     }
 }
 

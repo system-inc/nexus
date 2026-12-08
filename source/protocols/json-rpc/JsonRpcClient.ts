@@ -25,7 +25,7 @@ import { requestText } from '@nexus/source/protocols/http/HttpRequest';
 import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { JsonArrayInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -122,7 +122,7 @@ export class JsonRpcClient {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- JSON-RPC's own field name
-            body: JSON.stringify({ jsonrpc: '2.0', id: identifier, method, params: parameters }),
+            body: encodeJson({ jsonrpc: '2.0', id: identifier, method, params: parameters }),
             timeoutInMilliseconds: this.timeoutInMilliseconds,
             fetchable: { fetch: this.fetch },
         });

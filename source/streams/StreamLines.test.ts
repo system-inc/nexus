@@ -8,6 +8,7 @@ import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 import { readLines } from '@nexus/source/streams/StreamLines';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // A source that hands over the chunks given, in order, then ends.
@@ -65,7 +66,7 @@ Test.group('readLines', function() {
 
     Test.case('ends a line only at a newline, never at the separators JSON leaves raw in a string', async function() {
         // U+2028 and U+2029, spelled by their numbers, which a source file can't hold raw inside a string.
-        const frame = JSON.stringify({
+        const frame = encodeJson({
             error: `line${String.fromCodePoint(0x2028)}separator${String.fromCodePoint(0x2029)}paragraph`,
         });
 

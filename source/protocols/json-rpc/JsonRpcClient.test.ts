@@ -5,7 +5,7 @@ import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { JsonRpcClient } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow, encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/schema/Schema';
@@ -36,7 +36,7 @@ function answering(answers: ((body: { id: number; method: string }) => Response)
 }
 
 function json(value: unknown, status = 200): Response {
-    return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
+    return new Response(encodeJson(value), { status, headers: { 'content-type': 'application/json' } });
 }
 
 Test.case('a call posts a JSON-RPC 2.0 request and returns the checked result', async function() {

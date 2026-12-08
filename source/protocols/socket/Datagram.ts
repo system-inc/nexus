@@ -15,6 +15,7 @@ import * as NodeDgram from 'node:dgram';
 
 // Dependencies - Nexus
 import { BugError } from '@nexus/source/errors/Bug';
+import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import {
     socketAddressWords,
     socketFailure,
@@ -40,6 +41,8 @@ export interface DatagramBindOptionsInterface {
     readonly port?: number;
     // Lets the socket send to a broadcast address, as a Wake-on-LAN packet goes.
     readonly broadcast?: boolean;
+    // Discards incoming datagrams. Calling receive on this socket is a caller error.
+    readonly sendOnly?: boolean;
 }
 
 export interface DatagramReceiveOptionsInterface {
@@ -107,15 +110,20 @@ function refuseUnlessTimeout(timeoutInMilliseconds: number | undefined): void {
     }
 }
 
+// A remote datagram port must name a service. Only a local bind may ask for port zero.
+export function isDatagramDestinationPort(port: number): boolean {
+    return Number.isSafeInteger(port) && port >= 1 && port <= 65_535;
+}
+
 // Refuses a port that isn't a whole number from lowest to 65535, the caller's defect.
 function refuseUnlessPort(port: number, lowest: 0 | 1): void {
-    if(!Number.isSafeInteger(port) || port < lowest || port > 65_535) {
+    if(!(lowest === 0 && port === 0) && !isDatagramDestinationPort(port)) {
         throw new RangeError(`port must be a whole number from ${String(lowest)} to 65535, not ${String(port)}`);
     }
 }
 
 // The socket over a Node socket already bound, which from here owns it and every listener it needs.
-function datagramSocketOver(socket: NodeDgram.Socket): DatagramSocketInterface {
+function datagramSocketOver(socket: NodeDgram.Socket, sendOnly: boolean): DatagramSocketInterface {
     const bound = socket.address();
     const addressWords = socketAddressWords({ host: bound.address, port: bound.port });
     const held: { readonly bytes: Uint8Array; readonly from: DatagramAddressInterface }[] = [];
@@ -138,15 +146,17 @@ function datagramSocketOver(socket: NodeDgram.Socket): DatagramSocketInterface {
         failure ??= socketFailureOfError(error, `the datagram socket on ${addressWords} failed`);
         wake();
     });
-    socket.on('message', function(message: Uint8Array, remote: NodeDgram.RemoteInfo) {
-        if(held.length < heldDatagramsMost) {
-            held.push({
-                bytes: new Uint8Array(message.buffer, message.byteOffset, message.byteLength),
-                from: { host: remote.address, port: remote.port },
-            });
-        }
-        wake();
-    });
+    if(!sendOnly) {
+        socket.on('message', function(message: Uint8Array, remote: NodeDgram.RemoteInfo) {
+            if(held.length < heldDatagramsMost) {
+                held.push({
+                    bytes: new Uint8Array(message.buffer, message.byteOffset, message.byteLength),
+                    from: { host: remote.address, port: remote.port },
+                });
+            }
+            wake();
+        });
+    }
     socket.on('close', function() {
         closed = true;
         wake();
@@ -181,6 +191,7 @@ function datagramSocketOver(socket: NodeDgram.Socket): DatagramSocketInterface {
             });
         },
         receive: async function(options = {}) {
+            if(sendOnly) throw new BugError(`cannot receive on the send-only datagram socket on ${addressWords}`);
             refuseUnlessTimeout(options.timeoutInMilliseconds);
             if(receiving) {
                 throw new BugError(
@@ -279,9 +290,16 @@ export const Datagram: DatagramInterface = {
             socket.close();
             return bound;
         }
-        const datagramSocket = datagramSocketOver(socket);
+        const datagramSocket = datagramSocketOver(socket, options.sendOnly === true);
         if(options.broadcast === true) {
-            socket.setBroadcast(true);
+            try {
+                socket.setBroadcast(true);
+            }
+            catch(error) {
+                await datagramSocket.close();
+                if(!isErrorNumberException(error)) throw error;
+                return socketFailureOfError(error, `cannot enable broadcast on ${askedWords}`);
+            }
         }
         return { outcome: 'Success', socket: datagramSocket };
     },

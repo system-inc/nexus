@@ -22,7 +22,7 @@ import {
     socketFailureOfError,
     type SocketResultType,
 } from '@nexus/source/protocols/socket/SocketFailure';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 // The order of the bytes of a length: least significant first, as on x86 and ARM, or most significant first, as the
@@ -86,7 +86,7 @@ export interface SocketConnectionInterface {
     ) => Promise<SocketBytesReadResultType>;
     /*
      * One line, as UTF-8, without its line feed or a carriage return before it. The text after the last line feed, when
-     * the peer closes with some held, is a last line, as File.readLines reads a file's.
+     * the peer closes with some held, is a last line, as FileStream.readLines reads a file's.
      */
     readonly readLine: (options?: SocketLineReadOptionsInterface) => Promise<SocketLineReadResultType>;
     /*
@@ -494,7 +494,7 @@ export function openSocketConnection(
             return writeContent(concatenateBytes([lengthPrefix(bytes.length, options.byteOrder), bytes]));
         },
         writeJsonLine: function(value) {
-            const text: unknown = JSON.stringify(value);
+            const text: unknown = encodeJson(value);
             if(typeof text !== 'string') {
                 throw new TypeError(`writeJsonLine was given ${typeof value}, which JSON can't hold`);
             }

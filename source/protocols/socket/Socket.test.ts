@@ -3,9 +3,7 @@
 // case makes for itself.
 
 // Dependencies - Node
-import * as NodeCrypto from 'node:crypto';
 import type * as NodeNet from 'node:net';
-import * as NodePath from 'node:path';
 import * as NodeTls from 'node:tls';
 
 // Dependencies - Nexus
@@ -13,6 +11,7 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { Socket } from '@nexus/source/protocols/socket/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
@@ -45,7 +44,7 @@ async function silent(connection: SocketConnectionInterface): Promise<void> {
 
 // A Unix socket path in the case's own temporary directory.
 function socketPathIn(testContext: TestContext, name: string): string {
-    return NodePath.join(testContext.temporaryDirectory(), name);
+    return Path.join(testContext.temporaryDirectory(), name);
 }
 
 // A port on loopback nothing listens on: one a server took, once it has closed.
@@ -65,7 +64,9 @@ async function staleSocketFile(testContext: TestContext, path: string): Promise<
 }
 
 // A TLS server on loopback with a certificate the case made, which says hello to each connection and closes it.
-async function tlsServer(testContext: TestContext): Promise<{ readonly port: number; readonly certificate: string }> {
+async function tlsServer(
+    testContext: TestContext,
+): Promise<{ readonly port: number; readonly certificate: string; readonly fingerprint: string }> {
     const made = loopbackCertificate(testContext);
     const server = NodeTls.createServer({ cert: made.certificate, key: made.key }, function(socket) {
         socket.end('hello\n');
@@ -87,7 +88,7 @@ async function tlsServer(testContext: TestContext): Promise<{ readonly port: num
     if(address === null || typeof address === 'string') {
         throw new Error('the TLS server is not listening on a port');
     }
-    return { port: address.port, certificate: made.certificate };
+    return { port: address.port, certificate: made.certificate, fingerprint: made.fingerprint };
 }
 
 Test.group('connect', function() {
@@ -211,10 +212,9 @@ Test.group('connect over TLS', function() {
 
     Test.case('trusts the certificate pinned, and no other', async function(testContext) {
         const server = await tlsServer(testContext);
-        const fingerprint = new NodeCrypto.X509Certificate(server.certificate).fingerprint256;
         const pinned = await Socket.connect(
             { host: '127.0.0.1', port: server.port },
-            { tls: { pinnedCertificateSha256: fingerprint.replaceAll(':', '').toLowerCase() } },
+            { tls: { pinnedCertificateSha256: server.fingerprint.replaceAll(':', '').toLowerCase() } },
         );
         Assert.succeeded(pinned);
         pinned.connection.close();
@@ -223,7 +223,7 @@ Test.group('connect over TLS', function() {
             { tls: { pinnedCertificateSha256: '00'.repeat(32) } },
         );
         Assert.failed(other, {
-            message: `cannot connect to 127.0.0.1:${String(server.port)}: its certificate is not the one pinned (${fingerprint})`,
+            message: `cannot connect to 127.0.0.1:${String(server.port)}: its certificate is not the one pinned (${server.fingerprint})`,
         });
         Assert.equal(other.failure, 'Untrusted');
     });

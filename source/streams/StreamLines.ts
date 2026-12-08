@@ -1,7 +1,7 @@
 /*
  * Reading a stream a line at a time: `readLines`, over anything that hands over text or bytes in chunks, as standard
  * input, a socket or a child's output does. A line ends at `\n` alone, a `\r` before it dropped, and nowhere else.
- * node:readline also ends a line at a lone `\r`, at U+2028 and at U+2029, and JSON.stringify leaves both of those raw
+ * node:readline also ends a line at a lone `\r`, at U+2028 and at U+2029, and encodeJson leaves both of those raw
  * inside a string, so a frame of newline-delimited JSON that quoted one was cut mid-string (LoomHubClient.ts says what
  * that cost). Lines are split as bytes, at the newline's byte, which no other UTF-8 character's bytes contain, so a
  * character split across two chunks is read whole.

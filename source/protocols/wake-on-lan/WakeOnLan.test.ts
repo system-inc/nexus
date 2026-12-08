@@ -1,9 +1,8 @@
-// Dependencies - Node
-import * as NodeDgram from 'node:dgram';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
+import { Datagram } from '@nexus/source/protocols/socket/Datagram';
 import {
     macAddressToBytes,
     wakeOnLanMagicPacket,
@@ -58,28 +57,31 @@ Test.case('ipV4BroadcastAddress sets every host bit the netmask leaves clear', f
 });
 
 // A real socket on loopback, because what is under test is the packet that crosses the wire
-Test.case('WakeOnLanSender sends the magic packet to each address it is given', async function() {
-    const listener = NodeDgram.createSocket('udp4');
-    await new Promise<void>(function(resolve) {
-        listener.bind(0, '127.0.0.1', resolve);
-    });
-    const received = new Promise<Uint8Array>(function(resolve) {
-        listener.once('message', resolve);
-    });
-
+Test.case('WakeOnLanSender sends the magic packet to each address it is given', async function(testContext) {
+    const listener = requireSuccessOutcome(await Datagram.bind({ host: '127.0.0.1' })).socket;
+    testContext.afterTest(listener.close);
     const sender = await WakeOnLanSender.open('a0:d0:5b:d6:73:e2', {
-        addresses: ['127.0.0.1'],
-        port: listener.address().port,
+        addresses: ['127.0.0.1', ''],
+        port: listener.port,
     });
     try {
-        const result = await sender.send();
-        Assert.equal(result, { sentTo: ['127.0.0.1'], failures: [] });
-        Assert.equal([...(await received)], [...wakeOnLanMagicPacket('a0:d0:5b:d6:73:e2')]);
+        Assert.equal(await sender.send(), { sentTo: ['127.0.0.1', ''], failures: [] });
+        const first = requireSuccessOutcome(await listener.receive({ timeoutInMilliseconds: 2_000 }));
+        const second = requireSuccessOutcome(await listener.receive({ timeoutInMilliseconds: 2_000 }));
+        const expected = wakeOnLanMagicPacket('a0:d0:5b:d6:73:e2');
+        Assert.equal([...first.bytes], [...expected]);
+        Assert.equal([...second.bytes], [...expected]);
     }
     finally {
         sender.close();
-        listener.close();
     }
+    Assert.equal(await sender.send(), {
+        sentTo: [],
+        failures: [
+            { address: '127.0.0.1', message: 'Not running' },
+            { address: '', message: 'Not running' },
+        ],
+    });
 });
 
 Test.case('WakeOnLanSender reports an address it could not send to instead of rejecting', async function() {

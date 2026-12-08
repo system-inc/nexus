@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import type { FileTypeValidatorInterface, FileValidationResultInterface } from '@nexus/source/files/FileTypeValidator';
 
 // Validates PDF files by checking for the PDF header magic bytes.
@@ -13,7 +14,7 @@ export class PdfValidator implements FileTypeValidatorInterface {
         }
 
         // PDF files start with %PDF-
-        const header = new TextDecoder().decode(bytes.slice(0, 5));
+        const header = bytesToUtf8(bytes.slice(0, 5));
 
         if(header !== '%PDF-') {
             return { valid: false, error: 'Invalid PDF: missing PDF header' };
@@ -21,7 +22,7 @@ export class PdfValidator implements FileTypeValidatorInterface {
 
         // Optionally check for PDF version (e.g., %PDF-1.4, %PDF-2.0)
         const versionBytes = bytes.slice(5, 8);
-        const version = new TextDecoder().decode(versionBytes);
+        const version = bytesToUtf8(versionBytes);
         const versionMatch = /^(\d\.\d)/.exec(version);
 
         if(!versionMatch) {
