@@ -22,7 +22,7 @@ import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProc
 import { ChildProcessTranscript } from '@nexus/source/system/ChildProcessTranscript';
 import { runPipeline } from '@nexus/source/system/ProgramPipeline';
 import {
-    defaultMaximumOutputBytes,
+    DefaultMaximumOutputBytes,
     fileFailure,
     programResult,
     refuseInvalidOptions,
@@ -34,7 +34,7 @@ import {
     childExited,
     childStarted,
     childStopper,
-    heldOutputBoundMilliseconds,
+    HeldOutputBoundMilliseconds,
     inputBytes,
     inputStdio,
     isRunning,
@@ -194,7 +194,7 @@ function runForBytes(
                 ...(input === undefined ? {} : { input }),
                 ...(options.timeoutInMilliseconds === undefined ? {} : { timeout: options.timeoutInMilliseconds }),
                 killSignal: options.stopping?.signal ?? 'SIGTERM',
-                maxBuffer: options.maximumOutputBytes ?? defaultMaximumOutputBytes,
+                maxBuffer: options.maximumOutputBytes ?? DefaultMaximumOutputBytes,
             });
         },
     );
@@ -233,7 +233,7 @@ async function runForBytesAsynchronously(
     options: ProgramRunAsynchronousOptionsInterface = {},
 ): Promise<ProgramResultType<Uint8Array>> {
     refuseInvalidOptions(options);
-    const outputCloseTimeout = options.outputCloseTimeoutInMilliseconds ?? heldOutputBoundMilliseconds;
+    const outputCloseTimeout = options.outputCloseTimeoutInMilliseconds ?? HeldOutputBoundMilliseconds;
     if(!Number.isSafeInteger(outputCloseTimeout) || outputCloseTimeout < 0) {
         throw new RangeError('outputCloseTimeoutInMilliseconds must be a nonnegative whole number');
     }
@@ -273,7 +273,7 @@ async function runForBytesAsynchronously(
         { name: 'standardOutput', stream: child.stdout },
         { name: 'standardError', stream: child.stderr },
     ] as const;
-    const maximumOutputBytes = options.maximumOutputBytes ?? defaultMaximumOutputBytes;
+    const maximumOutputBytes = options.maximumOutputBytes ?? DefaultMaximumOutputBytes;
     const chunks: { standardOutput: Uint8Array[]; standardError: Uint8Array[] } = {
         standardOutput: [],
         standardError: [],

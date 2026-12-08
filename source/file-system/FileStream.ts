@@ -15,7 +15,7 @@ import type {
 import {
     bytesOf,
     closeQuietly,
-    defaultPieceSizeInBytes,
+    DefaultPieceSizeInBytes,
     descriptorStatus,
     eventFailure,
     identifiedStatusOf,
@@ -258,7 +258,7 @@ export const FileStream: FileStreamInterface = {
         eachPiece: (bytes: Uint8Array<ArrayBuffer>) => void | Promise<void>,
         options?: FileReadInPiecesOptionsInterface,
     ): Promise<FileSystemResultType> {
-        const pieceSizeInBytes = options?.pieceSizeInBytes ?? defaultPieceSizeInBytes;
+        const pieceSizeInBytes = options?.pieceSizeInBytes ?? DefaultPieceSizeInBytes;
         if(!Number.isSafeInteger(pieceSizeInBytes) || pieceSizeInBytes < 1) {
             throw new RangeError(
                 `FileStream.readInPieces takes a piece size that is a whole number above zero, not ${String(pieceSizeInBytes)}`,

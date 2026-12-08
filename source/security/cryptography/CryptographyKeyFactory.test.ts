@@ -1,5 +1,4 @@
 // Dependencies - Nexus
-import { randomBytes } from '@nexus/source/security/random/Random';
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
@@ -12,6 +11,7 @@ import {
     newAesKey,
     newKeyPair,
 } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('CryptoKeyFactory', function() {

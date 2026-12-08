@@ -13,7 +13,7 @@ import type {
 } from '@nexus/source/system/ProgramTypes';
 
 // `execFileSync`'s own bound on each captured stream.
-export const defaultMaximumOutputBytes = 1024 * 1024;
+export const DefaultMaximumOutputBytes = 1024 * 1024;
 
 // The most characters of the program's last line of standard error a failure's message carries.
 const messageDetailLength = 300;
@@ -163,7 +163,7 @@ function failureMessage(
         case 'TimedOut':
             return `${command} ran past ${String(options.timeoutInMilliseconds)} ms and was stopped`;
         case 'OutputTooLarge':
-            return `${command} wrote more than ${String(options.maximumOutputBytes ?? defaultMaximumOutputBytes)} bytes and was stopped`;
+            return `${command} wrote more than ${String(options.maximumOutputBytes ?? DefaultMaximumOutputBytes)} bytes and was stopped`;
         case 'Other':
             return `cannot run ${command}: failed (${String(details.code)})`;
         default: {

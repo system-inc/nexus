@@ -6,10 +6,10 @@
  */
 
 // Dependencies - Nexus
-import { Path } from '@nexus/source/file-system/Path';
-import { Program } from '@nexus/source/system/Program';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
+import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
 // A test file whose cases, and one hook, each reach the file system inside or outside what the seal allows.

@@ -1,10 +1,10 @@
 // Dependencies - Nexus
-import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
 function standardStreamsShareDestination(): boolean {

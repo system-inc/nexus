@@ -26,7 +26,7 @@ import type {
  * started still holds open. Past it the answer is given with what was written by then, rather than waiting on a program
  * this call didn't start.
  */
-export const heldOutputBoundMilliseconds = 2_000;
+export const HeldOutputBoundMilliseconds = 2_000;
 
 // The variables the program runs with: `environment`, or this process's own, with `environmentChanges` made over it.
 export function programEnvironment(options: ProgramEnvironmentOptionsInterface): DictionaryType<string | undefined> {

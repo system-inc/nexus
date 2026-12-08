@@ -7,17 +7,18 @@ import * as NodeZlib from 'node:zlib';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress, type CompressionFormatType, decompress } from '@nexus/source/encoding/compression/Compression';
 import { StreamCompression, streamCompressionOver } from '@nexus/source/encoding/compression/StreamCompression';
-import { FileStream } from '@nexus/source/file-system/FileStream';
-import { randomBytes } from '@nexus/source/security/random/Random';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { FileStream } from '@nexus/source/file-system/FileStream';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestRandom } from '@nexus/source/testing/TestRandom';
 
+// Dependencies - Local Components
 import { damaged, RepeatedCompressionText, wordyText } from './tests/CompressionSamples';
 
 const formats: readonly { readonly name: string; readonly format: CompressionFormatType }[] = [

@@ -6,19 +6,19 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramStageInterface } from '@nexus/source/system/ProgramTypes';
-import { fileText, shoutingScript, waitingScript } from '@nexus/source/system/tests/ProgramTestFixtures';
+import { fileText, ShoutingScript, WaitingScript } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
 
 // A stage that reads lines and writes each back in capitals.
 const shoutingStage: ProgramStageInterface = {
     command: process.execPath,
-    commandArguments: ['--eval', shoutingScript],
+    commandArguments: ['--eval', ShoutingScript],
 };
 
 // A stage that runs until it is stopped.
 const waitingStage: ProgramStageInterface = {
     command: process.execPath,
-    commandArguments: ['--eval', waitingScript],
+    commandArguments: ['--eval', WaitingScript],
 };
 
 Test.group('Program.pipeline', function() {

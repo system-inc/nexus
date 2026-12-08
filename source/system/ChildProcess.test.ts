@@ -12,14 +12,14 @@ import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProc
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildInterface, ProgramStartOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import {
-    boundedScript,
-    bytesScript,
+    BoundedScript,
+    BytesScript,
     fileText,
-    shoutingScript,
+    ShoutingScript,
     unyieldingScript,
-    waitingScript,
+    WaitingScript,
     waitUntil,
-    writtenBytes,
+    WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
@@ -72,7 +72,7 @@ async function nextLine(lines: AsyncGenerator<StreamLineResultType, void, undefi
 // A script that writes the given count of numbered lines, as `line 0`, `line 1` and on.
 function numberedLinesScript(count: number): string {
     return (
-        `${boundedScript} for(let line = 0; line < ${String(count)}; line++) {` +
+        `${BoundedScript} for(let line = 0; line < ${String(count)}; line++) {` +
         " process.stdout.write('line ' + line + '\\n'); }"
     );
 }
@@ -105,7 +105,7 @@ Test.group('Program.startChild', function() {
     });
 
     Test.case('writes to the child as it runs, reads each answer, and ends its input', async function(testContext) {
-        const child = await startScript(testContext, shoutingScript, { input: 'Written' });
+        const child = await startScript(testContext, ShoutingScript, { input: 'Written' });
         const lines = child.standardOutput.lines();
         Assert.equal(await child.write('hello\n'), { outcome: 'Success' });
         Assert.equal(await nextLine(lines), 'HELLO');
@@ -125,7 +125,7 @@ Test.group('Program.startChild', function() {
     });
 
     Test.case('stops the child it started with SIGTERM, and answers Stopped', async function(testContext) {
-        const child = await startScript(testContext, `process.stdout.write('up\\n'); ${waitingScript}`);
+        const child = await startScript(testContext, `process.stdout.write('up\\n'); ${WaitingScript}`);
         Assert.equal(await nextLine(child.standardOutput.lines()), 'up');
         child.stop();
         const ended = await child.ended;
@@ -137,7 +137,7 @@ Test.group('Program.startChild', function() {
     });
 
     Test.case('stops the child with the signal stopping names, or the one stop is given', async function(testContext) {
-        const named = await startScript(testContext, `process.stdout.write('up\\n'); ${waitingScript}`, {
+        const named = await startScript(testContext, `process.stdout.write('up\\n'); ${WaitingScript}`, {
             stopping: { signal: 'SIGINT' },
         });
         Assert.equal(await nextLine(named.standardOutput.lines()), 'up');
@@ -146,7 +146,7 @@ Test.group('Program.startChild', function() {
         Assert.failed(namedEnd);
         Assert.equal(namedEnd.signal, 'SIGINT');
 
-        const given = await startScript(testContext, `process.stdout.write('up\\n'); ${waitingScript}`, {
+        const given = await startScript(testContext, `process.stdout.write('up\\n'); ${WaitingScript}`, {
             stopping: { signal: 'SIGINT' },
         });
         Assert.equal(await nextLine(given.standardOutput.lines()), 'up');
@@ -180,7 +180,7 @@ Test.group('Program.startChild', function() {
     );
 
     Test.case('answers TimedOut when the child runs past its time, and stops it', async function(testContext) {
-        const child = await startScript(testContext, waitingScript, { timeoutInMilliseconds: 200 });
+        const child = await startScript(testContext, WaitingScript, { timeoutInMilliseconds: 200 });
         const ended = await child.ended;
         Assert.failed(ended, { message: `${process.execPath} ran past 200 ms and was stopped` });
         Assert.equal(ended.failure, 'TimedOut');
@@ -273,12 +273,12 @@ Test.group('Program.startChild', function() {
     );
 
     Test.case('reads standard output as the bytes the child wrote, piece by piece', async function(testContext) {
-        const child = await startScript(testContext, bytesScript, { standardError: 'Ignore' });
+        const child = await startScript(testContext, BytesScript, { standardError: 'Ignore' });
         const pieces: Uint8Array[] = [];
         for await(const piece of child.standardOutput.bytes()) {
             pieces.push(piece);
         }
-        Assert.equal(concatenateBytes(pieces), writtenBytes);
+        Assert.equal(concatenateBytes(pieces), WrittenBytes);
         Assert.succeeded(await child.ended);
     });
 
@@ -579,7 +579,7 @@ Test.group('Program.startChild with output observers', function() {
         const output = collectStream();
         const child = await startScript(
             testContext,
-            `${boundedScript} process.stdin.resume(); process.stdin.on("end", () => process.stdout.write("ended"));`,
+            `${BoundedScript} process.stdin.resume(); process.stdin.on("end", () => process.stdout.write("ended"));`,
             {
                 input: { bytes: new Uint8Array(0) },
                 standardOutput: output.sink,
@@ -644,7 +644,7 @@ Test.group('Program.startChild with output observers', function() {
             const answer = Path.join(directory, 'answer');
             const stop = new AbortController();
             const output = collectStream();
-            const child = await startScript(testContext, childStartingGrandchild(go, answer, waitingScript), {
+            const child = await startScript(testContext, childStartingGrandchild(go, answer, WaitingScript), {
                 stop: stop.signal,
                 stopping: { signal: 'SIGKILL' },
                 standardOutput: output.sink,
@@ -704,7 +704,7 @@ Test.case(
     'a throwing output observer stops its child and rejects outputClosed with the original error',
     async function(testContext) {
         const defect = new TypeError('observer refused');
-        const child = await startScript(testContext, `process.stdout.write('ready'); ${waitingScript}`, {
+        const child = await startScript(testContext, `process.stdout.write('ready'); ${WaitingScript}`, {
             standardOutput: {
                 write: function() {
                     throw defect;

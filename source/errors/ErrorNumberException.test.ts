@@ -3,15 +3,15 @@
 // process.chdir, which throws Node's own system error for a directory that isn't there, as File never throws one.
 
 // Dependencies - Nexus
-import { Path } from '@nexus/source/file-system/Path';
-import { Machine } from '@nexus/source/system/Machine';
-import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     errorCauseWithoutPath,
     isErrorNumberException,
     isFileNotFoundError,
 } from '@nexus/source/errors/ErrorNumberException';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Path } from '@nexus/source/file-system/Path';
+import { Machine } from '@nexus/source/system/Machine';
 import { Test } from '@nexus/source/testing/Test';
 
 // The directory a change below is refused on, under a directory that isn't there.

@@ -258,12 +258,12 @@ export async function runToolCommand(signal: AbortSignal, command: ToolCommandIn
         directory: command.directory,
         input: { bytes: command.standardInput },
         standardOutput: {
-            write: (bytes) => {
+            write: function(bytes) {
                 command.standardOutput.write(bytes);
             },
         },
         standardError: {
-            write: (bytes) => {
+            write: function(bytes) {
                 command.standardError.write(bytes);
             },
         },
@@ -271,7 +271,10 @@ export async function runToolCommand(signal: AbortSignal, command: ToolCommandIn
         stopping: { signal: 'SIGKILL' },
     });
     if(started.outcome === 'Failure') throw new Error(started.message, { cause: started });
-    const child = started.child;
-    const exit = await child.exited;
-    return { code: exit.exitCode ?? -1, outputEnded: child.outputClosed, stopReading: child.stopReadingOutput };
+    const exit = await started.child.exited;
+    return {
+        code: exit.exitCode ?? -1,
+        outputEnded: started.child.outputClosed,
+        stopReading: started.child.stopReadingOutput,
+    };
 }

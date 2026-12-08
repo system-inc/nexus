@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { sha256 } from '@nexus/source/encoding/hashing/Hash';
 import { bigIntToBytes, bytesToBigInt, bytesToHex, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { sha256 } from '@nexus/source/encoding/hashing/Hash';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     Secp256k1CurveOrder,

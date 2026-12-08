@@ -10,13 +10,13 @@ import { encodeJson } from '@nexus/source/structured-text/json/Json';
  * The part of a script that keeps it running until it is stopped, or for twenty seconds, which no case waits for, so a
  * case that fails before its stop never leaves the program running after it.
  */
-export const waitingScript = 'setTimeout(() => {}, 20_000);';
+export const WaitingScript = 'setTimeout(() => {}, 20_000);';
 
 /*
  * The part of a script that ends it after twenty seconds if it hasn't ended by then, without holding it open, for a
  * script that waits on its input or on a reader of its output, either of which a failing case may never give it.
  */
-export const boundedScript = 'setTimeout(() => { process.exit(); }, 20_000).unref();';
+export const BoundedScript = 'setTimeout(() => { process.exit(); }, 20_000).unref();';
 
 /*
  * A script that hears `SIGTERM` and carries on, so only `SIGKILL` stops it. Once it is listening it writes the marker
@@ -26,7 +26,7 @@ export function unyieldingScript(markerPath: string): string {
     return (
         "process.on('SIGTERM', () => {});" +
         ` require('node:fs').writeFileSync(${encodeJson(markerPath)}, '');` +
-        ` process.stdout.write('ready\\n'); ${waitingScript}`
+        ` process.stdout.write('ready\\n'); ${WaitingScript}`
     );
 }
 
@@ -42,9 +42,9 @@ export async function waitUntil(condition: () => boolean, what: string): Promise
 }
 
 // Bytes that are no UTF-8, which text would turn into replacement characters, and a script that writes them.
-export const writtenBytes = new Uint8Array([0xff, 0x00, 0x80, 0x0a, 0xfe]);
+export const WrittenBytes = new Uint8Array([0xff, 0x00, 0x80, 0x0a, 0xfe]);
 
-export const bytesScript = `process.stdout.write(Uint8Array.from(${encodeJson([...writtenBytes])})); process.stderr.write('said');`;
+export const BytesScript = `process.stdout.write(Uint8Array.from(${encodeJson([...WrittenBytes])})); process.stderr.write('said');`;
 
 // The text of a file a case's program wrote, failing the case when it can't be read.
 export function fileText(path: string): string {
@@ -54,6 +54,6 @@ export function fileText(path: string): string {
 }
 
 // A script that answers each line it reads in capitals, and exits when its input ends.
-export const shoutingScript =
-    `${boundedScript} const lines = require('node:readline').createInterface({ input: process.stdin });` +
+export const ShoutingScript =
+    `${BoundedScript} const lines = require('node:readline').createInterface({ input: process.stdin });` +
     " lines.on('line', (line) => { process.stdout.write(line.toUpperCase() + '\\n'); });";

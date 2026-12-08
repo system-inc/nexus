@@ -4,8 +4,6 @@
 //     await main(project);
 
 // Dependencies - Nexus
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
-import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import type { EnvironmentInterface, ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -13,6 +11,8 @@ import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommand
 import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { Machine } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { SystemClock } from '@nexus/source/time/Clock';
 
 // Hands each exception nothing caught and each rejection nothing handled to onCrash, in place of the process dying

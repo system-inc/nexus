@@ -13,7 +13,7 @@ import type { FileInterface } from '@nexus/source/file-system/File';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
-export const asynchronousFileOperations: Pick<
+export const AsynchronousFileOperations: Pick<
     FileInterface,
     | 'copyAsynchronously'
     | 'readTextAsynchronously'

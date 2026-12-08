@@ -3,8 +3,8 @@ import * as NodeCrypto from 'node:crypto';
 
 // Dependencies - Nexus
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { Assert } from '@nexus/source/errors/Assert';
 import { keccak256 } from '@nexus/source/encoding/hashing/Keccak';
+import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components

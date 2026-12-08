@@ -22,7 +22,6 @@
  */
 
 // Dependencies - Nexus
-import { randomBytes } from '@nexus/source/security/random/Random';
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sha256Tagged } from '@nexus/source/encoding/hashing/Hash';
 import {
@@ -36,6 +35,7 @@ import {
     secp256k1PointToAffine,
     secp256k1PrivateKeyIsValid,
 } from '@nexus/source/security/cryptography/Secp256k1';
+import { randomBytes } from '@nexus/source/security/random/Random';
 
 function scalarModulo(value: bigint): bigint {
     const reduced = value % Secp256k1CurveOrder;

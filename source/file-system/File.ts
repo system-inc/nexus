@@ -7,7 +7,7 @@ import * as NodeFileSystem from 'node:fs';
 // Dependencies - Nexus
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { asynchronousFileOperations } from '@nexus/source/file-system/AsynchronousFileOperations';
+import { AsynchronousFileOperations } from '@nexus/source/file-system/AsynchronousFileOperations';
 import {
     identifiedStatusOf,
     kindAt,
@@ -352,7 +352,7 @@ function writeAtomically(path: string, content: string | Uint8Array, options: Fi
 }
 
 export const File: FileInterface = {
-    ...asynchronousFileOperations,
+    ...AsynchronousFileOperations,
     readText: function(path: string): FileSystemResultType<{ readonly text: string }> {
         const refusal = fileSystemPolicyRefusal('Read', 'File.readText', 'Read', path);
         if(refusal !== undefined) {

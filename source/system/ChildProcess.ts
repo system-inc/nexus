@@ -15,7 +15,7 @@ import {
     childExited,
     childStarted,
     childStopper,
-    heldOutputBoundMilliseconds,
+    HeldOutputBoundMilliseconds,
     inputBytes,
     inputStdio,
     isRunning,
@@ -237,7 +237,7 @@ function startedChild(
                 function() {
                     capturedError.destroy();
                 },
-                heldOutputBoundMilliseconds,
+                HeldOutputBoundMilliseconds,
             );
         }
         return programResult(

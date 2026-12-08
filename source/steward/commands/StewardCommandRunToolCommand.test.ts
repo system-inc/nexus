@@ -3,8 +3,8 @@
 // Node children, each ending on its own within a few seconds, so a failing run leaves nothing behind.
 
 // Dependencies - Nexus
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { delay } from '@nexus/source/coordination/Delay';
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';

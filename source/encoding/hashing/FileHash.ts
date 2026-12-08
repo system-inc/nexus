@@ -27,4 +27,5 @@ export function fileHashOver(reader: Pick<FileStreamInterface, 'readInPieces'>):
     };
 }
 
+// cohere-disable-next-line nexus/consistency-require-constant-casing -- a capability object, named for what it reaches as File and Program are; the house names capabilities in PascalCase (#fc04jxn)
 export const FileHash: FileHashInterface = fileHashOver(FileStream);

@@ -7,10 +7,11 @@ import * as NodeZlib from 'node:zlib';
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress, type CompressionFormatType, decompress } from '@nexus/source/encoding/compression/Compression';
-import { randomBytes } from '@nexus/source/security/random/Random';
 import { Assert } from '@nexus/source/errors/Assert';
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
 
+// Dependencies - Local Components
 import { damaged, RepeatedCompressionText, wordyText } from './tests/CompressionSamples';
 
 const formats: readonly { readonly name: string; readonly format: CompressionFormatType }[] = [

@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { randomUuid } from '@nexus/source/security/random/Random';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
+import { randomUuid } from '@nexus/source/security/random/Random';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { SystemClock } from '@nexus/source/time/Clock';
 

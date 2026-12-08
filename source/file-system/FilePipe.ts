@@ -8,7 +8,7 @@ import * as NodeFileSystem from 'node:fs';
 import { concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { bytesOf, closeQuietly, defaultPieceSizeInBytes } from '@nexus/source/file-system/FileHandleOperations';
+import { bytesOf, closeQuietly, DefaultPieceSizeInBytes } from '@nexus/source/file-system/FileHandleOperations';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
 import {
     fileSystemFailure,
@@ -217,7 +217,7 @@ export const FilePipe: FilePipeInterface = {
                     const pieces: Uint8Array<ArrayBuffer>[] = [];
                     try {
                         while(true) {
-                            const piece = new Uint8Array(defaultPieceSizeInBytes);
+                            const piece = new Uint8Array(DefaultPieceSizeInBytes);
                             // Zero bytes is no writer holding the pipe, and nothing left in it.
                             const readBytes = NodeFileSystem.readSync(opened.descriptor, piece);
                             if(readBytes === 0) {

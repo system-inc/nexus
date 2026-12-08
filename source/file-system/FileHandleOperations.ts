@@ -118,7 +118,7 @@ export function bytesOf(content: string | Uint8Array): Uint8Array {
 }
 
 // The most bytes a piece of a read in pieces holds when the caller names no size, as Node's own read stream reads.
-export const defaultPieceSizeInBytes = 64 * 1024;
+export const DefaultPieceSizeInBytes = 64 * 1024;
 
 // Throws for a range that isn't whole numbers no less than zero, the caller's defect, naming the call that was given it.
 export function refuseBadRange(call: string, range: FileByteRangeInterface): void {

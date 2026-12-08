@@ -9,7 +9,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import {
-    defaultMaximumOutputBytes,
+    DefaultMaximumOutputBytes,
     programResult,
     refuseInvalidExitCodes,
     refuseInvalidOptions,
@@ -19,7 +19,7 @@ import {
     childExited,
     childStarted,
     childStopper,
-    heldOutputBoundMilliseconds,
+    HeldOutputBoundMilliseconds,
     inputBytes,
     inputStdio,
     isRunning,
@@ -102,7 +102,7 @@ function spawnStage(
         stopped: false,
         stoppedForAnother: false,
     };
-    const maximumOutputBytes = options.maximumOutputBytes ?? defaultMaximumOutputBytes;
+    const maximumOutputBytes = options.maximumOutputBytes ?? DefaultMaximumOutputBytes;
     for(const entry of streams) {
         let size = 0;
         entry.stream?.on('data', function(bytes: Uint8Array) {
@@ -136,7 +136,7 @@ async function stageEnding(
             run.child.stdout?.destroy();
             run.child.stderr?.destroy();
         },
-        heldOutputBoundMilliseconds,
+        HeldOutputBoundMilliseconds,
     );
     const result = programResult(
         run.stage.command,

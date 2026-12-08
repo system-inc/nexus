@@ -8,12 +8,12 @@ import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import {
-    bytesScript,
+    BytesScript,
     fileText,
     unyieldingScript,
-    waitingScript,
+    WaitingScript,
     waitUntil,
-    writtenBytes,
+    WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -189,7 +189,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const started = Date.now();
-            const result = await runner.runScript(waitingScript, { timeoutInMilliseconds: 200 });
+            const result = await runner.runScript(WaitingScript, { timeoutInMilliseconds: 200 });
             Assert.failed(result, { message: `${process.execPath} ran past 200 ms and was stopped` });
             Assert.equal(result.failure, 'TimedOut');
             Assert.equal(result.signal, 'SIGTERM');
@@ -201,7 +201,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         'stops a program that runs past its time with the signal stopping names',
         runners,
         async function(testContext, runner) {
-            const result = await runner.runScript(waitingScript, {
+            const result = await runner.runScript(WaitingScript, {
                 timeoutInMilliseconds: 200,
                 stopping: { signal: 'SIGINT' },
             });
@@ -378,7 +378,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
         const stop = new AbortController();
         const running = Program.runAsynchronously(
             process.execPath,
-            ['--eval', `process.stdout.write('up'); ${waitingScript}`],
+            ['--eval', `process.stdout.write('up'); ${WaitingScript}`],
             {
                 stop: stop.signal,
                 standardOutput: 'Capture',
@@ -430,26 +430,26 @@ Test.group('Program.runForBytes and Program.runForBytesAsynchronously', function
             outcome: 'Success',
             exitCode: 0,
             processIdentifier: anyProcessIdentifier,
-            standardOutput: writtenBytes,
+            standardOutput: WrittenBytes,
             standardError: 'said',
         });
-        Assert.has(Program.runForBytes(process.execPath, ['--eval', bytesScript]), expected);
-        Assert.has(await Program.runForBytesAsynchronously(process.execPath, ['--eval', bytesScript]), expected);
+        Assert.has(Program.runForBytes(process.execPath, ['--eval', BytesScript]), expected);
+        Assert.has(await Program.runForBytesAsynchronously(process.execPath, ['--eval', BytesScript]), expected);
     });
 
     Test.case('answers a failure with the bytes written before it', async function() {
-        const failing = `${bytesScript} process.exit(4);`;
+        const failing = `${BytesScript} process.exit(4);`;
         for(const result of [
             Program.runForBytes(process.execPath, ['--eval', failing]),
             await Program.runForBytesAsynchronously(process.execPath, ['--eval', failing]),
         ]) {
             Assert.failed(result, { message: `${process.execPath} exited with code 4: said` });
-            Assert.equal(result.standardOutput, writtenBytes);
+            Assert.equal(result.standardOutput, WrittenBytes);
         }
     });
 
     Test.case('answers empty bytes for a stream it did not capture', function() {
-        const result = Program.runForBytes(process.execPath, ['--eval', bytesScript], {
+        const result = Program.runForBytes(process.execPath, ['--eval', BytesScript], {
             standardOutput: 'Ignore',
             standardError: 'Ignore',
         });
