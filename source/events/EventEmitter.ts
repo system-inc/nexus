@@ -25,9 +25,26 @@ export type EventHandlerType<T extends EventMapType, K extends keyof T> = (event
 
 // How an emitter may be made differently from the default.
 export interface EventEmitterOptionsInterface {
-    // Where an error a handler throws or rejects with is reported, console.error unless given, so a test can observe it.
+    // Where the emitter reports what goes wrong with no caller to take it: an error a handler throws or rejects with,
+    // and an event past its listener limit. console.error unless given, so a test can observe it.
     readonly reportError?: (message: string, error: unknown) => void;
+    /*
+     * The most listeners one event may hold before the emitter reports a likely leak, once for that event: a listener
+     * added for each request and never removed grows without end and slows every emit. A positive whole number; absent
+     * is no limit, for an emitter whose listeners are bounded by what it serves, as a hub with a listener per open tab.
+     */
+    readonly listenerLimit?: number;
 }
+
+// How waitFor waits.
+export interface EventWaitOptionsInterface {
+    // Ends the wait when aborted, answering Stopped, and takes its listener off; a stop already aborted waits not at all.
+    readonly stop?: AbortSignal;
+}
+
+// What waitFor answers: the event that came, with its payload, or that its stop ended the wait first.
+export type EventWaitResultType<Payload> =
+    { readonly outcome: 'Emitted'; readonly event: Payload } | { readonly outcome: 'Stopped' };
 
 /**
  * A generic event emitter class that provides type safety and autocompletion.
@@ -56,6 +73,9 @@ export interface EventEmitterOptionsInterface {
 export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
     private events = new Map<keyof T, StoredEventHandlerType[]>();
     private readonly reportError: (message: string, error: unknown) => void;
+    private readonly listenerLimit: number | undefined;
+    // The events already reported past the limit, so a leak is said once rather than on every listener it adds.
+    private readonly eventsPastLimit = new Set<keyof T>();
 
     constructor(options?: EventEmitterOptionsInterface) {
         this.reportError =
@@ -63,6 +83,13 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
             function(message, error) {
                 console.error(message, error);
             };
+        if(
+            options?.listenerLimit !== undefined &&
+            (!Number.isSafeInteger(options.listenerLimit) || options.listenerLimit < 1)
+        ) {
+            throw new RangeError(`listenerLimit must be a positive whole number, not ${String(options.listenerLimit)}`);
+        }
+        this.listenerLimit = options?.listenerLimit;
     }
 
     // Add an event listener with proper typing based on the event name
@@ -76,6 +103,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         else {
             this.events.set(event, [handler]);
         }
+        this.reportIfPastLimit(event);
         return this;
     }
 
@@ -142,6 +170,49 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         return this.on(event, onceHandler);
     }
 
+    /**
+     * Waits for the event's next emit and answers its payload, or Stopped when the stop is aborted first. Either way its
+     * listener is taken off as it answers, so a wait that lost a race leaves nothing behind. Node's `events.once`
+     * rejects on a stop, which made every caller catch an AbortError to learn what it asked for; a stop is an answer
+     * here.
+     *
+     * @example
+     * const asked = await child.waitFor('message', { stop: ended.signal });
+     * if(asked.outcome === 'Stopped') return;
+     */
+    waitFor<K extends keyof T>(event: K, options: EventWaitOptionsInterface = {}): Promise<EventWaitResultType<T[K]>> {
+        if(options.stop?.aborted === true) {
+            return Promise.resolve({ outcome: 'Stopped' });
+        }
+        return new Promise((resolve) => {
+            // Aborted once the event comes, which takes the stop's listener off with it.
+            const listening = new AbortController();
+            const emitted: EventHandlerType<T, K> = (payload) => {
+                this.off(event, emitted);
+                listening.abort();
+                resolve({ outcome: 'Emitted', event: payload });
+            };
+            const stopped = (): void => {
+                this.off(event, emitted);
+                resolve({ outcome: 'Stopped' });
+            };
+            this.on(event, emitted);
+            options.stop?.addEventListener('abort', stopped, { once: true, signal: listening.signal });
+        });
+    }
+
+    // How many listeners the event holds, or every event together when none is named.
+    listenerCount(event?: keyof T): number {
+        if(event !== undefined) {
+            return this.events.get(event)?.length ?? 0;
+        }
+        let count = 0;
+        for(const handlers of this.events.values()) {
+            count += handlers.length;
+        }
+        return count;
+    }
+
     // Remove all listeners for a specific event or all events
     removeAllListeners(event?: keyof T): this {
         if(event) {
@@ -154,5 +225,17 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         }
 
         return this;
+    }
+
+    // Reports the event once when it holds more listeners than the limit, with a stack that names where the listener
+    // past the limit was added, which is where a leak is found.
+    private reportIfPastLimit(event: keyof T): void {
+        const count = this.listenerCount(event);
+        if(this.listenerLimit === undefined || count <= this.listenerLimit || this.eventsPastLimit.has(event)) {
+            return;
+        }
+        this.eventsPastLimit.add(event);
+        const message = `"${String(event)}" holds ${String(count)} listeners, past its limit of ${String(this.listenerLimit)}`;
+        this.reportError(message, new Error(message));
     }
 }

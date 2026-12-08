@@ -276,18 +276,18 @@ Test.group('EventEmitter', function() {
             const emitter = new EventEmitter<TestEventsInterface>();
 
             const syncHandler = recordingHandler<string>(testContext);
-            const asyncHandler = testContext.fake<[string], Promise<void>>(function() {
+            const asynchronousHandler = testContext.fake<[string], Promise<void>>(function() {
                 return Promise.resolve();
             });
 
             emitter.on('simple', syncHandler);
-            emitter.on('simple', asyncHandler);
+            emitter.on('simple', asynchronousHandler);
 
             const result = emitter.emit('simple', 'test');
 
             Assert.equal(result, true);
             Assert.equal(syncHandler.calls, [['test']]);
-            Assert.equal(asyncHandler.calls, [['test']]);
+            Assert.equal(asynchronousHandler.calls, [['test']]);
 
             await nextEventLoopTurn();
         });
@@ -370,16 +370,16 @@ Test.group('EventEmitter', function() {
         Test.case('works with async handlers', async function(testContext) {
             const emitter = new EventEmitter<TestEventsInterface>();
 
-            const asyncHandler = testContext.fake<[string], Promise<void>>(function() {
+            const asynchronousHandler = testContext.fake<[string], Promise<void>>(function() {
                 return Promise.resolve();
             });
 
-            emitter.once('simple', asyncHandler);
+            emitter.once('simple', asynchronousHandler);
 
             emitter.emit('simple', 'test1');
             emitter.emit('simple', 'test2');
 
-            Assert.equal(asyncHandler.calls, [['test1']]);
+            Assert.equal(asynchronousHandler.calls, [['test1']]);
 
             await nextEventLoopTurn();
         });
@@ -675,6 +675,122 @@ Test.group('EventEmitter', function() {
             genericEmitter.emit('any-event', 'any-data');
 
             Assert.equal(handler.calls, [['any-data']]);
+        });
+    });
+
+    Test.group('waitFor method', function() {
+        Test.case('answers the next event, and listens no longer', async function() {
+            const emitter = new EventEmitter<TestEventsInterface>();
+
+            const waiting = emitter.waitFor('progress');
+            Assert.equal(emitter.listenerCount('progress'), 1);
+            emitter.emit('progress', { percent: 40 });
+            emitter.emit('progress', { percent: 80 });
+
+            Assert.equal(await waiting, { outcome: 'Emitted', event: { percent: 40 } });
+            Assert.equal(emitter.listenerCount('progress'), 0);
+        });
+
+        Test.case('answers a void event with no payload', async function() {
+            const emitter = new EventEmitter<TestEventsInterface>();
+
+            const waiting = emitter.waitFor('void-event');
+            emitter.emit('void-event');
+
+            Assert.equal(await waiting, { outcome: 'Emitted', event: undefined });
+        });
+
+        Test.case('answers Stopped when its stop is aborted first, and listens no longer', async function() {
+            const emitter = new EventEmitter<TestEventsInterface>();
+            const stop = new AbortController();
+
+            const waiting = emitter.waitFor('simple', { stop: stop.signal });
+            stop.abort();
+            emitter.emit('simple', 'too late');
+
+            Assert.equal(await waiting, { outcome: 'Stopped' });
+            Assert.equal(emitter.listenerCount('simple'), 0);
+        });
+
+        Test.case('answers Stopped at once for a stop already aborted, without listening', async function() {
+            const emitter = new EventEmitter<TestEventsInterface>();
+
+            const waiting = emitter.waitFor('simple', { stop: AbortSignal.abort() });
+            Assert.equal(emitter.listenerCount('simple'), 0);
+
+            Assert.equal(await waiting, { outcome: 'Stopped' });
+        });
+
+        Test.case('lets go of its stop once the event comes', async function() {
+            const emitter = new EventEmitter<TestEventsInterface>();
+            const stop = new AbortController();
+
+            const waiting = emitter.waitFor('simple', { stop: stop.signal });
+            emitter.emit('simple', 'first');
+            // An abort after the event changes nothing: the wait already answered, and its stop listener is gone.
+            stop.abort();
+
+            Assert.equal(await waiting, { outcome: 'Emitted', event: 'first' });
+        });
+    });
+
+    Test.group('listenerCount method', function() {
+        Test.case('counts one event, or every event', function(testContext) {
+            const emitter = new EventEmitter<TestEventsInterface>();
+
+            emitter.on('simple', recordingHandler<string>(testContext));
+            emitter.on('simple', recordingHandler<string>(testContext));
+            emitter.once('error', recordingHandler<Error>(testContext));
+
+            Assert.equal(emitter.listenerCount('simple'), 2);
+            Assert.equal(emitter.listenerCount('progress'), 0);
+            Assert.equal(emitter.listenerCount(), 3);
+
+            emitter.emit('error', new Error('once'));
+            Assert.equal(emitter.listenerCount(), 2);
+        });
+    });
+
+    Test.group('listener limit', function() {
+        Test.case('reports once when an event holds more listeners than its limit', function(testContext) {
+            const reportError = testContext.fake<[string, unknown], undefined>(function() {
+                return undefined;
+            });
+            const emitter = new EventEmitter<TestEventsInterface>({ listenerLimit: 2, reportError });
+
+            emitter.on('simple', recordingHandler<string>(testContext));
+            emitter.on('simple', recordingHandler<string>(testContext));
+            emitter.on('progress', recordingHandler<{ percent: number }>(testContext));
+            Assert.count(reportError.calls, 0, 'at the limit is within it');
+
+            emitter.on('simple', recordingHandler<string>(testContext));
+            emitter.once('simple', recordingHandler<string>(testContext));
+
+            Assert.count(reportError.calls, 1, 'one report per event, not one per listener past the limit');
+            Assert.equal(reportError.calls[0]?.[0], '"simple" holds 3 listeners, past its limit of 2');
+            Assert.instanceOf(reportError.calls[0]?.[1], Error);
+        });
+
+        Test.case('holds any number of listeners when no limit is given', function(testContext) {
+            const reportError = testContext.fake<[string, unknown], undefined>(function() {
+                return undefined;
+            });
+            const emitter = new EventEmitter<TestEventsInterface>({ reportError });
+
+            for(let listener = 0; listener < 1_000; listener++) {
+                emitter.on('simple', recordingHandler<string>(testContext));
+            }
+
+            Assert.count(reportError.calls, 0);
+        });
+
+        Test.case('refuses a limit that is not a positive whole number', function() {
+            for(const listenerLimit of [0, -1, 1.5, Number.NaN]) {
+                Assert.throws(() => new EventEmitter<TestEventsInterface>({ listenerLimit }), {
+                    name: 'RangeError',
+                    message: /listenerLimit must be a positive whole number/u,
+                });
+            }
         });
     });
 });
