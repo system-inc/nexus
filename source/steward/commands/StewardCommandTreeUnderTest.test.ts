@@ -24,7 +24,7 @@ import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardComm
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandStepFailed } from '@nexus/source/steward/commands/StewardCommandStepFailed';
 import type { ToolCommandInterface, ToolRunnerInterface } from '@nexus/source/steward/commands/StewardCommandTools';
-import { findOnPath, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
+import { runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import {
     bytesOf,
@@ -34,6 +34,7 @@ import {
     runCommand,
     stepOf,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { Program } from '@nexus/source/system/Program';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { makeCopiedTreeWritable } from '@nexus/source/version-control/GitObjects';
@@ -127,7 +128,7 @@ const programRunner: ToolRunnerInterface = {
         if(name === 'node') {
             return process.execPath;
         }
-        return name === 'git' ? findOnPath('git', process.env.PATH) : undefined;
+        return name === 'git' ? Program.findOnPath('git', process.env.PATH) : undefined;
     },
     run: runToolCommand,
 };

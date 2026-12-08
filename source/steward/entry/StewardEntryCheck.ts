@@ -11,7 +11,6 @@
  */
 
 // Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -338,8 +337,11 @@ export async function checkStewardEntry(
         ];
     }
 
+    // A bare prefix places the scratch under the system's temporary directory, by its real path.
     const created = Directory.createTemporary(
-        NodePath.join(options.temporaryDirectory ?? NodeOperatingSystem.tmpdir(), 'steward-entry-check-'),
+        options.temporaryDirectory === undefined
+            ? 'steward-entry-check-'
+            : NodePath.join(options.temporaryDirectory, 'steward-entry-check-'),
     );
     if(created.outcome === 'Failure') {
         throw new Error(`the check couldn't make its scratch: ${created.message}`);

@@ -8,7 +8,7 @@
  *
  * `Program.start` answers a handle to a program that goes on running: write to it, read it a line at a time, stop it,
  * wait for its end. `Program.pipeline` runs programs each reading the one before it, as a shell's `|` does, and answers
- * every stage's own result.
+ * every stage's own result. `Program.findOnPath` answers where a program is, as a shell finds it on `PATH`.
  *
  * Arguments are a list, never a line for a shell, so nothing in them is read as shell syntax. Nothing here signals any
  * process but a child its own spawn started, by the handle that spawn returned.
@@ -16,6 +16,7 @@
 
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
+import * as NodePath from 'node:path';
 import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
@@ -23,6 +24,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import {
     readLines,
     type StreamLineResultType,
@@ -327,6 +329,25 @@ export interface ProgramInterface {
         stages: readonly ProgramStageInterface[],
         options?: ProgramPipelineOptionsInterface,
     ) => Promise<ProgramPipelineResultType>;
+    /**
+     * Finds a program as a shell would, the question before running it: a name holding a separator is taken as it is,
+     * and any other is looked for in each directory of path, a list as `PATH` holds, in turn, the first file this user
+     * may run winning. A directory in the list that is relative is read from the working directory, as a shell reads
+     * it, so what is found is an absolute path. Undefined when nothing runnable is found, or path is undefined.
+     *
+     * @example
+     * const git = Program.findOnPath('git', process.env.PATH); // '/usr/bin/git'
+     */
+    readonly findOnPath: (name: string, path: string | undefined) => string | undefined;
+}
+
+// Whether a file this user may run is at path, a link followed to what it points to.
+function isRunnable(path: string): boolean {
+    if(!File.isExecutable(path)) {
+        return false;
+    }
+    const status = File.status(path);
+    return status.outcome === 'Success' && status.type === 'File';
 }
 
 // `execFileSync`'s own bound on each captured stream.
@@ -1243,5 +1264,22 @@ export const Program: ProgramInterface = {
         options: ProgramPipelineOptionsInterface = {},
     ): Promise<ProgramPipelineResultType> {
         return runPipeline(stages, options);
+    },
+    findOnPath: function(name: string, path: string | undefined): string | undefined {
+        if(name.includes(Path.separator)) {
+            return isRunnable(name) ? name : undefined;
+        }
+        // Path names no separator between the directories of a list, so Node's is read: ':' on macOS and Linux.
+        for(const directory of (path ?? '').split(NodePath.delimiter)) {
+            // An empty entry is the working directory to a shell, and no place a program is looked for.
+            if(directory === '') {
+                continue;
+            }
+            const candidate = Path.join(Path.absolute(directory, process.cwd()), name);
+            if(isRunnable(candidate)) {
+                return candidate;
+            }
+        }
+        return undefined;
     },
 };

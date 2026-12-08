@@ -3,6 +3,9 @@
  * and make a temporary one, each call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than
  * throwing, and passing the test's seal first (see FileSystemPolicy.ts). A question about any path, a directory's
  * included, is File's. Synchronous only, as Adamic's host is today.
+ *
+ * It also climbs: findNearestAncestor and the members beside it walk up from a directory to the nearest one that answers the
+ * caller's question, a project's root, its package.json, its tsconfig.json, so no caller writes the climb by hand.
  */
 
 // Dependencies - Node
@@ -13,9 +16,11 @@ import * as NodePath from 'node:path';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import type { FileKindType } from '@nexus/source/file-system/File';
+import { File } from '@nexus/source/file-system/File';
 import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
 import { Machine } from '@nexus/source/system/Machine';
 
 export interface DirectoryListOptionsInterface {
@@ -47,6 +52,12 @@ export interface DirectoryEntryInterface {
     readonly type: FileKindType;
 }
 
+/*
+ * What Directory.findPreferredAncestor's select says of one directory: Accept ends the walk there, Remember keeps
+ * climbing with it held as the answer should nothing be accepted, and Skip passes it by.
+ */
+export type DirectoryAncestorSelectionType = 'Accept' | 'Remember' | 'Skip';
+
 export interface DirectoryInterface {
     // The directory's entries, sorted by name, so what a caller makes of them doesn't depend on the disk's order.
     readonly list: (
@@ -77,6 +88,30 @@ export interface DirectoryInterface {
      * says.
      */
     readonly createTemporary: (prefix: string) => FileSystemResultType<{ readonly path: string }>;
+    /*
+     * The nearest of start and the directories above it for which holds answers true, asked nearest first, or undefined
+     * when the walk reaches the file system's root with none. A relative start is made absolute against the working
+     * directory. What each level is asked is the caller's; the climb is here, with the part a hand-written loop gets
+     * wrong: the root's parent is the root, so a loop that never compares a directory with its parent never ends.
+     */
+    readonly findNearestAncestor: (start: string, holds: (directory: string) => boolean) => string | undefined;
+    // The path of the file named name in the nearest of start and the directories above it that holds one, as
+    // '/work/project/package.json', or undefined when none does.
+    readonly findNearestAncestorFile: (start: string, name: string) => string | undefined;
+    /*
+     * The path of the first of names found in the nearest of start and the directories above it that holds any of
+     * them. A nearer directory wins over an earlier name, and within one directory the list's order is its precedence.
+     */
+    readonly findNearestAncestorFileOfAny: (start: string, names: readonly string[]) => string | undefined;
+    /*
+     * The first of start and the directories above it that select accepts, or, when none is, the nearest it
+     * remembered, or undefined when it remembered none: a search with a preference, as a workspace's root is the first
+     * package.json declaring a base block, while one without is still better than none.
+     */
+    readonly findPreferredAncestor: (
+        start: string,
+        select: (directory: string) => DirectoryAncestorSelectionType,
+    ) => string | undefined;
 }
 
 // The kind of what a directory entry is.
@@ -167,6 +202,51 @@ function placedPrefix(prefix: string): FileSystemResultType<{ readonly prefix: s
         path: prefix,
         words: temporary.message,
     });
+}
+
+/*
+ * Asks select of start and each directory above it, nearest first, and answers the first it accepts, or the nearest it
+ * remembered when it accepts none. The one climb every ancestor search here makes.
+ */
+function preferredAncestor(
+    start: string,
+    select: (directory: string) => DirectoryAncestorSelectionType,
+): string | undefined {
+    let directory = Path.absolute(start, process.cwd());
+    let remembered: string | undefined;
+    while(true) {
+        const selection = select(directory);
+        if(selection === 'Accept') {
+            return directory;
+        }
+        if(selection === 'Remember') {
+            remembered ??= directory;
+        }
+        const parent = Path.directory(directory);
+        // At the file system's root, the parent is the root itself, so the climb stops there.
+        if(parent === directory) {
+            return remembered;
+        }
+        directory = parent;
+    }
+}
+
+// The nearest of start and the directories above it for which holds answers true.
+function nearestAncestor(start: string, holds: (directory: string) => boolean): string | undefined {
+    return preferredAncestor(start, function(directory) {
+        return holds(directory) ? 'Accept' : 'Skip';
+    });
+}
+
+// The first of names in directory, in the list's order, as a path, or undefined when none is there.
+function firstFileIn(directory: string, names: readonly string[]): string | undefined {
+    for(const name of names) {
+        const path = Path.join(directory, name);
+        if(File.exists(path)) {
+            return path;
+        }
+    }
+    return undefined;
 }
 
 export const Directory: DirectoryInterface = {
@@ -333,5 +413,26 @@ export const Directory: DirectoryInterface = {
             rethrowIfBug(error);
             return fileSystemFailure(error, 'CreateTemporary', placed.prefix);
         }
+    },
+    findNearestAncestor: function(start: string, holds: (directory: string) => boolean): string | undefined {
+        return nearestAncestor(start, holds);
+    },
+    findNearestAncestorFile: function(start: string, name: string): string | undefined {
+        const directory = nearestAncestor(start, function(candidate) {
+            return File.exists(Path.join(candidate, name));
+        });
+        return directory === undefined ? undefined : Path.join(directory, name);
+    },
+    findNearestAncestorFileOfAny: function(start: string, names: readonly string[]): string | undefined {
+        const directory = nearestAncestor(start, function(candidate) {
+            return firstFileIn(candidate, names) !== undefined;
+        });
+        return directory === undefined ? undefined : firstFileIn(directory, names);
+    },
+    findPreferredAncestor: function(
+        start: string,
+        select: (directory: string) => DirectoryAncestorSelectionType,
+    ): string | undefined {
+        return preferredAncestor(start, select);
     },
 };

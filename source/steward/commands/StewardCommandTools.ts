@@ -5,7 +5,6 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
-import { File } from '@nexus/source/file-system/File';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 import { Run } from '@nexus/source/system/Run';
@@ -236,33 +235,6 @@ export function toolDirectory(workingDirectory: string, tool: ToolInterface): st
         );
     }
     return NodePath.join(workingDirectory, ...tool.directory.split('/'));
-}
-
-// Whether a file this user may run is at path, a link followed to what it points to.
-function isRunnable(path: string): boolean {
-    if(!File.isExecutable(path)) {
-        return false;
-    }
-    const status = File.status(path);
-    return status.outcome === 'Success' && status.type === 'File';
-}
-
-// Finds a program on a path, as a shell would: a name holding a slash is taken as it is, and any other is looked for in
-// each directory of the path in turn, the first file that can be run winning.
-export function findOnPath(name: string, path: string | undefined): string | undefined {
-    if(name.includes('/')) {
-        return isRunnable(name) ? name : undefined;
-    }
-    for(const directory of (path ?? '').split(NodePath.delimiter)) {
-        if(directory === '') {
-            continue;
-        }
-        const candidate = NodePath.join(directory, name);
-        if(isRunnable(candidate)) {
-            return candidate;
-        }
-    }
-    return undefined;
 }
 
 /*

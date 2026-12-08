@@ -4,6 +4,7 @@ import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
 import { File } from '@nexus/source/file-system/File';
+import { Program } from '@nexus/source/system/Program';
 
 /*
  * Formats a source string the way the project's gate would format the file at `filePath`, through
@@ -53,22 +54,12 @@ export class FormatSourceError extends Error {
 }
 
 /*
- * Where cohere is looked for, in order, the way Structure's runCohere looks: the project's own
- * install (`pnpm add -D @system-inc/cohere` links it into node_modules/.bin), then each PATH entry.
- * The project is the working directory, where a generator is run from, as it was for Prettier.
+ * Where the project's own cohere is, the first place looked, the way Structure's runCohere looks:
+ * `pnpm add -D @system-inc/cohere` links it into node_modules/.bin. The project is the working
+ * directory, where a generator is run from, as it was for Prettier.
  */
-function cohereCandidatePaths(): string[] {
-    const pathCandidates = (process.env.PATH ?? '')
-        .split(NodePath.delimiter)
-        .filter(function(pathDirectory) {
-            return pathDirectory !== '';
-        })
-        .map(function(pathDirectory) {
-            return NodePath.resolve(pathDirectory, cohereBinaryFileName);
-        });
-    return [
-        ...new Set([NodePath.join(process.cwd(), 'node_modules', '.bin', cohereBinaryFileName), ...pathCandidates]),
-    ];
+function installedCoherePath(): string {
+    return NodePath.join(process.cwd(), 'node_modules', '.bin', cohereBinaryFileName);
 }
 
 /*
@@ -89,15 +80,16 @@ function resolveCohereBinary(): string {
         );
     }
 
-    const candidates = cohereCandidatePaths();
-    const found = candidates.find(function(candidatePath) {
-        return File.exists(candidatePath);
-    });
-    if(found !== undefined) return found;
+    // The project's own install first, then the first cohere on PATH, as a shell finds it.
+    const installed = installedCoherePath();
+    if(File.exists(installed)) return installed;
+    const onPath = Program.findOnPath(cohereBinaryFileName, process.env.PATH);
+    if(onPath !== undefined) return onPath;
     throw new FormatSourceError(
         'CohereNotFound',
         `no cohere binary found, so nothing was formatted. Looked, in order: ` +
-            `$${cohereBinaryOverrideVariable} (unset), ${candidates.join(', ')}. ` +
+            `$${cohereBinaryOverrideVariable} (unset), ${installed}, then each directory on PATH ` +
+            `(${process.env.PATH ?? 'unset'}). ` +
             `Install it in the project with: pnpm add -D @system-inc/cohere, or put a cohere on PATH.`,
     );
 }

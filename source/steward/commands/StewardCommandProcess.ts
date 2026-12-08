@@ -3,19 +3,14 @@
 //
 //     await main(project);
 
-// Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
-
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import type { EnvironmentInterface, ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
-import {
-    DefaultHeldOutputBoundMilliseconds,
-    findOnPath,
-    runToolCommand,
-} from '@nexus/source/steward/commands/StewardCommandTools';
+import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
+import { Machine } from '@nexus/source/system/Machine';
+import { Program } from '@nexus/source/system/Program';
 import { Run } from '@nexus/source/system/Run';
 import { SystemClock } from '@nexus/source/time/Clock';
 
@@ -102,6 +97,7 @@ export function fromProcess(): EnvironmentInterface {
             throw error;
         }
     }
+    const temporary = Machine.temporaryDirectory();
     return {
         standardOutput: {
             write: function(bytes: Uint8Array): void {
@@ -118,15 +114,16 @@ export function fromProcess(): EnvironmentInterface {
         workingDirectory,
         standardOutputIsTerminal: process.stdout.isTTY,
         clock: SystemClock,
-        temporaryDirectory: NodeOperatingSystem.tmpdir(),
+        // A temporary directory the machine can't find is left out, so a step that asks for scratch is refused.
+        ...(temporary.outcome === 'Success' ? { temporaryDirectory: temporary.path } : {}),
         machine: {
             system: process.platform,
             command: runMachineCommand,
             readFile: readMachineFile,
-            cores: () => NodeOperatingSystem.availableParallelism(),
+            cores: () => Machine.processorCount(),
         },
         tools: {
-            find: (name) => findOnPath(name, process.env.PATH),
+            find: (name) => Program.findOnPath(name, process.env.PATH),
             run: runToolCommand,
         },
         crashes: { listen: listenForCrashes },

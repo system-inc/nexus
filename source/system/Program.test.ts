@@ -666,3 +666,67 @@ Test.group('Program.pipeline', function() {
         await Assert.rejects(Program.pipeline([]), { name: 'RangeError' });
     });
 });
+
+Test.group('Program.findOnPath', function() {
+    // Lays out two directories for a path, each with a program by the name and a file by the name that can't be run.
+    function layPrograms(root: string): { readonly first: string; readonly second: string } {
+        const first = NodePath.join(root, 'first');
+        const second = NodePath.join(root, 'second');
+        Assert.succeeded(File.write(NodePath.join(first, 'plain'), 'not a program\n', { createDirectories: true }));
+        Assert.succeeded(
+            File.write(NodePath.join(second, 'plain'), '#!/bin/sh\n', { createDirectories: true, permissions: 0o755 }),
+        );
+        Assert.succeeded(
+            File.write(NodePath.join(first, 'tool'), '#!/bin/sh\n', { createDirectories: true, permissions: 0o755 }),
+        );
+        Assert.succeeded(
+            File.write(NodePath.join(second, 'tool'), '#!/bin/sh\n', { createDirectories: true, permissions: 0o755 }),
+        );
+        return { first, second };
+    }
+
+    Test.case('answers the first directory on the path that holds a program by the name', function(testContext) {
+        const laid = layPrograms(testContext.temporaryDirectory());
+
+        Assert.equal(
+            Program.findOnPath('tool', `${laid.first}${NodePath.delimiter}${laid.second}`),
+            NodePath.join(laid.first, 'tool'),
+        );
+    });
+
+    Test.case('passes over a file by the name that this user may not run', function(testContext) {
+        const laid = layPrograms(testContext.temporaryDirectory());
+
+        Assert.equal(
+            Program.findOnPath('plain', `${laid.first}${NodePath.delimiter}${laid.second}`),
+            NodePath.join(laid.second, 'plain'),
+        );
+    });
+
+    Test.case('takes a name holding a separator as the path it is', function(testContext) {
+        const laid = layPrograms(testContext.temporaryDirectory());
+
+        Assert.equal(Program.findOnPath(NodePath.join(laid.second, 'tool'), ''), NodePath.join(laid.second, 'tool'));
+        Assert.equal(Program.findOnPath(NodePath.join(laid.first, 'plain'), laid.second), undefined);
+    });
+
+    Test.case(
+        'answers undefined for a name on no directory of the path, an empty path, or none',
+        function(testContext) {
+            const laid = layPrograms(testContext.temporaryDirectory());
+
+            Assert.equal(Program.findOnPath('missing', `${laid.first}${NodePath.delimiter}${laid.second}`), undefined);
+            Assert.equal(Program.findOnPath('tool', ''), undefined);
+            Assert.equal(Program.findOnPath('tool', undefined), undefined);
+        },
+    );
+
+    Test.case('reads a relative directory of the path from the working directory', function(testContext) {
+        const laid = layPrograms(testContext.temporaryDirectory());
+
+        Assert.equal(
+            Program.findOnPath('tool', NodePath.relative(process.cwd(), laid.first)),
+            NodePath.join(laid.first, 'tool'),
+        );
+    });
+});

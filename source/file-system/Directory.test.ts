@@ -387,3 +387,197 @@ Test.group('Directory', function() {
         });
     });
 });
+
+// Makes one/two/three under rootDirectory and answers the deepest, where each walk starts.
+function deepDirectoryIn(rootDirectory: string): string {
+    const deepDirectory = NodePath.join(rootDirectory, 'one', 'two', 'three');
+    Assert.succeeded(Directory.create(deepDirectory));
+    return deepDirectory;
+}
+
+/*
+ * The ancestor walks climb a real temporary tree rather than a stand-in file system: what is worth pinning is which
+ * ancestor wins and what happens at the root, and a stand-in answering from a map proves the map was read rather than
+ * that the walk climbs.
+ */
+Test.group('Directory ancestors', function() {
+    Test.group('findNearestAncestor', function() {
+        Test.case('answers with the starting directory when it already holds', function(testContext) {
+            const deepDirectory = deepDirectoryIn(testContext.temporaryDirectory());
+
+            Assert.equal(
+                Directory.findNearestAncestor(deepDirectory, (directory) => directory === deepDirectory),
+                deepDirectory,
+            );
+        });
+
+        Test.case('climbs until the question holds', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            Assert.equal(
+                Directory.findNearestAncestor(deepDirectory, (directory) => directory === rootDirectory),
+                rootDirectory,
+            );
+        });
+
+        Test.case('answers undefined rather than looping forever at the file system root', function(testContext) {
+            const deepDirectory = deepDirectoryIn(testContext.temporaryDirectory());
+
+            // The root's parent is the root, so a walk that never compares the two never ends on a question nothing
+            // answers true.
+            Assert.equal(
+                Directory.findNearestAncestor(deepDirectory, () => false),
+                undefined,
+            );
+        });
+
+        Test.case('asks the nearest directory first and the furthest last', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            const asked: string[] = [];
+            Directory.findNearestAncestor(deepDirectory, function(directory) {
+                asked.push(directory);
+                return directory === rootDirectory;
+            });
+            Assert.equal(asked, [
+                deepDirectory,
+                NodePath.join(rootDirectory, 'one', 'two'),
+                NodePath.join(rootDirectory, 'one'),
+                rootDirectory,
+            ]);
+        });
+
+        Test.case('makes a relative start absolute against the working directory', function() {
+            Assert.equal(
+                Directory.findNearestAncestor('.', () => true),
+                process.cwd(),
+            );
+        });
+    });
+
+    Test.group('findNearestAncestorFile', function() {
+        Test.case('answers with the path of the file, not the directory holding it', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            writeText(NodePath.join(rootDirectory, 'marker.json'), '{}');
+            Assert.equal(
+                Directory.findNearestAncestorFile(deepDirectory, 'marker.json'),
+                NodePath.join(rootDirectory, 'marker.json'),
+            );
+        });
+
+        Test.case('prefers the nearest copy when several ancestors hold the name', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            writeText(NodePath.join(rootDirectory, 'marker.json'), '{}');
+            writeText(NodePath.join(middleDirectory, 'marker.json'), '{}');
+            Assert.equal(
+                Directory.findNearestAncestorFile(deepDirectory, 'marker.json'),
+                NodePath.join(middleDirectory, 'marker.json'),
+            );
+        });
+
+        Test.case('answers undefined when no ancestor holds the name', function(testContext) {
+            const deepDirectory = deepDirectoryIn(testContext.temporaryDirectory());
+
+            Assert.equal(Directory.findNearestAncestorFile(deepDirectory, 'nothing-here.json'), undefined);
+        });
+    });
+
+    Test.group('findNearestAncestorFileOfAny', function() {
+        Test.case('takes the first name in the list when one directory holds several', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            // The precedence that lets a caller list its own convention ahead of the fallbacks.
+            writeText(NodePath.join(rootDirectory, 'second.ts'), '');
+            writeText(NodePath.join(rootDirectory, 'first.ts'), '');
+            Assert.equal(
+                Directory.findNearestAncestorFileOfAny(deepDirectory, ['first.ts', 'second.ts']),
+                NodePath.join(rootDirectory, 'first.ts'),
+            );
+        });
+
+        Test.case('prefers a nearer directory over an earlier name', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            // A later name in a nearer directory is still the configuration that governs the caller.
+            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            writeText(NodePath.join(rootDirectory, 'first.ts'), '');
+            writeText(NodePath.join(middleDirectory, 'second.ts'), '');
+            Assert.equal(
+                Directory.findNearestAncestorFileOfAny(deepDirectory, ['first.ts', 'second.ts']),
+                NodePath.join(middleDirectory, 'second.ts'),
+            );
+        });
+
+        Test.case('answers undefined when no ancestor holds any of the names', function(testContext) {
+            const deepDirectory = deepDirectoryIn(testContext.temporaryDirectory());
+
+            Assert.equal(Directory.findNearestAncestorFileOfAny(deepDirectory, ['a.ts', 'b.ts']), undefined);
+        });
+    });
+
+    Test.group('findPreferredAncestor', function() {
+        Test.case('stops at the first accepted directory', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            Assert.equal(
+                Directory.findPreferredAncestor(deepDirectory, function(directory) {
+                    return directory === middleDirectory ? 'Accept' : 'Skip';
+                }),
+                middleDirectory,
+            );
+        });
+
+        Test.case('prefers an accepted directory over one remembered nearer the start', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            // A workspace's root is the first package.json declaring a base block, and one without it nearer the
+            // start must not win.
+            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            Assert.equal(
+                Directory.findPreferredAncestor(deepDirectory, function(directory) {
+                    if(directory === rootDirectory) {
+                        return 'Accept';
+                    }
+                    return directory === middleDirectory ? 'Remember' : 'Skip';
+                }),
+                rootDirectory,
+            );
+        });
+
+        Test.case('falls back to the nearest remembered directory when nothing is accepted', function(testContext) {
+            const rootDirectory = testContext.temporaryDirectory();
+            const deepDirectory = deepDirectoryIn(rootDirectory);
+
+            // Nearest rather than furthest: in a repository with a package.json at several levels, the furthest is the
+            // repository's root when the package the caller is in is nearer.
+            const middleDirectory = NodePath.join(rootDirectory, 'one');
+            Assert.equal(
+                Directory.findPreferredAncestor(deepDirectory, function(directory) {
+                    return directory === middleDirectory || directory === rootDirectory ? 'Remember' : 'Skip';
+                }),
+                middleDirectory,
+            );
+        });
+
+        Test.case('answers undefined when nothing is accepted and nothing remembered', function(testContext) {
+            const deepDirectory = deepDirectoryIn(testContext.temporaryDirectory());
+
+            Assert.equal(
+                Directory.findPreferredAncestor(deepDirectory, () => 'Skip'),
+                undefined,
+            );
+        });
+    });
+});

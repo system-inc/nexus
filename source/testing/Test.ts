@@ -20,7 +20,6 @@
 
 // Dependencies - Node
 import * as NodeAsyncHooks from 'node:async_hooks';
-import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 import * as NodeTest from 'node:test';
 import * as NodeUtil from 'node:util';
@@ -34,6 +33,7 @@ import { File } from '@nexus/source/file-system/File';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
 import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
+import { Machine } from '@nexus/source/system/Machine';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
@@ -178,7 +178,7 @@ export class TestContext {
         // The runner's own work, made outside the case's seal, which judges a case by these directories once they exist.
         const directory = requireSuccessOutcome(
             runOutsideFileSystemPolicy(function() {
-                return Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-'));
+                return Directory.createTemporary('nexus-test-');
             }),
         ).path;
         this.madeDirectories.push(directory);
@@ -307,7 +307,7 @@ interface GroupFrameInterface {
 const groupFrames: GroupFrameInterface[] = [];
 
 // The most cases that run at once in one group: the machine's cores, as Go's -parallel defaults to.
-const concurrentCaseLimit = NodeOperatingSystem.availableParallelism();
+const concurrentCaseLimit = Machine.processorCount();
 
 // The run's seed: the runner's when it gives one, else drawn once for the process and said with any failure it led to.
 function runRandomSeed(): number {
@@ -553,19 +553,10 @@ function projectRootOf(testFile: string | undefined): string {
     if(known !== undefined) {
         return known;
     }
-    let directory = NodePath.dirname(testFile);
-    let root = process.cwd();
-    while(true) {
-        if(File.exists(NodePath.join(directory, '.git'))) {
-            root = directory;
-            break;
-        }
-        const parent = NodePath.dirname(directory);
-        if(parent === directory) {
-            break;
-        }
-        directory = parent;
-    }
+    const root =
+        Directory.findNearestAncestor(NodePath.dirname(testFile), function(directory) {
+            return File.exists(NodePath.join(directory, '.git'));
+        }) ?? process.cwd();
     projectRoots.set(testFile, root);
     return root;
 }

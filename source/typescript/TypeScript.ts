@@ -2,9 +2,9 @@
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
+import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { parseJsonc } from '@nexus/source/structured-text/json/Jsonc';
-import { findNearestAncestorFile } from '@nexus/source/system/DirectoryWalk';
 
 /**
  * Resolves the project's `tsconfig.json` for an esbuild invocation, or
@@ -40,7 +40,7 @@ export function resolveProjectTypeScriptConfiguration(): string | undefined {
  * findNearestTypeScriptConfiguration(process.cwd()) // '/Users/me/project/tsconfig.json'
  */
 export function findNearestTypeScriptConfiguration(startDirectory: string): string | null {
-    return findNearestAncestorFile(startDirectory, 'tsconfig.json');
+    return Directory.findNearestAncestorFile(startDirectory, 'tsconfig.json') ?? null;
 }
 
 /**

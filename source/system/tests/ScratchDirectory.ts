@@ -2,7 +2,6 @@
 // removed whole when the file ends, and a way to lay files in one.
 
 // Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
 import * as NodePath from 'node:path';
 
 // Dependencies - Nexus
@@ -14,9 +13,7 @@ export class Scratch {
     readonly root: string;
 
     constructor(prefix: string) {
-        this.root = requireSuccessOutcome(
-            Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), prefix)),
-        ).path;
+        this.root = requireSuccessOutcome(Directory.createTemporary(prefix)).path;
     }
 
     // A fresh, empty directory of its own.
