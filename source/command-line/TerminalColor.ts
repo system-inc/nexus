@@ -99,17 +99,51 @@ export const TerminalColorCode = {
 } as const;
 
 /*
- * Every color and style sequence: the ones this file writes, and the same `\x1b[` digits-and-semicolons `m` shape any
- * other program writes. Cursor movement and the other escapes are not colors and are left alone: TerminalControl's
- * sequences move the cursor or clear the screen rather than mark text, and a line meant for reading or measuring is
- * written without them.
+ * The three shapes of terminal control sequence ECMA-48 gives, each opened by the escape character or by the one C1
+ * control that stands for the escape and the character after it.
+ *
+ * A string sequence runs to its end, the bell or the string terminator (`\x1b\\` or `\x9c`): an operating system
+ * command (`\x1b]`), as a window's title or a link, and the device control, start of string, privacy and application
+ * strings (`\x1bP`, `\x1bX`, `\x1b^`, `\x1b_`).
  */
-// eslint-disable-next-line no-control-regex -- a color sequence begins with the escape character, so matching it is the point
-const terminalColorSequencePattern = /\x1b\[[0-9;]*m/g;
+// eslint-disable-next-line no-control-regex -- a sequence begins with the escape character, so matching it is the point
+const terminalStringSequencePattern = /(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)/;
 
-// Text as a person sees it, colors removed: for measuring, and for output a program will parse
+/*
+ * A control sequence (`\x1b[`), the shape of every color and style this file writes and every cursor move and erase
+ * TerminalControl writes: parameter bytes from `0` to `?`, intermediate bytes from space to `/`, then one final byte
+ * from `@` to `~`.
+ */
+// eslint-disable-next-line no-control-regex -- a sequence begins with the escape character, so matching it is the point
+const terminalControlSequencePattern = /(?:\x1b\[|\x9b)[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]/;
+
+// Any other escape: intermediate bytes, then one final byte from `0` to `~`, as `\x1b(B` picks a character set and
+// `\x1b7` saves the cursor.
+// eslint-disable-next-line no-control-regex -- a sequence begins with the escape character, so matching it is the point
+const terminalEscapeSequencePattern = /\x1b[\x20-\x2f]*[\x30-\x7e]/;
+
+/*
+ * Every terminal control sequence, as util.stripVTControlCharacters finds them, read by the shapes above rather than by
+ * Node's list of letters: Node's pattern leaves the text of a device control or an application string behind, and
+ * reads `\x1b7m` as one sequence, taking the letter after a saved cursor with it. A string sequence is tried first and
+ * a control sequence second, so neither is taken for the two-byte escape that opens it.
+ */
+const terminalSequencePattern = new RegExp(
+    [terminalStringSequencePattern, terminalControlSequencePattern, terminalEscapeSequencePattern]
+        .map(function(pattern) {
+            return pattern.source;
+        })
+        .join('|'),
+    'g',
+);
+
+/*
+ * Text as a person reads it, every terminal control sequence removed: colors and styles, cursor moves and erases,
+ * titles and links, whatever program wrote them. For measuring, and for output a program will parse. Control
+ * characters standing alone, as a tab, a line feed or a carriage return, are text and stay.
+ */
 export function terminalPlainText(text: string): string {
-    return text.replace(terminalColorSequencePattern, '');
+    return text.replace(terminalSequencePattern, '');
 }
 
 // Splits text into what a reader sees as single characters: a letter with its accents, an emoji joined from several.
@@ -174,7 +208,7 @@ function graphemeColumns(grapheme: string): number {
 }
 
 /*
- * How many columns text takes on screen, as a terminal draws it, so colored and plain columns align: color sequences
+ * How many columns text takes on screen, as a terminal draws it, so colored and plain columns align: control sequences
  * take none, a character with its combining accents takes one, an emoji or an East Asian wide character takes two,
  * and an emoji joined from several (a family, a flag, a keycap) is still one picture of two columns. Plain text in
  * the basic Latin letters measures its length.

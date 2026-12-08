@@ -1,3 +1,6 @@
+// Dependencies - Node
+import * as NodeUtil from 'node:util';
+
 // Dependencies - Nexus
 import {
     TerminalColor,
@@ -5,6 +8,7 @@ import {
     terminalPlainText,
     terminalVisibleLength,
 } from '@nexus/source/command-line/TerminalColor';
+import { TerminalControl } from '@nexus/source/command-line/TerminalControl';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -77,10 +81,54 @@ Test.group('TerminalColor', function() {
     );
 });
 
+// Sequences util.stripVTControlCharacters removes, each around or beside text that stays, by what each does.
+const nodeStrippedRows = [
+    { name: 'a color another program wrote', text: '\x1b[1;38;2;255;0;0mred\x1b[0m', plain: 'red' },
+    { name: 'a cursor move and an erase', text: `${TerminalControl.eraseLine()}\x1b[3Aline`, plain: 'line' },
+    {
+        name: 'a hidden cursor and the alternate screen',
+        text: `${TerminalControl.hideCursor()}${TerminalControl.enterAlternateScreen()}x`,
+        plain: 'x',
+    },
+    { name: 'a link ended by the bell', text: '\x1b]8;;https://example.com\x07site\x1b]8;;\x07', plain: 'site' },
+    { name: 'a window title ended by the string terminator', text: '\x1b]0;title\x1b\\after', plain: 'after' },
+    { name: 'a character set chosen', text: '\x1b(Bplain', plain: 'plain' },
+    { name: 'a title ended by the C1 string terminator', text: 'a\x1b]0;title\x9cb', plain: 'ab' },
+    { name: 'the keypad switched', text: '\x1b=keys\x1b>', plain: 'keys' },
+    { name: 'a control sequence opened by its one C1 character', text: '\x9b31mred', plain: 'red' },
+];
+
 Test.group('terminalPlainText', function() {
     Test.case('removes styles and palette colors and keeps the text', function() {
         const styled = TerminalColor.bold(`${TerminalColor.palette(TerminalPaletteColor.Gold, 'gold')} and plain`);
         Assert.equal(terminalPlainText(styled), 'gold and plain');
+    });
+
+    Test.table(
+        'removes every sequence util.stripVTControlCharacters removes',
+        nodeStrippedRows,
+        function(testContext, row) {
+            Assert.equal(terminalPlainText(row.text), row.plain);
+            Assert.equal(NodeUtil.stripVTControlCharacters(row.text), row.plain);
+        },
+    );
+
+    Test.table(
+        'reads the sequences util.stripVTControlCharacters gets wrong',
+        [
+            { name: 'a device control string, whose text Node leaves', text: 'a\x1bP+q544e\x1b\\b', plain: 'ab' },
+            { name: 'an application string, whose text Node leaves', text: 'a\x1b_payload\x1b\\b', plain: 'ab' },
+            // Node reads `\x1b7m` as one sequence, taking the text's first letter with it.
+            { name: 'the cursor saved before a letter Node takes', text: '\x1b7moved\x1b8', plain: 'moved' },
+        ],
+        function(testContext, row) {
+            Assert.equal(terminalPlainText(row.text), row.plain);
+            Assert.notEqual(NodeUtil.stripVTControlCharacters(row.text), row.plain);
+        },
+    );
+
+    Test.case('keeps tabs, line feeds, carriage returns and a bell standing alone, which are text', function() {
+        Assert.equal(terminalPlainText('a\tb\r\nc\x07'), 'a\tb\r\nc\x07');
     });
 });
 
@@ -104,6 +152,11 @@ Test.group('terminalVisibleLength', function() {
             { name: 'a zero-width space', text: `a${zeroWidthSpace}b`, columns: 2 },
             { name: 'a control character', text: 'a\x07b', columns: 2 },
             { name: 'colored wide text', text: TerminalColor.red('漢'), columns: 2 },
+            {
+                name: 'a cursor move and a link',
+                text: '\x1b[2K\x1b]8;;https://example.com\x07ahra\x1b]8;;\x07',
+                columns: 4,
+            },
         ],
         function(testContext, row) {
             Assert.equal(terminalVisibleLength(row.text), row.columns);
