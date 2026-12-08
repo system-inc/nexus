@@ -81,7 +81,7 @@ function parsePositive(digits: string): number | undefined {
 
 // Parses `steward-report-end: <objects> <sha256>`, the count in decimal with no leading zero and the sha256 in
 // lowercase hex.
-function parseEndLine(line: string): { readonly count: number; readonly digest: string } | undefined {
+function parseEndLine(line: string): { readonly count: number; readonly hash: string } | undefined {
     const prefix = `${EndLinePrefix} `;
     if(!line.startsWith(prefix)) {
         return undefined;
@@ -92,18 +92,18 @@ function parseEndLine(line: string): { readonly count: number; readonly digest: 
         return undefined;
     }
     const countText = rest.slice(0, space);
-    const digest = rest.slice(space + 1);
-    if(!isLowercaseHex(digest, 64)) {
+    const hash = rest.slice(space + 1);
+    if(!isLowercaseHex(hash, 64)) {
         return undefined;
     }
     if(countText === '0') {
-        return { count: 0, digest };
+        return { count: 0, hash };
     }
     const count = parsePositive(countText);
     if(count === undefined) {
         return undefined;
     }
-    return { count, digest };
+    return { count, hash };
 }
 
 // Digits held at largestHeldDigits, so two numbers compare as every implementation compares them.
@@ -243,7 +243,7 @@ export class StewardReportReading {
         if(parsed.count !== this.state.objectCount) {
             return lineProblem('CountDisagrees', lineNumber);
         }
-        if(parsed.digest !== this.state.reportHash.copy().digest('hex')) {
+        if(parsed.hash !== this.state.reportHash.snapshot()) {
             return lineProblem('HashDisagrees', lineNumber);
         }
         if(this.state.objectCount === 0) {

@@ -1,10 +1,11 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { objectToBuffer } from '@nexus/source/security/cryptography/CryptographyObjectOperations';
 import { EncryptedDataKind } from '@nexus/source/security/cryptography/types/EncryptionTypes';
 import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { Secret } from '@nexus/source/security/secrets/Secret';
+import { encodeAuthenticatedObject } from '@nexus/source/structured-text/json/CanonicalJson';
 
 /**
  * Additional Authenticated Data accepted by the AES-GCM wrappers.
@@ -31,7 +32,8 @@ export function authenticatedDataBytes(
         return utf8ToBytes(authenticatedData.reveal());
     }
     if(typeof authenticatedData === 'object') {
-        return objectToBuffer(authenticatedData);
+        if(authenticatedData === null) throw new Error('Invalid object');
+        return utf8ToBytes(encodeAuthenticatedObject(authenticatedData));
     }
     if(typeof authenticatedData === 'string') {
         return utf8ToBytes(authenticatedData);
@@ -45,7 +47,7 @@ export async function encrypt(
     key: CryptoKey,
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
-    const initializationVector = crypto.getRandomValues(new Uint8Array(InitializationVectorByteLength));
+    const initializationVector = randomBytes(InitializationVectorByteLength);
     const additionalData = authenticatedDataBytes(authenticatedData);
     const ciphertext = await crypto.subtle.encrypt(
         {

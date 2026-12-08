@@ -23,6 +23,7 @@
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { SignatureAlgorithmType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 
 /*
  * Base64 alphabets differ between PEM (standard, RFC 4648 section 4) and JWS
@@ -138,8 +139,8 @@ export async function signJsonWebToken(
         ...options.header,
     };
 
-    const encodedHeader = base64UrlFromText(JSON.stringify(header));
-    const encodedPayload = base64UrlFromText(JSON.stringify(payload));
+    const encodedHeader = base64UrlFromText(encodeJson(header));
+    const encodedPayload = base64UrlFromText(encodeJson(payload));
     const signingInput = `${encodedHeader}.${encodedPayload}`;
 
     const cryptoKey = await crypto.subtle.importKey(
@@ -155,11 +156,7 @@ export async function signJsonWebToken(
     );
 
     const signature = new Uint8Array(
-        await crypto.subtle.sign(
-            algorithmSignParameters[options.algorithm],
-            cryptoKey,
-            new TextEncoder().encode(signingInput),
-        ),
+        await crypto.subtle.sign(algorithmSignParameters[options.algorithm], cryptoKey, utf8ToBytes(signingInput)),
     );
 
     return `${signingInput}.${bytesToBase64Url(signature)}`;

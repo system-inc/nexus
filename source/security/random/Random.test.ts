@@ -6,6 +6,7 @@ import {
     generateRandomIdentifier,
     generateRandomToken,
     LowercaseRandomCharacterSet,
+    randomBytes,
     randomHex,
     randomIntegerBelow,
     randomShuffled,
@@ -277,5 +278,29 @@ Test.group('RandomGeneration', function() {
                 { name: 'RangeError' },
             );
         });
+    });
+});
+
+Test.group('randomBytes', function() {
+    Test.case('fills every byte, across the host limit for one draw', function() {
+        const drawn: number[] = [];
+        const bytes = randomBytes(65_537, function(piece) {
+            drawn.push(piece.length);
+            piece.fill(drawn.length);
+        });
+        Assert.equal(drawn, [65_536, 1]);
+        Assert.equal(bytes.length, 65_537);
+        Assert.true(bytes.subarray(0, 65_536).every((byte) => byte === 1));
+        Assert.equal(bytes[65_536], 2);
+    });
+
+    Test.case('takes no draw for zero and refuses invalid lengths before drawing', function() {
+        const unexpected = function(): never {
+            throw new Error('unexpected draw');
+        };
+        Assert.equal(randomBytes(0, unexpected), new Uint8Array(0));
+        for(const length of [-1, 0.5, Infinity]) {
+            Assert.throws(() => randomBytes(length, unexpected), { name: 'RangeError' });
+        }
     });
 });

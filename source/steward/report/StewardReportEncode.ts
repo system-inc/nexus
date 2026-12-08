@@ -1,4 +1,4 @@
-// The writer encodes each object itself rather than through JSON.stringify, so the fields come out in their
+// The writer encodes each object itself rather than through encodeJson, so the fields come out in their
 // table's order and every text is held to its bound on the way, shortened and saying so.
 
 // Dependencies - Nexus
@@ -18,6 +18,7 @@ import {
     WhyBound,
 } from '@nexus/source/steward/report/StewardReportShape';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { compactJson, encodeStrictJsonString } from '@nexus/source/structured-text/json/StrictJson';
 import { compareCodePoints } from '@nexus/source/text/String';
 
@@ -118,7 +119,7 @@ class ObjectBuilder {
             this.encoder.fail(fieldProblem('ValueNotInSet', path));
             return '0';
         }
-        return JSON.stringify(value);
+        return encodeJson(value);
     }
 
     child(name: string): ObjectBuilder {

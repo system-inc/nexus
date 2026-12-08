@@ -1,5 +1,6 @@
 // Dependencies - Nexus
-import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { randomBytes } from '@nexus/source/security/random/Random';
+import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
 import { decryptArray, decryptData, decryptDictionary } from '@nexus/source/security/cryptography/Decryption';
@@ -12,7 +13,7 @@ import { Test } from '@nexus/source/testing/Test';
 
 // An exported key of fresh random material, for an EncryptionKey and an EncryptionKeyProvider to share.
 function testExportedKey(): ExportedEncryptionKeyInterface {
-    const keyMaterial = crypto.getRandomValues(new Uint8Array(16));
+    const keyMaterial = randomBytes(16);
     return {
         id: 'test-key-1',
         key: new Secret(bytesToBase64(keyMaterial)),
@@ -45,7 +46,7 @@ Test.group('Encryption', function() {
         Test.case('encrypts buffer data with CryptoKey', async function() {
             const testKey = await newAesKey();
 
-            const data = new TextEncoder().encode('test message').buffer;
+            const data = utf8ToBytes('test message').buffer;
             const encrypted = await encryptData(data, testKey);
 
             Assert.equal(typeof encrypted, 'string');
@@ -57,7 +58,7 @@ Test.group('Encryption', function() {
 
             // A Uint8Array is a valid BufferSource per the signature; the
             // guard used to reject anything that wasn't an ArrayBuffer.
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const encrypted = await encryptData(data, testKey);
 
             Assert.equal(typeof encrypted, 'string');
@@ -124,7 +125,7 @@ Test.group('Encryption', function() {
         Test.case('encrypts array of buffers', async function() {
             const testKey = await newAesKey();
 
-            const data = [new TextEncoder().encode('message1').buffer, new TextEncoder().encode('message2').buffer];
+            const data = [utf8ToBytes('message1').buffer, utf8ToBytes('message2').buffer];
             const encrypted = await encryptArray(data, testKey);
 
             Assert.equal(Array.isArray(encrypted), true);
@@ -183,8 +184,8 @@ Test.group('Encryption', function() {
             const testKey = await newAesKey();
 
             const data = {
-                data1: new TextEncoder().encode('buffer1').buffer,
-                data2: new TextEncoder().encode('buffer2').buffer,
+                data1: utf8ToBytes('buffer1').buffer,
+                data2: utf8ToBytes('buffer2').buffer,
             };
             const encrypted = await encryptDictionary(data, testKey);
 

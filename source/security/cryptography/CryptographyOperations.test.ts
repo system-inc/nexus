@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { importHmacKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
@@ -8,7 +9,7 @@ import { Test } from '@nexus/source/testing/Test';
 Test.group('CryptoOperations', function() {
     Test.group('sign', function() {
         Test.case('signs string data with HMAC key', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -21,11 +22,11 @@ Test.group('CryptoOperations', function() {
         });
 
         Test.case('signs buffer data with HMAC key', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const signature = await sign(data, hmacKey, 'HMAC');
 
             Assert.equal(typeof signature, 'string');
@@ -33,7 +34,7 @@ Test.group('CryptoOperations', function() {
         });
 
         Test.case('produces different signatures for different data', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -44,7 +45,7 @@ Test.group('CryptoOperations', function() {
         });
 
         Test.case('produces consistent signatures for same data and key', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -58,7 +59,7 @@ Test.group('CryptoOperations', function() {
 
     Test.group('verify', function() {
         Test.case('verifies a valid signature', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -70,7 +71,7 @@ Test.group('CryptoOperations', function() {
         });
 
         Test.case('rejects an invalid signature', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -82,7 +83,7 @@ Test.group('CryptoOperations', function() {
         });
 
         Test.case('rejects signature for modified data', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -95,11 +96,11 @@ Test.group('CryptoOperations', function() {
         });
 
         Test.case('works with buffer data', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const signature = await sign(data, hmacKey, 'HMAC');
             const isValid = await verify(data, signature, hmacKey, 'HMAC');
 

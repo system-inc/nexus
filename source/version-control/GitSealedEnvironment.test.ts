@@ -1,14 +1,12 @@
 // Holds the sealed git environment to what it removes and sets, and to a real git under it reading none of a home's
 // own configuration.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
 import { Git } from '@nexus/source/version-control/Git';
 import {
@@ -42,24 +40,24 @@ function sealedSettings(name: string, email: string): Record<string, string> {
  * and attributes files git reads from ~/.config/git even when GIT_CONFIG_GLOBAL names no file. Answers the home.
  */
 function writeLeakyHome(home: string): string {
-    const hooks = NodePath.join(home, 'hooks');
+    const hooks = Path.join(home, 'hooks');
     requireSuccessOutcome(
-        File.write(NodePath.join(hooks, 'pre-commit'), '#!/bin/sh\nexit 1\n', {
+        File.write(Path.join(hooks, 'pre-commit'), '#!/bin/sh\nexit 1\n', {
             createDirectories: true,
             permissions: 0o755,
         }),
     );
     requireSuccessOutcome(
         File.write(
-            NodePath.join(home, '.gitconfig'),
+            Path.join(home, '.gitconfig'),
             '[user]\n\tname = Leak\n\temail = leak@example.com\n[commit]\n\tgpgSign = true\n' +
                 `[user]\n\tsigningKey = no-such-key\n[core]\n\thooksPath = ${hooks}\n[init]\n\tdefaultBranch = leak\n`,
         ),
     );
     requireSuccessOutcome(
-        File.write(NodePath.join(home, '.config', 'git', 'ignore'), 'ignored-by-home\n', { createDirectories: true }),
+        File.write(Path.join(home, '.config', 'git', 'ignore'), 'ignored-by-home\n', { createDirectories: true }),
     );
-    requireSuccessOutcome(File.write(NodePath.join(home, '.config', 'git', 'attributes'), '* -text\n'));
+    requireSuccessOutcome(File.write(Path.join(home, '.config', 'git', 'attributes'), '* -text\n'));
     return home;
 }
 
@@ -101,7 +99,7 @@ Test.group('a sealed git', function() {
             const directory = testContext.temporaryDirectory();
             const environmentChanges = { ...gitSealedEnvironmentChanges(), HOME: home, XDG_CONFIG_HOME: undefined };
             requireSuccessOutcome(Git.run(['init', '--quiet'], { directory, environmentChanges }));
-            requireSuccessOutcome(File.write(NodePath.join(directory, 'ignored-by-home'), 'kept\n'));
+            requireSuccessOutcome(File.write(Path.join(directory, 'ignored-by-home'), 'kept\n'));
 
             const untracked = Git.run(['ls-files', '--others', '--exclude-standard'], {
                 directory,
@@ -135,13 +133,9 @@ Test.group('a sealed git', function() {
         const environmentChanges = gitSealedEnvironmentChanges();
         requireSuccessOutcome(Git.run(['init', '--quiet'], { directory, environmentChanges }));
         requireSuccessOutcome(
-            File.write(
-                NodePath.join(directory, '.git', 'hooks', 'pre-commit'),
-                '#!/bin/sh\necho refused >&2\nexit 1\n',
-                {
-                    permissions: 0o755,
-                },
-            ),
+            File.write(Path.join(directory, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\necho refused >&2\nexit 1\n', {
+                permissions: 0o755,
+            }),
         );
         const commit = Git.run(['commit', '--quiet', '--allow-empty', '--message', 'held'], {
             directory,
@@ -155,8 +149,8 @@ Test.group('sealGitForTestCase', function() {
     Test.case('seals the git the code under test starts, for the rest of the case', function(testContext) {
         const directory = testContext.temporaryDirectory();
         const elsewhere = testContext.temporaryDirectory();
-        requireSuccessOutcome(Directory.create(NodePath.join(elsewhere, 'not-a-repository')));
-        testContext.setEnvironmentVariable('GIT_DIR', NodePath.join(elsewhere, 'not-a-repository'));
+        requireSuccessOutcome(Directory.create(Path.join(elsewhere, 'not-a-repository')));
+        testContext.setEnvironmentVariable('GIT_DIR', Path.join(elsewhere, 'not-a-repository'));
 
         sealGitForTestCase(testContext, { identity: { name: 'Case', email: 'case@example.com' } });
 

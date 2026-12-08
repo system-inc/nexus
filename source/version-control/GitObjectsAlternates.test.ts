@@ -7,15 +7,13 @@
  * the same refusal, and one that isn't there to holding no packs.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 import {
@@ -44,7 +42,7 @@ const mergeName = objectName('Commit', mergeText);
 // Writes the alternates file of the objects directory under gitDirectory, holding lines.
 function writeAlternates(gitDirectory: string, ...lines: string[]): void {
     Assert.succeeded(
-        File.write(NodePath.join(gitDirectory, 'objects', 'info', 'alternates'), `${lines.join('\n')}\n`, {
+        File.write(Path.join(gitDirectory, 'objects', 'info', 'alternates'), `${lines.join('\n')}\n`, {
             createDirectories: true,
         }),
     );
@@ -52,12 +50,12 @@ function writeAlternates(gitDirectory: string, ...lines: string[]): void {
 
 // Makes the objects directory of the store at directory, empty.
 function makeStore(directory: string): void {
-    Assert.succeeded(Directory.create(NodePath.join(directory, 'objects')));
+    Assert.succeeded(Directory.create(Path.join(directory, 'objects')));
 }
 
 // A history at root's `history`, a bare repository whose own objects directory holds nothing, answering its path.
 function emptyHistory(root: string): string {
-    const history = NodePath.join(root, 'history');
+    const history = Path.join(root, 'history');
     makeStore(history);
     return history;
 }
@@ -82,15 +80,15 @@ Test.table<HeldRowInterface>(
             name: 'a relative path to a loose object, past a comment and a blank line',
             arrange: function(root: string, history: string): string {
                 writeAlternates(history, "# the clone's reference", '', '../../other/objects');
-                return writeLoose(NodePath.join(root, 'other'), 'Commit', mergeText);
+                return writeLoose(Path.join(root, 'other'), 'Commit', mergeText);
             },
         },
         {
             name: "a quoted path, then an absolute one in the alternate's own file, to a packed object",
             arrange: function(root: string, history: string): string {
                 writeAlternates(history, '"../../middle/objects"');
-                writeAlternates(NodePath.join(root, 'middle'), NodePath.join(root, 'deep', 'objects'));
-                writePack(NodePath.join(root, 'deep'), [wholeEntry('Commit', mergeText)], false);
+                writeAlternates(Path.join(root, 'middle'), Path.join(root, 'deep', 'objects'));
+                writePack(Path.join(root, 'deep'), [wholeEntry('Commit', mergeText)], false);
                 return mergeName;
             },
         },
@@ -100,11 +98,11 @@ Test.table<HeldRowInterface>(
             arrange: function(root: string, history: string): string {
                 const lines = ['../../other/objects'];
                 for(let index = 1; index < 64; index++) {
-                    makeStore(NodePath.join(root, `store${String(index)}`));
+                    makeStore(Path.join(root, `store${String(index)}`));
                     lines.push(`../../store${String(index)}/objects`);
                 }
-                writeAlternates(history, ...lines, NodePath.join(root, 'other', 'objects'));
-                return writeLoose(NodePath.join(root, 'other'), 'Commit', mergeText);
+                writeAlternates(history, ...lines, Path.join(root, 'other', 'objects'));
+                return writeLoose(Path.join(root, 'other'), 'Commit', mergeText);
             },
         },
         {
@@ -112,7 +110,7 @@ Test.table<HeldRowInterface>(
             name: 'a path quoted with escapes',
             arrange: function(root: string, history: string): string {
                 writeAlternates(history, '"../../a \\"quoted\\" \\\\ caf\\303\\251/objects"');
-                return writeLoose(NodePath.join(root, 'a "quoted" \\ café'), 'Commit', mergeText);
+                return writeLoose(Path.join(root, 'a "quoted" \\ café'), 'Commit', mergeText);
             },
         },
     ],
@@ -131,11 +129,11 @@ Test.case(
         const root = testContext.temporaryDirectory();
         const history = emptyHistory(root);
         writeAlternates(history, '../../other/objects');
-        const other = NodePath.join(root, 'other');
+        const other = Path.join(root, 'other');
         const readme = writeLoose(other, 'Blob', utf8ToBytes('held elsewhere\n'));
         const tree = writeLoose(other, 'Tree', treeText([{ mode: '100644', name: 'README.md', object: readme }]));
         const commit = writeLoose(other, 'Commit', commitTextOfTree(tree, 'Merge', ExampleBaseA));
-        const destination = NodePath.join(root, 'tree');
+        const destination = Path.join(root, 'tree');
         testContext.afterTest(function() {
             makeCopiedTreeWritable(destination);
         });
@@ -143,7 +141,7 @@ Test.case(
             bounds: { files: 100, bytes: 1024 * 1024, pathBytes: 4096, depth: 16 },
             foldsCase: false,
         });
-        const copied = File.readText(NodePath.join(destination, 'README.md'));
+        const copied = File.readText(Path.join(destination, 'README.md'));
         Assert.succeeded(copied);
         Assert.equal(copied.text, 'held elsewhere\n');
     },
@@ -186,7 +184,7 @@ Test.table<RefusedRowInterface>(
         {
             name: 'not a directory',
             arrange: function(root: string, history: string): void {
-                Assert.succeeded(File.write(NodePath.join(root, 'file'), 'objects\n'));
+                Assert.succeeded(File.write(Path.join(root, 'file'), 'objects\n'));
                 writeAlternates(history, '../../file');
             },
             saying: 'names the alternate "../../file", which can\'t be read: it isn\'t a directory',
@@ -195,7 +193,7 @@ Test.table<RefusedRowInterface>(
             name: 'a loop',
             arrange: function(root: string, history: string): void {
                 writeAlternates(history, '../../other/objects');
-                writeAlternates(NodePath.join(root, 'other'), '../../history/objects');
+                writeAlternates(Path.join(root, 'other'), '../../history/objects');
             },
             saying: 'the alternate "../../other/objects"\'s info/alternates names the alternate "../../history/objects", a store it is reached through, so its alternates loop',
         },
@@ -213,11 +211,11 @@ Test.table<RefusedRowInterface>(
                 writeAlternates(history, '../../store1/objects');
                 for(let depth = 1; depth <= 6; depth++) {
                     writeAlternates(
-                        NodePath.join(root, `store${String(depth)}`),
+                        Path.join(root, `store${String(depth)}`),
                         `../../store${String(depth + 1)}/objects`,
                     );
                 }
-                makeStore(NodePath.join(root, 'store7'));
+                makeStore(Path.join(root, 'store7'));
             },
             saying: 'names the alternate "../../store7/objects", past the 6 alternates deep git reads',
         },
@@ -226,7 +224,7 @@ Test.table<RefusedRowInterface>(
             arrange: function(root: string, history: string): void {
                 const lines: string[] = [];
                 for(let index = 0; index <= 64; index++) {
-                    makeStore(NodePath.join(root, `store${String(index)}`));
+                    makeStore(Path.join(root, `store${String(index)}`));
                     lines.push(`../../store${String(index)}/objects`);
                 }
                 writeAlternates(history, ...lines);
@@ -253,8 +251,8 @@ Test.table<RefusedRowInterface>(
         {
             name: 'an alternate',
             arrange: function(root: string, history: string, testContext: TestContext): void {
-                const directory = NodePath.join(root, 'other', 'objects');
-                makeStore(NodePath.join(root, 'other'));
+                const directory = Path.join(root, 'other', 'objects');
+                makeStore(Path.join(root, 'other'));
                 makeUnreadable(testContext, directory);
                 writeAlternates(history, '../../other/objects');
             },
@@ -263,7 +261,7 @@ Test.table<RefusedRowInterface>(
         {
             name: "the history's own pack directory",
             arrange: function(_: string, history: string, testContext: TestContext): void {
-                const directory = NodePath.join(history, 'objects', 'pack');
+                const directory = Path.join(history, 'objects', 'pack');
                 Assert.succeeded(Directory.create(directory));
                 makeUnreadable(testContext, directory);
             },
@@ -272,7 +270,7 @@ Test.table<RefusedRowInterface>(
         {
             name: "an alternate's pack directory",
             arrange: function(root: string, history: string, testContext: TestContext): void {
-                const directory = NodePath.join(root, 'other', 'objects', 'pack');
+                const directory = Path.join(root, 'other', 'objects', 'pack');
                 Assert.succeeded(Directory.create(directory));
                 makeUnreadable(testContext, directory);
                 writeAlternates(history, '../../other/objects');

@@ -1,10 +1,10 @@
 /*
- * Signing and verifying under a key, through Web Crypto. A hash with no key is encoding/hashing/Hash.ts's: digest for
- * text or bytes, digestJson for a value with its keys sorted.
+ * Signing and verifying under a key, through Web Crypto. A hash with no key is encoding/hashing/Hash.ts's: hash for
+ * text or bytes, hashJson for a value with its keys sorted.
  */
 
 // Dependencies - Nexus
-import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type {
     BufferSourceType,
     SignatureAlgorithmType,
@@ -16,7 +16,7 @@ export async function sign(
     key: CryptoKey,
     algorithm: SignatureAlgorithmType,
 ): Promise<string> {
-    const dataBuffer = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    const dataBuffer = typeof data === 'string' ? utf8ToBytes(data) : data;
     const signature = await crypto.subtle.sign(algorithm, key, dataBuffer);
     return bytesToBase64(signature);
 }
@@ -28,6 +28,6 @@ export function verify(
     key: CryptoKey,
     algorithm: SignatureAlgorithmType,
 ): Promise<boolean> {
-    const dataBuffer = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+    const dataBuffer = typeof data === 'string' ? utf8ToBytes(data) : data;
     return crypto.subtle.verify(algorithm, key, base64ToBytes(signature), dataBuffer);
 }

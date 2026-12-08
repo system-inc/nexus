@@ -13,6 +13,32 @@ function cryptographicBytes(bytes: Uint8Array<ArrayBuffer>): void {
     crypto.getRandomValues(bytes);
 }
 
+// Web Crypto accepts at most 65,536 bytes in one draw.
+const maximumBytesPerDraw = 65_536;
+
+/**
+ * Returns length cryptographically random bytes, using the caller's byte source when supplied.
+ * Draws are bounded so a larger request works on every Web Crypto host.
+ *
+ * @example
+ * const keyMaterial = randomBytes(32);
+ */
+export function randomBytes(
+    length: number,
+    drawBytes: RandomByteSourceType = cryptographicBytes,
+): Uint8Array<ArrayBuffer> {
+    if(!Number.isSafeInteger(length) || length < 0) {
+        throw new RangeError(
+            `randomBytes takes a length that is a whole number of zero or more, not ${String(length)}`,
+        );
+    }
+    const bytes = new Uint8Array(length);
+    for(let offset = 0; offset < length; offset += maximumBytesPerDraw) {
+        drawBytes(bytes.subarray(offset, offset + maximumBytesPerDraw));
+    }
+    return bytes;
+}
+
 /**
  * Builds a random string by drawing bytes from a CSPRNG
  * (`crypto.getRandomValues`) rather than `Math.random()`, which is not
@@ -100,8 +126,7 @@ export function randomHex(length: number, drawBytes: RandomByteSourceType = cryp
  * randomUuid(testContext.random.fillBytes) // The same identifier on every run with the case's seed
  */
 export function randomUuid(drawBytes: RandomByteSourceType = cryptographicBytes): string {
-    const bytes = new Uint8Array(16);
-    drawBytes(bytes);
+    const bytes = randomBytes(16, drawBytes);
     // Byte 6's high four bits are the version, 0100; byte 8's high two bits are the variant, 10.
     bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
     bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;

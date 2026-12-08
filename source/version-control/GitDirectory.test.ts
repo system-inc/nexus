@@ -2,11 +2,9 @@
 // `HEAD`, a branch through a loose reference or packed-refs, and a linked worktree's .git file; and to undefined, never
 // a guess, for anything it can't read whole.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
@@ -87,7 +85,7 @@ Test.group('readHead names the commit', function() {
     // The same, with the git directory and the common directory named by their whole paths, and the reference packed.
     Test.case('of a linked worktree named by whole paths', function() {
         const repository = checkout({});
-        const worktreeGit = NodePath.join(repository, 'worktrees', 'side');
+        const worktreeGit = Path.join(repository, 'worktrees', 'side');
         layFiles(repository, {
             'worktrees/side/HEAD': 'ref: refs/heads/side\n',
             'worktrees/side/commondir': `${repository}\n`,

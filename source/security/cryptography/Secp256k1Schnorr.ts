@@ -22,6 +22,7 @@
  */
 
 // Dependencies - Nexus
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sha256Tagged } from '@nexus/source/encoding/hashing/Hash';
 import {
@@ -50,7 +51,7 @@ function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> 
 }
 
 function defaultAuxiliaryRandom(): Uint8Array<ArrayBuffer> {
-    return crypto.getRandomValues(new Uint8Array(32));
+    return randomBytes(32);
 }
 
 // The x-only public key for a private key: the 32-byte x coordinate of d G. Throws for an invalid key.

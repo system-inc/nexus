@@ -35,6 +35,7 @@
  */
 
 // Dependencies - Nexus
+import { randomBytes } from '@nexus/source/security/random/Random';
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 
 // The field prime, `SEC 2` section 2.4.1.
@@ -323,14 +324,12 @@ function privateKeyScalar(privateKey: Uint8Array): bigint {
 /*
  * A fresh private key: 32 bytes from a cryptographically secure source, drawn again whenever they fall
  * outside [1, n). Redrawing rather than reducing modulo n keeps every key equally likely; the redraw
- * happens about once in 2^128 draws. randomBytes defaults to `crypto.getRandomValues`; a caller may
+ * happens about once in 2^128 draws. The default source uses Web Crypto; a caller may
  * pass its runtime's own, such as `node:crypto`'s randomBytes, and must never pass anything weaker.
  */
-export function secp256k1GeneratePrivateKey(
-    randomBytes: (length: number) => Uint8Array = (length) => crypto.getRandomValues(new Uint8Array(length)),
-): Uint8Array {
+export function secp256k1GeneratePrivateKey(drawBytes: (length: number) => Uint8Array = randomBytes): Uint8Array {
     for(;;) {
-        const candidate = randomBytes(32);
+        const candidate = drawBytes(32);
         if(candidate.length !== 32) {
             throw new RangeError(`The random source returned ${candidate.length} bytes, not 32.`);
         }

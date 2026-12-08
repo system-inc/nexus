@@ -2,11 +2,6 @@
 // in a history's own store or the alternates it names, with no git on the machine, as a sealed runner has, and copies a
 // commit's whole tree from them, read-only and bounded. Git.ts reaches the same history through the git binary.
 
-// Dependencies - Node
-import * as NodeCrypto from 'node:crypto';
-import * as NodePath from 'node:path';
-import * as NodeZlib from 'node:zlib';
-
 // Dependencies - Nexus
 import {
     bytesAreEqual,
@@ -18,8 +13,9 @@ import {
     latin1ToBytes,
     utf8ByteLength,
 } from '@nexus/source/encoding/ByteEncoding';
+import { decompress } from '@nexus/source/encoding/compression/Compression';
+import { startHash } from '@nexus/source/encoding/hashing/Hash';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';
@@ -27,6 +23,8 @@ import { File } from '@nexus/source/file-system/File';
 import { type FileReaderInterface, FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureSystemWords } from '@nexus/source/file-system/FileSystemResult';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
@@ -120,10 +118,10 @@ function kindOfWord(word: string): ObjectKindType | undefined {
 
 // The name git gives an object: the sha1 of its kind, its size and its content.
 function objectName(kind: ObjectKindType, content: Uint8Array): string {
-    const hash = NodeCrypto.createHash('sha1');
-    hash.update(`${objectKindWords[kind]} ${String(content.length)}\0`);
-    hash.update(content);
-    return hash.digest('hex');
+    const hash = startHash({ algorithm: 'Sha1' });
+    hash.add(`${objectKindWords[kind]} ${String(content.length)}\0`);
+    hash.add(content);
+    return hash.finish();
 }
 
 /*
@@ -221,11 +219,6 @@ function isZlibHeader(bytes: Uint8Array): boolean {
     return (method & 0x0f) === 8 && method >> 4 <= 7 && (method * 256 + flags) % 31 === 0 && (flags & 0x20) === 0;
 }
 
-// Whether a thrown value is zlib's own word on a stream it can't inflate, its code one of zlib's, as `Z_DATA_ERROR`.
-function isZlibError(error: unknown): boolean {
-    return isErrorNumberException(error) && typeof error.code === 'string' && error.code.startsWith('Z_');
-}
-
 // The most deflated bytes read for a stream that may inflate to most bytes. Deflate grows content it can't shrink by
 // a fraction of a percent, so a stream twice that long is none a deflater wrote, and the bound keeps a pack entry's
 // read from taking the rest of a pack into memory.
@@ -242,30 +235,19 @@ function inflateAt(reader: FileReaderInterface, start: number, most: number): Ui
     if(!isZlibHeader(deflated)) {
         throw new Error("it isn't deflated: it doesn't open with a zlib header");
     }
-    let content: Uint8Array;
-    try {
-        // Node takes no bound below one byte, and a stream past most is refused below either way.
-        content = NodeZlib.inflateSync(deflated, { maxOutputLength: Math.max(most, 1) });
+    const inflated = decompress(deflated, { format: 'Deflate', maximumBytes: most });
+    if(inflated.outcome === 'Success') {
+        return inflated.bytes;
     }
-    catch(error) {
-        // Node says an inflate past maxOutputLength with a RangeError of its own code, which is this bound, not a bug.
-        if(isErrorNumberException(error) && error.code === 'ERR_BUFFER_TOO_LARGE') {
-            throw new Error(`it inflates past the ${String(most)} bytes it may take`, { cause: error });
-        }
-        if(isErrorNumberException(error) && error.code === 'Z_BUF_ERROR' && window < available) {
-            throw new Error(`it doesn't inflate within the ${String(window)} deflated bytes it may take`, {
-                cause: error,
-            });
-        }
-        if(isZlibError(error)) {
-            throw new Error(`it doesn't inflate: ${errorMessage(error)}`, { cause: error });
-        }
-        throw error;
+    if(inflated.failure === 'TooLarge') {
+        throw new Error(`it inflates past the ${String(most)} bytes it may take`, { cause: inflated });
     }
-    if(content.length > most) {
-        throw new Error(`it inflates past the ${String(most)} bytes it may take`);
+    if(inflated.failure === 'Truncated' && window < available) {
+        throw new Error(`it doesn't inflate within the ${String(window)} deflated bytes it may take`, {
+            cause: inflated,
+        });
     }
-    return content;
+    throw new Error(`it doesn't inflate: ${inflated.message}`, { cause: inflated });
 }
 
 // Inflates what a pack entry says is size bytes, and holds it to that size.
@@ -508,7 +490,7 @@ const alternatesMost = 64;
 const alternatesFileBytesMost = 64 * 1024;
 
 // Where an objects directory names its alternates, from that directory.
-const alternatesFile = NodePath.join('info', 'alternates');
+const alternatesFile = Path.join('info', 'alternates');
 
 // A line git's C quoting wrote, read a byte a character: a double quote at each end, and between them any byte but a
 // double quote or a backslash, or a backslash before one of a, b, f, n, r, t and v, a backslash, a double quote, or
@@ -582,7 +564,7 @@ function readAlternatesFile(path: string): string[] {
 
 // The path made absolute with every link resolved, as git compares alternates.
 function resolvedPath(path: string): FileSystemResultType<{ readonly realPath: string }> {
-    return File.realPath(NodePath.resolve(path));
+    return File.realPath(Path.absolute(path, process.cwd()));
 }
 
 // The directory at path, resolved as resolvedPath says, throwing its cause without its path when it is missing, isn't
@@ -630,17 +612,17 @@ function readAlternates(objectsDirectory: string): string[] {
     const seen = new Set([own]);
     const follow = function(directory: string, reached: readonly string[], depth: number, naming: string): void {
         const written = explained(`${naming} can't be read`, () =>
-            readAlternatesFile(NodePath.join(directory, alternatesFile)),
+            readAlternatesFile(Path.join(directory, alternatesFile)),
         );
         for(const alternate of written) {
-            const spelled = JSON.stringify(alternate);
+            const spelled = encodeJson(alternate);
             if(depth > alternatesDeepest) {
                 throw new Error(
                     `${naming} names the alternate ${spelled}, past the ${String(alternatesDeepest + 1)} alternates deep git reads`,
                 );
             }
             const real = explained(`${naming} names the alternate ${spelled}, which can't be read`, () =>
-                realDirectory(NodePath.resolve(directory, alternate)),
+                realDirectory(Path.absolute(alternate || '.', directory)),
             );
             if(reached.includes(real)) {
                 throw new Error(
@@ -666,9 +648,7 @@ function readAlternates(objectsDirectory: string): string[] {
 
 // Reads the pack entry at a packed place, naming the pack it is in.
 function readPackedPlace(packed: PackedPlaceInterface): StoredEntryType {
-    return explained(`the pack ${NodePath.basename(packed.packPath)}`, () =>
-        readPackEntry(packed.packPath, packed.offset),
-    );
+    return explained(`the pack ${Path.name(packed.packPath)}`, () => readPackEntry(packed.packPath, packed.offset));
 }
 
 // Reads objects from a store, loose or packed, in its own objects directory and then in each of its alternates'.
@@ -696,7 +676,7 @@ class ObjectStore {
     // stops at deltaChainDeepest.
     read(name: string): WholeEntryInterface {
         if(!isLowercaseHex(name, 40)) {
-            throw new Error(`${JSON.stringify(name)} isn't an object's name, 40 lowercase hex digits`);
+            throw new Error(`${encodeJson(name)} isn't an object's name, 40 lowercase hex digits`);
         }
         const deltas: Uint8Array[] = [];
         let place: ObjectPlaceType = { type: 'Named', name };
@@ -772,7 +752,7 @@ class ObjectStore {
     // Reads a loose object: its kind, its size and its content, after a zero byte, deflated together in a file named
     // by its name. A name with no file answers undefined, so the packs are read next.
     readLoose(name: string): WholeEntryInterface | undefined {
-        const opened = FileStream.openReader(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)));
+        const opened = FileStream.openReader(Path.join(this.directory, name.slice(0, 2), name.slice(2)));
         if(opened.outcome === 'Failure') {
             if(opened.code === 'ENOENT') {
                 return undefined;
@@ -798,7 +778,7 @@ class ObjectStore {
         }
         const kind = kindOfWord(word);
         if(kind === undefined) {
-            throw new Error(`its loose file names the kind ${JSON.stringify(word)}, which no object has`);
+            throw new Error(`its loose file names the kind ${encodeJson(word)}, which no object has`);
         }
         const size = Number(sizeText);
         if(size !== content.length) {
@@ -818,7 +798,7 @@ class ObjectStore {
 
     // Whether the store's own directory holds an object, loose or packed, leaving its alternates unread.
     holdsHere(name: string): boolean {
-        const loose = File.status(NodePath.join(this.directory, name.slice(0, 2), name.slice(2)), {
+        const loose = File.status(Path.join(this.directory, name.slice(0, 2), name.slice(2)), {
             followSymbolicLinks: false,
         });
         if(loose.outcome === 'Success') {
@@ -833,7 +813,7 @@ class ObjectStore {
     // Finds the pack that holds an object and its offset there, through the pack indexes of the store's own directory,
     // or undefined when no pack of it holds the object.
     findPackedOrNone(name: string): PackedPlaceInterface | undefined {
-        const packDirectory = NodePath.join(this.directory, 'pack');
+        const packDirectory = Path.join(this.directory, 'pack');
         const listing = Directory.list(packDirectory);
         // A store with no pack directory holds no pack to read, as git's own glob of the indexes answers. One whose
         // pack directory can't be listed throws, never an object missing, since what it holds can't be known.
@@ -849,7 +829,7 @@ class ObjectStore {
         const indexes = files.filter((file) => file.startsWith('pack-') && file.endsWith('.idx')).sort();
         const raw = hexToBytes(name);
         for(const index of indexes) {
-            const indexPath = NodePath.join(packDirectory, index);
+            const indexPath = Path.join(packDirectory, index);
             const offset = explained(`the pack index ${index}`, () => findInPackIndex(indexPath, raw));
             if(offset !== undefined) {
                 return { type: 'Packed', packPath: `${indexPath.slice(0, -'.idx'.length)}.pack`, offset };
@@ -862,7 +842,7 @@ class ObjectStore {
 // The store of a git directory: a linked worktree's is its repository's, which commondir names. Node refuses a path
 // holding a zero byte as a defect in its caller, so one a commondir names is refused here, in words.
 function gitDirectoryStore(gitDirectory: string): ObjectStore {
-    const directory = NodePath.join(commonDirectoryOf(gitDirectory), 'objects');
+    const directory = Path.join(commonDirectoryOf(gitDirectory || '.'), 'objects');
     if(directory.includes('\0')) {
         throw new Error(
             "the history's objects directory is named by a path holding a zero byte, which can't be opened",
@@ -1077,11 +1057,11 @@ const submoduleWalkDeepest = 64;
 // Whether a directory is a git directory: it holds an objects directory and a `HEAD`, as git's own repositories under
 // modules do. Links are never followed, so the walk stays where git keeps them.
 function holdsGitDirectory(directory: string): boolean {
-    const objects = File.status(NodePath.join(directory, 'objects'), { followSymbolicLinks: false });
+    const objects = File.status(Path.join(directory, 'objects'), { followSymbolicLinks: false });
     if(objects.outcome === 'Failure' || objects.type !== 'Directory') {
         return false;
     }
-    const head = File.status(NodePath.join(directory, 'HEAD'), { followSymbolicLinks: false });
+    const head = File.status(Path.join(directory, 'HEAD'), { followSymbolicLinks: false });
     return head.outcome === 'Success' && head.type === 'File';
 }
 
@@ -1106,33 +1086,34 @@ function submoduleGitDirectories(gitDirectory: string): string[] {
             if(entry.type !== 'Directory') {
                 continue;
             }
-            const path = NodePath.join(directory, entry.name);
+            const path = Path.join(directory, entry.name);
             if(holdsGitDirectory(path)) {
                 found.push(path);
-                visit(NodePath.join(path, 'modules'), depth + 1);
+                visit(Path.join(path, 'modules'), depth + 1);
             }
             else {
                 visit(path, depth + 1);
             }
         }
     };
-    visit(NodePath.join(gitDirectory, 'modules'), 0);
+    const ownDirectory = Path.absolute(gitDirectory || '.', process.cwd());
+    visit(Path.join(ownDirectory, 'modules'), 0);
     // For a repository's own git directory the common directory is the same one, walked once.
-    const commonDirectory = commonDirectoryOf(gitDirectory);
-    if(NodePath.resolve(commonDirectory) !== NodePath.resolve(gitDirectory)) {
-        visit(NodePath.join(commonDirectory, 'modules'), 0);
+    const commonDirectory = Path.absolute(commonDirectoryOf(ownDirectory), ownDirectory);
+    if(commonDirectory !== ownDirectory) {
+        visit(Path.join(commonDirectory, 'modules'), 0);
     }
     return found;
 }
 
 // Where a path sits in words: the tree's root, or the path itself.
 function placeOf(path: string): string {
-    return path === '' ? "the tree's root" : JSON.stringify(path);
+    return path === '' ? "the tree's root" : encodeJson(path);
 }
 
 // A path in a message: the tree's own, quoted so a space or an odd character in it reads as part of it.
 function quoted(path: string): string {
-    return JSON.stringify(path);
+    return encodeJson(path);
 }
 
 // Refuses a name that would reach out of the tree or isn't one part of a path: empty, `.` or `..`, an absolute path,
@@ -1316,7 +1297,7 @@ export function copyCommitTree(
                 foldedNames.set(folded, name);
             }
             countEntry(path);
-            const full = NodePath.join(directory, name);
+            const full = Path.join(directory, name);
             let subtree: string | undefined;
             switch(entry.mode) {
                 case treeMode:
@@ -1385,6 +1366,6 @@ export function makeCopiedTreeWritable(directory: string): void {
     }
     requireSuccessOutcome(File.setPermissions(directory, 0o700));
     for(const entry of requireSuccessOutcome(Directory.list(directory)).entries) {
-        makeCopiedTreeWritable(NodePath.join(directory, entry.name));
+        makeCopiedTreeWritable(Path.join(directory, entry.name));
     }
 }

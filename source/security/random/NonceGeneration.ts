@@ -1,5 +1,7 @@
+// Dependencies - Nexus
+import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
+import { randomBytes } from '@nexus/source/security/random/Random';
+
 export function generateNonce(): string {
-    return crypto
-        .getRandomValues(new Uint8Array(16))
-        .reduce((accumulated, byte) => accumulated + byte.toString(16).padStart(2, '0'), '');
+    return bytesToHex(randomBytes(16));
 }

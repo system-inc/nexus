@@ -1,18 +1,31 @@
 // Dependencies - Nexus
-import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
-import { decryptString } from '@nexus/source/security/cryptography/DecryptionOperations';
-import { encrypt, encryptString, encryptToString } from '@nexus/source/security/cryptography/EncryptionOperations';
+import { importAesKey, newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
+import { decryptString, decryptToString } from '@nexus/source/security/cryptography/DecryptionOperations';
+import {
+    authenticatedDataBytes,
+    encrypt,
+    encryptString,
+    encryptToString,
+} from '@nexus/source/security/cryptography/EncryptionOperations';
 import { EncryptedDataKind } from '@nexus/source/security/cryptography/types/EncryptionTypes';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('EncryptionOperations', function() {
+    Test.case('uses canonical UTF-8 bytes for object AAD and distinguishes absence from an empty object', function() {
+        Assert.missing(authenticatedDataBytes(undefined));
+        Assert.equal(authenticatedDataBytes({}), utf8ToBytes('{}'));
+        const text = '{"chinese":"中文","emoji":"🚀🎉"}';
+        Assert.equal(authenticatedDataBytes({ emoji: '🚀🎉', chinese: '中文' }), utf8ToBytes(text));
+        Assert.notEqual(authenticatedDataBytes({ value: false }), authenticatedDataBytes({ value: 0 }));
+    });
+
     Test.group('encrypt', function() {
         Test.case('encrypts buffer data', async function() {
             const testKey = await newAesKey();
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const encrypted = await encrypt(data, testKey);
 
             Assert.instanceOf(encrypted, ArrayBuffer);
@@ -24,7 +37,7 @@ Test.group('EncryptionOperations', function() {
         Test.case('encrypts with authenticated data object', async function() {
             const testKey = await newAesKey();
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const authData = { user: 'test', role: 'admin' };
             const encrypted = await encrypt(data, testKey, authData);
 
@@ -35,7 +48,7 @@ Test.group('EncryptionOperations', function() {
         Test.case('encrypts with authenticated data string', async function() {
             const testKey = await newAesKey();
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const authData = 'additional data';
             const encrypted = await encrypt(data, testKey, authData);
 
@@ -46,7 +59,7 @@ Test.group('EncryptionOperations', function() {
         Test.case('produces different ciphertexts for same data', async function() {
             const testKey = await newAesKey();
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const encrypted1 = await encrypt(data, testKey);
             const encrypted2 = await encrypt(data, testKey);
 
@@ -85,7 +98,7 @@ Test.group('EncryptionOperations', function() {
         Test.case('encrypts buffer and returns base64 with type prefix', async function() {
             const testKey = await newAesKey();
 
-            const data = new TextEncoder().encode('test message');
+            const data = utf8ToBytes('test message');
             const encrypted = await encryptToString(data, testKey);
 
             Assert.equal(typeof encrypted, 'string');
@@ -109,6 +122,19 @@ Test.group('EncryptionOperations', function() {
         });
     });
 
+    Test.case(
+        'decrypts existing ciphertext bound to text-ordered integer keys, bigint and undefined',
+        async function() {
+            const key = await importAesKey('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
+            // AES-256-GCM with the zero test key and IV 00..0b, authenticated against
+            // {"10":5n,"9":undefined,"nested":{"2":"two","3":null}} before the writers were consolidated.
+            const encrypted = 'AAECAwQFBgcICQoL66pdPW6U7JiuWDSMhXerfjGlU8bIt0ZfuEYsJ33qLlWx';
+            const additionalData = { '9': undefined, '10': 5n, nested: { '3': null, '2': 'two' } };
+            Assert.equal(await decryptToString(encrypted, key, additionalData), 'canonical fixture');
+            await Assert.rejects(decryptToString(encrypted, key, { ...additionalData, '9': null }));
+        },
+    );
+
     Test.group('roundtrip encryption/decryption', function() {
         Test.case('decrypts string data correctly', async function() {
             const testKey = await newAesKey();
@@ -123,10 +149,10 @@ Test.group('EncryptionOperations', function() {
         Test.case('decrypts buffer data correctly', async function() {
             const testKey = await newAesKey();
 
-            const originalData = new TextEncoder().encode('test buffer data');
+            const originalData = utf8ToBytes('test buffer data');
             const encrypted = await encryptToString(originalData, testKey);
             const decrypted = (await decryptString(encrypted, testKey)) as ArrayBuffer;
-            const decryptedString = new TextDecoder().decode(decrypted);
+            const decryptedString = bytesToUtf8(decrypted);
 
             Assert.equal(decryptedString, 'test buffer data');
         });

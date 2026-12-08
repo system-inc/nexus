@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { base64ToBytes, bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import {
     authenticatedDataBytes,
     type AuthenticatedDataType,
@@ -70,7 +70,7 @@ export async function decryptToString(
         key,
         authenticatedData,
     );
-    return new TextDecoder().decode(plaintext);
+    return bytesToUtf8(plaintext);
 }
 
 // Decrypts base64 encoded string data and returns it decrypted as an ArrayBuffer.

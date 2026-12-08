@@ -12,7 +12,7 @@ import rfc4231 from './tests/Rfc4231HmacSha512.json' with { type: 'json' };
  * The HMAC cases are RFC 4231's test case 2 for HMAC-SHA256 and RFC 2202's test case 2 for HMAC-SHA1, whose key is
  * "Jefe" and whose data is "what do ya want for nothing?".
  */
-Test.case('an HMAC matches its RFC, in any spelling a digest takes', function() {
+Test.case('an HMAC matches its RFC, in any spelling a hash takes', function() {
     const data = 'what do ya want for nothing?';
     Assert.equal(hmac('Jefe', data), '5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843');
     Assert.equal(

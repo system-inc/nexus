@@ -1,8 +1,6 @@
-// Dependencies - Node
-import * as NodeCrypto from 'node:crypto';
-
 // Dependencies - Nexus
-import { bigIntToBytes, bytesToBigInt, bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { sha256 } from '@nexus/source/encoding/hashing/Hash';
+import { bigIntToBytes, bytesToBigInt, bytesToHex, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     Secp256k1CurveOrder,
@@ -28,10 +26,6 @@ import { Test } from '@nexus/source/testing/Test';
 // Dependencies - Local Components
 import bitcoinjsEcdsa from './tests/BitcoinjsEcdsa.json' with { type: 'json' };
 import wycheproofBitcoin from './tests/WycheproofEcdsaSecp256k1Sha256BitcoinTest.json' with { type: 'json' };
-
-function sha256(bytes: Uint8Array): Uint8Array {
-    return new Uint8Array(NodeCrypto.createHash('sha256').update(bytes).digest());
-}
 
 // bitcoinjs writes a negative integer as a minus sign before the hex, as its invalid cases do for r and s.
 function signedHexInteger(hex: string): bigint {
@@ -160,17 +154,17 @@ Test.case('bitcoinjs RFC 6979 vectors: the nonce k and the signature for each ke
     Assert.count(bitcoinjsEcdsa.valid.ecdsa, 7);
     await Promise.all(
         bitcoinjsEcdsa.valid.ecdsa.map(async function(vector) {
-            const digest = sha256(new TextEncoder().encode(vector.message));
+            const messageHash = sha256(utf8ToBytes(vector.message));
             const privateKey = privateKeyBytes(vector.d);
             Assert.equal(
-                await secp256k1DeterministicNonce(digest, privateKey),
+                await secp256k1DeterministicNonce(messageHash, privateKey),
                 BigInt(`0x${vector.k}`),
                 vector.message,
             );
-            const signature = await secp256k1Sign(digest, privateKey);
+            const signature = await secp256k1Sign(messageHash, privateKey);
             Assert.equal(signature.r, BigInt(`0x${vector.signature.r}`), vector.message);
             Assert.equal(signature.s, BigInt(`0x${vector.signature.s}`), vector.message);
-            Assert.equal(secp256k1Verify(signature, digest, secp256k1PublicKey(privateKey)), true);
+            Assert.equal(secp256k1Verify(signature, messageHash, secp256k1PublicKey(privateKey)), true);
         }),
     );
 });
@@ -179,9 +173,9 @@ Test.case('bitcoinjs RFC 6979 first nonces, k0, for ten more keys and messages',
     Assert.count(bitcoinjsEcdsa.valid.rfc6979, 10);
     await Promise.all(
         bitcoinjsEcdsa.valid.rfc6979.map(async function(vector) {
-            const digest = sha256(new TextEncoder().encode(vector.message));
+            const messageHash = sha256(utf8ToBytes(vector.message));
             Assert.equal(
-                await secp256k1DeterministicNonce(digest, privateKeyBytes(vector.d)),
+                await secp256k1DeterministicNonce(messageHash, privateKeyBytes(vector.d)),
                 BigInt(`0x${vector.k0}`),
                 `${vector.d} ${vector.message}`,
             );
@@ -191,10 +185,10 @@ Test.case('bitcoinjs RFC 6979 first nonces, k0, for ten more keys and messages',
 
 Test.case('bitcoinjs: a wrong signature does not verify', function() {
     for(const vector of bitcoinjsEcdsa.invalid.verify) {
-        const digest = sha256(new TextEncoder().encode(vector.message));
+        const messageHash = sha256(utf8ToBytes(vector.message));
         const signature = { r: signedHexInteger(vector.signature.r), s: signedHexInteger(vector.signature.s) };
         Assert.equal(
-            secp256k1Verify(signature, digest, secp256k1PublicKey(privateKeyBytes(vector.d))),
+            secp256k1Verify(signature, messageHash, secp256k1PublicKey(privateKeyBytes(vector.d))),
             false,
             vector.description,
         );
@@ -228,23 +222,23 @@ Test.case(
     async function() {
         for(let index = 0; index < 32; index++) {
             const privateKey = secp256k1GeneratePrivateKey();
-            const digest = sha256(new Uint8Array([index]));
-            const signature = await secp256k1Sign(digest, privateKey);
+            const messageHash = sha256(new Uint8Array([index]));
+            const signature = await secp256k1Sign(messageHash, privateKey);
             Assert.atMost(signature.s, Secp256k1CurveOrder / 2n);
             Assert.equal(
-                bytesToHex(secp256k1RecoverPublicKey(signature, digest)),
+                bytesToHex(secp256k1RecoverPublicKey(signature, messageHash)),
                 bytesToHex(secp256k1PublicKey(privateKey)),
             );
-            Assert.equal(await secp256k1Sign(digest, privateKey), signature);
+            Assert.equal(await secp256k1Sign(messageHash, privateKey), signature);
             // The other recovery id names a different key, and the high-s twin is refused by the strict verifier.
             Assert.notEqual(
-                bytesToHex(secp256k1RecoverPublicKey({ ...signature, recovery: signature.recovery ^ 1 }, digest)),
+                bytesToHex(secp256k1RecoverPublicKey({ ...signature, recovery: signature.recovery ^ 1 }, messageHash)),
                 bytesToHex(secp256k1PublicKey(privateKey)),
             );
             Assert.equal(
                 secp256k1Verify(
                     { r: signature.r, s: Secp256k1CurveOrder - signature.s },
-                    digest,
+                    messageHash,
                     secp256k1PublicKey(privateKey),
                 ),
                 false,

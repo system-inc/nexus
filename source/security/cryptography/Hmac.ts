@@ -1,6 +1,6 @@
 /*
  * Hmac - a hash under a key, RFC 2104: text or bytes and a key in, SHA-256 in lowercase hex unless asked otherwise,
- * spelled and cut as encoding/hashing/Hash.ts spells a digest. The same as bytes, HMAC-SHA512 by the name `BIP-32`
+ * spelled and cut as encoding/hashing/Hash.ts spells a hash. The same as bytes, HMAC-SHA512 by the name `BIP-32`
  * uses, and PBKDF2 over HMAC-SHA512, which `BIP-39` stretches a mnemonic with.
  *
  * It lives under security, apart from the unkeyed hashes in encoding/hashing/Hash.ts, because its key is a secret:
@@ -9,7 +9,7 @@
  * is HMAC repeated, its one use is a Bitcoin seed beside HMAC-SHA512's, and a module holding one function would only
  * be a second place to look.
  *
- * Node-only and synchronous, for the reasons Hash.ts gives, over the algorithms Hash.ts names, so a digest and an HMAC
+ * Node-only and synchronous, for the reasons Hash.ts gives, over the algorithms Hash.ts names, so a hash and an HMAC
  * can't name them apart. Every function answering bytes answers a Uint8Array backed by its own ArrayBuffer.
  */
 
@@ -23,7 +23,7 @@ import type {
     HashInputType,
     HashOptionsInterface,
 } from '@nexus/source/encoding/hashing/Hash';
-import { checkDigestTextOptions, encodeDigest, HashAlgorithms } from '@nexus/source/encoding/hashing/Hash';
+import { checkHashTextOptions, encodeHash, HashAlgorithms } from '@nexus/source/encoding/hashing/Hash';
 
 // Text as its UTF-8 bytes, bytes as they are.
 function inputBytes(input: HashInputType): Uint8Array {
@@ -49,8 +49,8 @@ export function hmacBytes(
  * hmac(signingSecret, body) // A webhook's signature, to compare with the one it carried
  */
 export function hmac(key: HashInputType, input: HashInputType, options?: HashOptionsInterface): string {
-    checkDigestTextOptions('hmac', options?.algorithm ?? 'Sha256', options);
-    return encodeDigest(hmacBytes(key, input, options), options);
+    checkHashTextOptions('hmac', options?.algorithm ?? 'Sha256', options);
+    return encodeHash(hmacBytes(key, input, options), options);
 }
 
 // HMAC-SHA512, RFC 2104 over SHA-512: `BIP-32`'s master key and child derivation.

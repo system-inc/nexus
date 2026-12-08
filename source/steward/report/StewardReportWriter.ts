@@ -174,8 +174,8 @@ export class StewardReportWriter {
         if(!this.framed) {
             return;
         }
-        const digest = this.state.reportHash.copy().digest('hex');
-        const endLine = utf8ToBytes(`${EndLinePrefix} ${String(this.state.objectCount)} ${digest}\n`);
+        const hash = this.state.reportHash.snapshot();
+        const endLine = utf8ToBytes(`${EndLinePrefix} ${String(this.state.objectCount)} ${hash}\n`);
         this.send(endLine, 'report: writing the end line');
         this.framedBytes += endLine.length;
     }

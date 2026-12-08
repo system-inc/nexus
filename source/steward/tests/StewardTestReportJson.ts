@@ -3,13 +3,12 @@
 // tests expect, written as those values. A run in a test reads a clock that stands still unless the test moves it, so
 // every seconds field is 0 there.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import type {
     CommandType,
     OutcomeType,
@@ -95,7 +94,7 @@ function objectsOf(result: ReadResultType, saying: string): ReportJsonType[] {
 // The report a run framed on its standard output, read handed the run's exit.
 export function reportJsonOf(ran: RanInterface): ReportJsonType[] {
     return objectsOf(
-        readLog(new TextEncoder().encode(ran.standardOutput), { exit: ran.exit }),
+        readLog(utf8ToBytes(ran.standardOutput), { exit: ran.exit }),
         `on standard output\n${ran.standardOutput}`,
     );
 }
@@ -103,7 +102,7 @@ export function reportJsonOf(ran: RanInterface): ReportJsonType[] {
 // The report a run wrote to path under its project's root, as --report names it, read handed the run's exit.
 export function reportJsonInFile(ran: RanInterface, path: string): ReportJsonType[] {
     return objectsOf(
-        readFile(requireSuccessOutcome(File.readBytes(NodePath.join(ran.directory, ...path.split('/')))).bytes, {
+        readFile(requireSuccessOutcome(File.readBytes(Path.join(ran.directory, ...path.split('/')))).bytes, {
             exit: ran.exit,
         }),
         `in ${path}`,
@@ -141,8 +140,8 @@ export function filesUnder(directory: string): Record<string, string> {
     const files: Record<string, string> = {};
     for(const entry of requireSuccessOutcome(Directory.list(directory, { recursive: true })).entries) {
         if(entry.type !== 'Directory') {
-            files[entry.name.split(NodePath.sep).join('/')] = requireSuccessOutcome(
-                File.readText(NodePath.join(directory, entry.name)),
+            files[entry.name.split(Path.separator).join('/')] = requireSuccessOutcome(
+                File.readText(Path.join(directory, entry.name)),
             ).text;
         }
     }

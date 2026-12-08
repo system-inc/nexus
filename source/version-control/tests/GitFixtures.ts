@@ -1,17 +1,14 @@
 // Lays git's own object files by hand, loose objects and packs with their version 2 indexes, so a test reads a
-// history with no git on the machine and no child process. Names are hashed here rather than by the reader under
-// test, so a reader that hashes wrong can't agree with itself.
-
-// Dependencies - Node
-import * as NodeCrypto from 'node:crypto';
-import * as NodePath from 'node:path';
-import * as NodeZlib from 'node:zlib';
+// history with no git on the machine and no child process. GitObjects.test pins a name produced by git itself.
 
 // Dependencies - Nexus
 import { bytesToHex, concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { compress } from '@nexus/source/encoding/compression/Compression';
+import { hashBytes, startHash } from '@nexus/source/encoding/hashing/Hash';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 
 // The tree and commits the tests' histories hold. A commit names its tree and parents only by name, so the tree is
 // never written: reading a commit's first parent reads nothing else.
@@ -71,27 +68,27 @@ export function treeText(entries: readonly TreeEntryFixtureInterface[]): Uint8Ar
     );
 }
 
-// The name git gives an object: the sha1 of its kind, its size and its content.
-export function objectName(kind: ObjectKindType, content: Uint8Array): string {
-    return NodeCrypto.createHash('sha1')
-        .update(`${objectKindWords[kind]} ${String(content.length)}\0`)
-        .update(content)
-        .digest('hex');
-}
-
 // A loose object's header: its kind and size, then a zero byte.
 export function looseHeader(kind: ObjectKindType, size: number): Uint8Array {
     return utf8ToBytes(`${objectKindWords[kind]} ${String(size)}\0`);
 }
 
+// The name git gives an object: the sha1 of its kind, its size and its content.
+export function objectName(kind: ObjectKindType, content: Uint8Array): string {
+    const hash = startHash({ algorithm: 'Sha1' });
+    hash.add(looseHeader(kind, content.byteLength));
+    hash.add(content);
+    return hash.finish();
+}
+
 // Text as zlib writes it, as git keeps a loose object and each pack entry.
 export function deflated(text: Uint8Array): Uint8Array {
-    return new Uint8Array(NodeZlib.deflateSync(text));
+    return compress(text, { format: 'Deflate' });
 }
 
 // Lays a loose file under name holding header then content deflated, whatever name the content has.
 export function writeLooseAs(gitDirectory: string, name: string, header: Uint8Array, content: Uint8Array): void {
-    const path = NodePath.join(gitDirectory, 'objects', name.slice(0, 2), name.slice(2));
+    const path = Path.join(gitDirectory, 'objects', name.slice(0, 2), name.slice(2));
     requireSuccessOutcome(File.write(path, deflated(concatenateBytes([header, content])), { createDirectories: true }));
 }
 
@@ -189,10 +186,6 @@ function uint64(value: number): Uint8Array {
     return bytes;
 }
 
-function sha1(bytes: Uint8Array): Uint8Array {
-    return hexToBytes(NodeCrypto.createHash('sha1').update(bytes).digest('hex'));
-}
-
 // Orders names as their bytes do, which for lowercase hex is their text's order.
 function compareNames(first: string, second: string): number {
     return first < second ? -1 : first > second ? 1 : 0;
@@ -241,7 +234,7 @@ function packEntries(entries: readonly PackEntryType[]): { readonly bytes: Uint8
 // that path is read too.
 export function writePack(gitDirectory: string, entries: readonly PackEntryType[], largeOffsets: boolean): string {
     const laid = packEntries(entries);
-    const packHash = sha1(laid.bytes);
+    const packHash = hashBytes(laid.bytes, { algorithm: 'Sha1' });
     const pack = concatenateBytes([laid.bytes, packHash]);
 
     const order = entries
@@ -267,11 +260,11 @@ export function writePack(gitDirectory: string, entries: readonly PackEntryType[
     });
     pieces.push(...large, packHash);
     const withoutHash = concatenateBytes(pieces);
-    const index = concatenateBytes([withoutHash, sha1(withoutHash)]);
+    const index = concatenateBytes([withoutHash, hashBytes(withoutHash, { algorithm: 'Sha1' })]);
 
-    const directory = NodePath.join(gitDirectory, 'objects', 'pack');
+    const directory = Path.join(gitDirectory, 'objects', 'pack');
     requireSuccessOutcome(Directory.create(directory));
-    const stem = NodePath.join(directory, `pack-${bytesToHex(packHash)}`);
+    const stem = Path.join(directory, `pack-${bytesToHex(packHash)}`);
     requireSuccessOutcome(File.write(`${stem}.pack`, pack));
     requireSuccessOutcome(File.write(`${stem}.idx`, index));
     return `${stem}.idx`;
@@ -280,10 +273,10 @@ export function writePack(gitDirectory: string, entries: readonly PackEntryType[
 // A checkout at root whose `.git` holds `HEAD` at head, when head is given, and an objects directory a test lays
 // commits in, answering the git directory.
 export function layCheckout(root: string, head?: string): string {
-    const gitDirectory = NodePath.join(root, '.git');
-    requireSuccessOutcome(Directory.create(NodePath.join(gitDirectory, 'objects')));
+    const gitDirectory = Path.join(root, '.git');
+    requireSuccessOutcome(Directory.create(Path.join(gitDirectory, 'objects')));
     if(head !== undefined) {
-        requireSuccessOutcome(File.write(NodePath.join(gitDirectory, 'HEAD'), `${head}\n`));
+        requireSuccessOutcome(File.write(Path.join(gitDirectory, 'HEAD'), `${head}\n`));
     }
     return gitDirectory;
 }

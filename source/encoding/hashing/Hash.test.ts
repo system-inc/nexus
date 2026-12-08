@@ -1,40 +1,35 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { bytesToHex, concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { HashAlgorithmType, HashEncodingType } from '@nexus/source/encoding/hashing/Hash';
 import {
-    digest,
-    digestBytes,
-    digestFields,
-    digestFile,
-    digestJson,
+    hash,
     hash160,
+    hashBytes,
+    hashFields,
+    hashJson,
     ripemd160,
     sha256,
     sha256Double,
     sha256Tagged,
-    startDigest,
+    startHash,
 } from '@nexus/source/encoding/hashing/Hash';
 import { Assert } from '@nexus/source/errors/Assert';
-import { File } from '@nexus/source/file-system/File';
 import { Test } from '@nexus/source/testing/Test';
 
 /*
- * The digests of "abc" and of nothing are the examples their standards publish: `FIPS 180-4`'s for SHA-256, SHA-1
+ * The hashes of "abc" and of nothing are the examples their standards publish: `FIPS 180-4`'s for SHA-256, SHA-1
  * and SHA-512 (`NIST`'s "SHA256.pdf", "SHA1.pdf", "SHA512.pdf" examples), RFC 1321's test suite for MD5, and
  * `RIPEMD-160`'s authors' table for `RIPEMD-160`.
  */
-interface KnownDigestRowInterface {
+interface KnownHashRowInterface {
     readonly name: string;
     readonly algorithm: HashAlgorithmType;
     readonly text: string;
     readonly hex: string;
 }
 
-Test.table<KnownDigestRowInterface>(
-    'a digest matches its standard',
+Test.table<KnownHashRowInterface>(
+    'a hash matches its standard',
     [
         {
             name: 'SHA-256 of abc',
@@ -67,23 +62,23 @@ Test.table<KnownDigestRowInterface>(
         },
     ],
     function(testContext, row) {
-        Assert.equal(digest(row.text, { algorithm: row.algorithm }), row.hex);
-        // Text is its UTF-8 bytes, so the bytes digest the same.
-        Assert.equal(digest(utf8ToBytes(row.text), { algorithm: row.algorithm }), row.hex);
+        Assert.equal(hash(row.text, { algorithm: row.algorithm }), row.hex);
+        // Text is its UTF-8 bytes, so the bytes hash the same.
+        Assert.equal(hash(utf8ToBytes(row.text), { algorithm: row.algorithm }), row.hex);
     },
 );
 
-Test.case('a digest is SHA-256 in lowercase hex unless asked otherwise', function() {
-    Assert.equal(digest('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+Test.case('a hash is SHA-256 in lowercase hex unless asked otherwise', function() {
+    Assert.equal(hash('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
 });
 
-Test.case('a digest is spelled in hex, base64 or unpadded base64url, and cut to the characters asked', function() {
-    Assert.equal(digest('abc', { encoding: 'Base64' }), 'ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=');
-    Assert.equal(digest('abc', { encoding: 'Base64Url' }), 'ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0');
-    Assert.equal(digest('abc', { lengthInCharacters: 12 }), 'ba7816bf8f01');
-    Assert.equal(digest('abc', { encoding: 'Base64Url', lengthInCharacters: 8 }), 'ungWv48B');
+Test.case('a hash is spelled in hex, base64 or unpadded base64url, and cut to the characters asked', function() {
+    Assert.equal(hash('abc', { encoding: 'Base64' }), 'ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=');
+    Assert.equal(hash('abc', { encoding: 'Base64Url' }), 'ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0');
+    Assert.equal(hash('abc', { lengthInCharacters: 12 }), 'ba7816bf8f01');
+    Assert.equal(hash('abc', { encoding: 'Base64Url', lengthInCharacters: 8 }), 'ungWv48B');
     // The whole length is a length like any other.
-    Assert.count(digest('abc', { algorithm: 'Sha512', lengthInCharacters: 128 }), 128);
+    Assert.count(hash('abc', { algorithm: 'Sha512', lengthInCharacters: 128 }), 128);
 });
 
 interface RefusedLengthRowInterface {
@@ -93,7 +88,7 @@ interface RefusedLengthRowInterface {
 }
 
 Test.table<RefusedLengthRowInterface>(
-    'a length the digest cannot be cut to is refused as a bug',
+    'a length the hash cannot be cut to is refused as a bug',
     [
         { name: 'zero', encoding: 'Hex', lengthInCharacters: 0 },
         { name: 'past the 64 hex characters SHA-256 has', encoding: 'Hex', lengthInCharacters: 65 },
@@ -103,42 +98,52 @@ Test.table<RefusedLengthRowInterface>(
     ],
     function(testContext, row) {
         const options = { encoding: row.encoding, lengthInCharacters: row.lengthInCharacters };
-        Assert.throws(() => digest('abc', options), { name: 'RangeError', message: /lengthInCharacters/ });
-        Assert.throws(() => startDigest().finish(options), { name: 'RangeError', message: /lengthInCharacters/ });
+        Assert.throws(() => hash('abc', options), { name: 'RangeError', message: /lengthInCharacters/ });
+        Assert.throws(() => startHash().finish(options), { name: 'RangeError', message: /lengthInCharacters/ });
     },
 );
 
-Test.case('digestBytes answers the digest itself, as plain bytes of their own', function() {
-    const bytes = digestBytes('abc', { algorithm: 'Sha1' });
+Test.case('hashBytes answers the hash itself, as plain bytes of their own', function() {
+    const bytes = hashBytes('abc', { algorithm: 'Sha1' });
     Assert.equal(bytes.length, 20);
     Assert.equal(bytes[0], 0xa9);
     Assert.true(bytes.buffer.byteLength === 20, 'the bytes are not a view into a larger pool');
-    Assert.equal(digestBytes('').length, 32);
+    Assert.equal(hashBytes('').length, 32);
 });
 
-Test.case('a digest started and given pieces answers as the whole would', function() {
+Test.case('a hash started and given pieces answers as the whole would', function() {
     const whole = utf8ToBytes('the quick brown fox jumps over the lazy dog');
-    const pieced = startDigest({ algorithm: 'Sha512' });
+    const pieced = startHash({ algorithm: 'Sha512' });
     pieced.add(whole.subarray(0, 3));
     pieced.add('');
     pieced.add(whole.subarray(3, 20));
     pieced.add(whole.subarray(20));
-    Assert.equal(pieced.finish({ encoding: 'Base64' }), digest(whole, { algorithm: 'Sha512', encoding: 'Base64' }));
+    Assert.equal(pieced.finish({ encoding: 'Base64' }), hash(whole, { algorithm: 'Sha512', encoding: 'Base64' }));
 
-    const asBytes = startDigest();
+    const asBytes = startHash();
     asBytes.add('abc');
-    Assert.equal(asBytes.finishBytes(), digestBytes('abc'));
+    Assert.equal(asBytes.finishBytes(), hashBytes('abc'));
 });
 
-Test.case('a finish refused for its length leaves the digest open for one that asks rightly', function() {
-    const inProgress = startDigest();
+Test.case('a snapshot reads the hash so far and lets more pieces follow', function() {
+    const inProgress = startHash({ algorithm: 'Sha1' });
+    inProgress.add('ab');
+    Assert.equal(inProgress.snapshot(), hash('ab', { algorithm: 'Sha1' }));
+    inProgress.add('c');
+    Assert.equal(inProgress.snapshot({ encoding: 'Base64' }), hash('abc', { algorithm: 'Sha1', encoding: 'Base64' }));
+    Assert.equal(inProgress.finish(), hash('abc', { algorithm: 'Sha1' }));
+    Assert.throws(() => inProgress.snapshot(), { name: 'BugError', message: /after it finished/ });
+});
+
+Test.case('a finish refused for its length leaves the hash open for one that asks rightly', function() {
+    const inProgress = startHash();
     inProgress.add('abc');
     Assert.throws(() => inProgress.finish({ lengthInCharacters: 65 }), { name: 'RangeError' });
-    Assert.equal(inProgress.finish({ lengthInCharacters: 64 }), digest('abc'));
+    Assert.equal(inProgress.finish({ lengthInCharacters: 64 }), hash('abc'));
 });
 
-Test.case('a started digest used after it finished is refused as a bug', function() {
-    const finished = startDigest();
+Test.case('a started hash used after it finished is refused as a bug', function() {
+    const finished = startHash();
     finished.add('abc');
     finished.finish();
     Assert.throws(
@@ -152,19 +157,19 @@ Test.case('a started digest used after it finished is refused as a bug', functio
 });
 
 /*
- * The framing is each field's length in bytes, eight bytes big-endian, then its bytes. The expected digest is
+ * The framing is each field's length in bytes, eight bytes big-endian, then its bytes. The expected hash is
  * SHA-256 over exactly 00 00 00 00 00 00 00 01 61 00 00 00 00 00 00 00 01 62, worked out apart from this module.
  */
-Test.case('fields are digested with each one framed by its length', function() {
-    Assert.equal(digestFields(['a', 'b']), '3c9d591045bc8876f9d0399bbfb05c6a412096e906f73278f98406cd5dca86df');
-    // Text is its UTF-8 bytes, so a field given as either digests the same.
-    Assert.equal(digestFields([utf8ToBytes('a'), 'b']), digestFields(['a', 'b']));
+Test.case('fields are hashed with each one framed by its length', function() {
+    Assert.equal(hashFields(['a', 'b']), '3c9d591045bc8876f9d0399bbfb05c6a412096e906f73278f98406cd5dca86df');
+    // Text is its UTF-8 bytes, so a field given as either hashes the same.
+    Assert.equal(hashFields([utf8ToBytes('a'), 'b']), hashFields(['a', 'b']));
     // No fields is nothing at all; one empty field is its length, zero.
-    Assert.equal(digestFields([]), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
-    Assert.equal(digestFields(['']), 'af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc');
+    Assert.equal(hashFields([]), 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    Assert.equal(hashFields(['']), 'af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc');
     Assert.equal(
-        digestFields(['a', 'b'], { algorithm: 'Md5', encoding: 'Base64Url', lengthInCharacters: 10 }),
-        digest(
+        hashFields(['a', 'b'], { algorithm: 'Md5', encoding: 'Base64Url', lengthInCharacters: 10 }),
+        hash(
             concatenateBytes([
                 new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1, 0x61]),
                 new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1, 0x62]),
@@ -174,7 +179,7 @@ Test.case('fields are digested with each one framed by its length', function() {
     );
 });
 
-Test.case('fields whose joined text is the same still digest apart', function() {
+Test.case('fields with the same joined text can have different hashes', function() {
     // Every one of these joins to "ab" or "a\0b" with a separator or none, the blur hand-made framing allowed.
     const fieldLists: (readonly string[])[] = [
         ['ab'],
@@ -185,23 +190,30 @@ Test.case('fields whose joined text is the same still digest apart', function() 
         ['', 'ab'],
         ['ab', ''],
     ];
-    const digests = new Set(fieldLists.map((fields) => digestFields(fields)));
-    Assert.count(digests, fieldLists.length);
+    const hashes = new Set(fieldLists.map((fields) => hashFields(fields)));
+    Assert.count(hashes, fieldLists.length);
 });
 
-Test.case('a JSON value digests the same whatever order its keys were written in', function() {
+Test.case('preserves the published JSON hash of integer-keyed objects at every depth', function() {
+    Assert.equal(
+        hashJson({ a: { '11': 'eleven', '2': 'two' }, '10': 1, '9': 2 }),
+        '86044fff9728e0e0c0912924981edd91e6b637effce0af7b64d297bf5e95a906',
+    );
+});
+
+Test.case('a JSON value hashes the same whatever order its keys were written in', function() {
     const written = { b: [2, 3], a: 1, c: { e: 'f', d: null } };
     const reordered = { c: { d: null, e: 'f' }, a: 1, b: [2, 3] };
     // SHA-256 of {"a":1,"b":[2,3],"c":{"d":null,"e":"f"}}, worked out apart from this module.
-    Assert.equal(digestJson(written), '13faf4d602f3db6a6c63e5f8b7cc5ddec988efd0dc7523e5b909f26b3a55ef93');
-    Assert.equal(digestJson(reordered), digestJson(written));
+    Assert.equal(hashJson(written), '13faf4d602f3db6a6c63e5f8b7cc5ddec988efd0dc7523e5b909f26b3a55ef93');
+    Assert.equal(hashJson(reordered), hashJson(written));
     // An array's order is its meaning, so it is kept.
-    Assert.notEqual(digestJson({ b: [3, 2], a: 1, c: { d: null, e: 'f' } }), digestJson(written));
+    Assert.notEqual(hashJson({ b: [3, 2], a: 1, c: { d: null, e: 'f' } }), hashJson(written));
     // A member that is undefined is no member, as JSON reads it.
-    Assert.equal(digestJson({ a: 1, gone: undefined }), digestJson({ a: 1 }));
+    Assert.equal(hashJson({ a: 1, gone: undefined }), hashJson({ a: 1 }));
     Assert.equal(
-        digestJson('abc', { algorithm: 'Sha1', lengthInCharacters: 6 }),
-        digest('"abc"', { algorithm: 'Sha1', lengthInCharacters: 6 }),
+        hashJson('abc', { algorithm: 'Sha1', lengthInCharacters: 6 }),
+        hash('"abc"', { algorithm: 'Sha1', lengthInCharacters: 6 }),
     );
 });
 
@@ -239,53 +251,13 @@ Test.table<RefusedJsonRowInterface>(
         { name: 'a value inside itself', value: cycle, message: /\.self holds itself/ },
     ],
     function(testContext, row) {
-        Assert.throws(() => digestJson(row.value), { name: 'TypeError', message: row.message });
+        Assert.throws(() => hashJson(row.value), { name: 'TypeError', message: row.message });
     },
 );
 
-Test.case('a value that appears twice but never inside itself is digested', function() {
+Test.case('a value that appears twice but never inside itself is hashed', function() {
     const shared = { a: 1 };
-    Assert.equal(digestJson({ first: shared, second: shared }), digestJson({ first: { a: 1 }, second: { a: 1 } }));
-});
-
-Test.case('a file is digested a piece at a time, as its bytes would be whole', async function(testContext) {
-    const directory = testContext.temporaryDirectory();
-    // Past several of the 64 KiB pieces a read takes, with a last piece that isn't whole.
-    const content = new Uint8Array(200_003);
-    testContext.random.fillBytes(content);
-    const path = NodePath.join(directory, 'content.bin');
-    Assert.succeeded(File.write(path, content));
-
-    const whole = await digestFile(path);
-    Assert.succeeded(whole);
-    Assert.equal(whole.digest, digest(content));
-
-    const shaped = await digestFile(path, { algorithm: 'Md5', encoding: 'Base64', lengthInCharacters: 10 });
-    Assert.succeeded(shaped);
-    Assert.equal(shaped.digest, digest(content, { algorithm: 'Md5', encoding: 'Base64', lengthInCharacters: 10 }));
-
-    const emptyPath = NodePath.join(directory, 'empty');
-    Assert.succeeded(File.write(emptyPath, ''));
-    const empty = await digestFile(emptyPath);
-    Assert.succeeded(empty);
-    Assert.equal(empty.digest, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
-});
-
-Test.case("a file that can't be read answers the file system's failure", async function(testContext) {
-    const directory = testContext.temporaryDirectory();
-    const missing = await digestFile(NodePath.join(directory, 'absent'));
-    Assert.failed(missing, { message: /no such file/ });
-    Assert.equal(missing.failure, 'Missing');
-
-    const isDirectory = await digestFile(directory);
-    Assert.failed(isDirectory);
-    Assert.equal(isDirectory.failure, 'IsDirectory');
-});
-
-Test.case('a file digest refuses a length it cannot give before it reads anything', async function(testContext) {
-    // The path is missing, so a refusal that waited for the read would answer Missing instead of throwing.
-    const missingPath = NodePath.join(testContext.temporaryDirectory(), 'absent');
-    await Assert.rejects(digestFile(missingPath, { lengthInCharacters: 65 }), { name: 'RangeError' });
+    Assert.equal(hashJson({ first: shared, second: shared }), hashJson({ first: { a: 1 }, second: { a: 1 } }));
 });
 
 /*

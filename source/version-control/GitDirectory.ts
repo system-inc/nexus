@@ -1,11 +1,9 @@
 // Finds a checkout's git directory and reads the commit its `HEAD` names from git's own files, so naming it needs no
 // git on the machine.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 
 // How many symbolic references readHead follows before it gives up, so a loop of them can't hold it.
@@ -20,18 +18,19 @@ function readText(path: string): string | undefined {
 // The directory holding the repository's shared references and objects: the git directory itself, or for a linked
 // worktree, which keeps its own `HEAD` and shares the rest, the one its commondir names.
 export function commonDirectoryOf(gitDirectory: string): string {
-    const text = readText(NodePath.join(gitDirectory, 'commondir'));
+    const text = readText(Path.join(gitDirectory || '.', 'commondir'));
     if(text === undefined) {
         return gitDirectory;
     }
     const named = text.trim();
-    return NodePath.isAbsolute(named) ? named : NodePath.join(gitDirectory, named);
+    if(named === '') return Path.join(gitDirectory || '.');
+    return Path.isAbsolute(named) ? named : Path.join(gitDirectory || '.', named);
 }
 
 // The git directory of the checkout at root: its .git directory, or the directory a .git file names, as a linked
 // worktree or a submodule has.
 export function gitDirectoryOf(root: string): string | undefined {
-    const dotGit = NodePath.join(root, '.git');
+    const dotGit = Path.join(root || '.', '.git');
     const information = File.status(dotGit);
     if(information.outcome === 'Failure') {
         return undefined;
@@ -51,19 +50,19 @@ export function gitDirectoryOf(root: string): string | undefined {
     if(named === '') {
         return undefined;
     }
-    return NodePath.isAbsolute(named) ? named : NodePath.join(root, named);
+    return Path.isAbsolute(named) ? named : Path.join(root || '.', named);
 }
 
 // One reference as git keeps it: a loose file, in the worktree's own git directory or the shared one, and otherwise a
 // line of the shared packed-refs.
 function readReference(gitDirectory: string, commonDirectory: string, reference: string): string | undefined {
     for(const directory of [gitDirectory, commonDirectory]) {
-        const text = readText(NodePath.join(directory, ...reference.split('/')));
+        const text = readText(Path.join(directory || '.', ...reference.split('/')));
         if(text !== undefined) {
             return text.trim();
         }
     }
-    const packed = readText(NodePath.join(commonDirectory, 'packed-refs'));
+    const packed = readText(Path.join(commonDirectory || '.', 'packed-refs'));
     if(packed === undefined) {
         return undefined;
     }
@@ -86,7 +85,7 @@ export function readHead(root: string): string | undefined {
         return undefined;
     }
     const commonDirectory = commonDirectoryOf(gitDirectory);
-    const headText = readText(NodePath.join(gitDirectory, 'HEAD'));
+    const headText = readText(Path.join(gitDirectory || '.', 'HEAD'));
     if(headText === undefined) {
         return undefined;
     }

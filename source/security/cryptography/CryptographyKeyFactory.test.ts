@@ -1,5 +1,6 @@
 // Dependencies - Nexus
-import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
+import { randomBytes } from '@nexus/source/security/random/Random';
+import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     deriveKey,
@@ -195,7 +196,7 @@ Test.group('CryptoKeyFactory', function() {
     Test.group('importHmacKey', function() {
         Test.case('imports an HMAC key from base64', async function() {
             // Create a sample key material for HMAC
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
 
             const imported = await importHmacKey(keyBase64);
@@ -208,11 +209,11 @@ Test.group('CryptoKeyFactory', function() {
         });
 
         Test.case('creates keys that can sign and verify', async function() {
-            const keyMaterial = crypto.getRandomValues(new Uint8Array(32));
+            const keyMaterial = randomBytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const key = await importHmacKey(keyBase64);
 
-            const testData = new TextEncoder().encode('test message');
+            const testData = utf8ToBytes('test message');
 
             // Should be able to sign
             const signature = await crypto.subtle.sign('HMAC', key, testData);

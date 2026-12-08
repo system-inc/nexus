@@ -20,7 +20,7 @@ import {
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // True only when the two types are the same type, so neither a wider nor a narrower answer passes.
@@ -356,7 +356,7 @@ Test.group('Base64 and hex against the platform', function() {
                 return platformBase64ToBytes(text);
             });
             if(decodeOutcome(() => base64ToBytes(text)) !== platform) {
-                mismatches.push(`base64ToBytes ${JSON.stringify(text)}`);
+                mismatches.push(`base64ToBytes ${encodeJson(text)}`);
             }
             // base64UrlToBytes is atob over the standard alphabet with the padding restored.
             const remainder = text.length % 4;
@@ -369,7 +369,7 @@ Test.group('Base64 and hex against the platform', function() {
                           return platformBase64ToBytes(restored);
                       });
             if(decodeOutcome(() => base64UrlToBytes(text)) !== platformUrl) {
-                mismatches.push(`base64UrlToBytes ${JSON.stringify(text)}`);
+                mismatches.push(`base64UrlToBytes ${encodeJson(text)}`);
             }
         }
         Assert.equal(mismatches, []);
@@ -514,7 +514,7 @@ Test.group('UTF-8 against the platform', function() {
             );
             const platform = byteList(encoder.encode(text));
             if(byteList(utf8ToBytes(text)) !== platform || utf8ByteLength(text) !== encoder.encode(text).length) {
-                mismatches.push(JSON.stringify(text));
+                mismatches.push(encodeJson(text));
             }
         }
         Assert.equal(mismatches, []);

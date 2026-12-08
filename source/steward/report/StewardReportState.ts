@@ -2,10 +2,8 @@
 // the report ends. The writer keeps one too and admits each object through it, so a report it writes reads back
 // as Read by construction.
 
-// Dependencies - Node
-import * as NodeCrypto from 'node:crypto';
-
 // Dependencies - Nexus
+import { startHash } from '@nexus/source/encoding/hashing/Hash';
 import type {
     FieldType,
     ObjectType,
@@ -98,7 +96,7 @@ export class StewardReportState {
     endOutcome: OutcomeType | undefined = undefined;
     readonly failureSteps = new Set<string>();
     // The sha256 of every object's text, each followed by a newline, as the end line checks.
-    readonly reportHash = NodeCrypto.createHash('sha256');
+    readonly reportHash = startHash();
 
     constructor(declaration: EventDeclarationInterface | undefined) {
         this.declaration = declaration;
@@ -254,8 +252,8 @@ export class StewardReportState {
     accept(admitted: AdmittedInterface, bytes: Uint8Array): void {
         this.objectCount++;
         this.typeCounts.set(admitted.objectType, (this.typeCounts.get(admitted.objectType) ?? 0) + 1);
-        this.reportHash.update(bytes);
-        this.reportHash.update('\n');
+        this.reportHash.add(bytes);
+        this.reportHash.add('\n');
         switch(admitted.objectType) {
             case 'Begin':
                 this.command = textOf(admitted.object, 'command');
