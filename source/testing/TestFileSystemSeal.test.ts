@@ -5,18 +5,16 @@
  * file's own directory stands in for the rest of the machine.
  */
 
-// Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { Path } from '@nexus/source/file-system/Path';
+import { Program } from '@nexus/source/system/Program';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Test } from '@nexus/source/testing/Test';
 
 // A test file whose cases, and one hook, each reach the file system inside or outside what the seal allows.
 const plantedSource = `
-import * as NodePath from 'node:path';
+import { Path } from '@nexus/source/file-system/Path';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Test } from '@nexus/source/testing/Test';
@@ -29,21 +27,21 @@ Test.group('cases', function() {
     });
 
     Test.case('reads in the project and reads and writes in its temporary directory', function(testContext) {
-        const path = NodePath.join(testContext.temporaryDirectory(), 'Inside.txt');
+        const path = Path.join(testContext.temporaryDirectory(), 'Inside.txt');
         Assert.succeeded(File.write(path, 'text'));
         Assert.succeeded(File.readText(path));
-        Assert.true(File.exists(NodePath.join(process.cwd(), 'package.json')));
+        Assert.true(File.exists(Path.join(process.cwd(), 'package.json')));
     });
 
     Test.case('writes in the project, outside its temporary directories', function() {
         // The directory isn't there, so the write the seal lets go ahead fails and leaves nothing behind.
-        Assert.failed(File.write(NodePath.join(process.cwd(), 'no-such-directory-of-the-seal', 'Written.txt'), 'text'));
+        Assert.failed(File.write(Path.join(process.cwd(), 'no-such-directory-of-the-seal', 'Written.txt'), 'text'));
     });
 });
 
 Test.group('hooks', function() {
     Test.beforeEach(function() {
-        File.missing(NodePath.join(import.meta.dirname, 'Hook.txt'));
+        File.missing(Path.join(import.meta.dirname, 'Hook.txt'));
     });
 
     Test.case('runs after a hook that reads outside the project', function() {
@@ -60,18 +58,17 @@ interface PlantedRunInterface {
 
 // Writes the planted file into directory and runs it under node:test with the `tap` reporter, from the working directory.
 function runPlanted(directory: string): PlantedRunInterface {
-    Assert.succeeded(File.write(NodePath.join(directory, 'Planted.ts'), plantedSource));
+    Assert.succeeded(File.write(Path.join(directory, 'Planted.ts'), plantedSource));
     // Loaded as a module, as the tree's own test files are, so the planted file reads import.meta.dirname.
-    Assert.succeeded(File.write(NodePath.join(directory, 'package.json'), '{ "type": "module" }\n'));
+    Assert.succeeded(File.write(Path.join(directory, 'package.json'), '{ "type": "module" }\n'));
     // The run is a node:test run of its own, not a child of this one, so the variable that marks a child is left out.
-    const environment = { ...process.env };
-    Reflect.deleteProperty(environment, 'NODE_TEST_CONTEXT');
-    const run = NodeChildProcess.spawnSync(
+    const run = Program.run(
         process.execPath,
-        ['--import', 'tsx', '--test', '--test-reporter=tap', NodePath.join(directory, 'Planted.ts')],
-        { cwd: process.cwd(), env: environment, encoding: 'utf8' },
+        ['--import', 'tsx', '--test', '--test-reporter=tap', Path.join(directory, 'Planted.ts')],
+        { environmentChanges: { NODE_TEST_CONTEXT: undefined }, acceptedExitCodes: [0, 1] },
     );
-    return { exitCode: run.status, output: `${run.stdout}${run.stderr}` };
+    Assert.succeeded(run);
+    return { exitCode: run.exitCode, output: `${run.standardOutput}${run.standardError}` };
 }
 
 // What one planted case came to: whether it passed, and the lines the seal said beside it, each shortened to what it
@@ -100,7 +97,7 @@ function plantedCases(output: string): ReadonlyMap<string, PlantedCaseInterface>
         }
         const refusal = /^# would refuse: (.+?): (.+) \((\S+), .+\)$/u.exec(line);
         if(refusal !== null && current !== undefined) {
-            current.lines.push(`${refusal[1] ?? ''}: ${NodePath.basename(refusal[2] ?? '')} (${refusal[3] ?? ''})`);
+            current.lines.push(`${refusal[1] ?? ''}: ${refusal[2] ? Path.name(refusal[2]) : ''} (${refusal[3] ?? ''})`);
         }
     }
     return cases;

@@ -39,3 +39,15 @@ Test.case('a timeout that is negative or not a finite number is refused', functi
         });
     }
 });
+
+Test.case('holds a long deadline until its clock reaches it', async function(testContext) {
+    const wait = 0x8000_0000;
+    const rejection = Assert.rejects(promiseWithTimeout(neverResolves(), wait, 'the answer', testContext.clock), {
+        message: /Timed out after 2147483648 ms waiting for the answer/u,
+    });
+    await testContext.clock.advanceAsynchronously(wait - 1);
+    Assert.equal(testContext.clock.pendingCount(), 1);
+    await testContext.clock.advanceAsynchronously(1);
+    await rejection;
+    Assert.equal(testContext.clock.pendingCount(), 0);
+});

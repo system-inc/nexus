@@ -7,22 +7,19 @@
  */
 
 // Dependencies - Node
-import * as NodeAssert from 'node:assert/strict';
-import * as NodeChildProcess from 'node:child_process';
-import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
 import * as NodeTest from 'node:test';
 
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { Program } from '@nexus/source/system/Program';
 
-const reporterPath = NodePath.join(import.meta.dirname, 'TestReporter.ts');
-const plantedRoot = requireSuccessOutcome(
-    Directory.createTemporary(NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-test-bootstrap-')),
-).path;
+const reporterPath = Path.join(import.meta.dirname, 'TestReporter.ts');
+const plantedRoot = requireSuccessOutcome(Directory.createTemporary('nexus-test-bootstrap-')).path;
 
 NodeTest.after(function() {
     requireSuccessOutcome(Directory.remove(plantedRoot));
@@ -42,7 +39,7 @@ const plantedImports = [
 ].join('\n');
 
 // Runs a test file under node:test with the house's reporter, in a run of its own, and reads what it wrote.
-function runTestFile(
+async function runTestFile(
     name: string,
     file: string,
     variables: Readonly<Record<string, string>> = {},
@@ -60,44 +57,22 @@ function runTestFile(
     for(const [variable, value] of Object.entries(variables)) {
         environment[variable] = value;
     }
-    return new Promise(function(resolve) {
-        const child = NodeChildProcess.spawn(
-            process.execPath,
-            [
-                '--import',
-                'tsx',
-                '--test',
-                `--test-reporter=${reporterPath}`,
-                '--test-reporter-destination=stdout',
-                file,
-            ],
-            { cwd: process.cwd(), env: environment, stdio: ['ignore', 'pipe', 'pipe'] },
-        );
-        let standardOutput = '';
-        let standardError = '';
-        child.stdout.setEncoding('utf8');
-        child.stderr.setEncoding('utf8');
-        child.stdout.on('data', function(chunk: string) {
-            standardOutput += chunk;
-        });
-        child.stderr.on('data', function(chunk: string) {
-            standardError += chunk;
-        });
-        // A run that can't start says so in place of its standard error, so the test reading it fails saying why.
-        child.on('error', function(error: Error) {
-            resolve({ exitCode: null, lines: [], standardError: `the run couldn't start: ${error.message}` });
-        });
-        child.on('close', function(exitCode: number | null) {
-            const lines: unknown[] = [];
-            for(const line of standardOutput.split('\n')) {
-                const parsed = decodeJson(line, `a line ${name}'s reporter wrote`);
-                if(line.startsWith('{') && parsed.outcome === 'Decoded') {
-                    lines.push(parsed.value);
-                }
-            }
-            resolve({ exitCode, lines, standardError });
-        });
-    });
+    const child = await Program.runAsynchronously(
+        process.execPath,
+        ['--import', 'tsx', '--test', `--test-reporter=${reporterPath}`, '--test-reporter-destination=stdout', file],
+        { environment, maximumOutputBytes: Infinity },
+    );
+    if(child.outcome === 'Failure' && child.processIdentifier === undefined) {
+        return { exitCode: null, lines: [], standardError: `the run couldn't start: ${child.message}` };
+    }
+    const lines: unknown[] = [];
+    for(const line of child.standardOutput.split('\n')) {
+        const parsed = decodeJson(line, `a line ${name}'s reporter wrote`);
+        if(line.startsWith('{') && parsed.outcome === 'Decoded') {
+            lines.push(parsed.value);
+        }
+    }
+    return { exitCode: child.exitCode ?? null, lines, standardError: child.standardError };
 }
 
 // Runs source as a test file of its own, in a directory of its own, under node:test with the house's reporter, with
@@ -108,16 +83,16 @@ function runPlanted(
     variables: Readonly<Record<string, string>> = {},
     testFiles: Readonly<Record<string, string>> = {},
 ): Promise<PlantedRunInterface> {
-    const directory = requireSuccessOutcome(Directory.createTemporary(NodePath.join(plantedRoot, `${name}-`))).path;
+    const directory = requireSuccessOutcome(Directory.createTemporary(Path.join(plantedRoot, `${name}-`))).path;
     for(const [testFileName, text] of Object.entries(testFiles)) {
         requireSuccessOutcome(
-            File.write(NodePath.join(directory, 'tests', testFileName), text, { createDirectories: true }),
+            File.write(Path.join(directory, 'tests', testFileName), text, { createDirectories: true }),
         );
     }
-    const file = NodePath.join(directory, `${name}.ts`);
+    const file = Path.join(directory, `${name}.ts`);
     requireSuccessOutcome(File.write(file, `${plantedImports}${source}\n`));
     // Loaded as a module, as the tree's own test files are, so a planted file may await at its top level.
-    requireSuccessOutcome(File.write(NodePath.join(directory, 'package.json'), '{ "type": "module" }\n'));
+    requireSuccessOutcome(File.write(Path.join(directory, 'package.json'), '{ "type": "module" }\n'));
     return runTestFile(name, file, variables);
 }
 
@@ -169,9 +144,9 @@ const runs = {
         'WritesBeside',
         [
             "import * as NodeFileSystem from 'node:fs';",
-            "import * as NodePath from 'node:path';",
+            "import { Path } from '@nexus/source/file-system/Path';",
             "Test.case('writes beside itself', function() {",
-            "    NodeFileSystem.writeFileSync(NodePath.join(import.meta.dirname, 'written.txt'), 'leaked');",
+            "    NodeFileSystem.writeFileSync(Path.join(import.meta.dirname, 'written.txt'), 'leaked');",
             '    Assert.true(true);',
             '});',
         ].join('\n'),
@@ -202,22 +177,31 @@ const runs = {
     closesInAfterAll: runPlanted(
         'ClosesInAfterAll',
         [
-            "import * as NodeNet from 'node:net';",
-            'const server = NodeNet.createServer();',
-            "Test.beforeAll(function() { return new Promise<void>(function(resolve) { server.listen(0, '127.0.0.1', resolve); }); });",
-            'Test.afterAll(function() { return new Promise<void>(function(resolve) { server.close(function() { resolve(); }); }); });',
-            "Test.case('a server open while tests run', function() { Assert.true(server.listening); });",
+            "import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/socket/Socket';",
+            'let server: SocketPortServerInterface;',
+            'Test.beforeAll(async function() {',
+            '    const listening = await Socket.serveOnLoopback(function() {});',
+            '    Assert.succeeded(listening);',
+            '    server = listening.server;',
+            '});',
+            'Test.afterAll(async function() { await server?.close(); });',
+            "Test.case('a server open while tests run', async function() {",
+            "    Assert.true(await Socket.answers({ host: '127.0.0.1', port: server.port }, { timeoutInMilliseconds: 1000 }));",
+            '});',
         ].join('\n'),
     ),
     contextUndoes: runPlanted(
         'ContextUndoes',
         [
-            "import * as NodeFileSystem from 'node:fs';",
+            // Checking the former case's directory through File.exists could read false from the case seal alone.
+            "import { existsSync } from 'node:fs';",
+            "import { File } from '@nexus/source/file-system/File';",
+            "import { Path } from '@nexus/source/file-system/Path';",
             "let made = '';",
             "Test.group('a test context', function() {",
             "    Test.case('makes and changes', function(testContext) {",
             '        made = testContext.temporaryDirectory();',
-            "        NodeFileSystem.writeFileSync([made, 'file.txt'].join('/'), 'kept until the test ends');",
+            "        Assert.succeeded(File.write(Path.join(made, 'file.txt'), 'kept until the test ends'));",
             "        testContext.setEnvironmentVariable('NEXUS_PLANTED_HAD', 'changed');",
             "        testContext.setEnvironmentVariable('NEXUS_PLANTED_NEW', 'new');",
             // Run last first: the async one clears what the other set, so the seal finds nothing left.
@@ -227,7 +211,7 @@ const runs = {
             "    Test.case('finds it undone', function() {",
             "        Assert.equal(process.env.NEXUS_PLANTED_HAD, 'had');",
             '        Assert.equal(process.env.NEXUS_PLANTED_NEW, undefined);',
-            '        Assert.false(NodeFileSystem.existsSync(made));',
+            '        Assert.false(existsSync(made));',
             '    });',
             '});',
         ].join('\n'),
@@ -339,7 +323,7 @@ const runs = {
     // Each assertion's proof, a test file kept beside this one rather than planted, since it is long enough to read.
     assertionVerdicts: runTestFile(
         'AssertionVerdicts',
-        NodePath.join(import.meta.dirname, 'tests', 'AssertionVerdicts.ts'),
+        Path.join(import.meta.dirname, 'tests', 'AssertionVerdicts.ts'),
     ),
     registersInsideTest: runPlanted(
         'RegistersInsideTest',
@@ -559,28 +543,28 @@ const runs = {
 void NodeTest.describe('the seal', function() {
     void NodeTest.test('passes a file that leaves nothing behind', async function() {
         const run = await runs.clean;
-        NodeAssert.equal(run.exitCode, 0, run.standardError);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
-        NodeAssert.deepEqual(linesOfType(run, 'Failure'), []);
+        Assert.same(run.exitCode, 0, run.standardError);
+        Assert.same(unitOutcome(run), 'Passed');
+        Assert.equal(linesOfType(run, 'Failure'), []);
     });
 
     void NodeTest.test('fails a file that leaves a timer running', async function() {
         const run = await runs.leaksTimer;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(failureMessages(run), /LeaksTimer\.ts leaked: it left 1 Timeout open/u);
+        Assert.same(run.exitCode, 1);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(failureMessages(run), /LeaksTimer\.ts leaked: it left 1 Timeout open/u);
     });
 
     void NodeTest.test('fails a file that sets an environment variable and leaves it', async function() {
         const run = await runs.setsVariable;
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(failureMessages(run), /set the environment variable NEXUS_PLANTED_SET and didn't remove it/u);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(failureMessages(run), /set the environment variable NEXUS_PLANTED_SET and didn't remove it/u);
     });
 
     void NodeTest.test('fails a file that changes an environment variable and leaves it', async function() {
         const run = await runs.changesVariable;
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(
             failureMessages(run),
             /changed the environment variable NEXUS_PLANTED_HAD and didn't put it back/u,
         );
@@ -588,29 +572,29 @@ void NodeTest.describe('the seal', function() {
 
     void NodeTest.test('fails a file that writes beside itself', async function() {
         const run = await runs.writesBeside;
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(failureMessages(run), /wrote written\.txt beside itself/u);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(failureMessages(run), /wrote written\.txt beside itself/u);
     });
 
     void NodeTest.test('fails a file that holds no test', async function() {
         const run = await runs.holdsNoTest;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.match(failureMessages(run), /the file holds no test/u);
+        Assert.same(run.exitCode, 1);
+        Assert.matches(failureMessages(run), /the file holds no test/u);
     });
 
     void NodeTest.test(
         'a file that imports none of the testing module and runs no test fails in the reporter',
         async function() {
             const run = await runs.importsNothing;
-            NodeAssert.equal(unitOutcome(run), 'Failed');
-            NodeAssert.match(failureMessages(run), /the file holds no test/u);
+            Assert.same(unitOutcome(run), 'Failed');
+            Assert.matches(failureMessages(run), /the file holds no test/u);
         },
     );
 
     void NodeTest.test("runs the file's own afterAll once every test group has ended", async function() {
         const run = await runs.afterAllAfterEveryDescribe;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.deepEqual(
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.equal(
             linesOfType(run, 'UnitEnded').map(function(line) {
                 return fieldOf(line, 'outcome');
             }),
@@ -620,14 +604,14 @@ void NodeTest.describe('the seal', function() {
 
     void NodeTest.test("runs a setup module's afterAll after the file's own, the reverse of setup", async function() {
         const run = await runs.teardownUnwindsInReverse;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
     });
 
     void NodeTest.test(
         'runs afterAll and afterEach hooks last registered first, in a group and at the file',
         async function() {
             const run = await runs.hooksRunLastRegisteredFirst;
-            NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+            Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
         },
     );
 
@@ -635,38 +619,38 @@ void NodeTest.describe('the seal', function() {
         'looks from the first registration, so a variable set as the file loads is not a leak',
         async function() {
             const run = await runs.setsVariableAsItLoads;
-            NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-            NodeAssert.equal(unitOutcome(run), 'Passed');
+            Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+            Assert.same(unitOutcome(run), 'Passed');
         },
     );
 
     void NodeTest.test('lets a file put back as it ends a variable it set as it loaded', async function() {
         const run = await runs.putsBackVariableSetAsItLoads;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test("runs the file's own afterAll before it looks for leaks", async function() {
         const run = await runs.closesInAfterAll;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 });
 
 void NodeTest.describe('registration fails closed', function() {
     void NodeTest.test('a test group that holds no test case fails', async function() {
         const run = await runs.emptyDescribe;
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(failureMessages(run), /Test\.group\('empty'\) holds no test case/u);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(failureMessages(run), /Test\.group\('empty'\) holds no test case/u);
     });
 
     void NodeTest.test(
         'a skip with an empty reason fails the file as it loads, and the reporter says why',
         async function() {
             const run = await runs.emptySkip;
-            NodeAssert.equal(run.exitCode, 1);
-            NodeAssert.equal(unitOutcome(run), 'Failed');
-            NodeAssert.match(
+            Assert.same(run.exitCode, 1);
+            Assert.same(unitOutcome(run), 'Failed');
+            Assert.matches(
                 failureMessages(run),
                 /^the file failed to run: Error: Test\.case\('skipped'\) is skipped with an empty reason/u,
             );
@@ -675,18 +659,18 @@ void NodeTest.describe('registration fails closed', function() {
 
     void NodeTest.test('an async test group fails the run', async function() {
         const run = await runs.asynchronousDescribe;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(failureMessages(run), /has an async body/u);
+        Assert.same(run.exitCode, 1);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(failureMessages(run), /has an async body/u);
     });
 
     void NodeTest.test(
         'a test group whose body throws before any case registers fails the run, saying why',
         async function() {
             const run = await runs.throwsWhileRegistering;
-            NodeAssert.equal(run.exitCode, 1);
-            NodeAssert.equal(unitOutcome(run), 'Failed');
-            NodeAssert.match(
+            Assert.same(run.exitCode, 1);
+            Assert.same(unitOutcome(run), 'Failed');
+            Assert.matches(
                 failureMessages(run),
                 /Test\.case\('computed'\) is named by a value computed as the file runs/u,
             );
@@ -695,21 +679,21 @@ void NodeTest.describe('registration fails closed', function() {
 
     void NodeTest.test('a test registered as the file loads, after an await, runs', async function() {
         const run = await runs.awaitsBeforeLastTest;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test('a test registered inside a running test fails it', async function() {
         const run = await runs.registersInsideTest;
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(failureMessages(run), /Test\.case\('inner'\) was called inside Test\.case\('outer'\)/u);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(failureMessages(run), /Test\.case\('inner'\) was called inside Test\.case\('outer'\)/u);
     });
 
     void NodeTest.test('a test group skipped with its reason skips every case it holds', async function() {
         const run = await runs.skipsDescribeWithReason;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.deepEqual(linesOfType(run, 'Failure'), []);
-        NodeAssert.deepEqual(
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.equal(linesOfType(run, 'Failure'), []);
+        Assert.equal(
             fieldOf(
                 linesOfType(run, 'Count').find(function(line) {
                     return fieldOf(line, 'name') === 'skipped';
@@ -722,16 +706,16 @@ void NodeTest.describe('registration fails closed', function() {
 
     void NodeTest.test("a test group's concurrency runs its cases at once", async function() {
         const run = await runs.runsDescribeConcurrently;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test(
         'a case named by a value computed as the file runs fails the file as it loads',
         async function() {
             const run = await runs.namedByValue;
-            NodeAssert.equal(run.exitCode, 1);
-            NodeAssert.match(
+            Assert.same(run.exitCode, 1);
+            Assert.matches(
                 failureMessages(run),
                 /Test\.case\('holds a queue'\) is named by a value computed as the file runs/u,
             );
@@ -740,17 +724,17 @@ void NodeTest.describe('registration fails closed', function() {
 
     void NodeTest.test('cases named by literals, on one line or several, run', async function() {
         const run = await runs.namedByLiteral;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test(
         'a case named with "should" fails the file as it loads, saying the present tense',
         async function() {
             const run = await runs.namedShould;
-            NodeAssert.equal(run.exitCode, 1);
-            NodeAssert.equal(unitOutcome(run), 'Failed');
-            NodeAssert.match(
+            Assert.same(run.exitCode, 1);
+            Assert.same(unitOutcome(run), 'Failed');
+            Assert.matches(
                 failureMessages(run),
                 /Test\.case\('should hold an item'\)'s name starts with "should"; say what is true, in the present tense/u,
             );
@@ -759,27 +743,27 @@ void NodeTest.describe('registration fails closed', function() {
 
     void NodeTest.test('a case named with a period at its end fails the file as it loads', async function() {
         const run = await runs.namedWithPeriod;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.match(failureMessages(run), /Test\.case\('holds an item\.'\)'s name ends with a period/u);
+        Assert.same(run.exitCode, 1);
+        Assert.matches(failureMessages(run), /Test\.case\('holds an item\.'\)'s name ends with a period/u);
     });
 
     void NodeTest.test('a case named with an ordinary capitalized word fails the file as it loads', async function() {
         const run = await runs.namedWithOrdinaryCapital;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.match(failureMessages(run), /Test\.case\('Holds an item'\)'s name starts with a capital/u);
+        Assert.same(run.exitCode, 1);
+        Assert.matches(failureMessages(run), /Test\.case\('Holds an item'\)'s name starts with a capital/u);
     });
 
     void NodeTest.test('a case named from a name that keeps its case runs', async function() {
         const run = await runs.namedWithCapital;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test("a skip with its reason skips the file's one test", async function() {
         const run = await runs.skipsWithReason;
-        NodeAssert.equal(run.exitCode, 0);
-        NodeAssert.equal(unitOutcome(run), 'Skipped');
-        NodeAssert.deepEqual(
+        Assert.same(run.exitCode, 0);
+        Assert.same(unitOutcome(run), 'Skipped');
+        Assert.equal(
             fieldOf(
                 linesOfType(run, 'Count').find(function(line) {
                     return fieldOf(line, 'name') === 'skipped';
@@ -796,11 +780,11 @@ void NodeTest.describe('the sealed case', function() {
         'fails a case that changes the environment by hand, and puts it back for the next',
         async function() {
             const run = await runs.changesEnvironmentInCase;
-            NodeAssert.equal(run.exitCode, 1);
+            Assert.same(run.exitCode, 1);
             const failures = linesOfType(run, 'Failure');
-            NodeAssert.equal(failures.length, 1, failureMessages(run));
-            NodeAssert.equal(fieldOf(failures[0], 'test'), 'the environment › is changed by hand');
-            NodeAssert.match(
+            Assert.same(failures.length, 1, failureMessages(run));
+            Assert.same(fieldOf(failures[0], 'test'), 'the environment › is changed by hand');
+            Assert.matches(
                 String(fieldOf(failures[0], 'message')),
                 /^the case set the environment variable NEXUS_PLANTED_BY_HAND, outside testContext\.setEnvironmentVariable/u,
             );
@@ -811,41 +795,41 @@ void NodeTest.describe('the sealed case', function() {
         const first = await runs.drawsRandom;
         const again = await runs.drawsRandomAgain;
         const other = await runs.drawsRandomFromAnotherSeed;
-        NodeAssert.match(
+        Assert.matches(
             failureMessages(first),
             /\nrandom: this case drew from its seeded randomness; rerun with NEXUS_TEST_RANDOM_SEED=42/u,
         );
-        NodeAssert.equal(failureMessages(again), failureMessages(first));
-        NodeAssert.notEqual(failureMessages(other), failureMessages(first));
+        Assert.same(failureMessages(again), failureMessages(first));
+        Assert.notSame(failureMessages(other), failureMessages(first));
     });
 });
 
 void NodeTest.describe('concurrent cases', function() {
     void NodeTest.test("run together after the group's sequential cases", async function() {
         const run = await runs.runsConcurrentCasesAfterSequential;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test('outside every group fail the file as it loads', async function() {
         const run = await runs.concurrentOutsideGroup;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.match(failureMessages(run), /is concurrent outside every test group/u);
+        Assert.same(run.exitCode, 1);
+        Assert.matches(failureMessages(run), /is concurrent outside every test group/u);
     });
 
     void NodeTest.test(
         'are refused setEnvironmentVariable, and their failures name the group, not the machinery',
         async function() {
             const run = await runs.setsVariableWhileConcurrent;
-            NodeAssert.equal(run.exitCode, 1);
+            Assert.same(run.exitCode, 1);
             const failures = linesOfType(run, 'Failure');
-            NodeAssert.deepEqual(
+            Assert.equal(
                 failures.map(function(failure) {
                     return fieldOf(failure, 'test');
                 }),
                 ['at once › sets a variable', 'at once › fails on its own'],
             );
-            NodeAssert.match(
+            Assert.matches(
                 failureMessages(run),
                 /setEnvironmentVariable\('NEXUS_PLANTED_AT_ONCE'\) is refused in a case that runs at once/u,
             );
@@ -856,9 +840,9 @@ void NodeTest.describe('concurrent cases', function() {
 void NodeTest.describe('test material', function() {
     void NodeTest.test('is read from tests/, and golden files hold a value or say how it differs', async function() {
         const run = await runs.readsTestFiles;
-        NodeAssert.equal(run.exitCode, 1);
+        Assert.same(run.exitCode, 1);
         const failures = linesOfType(run, 'Failure');
-        NodeAssert.deepEqual(
+        Assert.equal(
             failures.map(function(failure) {
                 return fieldOf(failure, 'test');
             }),
@@ -868,14 +852,14 @@ void NodeTest.describe('test material', function() {
             ],
             failureMessages(run),
         );
-        NodeAssert.match(failureMessages(run), /golden\('Sample'\) differs from tests\/Sample\.golden/u);
-        NodeAssert.match(failureMessages(run), /golden\('Missing'\) failed: tests\/Missing\.golden doesn't exist/u);
+        Assert.matches(failureMessages(run), /golden\('Sample'\) differs from tests\/Sample\.golden/u);
+        Assert.matches(failureMessages(run), /golden\('Missing'\) failed: tests\/Missing\.golden doesn't exist/u);
     });
 
     void NodeTest.test('is written by an update run, which the seal lets stand', async function() {
         const run = await runs.updatesGolden;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 });
 
@@ -883,25 +867,25 @@ void NodeTest.describe('a benchmark', function() {
     void NodeTest.test('loops once in an ordinary run, and fails when its body never loops', async function() {
         const run = await runs.benchmarks;
         const failures = linesOfType(run, 'Failure');
-        NodeAssert.deepEqual(
+        Assert.equal(
             failures.map(function(failure) {
                 return fieldOf(failure, 'test');
             }),
             ['a body that never loops'],
             failureMessages(run),
         );
-        NodeAssert.match(failureMessages(run), /never finished looping/u);
+        Assert.matches(failureMessages(run), /never finished looping/u);
     });
 });
 
 void NodeTest.describe('a table', function() {
     void NodeTest.test('runs each row as a case, a failing row named under the table', async function() {
         const run = await runs.table;
-        NodeAssert.equal(run.exitCode, 1);
+        Assert.same(run.exitCode, 1);
         const failures = linesOfType(run, 'Failure');
-        NodeAssert.equal(failures.length, 1);
-        NodeAssert.equal(fieldOf(failures[0], 'test'), 'doubling › doubles each number › two');
-        NodeAssert.deepEqual(
+        Assert.same(failures.length, 1);
+        Assert.same(fieldOf(failures[0], 'test'), 'doubling › doubles each number › two');
+        Assert.equal(
             linesOfType(run, 'Count').map(function(line) {
                 return [fieldOf(line, 'name'), fieldOf(line, 'value')];
             }),
@@ -915,17 +899,14 @@ void NodeTest.describe('a table', function() {
 
     void NodeTest.test('with no row fails the file as it loads', async function() {
         const run = await runs.tableWithoutRows;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.match(
-            failureMessages(run),
-            /Test\.table\('doubles each number'\) has no row, so it judges nothing/u,
-        );
+        Assert.same(run.exitCode, 1);
+        Assert.matches(failureMessages(run), /Test\.table\('doubles each number'\) has no row, so it judges nothing/u);
     });
 
     void NodeTest.test('with two rows named alike fails the file as it loads', async function() {
         const run = await runs.tableWithRowsNamedAlike;
-        NodeAssert.equal(run.exitCode, 1);
-        NodeAssert.match(failureMessages(run), /has two rows named 'one'/u);
+        Assert.same(run.exitCode, 1);
+        Assert.matches(failureMessages(run), /has two rows named 'one'/u);
     });
 });
 
@@ -934,23 +915,23 @@ void NodeTest.describe('a failed assertion', function() {
         "fails the case when the code that called it swallows its throw, at the assertion's own line",
         async function() {
             const run = await runs.swallowedByCaller;
-            NodeAssert.equal(run.exitCode, 1);
-            NodeAssert.equal(unitOutcome(run), 'Failed');
+            Assert.same(run.exitCode, 1);
+            Assert.same(unitOutcome(run), 'Failed');
             const failures = linesOfType(run, 'Failure');
-            NodeAssert.equal(failures.length, 1);
-            NodeAssert.match(
+            Assert.same(failures.length, 1);
+            Assert.matches(
                 String(fieldOf(failures[0], 'message')),
                 /^Assert\.equal failed: the values differ\nexpected: 3\ncame: {5}2\nThe assertion's throw was caught/u,
             );
             // The planted source's fourth line, the Assert.equal, after the two import lines.
-            NodeAssert.equal(fieldOf(failures[0], 'line'), 6);
+            Assert.same(fieldOf(failures[0], 'line'), 6);
         },
     );
 
     void NodeTest.test("fails the case when the case's own catch swallows it", async function() {
         const run = await runs.swallowedInCase;
-        NodeAssert.equal(unitOutcome(run), 'Failed');
-        NodeAssert.match(
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(
             failureMessages(run),
             /^Assert\.true failed: the condition is false\nreason: caught by the case/u,
         );
@@ -960,8 +941,8 @@ void NodeTest.describe('a failed assertion', function() {
         'is judged, not swallowed, when Assert.throws or Assert.rejects holds it to failing',
         async function() {
             const run = await runs.judgedByThrows;
-            NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-            NodeAssert.equal(unitOutcome(run), 'Passed');
+            Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+            Assert.same(unitOutcome(run), 'Passed');
         },
     );
 });
@@ -969,17 +950,17 @@ void NodeTest.describe('a failed assertion', function() {
 void NodeTest.describe('the test context', function() {
     void NodeTest.test('undoes its directory and variables when the test ends', async function() {
         const run = await runs.contextUndoes;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.equal(unitOutcome(run), 'Passed');
+        Assert.same(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+        Assert.same(unitOutcome(run), 'Passed');
     });
 
     void NodeTest.test(
         "fails the case when a fake's method it wasn't given is called, even when the caller catches it",
         async function() {
             const run = await runs.fakeOfRefusesCaught;
-            NodeAssert.equal(run.exitCode, 1);
-            NodeAssert.equal(unitOutcome(run), 'Failed');
-            NodeAssert.match(
+            Assert.same(run.exitCode, 1);
+            Assert.same(unitOutcome(run), 'Failed');
+            Assert.matches(
                 failureMessages(run),
                 /^`claude\.stream` was called, and the fake doesn't have it\nThe assertion's throw was caught/u,
             );
@@ -991,21 +972,21 @@ void NodeTest.describe('the reporter', function() {
     void NodeTest.test('says where a failed assertion failed, its path of names and how to rerun it', async function() {
         const run = await runs.failsAssertion;
         const failures = linesOfType(run, 'Failure');
-        NodeAssert.equal(failures.length, 1);
+        Assert.same(failures.length, 1);
         const failure = failures[0];
-        NodeAssert.equal(fieldOf(failure, 'test'), 'a group › a failing test');
-        NodeAssert.match(String(fieldOf(failure, 'file')), /FailsAssertion\.ts$/u);
+        Assert.same(fieldOf(failure, 'test'), 'a group › a failing test');
+        Assert.matches(String(fieldOf(failure, 'file')), /FailsAssertion\.ts$/u);
         // The planted source's second line, after the two import lines.
-        NodeAssert.equal(fieldOf(failure, 'line'), 4);
-        NodeAssert.match(
+        Assert.same(fieldOf(failure, 'line'), 4);
+        Assert.matches(
             String(fieldOf(failure, 'message')),
             /^Assert\.equal failed: the values differ\nexpected: 3\ncame: {5}2$/u,
         );
-        NodeAssert.match(
+        Assert.matches(
             String(fieldOf(failure, 'rerun')),
             /^node --import tsx --test --test-name-pattern=a failing test .*FailsAssertion\.ts$/u,
         );
-        NodeAssert.deepEqual(
+        Assert.equal(
             linesOfType(run, 'Count').map(function(line) {
                 return [fieldOf(line, 'name'), fieldOf(line, 'value')];
             }),
@@ -1019,19 +1000,23 @@ void NodeTest.describe('the reporter', function() {
 });
 
 void NodeTest.describe('each assertion', function() {
-    void NodeTest.test('fails what it must and passes what it may, in a run of its own', async function() {
-        const run = await runs.assertionVerdicts;
-        NodeAssert.equal(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
-        NodeAssert.deepEqual(linesOfType(run, 'Failure'), []);
-        NodeAssert.deepEqual(
-            linesOfType(run, 'Count').map(function(line) {
-                return [fieldOf(line, 'name'), fieldOf(line, 'value')];
-            }),
-            [
-                ['tests', 13],
-                ['failed', 0],
-                ['skipped', 0],
-            ],
-        );
-    });
+    // The runner judges the assertion library's own verdicts, so a broken assertion cannot pass itself.
+    void NodeTest.test(
+        'fails what it must and passes what it may, in a run of its own',
+        async function(context: NodeTest.TestContext) {
+            const run = await runs.assertionVerdicts;
+            context.assert.strictEqual(run.exitCode, 0, `${failureMessages(run)}\n${run.standardError}`);
+            context.assert.deepStrictEqual(linesOfType(run, 'Failure'), []);
+            context.assert.deepStrictEqual(
+                linesOfType(run, 'Count').map(function(line) {
+                    return [fieldOf(line, 'name'), fieldOf(line, 'value')];
+                }),
+                [
+                    ['tests', 13],
+                    ['failed', 0],
+                    ['skipped', 0],
+                ],
+            );
+        },
+    );
 });

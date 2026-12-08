@@ -17,6 +17,7 @@
 
 // Dependencies - Nexus
 import { TerminalColor, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { timeFromNow } from '@nexus/source/time/FormatTime';
 
 // The space between table columns.
@@ -213,7 +214,7 @@ export function commandLineInterfaceTable<RowType>(
 
 // A value as indented JSON on its own lines, for a command's `--json` output
 export function commandLineInterfaceJson(value: unknown): void {
-    console.log(JSON.stringify(value, null, 2));
+    console.log(encodeJson(value, null, 2));
 }
 
 // How long ago a moment was, compact ("3h"), or empty when there is no moment to measure

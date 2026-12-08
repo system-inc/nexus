@@ -3,13 +3,12 @@
 // variable changed and not put back, or with a file added or removed beside it, where only its temporary directories
 // may be written.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 
 // What the process held when the file began.
 export interface TestSealSnapshotInterface {
@@ -46,7 +45,7 @@ function environmentEntries(): Map<string, string | undefined> {
 function pathsUnder(directory: string): Set<string> {
     const paths = new Set<string>();
     const walk = function(relative: string): void {
-        const listing = requireSuccessOutcome(Directory.list(NodePath.join(directory, relative)));
+        const listing = requireSuccessOutcome(Directory.list(Path.join(directory, relative)));
         for(const entry of listing.entries) {
             if(entry.name === 'node_modules' || entry.name === '.git') {
                 continue;
@@ -68,7 +67,7 @@ function testFileDirectory(testFile: string | undefined): string | undefined {
         return undefined;
     }
     const status = File.status(testFile);
-    return status.outcome === 'Success' && status.type === 'File' ? NodePath.dirname(testFile) : undefined;
+    return status.outcome === 'Success' && status.type === 'File' ? Path.directory(testFile) : undefined;
 }
 
 // What the process holds now, with the directory of testFile watched for files added or removed.
@@ -94,12 +93,6 @@ function resourceLeaks(snapshot: TestSealSnapshotInterface): string[] {
     return leaks;
 }
 
-function wait(milliseconds: number): Promise<void> {
-    return new Promise(function(resolve) {
-        setTimeout(resolve, milliseconds);
-    });
-}
-
 // Everything the file left behind, in words, and an empty list for a file that left nothing. Handles get a moment to
 // close first. A variable may end as the snapshot held it or, when given, as acceptedEnvironment held it: a file that
 // set one as it loaded may leave it so, or put it back as it began. A path in acceptedPaths, absolute, may be written:
@@ -111,7 +104,7 @@ export async function testSealLeaks(
 ): Promise<string[]> {
     let resources = resourceLeaks(snapshot);
     for(let waited = 0; waited < settlingMilliseconds && resources.length > 0; waited += settlingPollMilliseconds) {
-        await wait(settlingPollMilliseconds);
+        await delay(settlingPollMilliseconds);
         resources = resourceLeaks(snapshot);
     }
     const leaks = [...resources];
@@ -141,7 +134,7 @@ export async function testSealLeaks(
             if(
                 !snapshot.files.has(path) &&
                 acceptedPaths?.has(
-                    requireSuccessOutcome(File.realPath(NodePath.join(snapshot.watchedDirectory, path))).realPath,
+                    requireSuccessOutcome(File.realPath(Path.join(snapshot.watchedDirectory, path))).realPath,
                 ) !== true
             ) {
                 leaks.push(`wrote ${path} beside itself, outside its temporary directories`);

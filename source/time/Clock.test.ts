@@ -1,22 +1,21 @@
 // Holds the machine's clock to running work after its delay, a delay past the longest one timer holds included.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import { SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
 
 // The module under test, by its path, for a child to import.
-const clockModule = NodePath.join(import.meta.dirname, 'Clock.ts');
+const clockModule = Path.join(import.meta.dirname, 'Clock.ts');
 
 // Runs a child that schedules work a minute off on the clock named, and answers what it wrote before it ended, or how
 // it failed. The run's own bound stops a child that waits the minute out.
 function scheduleInChild(clock: 'SystemClock' | 'UnheldSystemClock', delayInMilliseconds: number): string {
     const script =
-        `import { ${clock} } from ${JSON.stringify(clockModule)};\n` +
+        `import { ${clock} } from ${encodeJson(clockModule)};\n` +
         "process.on('exit', () => process.stdout.write('ended'));\n" +
         `${clock}.schedule(() => process.stdout.write('ran '), ${String(delayInMilliseconds)});\n`;
     const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
@@ -79,7 +78,7 @@ Test.group('UnheldSystemClock', function() {
     Test.case('runs work when something else holds the process past its delay', function() {
         // SystemClock's later work holds the process, so the unheld work, due first, still runs.
         const script =
-            `import { SystemClock, UnheldSystemClock } from ${JSON.stringify(clockModule)};\n` +
+            `import { SystemClock, UnheldSystemClock } from ${encodeJson(clockModule)};\n` +
             "UnheldSystemClock.schedule(() => process.stdout.write('unheld '), 5);\n" +
             "SystemClock.schedule(() => process.stdout.write('held'), 100);\n";
         const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {

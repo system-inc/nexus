@@ -465,19 +465,19 @@ const allowedUppercaseTokens = new Set([
     'BPE', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'CGO', // `WASI` is the WebAssembly System Interface and `CGO` is Go's C bridge (cgo); each is an acronym read letter by letter, so names like AsciiWasi, WasiCwd and CgoCppFlags split at them.
     'CHI', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'CIDR', // classless inter-domain routing, in Scratchpad's notes (#7ty3gce)
+    'CIDR', // classless inter-domain routing
     'CIE', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'COCO', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'COW', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'DIP', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'EDU', // Unitree's product name for its developer edition robots (R1 `EDU`, G1 `EDU`), spelled in capitals by the maker
-    'ETF', // exchange-traded fund, in Scratchpad's notes (#7ty3gce)
+    'ETF', // exchange-traded fund
     'GELU', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'GFCI', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'HUD', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'IME', // input method editor, in Scratchpad's notes (#7ty3gce)
+    'IME', // input method editor
     'JAX', // `MIDI` is the musical instrument protocol and `JAX` is Google's numerical library, both proper acronyms
-    'KVO', // key-value observing, in Scratchpad's notes (#7ty3gce)
+    'KVO', // key-value observing
     'LAB', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'LAN', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'LAPACK', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
@@ -487,13 +487,13 @@ const allowedUppercaseTokens = new Set([
     'MPJPE', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'NIOQUIC', // Protocol and library names whose capitals are their own: `QUIC` (RFC 9000) and `ALPN` (RFC 7301) are IETF protocol acronyms, and `NIOQUIC` is the name of Apple's swift-nio-quic module
     'NVIDIA', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'NYSE', // New York Stock Exchange, in Scratchpad's notes (#7ty3gce)
+    'NYSE', // New York Stock Exchange
     'OBS', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'OLED', // organic light emitting diode, in Scratchpad's notes (#7ty3gce)
+    'OLED', // organic light emitting diode
     'PIP', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'QUIC', // Protocol and library names whose capitals are their own: `QUIC` (RFC 9000) and `ALPN` (RFC 7301) are IETF protocol acronyms, and `NIOQUIC` is the name of Apple's swift-nio-quic module
     'RANSAC', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'RGA', // replicated growable array, in Scratchpad's notes (#7ty3gce)
+    'RGA', // replicated growable array
     'RMA', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'SAN', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'SEGV', // the signal name a segmentation fault is reported under by AddressSanitizer and POSIX
@@ -512,7 +512,7 @@ const allowedUppercaseTokens = new Set([
     'WHATWG', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'XNNPACK', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
     'XYZ', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'YATA', // Yet Another Transformation Approach, in Scratchpad's notes (#7ty3gce)
+    'YATA', // Yet Another Transformation Approach
     'ZAP', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
 ]);
 
@@ -651,16 +651,10 @@ function maskIndentedCodeBlocks(text: string): string {
 }
 
 /*
- * Blank a double-quoted phrase that a comment's reflow split across a line break. A comment wraps like
- * prose, so `"the caller's job and you must NOT"` can end up with its opening half on one line and its
- * closing half behind the next line's gutter, and the capitals inside a quote the writer closed then read
- * as shouting.
- *
- * Runs after the one-line pass, which pairs every two quotes sharing a line, so each line holds at most
- * one quote by now. Only those leftovers pair, and only across one wrap: the leftover on a line with the
- * leftover on the very next line. Pairing freely across lines would let a stray inch mark (`a 5" board`)
- * open a span that eats a later quote's opening; confined this way, the pass can only blank text. This is
- * cohere's `maskWrappedDoubleQuotes` in shouting.go, so both engines read one comment alike (#dhaawhz).
+ * Reflow can split a double-quoted phrase across two comment lines. After the single-line pass,
+ * only unmatched quotes remain. Pair them across adjacent lines so capitals inside the wrapped
+ * phrase stay masked. Limiting the match to one line break keeps a stray inch mark (`a 5" board`)
+ * from masking a later paragraph. Cohere's maskWrappedDoubleQuotes follows the same rule.
  */
 function maskWrappedDoubleQuotes(text: string): string {
     if(!text.includes('\n') || (text.match(/"/g) ?? []).length < 2) return text;

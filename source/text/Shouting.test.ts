@@ -79,7 +79,7 @@ Test.group('maskCodeAndCommands', function() {
         Assert.doesNotContain(maskCodeAndCommands("use 'RENAME COLUMN' here"), 'RENAME');
     });
 
-    // A double-quoted phrase a comment wrapped onto the next line is still a quote, as cohere reads it (#dhaawhz)
+    // A line wrap inside a quoted phrase keeps that phrase masked.
     Test.case('masks a double-quoted phrase that wraps onto the next line', function() {
         const body = '"the caller\'s job\n * and you must NOT" still cannot pair';
         const masked = maskCodeAndCommands(body);
@@ -98,8 +98,7 @@ Test.group('maskCodeAndCommands', function() {
         Assert.contains(maskCodeAndCommands('RENAME COLUMN here'), 'RENAME');
     });
 
-    // An indented code block is code, like a fence: a sandbox command's environment variables
-    // survive byte for byte (#vy055vj). Masking is by position, so the check is that they vanish.
+    // Masking an indented code block preserves character offsets for diagnostics in the surrounding prose.
     Test.case('masks an indented code block after a blank line', function() {
         const body =
             'Run it sandboxed:\n\n    TMPDIR=$HOME/tmp sandbox-exec -f profile.sb node run.mjs\n\tHOME=/x TMPDIR=/y\n';

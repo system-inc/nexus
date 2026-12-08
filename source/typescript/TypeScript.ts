@@ -1,9 +1,7 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { decodeJsonc } from '@nexus/source/structured-text/json/Jsonc';
 
 /**
@@ -23,7 +21,7 @@ import { decodeJsonc } from '@nexus/source/structured-text/json/Jsonc';
  * (`--tsconfig=<path>` for esbuild, `--tsconfig <path>` for wrangler).
  */
 export function resolveProjectTypeScriptConfiguration(): string | undefined {
-    const projectTypeScriptConfiguration = NodePath.resolve('tsconfig.json');
+    const projectTypeScriptConfiguration = Path.absolute('tsconfig.json', process.cwd());
     return File.exists(projectTypeScriptConfiguration) ? projectTypeScriptConfiguration : undefined;
 }
 
@@ -67,13 +65,13 @@ export function readTypeScriptConfigurationPathAliases(typeScriptConfigurationFi
         return [];
     }
 
-    const decodeOutcome = decodeJsonc<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
+    const parseOutcome = decodeJsonc<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
         fileText.text,
         typeScriptConfigurationFile,
     );
-    if(decodeOutcome.outcome === 'Invalid') return [];
+    if(parseOutcome.outcome === 'Invalid') return [];
 
-    const paths = decodeOutcome.value.compilerOptions?.paths ?? {};
+    const paths = parseOutcome.value.compilerOptions?.paths ?? {};
     const aliasPrefixes: string[] = [];
     for(const [alias, targets] of Object.entries(paths)) {
         // A prefix alias ends in `/*`; an exact-match alias names one module and has no prefix.

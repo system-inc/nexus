@@ -1,18 +1,16 @@
 // Holds requireSuccessOutcome to the success it answers and the failure it throws, with a real call and literals.
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { isBug } from '@nexus/source/errors/Bug';
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('requireSuccessOutcome', function() {
     Test.case('answers the very success it was given, its fields typed', function(testContext) {
-        const path = NodePath.join(testContext.temporaryDirectory(), 'Present.txt');
+        const path = Path.join(testContext.temporaryDirectory(), 'Present.txt');
         Assert.succeeded(File.write(path, 'here'));
 
         const read = File.readText(path);
@@ -24,7 +22,7 @@ Test.group('requireSuccessOutcome', function() {
     Test.case(
         "throws an OutcomeFailureError with the failure's message, carrying the failure itself",
         function(testContext) {
-            const path = NodePath.join(testContext.temporaryDirectory(), 'Absent.txt');
+            const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
             const read = File.readText(path);
 
             const thrown = Assert.throws(

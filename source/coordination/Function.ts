@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { type ClockInterface, type ClockTimerInterface, SystemClock } from '@nexus/source/time/Clock';
+
 /**
  * A delayed-until-idle function, callable like the function it wraps, carrying two controls for
  * settling the pending invocation manually.
@@ -32,17 +35,18 @@ export interface DelayedUntilIdleFunctionInterface<T extends (...functionArgumen
 export function createDelayedUntilIdleFunction<T extends (...functionArguments: never[]) => void>(
     functionToInvoke: T,
     idleDelayInMilliseconds: number,
+    clock: ClockInterface = SystemClock,
 ): DelayedUntilIdleFunctionInterface<T> {
     // These two are the entire state machine, shared by the wrapper, the timer body, flush, and cancel.
     // timeoutHandle is non-null exactly when an invocation is pending, and pendingArguments carries what
     // that invocation would receive. They move in lockstep, so any path that ends the pending invocation
     // (timer fire, flush, cancel) must clear both.
-    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    let timeoutHandle: ClockTimerInterface | null = null;
     let pendingArguments: Parameters<T> | null = null;
 
     function clearPendingTimeout() {
         if(timeoutHandle !== null) {
-            clearTimeout(timeoutHandle);
+            timeoutHandle.cancel();
             timeoutHandle = null;
         }
     }
@@ -52,7 +56,7 @@ export function createDelayedUntilIdleFunction<T extends (...functionArguments: 
         // arguments
         clearPendingTimeout();
         pendingArguments = executedFunctionArguments;
-        timeoutHandle = setTimeout(function() {
+        timeoutHandle = clock.schedule(function() {
             // Snapshot and null the state before invoking, so the slot is empty while functionToInvoke
             // runs. If the wrapped function synchronously schedules a fresh call (rare, but possible
             // when the side effect feeds back into the same input) that call lands in a clean slot
@@ -99,9 +103,10 @@ export function createDelayedUntilIdleFunction<T extends (...functionArguments: 
 export function createDelayedFunction<T extends (...functionArguments: never[]) => void>(
     functionToInvoke: T,
     delayInMilliseconds: number,
+    clock: ClockInterface = SystemClock,
 ): (...functionToInvokeArguments: Parameters<T>) => void {
     return function delayed(...executedFunctionArguments: Parameters<T>) {
-        setTimeout(function() {
+        clock.schedule(function() {
             functionToInvoke(...executedFunctionArguments);
         }, delayInMilliseconds);
     };
@@ -147,13 +152,14 @@ export function noOperation(): void {
 export function createThrottledFunction<T extends (...functionArguments: never[]) => void>(
     functionToInvoke: T,
     throttleIntervalInMilliseconds: number,
+    clock: ClockInterface = SystemClock,
 ): (...functionToInvokeArguments: Parameters<T>) => void {
     let isThrottled = false;
     return function throttled(...executedFunctionArguments: Parameters<T>) {
         if(!isThrottled) {
             functionToInvoke(...executedFunctionArguments);
             isThrottled = true;
-            setTimeout(function() {
+            clock.schedule(function() {
                 isThrottled = false;
             }, throttleIntervalInMilliseconds);
         }

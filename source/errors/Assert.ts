@@ -14,7 +14,9 @@
  */
 
 // Dependencies - Nexus
+import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { recordIfBug } from '@nexus/source/errors/Bug';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { describeValue } from '@nexus/source/text/ValueDescription';
 import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 
@@ -33,15 +35,9 @@ export class AssertionError extends Error {
 /*
  * Where Node is there, the async context of "a collector is listening": every assertion that fails inside work run
  * by collectAssertionFailures is told to its listener before it throws, however deep in the code it failed and
- * whatever caught it after. Read through process.getBuiltinModule, so no bundle for a browser has a Node module to
- * resolve.
+ * whatever caught it after. Browsers can load assertions without a Node context.
  */
-const asyncHooks =
-    typeof process === 'object' && typeof process.getBuiltinModule === 'function'
-        ? process.getBuiltinModule('node:async_hooks')
-        : undefined;
-const collectors =
-    asyncHooks === undefined ? undefined : new asyncHooks.AsyncLocalStorage<(failure: AssertionError) => void>();
+const collectors = AsynchronousContext.ifAvailable<(failure: AssertionError) => void>();
 
 // Runs work with every assertion that fails inside it, and everything it awaits, told to listener as it fails. Where
 // Node isn't there, the work runs with nothing told.
@@ -54,7 +50,7 @@ export function collectAssertionFailures<Result>(
 
 // Tells the failure to whoever is collecting, then throws it.
 function failed(failure: AssertionError): never {
-    collectors?.getStore()?.(failure);
+    collectors?.get()?.(failure);
     throw failure;
 }
 
@@ -370,7 +366,7 @@ function pathText(path: ShapePathType): string {
             text += `[${String(key)}]`;
         }
         else {
-            text += identifierPattern.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`;
+            text += identifierPattern.test(key) ? `.${key}` : `[${encodeJson(key)}]`;
         }
     }
     return text;

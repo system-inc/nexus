@@ -2,11 +2,10 @@
 // errorCauseWithoutPath to the cause Node writes with its code and path taken off. The real error comes from
 // process.chdir, which throws Node's own system error for a directory that isn't there, as File never throws one.
 
-// Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
+import { Path } from '@nexus/source/file-system/Path';
+import { Machine } from '@nexus/source/system/Machine';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Assert } from '@nexus/source/errors/Assert';
 import {
     errorCauseWithoutPath,
@@ -16,7 +15,11 @@ import {
 import { Test } from '@nexus/source/testing/Test';
 
 // The directory a change below is refused on, under a directory that isn't there.
-const missingPath = NodePath.join(NodeOperatingSystem.tmpdir(), 'nexus-error-number-exception-missing', 'directory');
+const missingPath = Path.join(
+    requireSuccessOutcome(Machine.temporaryDirectory()).path,
+    'nexus-error-number-exception-missing',
+    'directory',
+);
 
 // Changes the working directory to one that isn't there, which Node refuses with its own system error.
 function changeToMissingDirectory(): void {

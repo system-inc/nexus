@@ -19,12 +19,11 @@
  */
 
 // Dependencies - Node
-import * as NodeAsyncHooks from 'node:async_hooks';
-import * as NodePath from 'node:path';
 import * as NodeTest from 'node:test';
 import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
+import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
 import { recordIfBug } from '@nexus/source/errors/Bug';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -32,7 +31,10 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
 import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import { Path } from '@nexus/source/file-system/Path';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
+import { randomIntegerBelow } from '@nexus/source/security/random/Random';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
@@ -119,11 +121,11 @@ export class TestContext {
             );
         }
         const path = this.testFilePath(`${name}.golden`, 'golden');
-        const text = typeof value === 'string' ? value : `${JSON.stringify(value, undefined, 4)}\n`;
+        const text = typeof value === 'string' ? value : `${encodeJson(value, undefined, 4)}\n`;
         if(process.env[updateGoldenVariable] === '1') {
             requireSuccessOutcome(File.write(path, text, { createDirectories: true }));
             goldenWrites.add(requireSuccessOutcome(File.realPath(path)).realPath);
-            goldenWrites.add(requireSuccessOutcome(File.realPath(NodePath.dirname(path))).realPath);
+            goldenWrites.add(requireSuccessOutcome(File.realPath(Path.directory(path))).realPath);
             return;
         }
         if(File.missing(path)) {
@@ -148,7 +150,7 @@ export class TestContext {
         if(name === '' || name === '.' || name === '..' || /[/\\]/u.test(name)) {
             throw new Error(`${method}('${name}') takes a file's name in tests/, never a path`);
         }
-        return NodePath.join(NodePath.dirname(this.testFile), 'tests', name);
+        return Path.join(Path.directory(this.testFile), 'tests', name);
     }
 
     /*
@@ -313,7 +315,7 @@ const concurrentCaseLimit = Machine.processorCount();
 function runRandomSeed(): number {
     const given = process.env[randomSeedVariable];
     if(given === undefined) {
-        return crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+        return randomIntegerBelow(0x1_0000_0000);
     }
     const seed = Number(given);
     if(!/^\d+$/u.test(given) || seed > 0xff_ff_ff_ff) {
@@ -342,7 +344,7 @@ interface RunningTestInterface {
 // Holds the running test inside its body and everything the body awaits, so a registration made from inside a test is
 // told apart from one a file makes while an earlier test runs, as a file that awaits before its last test does, and so
 // a failed assertion is recorded on the case it failed in.
-const runningTest = new NodeAsyncHooks.AsyncLocalStorage<RunningTestInterface>();
+const runningTest = new AsynchronousContext<RunningTestInterface>();
 
 // Whether a value is a promise or any other thenable, read without assuming its shape.
 function isThenable(value: unknown): boolean {
@@ -352,7 +354,7 @@ function isThenable(value: unknown): boolean {
     return typeof Reflect.get(value, 'then') === 'function';
 }
 
-// A thrown value as an Error: the Error itself, or one saying what was thrown when it wasn't an Error.
+// Native inspection honors a thrown object's custom redaction when it appears in a Node test diagnostic.
 function thrownAsError(thrown: unknown): Error {
     return thrown instanceof Error
         ? thrown
@@ -417,7 +419,7 @@ async function closeOneFileSeal(seal: FileSealInterface): Promise<string | undef
     const firstError = await runHooksInReverse(seal.afterAllHooks);
     const leaks = await testSealLeaks(sealBaseline, seal.environmentBeforeLoad, goldenWrites);
     sealBaseline = takeTestSealSnapshot(seal.testFile);
-    const name = seal.testFile === undefined ? 'the file' : NodePath.basename(seal.testFile);
+    const name = seal.testFile === undefined ? 'the file' : Path.name(seal.testFile);
     if(firstError !== undefined) {
         return `${name}'s afterAll failed: ${thrownAsError(firstError).message}`;
     }
@@ -433,7 +435,7 @@ async function closeOneFileSeal(seal: FileSealInterface): Promise<string | undef
     // In a process files share, a seal can look while another file's tests run, so a leak is said as one of theirs;
     // run each alone under `node --test` to find which, as the commit gate runs these files.
     const sharing = fileSeals.map(function(fileSealOfProcess) {
-        return fileSealOfProcess.testFile === undefined ? 'a file' : NodePath.basename(fileSealOfProcess.testFile);
+        return fileSealOfProcess.testFile === undefined ? 'a file' : Path.name(fileSealOfProcess.testFile);
     });
     return `one of the test files sharing this process (${sharing.join(', ')}) leaked: it ${leaks.join('; it ')}`;
 }
@@ -554,8 +556,8 @@ function projectRootOf(testFile: string | undefined): string {
         return known;
     }
     const root =
-        Directory.findNearestAncestor(NodePath.dirname(testFile), function(directory) {
-            return File.exists(NodePath.join(directory, '.git'));
+        Directory.findNearestAncestor(Path.directory(testFile), function(directory) {
+            return File.exists(Path.join(directory, '.git'));
         }) ?? process.cwd();
     projectRoots.set(testFile, root);
     return root;
@@ -574,7 +576,7 @@ function caseFileSystemPolicy(
     const projectRoot = projectRootOf(testFile);
     const goldenFolders =
         process.env[updateGoldenVariable] === '1' && testFile !== undefined
-            ? [NodePath.join(NodePath.dirname(testFile), 'tests')]
+            ? [Path.join(Path.directory(testFile), 'tests')]
             : [];
     return {
         caseName: name,
@@ -650,7 +652,7 @@ function group(name: string, optionsOrBody: TestGroupOptionsInterface | (() => v
     if(options.skip !== undefined && options.skip.trim() === '') {
         throw new Error(`Test.group('${name}') is skipped with an empty reason; say why it is skipped`);
     }
-    const insideTest = runningTest.getStore();
+    const insideTest = runningTest.get();
     if(insideTest !== undefined) {
         throw new Error(
             `Test.group('${name}') was called inside Test.case('${insideTest.name}'); register every test case as the file loads`,
@@ -781,7 +783,7 @@ function testCaseNameProblem(name: string): string | undefined {
 
 // Refuses a registration made from inside a running test case: every case is registered as its file loads.
 function refuseInsideTest(registration: string): void {
-    const insideTest = runningTest.getStore();
+    const insideTest = runningTest.get();
     if(insideTest !== undefined) {
         throw new Error(
             `${registration} was called inside Test.case('${insideTest.name}'); register every test case as the file loads`,

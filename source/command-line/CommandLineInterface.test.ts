@@ -1,7 +1,3 @@
-// Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import {
     CommandLineInterface,
@@ -13,6 +9,9 @@ import {
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { Program } from '@nexus/source/system/Program';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestFakeType } from '@nexus/source/testing/TestFake';
@@ -215,13 +214,13 @@ Test.group('declaredCommand', function() {
  * handed to runCommandLineInterface as the file loads. Beside it, a script that only imports it.
  */
 function commandLineScripts(directory: string): { readonly commandLine: string; readonly importer: string } {
-    const commandLine = NodePath.join(directory, 'ProbeCommandLineInterface.ts');
-    const importer = NodePath.join(directory, 'Importer.ts');
-    const commandLineInterfaceModule = NodePath.join(import.meta.dirname, 'CommandLineInterface.ts');
+    const commandLine = Path.join(directory, 'ProbeCommandLineInterface.ts');
+    const importer = Path.join(directory, 'Importer.ts');
+    const commandLineInterfaceModule = Path.join(import.meta.dirname, 'CommandLineInterface.ts');
     Assert.succeeded(
         File.write(
             commandLine,
-            `import { CommandLineInterface, runCommandLineInterface } from ${JSON.stringify(commandLineInterfaceModule)};\n` +
+            `import { CommandLineInterface, runCommandLineInterface } from ${encodeJson(commandLineInterfaceModule)};\n` +
                 'class ProbeCommandLineInterface extends CommandLineInterface {\n' +
                 "    title = 'Probe';\n" +
                 "    commands = { check: { description: 'prints that it ran', run() { console.log('ran'); } } };\n" +
@@ -239,11 +238,9 @@ function runNode(nodeArguments: readonly string[]): {
     readonly error: string;
     readonly exitCode: number | null;
 } {
-    const result = NodeChildProcess.spawnSync(process.execPath, ['--import', 'tsx', ...nodeArguments], {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        encoding: 'utf8',
-    });
-    return { output: result.stdout, error: result.stderr, exitCode: result.status };
+    const result = Program.run(process.execPath, ['--import', 'tsx', ...nodeArguments]);
+    Assert.succeeded(result);
+    return { output: result.standardOutput, error: result.standardError, exitCode: result.exitCode };
 }
 
 Test.group('runCommandLineInterface', function() {

@@ -1,9 +1,8 @@
-// Dependencies - Node
-import * as NodePath from 'node:path';
-
 // Dependencies - Nexus
 import { backoff, backoffNext, delay, randomDelay, waitUntil } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
@@ -24,7 +23,7 @@ function randomAnsweringInTurn(values: readonly number[]): () => number {
 }
 
 // The module under test, by its path, for a child to import.
-const delayModule = NodePath.join(import.meta.dirname, 'Delay.ts');
+const delayModule = Path.join(import.meta.dirname, 'Delay.ts');
 
 Test.group('delay', function() {
     Test.case('settles once its time has passed on the clock given in its options', async function(testContext) {
@@ -96,7 +95,7 @@ Test.group('delay', function() {
         // A child that waits a minute without holding the process ends at once, before the line after the wait runs. The
         // wait isn't awaited at the top level, where Node would end with 13 for an await it never settled.
         const script =
-            `import { delay } from ${JSON.stringify(delayModule)};\n` +
+            `import { delay } from ${encodeJson(delayModule)};\n` +
             "process.on('exit', () => process.stdout.write('ended'));\n" +
             "void delay(60_000, { holdsProcess: false }).then(() => process.stdout.write('waited'));\n";
         const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {

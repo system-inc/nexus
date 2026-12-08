@@ -7,6 +7,9 @@
  * `AbortController`, a resolver's `cancel`) stops it once the timeout rejects.
  */
 
+// Dependencies - Nexus
+import { type ClockInterface, type ClockTimerInterface, SystemClock } from '@nexus/source/time/Clock';
+
 /**
  * Settles as the promise settles, with its value or its own error, unless the timeout passes first, in
  * which case it rejects saying what it was waiting for. Its timer is cleared the moment the promise
@@ -19,6 +22,7 @@ export function promiseWithTimeout<Value>(
     promise: Promise<Value>,
     timeoutInMilliseconds: number,
     description: string,
+    clock: ClockInterface = SystemClock,
 ): Promise<Value> {
     if(!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0) {
         throw new RangeError(
@@ -26,13 +30,13 @@ export function promiseWithTimeout<Value>(
         );
     }
     // A promise's executor runs at once, so the timer is set before the race starts and the finally can clear it
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ClockTimerInterface | undefined;
     const timeout = new Promise<never>(function(resolveNever, reject) {
-        timer = setTimeout(function() {
+        timer = clock.schedule(function() {
             reject(new Error(`Timed out after ${timeoutInMilliseconds} ms waiting for ${description}`));
         }, timeoutInMilliseconds);
     });
     return Promise.race([promise, timeout]).finally(function() {
-        clearTimeout(timer);
+        timer?.cancel();
     });
 }

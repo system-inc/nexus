@@ -1,6 +1,3 @@
-// Dependencies - Node
-import * as NodePerfHooks from 'node:perf_hooks';
-
 // Dependencies - Nexus
 import type {
     CommandArgumentsAcceptedType,
@@ -13,8 +10,11 @@ import {
     readCommandArguments,
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
+import { StopWatch } from '@nexus/source/time/StopWatch';
 
 /*
  * One node in a command tree. A node with `run` is invocable; a node with only `subcommands` is a
@@ -328,15 +328,17 @@ export abstract class CommandLineInterface {
             return;
         }
 
-        const startedAtInMilliseconds = NodePerfHooks.performance.now();
+        const duration = new StopWatch();
+        duration.start();
 
         // An arrow function so `this` stays the CLI instance, which owns the duration formatter.
         process.on('exit', () => {
-            const elapsedInMilliseconds = Math.round(NodePerfHooks.performance.now() - startedAtInMilliseconds);
+            duration.stop('exit');
+            const elapsedInMilliseconds = Math.round(duration.elapsedAtStopInMilliseconds());
             const passed = (process.exitCode ?? 0) === 0;
             const symbol = passed ? `✓ ${command.successGlyph}` : '✗ ☠️';
             const suffix = passed ? (command.formatSuccessFooterSuffix?.() ?? '') : '';
-            process.stderr.write(`${symbol} (${this.formatFooterDuration(elapsedInMilliseconds)}${suffix})\n`);
+            StandardError.writeLine(`${symbol} (${this.formatFooterDuration(elapsedInMilliseconds)}${suffix})`);
         });
     }
 
@@ -510,7 +512,7 @@ export abstract class CommandLineInterface {
 
     // Print a value as indented JSON, for the `--json` shape most CLIs grow
     protected printJson(data: unknown): void {
-        this.system.writeOutput(JSON.stringify(data, null, 2));
+        this.system.writeOutput(encodeJson(data, null, 2));
     }
 }
 

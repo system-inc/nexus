@@ -10,8 +10,11 @@
  * as long as its run, and no longer.
  */
 
-// Dependencies - Node
-import * as NodeAsyncHooks from 'node:async_hooks';
+// The assertion collector also runs in browsers. Resolve the Node facility only when the host provides it.
+const asyncHooks =
+    typeof process === 'object' && typeof process.getBuiltinModule === 'function'
+        ? process.getBuiltinModule('node:async_hooks')
+        : undefined;
 
 // What a run holds: its value, boxed so a run outside every value holds nothing, which no value can be mistaken for.
 interface AsynchronousContextHeldInterface<Value> {
@@ -19,9 +22,16 @@ interface AsynchronousContextHeldInterface<Value> {
 }
 
 export class AsynchronousContext<Value> {
-    private readonly storage = new NodeAsyncHooks.AsyncLocalStorage<
-        AsynchronousContextHeldInterface<Value> | undefined
-    >();
+    private readonly storage;
+
+    constructor() {
+        if(asyncHooks === undefined) throw new Error('AsynchronousContext requires a host with AsyncLocalStorage');
+        this.storage = new asyncHooks.AsyncLocalStorage<AsynchronousContextHeldInterface<Value> | undefined>();
+    }
+
+    static ifAvailable<Value>(): AsynchronousContext<Value> | undefined {
+        return asyncHooks === undefined ? undefined : new AsynchronousContext<Value>();
+    }
 
     // Runs work with value, and everything it awaits or schedules, answering what work answers.
     run<Result>(value: Value, work: () => Result): Result {

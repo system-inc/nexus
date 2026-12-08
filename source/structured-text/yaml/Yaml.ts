@@ -23,6 +23,9 @@
  * one exists to avoid the dependency for the shallow common case.
  */
 
+// Dependencies - Nexus
+import { encodeJson } from '@nexus/source/structured-text/json/Json';
+
 // --- Types ---
 
 export interface MarkdownFrontmatterParseResultInterface<TFrontmatter = Record<string, unknown>> {
@@ -37,12 +40,12 @@ export interface MarkdownFrontmatterParseResultInterface<TFrontmatter = Record<s
 // readability when safe.
 function serializeScalarString(value: string): string {
     if(value === '') return '""';
-    if(/^(true|false|yes|no|null|~)$/i.test(value)) return JSON.stringify(value);
+    if(/^(true|false|yes|no|null|~)$/i.test(value)) return encodeJson(value);
     if(/^-?\d+$/.test(value) || /^-?\d*\.\d+$/.test(value) || /^-?\d+\.\d*$/.test(value)) {
-        return JSON.stringify(value);
+        return encodeJson(value);
     }
-    if(/[:#[\]{},&*!|>'"%@`]/.test(value)) return JSON.stringify(value);
-    if(value !== value.trim()) return JSON.stringify(value);
+    if(/[:#[\]{},&*!|>'"%@`]/.test(value)) return encodeJson(value);
+    if(value !== value.trim()) return encodeJson(value);
     return value;
 }
 
@@ -78,7 +81,7 @@ function serializeYamlBlock(value: Record<string, unknown>, indentLevel = 0): st
                     else {
                         // Nested objects inside arrays are out of scope; coerce
                         // to JSON to keep round-trip safe.
-                        lines.push(`${indent}  - ${JSON.stringify(item)}`);
+                        lines.push(`${indent}  - ${encodeJson(item)}`);
                     }
                 }
             }
@@ -94,7 +97,7 @@ function serializeYamlBlock(value: Record<string, unknown>, indentLevel = 0): st
             }
         }
         else {
-            lines.push(`${indent}${key}: ${JSON.stringify(fieldValue)}`);
+            lines.push(`${indent}${key}: ${encodeJson(fieldValue)}`);
         }
     }
     return lines;
