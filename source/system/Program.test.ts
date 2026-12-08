@@ -1153,6 +1153,71 @@ Test.group('Program.startInBackground', function() {
     });
 });
 
+/*
+ * A child for a starter that doesn't wait on it: once it hears `SIGTERM` it writes `stopped` and exits, then it writes
+ * `ready`, and three seconds later `done`, and exits by itself.
+ */
+const unheldChildScript =
+    "process.on('SIGTERM', () => { process.stdout.write('stopped\\n'); process.exit(0); });" +
+    " process.stdout.write('ready\\n'); setTimeout(() => { process.stdout.write('done\\n'); }, 3_000);";
+
+/*
+ * A starter run as its own process: it starts the unheld child with holdsProcess false, its output to the log, waits
+ * until the child is ready, and then has nothing left to do, so the child is all that could hold it open. With
+ * stopAtExit it stops the child through its handle as it exits, as a caller cleaning up at exit does.
+ */
+function unheldStarter(log: string, stopAtExit: boolean): string {
+    const programModule = NodePath.join(import.meta.dirname, 'Program.ts');
+    return [
+        `import { readFileSync } from 'node:fs';`,
+        `import { Program } from ${JSON.stringify(programModule)};`,
+        `const started = await Program.start(process.execPath, ['--eval', ${JSON.stringify(unheldChildScript)}], ` +
+            `{ standardOutput: { file: ${JSON.stringify(log)} }, standardError: 'Ignore', holdsProcess: false });`,
+        "if(started.outcome === 'Failure') throw new Error(started.message);",
+        `while(!readFileSync(${JSON.stringify(log)}, 'utf8').includes('ready')) {`,
+        '    await new Promise((resolve) => { setTimeout(resolve, 20); });',
+        '}',
+        stopAtExit ? "process.on('exit', () => { started.child.stop(); });" : '',
+        "process.stdout.write('ended');",
+        '',
+    ].join('\n');
+}
+
+// Runs the starter to its end, failing the case when it doesn't end by itself.
+function runUnheldStarter(log: string, stopAtExit: boolean): void {
+    const result = Program.run(
+        process.execPath,
+        ['--import', 'tsx', '--input-type=module', '--eval', unheldStarter(log, stopAtExit)],
+        { timeoutInMilliseconds: 30_000 },
+    );
+    Assert.succeeded(result);
+    Assert.equal(result.standardOutput, 'ended');
+}
+
+Test.group('Program.start, not holding the process', function() {
+    Test.case('lets the process that started the child end while the child runs on', async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'unheld.log');
+        runUnheldStarter(log, false);
+        // The starter has ended, and the child it started hasn't yet written its last line.
+        Assert.doesNotMatch(fileText(log), /done/u);
+        await fileHolds(log, 'ready\ndone\n');
+    });
+
+    Test.case('stops the child through its handle as the process that started it ends', async function(testContext) {
+        const log = NodePath.join(testContext.temporaryDirectory(), 'stopped.log');
+        runUnheldStarter(log, true);
+        await fileHolds(log, 'ready\nstopped\n');
+    });
+
+    Test.case('still reads what the child writes', async function(testContext) {
+        const child = await startScript(testContext, "process.stdout.write('read all the same\\n');", {
+            holdsProcess: false,
+        });
+        Assert.equal(await readAllLines(child), ['read all the same']);
+        Assert.succeeded(await child.ended);
+    });
+});
+
 Test.group('Program.findOnPath', function() {
     // Lays out two directories for a path, each with a program by the name and a file by the name that can't be run.
     function layPrograms(root: string): { readonly first: string; readonly second: string } {

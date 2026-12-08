@@ -20,6 +20,7 @@
 
 // Dependencies - Node
 import * as NodeChildProcess from 'node:child_process';
+import * as NodeNet from 'node:net';
 import * as NodePath from 'node:path';
 import type * as NodeStream from 'node:stream';
 
@@ -222,6 +223,13 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
     readonly stopping?: ProgramStoppingInterface;
     // As for run.
     readonly acceptedExitCodes?: readonly number[];
+    /*
+     * Whether the child keeps this process running until it ends. Absent is true, as a child Node starts does; false
+     * lets this process end while the child runs when nothing else holds it, its streams, its timeout and its stop's
+     * insisting included, for a helper like a proxy that should never be why a command lingers. The handle still
+     * stops it, from a cleanup at this process's exit too; a child nobody stops runs on after this process ends.
+     */
+    readonly holdsProcess?: boolean;
 }
 
 // Why a write to a started child failed: its input is closed, because it closed it or has exited.
@@ -965,12 +973,13 @@ function signalChild(child: NodeChildProcess.ChildProcess, signal: NodeJS.Signal
 /*
  * Stops a running child as stopping says: the signal given, or stopping's, or `SIGTERM`, then `SIGKILL` once
  * insistAfterMilliseconds have passed with it still running. The wait to insist ends when the child exits, so it holds
- * nothing open after.
+ * nothing open after, and holds this process open while it waits only when holdsProcess is true.
  */
 function childStopper(
     child: NodeChildProcess.ChildProcess,
     stopping: ProgramStoppingInterface | undefined,
     exit: Promise<unknown>,
+    holdsProcess: boolean,
 ): (signal?: NodeJS.Signals) => void {
     let insisting: ReturnType<typeof setTimeout> | undefined;
     void exit.then(function() {
@@ -985,8 +994,25 @@ function childStopper(
             insisting = setTimeout(function() {
                 signalChild(child, 'SIGKILL');
             }, stopping.insistAfterMilliseconds);
+            if(!holdsProcess) {
+                insisting.unref();
+            }
         }
     };
+}
+
+/*
+ * Lets a started child, and every pipe to it, stop holding this process open, so this process ends when its own work
+ * does. Each pipe is a socket this process reads or writes; one that is let go still carries what the child writes
+ * while this process runs.
+ */
+function releaseChild(child: NodeChildProcess.ChildProcess): void {
+    child.unref();
+    for(const stream of [child.stdin, child.stdout, child.stderr]) {
+        if(stream instanceof NodeNet.Socket) {
+            stream.unref();
+        }
+    }
 }
 
 // Settles once the stream has closed, after its last bytes, whether it ended or reading it stopped.
@@ -1033,7 +1059,7 @@ async function runForBytesAsynchronously(
     const child = spawned.started;
     const started = childStarted(child);
     const exit = childExited(child);
-    const stop = childStopper(child, options.stopping, exit);
+    const stop = childStopper(child, options.stopping, exit, true);
 
     const input = inputBytes(options.input);
     if(input !== undefined && child.stdin !== null) {
@@ -1222,7 +1248,8 @@ function startedChild(
         child.stdin?.destroy();
         return ending;
     });
-    const stop = childStopper(child, options.stopping, exit);
+    const holdsProcess = options.holdsProcess !== false;
+    const stop = childStopper(child, options.stopping, exit, holdsProcess);
     // A child that has exited is stopped by nothing, so its end stays its own.
     const timer =
         options.timeoutInMilliseconds === undefined
@@ -1233,6 +1260,10 @@ function startedChild(
                       stop();
                   }
               }, options.timeoutInMilliseconds);
+    if(!holdsProcess) {
+        releaseChild(child);
+        timer?.unref();
+    }
 
     // A child that exits without reading all of its input ends a write with a broken pipe, which that write answers.
     child.stdin?.on('error', function() {
@@ -1444,7 +1475,7 @@ function spawnStage(
         child,
         started: childStarted(child),
         exit,
-        stop: childStopper(child, options.stopping, exit),
+        stop: childStopper(child, options.stopping, exit, true),
         captured: { standardOutput: [], standardError: [] },
         capturedClosed: streamsClosed(
             streams.map(function(entry) {
