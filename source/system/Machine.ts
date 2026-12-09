@@ -103,6 +103,15 @@ export interface NetworkInterfaceAddressInterface {
     readonly internal: boolean;
 }
 
+export interface MachineResourcesInterface {
+    readonly processorCount: number;
+    readonly idleProcessorMilliseconds: number;
+    readonly totalProcessorMilliseconds: number;
+    readonly loadAverages: readonly [number, number, number];
+    readonly totalMemoryBytes: number;
+    readonly freeMemoryBytes: number;
+}
+
 export interface MachineInterface {
     // The user's home directory, absolute, without a separator at its end.
     readonly homeDirectory: () => MachineResultType<{ readonly path: string }>;
@@ -119,6 +128,7 @@ export interface MachineInterface {
     readonly groupName: () => MachineResultType<{ readonly groupName: string }>;
     // How many processors the process may run on, at least one: the bound for work done at once.
     readonly processorCount: () => number;
+    readonly resources: () => MachineResourcesInterface;
     /*
      * Every address each network interface holds now, read when asked, since an interface comes and goes with its
      * network: what a broadcast to every network the machine is on, as Wake-on-LAN's, is worked out from.
@@ -141,6 +151,7 @@ export interface MachineBindingsInterface {
     // The user database's entry for the user the process runs as; throws when the database has none.
     readonly userEntry: () => MachineUserInterface & { readonly homeDirectory: string };
     readonly processorCount: () => number;
+    readonly resources: () => MachineResourcesInterface;
     readonly networkInterfaceAddresses: () => readonly NetworkInterfaceAddressInterface[];
 }
 
@@ -263,6 +274,9 @@ export const SystemMachine: MachineInterface = {
     processorCount: function(): number {
         return NativeMachineBindings.processorCount();
     },
+    resources: function() {
+        return NativeMachineBindings.resources();
+    },
     networkInterfaceAddresses: function() {
         return NativeMachineBindings.networkInterfaceAddresses();
     },
@@ -301,6 +315,9 @@ export const Machine: MachineInterface = {
     },
     processorCount: function() {
         return currentMachine().processorCount();
+    },
+    resources: function() {
+        return currentMachine().resources();
     },
     networkInterfaceAddresses: function() {
         return currentMachine().networkInterfaceAddresses();

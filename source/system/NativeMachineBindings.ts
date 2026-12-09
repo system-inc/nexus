@@ -32,6 +32,24 @@ export const NativeMachineBindings: MachineBindingsInterface = {
     processorCount: function() {
         return NodeOperatingSystem.availableParallelism();
     },
+    resources: function() {
+        const processors = NodeOperatingSystem.cpus();
+        let idleProcessorMilliseconds = 0;
+        let totalProcessorMilliseconds = 0;
+        for(const { times } of processors) {
+            idleProcessorMilliseconds += times.idle;
+            totalProcessorMilliseconds += times.user + times.nice + times.sys + times.idle + times.irq;
+        }
+        const [one = 0, five = 0, fifteen = 0] = NodeOperatingSystem.loadavg();
+        return {
+            processorCount: processors.length,
+            idleProcessorMilliseconds,
+            totalProcessorMilliseconds,
+            loadAverages: [one, five, fifteen],
+            totalMemoryBytes: NodeOperatingSystem.totalmem(),
+            freeMemoryBytes: NodeOperatingSystem.freemem(),
+        };
+    },
     networkInterfaceAddresses: function() {
         return Object.entries(NodeOperatingSystem.networkInterfaces()).flatMap(function([interfaceName, addresses]) {
             return (addresses ?? []).map(function(entry): NetworkInterfaceAddressInterface {
