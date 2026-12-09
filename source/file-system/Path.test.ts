@@ -1,9 +1,9 @@
 /*
  * Holds Path and PortablePath to the answer each gives, on the paths of a macOS or Linux machine, where the house runs:
  * joining, the parts of a name, absolute and relative, containment, portable keys, `~`, the module's own files and glob.
- * Path is written in plain TypeScript, so the tables at the end hold every call to the answer Node's own path.posix,
- * url and matchesGlob give for the same input, the awkward ones most of all; this file imports node:path and node:url
- * only to ask them.
+ * WindowsPath is held the same way on the paths of a Windows machine, from here. Path is written in plain TypeScript,
+ * so the tables at the end hold every call to the answer Node's own path.posix, path.win32, url and matchesGlob give
+ * for the same input, the awkward ones most of all; this file imports node:path and node:url only to ask them.
  */
 
 // Dependencies - Node
@@ -12,14 +12,22 @@ import * as NodeUrl from 'node:url';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { Path, PortablePath } from '@nexus/source/file-system/Path';
+import { Path, PortablePath, WindowsPath } from '@nexus/source/file-system/Path';
 import type * as PathModule from '@nexus/source/file-system/Path';
 import { pathMatchesGlob } from '@nexus/source/file-system/PathGlob';
+import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
+import { isString } from '@nexus/source/validation/Guard';
 
-// Whether a module loaded by its URL is Path.ts, holding both forms.
+// Whether a module loaded by its URL is Path.ts, holding every form.
 function isPathModule(value: unknown): value is typeof PathModule {
-    return typeof value === 'object' && value !== null && 'Path' in value && 'PortablePath' in value;
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'Path' in value &&
+        'WindowsPath' in value &&
+        'PortablePath' in value
+    );
 }
 
 Test.group('separator', function() {
@@ -30,7 +38,7 @@ Test.group('separator', function() {
     });
 
     Test.case(
-        'refuses every call to Path on Windows, where Path has no form yet, and PortablePath answers',
+        "answers as WindowsPath on Windows, each refusal naming Path, and PortablePath answers with '/'",
         async function() {
             // Path reads the platform once as it loads, so a copy of the module is loaded while the process says Windows.
             const platform = Object.getOwnPropertyDescriptor(process, 'platform');
@@ -45,12 +53,22 @@ Test.group('separator', function() {
                 }
             }
             Assert.true(isPathModule(loaded), 'the copy loaded is Path.ts');
-            Assert.throws(() => loaded.Path.join('a', 'b'), { name: 'RangeError', message: /Path\.join.*Windows/u });
-            Assert.throws(() => loaded.Path.toPortable('a'), { name: 'RangeError', message: /Windows/u });
-            Assert.throws(() => loaded.Path.fromFileUrl('file:///a'), { name: 'RangeError', message: /Windows/u });
+            Assert.equal(loaded.Path.separator, '\\');
+            Assert.equal(loaded.Path.listSeparator, ';');
+            Assert.equal(loaded.Path.join('C:/Users', 'someone'), 'C:\\Users\\someone');
+            Assert.equal(loaded.Path.toPortable('C:\\Users\\someone'), 'C:/Users/someone');
+            Assert.equal(loaded.Path.fromFileUrl('file:///C:/Users/a%20b'), 'C:\\Users\\a b');
+            Assert.throws(() => loaded.Path.relative('C:a', 'b'), { name: 'RangeError', message: /^Path\.relative/u });
             Assert.equal(loaded.PortablePath.join('a', 'b'), 'a/b');
         },
     );
+
+    Test.case("is always '\\' for WindowsPath, with ';' between directories in the search path", function() {
+        Assert.equal(WindowsPath.separator, '\\');
+        Assert.equal(WindowsPath.listSeparator, ';');
+        Assert.equal(WindowsPath.separator, NodePath.win32.sep);
+        Assert.equal(WindowsPath.listSeparator, NodePath.win32.delimiter);
+    });
 
     Test.case('separates directories in the machine search path', function() {
         Assert.equal(Path.listSeparator, NodePath.delimiter);
@@ -383,6 +401,168 @@ Test.group('PortablePath', function() {
     );
 });
 
+Test.group('WindowsPath', function() {
+    Test.case("joins a drive's path, reading either separator and writing '\\'", function() {
+        Assert.equal(
+            WindowsPath.join('C:/Users', 'someone\\Documents', '..', 'Desktop'),
+            'C:\\Users\\someone\\Desktop',
+        );
+        Assert.equal(WindowsPath.join('\\\\server\\share', 'photos'), '\\\\server\\share\\photos');
+    });
+
+    Test.case('answers the parts of a name on a drive and on a share', function() {
+        Assert.equal(WindowsPath.directory('C:\\photos\\Beach.JPG'), 'C:\\photos');
+        Assert.equal(WindowsPath.directory('C:\\Beach.JPG'), 'C:\\');
+        Assert.equal(WindowsPath.directory('\\\\server\\share\\Beach.JPG'), '\\\\server\\share\\');
+        Assert.equal(WindowsPath.name('C:Beach.JPG'), 'Beach.JPG');
+        Assert.equal(WindowsPath.stem('C:\\photos\\Beach.JPG'), 'Beach');
+        Assert.equal(WindowsPath.extension('C:\\photos\\Beach.JPG'), '.JPG');
+    });
+
+    Test.case('tells a drive with a root and a share from a drive with none', function() {
+        Assert.true(WindowsPath.isAbsolute('C:\\Users'));
+        Assert.true(WindowsPath.isAbsolute('\\\\server\\share'));
+        Assert.false(WindowsPath.isAbsolute('C:Users'));
+    });
+
+    Test.case('makes a path absolute against a base on a drive', function() {
+        Assert.equal(
+            WindowsPath.absolute('reports\\..\\June.pdf', 'C:\\Users\\someone'),
+            'C:\\Users\\someone\\June.pdf',
+        );
+        Assert.equal(WindowsPath.absolute('\\Temp', 'D:\\Work'), 'D:\\Temp');
+        Assert.equal(WindowsPath.absolute('c:June.pdf', 'C:\\Users'), 'c:\\Users\\June.pdf');
+    });
+
+    Test.table(
+        'refuses a path Windows would place by a working directory',
+        [
+            { name: 'a drive with no root, beside a base on another drive', path: 'D:June.pdf', base: 'C:\\Users' },
+            { name: 'a drive with no root, beside a base on a share', path: 'C:June.pdf', base: '\\\\server\\share' },
+            { name: 'a base rooted on no drive', path: 'June.pdf', base: '\\Users' },
+        ],
+        function(testContext, row) {
+            Assert.throws(() => WindowsPath.absolute(row.path, row.base), {
+                name: 'RangeError',
+                message: /^WindowsPath\.absolute .*(?:working directory it keeps|whichever drive)/u,
+            });
+        },
+    );
+
+    Test.case('ignores letter case in relative and isWithin, as Windows does', function() {
+        Assert.equal(WindowsPath.relative('c:\\users\\SOMEONE\\Documents', 'C:\\Users\\someone'), 'Documents');
+        Assert.true(WindowsPath.isWithin('C:\\USERS\\someone', 'c:\\users'));
+        Assert.false(WindowsPath.isWithin('C:\\Users-old\\someone', 'C:\\Users'));
+    });
+
+    Test.case('answers a path on another drive whole, as outside', function() {
+        Assert.equal(WindowsPath.relative('D:\\photos', 'C:\\Users'), 'D:\\photos');
+        Assert.false(WindowsPath.isWithin('D:\\photos', 'C:\\'));
+        Assert.equal(WindowsPath.portableRelative('D:\\photos', 'C:\\'), undefined);
+    });
+
+    Test.case('compares two paths on one drive with no root, whose working directory cancels out', function() {
+        Assert.equal(WindowsPath.relative('C:photos\\2026', 'c:photos'), '2026');
+    });
+
+    Test.table(
+        'refuses a pair only a working directory could compare',
+        [
+            { name: 'a drive with no root and a relative path', path: 'C:photos', root: 'photos', message: /C:/u },
+            { name: 'drives with no root that differ', path: 'C:photos', root: 'D:photos', message: /C:/u },
+            { name: 'a drive and a path rooted on none', path: '\\photos', root: 'C:\\', message: /no drive/u },
+            { name: 'a relative path that climbs', path: '..\\photos', root: 'photos', message: /climbs/u },
+            { name: 'a drive with no root that climbs', path: 'C:..\\photos', root: 'C:photos', message: /climbs/u },
+        ],
+        function(testContext, row) {
+            Assert.throws(() => WindowsPath.relative(row.path, row.root), { name: 'RangeError', message: row.message });
+        },
+    );
+
+    Test.case('writes a portable key with forward slashes', function() {
+        Assert.equal(WindowsPath.toPortable('C:\\drive\\photos'), 'C:/drive/photos');
+        Assert.equal(
+            WindowsPath.portableRelative('C:\\drive\\photos\\2026\\beach.jpg', 'c:\\Drive'),
+            'photos/2026/beach.jpg',
+        );
+    });
+
+    Test.case('expands and abbreviates the home directory', function() {
+        Assert.equal(WindowsPath.expandHome('~\\Documents', 'C:\\Users\\someone'), 'C:\\Users\\someone\\Documents');
+        Assert.equal(WindowsPath.expandHome('~/Documents', 'C:\\Users\\someone'), 'C:\\Users\\someone\\Documents');
+        Assert.equal(WindowsPath.abbreviateHome('C:\\Users\\someone\\Documents', 'C:\\Users\\someone'), '~\\Documents');
+        // A path rooted on no drive can't be compared with home, so it is shown as written.
+        Assert.equal(WindowsPath.abbreviateHome('\\Users\\someone', 'C:\\Users\\someone'), '\\Users\\someone');
+    });
+
+    Test.case('reads the file of a module from its url', function() {
+        const bundled = { url: 'file:///C:/projects/ahra/app/Photo%20Library.ts' };
+        Assert.equal(WindowsPath.moduleFile(bundled), 'C:\\projects\\ahra\\app\\Photo Library.ts');
+        Assert.equal(WindowsPath.moduleDirectory(bundled), 'C:\\projects\\ahra\\app');
+        Assert.equal(
+            WindowsPath.besideModule(bundled, 'tests', 'Sample.json'),
+            'C:\\projects\\ahra\\app\\tests\\Sample.json',
+        );
+        Assert.equal(WindowsPath.moduleFile({ url: 'file://server/share/Art.ts' }), '\\\\server\\share\\Art.ts');
+    });
+
+    Test.case('writes a file URL for a drive, a share and a long path', function() {
+        Assert.equal(WindowsPath.toFileUrl('C:\\projects\\a b#c?.ts'), 'file:///C:/projects/a%20b%23c%3F.ts');
+        Assert.equal(WindowsPath.toFileUrl('\\\\server\\share\\a'), 'file://server/share/a');
+        Assert.equal(WindowsPath.toFileUrl('\\\\?\\C:\\a'), 'file:///C:/a');
+        Assert.equal(WindowsPath.fromFileUrl('file:///C:/projects/a%20b%23c%3F.ts'), 'C:\\projects\\a b#c?.ts');
+    });
+
+    Test.table(
+        'refuses a file URL Node would write or read wrongly',
+        [
+            {
+                name: 'a path rooted on no drive, which Node places on the working directory',
+                work: () => WindowsPath.toFileUrl('\\projects\\a.ts'),
+                message: /no drive/u,
+            },
+            {
+                name: 'a server name with a space, over which Node stops the process',
+                work: () => WindowsPath.toFileUrl('\\\\a b\\share\\x'),
+                message: /server a b/u,
+            },
+            {
+                name: "a server name with '#', which Node cuts short to another server",
+                work: () => WindowsPath.toFileUrl('\\\\a#b\\share\\x'),
+                message: /server a#b/u,
+            },
+            {
+                name: 'a server named localhost, which a URL reads as this machine',
+                work: () => WindowsPath.toFileUrl('\\\\localhost\\share\\x'),
+                message: /this machine/u,
+            },
+            {
+                name: 'a server named in unicode, which can be read back only by a punycode table',
+                work: () => WindowsPath.toFileUrl('\\\\bücher\\share\\x'),
+                message: /server bücher/u,
+            },
+            {
+                name: 'a long path naming no server',
+                work: () => WindowsPath.toFileUrl('\\\\?\\UNC\\\\share\\x'),
+                message: /no server/u,
+            },
+            {
+                name: 'a drive with no root, which Node answers as a path read against its working directory',
+                work: () => WindowsPath.fromFileUrl('file:///C:'),
+                message: /working directory it keeps for C:/u,
+            },
+            {
+                name: 'a server in punycode',
+                work: () => WindowsPath.fromFileUrl('file://xn--bcher-kva/share/x'),
+                message: /punycode/u,
+            },
+        ],
+        function(testContext, row) {
+            Assert.throws(row.work, { name: 'RangeError', message: row.message });
+        },
+    );
+});
+
 // The answer to a call, or that it threw, so a refusal on one side and a value on the other read as different.
 function answerOf(work: () => unknown): string {
     try {
@@ -674,6 +854,374 @@ Test.group('answers as Node answers', function() {
             Assert.equal(
                 answerOf(() => Path.fromFileUrl(row.url)),
                 answerOf(() => NodeUrl.fileURLToPath(row.url)),
+            );
+        },
+    );
+});
+
+/*
+ * Paths a caller may hand WindowsPath, the awkward ones most of all: a drive with and without a root, in either case
+ * and with either separator, network shares whole and in part, device and long paths, names with a colon, reserved
+ * device names, and letters whose lowercase is longer than they are.
+ */
+const awkwardWindowsPaths = [
+    'C:',
+    'c:',
+    'C:.',
+    'C:..',
+    'C:a',
+    'C:a\\b',
+    'C:..\\a',
+    'C:\\',
+    'C:/',
+    'c:\\',
+    'C:\\\\',
+    'C:\\a',
+    'c:/a/b',
+    'C:\\a\\',
+    'C:\\a\\\\b//c',
+    'C:\\.\\a\\.',
+    'C:\\a\\..',
+    'C:\\a\\..\\..\\b',
+    'C:\\Users\\Someone',
+    'c:\\users\\someone\\',
+    'D:\\',
+    'Z:\\Photos\\Beach.JPG',
+    'C:\\a.b\\c',
+    'C:\\.bashrc',
+    'C:\\a:b',
+    'C:\\é\\日本',
+    'C:\\İ',
+    'C:\\İ\\a',
+    'C:\\a b#c?d%e',
+    'C:\\a~b\\[c]^d|e',
+    '1:\\a',
+    '\\',
+    '\\\\',
+    '\\\\\\',
+    '\\a',
+    '\\a\\..\\..',
+    '\\.\\a',
+    '/a/',
+    '\\\\server',
+    '\\\\server\\',
+    '\\\\server\\share',
+    '\\\\server\\share\\',
+    '\\\\server\\share\\a\\b',
+    '\\\\server\\\\share\\a',
+    '\\\\server\\share\\..\\x',
+    '\\\\server\\share\\.\\a\\',
+    '//server/share/a',
+    '/\\server\\share',
+    '\\\\SERVER\\Share\\A',
+    '\\\\.\\pipe\\name',
+    '\\\\.\\C:\\a',
+    '\\\\?\\C:\\a',
+    '\\\\?\\c:\\a\\..\\b',
+    '\\\\?\\UNC\\server\\share\\a',
+    '\\\\?\\COM1:',
+    '\\\\?\\',
+    '\\\\.\\',
+    '\\\\?',
+    '\\\\.',
+    'a\\b',
+    'a/b\\c',
+    'a\\',
+    '.\\a',
+    '..\\a',
+    'a\\..\\..\\b',
+    'a.b\\c.d',
+    'a:b',
+    'ab:c',
+    'ab:',
+    'a\\b:',
+    'a\\b:\\c',
+    'a\\..\\C:b',
+    'CON',
+    'CON:',
+    'con:a',
+    'NUL:',
+    'COM1:x',
+    'LPT9:\\a',
+    'COM\u00b9:',
+    'CONx',
+    'a\\CON:\\..',
+] as const;
+
+// Every path WindowsPath is held to Node with: the posix paths too, which Windows reads with '/' as a separator.
+const windowsPaths = [...awkwardPaths, ...awkwardWindowsPaths] as const;
+
+// Absolute Windows paths: each absolute one, and each relative one placed on the drive C:.
+const absoluteWindowsPaths = windowsPaths.map(function(path) {
+    return NodePath.win32.isAbsolute(path) ? path : `C:\\${path}`;
+});
+
+// What a Windows path is joined with, beside the posix segments: drives, shares, backslashes and a reserved device.
+const joinedWindowsSegments = [
+    '\\',
+    '\\\\',
+    'b\\',
+    '\\b',
+    '.\\b',
+    '..\\b',
+    '..\\..',
+    'b\\..\\..',
+    'C:',
+    'C:\\b',
+    'c:b',
+    'D:\\',
+    '\\\\server\\share',
+    '//server/share',
+    'CON:',
+    'a:b',
+] as const;
+
+// Absolute Windows bases a path is made absolute against, and roots a path is compared with.
+const windowsAbsoluteBases = [
+    'C:\\',
+    'C:\\a',
+    'c:\\A\\',
+    'C:\\a\\b',
+    'C:/a/./b/..',
+    'D:\\a',
+    '\\',
+    '\\a',
+    '\\\\server',
+    '\\\\server\\share',
+    '\\\\server\\share\\a',
+    '\\\\SERVER\\SHARE\\A\\',
+    '\\\\?\\C:\\a',
+    '\\\\.\\pipe',
+    'C:\\é',
+    'C:\\İ',
+] as const;
+
+// The working directories an environment gives Node's win32 calls: the process's own, and the one Windows keeps for
+// each drive in the environment under '=C:', here a directory of this name on that drive.
+interface WindowsEnvironmentInterface {
+    readonly processDirectory: string;
+    readonly driveDirectoryName: string;
+}
+
+// The answer to a call made while the process stands in the environment's directories, put back after.
+function answerInWindowsEnvironment(environment: WindowsEnvironmentInterface, work: () => unknown): string {
+    const processDirectory = Object.getOwnPropertyDescriptor(process, 'cwd');
+    const processEnvironment = process.env;
+    Object.defineProperty(process, 'cwd', {
+        value: function() {
+            return environment.processDirectory;
+        },
+        configurable: true,
+        writable: true,
+    });
+    process.env = new Proxy(processEnvironment, {
+        get: function(target, key) {
+            if(typeof key === 'string' && /^=[A-Za-z]:$/u.test(key)) {
+                return `${key.slice(1)}\\${environment.driveDirectoryName}`;
+            }
+            // The environment holds only text, under names that are text.
+            return typeof key === 'string' ? target[key] : undefined;
+        },
+    });
+    try {
+        return answerOf(work);
+    }
+    finally {
+        process.env = processEnvironment;
+        if(processDirectory !== undefined) {
+            Object.defineProperty(process, 'cwd', processDirectory);
+        }
+    }
+}
+
+/*
+ * Node's answer to a win32 call made in several environments, or undefined when it moves between them, which means
+ * the answer reads a working directory. One environment stands deep on a drive no case names, one on a share, and one
+ * on the drive or share of each path given, so an answer that reads any of them moves. None stands at the root of a
+ * share, where Node answers '.' as the share without its trailing separator and './' with it, so the way from one to
+ * the other is '..\share'.
+ */
+function nodeWindowsAnswer(work: () => unknown, paths: readonly string[]): string | undefined {
+    const environments: WindowsEnvironmentInterface[] = [
+        { processDirectory: 'Q:\\one\\deep', driveDirectoryName: 'one\\deep' },
+        { processDirectory: '\\\\other\\share\\two', driveDirectoryName: 'two' },
+    ];
+    for(const path of paths) {
+        const root = NodePath.win32.parse(path).root.replace(/[\\/]+$/u, '');
+        if(root !== '') {
+            environments.push({ processDirectory: `${root}\\three\\deep`, driveDirectoryName: 'three\\deeper\\still' });
+        }
+    }
+    const answers = new Set(
+        environments.map(function(environment) {
+            return answerInWindowsEnvironment(environment, work);
+        }),
+    );
+    return answers.size === 1 ? [...answers][0] : undefined;
+}
+
+// The way a Windows path that climbs above where it starts reads.
+function climbsAboveOnWindows(relative: string): boolean {
+    return relative === '..' || relative.startsWith('..\\');
+}
+
+/*
+ * The file URL Node's pathToFileURL writes for a Windows path, as it writes it on Windows. Asked on another host, Node
+ * checks whether to add the '/' a trailing separator calls for against that host's separator, so after a drive's root
+ * it adds a second, 'file:///C://'; on Windows it adds none, and this answers that.
+ */
+function nodeWindowsFileUrl(path: string): string {
+    const href = NodeUrl.pathToFileURL(path, { windows: true }).href;
+    const resolved = NodePath.win32.resolve(path);
+    const isShare = path.startsWith('\\\\') || resolved.startsWith('\\\\');
+    return !isShare && /[\\/]$/u.test(path) && resolved.endsWith('\\') ? href.slice(0, -1) : href;
+}
+
+Test.group('WindowsPath answers as Node answers', function() {
+    Test.case('normalizes and names the parts as node:path.win32 does', function() {
+        for(const path of windowsPaths) {
+            Assert.equal(WindowsPath.normalize(path), NodePath.win32.normalize(path), `normalize ${named(path)}`);
+            Assert.equal(WindowsPath.directory(path), NodePath.win32.dirname(path), `directory ${named(path)}`);
+            Assert.equal(WindowsPath.name(path), NodePath.win32.basename(path), `name ${named(path)}`);
+            Assert.equal(WindowsPath.extension(path), NodePath.win32.extname(path), `extension ${named(path)}`);
+            Assert.equal(
+                WindowsPath.stem(path),
+                NodePath.win32.basename(path, NodePath.win32.extname(path)),
+                `stem ${named(path)}`,
+            );
+            Assert.equal(WindowsPath.isAbsolute(path), NodePath.win32.isAbsolute(path), `isAbsolute ${named(path)}`);
+        }
+    });
+
+    Test.case('joins as node:path.win32 does', function() {
+        for(const path of windowsPaths) {
+            for(const segment of [...joinedSegments, ...joinedWindowsSegments]) {
+                Assert.equal(
+                    WindowsPath.join(path, segment),
+                    NodePath.win32.join(path, segment),
+                    `${named(path)} then ${named(segment)}`,
+                );
+                Assert.equal(
+                    WindowsPath.join(path, segment, path),
+                    NodePath.win32.join(path, segment, path),
+                    `${named(path)} around ${named(segment)}`,
+                );
+            }
+        }
+    });
+
+    Test.case(
+        'makes a path absolute as node:path.win32 resolves it, refusing where Node would read a working directory',
+        function() {
+            for(const path of windowsPaths) {
+                for(const base of windowsAbsoluteBases) {
+                    const expected = nodeWindowsAnswer(() => NodePath.win32.resolve(base, path), [path, base]);
+                    const answer = answerOf(() => WindowsPath.absolute(path, base));
+                    Assert.equal(answer, expected ?? 'threw', `${named(path)} against ${named(base)}`);
+                }
+            }
+        },
+    );
+
+    Test.case(
+        'answers relative and isWithin as node:path.win32.relative does for absolute paths, refusing where it reads one',
+        function() {
+            for(const path of absoluteWindowsPaths) {
+                for(const root of windowsAbsoluteBases) {
+                    // Node answers '' for the root itself, where these answer '.'.
+                    const expected = nodeWindowsAnswer(() => NodePath.win32.relative(root, path) || '.', [path, root]);
+                    const relative = answerOf(() => WindowsPath.relative(path, root));
+                    Assert.equal(relative, expected ?? 'threw', `${named(path)} relative to ${named(root)}`);
+                    if(expected === undefined || expected === 'threw') {
+                        Assert.throws(() => WindowsPath.isWithin(path, root), { name: 'RangeError' });
+                        Assert.throws(() => WindowsPath.portableRelative(path, root), { name: 'RangeError' });
+                        continue;
+                    }
+                    const way = decodeJsonOrThrow(expected, 'the way Node answered', isString);
+                    // A way that climbs, or that is a path on another drive or share, leaves the root.
+                    const isWithin = !climbsAboveOnWindows(way) && !NodePath.win32.isAbsolute(way);
+                    Assert.equal(WindowsPath.isWithin(path, root), isWithin, `${named(path)} within ${named(root)}`);
+                    Assert.equal(
+                        WindowsPath.portableRelative(path, root),
+                        isWithin ? way.split('\\').join('/') : undefined,
+                        `${named(path)} as a key under ${named(root)}`,
+                    );
+                }
+            }
+        },
+    );
+
+    Test.case(
+        'answers relative for two relative paths as node:path.win32.relative does, refusing a drive with no root',
+        function() {
+            for(const path of windowsPaths) {
+                // A path that climbs, on a drive with no root or not, is refused, as its own case holds.
+                const withoutDrive = /^[A-Za-z]:(?![\\/])/u.test(path) ? path.slice(2) : path;
+                if(NodePath.win32.isAbsolute(path) || climbsAboveOnWindows(NodePath.win32.normalize(withoutDrive))) {
+                    continue;
+                }
+                for(const root of ['.', 'a', 'a\\b', 'a/./b/', 'b\\..\\a', '.a', 'é', 'A', 'İ', 'C:a', 'c:']) {
+                    // Node reads both against the working directory, which cancels out when neither climbs above it.
+                    const expected = nodeWindowsAnswer(() => NodePath.win32.relative(root, path) || '.', [path, root]);
+                    Assert.equal(
+                        answerOf(() => WindowsPath.relative(path, root)),
+                        expected ?? 'threw',
+                        `${named(path)} relative to ${named(root)}`,
+                    );
+                }
+            }
+        },
+    );
+
+    Test.case(
+        'writes a file URL as node:url.pathToFileURL does on Windows, refusing where it reads one, and reads it back',
+        function() {
+            for(const path of absoluteWindowsPaths) {
+                const expected = nodeWindowsAnswer(() => nodeWindowsFileUrl(path), [path]);
+                const answer = answerOf(() => WindowsPath.toFileUrl(path));
+                Assert.equal(answer, expected ?? 'threw', named(path));
+                if(expected !== undefined && expected !== 'threw') {
+                    const url = decodeJsonOrThrow(expected, 'the file URL Node wrote', isString);
+                    Assert.equal(
+                        answerOf(() => WindowsPath.fromFileUrl(url)),
+                        answerOf(() => NodeUrl.fileURLToPath(url, { windows: true })),
+                        `${named(path)} read back`,
+                    );
+                }
+            }
+        },
+    );
+
+    Test.table(
+        'reads a file URL as node:url.fileURLToPath does on Windows, refusing what it refuses',
+        [
+            { name: 'a drive', url: 'file:///C:/a/b' },
+            { name: 'a drive in lowercase', url: 'file:///c:/a' },
+            { name: "a drive written with '|'", url: 'file:///C|/a' },
+            { name: "a drive's root", url: 'file:///C:/' },
+            { name: 'localhost, which names this machine', url: 'file://localhost/C:/a' },
+            { name: 'a share', url: 'file://server/share/a' },
+            { name: 'a server in capitals, which the URL lowercases', url: 'file://SERVER/Share/a' },
+            { name: 'a server alone', url: 'file://server/' },
+            { name: 'a server by its IPv6 address', url: 'file://[::1]/share/a' },
+            { name: 'a device path', url: 'file://./pipe/name' },
+            { name: 'no drive', url: 'file:///a/b' },
+            { name: 'the root', url: 'file:///' },
+            { name: 'dots, which the URL works out', url: 'file:///C:/a/./b/../c' },
+            { name: 'a query and a fragment, which name no part of the path', url: 'file:///C:/a?b#c' },
+            { name: 'an escaped slash', url: 'file:///C:/a%2fb' },
+            { name: 'an escaped backslash', url: 'file:///C:/a%5Cb' },
+            { name: 'an escaped percent sign', url: 'file:///C:/100%25' },
+            { name: 'a malformed escape', url: 'file:///C:/a%E0%A4' },
+            { name: 'an escaped space and unicode', url: 'file:///C:/a%20b/%C3%A9' },
+            { name: 'a backslash, which a file URL reads as a slash', url: 'file:///C:/a\\b' },
+            { name: 'another protocol', url: 'https://example.com/a' },
+            { name: 'no URL at all', url: 'not a url' },
+        ],
+        function(testContext, row) {
+            Assert.equal(
+                answerOf(() => WindowsPath.fromFileUrl(row.url)),
+                answerOf(() => NodeUrl.fileURLToPath(row.url, { windows: true })),
             );
         },
     );
