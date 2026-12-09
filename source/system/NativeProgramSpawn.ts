@@ -45,12 +45,19 @@ export function programEnvironment(options: ProgramEnvironmentOptionsInterface):
 }
 
 // Where one output stream goes as Program spawns it: a pipe to this process, this process's own, nowhere, or a file.
-type OutputDestinationType = 'pipe' | 'inherit' | 'ignore' | ProgramFileOutputInterface;
+type OutputDestinationType = 'pipe' | 'inherit' | 'ignore' | number | ProgramFileOutputInterface;
 
 // What Node's stdio option is for one output stream: a pipe, this process's own, nothing, or a file's descriptor.
 type OutputStdioType = 'pipe' | 'inherit' | 'ignore' | number;
 
 // Where an output stream goes. Capture and Stream are each read through a pipe, as is a stream told nothing.
+function borrowedDescriptor(descriptor: number): number {
+    if(!Number.isInteger(descriptor) || descriptor < 0 || descriptor > 0x7fffffff) {
+        throw new RangeError('a borrowed descriptor must be a nonnegative file descriptor');
+    }
+    return descriptor;
+}
+
 export function outputDestination(
     output: ProgramOutputType | ProgramOutputSinkInterface | 'Stream' | undefined,
 ): OutputDestinationType {
@@ -64,7 +71,7 @@ export function outputDestination(
         case undefined:
             return 'pipe';
         default:
-            return 'write' in output ? 'pipe' : output;
+            return 'descriptor' in output ? borrowedDescriptor(output.descriptor) : 'write' in output ? 'pipe' : output;
     }
 }
 
@@ -124,7 +131,8 @@ export function spawnWithOutputs<Spawned>(
 }
 
 // What Node's stdio option is for the program's input.
-export function inputStdio(input: ProgramInputType | undefined): 'pipe' | 'inherit' | 'ignore' {
+export function inputStdio(input: ProgramInputType | undefined): 'pipe' | 'inherit' | 'ignore' | number {
+    if(typeof input === 'object' && 'descriptor' in input) return borrowedDescriptor(input.descriptor);
     if(input === 'Inherit') {
         return 'inherit';
     }
@@ -133,7 +141,7 @@ export function inputStdio(input: ProgramInputType | undefined): 'pipe' | 'inher
 
 // The bytes written to the program's input, or undefined when nothing is written to it.
 export function inputBytes(input: ProgramInputType | undefined): Uint8Array | undefined {
-    if(input === undefined || input === 'Inherit') {
+    if(input === undefined || input === 'Inherit' || 'descriptor' in input) {
         return undefined;
     }
     return 'text' in input ? utf8ToBytes(input.text) : input.bytes;

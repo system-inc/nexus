@@ -5,6 +5,7 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
@@ -562,6 +563,46 @@ Test.group('Program, writing output to a file', function() {
         Assert.succeeded(result);
         Assert.equal(fileText(log), 'before\nafter\n');
     });
+
+    Test.table(
+        'keeps borrowed descriptors open and writes to the opened file after a rename',
+        runners,
+        async function(testContext, runner) {
+            const directory = testContext.temporaryDirectory();
+            const input = Path.join(directory, 'input');
+            const output = Path.join(directory, 'output');
+            const moved = Path.join(directory, 'moved');
+            Assert.succeeded(File.write(input, 'hello'));
+            const source = FileDescriptor.open(input, { access: 'Read' });
+            Assert.succeeded(source);
+            try {
+                const destination = FileDescriptor.open(output, { access: 'CreateExclusive' });
+                Assert.succeeded(destination);
+                try {
+                    Assert.succeeded(File.move(output, moved));
+                    Assert.succeeded(File.write(output, 'different file'));
+                    const result = await runner.runScript(
+                        "const fs = require('node:fs'); fs.writeSync(1, fs.readFileSync(0)); fs.writeSync(2, '!');",
+                        {
+                            input: { descriptor: source.descriptor },
+                            standardOutput: { descriptor: destination.descriptor },
+                            standardError: { descriptor: destination.descriptor },
+                        },
+                    );
+                    Assert.succeeded(result);
+                    Assert.succeeded(FileDescriptor.write(destination.descriptor, '?'));
+                    Assert.equal(fileText(moved), 'hello!?');
+                    Assert.equal(fileText(output), 'different file');
+                }
+                finally {
+                    Assert.succeeded(FileDescriptor.close(destination.descriptor));
+                }
+            }
+            finally {
+                Assert.succeeded(FileDescriptor.close(source.descriptor));
+            }
+        },
+    );
 
     Test.table(
         'writes both streams to one file through one opening, neither emptying the other',

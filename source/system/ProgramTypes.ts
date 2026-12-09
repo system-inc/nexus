@@ -48,13 +48,20 @@ export interface ProgramFileOutputInterface {
  * What a program's output stream does: captured for the answer, written straight to this process's own, thrown away,
  * or written to a file.
  */
-export type ProgramOutputType = 'Capture' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface;
+// An already-open standard stream. The child receives a duplicate and the caller retains its descriptor.
+export interface ProgramBorrowedDescriptorInterface {
+    readonly descriptor: number;
+}
+
+export type ProgramOutputType =
+    'Capture' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface | ProgramBorrowedDescriptorInterface;
 
 /*
  * What a program reads on its standard input: text written as UTF-8 or bytes as they are, then the input closed so the
  * program meets its end, or `Inherit` for this process's own input, as a program a person answers needs.
  */
-export type ProgramInputType = { readonly text: string } | { readonly bytes: Uint8Array } | 'Inherit';
+export type ProgramInputType =
+    { readonly text: string } | { readonly bytes: Uint8Array } | ProgramBorrowedDescriptorInterface | 'Inherit';
 
 // Where a program runs and with what variables, as every way of starting one takes them.
 export interface ProgramEnvironmentOptionsInterface {
@@ -201,6 +208,8 @@ export interface ProgramLiveOutputOptionsInterface extends ProgramEnvironmentOpt
 export type ProgramLiveOutputResultType = ProgramResultType & { readonly combinedOutput: string };
 
 export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsInterface {
+    // On POSIX start the child as a session leader. Its handle still stops only this child.
+    readonly startNewSession?: boolean;
     // Abort sends the configured stopping signal to this child alone.
     readonly stop?: AbortSignal;
     /*
@@ -212,7 +221,13 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
      * `Stream`, and absent too, is read by the caller through the child's standardOutput, `Inherit` written straight to
      * this process's own, `Ignore` thrown away, and a file written to it. A sink receives each piece as it arrives.
      */
-    readonly standardOutput?: 'Stream' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface | ProgramOutputSinkInterface;
+    readonly standardOutput?:
+        | 'Stream'
+        | 'Inherit'
+        | 'Ignore'
+        | ProgramFileOutputInterface
+        | ProgramBorrowedDescriptorInterface
+        | ProgramOutputSinkInterface;
     /*
      * Absent is Capture, which for a started child keeps only the last 64 KiB it wrote, from the start of a line: a
      * child that runs for hours may say far more than anyone reads, and the end is where a failing program says why.
@@ -220,7 +235,13 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
      * program result's standardError is empty.
      */
     readonly standardError?:
-        'Capture' | 'Stream' | 'Inherit' | 'Ignore' | ProgramFileOutputInterface | ProgramOutputSinkInterface;
+        | 'Capture'
+        | 'Stream'
+        | 'Inherit'
+        | 'Ignore'
+        | ProgramFileOutputInterface
+        | ProgramBorrowedDescriptorInterface
+        | ProgramOutputSinkInterface;
     // As for run, counted from the start.
     readonly timeoutInMilliseconds?: number;
     // How the child is stopped, by its timeout or its stop, as for runAsynchronously.
@@ -312,9 +333,9 @@ export type ProgramStartResultType =
 // Where a program started in the background runs, with what variables, and where its output goes.
 export interface ProgramBackgroundOptionsInterface extends ProgramEnvironmentOptionsInterface {
     // Absent is Ignore. Nobody stays to read a program in the background, so its output goes to a file or nowhere.
-    readonly standardOutput?: 'Ignore' | ProgramFileOutputInterface;
+    readonly standardOutput?: 'Ignore' | ProgramFileOutputInterface | ProgramBorrowedDescriptorInterface;
     // As standardOutput.
-    readonly standardError?: 'Ignore' | ProgramFileOutputInterface;
+    readonly standardError?: 'Ignore' | ProgramFileOutputInterface | ProgramBorrowedDescriptorInterface;
 }
 
 /*

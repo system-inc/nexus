@@ -318,7 +318,7 @@ export async function startChild(
                     standardOutputStdio,
                     standardErrorStdio,
                 ],
-                detached: false,
+                detached: options.startNewSession === true,
             });
         },
     );
