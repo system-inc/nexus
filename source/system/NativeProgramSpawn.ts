@@ -17,6 +17,7 @@ import { NativeFile } from '@nexus/source/file-system/NativeFile';
 import { NativeFileDescriptor } from '@nexus/source/file-system/NativeFileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
 import { currentProcess } from '@nexus/source/system/Process';
+import { ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
 import type {
     ProgramEnvironmentOptionsInterface,
     ProgramFileOutputInterface,
@@ -302,6 +303,10 @@ function signalChild(child: NodeChildProcess.ChildProcess, signal: NodeJS.Signal
  * insistAfterMilliseconds have passed with it still running. The wait to insist is timed on the clock in effect when
  * the stopper is made, as the child starts, since a stop may come from an abort heard anywhere. It ends when the child
  * exits, so it holds nothing open after, and holds this process open while it waits only when holdsProcess is true.
+ *
+ * A child that holds this process is held by the program's ending until it exits (ProgramEnding.ts), so a program that
+ * ends through endProgram stops it by this stopper; one that doesn't hold this process was started to outlive it, and
+ * is never held.
  */
 export function childStopper(
     child: NodeChildProcess.ChildProcess,
@@ -311,10 +316,7 @@ export function childStopper(
 ): (signal?: NodeJS.Signals) => void {
     const clock = currentClockForWait(holdsProcess);
     let insisting: ClockTimerInterface | undefined;
-    void exit.then(function() {
-        insisting?.cancel();
-    });
-    return function(signal = stopping?.signal ?? 'SIGTERM') {
+    const stop = function(signal = stopping?.signal ?? 'SIGTERM'): void {
         if(!isRunning(child)) {
             return;
         }
@@ -325,6 +327,16 @@ export function childStopper(
             }, stopping.insistAfterMilliseconds);
         }
     };
+    const releaseFromEnding = holdsProcess
+        ? ProgramHeldChildren.hold(function() {
+              stop();
+          })
+        : undefined;
+    void exit.then(function() {
+        insisting?.cancel();
+        releaseFromEnding?.();
+    });
+    return stop;
 }
 
 /*

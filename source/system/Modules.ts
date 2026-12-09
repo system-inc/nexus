@@ -5,7 +5,8 @@
  * Adamic's `adamic:system/Modules`, a const value typed by an interface, as Machine and Program are.
  *
  * The module system is a capability. `Modules` is a door: each call asks currentModules(), the module system
- * runWithModules handed the work, or NativeModules (NativeModules.ts), this process's own, outside every run, so code
+ * runWithModules handed the work, or the entered environment's (see environment/Environment.ts), NativeModules
+ * (NativeModules.ts) in Node's, this process's own, outside every run, so code
  * that finds or loads a package runs against a module system of a test's making without one call site changing.
  *
  * Where Node's own calls answer badly, this answers better:
@@ -25,6 +26,8 @@
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeModules } from '@nexus/source/system/NativeModules';
 
 /*
@@ -124,18 +127,26 @@ export interface ModulesInterface {
     ) => ModulesLoadHookInterface;
 }
 
-const modules = defineCapability<ModulesInterface>('Modules', function() {
-    return NativeModules;
-});
+const modules = defineCapability<ModulesInterface>(
+    'Modules',
+    function(environment) {
+        return environment.modules;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeModules;
+    },
+);
 
-// The module system this work was handed, the innermost when runs are nested, or this process's own outside every run.
+// The module system this work was handed, the innermost when runs are nested, or the entered environment's outside every
+// run.
 export function currentModules(): ModulesInterface {
     return modules.current();
 }
 
 // Runs work, and everything it awaits or schedules, against standIn, answering what work answers.
 export function runWithModules<Result>(standIn: ModulesInterface, work: () => Result): Result {
-    return modules.runWith(standIn, work);
+    return runWithEnvironment({ modules: standIn }, work);
 }
 
 // The door: each call goes to the module system in effect.

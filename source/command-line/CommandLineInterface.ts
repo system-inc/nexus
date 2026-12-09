@@ -12,6 +12,8 @@ import {
 } from '@nexus/source/command-line/CommandArguments';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
+import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
+import { endProgram } from '@nexus/source/system/ProgramEnding';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { StopWatch } from '@nexus/source/time/StopWatch';
@@ -563,10 +565,12 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
 
 /*
  * Runs the command line when the module calling this, named by its `import.meta.url`, is the program the process was
- * started to run, with top-level error handling so a rejected promise surfaces as a readable line and a non-zero
- * status rather than an unhandled-rejection trace. A command line's file calls this as it loads, so importing that
- * file, to test it or to read its map, would otherwise read the importer's arguments and run a verb; imported, it
- * runs nothing.
+ * started to run, inside the bug boundary (system/ProgramBugBoundary.ts). A command that fails, the world saying no,
+ * prints `Error: ` and its message and exits 1; one that hits a bug prints the bug with its stack and exits
+ * BugExitCode, 70, so whoever ran it tells the two apart; and an error or rejection nothing caught anywhere else in the
+ * process ends it the same way. Either way the program ends through endProgram, which stops the children it holds
+ * and flushes its output first. A command line's file calls this as it loads, so importing that file, to test it or
+ * to read its map, would otherwise read the importer's arguments and run a verb; imported, it runs nothing.
  */
 export function runCommandLineInterface(commandLineInterface: CommandLineInterface, moduleUrl: string): void {
     if(!isProcessEntryPoint(moduleUrl)) {
@@ -575,8 +579,11 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
     // A command prints and then often exits; blocking stdout and stderr is what lets process.exit
     // deliver everything printed before it through a pipe. See StandardStreams.
     blockStandardStreams();
+    installProgramBugBoundary();
     commandLineInterface.run().catch(function(error: unknown) {
-        console.error('Error:', error instanceof Error ? error.message : String(error));
-        process.exit(1);
+        const report = unhandledReport(error);
+        // A failure keeps the line every command line has printed for one, `Error: ` and its message.
+        console.error(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
+        void endProgram(report.exitCode);
     });
 }

@@ -1,0 +1,87 @@
+/*
+ * Checks the ending: held children stopped by their own stops, a released one left alone, the streams flushed before
+ * the exit, and Program holding a child it starts until that child exits, while a child started not to hold the
+ * process is never held. The endings hand their own children, streams and exit, so none stops another test's child or
+ * ends this process.
+ */
+
+// Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { Program } from '@nexus/source/system/Program';
+import { endProgram, heldChildren, ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
+import { Test } from '@nexus/source/testing/Test';
+
+// A child that waits until it is stopped.
+const waitingScript = 'setInterval(function() {}, 1000);';
+
+Test.group('heldChildren', function() {
+    Test.case('stops each held child by its own stop, and leaves a released one alone', function() {
+        const children = heldChildren();
+        const stopped: string[] = [];
+        children.hold(function() {
+            stopped.push('first');
+        });
+        const releaseSecond = children.hold(function() {
+            stopped.push('second');
+        });
+        releaseSecond();
+
+        Assert.equal(children.stopAll(), 1);
+        Assert.equal(stopped, ['first']);
+        Assert.equal(children.count(), 0);
+    });
+});
+
+Test.group('endProgram', function() {
+    Test.case('stops the held children, then flushes every stream, then exits with the code', async function() {
+        const children = heldChildren();
+        const happened: string[] = [];
+        children.hold(function() {
+            happened.push('stopped a child');
+        });
+        const stream = function(name: string): { readonly write: (chunk: string, callback: () => void) => void } {
+            return {
+                write: function(chunk, callback) {
+                    happened.push(`flushed ${name}`);
+                    callback();
+                },
+            };
+        };
+
+        await endProgram(70, {
+            children,
+            streams: [stream('standard output'), stream('standard error')],
+            exit: function(exitCode) {
+                happened.push(`exited ${String(exitCode)}`);
+            },
+        });
+
+        Assert.equal(happened, ['stopped a child', 'flushed standard output', 'flushed standard error', 'exited 70']);
+    });
+});
+
+Test.group('ProgramHeldChildren', function() {
+    Test.case('holds a child Program starts until it exits', async function() {
+        const before = ProgramHeldChildren.count();
+        const started = await Program.startChild(process.execPath, ['--eval', waitingScript]);
+        Assert.succeeded(started);
+
+        Assert.equal(ProgramHeldChildren.count(), before + 1);
+        started.child.stop();
+        await started.child.ended;
+
+        Assert.equal(ProgramHeldChildren.count(), before);
+    });
+
+    Test.case('never holds a child started not to hold this process', async function() {
+        const before = ProgramHeldChildren.count();
+        const started = await Program.startChild(process.execPath, ['--eval', waitingScript], {
+            holdsProcess: false,
+        });
+        Assert.succeeded(started);
+
+        Assert.equal(ProgramHeldChildren.count(), before);
+        started.child.stop();
+        await started.child.ended;
+    });
+});

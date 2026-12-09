@@ -9,6 +9,9 @@ import { Program } from '@nexus/source/system/Program';
 import { waitUntil } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
 
+// The module the parent a case starts preloads to enter Node's environment as it starts, as every program does.
+const enterNodeEnvironment = Path.join(import.meta.dirname, '..', 'environment', 'EnterNodeEnvironment.ts');
+
 Test.group('Program.runWithLiveOutput', function() {
     Test.case('captures each complete line, the final unterminated line, and the original text', async function() {
         const lines: string[] = [];
@@ -110,7 +113,7 @@ Test.table(
         ].join('\n');
         const result = await Program.runAsynchronously(
             process.execPath,
-            ['--import', 'tsx', '--input-type=module', '--eval', parent],
+            ['--import', 'tsx', '--import', enterNodeEnvironment, '--input-type=module', '--eval', parent],
             {
                 environmentChanges: { FORCE_COLOR: undefined },
             },

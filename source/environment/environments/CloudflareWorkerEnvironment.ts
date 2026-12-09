@@ -1,0 +1,30 @@
+/*
+ * A Cloudflare Worker's environment: what its runtime gives every isolate, the clock (Date.now, performance.now and
+ * setTimeout, which the runtime moves only as the Worker waits on its input and output), Web Crypto's random and the
+ * runtime's fetch. A Worker's entry enters it as the Worker starts,
+ * `enterEnvironment(CloudflareWorkerEnvironment)`.
+ *
+ * Every other door is absent, and a door asked for one refuses by name, "Program isn't in the CloudflareWorker environment":
+ * - fileSystem: a Worker has no disk, and files held in an isolate's memory would pass from one request to the next,
+ *   whoever made them, and be lost whenever the runtime recycles the isolate.
+ * - machine, process, processes, program and modules: a Worker runs no other program, owns no process it can end, and
+ *   loads no module but the ones bundled into it.
+ * - dns, datagram, http2Client and httpServer: the runtime looks names up and holds connections inside its own fetch,
+ *   sends no datagram, and serves through the Worker's fetch handler rather than a server it listens with.
+ * - socket: the runtime's TCP sockets, cloudflare:sockets' connect, have no implementation of the Socket door yet.
+ *
+ * Nothing this imports loads a module built into Node, which Environment.test.ts holds it to.
+ */
+
+// Dependencies - Nexus
+import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
+import { NativeFetchable } from '@nexus/source/protocols/http/NativeFetchable';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { SystemClock } from '@nexus/source/time/Clock';
+
+export const CloudflareWorkerEnvironment: EnvironmentInterface = {
+    name: 'CloudflareWorker',
+    clock: SystemClock,
+    random: NativeRandom,
+    fetchable: NativeFetchable,
+};

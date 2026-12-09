@@ -10,12 +10,15 @@
  * answers can't be asked without a deadline. Each deadline is timed on the clock in effect (Clock.ts).
  *
  * Sockets are a capability. `Socket` is a door: each call asks currentSocket(), the Socket runWithSocket handed the
- * work, or NativeSocket (NativeSocket.ts), the machine's own, outside every run, so a test can run its work against
+ * work, or the entered environment's (see environment/Environment.ts), NativeSocket (NativeSocket.ts) in Node's, the
+ * machine's own, outside every run, so a test can run its work against
  * sockets of its own, as one that reaches loopback alone, without one call site changing.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeSocket } from '@nexus/source/protocols/socket/NativeSocket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import type {
@@ -175,18 +178,25 @@ export interface SocketInterface {
     ) => Promise<SocketResultType<{ readonly server: SocketPortServerInterface }>>;
 }
 
-const sockets = defineCapability<SocketInterface>('Socket', function() {
-    return NativeSocket;
-});
+const sockets = defineCapability<SocketInterface>(
+    'Socket',
+    function(environment) {
+        return environment.socket;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeSocket;
+    },
+);
 
-// The Socket this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The Socket this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentSocket(): SocketInterface {
     return sockets.current();
 }
 
 // Runs work, and everything it awaits or schedules, against socket, answering what work answers.
 export function runWithSocket<Result>(socket: SocketInterface, work: () => Result): Result {
-    return sockets.runWith(socket, work);
+    return runWithEnvironment({ socket }, work);
 }
 
 // The door: each call goes to the Socket in effect.

@@ -9,14 +9,16 @@
  * Its queries can be cancelled, so a deadline or a stop ends them rather than only the wait. A deadline is timed on the
  * clock in effect (Clock.ts).
  *
- * Names are a capability. `Dns` is a door: each call asks currentDns(), the Dns runWithDns handed the work, or
- * SystemDns, the system's own over NativeDnsBindings (NativeDnsBindings.ts), outside every run, so a test can run its work
+ * Names are a capability. `Dns` is a door: each call asks currentDns(), the Dns runWithDns handed the work, or the
+ * entered environment's (see environment/Environment.ts), SystemDns in Node's, the system's own over NativeDnsBindings
+ * (NativeDnsBindings.ts), outside every run, so a test can run its work
  * against a resolver of its own without one call site changing. dnsOver makes a Dns over another lookup and resolver,
  * as a test's own.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { NativeDnsBindings } from '@nexus/source/protocols/dns/NativeDnsBindings';
@@ -344,18 +346,25 @@ export function dnsOver(bindings: DnsBindingsInterface): DnsInterface {
 // The system's own, through Node: its getaddrinfo lookup, and a c-ares resolver of each resolve's own.
 export const SystemDns: DnsInterface = dnsOver(NativeDnsBindings);
 
-const dnses = defineCapability<DnsInterface>('Dns', function() {
-    return SystemDns;
-});
+const dnses = defineCapability<DnsInterface>(
+    'Dns',
+    function(environment) {
+        return environment.dns;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return SystemDns;
+    },
+);
 
-// The Dns this work was handed, the innermost when runs are nested, or the system's own outside every run.
+// The Dns this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentDns(): DnsInterface {
     return dnses.current();
 }
 
 // Runs work, and everything it awaits or schedules, against dns, answering what work answers.
 export function runWithDns<Result>(dns: DnsInterface, work: () => Result): Result {
-    return dnses.runWith(dns, work);
+    return runWithEnvironment({ dns }, work);
 }
 
 // The door: each call goes to the Dns in effect.

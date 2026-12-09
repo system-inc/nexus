@@ -14,12 +14,14 @@
  * that stops a server it found by what it holds says why in its own words.
  *
  * The process table is a capability. `Processes` is a door: each call asks currentProcesses(), the table
- * runWithProcesses handed the work, or SystemProcesses, the machine's own as ps and lsof list it through the Program in
- * effect, outside every run, so a test can run its work against a process table of its own making.
+ * runWithProcesses handed the work, or the entered environment's (see environment/Environment.ts), SystemProcesses in
+ * Node's, the machine's own as ps and lsof list it through the Program in effect, outside every run, so a test can run
+ * its work against a process table of its own making.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { File } from '@nexus/source/file-system/File';
 import { Program } from '@nexus/source/system/Program';
 
@@ -313,18 +315,26 @@ export const SystemProcesses: ProcessesInterface = {
     },
 };
 
-const processTables = defineCapability<ProcessesInterface>('Processes', function() {
-    return SystemProcesses;
-});
+const processTables = defineCapability<ProcessesInterface>(
+    'Processes',
+    function(environment) {
+        return environment.processes;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return SystemProcesses;
+    },
+);
 
-// The process table this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The process table this work was handed, the innermost when runs are nested, or the entered environment's outside
+// every run.
 export function currentProcesses(): ProcessesInterface {
     return processTables.current();
 }
 
 // Runs work, and everything it awaits or schedules, against processes, answering what work answers.
 export function runWithProcesses<Result>(processes: ProcessesInterface, work: () => Result): Result {
-    return processTables.runWith(processes, work);
+    return runWithEnvironment({ processes }, work);
 }
 
 // The door: each call goes to the process table in effect.

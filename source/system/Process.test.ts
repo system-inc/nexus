@@ -19,6 +19,13 @@ import {
 import { Program } from '@nexus/source/system/Program';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
+/*
+ * The module each child's script imports first, to enter Node's environment as every program does as it starts. It is
+ * imported by the script, not preloaded with --import, since a script in a temporary directory loads as CommonJS, and
+ * a preload would enter the ES module instance of nexus while the script's doors answer from the CommonJS one.
+ */
+const enterNodeEnvironment = Path.join(import.meta.dirname, '..', 'environment', 'EnterNodeEnvironment.ts');
+
 // What a child that refuses wrote: its exit code, and each stream's text.
 interface RefusalRunInterface {
     readonly exitCode: number | null;
@@ -34,7 +41,8 @@ function refusingScript(directory: string): string {
     Assert.succeeded(
         File.write(
             script,
-            `import { exitProcessWithError } from ${encodeJson(processModule)};\n` +
+            `import ${encodeJson(enterNodeEnvironment)};\n` +
+                `import { exitProcessWithError } from ${encodeJson(processModule)};\n` +
                 "exitProcessWithError('the command was refused\\nUsage: refuse <name>');\n",
         ),
     );
@@ -76,7 +84,8 @@ function entryPointScripts(directory: string): { readonly answer: string; readon
     Assert.succeeded(
         File.write(
             answer,
-            `import { isProcessEntryPoint } from ${encodeJson(processModule)};\n` +
+            `import ${encodeJson(enterNodeEnvironment)};\n` +
+                `import { isProcessEntryPoint } from ${encodeJson(processModule)};\n` +
                 "console.log('entry: ' + String(isProcessEntryPoint(import.meta.url)));\n",
         ),
     );

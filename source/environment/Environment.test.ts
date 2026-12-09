@@ -1,0 +1,296 @@
+/*
+ * Checks the environment: entered once, the same one again doing nothing and a different one refused; overlays over
+ * it, the innermost first, adding a door it lacks; a door it lacks refused by name; the native default answered, and
+ * said once, while nothing is entered; the runWith doors working through the program's own; and that the environment,
+ * the browser's and the Worker's load nothing built into Node.
+ *
+ * The cases enter environments into holds of their own, never the program's, which a test file has already entered
+ * and which many test files share in one process.
+ */
+
+// Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
+import type { EnvironmentHoldInterface, EnvironmentInterface } from '@nexus/source/environment/Environment';
+import { enteredEnvironment, environmentHold, runWithEnvironment } from '@nexus/source/environment/Environment';
+import { BrowserEnvironment } from '@nexus/source/environment/environments/BrowserEnvironment';
+import { CloudflareWorkerEnvironment } from '@nexus/source/environment/environments/CloudflareWorkerEnvironment';
+import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
+import { TestEnvironment, TestTimeZone } from '@nexus/source/environment/environments/TestEnvironment';
+import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
+import {
+    builtinImportsReachedFrom,
+    builtinImportText,
+    reasonsByPath,
+} from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import type { ProgramInterface } from '@nexus/source/system/Program';
+import { currentProgram } from '@nexus/source/system/Program';
+import { Test } from '@nexus/source/testing/Test';
+import { TestManualClock } from '@nexus/source/testing/TestManualClock';
+import { currentClock, runWithClock } from '@nexus/source/time/Clock';
+
+// Nexus's root, the directory above source/, which `@nexus/*` names.
+const nexusRoot = Path.besideModule(import.meta, '..', '..');
+
+// An environment of a test's own, with a clock told apart from every other by being its own.
+function testEnvironment(): EnvironmentInterface {
+    return { name: 'Test', clock: new TestManualClock(), random: NativeRandom };
+}
+
+// A hold that throws if it ever falls back to a native default, which a case that names none never asks it to.
+function quietHold(): EnvironmentHoldInterface {
+    return environmentHold(function(line) {
+        throw new Error(`the hold fell back to a native default: ${line}`);
+    });
+}
+
+interface ImportGraphRowInterface {
+    readonly name: string;
+    readonly module: string;
+}
+
+// The modules that load wherever the code runs, so nothing they load may load a module built into Node.
+const browserSafeModules: readonly ImportGraphRowInterface[] = [
+    { name: 'the environment', module: 'source/environment/Environment.ts' },
+    { name: "the browser's environment", module: 'source/environment/environments/BrowserEnvironment.ts' },
+    {
+        name: "a Cloudflare Worker's environment",
+        module: 'source/environment/environments/CloudflareWorkerEnvironment.ts',
+    },
+];
+
+Test.group('Environment', function() {
+    Test.case('answers no environment until one is entered, then that one', function() {
+        const hold = quietHold();
+        const environment = testEnvironment();
+
+        Assert.same(hold.entered(), undefined);
+        hold.enter(environment);
+
+        Assert.same(hold.entered(), environment);
+    });
+
+    Test.case('does nothing when the environment entered is entered again', function() {
+        const hold = quietHold();
+        const environment = testEnvironment();
+        hold.enter(environment);
+
+        hold.enter(environment);
+
+        Assert.same(hold.entered(), environment);
+    });
+
+    Test.case('refuses a different environment once one is entered, naming the one entered', function() {
+        const hold = quietHold();
+        const environment = testEnvironment();
+        hold.enter(environment);
+
+        Assert.throws(
+            function() {
+                hold.enter(BrowserEnvironment);
+            },
+            {
+                message:
+                    'the environment is entered once, as the program starts; Test is already entered. A test nests ' +
+                    'its own with runWithEnvironment',
+            },
+        );
+        Assert.same(hold.entered(), environment);
+    });
+
+    Test.case(
+        'answers the innermost overlay holding the door, through awaits, and the environment after',
+        async function(testContext) {
+            const hold = quietHold();
+            const environment = testEnvironment();
+            hold.enter(environment);
+            const outerClock = new TestManualClock();
+            const innerClock = new TestManualClock();
+            const answerClock = function(): unknown {
+                return hold.answer('Clock', function(overlay) {
+                    return overlay.clock;
+                });
+            };
+            const answerRandom = function(): unknown {
+                return hold.answer('Random', function(overlay) {
+                    return overlay.random;
+                });
+            };
+
+            await hold.runWith({ clock: outerClock }, async function() {
+                await hold.runWith({ clock: innerClock, random: testContext.random }, async function() {
+                    await delay(1);
+                    Assert.same(answerClock(), innerClock);
+                    Assert.same(answerRandom(), testContext.random);
+                });
+                await hold.runWith({ random: testContext.random }, async function() {
+                    await delay(1);
+                    Assert.same(answerClock(), outerClock);
+                });
+                Assert.same(answerClock(), outerClock);
+                Assert.same(answerRandom(), environment.random);
+            });
+
+            Assert.same(answerClock(), environment.clock);
+        },
+    );
+
+    Test.case('adds a door the entered environment lacks through an overlay', function(testContext) {
+        const hold = quietHold();
+        hold.enter(BrowserEnvironment);
+        const program = testContext.fakeOf<ProgramInterface>('Program', {});
+
+        const answered = hold.runWith({ program }, function() {
+            return hold.answer('Program', function(overlay) {
+                return overlay.program;
+            });
+        });
+
+        Assert.same(answered, program);
+    });
+
+    Test.table(
+        'refuses a door the entered environment lacks, naming the door and the environment',
+        [
+            { name: 'the browser', environment: BrowserEnvironment },
+            { name: 'a Cloudflare Worker', environment: CloudflareWorkerEnvironment },
+        ],
+        function(testContext, row) {
+            const hold = quietHold();
+            hold.enter(row.environment);
+
+            Assert.throws(
+                function() {
+                    hold.answer('Program', function(overlay) {
+                        return overlay.program;
+                    });
+                },
+                {
+                    message: `Program isn't in the ${row.environment.name} environment; work that needs one is handed it with runWithProgram`,
+                },
+            );
+        },
+    );
+
+    Test.case("makes the browser's files when first asked, and answers the same ones after", function() {
+        const hold = quietHold();
+        hold.enter(BrowserEnvironment);
+        const answerFileSystem = function(): unknown {
+            return hold.answer('FileSystem', function(overlay) {
+                return overlay.fileSystem;
+            });
+        };
+
+        Assert.same(answerFileSystem(), answerFileSystem());
+    });
+
+    Test.case('refuses a door with no native default when no environment is entered', function() {
+        const hold = quietHold();
+
+        Assert.throws(
+            function() {
+                hold.answer('Clock', function(overlay) {
+                    return overlay.clock;
+                });
+            },
+            {
+                message:
+                    'Clock has no answer: no environment is entered; a program enters one as it starts: ' +
+                    'enterEnvironment(NodeEnvironment)',
+            },
+        );
+    });
+
+    Test.case('answers the native default while no environment is entered, saying so once', function() {
+        const lines: string[] = [];
+        const hold = environmentHold(function(line) {
+            lines.push(line);
+        });
+        const native = new TestManualClock();
+        const answerClock = function(): unknown {
+            return hold.answer(
+                'Clock',
+                function(overlay) {
+                    return overlay.clock;
+                },
+                function() {
+                    return native;
+                },
+            );
+        };
+
+        Assert.same(answerClock(), native);
+        Assert.same(answerClock(), native);
+
+        Assert.equal(lines.length, 1);
+        Assert.startsWith(lines[0] ?? '', 'nexus: Clock answered its native default with no environment entered; ');
+    });
+
+    Test.case(
+        'enters the test environment in every test file, with the time zone pinned, before its cases run',
+        function() {
+            Assert.same(enteredEnvironment(), TestEnvironment);
+            Assert.equal(Intl.DateTimeFormat().resolvedOptions().timeZone, TestTimeZone);
+            Assert.equal(new Date(0).getHours(), 0);
+        },
+    );
+
+    Test.case('runs work on the clock runWithClock hands it, over the entered environment', async function() {
+        const clock = new TestManualClock();
+
+        await runWithClock(clock, async function() {
+            await Promise.resolve();
+            Assert.same(currentClock(), clock);
+        });
+
+        Assert.same(currentClock(), NodeEnvironment.clock);
+    });
+
+    Test.case("adds a door over the program's environment with runWithEnvironment", function(testContext) {
+        const program = testContext.fakeOf<ProgramInterface>('Program', {});
+
+        const answered = runWithEnvironment({ program }, function() {
+            return currentProgram();
+        });
+
+        Assert.same(answered, program);
+        Assert.same(currentProgram(), NodeEnvironment.program);
+    });
+
+    Test.table('reaches no module built into Node but the listed ones', browserSafeModules, function(testContext, row) {
+        const allowed = reasonsByPath(
+            testContext.readTestFile('EnvironmentNodeImports.json'),
+            'tests/EnvironmentNodeImports.json',
+        );
+        const unlisted = builtinImportsReachedFrom(nexusRoot, row.module).filter(function(builtinImport) {
+            return !allowed.has(builtinImport.module);
+        });
+
+        Assert.empty(
+            unlisted.map(builtinImportText),
+            `${row.module} loads in a browser, so nothing it loads may load a module built into Node: a door ` +
+                "imports only its implementation's interface, or the module goes on " +
+                'tests/EnvironmentNodeImports.json with the reason',
+        );
+    });
+
+    Test.case('lists only modules that still load one built into Node', function(testContext) {
+        const allowed = reasonsByPath(
+            testContext.readTestFile('EnvironmentNodeImports.json'),
+            'tests/EnvironmentNodeImports.json',
+        );
+        const bound = new Set(
+            browserSafeModules.flatMap(function(row) {
+                return builtinImportsReachedFrom(nexusRoot, row.module).map(function(builtinImport) {
+                    return builtinImport.module;
+                });
+            }),
+        );
+        const stale = [...allowed.keys()].filter(function(module) {
+            return !bound.has(module);
+        });
+
+        Assert.empty(stale, 'a module that no longer loads one built into Node comes off the list, so it only shrinks');
+    });
+});

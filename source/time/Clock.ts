@@ -1,12 +1,14 @@
 /*
  * Where code reads the time and schedules work to run later. The clock is a capability: code that waits or reads the
- * time asks currentClock(), the clock runWithClock handed the work, or SystemClock, the machine's own, outside every
- * run, rather than calling Date.now and setTimeout itself. So a test case that asks for it runs on its manual clock,
+ * time asks currentClock(), the clock runWithClock handed the work, or the entered environment's (see
+ * environment/Environment.ts), SystemClock in each one so far, outside every run, rather than calling Date.now and
+ * setTimeout itself. So a test case that asks for it runs on its manual clock,
  * which moves only when the case moves it, and a test can still hand a clock to one call, and nothing is patched.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 
 // A piece of work a clock will run later, which the caller may still cancel.
 export interface ClockTimerInterface {
@@ -32,12 +34,49 @@ export interface ClockInterface {
 // signed bits.
 const timerMillisecondsMost = 2_147_483_647;
 
-// Runs work after delayInMilliseconds with setTimeout, a delay past the longest one timer holds chained across several.
-// Each timer holds the process open while it waits unless holdsProcess is false, which lets the process end first.
-function scheduleOnTimers(work: () => void, delayInMilliseconds: number, holdsProcess: boolean): ClockTimerInterface {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+// The timers a clock schedules on: the platform's setTimeout and clearTimeout, or a test's stand-in. What a timer is
+// differs by platform: an object with unref in Node, a number in a browser.
+export interface ClockTimersInterface<Timer> {
+    readonly setTimeout: (work: () => void, delayInMilliseconds: number) => Timer;
+    readonly clearTimeout: (timer: Timer) => void;
+}
+
+// The platform's own timers.
+const platformTimers: ClockTimersInterface<ReturnType<typeof setTimeout>> = {
+    setTimeout: function(work, delayInMilliseconds) {
+        return setTimeout(work, delayInMilliseconds);
+    },
+    clearTimeout: function(timer) {
+        clearTimeout(timer);
+    },
+};
+
+// Lets a timer stop holding the process open where it can: Node's timers have unref, and a browser's, a number, have
+// no process to hold and nothing to let go.
+function unrefWhereItCan(timer: unknown): void {
+    const unref: unknown = typeof timer === 'object' && timer !== null ? Reflect.get(timer, 'unref') : undefined;
+    if(typeof unref === 'function') {
+        Reflect.apply(unref, timer, []);
+    }
+}
+
+/*
+ * Runs work after delayInMilliseconds on timers, the platform's unless a test hands its own, a delay past the longest
+ * one timer holds chained across several. Each timer holds the process open while it waits unless holdsProcess is
+ * false, which lets the process end first where the platform has a process to hold.
+ */
+export function scheduleOnTimers<Timer = ReturnType<typeof setTimeout>>(
+    work: () => void,
+    delayInMilliseconds: number,
+    holdsProcess: boolean,
+    timers?: ClockTimersInterface<Timer>,
+): ClockTimerInterface {
+    if(timers === undefined) {
+        return scheduleOnTimers(work, delayInMilliseconds, holdsProcess, platformTimers);
+    }
+    let timer: Timer | undefined;
     const wait = function(left: number): void {
-        timer = setTimeout(
+        timer = timers.setTimeout(
             function() {
                 if(left > timerMillisecondsMost) {
                     wait(left - timerMillisecondsMost);
@@ -48,13 +87,16 @@ function scheduleOnTimers(work: () => void, delayInMilliseconds: number, holdsPr
             Math.min(left, timerMillisecondsMost),
         );
         if(!holdsProcess) {
-            timer.unref();
+            unrefWhereItCan(timer);
         }
     };
     wait(delayInMilliseconds);
     return {
         cancel: function() {
-            clearTimeout(timer);
+            // A timer is made as this is scheduled, so one is always there to clear.
+            if(timer !== undefined) {
+                timers.clearTimeout(timer);
+            }
         },
     };
 }
@@ -87,11 +129,18 @@ export const UnheldSystemClock: ClockInterface = {
     },
 };
 
-const clocks = defineCapability<ClockInterface>('Clock', function() {
-    return SystemClock;
-});
+const clocks = defineCapability<ClockInterface>(
+    'Clock',
+    function(environment) {
+        return environment.clock;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return SystemClock;
+    },
+);
 
-// The clock this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The clock this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentClock(): ClockInterface {
     return clocks.current();
 }
@@ -107,7 +156,7 @@ export function currentClockForWait(holdsProcess: boolean): ClockInterface {
 
 // Runs work, and everything it awaits or schedules, on clock, answering what work answers.
 export function runWithClock<Result>(clock: ClockInterface, work: () => Result): Result {
-    return clocks.runWith(clock, work);
+    return runWithEnvironment({ clock }, work);
 }
 
 // The time now on the clock in effect, as a Date, for code that read `new Date()`.

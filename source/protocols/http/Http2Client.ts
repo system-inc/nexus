@@ -12,18 +12,21 @@
  * a request asked of a connection gone answers Unreachable at once.
  *
  * The HTTP/2 client is a capability. `Http2Client` is a door: each connect asks currentHttp2Client(), the client
- * runWithHttp2Client handed the work, or NativeHttp2Client (NativeHttp2Client.ts), over node:http2, outside every run,
+ * runWithHttp2Client handed the work, or the entered environment's (see environment/Environment.ts), NativeHttp2Client
+ * (NativeHttp2Client.ts) in Node's, over node:http2, outside every run,
  * so code that pushes runs against a client of a test's making without one call site changing.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import type { HttpMethodKindType } from '@nexus/source/protocols/http/HttpMethod';
 import type {
     HttpRequestBytesResultType,
     HttpRequestFailureInterface,
     HttpRequestTextResultType,
 } from '@nexus/source/protocols/http/HttpRequest';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeHttp2Client } from '@nexus/source/protocols/http/NativeHttp2Client';
 import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/socket/SocketTls';
 
@@ -124,18 +127,26 @@ export interface Http2ClientInterface {
     readonly connect: (origin: string | URL, options?: Http2ConnectOptionsInterface) => Promise<Http2ConnectResultType>;
 }
 
-const http2Clients = defineCapability<Http2ClientInterface>('Http2Client', function() {
-    return NativeHttp2Client;
-});
+const http2Clients = defineCapability<Http2ClientInterface>(
+    'Http2Client',
+    function(environment) {
+        return environment.http2Client;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeHttp2Client;
+    },
+);
 
-// The HTTP/2 client this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The HTTP/2 client this work was handed, the innermost when runs are nested, or the entered environment's outside
+// every run.
 export function currentHttp2Client(): Http2ClientInterface {
     return http2Clients.current();
 }
 
 // Runs work, and everything it awaits or schedules, against client, answering what work answers.
 export function runWithHttp2Client<Result>(client: Http2ClientInterface, work: () => Result): Result {
-    return http2Clients.runWith(client, work);
+    return runWithEnvironment({ http2Client: client }, work);
 }
 
 // The door: each connect goes to the HTTP/2 client in effect.

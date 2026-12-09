@@ -1,123 +1,119 @@
 /*
- * Checks which implementation of a capability work is in: the one runWith handed it, through everything it awaits, the
- * innermost when runs nest, each run's own when runs go on at once, and the native one outside every run.
+ * Checks which implementation of a capability work is in: the one an overlay of runWithEnvironment handed it, through
+ * everything it awaits, the innermost when runs nest, each run's own when runs go on at once, and the entered
+ * environment's outside every run, which a test file has entered as Node's. A door answers from this, so a test's
+ * stand-in reaches the code under test only if each of these holds.
+ *
+ * The capability here names no native default, so it answers from the environment alone and never from the fallback
+ * that stays until every entry enters one (#4pqzaac).
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { delay } from '@nexus/source/coordination/Delay';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
+import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
+import type { RandomInterface } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
+import type { ClockInterface } from '@nexus/source/time/Clock';
+import { SystemClock } from '@nexus/source/time/Clock';
 
-// A capability small enough to tell its implementations apart by name.
-interface GreetingInterface {
-    readonly name: string;
-}
-
-const nativeGreeting: GreetingInterface = { name: 'native' };
+// The random door, read from the environment alone.
+const randoms = defineCapability<RandomInterface>('Random', function(environment) {
+    return environment.random;
+});
 
 Test.group('defineCapability', function() {
-    Test.case('answers the native implementation outside every run', function() {
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            return nativeGreeting;
-        });
-
-        Assert.same(greetings.current(), nativeGreeting);
+    Test.case("answers the entered environment's implementation outside every run", function() {
+        Assert.same(randoms.current(), NodeEnvironment.random);
     });
 
-    Test.case('reads the native implementation when it is asked for, never as the capability is made', function() {
-        let native: GreetingInterface | undefined;
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            if(native === undefined) {
-                throw new Error('the native implementation was read before it was made');
+    Test.case('reads the implementation when it is asked for, never as the capability is made', function() {
+        let ready = false;
+        const capability = defineCapability<RandomInterface>('Random', function(environment) {
+            if(!ready) {
+                throw new Error('the implementation was read before the capability was asked for');
             }
-            return native;
+            return environment.random;
         });
-        native = nativeGreeting;
+        ready = true;
 
-        Assert.same(greetings.current(), nativeGreeting);
+        Assert.same(capability.current(), NodeEnvironment.random);
     });
 
     Test.case('holds the implementation it was handed through every await and timer', async function() {
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            return nativeGreeting;
-        });
-        const handed: GreetingInterface = { name: 'handed' };
+        const random = new SeededRandom(1);
 
-        await greetings.runWith(handed, async function() {
-            Assert.same(greetings.current(), handed);
+        await runWithEnvironment({ random }, async function() {
+            Assert.same(randoms.current(), random);
             await delay(1);
-            Assert.same(greetings.current(), handed);
-            await new Promise<void>(function(resolve) {
+            Assert.same(randoms.current(), random);
+            const afterImmediate = await new Promise<RandomInterface>(function(resolve) {
                 setImmediate(function() {
-                    Assert.same(greetings.current(), handed);
-                    resolve();
+                    resolve(randoms.current());
                 });
             });
+            Assert.same(afterImmediate, random);
         });
 
-        Assert.same(greetings.current(), nativeGreeting);
+        Assert.same(randoms.current(), NodeEnvironment.random);
     });
 
     Test.case('answers what the work answers', function() {
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            return nativeGreeting;
+        const random = new SeededRandom(1);
+
+        const answered = runWithEnvironment({ random }, function() {
+            return randoms.current();
         });
 
-        const answered = greetings.runWith({ name: 'handed' }, function() {
-            return greetings.current().name.length;
-        });
-
-        Assert.equal(answered, 6);
+        Assert.same(answered, random);
     });
 
     Test.case('answers the innermost run when runs nest, and the outer one after', async function() {
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            return nativeGreeting;
-        });
-        const outer: GreetingInterface = { name: 'outer' };
-        const inner: GreetingInterface = { name: 'inner' };
+        const outer = new SeededRandom(1);
+        const inner = new SeededRandom(2);
 
-        await greetings.runWith(outer, async function() {
-            await greetings.runWith(inner, async function() {
+        await runWithEnvironment({ random: outer }, async function() {
+            await runWithEnvironment({ random: inner }, async function() {
                 await delay(1);
-                Assert.same(greetings.current(), inner);
+                Assert.same(randoms.current(), inner);
             });
-            Assert.same(greetings.current(), outer);
+            Assert.same(randoms.current(), outer);
         });
     });
 
     Test.case('keeps each of two runs going on at once to its own', async function() {
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            return nativeGreeting;
-        });
+        const first = new SeededRandom(1);
+        const second = new SeededRandom(2);
         // Each reads after a turn of the timers, so the two interleave.
-        const nameAfterATurn = async function(): Promise<string> {
+        const randomAfterATurn = async function(): Promise<RandomInterface> {
             await delay(1);
-            return greetings.current().name;
+            return randoms.current();
         };
 
-        const names = await Promise.all([
-            greetings.runWith({ name: 'first' }, nameAfterATurn),
-            greetings.runWith({ name: 'second' }, nameAfterATurn),
+        const answered = await Promise.all([
+            runWithEnvironment({ random: first }, randomAfterATurn),
+            runWithEnvironment({ random: second }, randomAfterATurn),
         ]);
 
-        Assert.equal(names, ['first', 'second']);
+        Assert.same(answered[0], first);
+        Assert.same(answered[1], second);
     });
 
-    Test.case('keeps each capability to its own runs', function() {
-        const greetings = defineCapability<GreetingInterface>('Greeting', function() {
-            return nativeGreeting;
+    Test.case('answers each door from the innermost run that holds it, an outer run holding the rest', function() {
+        const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
+            return environment.clock;
         });
-        const otherNative: GreetingInterface = { name: 'other native' };
-        const others = defineCapability<GreetingInterface>('Other', function() {
-            return otherNative;
-        });
+        const clock: ClockInterface = { ...SystemClock };
+        const random = new SeededRandom(1);
 
-        const seen = greetings.runWith({ name: 'handed' }, function() {
-            return others.current();
+        runWithEnvironment({ clock }, function() {
+            runWithEnvironment({ random }, function() {
+                Assert.same(randoms.current(), random);
+                Assert.same(clocks.current(), clock);
+            });
         });
-
-        Assert.same(seen, otherNative);
     });
 });

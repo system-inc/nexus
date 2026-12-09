@@ -3,7 +3,7 @@
  * `FileWatch` are doors: each call asks currentFileSystem() and goes to the owner of the same name there, so a test can
  * run its work against a scoped or in-memory file system, and the web against a browser one, without one call site
  * changing. Work runs against one with runWithFileSystem, which holds it through everything the work awaits; outside
- * every run the file system is the machine's own, NativeFileSystem.
+ * every run the file system is the entered environment's (see environment/Environment.ts), NativeFileSystem in Node's.
  *
  * The implementations: NativeFileSystem (NativeFileSystem.ts), the machine's disk through node:fs; memoryFileSystem
  * (MemoryFileSystem.ts), files and directories held in memory; scopedFileSystem (ScopedFileSystem.ts), another file
@@ -12,6 +12,7 @@
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import type { DirectoryInterface } from '@nexus/source/file-system/Directory';
 import type { FileInterface } from '@nexus/source/file-system/File';
 import type { FileDescriptorInterface } from '@nexus/source/file-system/FileDescriptor';
@@ -19,6 +20,7 @@ import type { FilePipeInterface } from '@nexus/source/file-system/FilePipe';
 import type { FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import type { FileWatchInterface } from '@nexus/source/file-system/FileWatch';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeFileSystem } from '@nexus/source/file-system/NativeFileSystem';
 
 // Directory's members that only climb from a directory asking File.exists, which Directory makes the same way over any
@@ -53,16 +55,24 @@ export interface FileSystemInterface {
     readonly watch: FileWatchInterface;
 }
 
-const fileSystems = defineCapability<FileSystemInterface>('FileSystem', function() {
-    return NativeFileSystem;
-});
+const fileSystems = defineCapability<FileSystemInterface>(
+    'FileSystem',
+    function(environment) {
+        return environment.fileSystem;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeFileSystem;
+    },
+);
 
-// The file system this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The file system this work was handed, the innermost when runs are nested, or the entered environment's outside every
+// run.
 export function currentFileSystem(): FileSystemInterface {
     return fileSystems.current();
 }
 
 // Runs work, and everything it awaits or schedules, against fileSystem, answering what work answers.
 export function runWithFileSystem<Result>(fileSystem: FileSystemInterface, work: () => Result): Result {
-    return fileSystems.runWith(fileSystem, work);
+    return runWithEnvironment({ fileSystem }, work);
 }

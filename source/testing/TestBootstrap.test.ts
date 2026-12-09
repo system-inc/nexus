@@ -10,6 +10,8 @@
 import * as NodeTest from 'node:test';
 
 // Dependencies - Nexus
+// Enters Node's environment first, as Test.ts does for every other test file, since this one never imports it.
+import '@nexus/source/environment/EnterNodeEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
@@ -1001,7 +1003,7 @@ void NodeTest.describe('the reporter', function() {
         Assert.same(fieldOf(failure, 'line'), 4);
         Assert.matches(
             String(fieldOf(failure, 'message')),
-            /^Assert\.equal failed: the values differ\nexpected: 3\ncame: {5}2$/u,
+            /^Assert\.equal failed: the values differ\nexpected: 3\ncame: {5}2\nworld: the Test environment, nexus at (?:commit [0-9a-f]{12}|an unknown commit), time zone UTC, seed \d+$/u,
         );
         Assert.matches(
             String(fieldOf(failure, 'rerun')),

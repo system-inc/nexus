@@ -1,15 +1,20 @@
 /*
  * The modules a TypeScript source loads when it runs, read with the TypeScript compiler, for the tests that hold nexus
  * to what its files reach: DirectFileSystemUsers.test.ts, for node:fs, MemoryFileSystemImports.test.ts, for every
- * module built into Node the memory file system loads, and typescript/NodeImports.test.ts, for every one loaded
- * outside a Native file. Each keeps a list of the files still allowed to, read here too.
+ * module built into Node the memory file system loads, environment/Environment.test.ts, for every one the environment
+ * and the browser's and the Worker's load, and typescript/NodeImports.test.ts, for every one loaded outside a Native
+ * file. Each keeps a list of the files still allowed to, read here too.
  */
 
 // Dependencies - Third-party
 import * as TypeScript from 'typescript';
 
 // Dependencies - Nexus
+import { Assert } from '@nexus/source/errors/Assert';
+import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { Modules } from '@nexus/source/system/Modules';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
 // Whether a value is an allowed list's shape: an object from each path to the line of text saying why.
@@ -99,4 +104,48 @@ export function modulesLoadedAtRuntime(fileName: string, source: string): string
     };
     visit(sourceFile);
     return modules;
+}
+
+// A module built into Node that a module in a graph loads.
+export interface BuiltinImportInterface {
+    // The module that loads it, relative to the root the walk was given.
+    readonly module: string;
+    // The built-in module as the import names it, as 'node:path'.
+    readonly builtin: string;
+}
+
+/*
+ * Each module built into Node that start, or any nexus module it loads at run time, loads in turn, for the tests that
+ * hold a module to loading wherever the code runs, a browser included. Each module is read through File, so the walk
+ * reads whichever file system the work is in. A package from outside nexus is not followed.
+ */
+export function builtinImportsReachedFrom(root: string, start: string): BuiltinImportInterface[] {
+    const builtinImports: BuiltinImportInterface[] = [];
+    const visited = new Set<string>();
+    const waiting = [Path.join(root, start)];
+    for(let path = waiting.pop(); path !== undefined; path = waiting.pop()) {
+        if(visited.has(path)) {
+            continue;
+        }
+        visited.add(path);
+        const text = File.readText(path);
+        Assert.succeeded(text, `${path}, a module the graph loads, is there to read`);
+        for(const specifier of modulesLoadedAtRuntime(path, text.text)) {
+            if(specifier.startsWith('@nexus/')) {
+                waiting.push(Path.join(root, `${specifier.slice('@nexus/'.length)}.ts`));
+            }
+            else if(specifier.startsWith('.')) {
+                Assert.fail(`${path} loads ${specifier} by a relative path, where nexus names each module by @nexus/`);
+            }
+            else if(Modules.isBuiltin(specifier)) {
+                builtinImports.push({ module: Path.relative(path, root), builtin: specifier });
+            }
+        }
+    }
+    return builtinImports;
+}
+
+// A built-in import as a line a failure lists.
+export function builtinImportText(builtinImport: BuiltinImportInterface): string {
+    return `${builtinImport.module} loads ${builtinImport.builtin}`;
 }

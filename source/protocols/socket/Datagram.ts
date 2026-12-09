@@ -3,12 +3,15 @@
  * value, within a deadline when one is given, each call answering a value in Socket's kinds (SocketFailure.ts).
  *
  * Datagrams are a capability. `Datagram` is a door: each call asks currentDatagram(), the Datagram runWithDatagram
- * handed the work, or NativeDatagram (NativeDatagram.ts), the machine's own, outside every run, so a test can run its
+ * handed the work, or the entered environment's (see environment/Environment.ts), NativeDatagram (NativeDatagram.ts) in
+ * Node's, the machine's own, outside every run, so a test can run its
  * work against datagram sockets of its own without one call site changing.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeDatagram } from '@nexus/source/protocols/socket/NativeDatagram';
 import type { SocketResultType } from '@nexus/source/protocols/socket/SocketFailure';
 
@@ -88,18 +91,26 @@ export function isDatagramDestinationPort(port: number): boolean {
     return Number.isSafeInteger(port) && port >= 1 && port <= 65_535;
 }
 
-const datagrams = defineCapability<DatagramInterface>('Datagram', function() {
-    return NativeDatagram;
-});
+const datagrams = defineCapability<DatagramInterface>(
+    'Datagram',
+    function(environment) {
+        return environment.datagram;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeDatagram;
+    },
+);
 
-// The Datagram this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The Datagram this work was handed, the innermost when runs are nested, or the entered environment's outside every
+// run.
 export function currentDatagram(): DatagramInterface {
     return datagrams.current();
 }
 
 // Runs work, and everything it awaits or schedules, against datagram, answering what work answers.
 export function runWithDatagram<Result>(datagram: DatagramInterface, work: () => Result): Result {
-    return datagrams.runWith(datagram, work);
+    return runWithEnvironment({ datagram }, work);
 }
 
 // The door: each call goes to the Datagram in effect.

@@ -8,6 +8,9 @@ import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
+// The module each child preloads to enter Node's environment as it starts, as every program does.
+const enterNodeEnvironment = Path.join(import.meta.dirname, '..', '..', 'environment', 'EnterNodeEnvironment.ts');
+
 // Runs a child that imports both modules and runs the statements given, answering what it wrote to each stream.
 function writtenInChild(statements: string): { readonly output: string; readonly error: string } {
     const outputModule = Path.join(import.meta.dirname, 'StandardOutput.ts');
@@ -16,7 +19,15 @@ function writtenInChild(statements: string): { readonly output: string; readonly
         `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
         `import { StandardError } from ${encodeJson(errorModule)};\n` +
         `${statements}\n`;
-    const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script]);
+    const result = Program.run(process.execPath, [
+        '--import',
+        'tsx',
+        '--import',
+        enterNodeEnvironment,
+        '--input-type=module',
+        '--eval',
+        script,
+    ]);
     Assert.succeeded(result);
     return { output: result.standardOutput, error: result.standardError };
 }

@@ -8,12 +8,15 @@
  * a socket's.
  *
  * Serving is a capability. `HttpServer` is a door: each serve asks currentHttpServer(), the server runWithHttpServer
- * handed the work, or NativeHttpServer (NativeHttpServer.ts), over node:http and node:https, outside every run, so code
+ * handed the work, or the entered environment's (see environment/Environment.ts), NativeHttpServer
+ * (NativeHttpServer.ts) in Node's, over node:http and node:https, outside every run, so code
  * that serves runs against a server of a test's making without one call site changing.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeHttpServer } from '@nexus/source/protocols/http/NativeHttpServer';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import type { SocketResultType } from '@nexus/source/protocols/socket/SocketFailure';
@@ -118,18 +121,25 @@ export interface HttpServerInterface {
     ) => Promise<HttpServerServeResultType>;
 }
 
-const httpServers = defineCapability<HttpServerInterface>('HttpServer', function() {
-    return NativeHttpServer;
-});
+const httpServers = defineCapability<HttpServerInterface>(
+    'HttpServer',
+    function(environment) {
+        return environment.httpServer;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeHttpServer;
+    },
+);
 
-// The server this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The server this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentHttpServer(): HttpServerInterface {
     return httpServers.current();
 }
 
 // Runs work, and everything it awaits or schedules, against server, answering what work answers.
 export function runWithHttpServer<Result>(server: HttpServerInterface, work: () => Result): Result {
-    return httpServers.runWith(server, work);
+    return runWithEnvironment({ httpServer: server }, work);
 }
 
 // The door: each serve goes to the server in effect.

@@ -7,12 +7,15 @@
  * process id. Program.pipeline connects commands with pipes and returns a result for each stage.
  *
  * Programs are a capability. `Program` is a door: each call asks currentProgram(), the Program runWithProgram handed
- * the work, or NativeProgram (NativeProgram.ts), the machine's own, outside every run, so a test can run its work
+ * the work, or the entered environment's (see environment/Environment.ts), NativeProgram (NativeProgram.ts) in Node's,
+ * the machine's own, outside every run, so a test can run its work
  * against a Program that records what it would run and answers as the test says, without one call site changing.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeProgram } from '@nexus/source/system/NativeProgram';
 import type {
     ProgramBackgroundOptionsInterface,
@@ -129,18 +132,25 @@ export interface ProgramInterface {
     readonly findOnPath: (name: string, path: string | undefined) => string | undefined;
 }
 
-const programs = defineCapability<ProgramInterface>('Program', function() {
-    return NativeProgram;
-});
+const programs = defineCapability<ProgramInterface>(
+    'Program',
+    function(environment) {
+        return environment.program;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeProgram;
+    },
+);
 
-// The Program this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The Program this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentProgram(): ProgramInterface {
     return programs.current();
 }
 
 // Runs work, and everything it awaits or schedules, against program, answering what work answers.
 export function runWithProgram<Result>(program: ProgramInterface, work: () => Result): Result {
-    return programs.runWith(program, work);
+    return runWithEnvironment({ program }, work);
 }
 
 // The door: each call goes to the Program in effect.

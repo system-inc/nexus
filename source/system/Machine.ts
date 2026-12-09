@@ -5,7 +5,8 @@
  * as File is.
  *
  * The machine is a capability. `Machine` is a door: each call asks currentMachine(), the Machine runWithMachine handed
- * the work, or SystemMachine, the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every run, so code
+ * the work, or the entered environment's (see environment/Environment.ts), SystemMachine in Node's, the machine's own
+ * over NativeMachineBindings (NativeMachineBindings.ts), outside every run, so code
  * that must stand in another home, user or network runs against a machine of a test's making without one call site
  * changing.
  *
@@ -28,6 +29,7 @@
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
@@ -282,18 +284,25 @@ export const SystemMachine: MachineInterface = {
     },
 };
 
-const machines = defineCapability<MachineInterface>('Machine', function() {
-    return SystemMachine;
-});
+const machines = defineCapability<MachineInterface>(
+    'Machine',
+    function(environment) {
+        return environment.machine;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return SystemMachine;
+    },
+);
 
-// The machine this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+// The machine this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentMachine(): MachineInterface {
     return machines.current();
 }
 
 // Runs work, and everything it awaits or schedules, on machine, answering what work answers.
 export function runWithMachine<Result>(machine: MachineInterface, work: () => Result): Result {
-    return machines.runWith(machine, work);
+    return runWithEnvironment({ machine }, work);
 }
 
 // The door: each call goes to the machine in effect.

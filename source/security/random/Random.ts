@@ -1,8 +1,8 @@
 /*
  * Random draws: bytes, tokens, identifiers, hexadecimal text, UUIDs, integers, fractions and shuffles. Randomness is a
  * capability, and each function here is a door to the random in effect: it draws from currentRandom(), the random
- * runWithRandom handed the work, or NativeRandom (NativeRandom.ts), the platform's cryptographic source, outside every
- * run. A test case that asks for it runs under its seeded random, so its draws come out the same again from its seed.
+ * runWithRandom handed the work, or the entered environment's (see environment/Environment.ts), NativeRandom
+ * (NativeRandom.ts), the platform's cryptographic source, in each one so far, outside every run. A test case that asks for it runs under its seeded random, so its draws come out the same again from its seed.
  * Every function also takes a source of its own in place of the one in effect, as a test does to choose the bytes.
  *
  * The random in effect is for draws that need no secrecy: names, identifiers, jitter, shuffles, test inputs. A key, an
@@ -13,6 +13,8 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { bytesToHex, byteView } from '@nexus/source/encoding/ByteEncoding';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 
 export const GeneralRandomCharacterSet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -31,19 +33,25 @@ export interface RandomInterface {
     readonly fillWords: RandomWordSourceType;
 }
 
-const randoms = defineCapability<RandomInterface>('Random', function() {
-    return NativeRandom;
-});
+const randoms = defineCapability<RandomInterface>(
+    'Random',
+    function(environment) {
+        return environment.random;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeRandom;
+    },
+);
 
-// The random this work was handed, the innermost when runs are nested, or the platform's cryptographic source outside
-// every run.
+// The random this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentRandom(): RandomInterface {
     return randoms.current();
 }
 
 // Runs work, and everything it awaits or schedules, under random, answering what work answers.
 export function runWithRandom<Result>(random: RandomInterface, work: () => Result): Result {
-    return randoms.runWith(random, work);
+    return runWithEnvironment({ random }, work);
 }
 
 // The byte source every draw takes unless a caller passes its own: the random in effect, read at each draw.

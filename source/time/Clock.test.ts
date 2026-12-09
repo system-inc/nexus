@@ -6,7 +6,14 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
-import { currentClock, currentDate, runWithClock, SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+import {
+    currentClock,
+    currentDate,
+    runWithClock,
+    scheduleOnTimers,
+    SystemClock,
+    UnheldSystemClock,
+} from '@nexus/source/time/Clock';
 import { startOfToday } from '@nexus/source/time/TimeMath';
 
 // The module under test, by its path, for a child to import.
@@ -131,5 +138,46 @@ Test.group('UnheldSystemClock', function() {
 Test.group('SystemClock holding the process', function() {
     Test.case('holds the process until its work runs', function() {
         Assert.equal(scheduleInChild('SystemClock', 50), 'ran ended');
+    });
+});
+
+Test.group('scheduleOnTimers', function() {
+    Test.case("schedules on timers that answer a number with no unref, as a browser's do", function() {
+        // A browser's timers, by hand: each set answers a number, and running one is the case's own call.
+        const waiting = new Map<number, () => void>();
+        let nextTimer = 1;
+        const browserTimers = {
+            setTimeout: function(work: () => void): number {
+                waiting.set(nextTimer, work);
+                return nextTimer++;
+            },
+            clearTimeout: function(timer: number): void {
+                waiting.delete(timer);
+            },
+        };
+        const ran: string[] = [];
+
+        scheduleOnTimers(
+            function() {
+                ran.push('unheld');
+            },
+            5,
+            false,
+            browserTimers,
+        );
+        const cancelled = scheduleOnTimers(
+            function() {
+                ran.push('cancelled');
+            },
+            5,
+            false,
+            browserTimers,
+        );
+        cancelled.cancel();
+        for(const work of waiting.values()) {
+            work();
+        }
+
+        Assert.equal(ran, ['unheld']);
     });
 });

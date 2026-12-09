@@ -1,0 +1,34 @@
+/*
+ * A browser's environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's random,
+ * the page's own fetch, and files held in memory for as long as the page is open. A page's client root enters it as
+ * the page starts, `enterEnvironment(BrowserEnvironment)`.
+ *
+ * Every other door is absent, since a page has none of them: no machine, process, process table, programs to run or
+ * module system to hook, and no DNS, sockets, datagrams, HTTP/2 connection of its own or server. Asked for one, a door
+ * refuses by name, "Program isn't in the Browser environment". Nothing this imports loads a module built into Node,
+ * which Environment.test.ts holds it to.
+ */
+
+// Dependencies - Nexus
+import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
+import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
+import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
+import { NativeFetchable } from '@nexus/source/protocols/http/NativeFetchable';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { SystemClock } from '@nexus/source/time/Clock';
+
+// The page's files, made the first time a door asks for them.
+let pageFileSystem: FileSystemInterface | undefined;
+
+export const BrowserEnvironment: EnvironmentInterface = {
+    name: 'Browser',
+    clock: SystemClock,
+    random: NativeRandom,
+    fetchable: NativeFetchable,
+    // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
+    // clock in effect as it makes its root, and before the page enters an environment there is none to read.
+    get fileSystem(): FileSystemInterface {
+        pageFileSystem ??= memoryFileSystem();
+        return pageFileSystem;
+    },
+};

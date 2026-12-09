@@ -8,12 +8,14 @@
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { File } from '@nexus/source/file-system/File';
 import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
-import { modulesLoadedAtRuntime, reasonsByPath } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
-import { Modules } from '@nexus/source/system/Modules';
+import {
+    builtinImportsReachedFrom,
+    builtinImportText,
+    reasonsByPath,
+} from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { Test } from '@nexus/source/testing/Test';
 
 // Nexus's root, the directory above source/, which `@nexus/*` names.
@@ -25,49 +27,6 @@ const memoryFileSystemModule = 'source/file-system/MemoryFileSystem.ts';
 // The modules MemoryFileSystem.ts loads that still load one built into Node, relative to nexus's root, each with why.
 function stillNodeBound(text: string): ReadonlyMap<string, string> {
     return reasonsByPath(text, 'tests/MemoryFileSystemNodeImports.json');
-}
-
-// A module built into Node that a module in the graph loads.
-interface BuiltinImportInterface {
-    // The module that loads it, relative to the root the walk was given.
-    readonly module: string;
-    // The built-in module as the import names it, as 'node:path'.
-    readonly builtin: string;
-}
-
-/*
- * Each module built into Node that start, or any nexus module it loads at run time, loads in turn. Each module is read
- * through File, so the walk reads whichever file system the work is in. A package from outside nexus is not followed.
- */
-function builtinImportsReachedFrom(root: string, start: string): BuiltinImportInterface[] {
-    const builtinImports: BuiltinImportInterface[] = [];
-    const visited = new Set<string>();
-    const waiting = [Path.join(root, start)];
-    for(let path = waiting.pop(); path !== undefined; path = waiting.pop()) {
-        if(visited.has(path)) {
-            continue;
-        }
-        visited.add(path);
-        const text = File.readText(path);
-        Assert.succeeded(text, `${path}, a module the graph loads, is there to read`);
-        for(const specifier of modulesLoadedAtRuntime(path, text.text)) {
-            if(specifier.startsWith('@nexus/')) {
-                waiting.push(Path.join(root, `${specifier.slice('@nexus/'.length)}.ts`));
-            }
-            else if(specifier.startsWith('.')) {
-                Assert.fail(`${path} loads ${specifier} by a relative path, where nexus names each module by @nexus/`);
-            }
-            else if(Modules.isBuiltin(specifier)) {
-                builtinImports.push({ module: Path.relative(path, root), builtin: specifier });
-            }
-        }
-    }
-    return builtinImports;
-}
-
-// A built-in import as a line a failure lists.
-function builtinImportText(builtinImport: BuiltinImportInterface): string {
-    return `${builtinImport.module} loads ${builtinImport.builtin}`;
 }
 
 Test.group('MemoryFileSystemImports', function() {

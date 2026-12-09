@@ -37,6 +37,14 @@ interface TestSystemWrittenInterface {
 const exitedMessage = 'exit 1';
 
 /*
+ * The module each child's command line imports first, to enter Node's environment as every program does as it starts.
+ * It is imported by the script, not preloaded with --import, since a script in a temporary directory loads as
+ * CommonJS, and a preload would enter the ES module instance of nexus while the script's doors answer from the
+ * CommonJS one.
+ */
+const enterNodeEnvironment = Path.join(import.meta.dirname, '..', 'environment', 'EnterNodeEnvironment.ts');
+
+/*
  * A system for a CLI run as though typed at a shell with the given arguments: it keeps what the CLI writes in written,
  * and its exit throws rather than ending the process.
  */
@@ -210,8 +218,9 @@ Test.group('declaredCommand', function() {
 });
 
 /*
- * Writes a command line's file, as every ahra integration is written: a class whose one command prints that it ran,
- * handed to runCommandLineInterface as the file loads. Beside it, a script that only imports it.
+ * Writes a command line's file, as every ahra integration is written: a class whose command check prints that it ran,
+ * fail fails as the world says no, and break hits a bug, handed to runCommandLineInterface as the file loads. Beside
+ * it, a script that only imports it.
  */
 function commandLineScripts(directory: string): { readonly commandLine: string; readonly importer: string } {
     const commandLine = Path.join(directory, 'ProbeCommandLineInterface.ts');
@@ -220,10 +229,15 @@ function commandLineScripts(directory: string): { readonly commandLine: string; 
     Assert.succeeded(
         File.write(
             commandLine,
-            `import { CommandLineInterface, runCommandLineInterface } from ${encodeJson(commandLineInterfaceModule)};\n` +
+            `import ${encodeJson(enterNodeEnvironment)};\n` +
+                `import { CommandLineInterface, runCommandLineInterface } from ${encodeJson(commandLineInterfaceModule)};\n` +
                 'class ProbeCommandLineInterface extends CommandLineInterface {\n' +
                 "    title = 'Probe';\n" +
-                "    commands = { check: { description: 'prints that it ran', run() { console.log('ran'); } } };\n" +
+                '    commands = {\n' +
+                "        check: { description: 'prints that it ran', run() { console.log('ran'); } },\n" +
+                "        fail: { description: 'fails', async run() { throw new Error('the server did not answer'); } },\n" +
+                "        break: { description: 'hits a bug', async run() { throw new TypeError('no name on undefined'); } },\n" +
+                '    };\n' +
                 '}\n' +
                 'runCommandLineInterface(new ProbeCommandLineInterface(), import.meta.url);\n',
         ),
@@ -238,7 +252,10 @@ function runNode(nodeArguments: readonly string[]): {
     readonly error: string;
     readonly exitCode: number | null;
 } {
-    const result = Program.run(process.execPath, ['--import', 'tsx', ...nodeArguments]);
+    // A failure exits 1 and a bug 70, each a way the command line is meant to end.
+    const result = Program.run(process.execPath, ['--import', 'tsx', ...nodeArguments], {
+        acceptedExitCodes: [0, 1, 70],
+    });
     Assert.succeeded(result);
     return { output: result.standardOutput, error: result.standardError, exitCode: result.exitCode };
 }
@@ -261,4 +278,23 @@ Test.group('runCommandLineInterface', function() {
             });
         },
     );
+
+    Test.case('ends a failing command with its message and exit code 1', function(testContext) {
+        const scripts = commandLineScripts(testContext.temporaryDirectory());
+
+        Assert.equal(runNode([scripts.commandLine, 'fail']), {
+            output: '',
+            error: 'Error: the server did not answer\n',
+            exitCode: 1,
+        });
+    });
+
+    Test.case('ends a command that hits a bug with its stack and exit code 70', function(testContext) {
+        const scripts = commandLineScripts(testContext.temporaryDirectory());
+
+        const ran = runNode([scripts.commandLine, 'break']);
+
+        Assert.equal(ran.exitCode, 70);
+        Assert.matches(ran.error, /^bug: TypeError: no name on undefined\n {4}at .*ProbeCommandLineInterface\.ts/u);
+    });
 });

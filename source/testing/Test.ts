@@ -31,6 +31,14 @@ import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
+/*
+ * A test file is its own program under `node --test`, and every one imports this, so it enters the test environment,
+ * with its time zone pinned, for whichever runner started it, before every module below. A runner that preloads
+ * EnterTestEnvironment has entered it already, and entering it again does nothing.
+ */
+import '@nexus/source/environment/EnterTestEnvironment';
+import { enteredEnvironment } from '@nexus/source/environment/Environment';
+import { testWorldStamp } from '@nexus/source/environment/environments/TestEnvironment';
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
 import { recordIfBug } from '@nexus/source/errors/Bug';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -54,6 +62,7 @@ import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import { TestRandom } from '@nexus/source/testing/TestRandom';
 import { TestConcurrentCasesName } from '@nexus/source/testing/TestReporter';
 import { takeTestSealSnapshot, testSealLeaks } from '@nexus/source/testing/TestSeal';
+import { installTestTripwires, testTripwiresMode, TestTripwiresVariable } from '@nexus/source/testing/TestTripwires';
 import { runWithClock } from '@nexus/source/time/Clock';
 
 // How a test case may be run differently. Nothing else is offered until a real test needs it.
@@ -359,6 +368,18 @@ interface RunningTestInterface {
 // told apart from one a file makes while an earlier test runs, as a file that awaits before its last test does, and so
 // a failed assertion is recorded on the case it failed in.
 const runningTest = new AsynchronousContext<RunningTestInterface>();
+
+/*
+ * The tripwires on Date.now, Math.random, setTimeout and setInterval (TestTripwires.ts), laid only when
+ * NEXUS_TEST_TRIPWIRES asks for them, Throw or Record, and tripping only inside a running case. Off, no global is
+ * touched.
+ */
+installTestTripwires({
+    mode: testTripwiresMode(process.env[TestTripwiresVariable]),
+    runningCase: function() {
+        return runningTest.get()?.name;
+    },
+});
 
 // One run of a case: what its body records failures on, and its tools.
 interface CaseRunInterface {
@@ -1020,20 +1041,26 @@ function registerCase(
                 nodeTestContext.diagnostic(message);
             }
             const environmentChanges = putEnvironmentBack(environmentBefore);
-            const seedLine = testContext.drewRandom()
-                ? `random: this case drew from its seeded randomness; rerun with ${randomSeedVariable}=${String(runSeed)} to draw the same`
-                : undefined;
+            // What a failure says after its own message: the seed when the case drew from it, and the world the run
+            // happened in, read only once a case fails.
+            const failureLines = function(): string {
+                const seedLine = testContext.drewRandom()
+                    ? `random: this case drew from its seeded randomness; rerun with ${randomSeedVariable}=${String(runSeed)} to draw the same`
+                    : undefined;
+                const worldLine = `world: ${testWorldStamp(enteredEnvironment()?.name ?? 'no', runSeed)}`;
+                return seedLine === undefined ? worldLine : `${seedLine}\n${worldLine}`;
+            };
             // An assertion that failed fails the case even when something caught its throw: the code under test calling a
             // fake inside its own try, or a catch in the case. Its own failure is said, where it failed.
             const caught = running.failures.find(function(failure) {
                 return failure !== bodyError && !failure.judged;
             });
             if(caught !== undefined) {
-                throw withLine(caughtAssertionFailure(caught), seedLine);
+                throw withLine(caughtAssertionFailure(caught), failureLines());
             }
             // A test that failed keeps its own error, the one worth reading; a failed undoing fails a test that passed.
             if(bodyFailed) {
-                throw withLine(thrownAsError(bodyError), seedLine);
+                throw withLine(thrownAsError(bodyError), failureLines());
             }
             if(undoError !== undefined) {
                 throw thrownAsError(undoError);

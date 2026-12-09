@@ -1,16 +1,19 @@
 /*
  * This process: ending it, whether a module is the program it was started to run, whether another process is running,
  * and its environment variables. The process is a capability: exitProcessWithError, isProcessEntryPoint and
- * isProcessRunning are doors, each asking currentProcess(), the Process runWithProcess handed the work, or
- * NativeProcess (NativeProcess.ts), this process as Node runs it, outside every run, so a test can run work that would
+ * isProcessRunning are doors, each asking currentProcess(), the Process runWithProcess handed the work, or the entered
+ * environment's (see environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node
+ * runs it, outside every run, so a test can run work that would
  * end the process, or ask after one, against a process of its own making.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
+// The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativeProcess } from '@nexus/source/system/NativeProcess';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
@@ -30,12 +33,18 @@ export interface ProcessInterface {
     readonly setEnvironmentVariable: (name: string, value: string | undefined) => void;
 }
 
-const processes = defineCapability<ProcessInterface>('Process', function() {
-    return NativeProcess;
-});
+const processes = defineCapability<ProcessInterface>(
+    'Process',
+    function(environment) {
+        return environment.process;
+    },
+    // The native default stays until every entry enters an environment (#4pqzaac).
+    function() {
+        return NativeProcess;
+    },
+);
 
-// The process this work was handed, the innermost when runs are nested, or this process as Node runs it outside every
-// run.
+// The process this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentProcess(): ProcessInterface {
     return processes.current();
 }
@@ -43,7 +52,7 @@ export function currentProcess(): ProcessInterface {
 // Runs work, and everything it awaits or schedules, as standIn, answering what work answers. Named apart from the
 // global `process`, which standIn stands in for.
 export function runWithProcess<Result>(standIn: ProcessInterface, work: () => Result): Result {
-    return processes.runWith(standIn, work);
+    return runWithEnvironment({ process: standIn }, work);
 }
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
