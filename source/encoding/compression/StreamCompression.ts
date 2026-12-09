@@ -846,7 +846,6 @@ export function streamCompressionOver(
     };
 }
 
-// cohere-disable-next-line nexus/consistency-require-constant-casing -- a capability object, named for what it reaches as File and Program are; the house names capabilities in PascalCase (#fc04jxn)
 export const StreamCompression: StreamCompressionInterface = streamCompressionOver({
     file: File,
     fileStream: FileStream,
