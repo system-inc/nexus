@@ -127,6 +127,20 @@ Test.group('read', function() {
         },
     );
 
+    Test.case("times a read's own timeout on the clock in effect", { manualClock: true }, async function(testContext) {
+        const connection = await connectedTo(testContext, silent);
+        let read: Awaited<ReturnType<SocketConnectionInterface['read']>> | undefined;
+        const reading = connection.read({ timeoutInMilliseconds: 60_000 }).then(function(answered) {
+            read = answered;
+        });
+        await testContext.clock.advanceAsynchronously(59_999);
+        Assert.equal(read, undefined, 'a minute has not passed on the manual clock');
+        await testContext.clock.advanceAsynchronously(1);
+        await reading;
+        Assert.has(read, { outcome: 'Failure', failure: 'TimedOut' });
+        Assert.equal(testContext.clock.pendingCount(), 0, 'the read lets its timer go');
+    });
+
     Test.case("answers at once what is held, whatever the read's own time", async function(testContext) {
         const connection = await connectedTo(testContext, writesInPieces(['first\nsecond\n']));
         Assert.has(await connection.readLine({ timeoutInMilliseconds: 2_000 }), { line: 'first' });

@@ -15,6 +15,7 @@ import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/S
 import { socketFailure, type SocketFailureInterface } from '@nexus/source/protocols/socket/SocketFailure';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes, type RandomByteSourceType } from '@nexus/source/security/random/Random';
+import { currentClock } from '@nexus/source/time/Clock';
 
 // The GUID section 1.3 joins to the key before hashing it, the same for every WebSocket.
 const acceptGuid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -265,7 +266,7 @@ export async function readWebSocketHttpHead(
     for(let lineCount = 0; lineCount < headLinesMost; lineCount++) {
         const read = await connection.readLine({
             maximumBytes: headLineBytesMost,
-            ...(deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - Date.now()) }),
+            ...(deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - currentClock().now()) }),
         });
         if(read.outcome === 'Failure') {
             return read;

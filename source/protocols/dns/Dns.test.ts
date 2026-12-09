@@ -5,11 +5,14 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import {
+    currentDns,
     Dns,
     type DnsInterface,
     dnsOver,
     type DnsSystemLookupType,
     type DnsSystemResolverInterface,
+    runWithDns,
+    SystemDns,
 } from '@nexus/source/protocols/dns/Dns';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -141,13 +144,20 @@ Test.group('lookup', function() {
         },
     );
 
-    Test.case('answers TimedOut when the lookup takes longer than the timeout', async function() {
-        const result = await dnsOverLookup(function() {
-            return Promise.withResolvers<Awaited<ReturnType<DnsSystemLookupType>>>().promise;
-        }).lookup('printer.local', { timeoutInMilliseconds: 50 });
-        Assert.failed(result, { message: 'cannot look up printer.local in 50 ms' });
-        Assert.equal(result.failure, 'TimedOut');
-    });
+    Test.case(
+        'answers TimedOut when the lookup takes longer than the timeout, timed on the clock in effect',
+        { manualClock: true },
+        async function(testContext) {
+            const looking = dnsOverLookup(function() {
+                return Promise.withResolvers<Awaited<ReturnType<DnsSystemLookupType>>>().promise;
+            }).lookup('printer.local', { timeoutInMilliseconds: 50 });
+            await testContext.clock.advanceAsynchronously(50);
+            const result = await looking;
+            Assert.failed(result, { message: 'cannot look up printer.local in 50 ms' });
+            Assert.equal(result.failure, 'TimedOut');
+            Assert.equal(testContext.clock.pendingCount(), 0, 'the deadline lets its timer go');
+        },
+    );
 
     Test.case("answers Stopped when the caller's stop is aborted first", async function() {
         const stop = new AbortController();
@@ -168,10 +178,34 @@ Test.group('lookup', function() {
     });
 
     Test.case("answers an address given as the name through the system's lookup", async function() {
+        Assert.same(currentDns(), SystemDns, "outside every run the Dns in effect is the system's own");
         Assert.has(await Dns.lookup('127.0.0.1', { timeoutInMilliseconds: 2_000 }), {
             outcome: 'Success',
             addresses: [{ address: '127.0.0.1', family: 'IpV4' }],
         });
+    });
+});
+
+Test.group('the Dns in effect', function() {
+    Test.case('is the one runWithDns handed the work, which every door asks', async function() {
+        const resolver = fakeResolverSystem({ 'seed.example.org.': { ipV4: ['198.51.100.9'] } });
+        const looked = await runWithDns(
+            dnsOverLookup(async function() {
+                return [{ address: '192.168.1.30', family: 4 }];
+            }),
+            function() {
+                return Dns.lookup('printer.local');
+            },
+        );
+        Assert.has(looked, { outcome: 'Success', addresses: [{ address: '192.168.1.30', family: 'IpV4' }] });
+        const resolved = await runWithDns(resolver.dns, async function() {
+            await Promise.resolve();
+            Assert.same(currentDns(), resolver.dns, 'held through what the work awaits');
+            return Dns.resolve('seed.example.org.', { family: 'IpV4' });
+        });
+        Assert.has(resolved, { outcome: 'Success', addresses: [{ address: '198.51.100.9', family: 'IpV4' }] });
+        Assert.equal(resolver.asked, ['A seed.example.org.']);
+        Assert.same(currentDns(), SystemDns);
     });
 });
 

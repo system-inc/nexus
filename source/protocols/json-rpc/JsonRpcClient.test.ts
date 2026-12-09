@@ -1,8 +1,10 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { isBug } from '@nexus/source/errors/Bug';
+import { type FetchableInterface, runWithFetchable } from '@nexus/source/protocols/http/Fetchable';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
-import { JsonRpcClient } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
+import { httpClientOver } from '@nexus/source/protocols/http/HttpRequest';
+import { createJsonRpcClient, type JsonRpcClientInterface } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
 import { decodeJsonOrThrow, encodeJson } from '@nexus/source/structured-text/json/Json';
@@ -15,7 +17,8 @@ const requestSchema = Schema.object({ id: Schema.number(), method: Schema.string
 // A client whose fetch is a stand-in answering from answers, built from each request body in turn, so nothing touches
 // the network. bodies records each request body the client sent.
 function answering(answers: ((body: { id: number; method: string }) => Response)[]): {
-    readonly client: JsonRpcClient;
+    readonly client: JsonRpcClientInterface;
+    readonly fetchable: FetchableInterface;
     readonly bodies: unknown[];
 } {
     const bodies: unknown[] = [];
@@ -32,7 +35,12 @@ function answering(answers: ((body: { id: number; method: string }) => Response)
         }
         return Promise.resolve(answerOfCall(body));
     };
-    return { client: new JsonRpcClient({ url: 'https://rpc.example.test', fetch: answer }), bodies };
+    const fetchable = { fetch: answer };
+    return {
+        client: createJsonRpcClient({ url: 'https://rpc.example.test', transport: httpClientOver(fetchable) }),
+        fetchable,
+        bodies,
+    };
 }
 
 function json(value: unknown, status = 200): Response {
@@ -99,16 +107,51 @@ Test.case(
 
 // A client whose fetch rejects each call with the next of thrown, as a fetch that never got an answer does, counting the
 // calls it took.
-function rejecting(thrown: Error[]): { readonly client: JsonRpcClient; readonly calls: () => number } {
+function rejecting(thrown: Error[]): { readonly client: JsonRpcClientInterface; readonly calls: () => number } {
     let call = 0;
     const reject = function(): Promise<Response> {
         return Promise.reject(thrown[call++] ?? new Error('more calls than rejections'));
     };
     return {
-        client: new JsonRpcClient({ url: 'https://rpc.example.test/secret-key', fetch: reject }),
+        client: createJsonRpcClient({
+            url: 'https://rpc.example.test/secret-key',
+            transport: httpClientOver({ fetch: reject }),
+        }),
         calls: () => call,
     };
 }
+
+Test.case('a client given no transport sends through the fetch in effect, read at each call', async function() {
+    const { fetchable, bodies } = answering([(body) => json({ jsonrpc: '2.0', id: body.id, result: '0x7' })]);
+    const client = createJsonRpcClient({ url: 'https://rpc.example.test' });
+    Assert.equal(client.url, 'https://rpc.example.test');
+    const result = await runWithFetchable(fetchable, function() {
+        return client.call('eth_blockNumber', [], isString);
+    });
+    Assert.equal(result, '0x7');
+    Assert.count(bodies, 1);
+});
+
+Test.case('waits between retries on the clock in effect', { manualClock: true }, async function(testContext) {
+    const unreachable = rejecting([new TypeError('fetch failed'), new TypeError('fetch failed')]);
+    let settled = false;
+    const calling = Assert.rejects(unreachable.client.call('eth_blockNumber', [], isString, { retries: 1 })).finally(
+        function() {
+            settled = true;
+        },
+    );
+    // The first attempt fails at once; the retry waits its pause, 250 ms, on the manual clock.
+    for(let turn = 0; turn < 1_000 && testContext.clock.pendingCount() === 0; turn++) {
+        await Promise.resolve();
+    }
+    Assert.equal(testContext.clock.pendingCount(), 1, 'the retry waits on the manual clock');
+    Assert.equal(unreachable.calls(), 1);
+    await testContext.clock.advanceAsynchronously(249);
+    Assert.false(settled);
+    await testContext.clock.advanceAsynchronously(1);
+    Assert.instanceOf(await calling, JsonRpcRequestError);
+    Assert.equal(unreachable.calls(), 2);
+});
 
 Test.case('a server it cannot reach is a JsonRpcRequestError, no bug, retried when the caller asks', async function() {
     const unreachable = rejecting([new TypeError('fetch failed'), new TypeError('fetch failed')]);

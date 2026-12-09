@@ -12,9 +12,11 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { Socket } from '@nexus/source/protocols/socket/Socket';
+import { NativeSocket } from '@nexus/source/protocols/socket/NativeSocket';
+import { currentSocket, runWithSocket, Socket } from '@nexus/source/protocols/socket/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
+import { loopbackOnlySocket } from '@nexus/source/protocols/socket/tests/LoopbackOnlySocket';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // A server side that answers each line it reads with the line said back, until the peer closes.
@@ -407,6 +409,66 @@ Test.group('waitUntilAnswers', function() {
         );
         Assert.failed(result, { message: `nothing answered at ${path} in 150 ms` });
         Assert.equal(result.failure, 'TimedOut');
+    });
+
+    Test.case(
+        'reads its deadline and waits between asks on the clock in effect',
+        { manualClock: true },
+        async function(testContext) {
+            const path = socketPathIn(testContext, 'never.socket');
+            let result: Awaited<ReturnType<typeof Socket.waitUntilAnswers>> | undefined;
+            const waiting = Socket.waitUntilAnswers(
+                { path },
+                { timeoutInMilliseconds: 1_000, intervalInMilliseconds: 100 },
+            ).then(function(answered) {
+                result = answered;
+            });
+            // Each ask fails at once for a path nothing is at; the clock moves only while a wait between asks holds it.
+            for(let turn = 0; turn < 10_000 && result === undefined; turn++) {
+                if(testContext.clock.pendingCount() > 0) {
+                    await testContext.clock.advanceAsynchronously(100);
+                }
+                else {
+                    await new Promise(function(resolve) {
+                        setImmediate(resolve);
+                    });
+                }
+            }
+            await waiting;
+            Assert.has(result, { outcome: 'Failure', failure: 'TimedOut' });
+            Assert.equal(testContext.clock.now(), 1_000, 'the deadline passed on the manual clock, as it moved');
+        },
+    );
+});
+
+Test.group('the Socket in effect', function() {
+    Test.case('is the one runWithSocket handed the work, which every door asks', async function() {
+        const loopbackOnly = loopbackOnlySocket();
+        Assert.same(currentSocket(), NativeSocket);
+        await runWithSocket(loopbackOnly.socket, async function() {
+            Assert.has(await Socket.connect({ host: '192.0.2.1', port: 80 }, { timeoutInMilliseconds: 1_000 }), {
+                outcome: 'Failure',
+                failure: 'NotPermitted',
+            });
+            Assert.false(await Socket.answers({ host: '192.0.2.1', port: 80 }, { timeoutInMilliseconds: 1_000 }));
+            const served = requireSuccessOutcome(await Socket.serveOnLoopback(echoLines));
+            try {
+                const answer = await Socket.converse(
+                    { host: '127.0.0.1', port: served.server.port },
+                    async function(connection) {
+                        requireSuccessOutcome(await connection.write('hello\n'));
+                        return connection.readLine();
+                    },
+                    { timeoutInMilliseconds: 2_000 },
+                );
+                Assert.has(answer, { outcome: 'Success', line: 'said hello' });
+            }
+            finally {
+                await served.server.close();
+            }
+        });
+        Assert.equal(loopbackOnly.refused, ['192.0.2.1', '192.0.2.1']);
+        Assert.same(currentSocket(), NativeSocket);
     });
 });
 

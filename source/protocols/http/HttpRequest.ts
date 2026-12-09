@@ -15,12 +15,22 @@
  *
  * A failure's message names the server by its origin alone, never the whole URL, whose path and query often carry a
  * token or a key; the caller holds the URL and can name it where that is safe.
+ *
+ * An HTTP client is bound to its transport: httpClientOver(fetchable) answers requestResponse, requestText,
+ * requestBytes, requestJson and requestStream, each asking through that fetch. The functions of the same names are the
+ * client over the fetch in effect (Fetchable.ts), read at each call, so a test runs its work against a fetch of its own
+ * with runWithFetchable; one call can still name its own fetch with fetchable. The readers of a response already in
+ * hand, responseBodyText and responseBodyBytes, ask nothing, and stay functions.
+ *
+ * timeoutInMilliseconds is the platform's own timer, AbortSignal.timeout, rather than the clock in effect: it ends the
+ * fetch and every later read of the body with the platform's TimeoutError, after the call has answered, and holds no
+ * process open while it waits.
  */
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
-import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
+import { currentFetchable, type FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import { parseUrl } from '@nexus/source/protocols/url/Url';
 import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
@@ -42,20 +52,29 @@ import { type CheckableType, guardFromCheckable } from '@nexus/source/validation
 export type HttpRequestFailureKindType =
     'InvalidUrl' | 'Unreachable' | 'TimedOut' | 'Stopped' | 'BodyInterrupted' | 'Status' | 'Invalid' | 'TooLarge';
 
-export interface HttpRequestOptionsInterface extends Omit<RequestInit, 'signal'> {
+// The options of one request through a client: what fetch takes but its signal, and this call's own two.
+export interface HttpClientRequestOptionsInterface extends Omit<RequestInit, 'signal'> {
     // How long the request and the read of its whole body may take together. Absent is no limit of this call's own.
     readonly timeoutInMilliseconds?: number;
     // Stops the request, or the read of its body, when aborted.
     readonly stop?: AbortSignal;
-    // The fetch to ask through, for a caller that is handed one. Absent is the global fetch.
-    readonly fetchable?: FetchableInterface;
 }
 
-// The options of a call that reads the whole body: requestText, requestBytes and requestJson.
-export interface HttpRequestWholeBodyOptionsInterface extends HttpRequestOptionsInterface {
+// The options of a client's call that reads the whole body: requestText, requestBytes and requestJson.
+export interface HttpClientWholeBodyOptionsInterface extends HttpClientRequestOptionsInterface {
     // The most bytes the body may have, a positive whole number; a longer body answers TooLarge. Absent is no bound.
     readonly maximumBytes?: number;
 }
+
+// The options of one of the functions here, which are the client over the fetch in effect unless given one.
+export interface HttpRequestOptionsInterface extends HttpClientRequestOptionsInterface {
+    // The fetch to ask through, for a caller that is handed one. Absent is the fetch in effect.
+    readonly fetchable?: FetchableInterface;
+}
+
+// The options of a function here that reads the whole body: requestText, requestBytes and requestJson.
+export interface HttpRequestWholeBodyOptionsInterface
+    extends HttpRequestOptionsInterface, HttpClientWholeBodyOptionsInterface {}
 
 export interface HttpRequestFailureInterface {
     readonly outcome: 'Failure';
@@ -114,6 +133,40 @@ export interface HttpRequestStreamedBodyInterface {
 export type HttpRequestStreamResultType =
     | ({ readonly outcome: 'Success'; readonly body: HttpRequestStreamedBodyInterface } & HttpRequestAnswerInterface)
     | HttpRequestFailureInterface;
+
+// The original response, whatever its status, for a caller that owns its body and headers.
+export type HttpRequestResponseResultType =
+    { readonly outcome: 'Success'; readonly response: Response } | HttpRequestFailureInterface;
+
+// An HTTP client bound to one fetch, each request asking through it.
+export interface HttpClientInterface {
+    // Asks, and answers the original response, a status outside 200 to 299 included.
+    readonly requestResponse: (
+        input: string | URL | Request,
+        options?: HttpClientRequestOptionsInterface,
+    ) => Promise<HttpRequestResponseResultType>;
+    // Asks, and reads the whole body as UTF-8 text.
+    readonly requestText: (
+        url: string | URL,
+        options?: HttpClientWholeBodyOptionsInterface,
+    ) => Promise<HttpRequestTextResultType>;
+    // Asks, and reads the whole body as bytes.
+    readonly requestBytes: (
+        url: string | URL,
+        options?: HttpClientWholeBodyOptionsInterface,
+    ) => Promise<HttpRequestBytesResultType>;
+    // Asks, and reads the body as JSON of the shape isValue checks: Status outside 200 to 299, Invalid for another shape.
+    readonly requestJson: <ValueType>(
+        url: string | URL,
+        isValue: CheckableType<ValueType>,
+        options?: HttpClientWholeBodyOptionsInterface,
+    ) => Promise<HttpRequestJsonResultType<ValueType>>;
+    // Asks, and answers once the answer begins, with the body to read as it arrives.
+    readonly requestStream: (
+        url: string | URL,
+        options?: HttpClientRequestOptionsInterface,
+    ) => Promise<HttpRequestStreamResultType>;
+}
 
 /*
  * The messages each fetch says a request it couldn't make in, for a reason of the network's, with a TypeError: Node's
@@ -251,7 +304,7 @@ function failureOfThrown(
 }
 
 // The signal the request runs under: the caller's stop, the timeout, both, or none.
-function requestSignal(options: HttpRequestOptionsInterface): AbortSignal | undefined {
+function requestSignal(options: HttpClientRequestOptionsInterface): AbortSignal | undefined {
     const signals = [
         ...(options.stop === undefined ? [] : [options.stop]),
         ...(options.timeoutInMilliseconds === undefined ? [] : [AbortSignal.timeout(options.timeoutInMilliseconds)]),
@@ -262,18 +315,19 @@ function requestSignal(options: HttpRequestOptionsInterface): AbortSignal | unde
     return signals.length === 1 ? signals[0] : AbortSignal.any(signals);
 }
 
-// Return the original response, including non-success HTTP statuses, for a caller that owns its body and headers.
-export async function requestResponse(
+// Asks through fetchable, answering the original response, a status outside 200 to 299 included.
+async function responseThrough(
+    fetchable: FetchableInterface,
     input: string | URL | Request,
-    options: HttpRequestOptionsInterface = {},
-): Promise<{ readonly outcome: 'Success'; readonly response: Response } | HttpRequestFailureInterface> {
-    // Every option fetch knows is handed to it as given; this call's own three are taken off first.
-    const { timeoutInMilliseconds, stop, fetchable, ...init } = options;
+    options: HttpClientRequestOptionsInterface,
+): Promise<HttpRequestResponseResultType> {
+    // Every option fetch knows is handed to it as given; this call's own two are taken off first.
+    const { timeoutInMilliseconds, stop, ...init } = options;
     const requestOptions =
         input instanceof Request && options.stop === undefined ? { ...options, stop: input.signal } : options;
     const signal = requestSignal(requestOptions);
     try {
-        const response = await (fetchable ?? globalThis).fetch(input, {
+        const response = await fetchable.fetch(input, {
             ...init,
             ...(signal === undefined ? {} : { signal }),
         });
@@ -435,28 +489,119 @@ export function responseBodyBytes(
     return boundedBodyBytes(response, url, options);
 }
 
-// Asks, and reads the whole body as bytes through its streamed body, refusing it past maximumBytes when one is given.
-async function requestWholeBody(
-    url: string | URL,
-    options: HttpRequestWholeBodyOptionsInterface,
-): Promise<
-    | { readonly outcome: 'Success'; readonly bytes: Uint8Array; readonly response: Response }
-    | HttpRequestFailureInterface
-> {
-    // The bound is this call's own, so it is taken off before the rest is handed to fetch.
-    const { maximumBytes, ...requestOptions } = options;
-    checkMaximumBytes(maximumBytes);
-    const asked = await requestResponse(url, requestOptions);
-    if(asked.outcome === 'Failure') {
-        return asked;
-    }
-    const read = await boundedBodyBytes(asked.response, url, options);
-    return read.outcome === 'Success' ? { ...read, response: asked.response } : read;
-}
-
 // What an answer's status and headers say, for a success to carry: a response's, or an earlier success's.
 function answerOf(answer: HttpRequestAnswerInterface): HttpRequestAnswerInterface {
     return { status: answer.status, ok: answer.ok, headers: answer.headers };
+}
+
+/**
+ * An HTTP client bound to fetchable, every request it makes asking through it: a test's own fetch, a fetch that adds a
+ * credential to each request, or a host's.
+ *
+ * @example
+ * const client = httpClientOver({ fetch: answerFromRecording });
+ * const answer = await client.requestJson(statisticsUrl, StatisticsSchema, { timeoutInMilliseconds: 2_000 });
+ */
+export function httpClientOver(fetchable: FetchableInterface): HttpClientInterface {
+    // Asks, and reads the whole body as bytes through its streamed body, refusing it past maximumBytes when one is given.
+    async function requestWholeBody(
+        url: string | URL,
+        options: HttpClientWholeBodyOptionsInterface,
+    ): Promise<
+        | { readonly outcome: 'Success'; readonly bytes: Uint8Array; readonly response: Response }
+        | HttpRequestFailureInterface
+    > {
+        // The bound is this call's own, so it is taken off before the rest is handed to fetch.
+        const { maximumBytes, ...requestOptions } = options;
+        checkMaximumBytes(maximumBytes);
+        const asked = await responseThrough(fetchable, url, requestOptions);
+        if(asked.outcome === 'Failure') {
+            return asked;
+        }
+        const read = await boundedBodyBytes(asked.response, url, options);
+        return read.outcome === 'Success' ? { ...read, response: asked.response } : read;
+    }
+
+    // The client's requestText, which its requestJson reads through.
+    async function requestWholeText(
+        url: string | URL,
+        options: HttpClientWholeBodyOptionsInterface = {},
+    ): Promise<HttpRequestTextResultType> {
+        const answered = await requestWholeBody(url, options);
+        if(answered.outcome === 'Failure') {
+            return answered;
+        }
+        // Decoded as fetch's own text() decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
+        return { ...answerOf(answered.response), outcome: 'Success', text: bytesToUtf8(answered.bytes) };
+    }
+
+    return {
+        requestResponse: function(input, options = {}) {
+            return responseThrough(fetchable, input, options);
+        },
+        requestText: requestWholeText,
+        requestBytes: async function(url, options = {}) {
+            const answered = await requestWholeBody(url, options);
+            if(answered.outcome === 'Failure') {
+                return answered;
+            }
+            return { ...answerOf(answered.response), outcome: 'Success', bytes: answered.bytes };
+        },
+        requestJson: async function<ValueType>(
+            url: string | URL,
+            isValue: CheckableType<ValueType>,
+            options: HttpClientWholeBodyOptionsInterface = {},
+        ): Promise<HttpRequestJsonResultType<ValueType>> {
+            const answered = await requestWholeText(url, options);
+            if(answered.outcome === 'Failure') {
+                return answered;
+            }
+            if(!answered.ok) {
+                return requestFailure('Status', url, { status: answered.status, text: answered.text });
+            }
+            const parsed = decodeJson(answered.text, 'body');
+            if(parsed.outcome === 'Invalid') {
+                return requestFailure('Invalid', url, {
+                    status: answered.status,
+                    text: answered.text,
+                    words: 'is not JSON',
+                });
+            }
+            if(!guardFromCheckable(isValue)(parsed.value)) {
+                return requestFailure('Invalid', url, { status: answered.status, text: answered.text });
+            }
+            return { ...answerOf(answered), outcome: 'Success', value: parsed.value };
+        },
+        requestStream: async function(url, options = {}) {
+            const asked = await responseThrough(fetchable, url, options);
+            if(asked.outcome === 'Failure') {
+                return asked;
+            }
+            return {
+                ...answerOf(asked.response),
+                outcome: 'Success',
+                body: streamedBodyOf(asked.response, url, options.stop),
+            };
+        },
+    };
+}
+
+// The client a function here asks through, the one over the fetch its options name or else the fetch in effect, and
+// the options without that fetch, for the client.
+function clientFor<Options extends HttpRequestOptionsInterface>(
+    options: Options,
+): { readonly client: HttpClientInterface; readonly clientOptions: Omit<Options, 'fetchable'> } {
+    const { fetchable, ...clientOptions } = options;
+    return { client: httpClientOver(fetchable ?? currentFetchable()), clientOptions };
+}
+
+// Return the original response, including non-success HTTP statuses, for a caller that owns its body and headers.
+export function requestResponse(
+    input: string | URL | Request,
+    options: HttpRequestOptionsInterface = {},
+): Promise<HttpRequestResponseResultType> {
+    const through = clientFor(options);
+    return through.client.requestResponse(input, through.clientOptions);
 }
 
 /**
@@ -467,28 +612,21 @@ function answerOf(answer: HttpRequestAnswerInterface): HttpRequestAnswerInterfac
  * if(answer.outcome === 'Failure' || !answer.ok) return 'Weather unavailable';
  * return answer.text;
  */
-export async function requestText(
+export function requestText(
     url: string | URL,
     options: HttpRequestWholeBodyOptionsInterface = {},
 ): Promise<HttpRequestTextResultType> {
-    const answered = await requestWholeBody(url, options);
-    if(answered.outcome === 'Failure') {
-        return answered;
-    }
-    // Decoded as fetch's own text() decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
-    return { ...answerOf(answered.response), outcome: 'Success', text: bytesToUtf8(answered.bytes) };
+    const through = clientFor(options);
+    return through.client.requestText(url, through.clientOptions);
 }
 
 // Asks the server and reads its whole body as bytes.
-export async function requestBytes(
+export function requestBytes(
     url: string | URL,
     options: HttpRequestWholeBodyOptionsInterface = {},
 ): Promise<HttpRequestBytesResultType> {
-    const answered = await requestWholeBody(url, options);
-    if(answered.outcome === 'Failure') {
-        return answered;
-    }
-    return { ...answerOf(answered.response), outcome: 'Success', bytes: answered.bytes };
+    const through = clientFor(options);
+    return through.client.requestBytes(url, through.clientOptions);
 }
 
 /**
@@ -502,15 +640,12 @@ export async function requestBytes(
  * if(answer.outcome === 'Failure') return answer;
  * const piece = await answer.body.read();
  */
-export async function requestStream(
+export function requestStream(
     url: string | URL,
     options: HttpRequestOptionsInterface = {},
 ): Promise<HttpRequestStreamResultType> {
-    const asked = await requestResponse(url, options);
-    if(asked.outcome === 'Failure') {
-        return asked;
-    }
-    return { ...answerOf(asked.response), outcome: 'Success', body: streamedBodyOf(asked.response, url, options.stop) };
+    const through = clientFor(options);
+    return through.client.requestStream(url, through.clientOptions);
 }
 
 /**
@@ -522,24 +657,11 @@ export async function requestStream(
  * if(answer.outcome === 'Failure') return { outcome: 'Failed', detail: answer.message };
  * return answer.value;
  */
-export async function requestJson<ValueType>(
+export function requestJson<ValueType>(
     url: string | URL,
     isValue: CheckableType<ValueType>,
     options: HttpRequestWholeBodyOptionsInterface = {},
 ): Promise<HttpRequestJsonResultType<ValueType>> {
-    const answered = await requestText(url, options);
-    if(answered.outcome === 'Failure') {
-        return answered;
-    }
-    if(!answered.ok) {
-        return requestFailure('Status', url, { status: answered.status, text: answered.text });
-    }
-    const parsed = decodeJson(answered.text, 'body');
-    if(parsed.outcome === 'Invalid') {
-        return requestFailure('Invalid', url, { status: answered.status, text: answered.text, words: 'is not JSON' });
-    }
-    if(!guardFromCheckable(isValue)(parsed.value)) {
-        return requestFailure('Invalid', url, { status: answered.status, text: answered.text });
-    }
-    return { ...answerOf(answered), outcome: 'Success', value: parsed.value };
+    const through = clientFor(options);
+    return through.client.requestJson(url, isValue, through.clientOptions);
 }

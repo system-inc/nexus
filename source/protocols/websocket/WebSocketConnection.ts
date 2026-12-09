@@ -35,6 +35,7 @@ import {
 } from '@nexus/source/protocols/websocket/WebSocketFrame';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes } from '@nexus/source/security/random/Random';
+import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 /*
  * Why a WebSocket call failed: any of a socket's reasons (SocketFailure.ts), Interrupted too for a peer that closed the
@@ -223,7 +224,7 @@ export function openWebSocketConnection(
     ): Promise<Uint8Array | 'Ended' | WebSocketFailureInterface> {
         const read = await socketConnection.readBytes(
             count,
-            deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - Date.now()) },
+            deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - currentClock().now()) },
         );
         if(read.outcome === 'Failure') {
             return read.failure === 'TimedOut' && failure === undefined ? read : failWith(read);
@@ -371,7 +372,7 @@ export function openWebSocketConnection(
                 return await receiveMessage(
                     receiveOptions.timeoutInMilliseconds === undefined
                         ? undefined
-                        : Date.now() + receiveOptions.timeoutInMilliseconds,
+                        : currentClock().now() + receiveOptions.timeoutInMilliseconds,
                 );
             }
             finally {
@@ -409,19 +410,19 @@ export function openWebSocketConnection(
             }
             if(receiving) {
                 // The receive waiting takes the peer's close, which finishes the connection; this waits for that.
-                let timer: ReturnType<typeof setTimeout> | undefined;
+                let timer: ClockTimerInterface | undefined;
                 await Promise.race([
                     whenFinished.promise,
                     new Promise<void>(function(resolve) {
-                        timer = setTimeout(resolve, timeoutInMilliseconds);
+                        timer = currentClock().schedule(resolve, timeoutInMilliseconds);
                     }),
                 ]);
-                clearTimeout(timer);
+                timer?.cancel();
             }
             else {
                 receiving = true;
                 try {
-                    const deadline = Date.now() + timeoutInMilliseconds;
+                    const deadline = currentClock().now() + timeoutInMilliseconds;
                     while(true) {
                         const received = await receiveMessage(deadline);
                         if(received.outcome === 'Failure' || received.ended) {

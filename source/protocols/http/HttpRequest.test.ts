@@ -9,8 +9,9 @@ import type * as NodeNet from 'node:net';
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
-import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
+import { currentFetchable, type FetchableInterface, runWithFetchable } from '@nexus/source/protocols/http/Fetchable';
 import {
+    httpClientOver,
     type HttpRequestStreamedBodyInterface,
     requestBytes,
     requestJson,
@@ -19,6 +20,7 @@ import {
     requestText,
     responseBodyBytes,
 } from '@nexus/source/protocols/http/HttpRequest';
+import { NativeFetchable } from '@nexus/source/protocols/http/NativeFetchable';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
 
@@ -566,5 +568,72 @@ Test.group('requestJson', function() {
         const result = await requestJson(`${closedPortOrigin}/json`, named);
         Assert.failed(result);
         Assert.equal(result.failure, 'Unreachable');
+    });
+});
+
+// A fetch that answers from what each URL's path names, without the network, keeping every URL it was asked for.
+function answeringFetch(): { readonly fetchable: FetchableInterface; readonly asked: string[] } {
+    const asked: string[] = [];
+    return {
+        fetchable: {
+            fetch: async function(input) {
+                const url = input instanceof Request ? input.url : String(input);
+                asked.push(url);
+                return url.endsWith('/json')
+                    ? new Response('{"name":"stand-in"}', { status: 200 })
+                    : new Response('from the stand-in', { status: 201, headers: { 'x-answer': 'stand-in' } });
+            },
+        },
+        asked,
+    };
+}
+
+Test.group('httpClientOver', function() {
+    Test.case('asks every request through the fetch it is bound to', async function() {
+        const standIn = answeringFetch();
+        const client = httpClientOver(standIn.fetchable);
+        Assert.has(await client.requestText('https://example.com/a'), {
+            outcome: 'Success',
+            status: 201,
+            text: 'from the stand-in',
+        });
+        const bytes = await client.requestBytes('https://example.com/b', { maximumBytes: 1_000 });
+        Assert.succeeded(bytes);
+        Assert.equal(bytesToUtf8(bytes.bytes), 'from the stand-in');
+        Assert.has(await client.requestJson('https://example.com/json', named), {
+            outcome: 'Success',
+            value: { name: 'stand-in' },
+        });
+        const streamed = await client.requestStream('https://example.com/c');
+        Assert.succeeded(streamed);
+        Assert.has(await streamed.body.readText(), { outcome: 'Success', text: 'from the stand-in' });
+        const original = await client.requestResponse('https://example.com/d');
+        Assert.succeeded(original);
+        Assert.equal(original.response.headers.get('x-answer'), 'stand-in');
+        Assert.equal(standIn.asked, [
+            'https://example.com/a',
+            'https://example.com/b',
+            'https://example.com/json',
+            'https://example.com/c',
+            'https://example.com/d',
+        ]);
+    });
+});
+
+Test.group('the fetch in effect', function() {
+    Test.case('is the one runWithFetchable handed the work, which every function here asks through', async function() {
+        const standIn = answeringFetch();
+        Assert.same(currentFetchable(), NativeFetchable);
+        await runWithFetchable(standIn.fetchable, async function() {
+            await Promise.resolve();
+            Assert.has(await requestText('https://example.com/a'), { outcome: 'Success', text: 'from the stand-in' });
+            Assert.has(await requestJson('https://example.com/json', named), { value: { name: 'stand-in' } });
+            // A call that names its own fetch asks through that one, whatever fetch is in effect.
+            const own = answeringFetch();
+            Assert.succeeded(await requestBytes('https://example.com/own', { fetchable: own.fetchable }));
+            Assert.equal(own.asked, ['https://example.com/own']);
+        });
+        Assert.equal(standIn.asked, ['https://example.com/a', 'https://example.com/json']);
+        Assert.same(currentFetchable(), NativeFetchable);
     });
 });

@@ -7,7 +7,8 @@
  * 'error' listener, its own cast of the error to read its code, and its own body loop.
  *
  * requestDeviceText writes one request and reads its answer itself, over a connection of Socket's own made for it alone
- * and closed after (`Connection: close`, no pool). Its deadline is required and covers the connect, the TLS handshake,
+ * and closed after (`Connection: close`, no pool), through the Socket in effect (Socket.ts), so a test that runs it
+ * against a Socket of its own reaches no device. Its deadline is required and covers the connect, the TLS handshake,
  * the head and the body together, and its stop ends any of them. TLS trusts as Socket's does: the system's
  * authorities, the caller's, a certificate pinned by its fingerprint, or any certificate with a reason. It answers
  * requestText's shape (HttpRequest.ts), its kinds and its words, so a caller branches on either the same way.

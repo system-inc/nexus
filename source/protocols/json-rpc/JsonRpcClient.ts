@@ -1,5 +1,5 @@
 /*
- * JsonRpcClient - a JSON-RPC 2.0 client over HTTP, the protocol Ethereum nodes and many others answer.
+ * A JSON-RPC 2.0 client over HTTP, the protocol Ethereum nodes and many others answer.
  *
  * A different protocol from the BaseRPC files beside it, which are this codebase's own wire format
  * with its own envelope. JSON-RPC 2.0 (https://www.jsonrpc.org/specification) is an HTTP `POST` of
@@ -16,12 +16,16 @@
  * repeat: a retried send can reach a server that already took the first one. When asked, only a
  * failure that never got an answer (a network error, a timeout) or an HTTP 429 or 5xx is retried,
  * never a JSON-RPC error, which is the server's considered answer.
+ *
+ * A client is bound to its endpoint and its transport, the one requestText it sends through: an
+ * HTTP client over a fetch of the caller's own, as a test's, or the fetch in effect (Fetchable.ts)
+ * unless given one. Callers hold JsonRpcClientInterface, the one call they make.
  */
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { HttpError, httpErrorFromResponse } from '@nexus/source/protocols/http/HttpError';
-import { requestText } from '@nexus/source/protocols/http/HttpRequest';
+import { type HttpClientInterface, requestText } from '@nexus/source/protocols/http/HttpRequest';
 import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
@@ -48,17 +52,37 @@ const jsonRpcResponseSchema = Schema.object({
     }).optional(),
 });
 
+// What a JSON-RPC client sends each request through: an HTTP client's requestText, as httpClientOver makes one.
+export type JsonRpcTransportType = Pick<HttpClientInterface, 'requestText'>;
+
 export interface JsonRpcClientOptionsInterface {
-    url: string;
-    timeoutInMilliseconds?: number;
-    // What sends each request, the platform's fetch unless one is given, as a test gives a stand-in that answers
-    // without the network.
-    fetch?: typeof fetch;
+    readonly url: string;
+    // How long each attempt waits for its answer; 10 seconds unless given.
+    readonly timeoutInMilliseconds?: number;
+    // What each request goes through. Absent is requestText over the fetch in effect, read at each call, so a test
+    // runs a client against a fetch that answers without the network with runWithFetchable.
+    readonly transport?: JsonRpcTransportType;
 }
 
 export interface JsonRpcCallOptionsInterface {
     // How many more times to try after a call that got no answer or an HTTP 429 or 5xx. Zero by default.
-    retries?: number;
+    readonly retries?: number;
+}
+
+// A client for one JSON-RPC 2.0 endpoint.
+export interface JsonRpcClientInterface {
+    readonly url: string;
+    /*
+     * Calls a method and answers its result, checked against isResult. Throws a JsonRpcError for the server's error
+     * answer, an HttpError for a failed status, a JsonRpcRequestError for a call that got no answer, and an Error for a
+     * body that isn't a JSON-RPC answer to this call or whose result isn't the shape asked for.
+     */
+    readonly call: <ResultType>(
+        method: string,
+        parameters: JsonArrayInterface,
+        isResult: CheckableType<ResultType>,
+        options?: JsonRpcCallOptionsInterface,
+    ) => Promise<ResultType>;
 }
 
 // Whether a failed attempt is one that never reached a considered answer, and so may be tried again.
@@ -74,57 +98,33 @@ function isRetryable(error: unknown): boolean {
     return error instanceof JsonRpcRequestError && error.failure !== 'InvalidUrl';
 }
 
-// A client for one JSON-RPC 2.0 endpoint.
-export class JsonRpcClient {
-    readonly url: string;
-    readonly timeoutInMilliseconds: number;
-    private readonly fetch: typeof fetch;
-    private nextIdentifier = 1;
+// The transport a client given none sends through: requestText over the fetch in effect, read at each call.
+const transportInEffect: JsonRpcTransportType = { requestText };
 
-    constructor(options: JsonRpcClientOptionsInterface) {
-        this.url = options.url;
-        this.timeoutInMilliseconds = options.timeoutInMilliseconds ?? defaultTimeoutInMilliseconds;
-        this.fetch = options.fetch ?? fetch;
-    }
+/**
+ * A client for the JSON-RPC 2.0 endpoint at options.url, sending through options.transport.
+ *
+ * @example
+ * const client = createJsonRpcClient({ url: chain.rpcUrls.default.http[0] });
+ * const chainId = await client.call('eth_chainId', [], isString, { retries: 2 });
+ */
+export function createJsonRpcClient(options: JsonRpcClientOptionsInterface): JsonRpcClientInterface {
+    const timeoutInMilliseconds = options.timeoutInMilliseconds ?? defaultTimeoutInMilliseconds;
+    const transport = options.transport ?? transportInEffect;
+    let nextIdentifier = 1;
 
-    /*
-     * Call a method and return its result, checked against isResult. Throws a JsonRpcError for the
-     * server's error answer, an HttpError for a failed response, and an Error for a body that isn't a
-     * JSON-RPC answer to this call or whose result isn't the expected shape.
-     */
-    async call<ResultType>(
-        method: string,
-        parameters: JsonArrayInterface,
-        isResult: CheckableType<ResultType>,
-        options: JsonRpcCallOptionsInterface = {},
-    ): Promise<ResultType> {
-        const retries = options.retries ?? 0;
-        for(let attempt = 0; ; attempt++) {
-            try {
-                return await this.callOnce(method, parameters, isResult);
-            }
-            catch(error) {
-                if(attempt >= retries || !isRetryable(error)) {
-                    throw error;
-                }
-                await delay(retryPauseInMilliseconds * (attempt + 1));
-            }
-        }
-    }
-
-    private async callOnce<ResultType>(
+    async function callOnce<ResultType>(
         method: string,
         parameters: JsonArrayInterface,
         isResult: CheckableType<ResultType>,
     ): Promise<ResultType> {
-        const identifier = this.nextIdentifier++;
-        const answer = await requestText(this.url, {
+        const identifier = nextIdentifier++;
+        const answer = await transport.requestText(options.url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- JSON-RPC's own field name
             body: encodeJson({ jsonrpc: '2.0', id: identifier, method, params: parameters }),
-            timeoutInMilliseconds: this.timeoutInMilliseconds,
-            fetchable: { fetch: this.fetch },
+            timeoutInMilliseconds,
         });
         if(answer.outcome === 'Failure') {
             throw new JsonRpcRequestError(method, answer);
@@ -140,13 +140,13 @@ export class JsonRpcClient {
                 }),
             );
         }
-        const parsed = decodeJson(answer.text, `${method} response from ${this.url}`, jsonRpcResponseSchema);
+        const parsed = decodeJson(answer.text, `${method} response from ${options.url}`, jsonRpcResponseSchema);
         if(parsed.outcome === 'Invalid') {
             throw new Error(parsed.message);
         }
         if(parsed.value.id !== identifier) {
             throw new Error(
-                `${method} response from ${this.url} answered id ${String(parsed.value.id)}, not ${identifier}.`,
+                `${method} response from ${options.url} answered id ${String(parsed.value.id)}, not ${identifier}.`,
             );
         }
         if(parsed.value.error !== undefined) {
@@ -158,11 +158,29 @@ export class JsonRpcClient {
             );
         }
         if(!('result' in parsed.value)) {
-            throw new Error(`${method} response from ${this.url} carried neither a result nor an error.`);
+            throw new Error(`${method} response from ${options.url} carried neither a result nor an error.`);
         }
         if(!guardFromCheckable(isResult)(parsed.value.result)) {
-            throw new Error(`${method} response from ${this.url} carried a result of an unexpected shape.`);
+            throw new Error(`${method} response from ${options.url} carried a result of an unexpected shape.`);
         }
         return parsed.value.result;
     }
+
+    return {
+        url: options.url,
+        call: async function(method, parameters, isResult, callOptions = {}) {
+            const retries = callOptions.retries ?? 0;
+            for(let attempt = 0; ; attempt++) {
+                try {
+                    return await callOnce(method, parameters, isResult);
+                }
+                catch(error) {
+                    if(attempt >= retries || !isRetryable(error)) {
+                        throw error;
+                    }
+                    await delay(retryPauseInMilliseconds * (attempt + 1));
+                }
+            }
+        },
+    };
 }

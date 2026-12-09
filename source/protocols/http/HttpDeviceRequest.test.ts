@@ -7,9 +7,10 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { requestDeviceText } from '@nexus/source/protocols/http/HttpDeviceRequest';
 import { HttpServer, type HttpServerRequestInterface } from '@nexus/source/protocols/http/HttpServer';
-import { Socket } from '@nexus/source/protocols/socket/Socket';
+import { runWithSocket, Socket } from '@nexus/source/protocols/socket/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
+import { loopbackOnlySocket } from '@nexus/source/protocols/socket/tests/LoopbackOnlySocket';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // Reads a request's head, to its blank line, as a device's server does before it answers.
@@ -343,4 +344,16 @@ Test.group('requestDeviceText over TLS', function() {
             Assert.equal(answer.code, 'DEPTH_ZERO_SELF_SIGNED_CERT');
         },
     );
+});
+
+Test.group('requestDeviceText through the Socket in effect', function() {
+    Test.case('asks through the Socket runWithSocket handed the work', async function() {
+        const loopbackOnly = loopbackOnlySocket();
+        const answer = await runWithSocket(loopbackOnly.socket, function() {
+            return requestDeviceText('http://192.0.2.1/status', { timeoutInMilliseconds: 2_000 });
+        });
+        Assert.failed(answer, { message: 'cannot reach http://192.0.2.1: failed' });
+        Assert.equal(answer.failure, 'Unreachable');
+        Assert.equal(loopbackOnly.refused, ['192.0.2.1']);
+    });
 });

@@ -6,18 +6,21 @@
  *
  * Resolving asks the DNS servers themselves, through a resolver of the call's own rather than the system's lookup, so
  * the hosts file and `.local` names play no part: for a name only DNS answers, as a seed that names other machines.
- * Its queries can be cancelled, so a deadline or a stop ends them rather than only the wait.
+ * Its queries can be cancelled, so a deadline or a stop ends them rather than only the wait. A deadline is timed on the
+ * clock in effect (Clock.ts).
  *
- * `Dns` is a const typed by DnsInterface, so code that looks names up can later be handed one rather than import it;
- * dnsOver makes one over another lookup and resolver, as a test's own.
+ * Names are a capability. `Dns` is a door: each call asks currentDns(), the Dns runWithDns handed the work, or
+ * SystemDns, the system's own over NativeDnsSystem (NativeDns.ts), outside every run, so a test can run its work
+ * against a resolver of its own without one call site changing. dnsOver makes a Dns over another lookup and resolver,
+ * as a test's own.
  */
 
-// Dependencies - Node
-import * as NodeDnsPromises from 'node:dns/promises';
-
 // Dependencies - Nexus
+import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { NativeDnsSystem } from '@nexus/source/protocols/dns/NativeDns';
+import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 export type DnsAddressFamilyType = 'IpV4' | 'IpV6';
 
@@ -172,8 +175,9 @@ function refuseUnlessUsable(hostName: string, timeoutInMilliseconds: number | un
 }
 
 /*
- * Settles with the failure the first of the deadline and the stop makes, and lets go of both when release is called.
- * doing and done name the call in its messages: "cannot look up x in 50 ms", "looking up x was stopped".
+ * Settles with the failure the first of the deadline, timed on the clock in effect, and the stop makes, and lets go of
+ * both when release is called. doing and done name the call in its messages: "cannot look up x in 50 ms", "looking up
+ * x was stopped".
  */
 function limitOf(
     words: { readonly doing: string; readonly done: string },
@@ -183,10 +187,10 @@ function limitOf(
     const stopped = function(): void {
         reached.resolve(dnsFailure('Stopped', `${words.done} was stopped`, undefined));
     };
-    const timer =
+    const timer: ClockTimerInterface | undefined =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : setTimeout(function() {
+            : currentClock().schedule(function() {
                   reached.resolve(
                       dnsFailure(
                           'TimedOut',
@@ -199,7 +203,7 @@ function limitOf(
     return {
         reached: reached.promise,
         release: function() {
-            clearTimeout(timer);
+            timer?.cancel();
             options.stop?.removeEventListener('abort', stopped);
         },
     };
@@ -338,16 +342,28 @@ export function dnsOver(system: DnsSystemInterface): DnsInterface {
 }
 
 // The system's own, through Node: its getaddrinfo lookup, and a c-ares resolver of each resolve's own.
-const systemDns = dnsOver({
-    lookup: function(hostName, options) {
-        return NodeDnsPromises.lookup(hostName, { all: true, family: options.family });
-    },
-    openResolver: function() {
-        return new NodeDnsPromises.Resolver();
-    },
+export const SystemDns: DnsInterface = dnsOver(NativeDnsSystem);
+
+const dnses = defineCapability<DnsInterface>('Dns', function() {
+    return SystemDns;
 });
 
+// The Dns this work was handed, the innermost when runs are nested, or the system's own outside every run.
+export function currentDns(): DnsInterface {
+    return dnses.current();
+}
+
+// Runs work, and everything it awaits or schedules, against dns, answering what work answers.
+export function runWithDns<Result>(dns: DnsInterface, work: () => Result): Result {
+    return dnses.runWith(dns, work);
+}
+
+// The door: each call goes to the Dns in effect.
 export const Dns: DnsInterface = {
-    lookup: systemDns.lookup,
-    resolve: systemDns.resolve,
+    lookup: function(hostName, options) {
+        return currentDns().lookup(hostName, options);
+    },
+    resolve: function(hostName, options) {
+        return currentDns().resolve(hostName, options);
+    },
 };

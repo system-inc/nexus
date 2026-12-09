@@ -1,14 +1,15 @@
-// Wake-on-LAN
-// Wakes a sleeping machine across the local network: a magic packet carrying its hardware address, sent by
-// broadcast so it reaches a machine that answers to no address of its own while it sleeps
-
-// Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
+/*
+ * Wake-on-LAN: wakes a sleeping machine across the local network with a magic packet carrying its hardware address,
+ * sent by broadcast so it reaches a machine that answers to no address of its own while it sleeps. The broadcasts
+ * come from the network interfaces in effect (NetworkInterfaces.ts) and the packet leaves through the Datagram in
+ * effect (Datagram.ts), so a test runs a wake on a machine of its own making and sends nothing.
+ */
 
 // Dependencies - Nexus
 import { hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
+import { NetworkInterfaces } from '@nexus/source/protocols/ip/NetworkInterfaces';
 import {
     Datagram,
     type DatagramSocketInterface,
@@ -62,11 +63,9 @@ export function wakeOnLanMagicPacket(macAddress: string): Uint8Array<ArrayBuffer
  */
 export function localIpV4BroadcastAddresses(): string[] {
     const addresses = new Set([limitedBroadcastAddress]);
-    for(const interfaceAddresses of Object.values(NodeOperatingSystem.networkInterfaces())) {
-        for(const interfaceAddress of interfaceAddresses ?? []) {
-            if(interfaceAddress.family === 'IPv4' && !interfaceAddress.internal) {
-                addresses.add(ipV4BroadcastAddress(interfaceAddress.address, interfaceAddress.netmask));
-            }
+    for(const interfaceAddress of NetworkInterfaces.addresses()) {
+        if(interfaceAddress.family === 'IpV4' && !interfaceAddress.internal) {
+            addresses.add(ipV4BroadcastAddress(interfaceAddress.address, interfaceAddress.netmask));
         }
     }
     return [...addresses];

@@ -26,6 +26,7 @@ import {
     type SocketResultType,
 } from '@nexus/source/protocols/socket/SocketFailure';
 import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
+import { currentClock } from '@nexus/source/time/Clock';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 // The order of the bytes of a length: least significant first, as on x86 and ARM, or most significant first, as the
@@ -37,8 +38,8 @@ export type SocketByteOrderType = 'LittleEndian' | 'BigEndian';
  * took nothing: the bytes that came are held for the next read, which can wait again or give up and close.
  */
 export interface SocketReadOptionsInterface {
-    // How long this read may wait for its frame, a finite number no less than zero. Absent is no limit of the read's
-    // own, beside the connection's stop and deadline.
+    // How long this read may wait for its frame, a finite number no less than zero, timed on the clock in effect. Absent
+    // is no limit of the read's own, beside the connection's stop and deadline.
     readonly timeoutInMilliseconds?: number;
 }
 
@@ -381,7 +382,7 @@ export function openSocketConnection(
         const readTimer =
             options.timeoutInMilliseconds === undefined
                 ? undefined
-                : setTimeout(function() {
+                : currentClock().schedule(function() {
                       readTimedOut = true;
                       wake();
                   }, options.timeoutInMilliseconds);
@@ -423,7 +424,7 @@ export function openSocketConnection(
             }
         }
         finally {
-            clearTimeout(readTimer);
+            readTimer?.cancel();
             reading = false;
         }
     }

@@ -1,0 +1,20 @@
+/*
+ * The system's own names, through Node: its getaddrinfo lookup, the hosts file and `.local` names included, and a c-ares
+ * resolver of each resolve's own, asking the DNS servers. SystemDns (Dns.ts) is the Dns over it, the one every door
+ * asks outside every run of runWithDns, and this is the only code that reaches node:dns.
+ */
+
+// Dependencies - Node
+import * as NodeDnsPromises from 'node:dns/promises';
+
+// Dependencies - Nexus
+import type { DnsSystemInterface } from '@nexus/source/protocols/dns/Dns';
+
+export const NativeDnsSystem: DnsSystemInterface = {
+    lookup: function(hostName, options) {
+        return NodeDnsPromises.lookup(hostName, { all: true, family: options.family });
+    },
+    openResolver: function() {
+        return new NodeDnsPromises.Resolver();
+    },
+};

@@ -5,7 +5,16 @@
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
-import { Datagram, type DatagramSocketInterface } from '@nexus/source/protocols/socket/Datagram';
+import {
+    currentDatagram,
+    Datagram,
+    type DatagramBindOptionsInterface,
+    type DatagramInterface,
+    type DatagramSocketInterface,
+    runWithDatagram,
+} from '@nexus/source/protocols/socket/Datagram';
+import { NativeDatagram } from '@nexus/source/protocols/socket/NativeDatagram';
+import { socketFailure } from '@nexus/source/protocols/socket/SocketFailure';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // A socket bound on loopback at a free port, closed when the case ends.
@@ -48,6 +57,19 @@ Test.group('send and receive', function() {
         const received = await receiver.receive({ timeoutInMilliseconds: 50 });
         Assert.failed(received, { message: `nothing arrived at 127.0.0.1:${String(receiver.port)} in 50 ms` });
         Assert.equal(received.failure, 'TimedOut');
+    });
+
+    Test.case('times a receive on the clock in effect', { manualClock: true }, async function(testContext) {
+        const receiver = await boundOnLoopback(testContext);
+        let received: Awaited<ReturnType<DatagramSocketInterface['receive']>> | undefined;
+        const receiving = receiver.receive({ timeoutInMilliseconds: 60_000 }).then(function(answered) {
+            received = answered;
+        });
+        await testContext.clock.advanceAsynchronously(59_999);
+        Assert.equal(received, undefined, 'a minute has not passed on the manual clock');
+        await testContext.clock.advanceAsynchronously(1);
+        await receiving;
+        Assert.has(received, { outcome: 'Failure', failure: 'TimedOut' });
     });
 
     Test.case(
@@ -99,5 +121,24 @@ Test.group('bind', function() {
     Test.case('throws for a port or a host no socket can have', async function() {
         await Assert.rejects(Datagram.bind({ port: 70_000 }), { name: 'RangeError' });
         await Assert.rejects(Datagram.bind({ host: '' }), { name: 'TypeError' });
+    });
+});
+
+Test.group('the Datagram in effect', function() {
+    Test.case('is the one runWithDatagram handed the work, which the door asks', async function() {
+        const asked: DatagramBindOptionsInterface[] = [];
+        const refusing: DatagramInterface = {
+            bind: async function(options = {}) {
+                asked.push(options);
+                return socketFailure('NotPermitted', 'the test binds no socket');
+            },
+        };
+        Assert.same(currentDatagram(), NativeDatagram);
+        const bound = await runWithDatagram(refusing, function() {
+            return Datagram.bind({ broadcast: true, sendOnly: true });
+        });
+        Assert.has(bound, { outcome: 'Failure', failure: 'NotPermitted' });
+        Assert.equal(asked, [{ broadcast: true, sendOnly: true }]);
+        Assert.same(currentDatagram(), NativeDatagram);
     });
 });
