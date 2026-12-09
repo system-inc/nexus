@@ -10,7 +10,7 @@
  * clock in effect (Clock.ts).
  *
  * Names are a capability. `Dns` is a door: each call asks currentDns(), the Dns runWithDns handed the work, or
- * SystemDns, the system's own over NativeDnsSystem (NativeDns.ts), outside every run, so a test can run its work
+ * SystemDns, the system's own over NativeDnsBindings (NativeDnsBindings.ts), outside every run, so a test can run its work
  * against a resolver of its own without one call site changing. dnsOver makes a Dns over another lookup and resolver,
  * as a test's own.
  */
@@ -19,7 +19,7 @@
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { NativeDnsSystem } from '@nexus/source/protocols/dns/NativeDns';
+import { NativeDnsBindings } from '@nexus/source/protocols/dns/NativeDnsBindings';
 import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 export type DnsAddressFamilyType = 'IpV4' | 'IpV6';
@@ -110,7 +110,7 @@ export interface DnsSystemResolverInterface {
 }
 
 // What dnsOver makes a Dns over.
-export interface DnsSystemInterface {
+export interface DnsBindingsInterface {
     readonly lookup: DnsSystemLookupType;
     // A resolver for one resolve's queries alone, so cancelling them cancels no other call's.
     readonly openResolver: () => DnsSystemResolverInterface;
@@ -245,10 +245,10 @@ async function resolveFamily(
 }
 
 // A Dns that looks names up through the system's lookup given, and resolves them through the resolvers it opens.
-export function dnsOver(system: DnsSystemInterface): DnsInterface {
+export function dnsOver(bindings: DnsBindingsInterface): DnsInterface {
     async function lookUp(hostName: string, options: DnsLookupOptionsInterface): Promise<DnsAddressesResultType> {
         try {
-            const found = await system.lookup(hostName, {
+            const found = await bindings.lookup(hostName, {
                 all: true,
                 family: options.family === undefined ? 0 : familyNumbers[options.family],
             });
@@ -326,7 +326,7 @@ export function dnsOver(system: DnsSystemInterface): DnsInterface {
             if(options.stop?.aborted === true) {
                 return dnsFailure('Stopped', `resolving ${hostName} was stopped`, undefined);
             }
-            const resolver = system.openResolver();
+            const resolver = bindings.openResolver();
             const limit = limitOf({ doing: `resolve ${hostName}`, done: `resolving ${hostName}` }, options);
             try {
                 return await Promise.race([resolveWith(resolver, hostName, options), limit.reached]);
@@ -342,7 +342,7 @@ export function dnsOver(system: DnsSystemInterface): DnsInterface {
 }
 
 // The system's own, through Node: its getaddrinfo lookup, and a c-ares resolver of each resolve's own.
-export const SystemDns: DnsInterface = dnsOver(NativeDnsSystem);
+export const SystemDns: DnsInterface = dnsOver(NativeDnsBindings);
 
 const dnses = defineCapability<DnsInterface>('Dns', function() {
     return SystemDns;

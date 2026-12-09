@@ -5,7 +5,7 @@
  * as File is.
  *
  * The machine is a capability. `Machine` is a door: each call asks currentMachine(), the Machine runWithMachine handed
- * the work, or SystemMachine, the machine's own over NativeMachineSystem (NativeMachine.ts), outside every run, so code
+ * the work, or SystemMachine, the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every run, so code
  * that must stand in another home, user or network runs against a machine of a test's making without one call site
  * changing.
  *
@@ -33,7 +33,7 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { NativeMachineSystem } from '@nexus/source/system/NativeMachine';
+import { NativeMachineBindings } from '@nexus/source/system/NativeMachineBindings';
 import { Program } from '@nexus/source/system/Program';
 
 /*
@@ -129,9 +129,9 @@ export interface MachineInterface {
 /*
  * What the system answers for the machine, as Node gives it, before SystemMachine reads it: a home or temporary
  * directory as the environment names it, empty or relative as it may be, and the user database's entry, which throws
- * for a user it doesn't know. NativeMachineSystem (NativeMachine.ts) is the machine's own.
+ * for a user it doesn't know. NativeMachineBindings (NativeMachineBindings.ts) is the machine's own.
  */
-export interface MachineSystemInterface {
+export interface MachineBindingsInterface {
     // `HOME` as it is, or the user database's home when it is unset.
     readonly homeDirectory: () => string;
     // `TMPDIR`, then `TMP` and `TEMP`, or /tmp when none is set, without a separator at its end.
@@ -177,13 +177,13 @@ function userDatabaseFailure(error: unknown, words: string): MachineFailureInter
 // The machine's own, over the system's answers: the Machine every door asks outside every run of runWithMachine.
 export const SystemMachine: MachineInterface = {
     homeDirectory: function(): MachineResultType<{ readonly path: string }> {
-        const home = NativeMachineSystem.homeDirectory();
+        const home = NativeMachineBindings.homeDirectory();
         if(home === '') {
             // An empty `HOME` means none was given, as every shell's `${HOME:-...}` reads it, so the database answers.
             try {
                 return {
                     outcome: 'Success',
-                    path: Path.absolute(NativeMachineSystem.userEntry().homeDirectory || '.', process.cwd()),
+                    path: Path.absolute(NativeMachineBindings.userEntry().homeDirectory || '.', process.cwd()),
                 };
             }
             catch(error) {
@@ -205,7 +205,7 @@ export const SystemMachine: MachineInterface = {
     },
     temporaryDirectory: function(): MachineResultType<MachineTemporaryDirectoryInterface> {
         // Node reads `TMPDIR`, then `TMP` and `TEMP`, or answers /tmp when none is set, without a separator at its end.
-        const temporary = NativeMachineSystem.temporaryDirectory();
+        const temporary = NativeMachineBindings.temporaryDirectory();
         if(temporary === '' || !Path.isAbsolute(temporary)) {
             return machineFailure(
                 'NotAbsolute',
@@ -225,12 +225,12 @@ export const SystemMachine: MachineInterface = {
         );
     },
     hostName: function(): MachineHostNameInterface {
-        const full = NativeMachineSystem.hostName();
+        const full = NativeMachineBindings.hostName();
         return { full, short: shortHostName(full) };
     },
     user: function(): MachineResultType<MachineUserInterface> {
         try {
-            const entry = NativeMachineSystem.userEntry();
+            const entry = NativeMachineBindings.userEntry();
             return {
                 outcome: 'Success',
                 name: entry.name,
@@ -261,10 +261,10 @@ export const SystemMachine: MachineInterface = {
         return machineFailure('Other', `cannot find the group's name: ${run.message}`, run.code);
     },
     processorCount: function(): number {
-        return NativeMachineSystem.processorCount();
+        return NativeMachineBindings.processorCount();
     },
     networkInterfaceAddresses: function() {
-        return NativeMachineSystem.networkInterfaceAddresses();
+        return NativeMachineBindings.networkInterfaceAddresses();
     },
 };
 
