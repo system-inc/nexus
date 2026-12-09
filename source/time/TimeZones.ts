@@ -1,6 +1,11 @@
+// Dependencies - Nexus
+import { currentDate } from '@nexus/source/time/Clock';
+
 // ================================================================================================
 // Time Zone Utilities
 // ================================================================================================
+
+// A zone's offset and name are read at now on the clock in effect, from the host's time zone database.
 
 /**
  * Gets the current UTC offset for a time zone (e.g., "UTC-5", "UTC+9", "UTC+0").
@@ -13,7 +18,7 @@ export function timeZoneOffset(timeZone: string): string {
         timeZone,
         timeZoneName: 'shortOffset',
     });
-    const parts = formatter.formatToParts(new Date());
+    const parts = formatter.formatToParts(currentDate());
     const offset =
         parts.find(function(part) {
             return part.type === 'timeZoneName';
@@ -79,7 +84,7 @@ export function timeZoneAbbreviation(timeZone: string): string {
         timeZone,
         timeZoneName: 'short',
     });
-    const parts = formatter.formatToParts(new Date());
+    const parts = formatter.formatToParts(currentDate());
     const timeZoneNamePart = parts.find(function(part) {
         return part.type === 'timeZoneName';
     });
@@ -101,7 +106,7 @@ export function localizedTimeZoneName(timeZone: string, localeCode = 'en'): stri
         timeZone,
         timeZoneName: 'long',
     });
-    const parts = formatter.formatToParts(new Date());
+    const parts = formatter.formatToParts(currentDate());
     const timeZoneNamePart = parts.find(function(part) {
         return part.type === 'timeZoneName';
     });

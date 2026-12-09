@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { currentClock } from '@nexus/source/time/Clock';
 
 /**
  * A queue that batches items and flushes them after a
@@ -15,8 +15,8 @@ export class BatchingQueue<T> {
         private timeoutDuration: number,
         private onFlush: (items: T[]) => void | Promise<void>,
         private maximumBatchSize?: number,
-        // Where the flush timeout is timed; a test passes a clock it moves by hand.
-        private clock: ClockInterface = SystemClock,
+        // Where the flush timeout is timed, the clock in effect when the queue is made unless a test passes one.
+        private clock: ClockInterface = currentClock(),
     ) {}
 
     push(item: T): void {

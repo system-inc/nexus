@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { pluralize } from '@nexus/source/text/String';
+import { currentDate } from '@nexus/source/time/Clock';
 import { MillisecondsPerMinute } from '@nexus/source/time/TimeUnits';
 /**
  * The components an ISO 8601 duration can carry, in descending magnitude.
@@ -63,7 +64,7 @@ export function parseDuration(durationString: string): DurationComponentsInterfa
 
 export function dateFromDuration(durationString: string, anchor?: number): Date {
     const dur = parseDuration(durationString);
-    const anchorDate = anchor !== undefined ? new Date(anchor) : new Date();
+    const anchorDate = anchor !== undefined ? new Date(anchor) : currentDate();
 
     // Rebuild the anchor as a UTC-based "calendar" point
     const resultDate = new Date(

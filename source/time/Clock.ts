@@ -1,5 +1,12 @@
-// Where code reads the time and schedules work to run later. Code that waits takes a clock rather than calling
-// Date.now and setTimeout itself, so a test can hand it a clock it moves by hand, and nothing has to be patched.
+/*
+ * Where code reads the time and schedules work to run later. The clock is a capability: code that waits or reads the
+ * time asks currentClock(), the clock runWithClock handed the work, or SystemClock, the machine's own, outside every
+ * run, rather than calling Date.now and setTimeout itself. So a test case that asks for it runs on its manual clock,
+ * which moves only when the case moves it, and a test can still hand a clock to one call, and nothing is patched.
+ */
+
+// Dependencies - Nexus
+import { defineCapability } from '@nexus/source/capabilities/Capability';
 
 // A piece of work a clock will run later, which the caller may still cancel.
 export interface ClockTimerInterface {
@@ -65,3 +72,22 @@ export const UnheldSystemClock: ClockInterface = {
         return scheduleOnTimers(work, delayInMilliseconds, false);
     },
 };
+
+const clocks = defineCapability<ClockInterface>('Clock', function() {
+    return SystemClock;
+});
+
+// The clock this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+export function currentClock(): ClockInterface {
+    return clocks.current();
+}
+
+// Runs work, and everything it awaits or schedules, on clock, answering what work answers.
+export function runWithClock<Result>(clock: ClockInterface, work: () => Result): Result {
+    return clocks.runWith(clock, work);
+}
+
+// The time now on the clock in effect, as a Date, for code that read `new Date()`.
+export function currentDate(): Date {
+    return new Date(currentClock().now());
+}

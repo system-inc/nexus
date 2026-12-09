@@ -6,6 +6,7 @@ import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import { runWithClock } from '@nexus/source/time/Clock';
 
 // A random source that always answers value, so a jittered or random duration is a fixed function of the arguments.
 function randomAnswering(value: number): () => number {
@@ -104,6 +105,23 @@ Test.group('delay', function() {
 
         Assert.succeeded(result);
         Assert.equal(result.standardOutput, 'ended');
+    });
+
+    Test.case('waits on the clock in effect when handed none', async function(testContext) {
+        const clock = testContext.clock;
+        let settledAt: number | undefined;
+        const waiting = runWithClock(clock, function() {
+            return delay(500, { holdsProcess: false }).then(function() {
+                settledAt = clock.now();
+            });
+        });
+
+        await clock.advanceAsynchronously(499);
+        Assert.equal(settledAt, undefined);
+        await clock.advanceAsynchronously(1);
+        await waiting;
+
+        Assert.equal(settledAt, 500);
     });
 });
 
@@ -323,6 +341,26 @@ Test.group('waitUntil', function() {
         );
         await clock.advanceAsynchronously(30);
         Assert.equal(await waiting, true);
+    });
+
+    Test.case('reads the time and waits on the clock in effect when handed none', async function(testContext) {
+        const clock = testContext.clock;
+        const askedAt: number[] = [];
+        const rejection = Assert.rejects(
+            runWithClock(clock, function() {
+                return waitUntil(
+                    function() {
+                        askedAt.push(clock.now());
+                        return false;
+                    },
+                    { timeoutInMilliseconds: 100, intervalInMilliseconds: 40, description: 'nothing' },
+                );
+            }),
+            { message: /Timed out after 100 ms waiting for nothing/u },
+        );
+        await clock.advanceAsynchronously(100);
+        await rejection;
+        Assert.equal(askedAt, [0, 40, 80, 100]);
     });
 
     Test.case('rejects with the condition own error when it throws, without asking again', async function(testContext) {

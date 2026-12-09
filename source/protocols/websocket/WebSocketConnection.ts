@@ -33,6 +33,7 @@ import {
     WebSocketMessageAssembler,
     type WebSocketMessageType,
 } from '@nexus/source/protocols/websocket/WebSocketFrame';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes } from '@nexus/source/security/random/Random';
 
 /*
@@ -178,9 +179,13 @@ export function openWebSocketConnection(
         return failure;
     }
 
-    // A frame's bytes as this side sends them: a client masks each frame with a key of its own, section 5.3.
+    // A frame's bytes as this side sends them: a client masks each frame with a key of its own, section 5.3, which
+    // section 10.3 requires be unpredictable, so it draws from the platform's cryptographic source always.
     function frameBytes(frame: WebSocketFrameInterface): Uint8Array<ArrayBuffer> {
-        return encodeWebSocketFrame(frame, options.role === 'Client' ? randomBytes(4) : undefined);
+        return encodeWebSocketFrame(
+            frame,
+            options.role === 'Client' ? randomBytes(4, NativeRandom.fillBytes) : undefined,
+        );
     }
 
     async function write(frame: WebSocketFrameInterface): Promise<WebSocketResultType> {

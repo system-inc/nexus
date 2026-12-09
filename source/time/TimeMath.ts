@@ -8,6 +8,9 @@
  * ================================================================================================
  */
 
+// Dependencies - Nexus
+import { currentDate } from '@nexus/source/time/Clock';
+
 // ================================================================================================
 // Constants
 // ================================================================================================
@@ -159,9 +162,9 @@ export function startOfYear(date: Date): Date {
     return result;
 }
 
-// Returns the start of today (midnight of the current day).
+// Returns the start of today (midnight of the current day), today as the clock in effect reads it.
 export function startOfToday(): Date {
-    return startOfDay(new Date());
+    return startOfDay(currentDate());
 }
 
 // ================================================================================================
@@ -231,9 +234,9 @@ export function endOfYear(date: Date): Date {
     return result;
 }
 
-// Returns the end of today (23:59:59.999 of the current day).
+// Returns the end of today (23:59:59.999 of the current day), today as the clock in effect reads it.
 export function endOfToday(): Date {
-    return endOfDay(new Date());
+    return endOfDay(currentDate());
 }
 
 // ================================================================================================

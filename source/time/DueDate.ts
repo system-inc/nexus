@@ -9,6 +9,7 @@
  */
 
 // Dependencies - Nexus
+import { currentDate } from '@nexus/source/time/Clock';
 import { addDays, endOfDay, startOfDay } from '@nexus/source/time/TimeMath';
 
 // Weekday names → the index Date.getDay() returns (0 = Sunday). Both the full name
@@ -84,7 +85,7 @@ function atClockTime(day: Date, time: { hours: number; minutes: number }): Date 
  * parseDueDate('friday 3pm')     // → next Friday at 15:00 local
  * parseDueDate('2026-05-30')     // → end of 2026-05-30, local
  */
-export function parseDueDate(input: string, now: Date = new Date()): number | null {
+export function parseDueDate(input: string, now: Date = currentDate()): number | null {
     const trimmed = input.trim().toLowerCase();
     if(trimmed === '') return null;
 

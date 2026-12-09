@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { currentClock } from '@nexus/source/time/Clock';
 import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
@@ -76,13 +77,13 @@ export class DateSchema extends BaseSchema<Date, Date> {
     }
 
     // Validator - past
-    // Ensures date is in the past.
+    // Ensures date is in the past, as the clock in effect reads now.
     past(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
         return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
-            if(dateValue.getTime() >= Date.now()) {
+            if(dateValue.getTime() >= currentClock().now()) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'past', message: overrides.errorMessage, parameters }],
@@ -98,13 +99,13 @@ export class DateSchema extends BaseSchema<Date, Date> {
     }
 
     // Validator - future
-    // Ensures date is in the future.
+    // Ensures date is in the future, as the clock in effect reads now.
     future(messages?: ValidatorMessageOverridesArgumentType<'value'>): this {
         const overrides = normalizeValidatorMessageOverrides(messages);
         return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
-            if(dateValue.getTime() <= Date.now()) {
+            if(dateValue.getTime() <= currentClock().now()) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'future', message: overrides.errorMessage, parameters }],

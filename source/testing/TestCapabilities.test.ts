@@ -1,0 +1,137 @@
+/*
+ * Checks that a case asking for its manual clock or its seeded random runs on them, as the clock and the random in
+ * effect, with its per-case hooks and its afterTest work, in a group, at once with others, and as a table's row, and
+ * that a case asking for neither runs on the machine's clock and the platform's random.
+ */
+
+// Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
+import { Assert } from '@nexus/source/errors/Assert';
+import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import type { RandomInterface } from '@nexus/source/security/random/Random';
+import { currentRandom, randomHex, randomIntegerBelow, randomUuid } from '@nexus/source/security/random/Random';
+import { Test } from '@nexus/source/testing/Test';
+import type { ClockInterface } from '@nexus/source/time/Clock';
+import { currentClock, currentDate, SystemClock } from '@nexus/source/time/Clock';
+
+// What the hooks of the sequential groups saw last, read by the case after.
+interface SeenInterface {
+    clock?: ClockInterface;
+    random?: RandomInterface;
+}
+
+const seenBeforeEach: SeenInterface = {};
+const seenAfterEach: SeenInterface = {};
+const seenAfterTest: SeenInterface = {};
+// The clock and random the last case that asked for them ran on, for the case after to hold its hooks to.
+const askedByLastCase: SeenInterface = {};
+// Every clock a hook of the groups below saw, which a case that ran at once with others finds its own among.
+const clocksSeenBeforeEach = new Set<ClockInterface>();
+
+Test.group('a case asking for its manual clock', function() {
+    Test.beforeEach(function() {
+        seenBeforeEach.clock = currentClock();
+    });
+
+    Test.afterEach(function() {
+        seenAfterEach.clock = currentClock();
+    });
+
+    Test.case('runs its body and its hooks on it', { manualClock: true }, function(testContext) {
+        Assert.same(currentClock(), testContext.clock);
+        Assert.same(seenBeforeEach.clock, testContext.clock);
+        Assert.equal(currentDate().getTime(), 0);
+        testContext.afterTest(function() {
+            seenAfterTest.clock = currentClock();
+        });
+        askedByLastCase.clock = testContext.clock;
+    });
+
+    Test.case("left the last case's afterEach and afterTest work on its clock, and runs on the machine's", function() {
+        Assert.same(seenAfterEach.clock, askedByLastCase.clock);
+        Assert.same(seenAfterTest.clock, askedByLastCase.clock);
+        Assert.same(seenBeforeEach.clock, SystemClock);
+        Assert.same(currentClock(), SystemClock);
+    });
+
+    Test.case('waits only as the case moves the clock', { manualClock: true }, async function(testContext) {
+        let settled = false;
+        const waiting = delay(60_000).then(function() {
+            settled = true;
+        });
+
+        await testContext.clock.advanceAsynchronously(59_999);
+        Assert.false(settled);
+        await testContext.clock.advanceAsynchronously(1);
+        await waiting;
+
+        Assert.true(settled);
+        Assert.equal(currentClock().now(), 60_000);
+    });
+});
+
+Test.group('a case asking for its seeded random', function() {
+    Test.beforeEach(function() {
+        seenBeforeEach.random = currentRandom();
+    });
+
+    Test.case('draws through every door from its seed, its hooks too', { seededRandom: true }, function(testContext) {
+        Assert.same(currentRandom(), testContext.random);
+        Assert.same(seenBeforeEach.random, testContext.random);
+        const drawn = [randomHex(8), randomUuid(), randomIntegerBelow(1_000)];
+        const again = new SeededRandom(testContext.random.seed);
+
+        Assert.equal(drawn, [
+            randomHex(8, again.fillBytes),
+            randomUuid(again.fillBytes),
+            randomIntegerBelow(1_000, again.fillWords),
+        ]);
+        Assert.true(testContext.drewRandom());
+    });
+
+    Test.case("draws from the platform's source when it asks for nothing", function(testContext) {
+        Assert.same(currentRandom(), NativeRandom);
+        Assert.same(seenBeforeEach.random, NativeRandom);
+        randomHex(8);
+        Assert.false(testContext.drewRandom());
+    });
+});
+
+Test.group('cases asking for their clocks at once with others', function() {
+    Test.beforeEach(function() {
+        clocksSeenBeforeEach.add(currentClock());
+    });
+
+    Test.case(
+        'runs its hooks on its clock after the sequential cases',
+        { concurrent: true, manualClock: true },
+        function(testContext) {
+            Assert.same(currentClock(), testContext.clock);
+            Assert.true(clocksSeenBeforeEach.has(testContext.clock));
+        },
+    );
+
+    Test.group('a concurrent group', { concurrent: true }, function() {
+        Test.case('runs its hooks on its own clock', { manualClock: true }, function(testContext) {
+            Assert.same(currentClock(), testContext.clock);
+            Assert.true(clocksSeenBeforeEach.has(testContext.clock));
+        });
+
+        Test.case('runs its hooks on its own clock too', { manualClock: true }, function(testContext) {
+            Assert.same(currentClock(), testContext.clock);
+            Assert.true(clocksSeenBeforeEach.has(testContext.clock));
+        });
+    });
+
+    Test.table(
+        'runs each row and its hooks on the row clock',
+        { manualClock: true, seededRandom: true },
+        [{ name: 'first row' }, { name: 'second row' }],
+        function(testContext) {
+            Assert.same(currentClock(), testContext.clock);
+            Assert.same(currentRandom(), testContext.random);
+            Assert.true(clocksSeenBeforeEach.has(testContext.clock));
+        },
+    );
+});

@@ -1,4 +1,8 @@
-// A class to measure different time intervals.
+/*
+ * A class to measure different time intervals. It reads the machine's monotonic time, performance.now, never the clock
+ * in effect (see Clock.ts): what it measures is how long work took to run, which no clock a test moves by hand can say,
+ * and a wall clock can step backward under it.
+ */
 export class StopWatch {
     private startTime = 0;
     private stopTime = 0;

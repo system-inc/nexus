@@ -11,6 +11,7 @@
  * It holds files and directories, and hard links between files. It has no symbolic links, named pipes, descriptors,
  * watches, owners or volume, so those operations answer an Other failure naming the operation, "cannot create /a: not
  * supported by the memory file system (FilePipe.create)". A file never refers to a disk, so a flush has nothing to do.
+ * Access and change times are read from the clock in effect (see Clock.ts), so a case on its manual clock sees them.
  */
 
 // Dependencies - Nexus
@@ -49,6 +50,7 @@ import {
     refuseBadRange,
 } from '@nexus/source/file-system/PortableFileOperations';
 import { generateRandomToken } from '@nexus/source/security/random/Random';
+import { currentClock } from '@nexus/source/time/Clock';
 
 // The root every path is taken from, and where a bare temporary prefix goes, as a machine's /tmp.
 const memoryRoot = '/';
@@ -181,7 +183,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     let nextInode = 1n;
 
     const newDirectory = function(permissions: number): MemoryDirectoryInterface {
-        const now = Date.now();
+        const now = currentClock().now();
         return {
             type: 'Directory',
             inode: nextInode++,
@@ -193,7 +195,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     };
 
     const newFile = function(bytes: Uint8Array<ArrayBuffer>, permissions: number): MemoryFileInterface {
-        const now = Date.now();
+        const now = currentClock().now();
         return {
             type: 'File',
             inode: nextInode++,
@@ -210,7 +212,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     // Marks an entry of this tree changed now.
     const touch = function(entry: MemoryEntryType): void {
         // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the entry is this file system's own tree, which no caller outside it holds
-        entry.modifiedAtInMilliseconds = Date.now();
+        entry.modifiedAtInMilliseconds = currentClock().now();
     };
 
     // The path made absolute from the root, with every . and .. resolved.
@@ -334,7 +336,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
         if(found.entry.type === 'Directory') {
             return { outcome: 'Failure', code: 'EISDIR' };
         }
-        found.entry.accessedAtInMilliseconds = Date.now();
+        found.entry.accessedAtInMilliseconds = currentClock().now();
         return { outcome: 'Success', file: found.entry };
     };
 
@@ -524,7 +526,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
             }
         };
         walk(found.entry, '');
-        found.entry.accessedAtInMilliseconds = Date.now();
+        found.entry.accessedAtInMilliseconds = currentClock().now();
         return { outcome: 'Success', entries: entries.sort(byEntryName) };
     };
 

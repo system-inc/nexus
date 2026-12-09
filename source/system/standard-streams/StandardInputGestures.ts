@@ -14,7 +14,7 @@ import type {
     StandardInputPressEventInterface,
 } from '@nexus/source/system/standard-streams/StandardInputEvents';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { currentClock } from '@nexus/source/time/Clock';
 
 // How many presses in quick succession a press completes: 2 is a double press, 3 a triple, 4 a quadruple.
 export type StandardInputPressCountType = 1 | 2 | 3 | 4;
@@ -53,7 +53,7 @@ export type StandardInputGestureType =
     StandardInputPressGestureInterface | StandardInputDragStartGestureInterface | StandardInputDragEndGestureInterface;
 
 export interface StandardInputGesturesOptionsInterface {
-    // Where the time of each event is read. Absent is SystemClock.
+    // Where the time of each event is read. Absent is the clock in effect when the reader is made.
     readonly clock?: ClockInterface;
 }
 
@@ -86,7 +86,7 @@ function nextPressCount(count: StandardInputPressCountType): StandardInputPressC
 export function createStandardInputGestures(
     options: StandardInputGesturesOptionsInterface = {},
 ): StandardInputGesturesInterface {
-    const clock = options.clock ?? SystemClock;
+    const clock = options.clock ?? currentClock();
     // The press that went down and hasn't come up or moved yet, which a motion turns into a drag's start.
     let pressDown: StandardInputPressEventInterface | undefined;
     // Whether a drag is under way, so its press coming up ends it.

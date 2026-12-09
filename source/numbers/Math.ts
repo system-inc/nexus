@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { randomFraction } from '@nexus/source/security/random/Random';
+
 // Angle Conversion
 
 // Function to convert an angle from degrees to radians
@@ -10,16 +13,16 @@ export function radiansToDegrees(radians: number): number {
     return (radians * 180) / Math.PI;
 }
 
-// Random
+// Random, drawn from the random in effect (see Random.ts), so a test's seed draws the same numbers again
 
 // Function to return a random floating-point number in the half-open range [minimum, maximum)
 export function randomRange(minimum: number, maximum: number): number {
-    return minimum + Math.random() * (maximum - minimum);
+    return minimum + randomFraction() * (maximum - minimum);
 }
 
 // Function to return a random integer in the inclusive range [minimum, maximum]
 export function randomInteger(minimum: number, maximum: number): number {
-    return Math.floor(minimum + Math.random() * (maximum - minimum + 1));
+    return Math.floor(minimum + randomFraction() * (maximum - minimum + 1));
 }
 
 // Clamping and Interpolation

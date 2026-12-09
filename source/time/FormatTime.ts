@@ -11,6 +11,7 @@
 import { LanguageCodeUs } from '@nexus/source/localization/LocaleOptions';
 import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { currentClock, currentDate } from '@nexus/source/time/Clock';
 import { parseUtcTimestamp } from '@nexus/source/time/ParseTime';
 import type { TimeFormatType } from '@nexus/source/time/types/TimeFormatType';
 
@@ -317,7 +318,7 @@ export function timeFromNow(
     localeCode = 'en',
     options?: { twoUnits?: boolean },
 ): string {
-    const delta = new Date().getTime() - millisecondsSinceUnixEpoch;
+    const delta = currentClock().now() - millisecondsSinceUnixEpoch;
     const isPast = delta > 0;
     const abs = Math.abs(delta);
 
@@ -376,7 +377,7 @@ export function timeFromNow(
  * Only handles future dates. Returns empty string for past/today.
  */
 export function timeFromNowCasual(date: Date): string {
-    const now = new Date();
+    const now = currentDate();
     now.setHours(0, 0, 0, 0);
     const target = new Date(date);
     target.setHours(0, 0, 0, 0);
@@ -581,7 +582,7 @@ export function timeOnlyFromTimeZone(timeZone: string, localeCode = 'en'): strin
         timeZone,
         hour: 'numeric',
         minute: '2-digit',
-    }).format(new Date());
+    }).format(currentDate());
 }
 
 /**
@@ -593,7 +594,7 @@ export function timeOnlyFromTimeZone(timeZone: string, localeCode = 'en'): strin
  * timeZoneOffsetLabel("Asia/Kolkata")      // "UTC+5:30"
  */
 export function timeZoneOffsetLabel(timeZone: string): string {
-    const now = new Date();
+    const now = currentDate();
     const parts = new Intl.DateTimeFormat('en-US', {
         timeZone,
         timeZoneName: 'longOffset',
@@ -693,7 +694,7 @@ export function timeOnly(date: Date, localeCode = 'en', timeZone?: string): stri
  * Shared by all contextual date functions.
  */
 export function getContextualDay(date: Date): 'Today' | 'Yesterday' | null {
-    const now = new Date();
+    const now = currentDate();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
@@ -852,7 +853,7 @@ export function formatDate(date: Date, format: TimeFormatType, localeCode: strin
         case 'TimeFromNowCasual':
             return timeFromNowCasual(date);
         case 'TimeDuration':
-            return timeDuration(Date.now() - date.getTime());
+            return timeDuration(currentClock().now() - date.getTime());
     }
 }
 

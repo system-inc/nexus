@@ -7,12 +7,14 @@ import {
     generateRandomToken,
     LowercaseRandomCharacterSet,
     randomBytes,
+    randomFraction,
     randomHex,
     randomIntegerBelow,
     randomIntegerInRange,
     randomShuffled,
     randomUnsigned64BitInteger,
     randomUuid,
+    runWithRandom,
 } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
 import { isUuid } from '@nexus/source/validation/StringForm';
@@ -381,5 +383,55 @@ Test.group('randomBytes', function() {
         for(const length of [-1, 0.5, Infinity]) {
             Assert.throws(() => randomBytes(length, unexpected), { name: 'RangeError' });
         }
+    });
+});
+
+// Every door's draws, in one order, so two runs under one seed can be compared whole.
+function everyDoor(): unknown[] {
+    return [
+        Array.from(randomBytes(4)),
+        generateRandomToken(6),
+        generateRandomIdentifier(6, LowercaseRandomCharacterSet),
+        randomHex(6),
+        randomUuid(),
+        randomIntegerBelow(1_000),
+        randomIntegerInRange(-50, 50),
+        randomUnsigned64BitInteger(),
+        randomFraction(),
+        randomShuffled([1, 2, 3, 4, 5, 6]),
+    ];
+}
+
+Test.group('the random in effect', function() {
+    Test.case('draws every door the same again under the same seed', function() {
+        const first = runWithRandom(new SeededRandom('a seed'), everyDoor);
+        const second = runWithRandom(new SeededRandom('a seed'), everyDoor);
+        const other = runWithRandom(new SeededRandom('another seed'), everyDoor);
+
+        Assert.equal(first, second);
+        Assert.notEqual(first, other);
+    });
+
+    Test.case('draws what a source passed to the door would draw', function() {
+        const inEffect = runWithRandom(new SeededRandom(7), function() {
+            return [randomUuid(), randomIntegerBelow(97), randomFraction()];
+        });
+        const passed = new SeededRandom(7);
+
+        Assert.equal(inEffect, [randomUuid(passed.fillBytes), randomIntegerBelow(97, passed.fillWords), passed.next()]);
+    });
+});
+
+Test.group('randomFraction', function() {
+    Test.case('reads one word as a number from 0 up to but not including 1', function() {
+        const fractionOf = function(word: number): number {
+            return randomFraction(function(words) {
+                words[0] = word;
+            });
+        };
+
+        Assert.equal(fractionOf(0), 0);
+        Assert.equal(fractionOf(0x8000_0000), 0.5);
+        Assert.true(fractionOf(0xffff_ffff) < 1);
     });
 });

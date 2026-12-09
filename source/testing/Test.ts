@@ -11,6 +11,11 @@
  * runWithFileSystem. A direct node:fs call, a child process and a native addon are not seen; the nexus files that call
  * node:fs directly are listed in source/file-system/tests/DirectFileSystemUsers.json.
  *
+ * A case may ask, with its manualClock and seededRandom options, to run with its per-case hooks on its manual clock and
+ * under its seeded random as the clock and the random in effect (see Clock.ts and Random.ts), so every wait the code
+ * under test makes moves only when the case advances the clock, and every draw comes out the same again from its seed.
+ * A case that asks for neither runs on the machine's clock and the platform's random, as any program does.
+ *
  * It fails closed. A skip carries its reason, a test group that holds no test case fails, and there is no way to run one
  * test case alone from the file itself, since a committed `only` silently stops every other test; the runner's name filter does
  * that instead. Nothing here patches a global: a stand-in reaches the code under test because the test passes it in.
@@ -37,7 +42,8 @@ import { runOutsideFileSystemPolicy } from '@nexus/source/file-system/FileSystem
 import { Path } from '@nexus/source/file-system/Path';
 import { scopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
-import { randomIntegerBelow } from '@nexus/source/security/random/Random';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { randomIntegerBelow, runWithRandom } from '@nexus/source/security/random/Random';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
@@ -47,6 +53,7 @@ import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import { TestRandom } from '@nexus/source/testing/TestRandom';
 import { TestConcurrentCasesName } from '@nexus/source/testing/TestReporter';
 import { takeTestSealSnapshot, testSealLeaks } from '@nexus/source/testing/TestSeal';
+import { runWithClock } from '@nexus/source/time/Clock';
 
 // How a test case may be run differently. Nothing else is offered until a real test needs it.
 export interface TestCaseOptionsInterface {
@@ -58,6 +65,12 @@ export interface TestCaseOptionsInterface {
     // runs a t.Parallel test after its siblings that aren't. Only a case in a group may: a group is what runs it beside
     // others. Refused setEnvironmentVariable, as every case that runs at once is.
     readonly concurrent?: boolean;
+    // Runs the case, its per-case hooks and its afterTest work under its seeded random, testContext.random, as the random
+    // in effect (see Random.ts), so every draw through Random's doors comes out the same again from the case's seed.
+    readonly seededRandom?: boolean;
+    // Runs the case, its per-case hooks and its afterTest work on its manual clock, testContext.clock, as the clock in
+    // effect (see Clock.ts), so every wait and every read of the time through it moves only when the case advances it.
+    readonly manualClock?: boolean;
 }
 
 // The variable a runner sets to replay a run's randomness: every case's seed follows from it and the case's path.
@@ -159,15 +172,17 @@ export class TestContext {
 
     /*
      * The case's own clock, virtual: it starts at the Unix epoch, moves only when the case advances it, and runs work
-     * scheduled on it as it moves past. Code under test reads it because the case hands it in, as a ClockInterface;
-     * startAt sets the day a case needs before the clock moves.
+     * scheduled on it as it moves past. Code under test reads it because the case hands it in, as a ClockInterface, or,
+     * in a case registered with manualClock, as the clock in effect; startAt sets the day a case needs before the clock
+     * moves.
      */
     get clock(): TestManualClock {
         this.clockHeld ??= new TestManualClock();
         return this.clockHeld;
     }
 
-    // The case's own randomness, seeded, so a failure it led to happens again from the seed the failure names.
+    // The case's own randomness, seeded, so a failure it led to happens again from the seed the failure names. Code under
+    // test draws from it because the case hands it in, or, in a case registered with seededRandom, as the random in effect.
     get random(): TestRandom {
         this.randomHeld ??= new TestRandom(this.randomSeed);
         return this.randomHeld;
@@ -319,7 +334,8 @@ const concurrentCaseLimit = Machine.processorCount();
 function runRandomSeed(): number {
     const given = process.env[randomSeedVariable];
     if(given === undefined) {
-        return randomIntegerBelow(0x1_0000_0000);
+        // From the platform's source, never a random in effect, so no run this module loads inside can fix the seed.
+        return randomIntegerBelow(0x1_0000_0000, NativeRandom.fillWords);
     }
     const seed = Number(given);
     if(!/^\d+$/u.test(given) || seed > 0xff_ff_ff_ff) {
@@ -349,6 +365,63 @@ interface RunningTestInterface {
 // told apart from one a file makes while an earlier test runs, as a file that awaits before its last test does, and so
 // a failed assertion is recorded on the case it failed in.
 const runningTest = new AsynchronousContext<RunningTestInterface>();
+
+// One run of a case: what its body records failures on, and its tools.
+interface CaseRunInterface {
+    readonly running: RunningTestInterface;
+    readonly testContext: TestContext;
+}
+
+/*
+ * A registered case, as its per-case hooks find it: the options it asked for, and its run for node:test's context.
+ * node:test types a hook's context as a test's or a suite's; a per-case hook's is always the test's own, the one its
+ * body is handed.
+ */
+interface RegisteredCaseInterface {
+    readonly options: TestCaseOptionsInterface;
+    readonly caseRun: (nodeTestContext: NodeTest.TestContext | NodeTest.SuiteContext) => CaseRunInterface;
+}
+
+/*
+ * Every registered case by its full name as node:test spells it, its groups' names and its own joined by ' > ', or
+ * 'Ambiguous' for a name two cases share. node:test hands a per-case hook only the case's context, made as the case
+ * starts, so a hook finds the case it runs for, and the clock and random the case asked for, by that context's name.
+ */
+const casesByFullName = new Map<string, RegisteredCaseInterface | 'Ambiguous'>();
+
+// Whether a case asked to run on its manual clock or under its seeded random.
+function asksForCapabilities(options: TestCaseOptionsInterface): boolean {
+    return options.manualClock === true || options.seededRandom === true;
+}
+
+// Runs work under what the case's options ask for: its manual clock as the clock in effect, its seeded random as the
+// random in effect, or neither.
+function runUnderAskedCapabilities<Result>(
+    options: TestCaseOptionsInterface,
+    testContext: TestContext,
+    work: () => Result,
+): Result {
+    const onClock =
+        options.manualClock === true
+            ? function(): Result {
+                  return runWithClock(testContext.clock, work);
+              }
+            : work;
+    return options.seededRandom === true ? runWithRandom(testContext.random, onClock) : onClock();
+}
+
+// Runs a per-case hook's work under what the case it runs for asked for, found by the case's full name. A hook for a
+// case whose name another shares runs under neither, and that case fails, saying why, when it asked for either.
+function runUnderCaseCapabilities<Result>(
+    nodeTestContext: NodeTest.TestContext | NodeTest.SuiteContext,
+    work: () => Result,
+): Result {
+    const registered = casesByFullName.get(nodeTestContext.fullName);
+    if(registered === undefined || registered === 'Ambiguous' || !asksForCapabilities(registered.options)) {
+        return work();
+    }
+    return runUnderAskedCapabilities(registered.options, registered.caseRun(nodeTestContext).testContext, work);
+}
 
 // Whether a value is a promise or any other thenable, read without assuming its shape.
 function isThenable(value: unknown): boolean {
@@ -861,6 +934,8 @@ function withLine(error: Error, line: string | undefined): Error {
 function registerCase(
     name: string,
     path: string,
+    // The names of the node:test suites the case is in, outermost first, which with its own make its full name there.
+    suiteNames: readonly string[],
     options: TestCaseOptionsInterface,
     concurrent: boolean,
     // The test file that registered the case, whose tests/ folder its test files and golden files are in.
@@ -869,13 +944,15 @@ function registerCase(
 ): void {
     const timeout = options.timeoutInMilliseconds;
     const skip = options.skip ?? groupSkipReason;
-    void NodeTest.test(
-        name,
-        {
-            ...(skip !== undefined ? { skip } : {}),
-            ...(timeout !== undefined ? { timeout } : {}),
-        },
-        async function(nodeTestContext) {
+    // Each run of the case, made when the case or one of its per-case hooks first needs it, so the two share its tools.
+    const caseRuns = new WeakMap<NodeTest.TestContext | NodeTest.SuiteContext, CaseRunInterface>();
+    const registered: RegisteredCaseInterface = {
+        options,
+        caseRun: function(nodeTestContext) {
+            const made = caseRuns.get(nodeTestContext);
+            if(made !== undefined) {
+                return made;
+            }
             const running: RunningTestInterface = { name, failures: [] };
             const testContext = new TestContext(
                 hashSeedText(`${String(runSeed)}:${path}`),
@@ -885,6 +962,26 @@ function registerCase(
                     running.failures.push(failure);
                 },
             );
+            caseRuns.set(nodeTestContext, { running, testContext });
+            return { running, testContext };
+        },
+    };
+    const fullName = [...suiteNames, name].join(' > ');
+    casesByFullName.set(fullName, casesByFullName.has(fullName) ? 'Ambiguous' : registered);
+    void NodeTest.test(
+        name,
+        {
+            ...(skip !== undefined ? { skip } : {}),
+            ...(timeout !== undefined ? { timeout } : {}),
+        },
+        async function(nodeTestContext) {
+            if(asksForCapabilities(options) && casesByFullName.get(nodeTestContext.fullName) !== registered) {
+                throw new Error(
+                    `Test.case('${name}') runs on its manual clock or seeded random, which its per-case hooks find by ` +
+                        `its full name, '${nodeTestContext.fullName}', and another case has that name too; name the two apart`,
+                );
+            }
+            const { running, testContext } = registered.caseRun(nodeTestContext);
             const environmentBefore = new Map(Object.entries(process.env));
             let bodyFailed = false;
             let bodyError: unknown;
@@ -895,15 +992,17 @@ function registerCase(
                     },
                     function() {
                         return runningTest.run(running, function() {
-                            return runWithFileSystem(
-                                scopedFileSystem(
-                                    currentFileSystem(),
-                                    caseFileSystemPolicy(name, testFile, testContext),
-                                ),
-                                function() {
-                                    return body(testContext);
-                                },
-                            );
+                            return runUnderAskedCapabilities(options, testContext, function() {
+                                return runWithFileSystem(
+                                    scopedFileSystem(
+                                        currentFileSystem(),
+                                        caseFileSystemPolicy(name, testFile, testContext),
+                                    ),
+                                    function() {
+                                        return body(testContext);
+                                    },
+                                );
+                            });
                         });
                     },
                 );
@@ -920,7 +1019,9 @@ function registerCase(
                     bodyError = error;
                 }
             }
-            const undoError = await testContext.undoAll();
+            const undoError = await runUnderAskedCapabilities(options, testContext, function() {
+                return testContext.undoAll();
+            });
             for(const message of testContext.logged()) {
                 nodeTestContext.diagnostic(message);
             }
@@ -981,18 +1082,36 @@ function testCase(
     if(options.concurrent === true && frame !== undefined && !frame.concurrent) {
         // Held until the group's body ends, with what registration knows now, so it runs after the sequential cases.
         const path = [...groupPath, name].join(' › ');
+        // It runs in the group of its own the group's concurrent cases run in.
+        const suiteNames = [...groupPath, TestConcurrentCasesName];
         const skip = options.skip ?? groupSkipReason;
         testsRegistered++;
         fileSeal().testsRegistered++;
         const testFile = callSite()?.path;
         frame.deferredConcurrentCases.push(function() {
-            registerCase(name, path, { ...options, ...(skip !== undefined ? { skip } : {}) }, true, testFile, body);
+            registerCase(
+                name,
+                path,
+                suiteNames,
+                { ...options, ...(skip !== undefined ? { skip } : {}) },
+                true,
+                testFile,
+                body,
+            );
         });
         return;
     }
     testsRegistered++;
     fileSeal().testsRegistered++;
-    registerCase(name, [...groupPath, name].join(' › '), options, frame?.concurrent ?? false, callSite()?.path, body);
+    registerCase(
+        name,
+        [...groupPath, name].join(' › '),
+        [...groupPath],
+        options,
+        frame?.concurrent ?? false,
+        callSite()?.path,
+        body,
+    );
 }
 
 // A table's row: its name says which row it is, as a noun phrase ("empty object"), and the rest is what the row holds.
@@ -1060,6 +1179,8 @@ function table<Row extends TestTableRowInterface>(
         ...(options.timeoutInMilliseconds !== undefined
             ? { timeoutInMilliseconds: options.timeoutInMilliseconds }
             : {}),
+        ...(options.seededRandom !== undefined ? { seededRandom: options.seededRandom } : {}),
+        ...(options.manualClock !== undefined ? { manualClock: options.manualClock } : {}),
     };
     // A concurrent table runs its rows at once with each other, as a concurrent group runs its cases.
     const testFile = callSite()?.path;
@@ -1070,6 +1191,7 @@ function table<Row extends TestTableRowInterface>(
             registerCase(
                 row.name,
                 [...groupPath, row.name].join(' › '),
+                [...groupPath],
                 rowOptions,
                 groupFrames.at(-1)?.concurrent ?? false,
                 testFile,
@@ -1094,19 +1216,27 @@ function benchmark(name: string, body: TestBenchmarkBodyType): void {
     const timing = process.env[benchmarkVariable] === '1';
     testsRegistered++;
     fileSeal().testsRegistered++;
-    registerCase(name, [...groupPath, name].join(' › '), {}, false, callSite()?.path, async function(testContext) {
-        const looping = new TestBenchmark(timing);
-        await body(looping);
-        const said = looping.said();
-        if(said === undefined) {
-            throw new Error(
-                `Test.benchmark('${name}') never finished looping; its body loops on while(benchmark.loop())`,
-            );
-        }
-        if(timing) {
-            testContext.log(said);
-        }
-    });
+    registerCase(
+        name,
+        [...groupPath, name].join(' › '),
+        [...groupPath],
+        {},
+        false,
+        callSite()?.path,
+        async function(testContext) {
+            const looping = new TestBenchmark(timing);
+            await body(looping);
+            const said = looping.said();
+            if(said === undefined) {
+                throw new Error(
+                    `Test.benchmark('${name}') never finished looping; its body loops on while(benchmark.loop())`,
+                );
+            }
+            if(timing) {
+                testContext.log(said);
+            }
+        },
+    );
 }
 
 // Runs before the first test case of the file, or of the test group it is called in.
@@ -1147,22 +1277,25 @@ function afterAll(hook: TestHookType): void {
     frame.afterAllHooks.push(hook);
 }
 
-// Runs before each test case of the file, or of the test group it is called in, under the file system seal.
+// Runs before each test case of the file, or of the test group it is called in, under the file system seal, and on the
+// manual clock and under the seeded random the case asked for.
 function beforeEach(hook: TestHookType): void {
     if(groupSkipReason !== undefined) {
         return;
     }
     const hookFile = callSite()?.path;
     NodeTest.beforeEach(async function(nodeTestContext) {
-        await runWithFileSystem(
-            scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, hookFile)),
-            hook,
-        );
+        await runUnderCaseCapabilities(nodeTestContext, function() {
+            return runWithFileSystem(
+                scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, hookFile)),
+                hook,
+            );
+        });
     });
 }
 
 // Runs after each test case of the file, or of the test group it is called in, last registered first, each under the
-// file system seal.
+// file system seal, and on the manual clock and under the seeded random the case asked for.
 function afterEach(hook: TestHookType): void {
     if(groupSkipReason !== undefined) {
         return;
@@ -1175,10 +1308,12 @@ function afterEach(hook: TestHookType): void {
             const firstError = await runHooksInReverse(
                 hooks.map(function(each) {
                     return () =>
-                        runWithFileSystem(
-                            scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, each.file)),
-                            each.hook,
-                        );
+                        runUnderCaseCapabilities(nodeTestContext, function() {
+                            return runWithFileSystem(
+                                scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, each.file)),
+                                each.hook,
+                            );
+                        });
                 }),
             );
             if(firstError !== undefined) {

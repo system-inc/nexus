@@ -37,6 +37,7 @@
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes } from '@nexus/source/security/random/Random';
 
 // The field prime, `SEC 2` section 2.4.1.
@@ -309,13 +310,21 @@ function privateKeyScalar(privateKey: Uint8Array): bigint {
     return bytesToBigInt(privateKey);
 }
 
+// Length bytes from the platform's cryptographic source, the one a key draws from whatever random is in effect.
+function cryptographicRandomBytes(length: number): Uint8Array {
+    return randomBytes(length, NativeRandom.fillBytes);
+}
+
 /*
  * A fresh private key: 32 bytes from a cryptographically secure source, drawn again whenever they fall
  * outside [1, n). Redrawing rather than reducing modulo n keeps every key equally likely; the redraw
- * happens about once in 2^128 draws. The default source uses Web Crypto; a caller may
- * pass its runtime's own, such as `node:crypto`'s randomBytes, and must never pass anything weaker.
+ * happens about once in 2^128 draws. The default source is Web Crypto, NativeRandom, never the random
+ * in effect; a caller may pass its runtime's own, such as `node:crypto`'s randomBytes, and must never
+ * pass anything weaker.
  */
-export function secp256k1GeneratePrivateKey(drawBytes: (length: number) => Uint8Array = randomBytes): Uint8Array {
+export function secp256k1GeneratePrivateKey(
+    drawBytes: (length: number) => Uint8Array = cryptographicRandomBytes,
+): Uint8Array {
     for(;;) {
         const candidate = drawBytes(32);
         if(candidate.length !== 32) {

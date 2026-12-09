@@ -11,7 +11,7 @@
  */
 
 // Dependencies - Nexus
-import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
+import { defineCapability } from '@nexus/source/capabilities/Capability';
 import type { DirectoryInterface } from '@nexus/source/file-system/Directory';
 import type { FileInterface } from '@nexus/source/file-system/File';
 import type { FileDescriptorInterface } from '@nexus/source/file-system/FileDescriptor';
@@ -53,14 +53,16 @@ export interface FileSystemInterface {
     readonly watch: FileWatchInterface;
 }
 
-const fileSystems = new AsynchronousContext<FileSystemInterface>();
+const fileSystems = defineCapability<FileSystemInterface>('FileSystem', function() {
+    return NativeFileSystem;
+});
 
 // The file system this work was handed, the innermost when runs are nested, or the machine's own outside every run.
 export function currentFileSystem(): FileSystemInterface {
-    return fileSystems.get() ?? NativeFileSystem;
+    return fileSystems.current();
 }
 
 // Runs work, and everything it awaits or schedules, against fileSystem, answering what work answers.
 export function runWithFileSystem<Result>(fileSystem: FileSystemInterface, work: () => Result): Result {
-    return fileSystems.run(fileSystem, work);
+    return fileSystems.runWith(fileSystem, work);
 }

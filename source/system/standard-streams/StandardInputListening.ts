@@ -55,7 +55,7 @@ export interface StandardInputListeningOptionsInterface {
     readonly input?: StandardInputListeningInputInterface;
     // Absent is process.stdout.
     readonly output?: StandardInputListeningOutputInterface;
-    // Where the gestures read the time. Absent is SystemClock.
+    // Where the gestures read the time. Absent is the clock in effect when listening starts.
     readonly clock?: ClockInterface;
 }
 

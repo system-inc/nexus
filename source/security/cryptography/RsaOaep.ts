@@ -5,8 +5,8 @@
  *
  * Written here, on BigInt, from the RFC, rather than through node:crypto's publicEncrypt, because `OAEP` draws a random
  * seed and Node draws its own, so nothing could show the bytes come out as RSA Laboratories' published vectors say.
- * Here the seed is drawn through Random.ts's byte source, which a test hands its own, as it does for every draw in
- * nexus. The rest is the RFC's arithmetic: MGF1 over the hash Hash.ts makes, and one modular power with the public
+ * Here the seed is drawn from NativeRandom unless a test hands its own byte source, as it can for every draw in nexus.
+ * The rest is the RFC's arithmetic: MGF1 over the hash Hash.ts makes, and one modular power with the public
  * exponent. That also leaves no OpenSSL limit on which keys it takes beyond what RSA itself requires.
  *
  * Not constant time, as no public-key operation on BigInt is (see Secp256k1.ts): the time a power takes depends a
@@ -24,6 +24,7 @@ import {
 } from '@nexus/source/encoding/ByteEncoding';
 import { HashAlgorithms, hashBytes } from '@nexus/source/encoding/hashing/Hash';
 import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
+import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes, type RandomByteSourceType } from '@nexus/source/security/random/Random';
 
 // An RSA public key as a JSON Web Key spells it, RFC 7518 section 6.3.1: the modulus n and the public exponent e, each
@@ -121,7 +122,8 @@ function maskedWith(bytes: Uint8Array, mask: Uint8Array): Uint8Array<ArrayBuffer
 
 /**
  * The message encrypted to the public key with `RSA-OAEP`, RFC 8017 section 7.1.1, over the hash the options name:
- * as many bytes as the key's modulus. The seed is drawn from a CSPRNG, or from drawBytes when given, as a test does
+ * as many bytes as the key's modulus. The seed is drawn from the platform's cryptographic source, NativeRandom, never
+ * the random in effect, or from drawBytes when given, as a test does
  * to reproduce a published vector. A message longer than the key's length less twice the hash's and two is a
  * MessageTooLong failure, as the RFC says; a 2048-bit key with SHA-1 takes up to 214 bytes.
  *
@@ -132,7 +134,7 @@ export function rsaOaepEncrypt(
     message: Uint8Array,
     publicKey: RsaPublicKeyInterface,
     options: RsaOaepOptionsInterface,
-    drawBytes?: RandomByteSourceType,
+    drawBytes: RandomByteSourceType = NativeRandom.fillBytes,
 ): RsaOaepEncryptResultType {
     const hashLength = HashAlgorithms[options.hashAlgorithm].lengthInBytes;
     const longestMessage = publicKey.lengthInBytes - 2 * hashLength - 2;

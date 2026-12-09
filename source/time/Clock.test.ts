@@ -6,7 +6,8 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
-import { SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+import { currentClock, currentDate, runWithClock, SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+import { startOfToday } from '@nexus/source/time/TimeMath';
 
 // The module under test, by its path, for a child to import.
 const clockModule = Path.join(import.meta.dirname, 'Clock.ts');
@@ -65,6 +66,28 @@ Test.group('SystemClock', function() {
 
     Test.case('reads the time as Date.now does', function() {
         Assert.near(SystemClock.now(), Date.now(), 1000);
+    });
+});
+
+Test.group('currentClock', function() {
+    Test.case("answers the machine's own outside every run", function() {
+        Assert.same(currentClock(), SystemClock);
+    });
+
+    Test.case('answers the clock the work was handed, through its awaits', async function(testContext) {
+        const clock = testContext.clock;
+        clock.startAt(Date.UTC(2026, 11, 8, 12));
+
+        const seen = await runWithClock(clock, async function() {
+            await realDelay(1);
+            return { clock: currentClock(), date: currentDate().toISOString(), today: startOfToday() };
+        });
+
+        Assert.same(seen.clock, clock);
+        Assert.equal(seen.date, '2026-12-08T12:00:00.000Z');
+        // Today on the handed clock, in the machine's zone, starts on the day noon UTC falls on there.
+        const noon = new Date(Date.UTC(2026, 11, 8, 12));
+        Assert.equal(seen.today.getTime(), new Date(noon.getFullYear(), noon.getMonth(), noon.getDate()).getTime());
     });
 });
 

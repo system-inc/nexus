@@ -10,12 +10,13 @@
  */
 
 // Dependencies - Nexus
+import { randomFraction } from '@nexus/source/security/random/Random';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
-import { SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+import { currentClock, SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
 
 // How a delay waits.
 export interface DelayOptionsInterface {
-    // Where the wait is timed. Absent is SystemClock; a test passes a clock it moves by hand.
+    // Where the wait is timed. Absent is the clock in effect (see Clock.ts); a test passes a clock it moves by hand.
     readonly clock?: ClockInterface;
     // Ends the wait early when aborted, and lets its timer go. A caller that needs to know whether the whole duration
     // passed reads the stop's own `aborted`, rather than catching the AbortError Node's timers/promises rejects with.
@@ -31,6 +32,13 @@ export interface DelayOptionsInterface {
 // Whether delay was handed a clock where its options go, read by the clock's schedule, which no option is named.
 function isClock(clockOrOptions: ClockInterface | DelayOptionsInterface): clockOrOptions is ClockInterface {
     return 'schedule' in clockOrOptions;
+}
+
+// The clock a wait handed none is timed on: the clock in effect, or, when that is the machine's own and the wait holds
+// no process, the machine's own clock whose timers let the process end first.
+function clockInEffect(holdsProcess: boolean | undefined): ClockInterface {
+    const clock = currentClock();
+    return clock === SystemClock && holdsProcess === false ? UnheldSystemClock : clock;
 }
 
 /**
@@ -50,7 +58,7 @@ export function delay(
     clockOrOptions: ClockInterface | DelayOptionsInterface = {},
 ): Promise<void> {
     const options: DelayOptionsInterface = isClock(clockOrOptions) ? { clock: clockOrOptions } : clockOrOptions;
-    const clock = options.clock ?? (options.holdsProcess === false ? UnheldSystemClock : SystemClock);
+    const clock = options.clock ?? clockInEffect(options.holdsProcess);
     if(options.stop?.aborted === true) {
         return Promise.resolve();
     }
@@ -83,7 +91,8 @@ export interface BackoffNextOptionsInterface {
     // Whether to shorten each wait to a random 50% to 100% of itself, so callers that failed together do not retry
     // together. Default true.
     jitter?: boolean;
-    // Where the jitter's randomness comes from. Default Math.random; a test passes one that answers what it chooses.
+    // Where the jitter's randomness comes from. Default the random in effect (see Random.ts); a test passes one that
+    // answers what it chooses.
     random?: () => number;
 }
 
@@ -109,7 +118,7 @@ export function backoffNext(attempt: number, options: BackoffNextOptionsInterfac
 
     // Apply jitter by randomizing between 50% and 100% of the backoff time
     if(options.jitter ?? true) {
-        const random = options.random ?? Math.random;
+        const random = options.random ?? randomFraction;
         backoffInMilliseconds = Math.floor(backoffInMilliseconds * (0.5 + random() * 0.5));
     }
 
@@ -117,7 +126,7 @@ export function backoffNext(attempt: number, options: BackoffNextOptionsInterfac
 }
 
 export interface BackoffOptionsInterface extends BackoffNextOptionsInterface {
-    // Where the wait is timed. Default SystemClock; a test passes a clock it moves by hand.
+    // Where the wait is timed. Default the clock in effect; a test passes a clock it moves by hand.
     clock?: ClockInterface;
 }
 
@@ -130,7 +139,7 @@ export interface BackoffOptionsInterface extends BackoffNextOptionsInterface {
  */
 export function backoff(attempt: number, options: BackoffOptionsInterface = {}): Promise<void> {
     // The options pass whole, random among them, so a test's jitter is the one the wait uses.
-    return delay(backoffNext(attempt, options), options.clock ?? SystemClock);
+    return delay(backoffNext(attempt, options), options.clock ?? currentClock());
 }
 
 export const DefaultRandomDelayMinimumInMilliseconds = 100;
@@ -141,9 +150,10 @@ export interface RandomDelayOptionsInterface {
     minimumInMilliseconds?: number;
     // The longest the wait may be. Default DefaultRandomDelayMaximumInMilliseconds.
     maximumInMilliseconds?: number;
-    // Where the wait is timed. Default SystemClock; a test passes a clock it moves by hand.
+    // Where the wait is timed. Default the clock in effect; a test passes a clock it moves by hand.
     clock?: ClockInterface;
-    // Where the duration's randomness comes from. Default Math.random; a test passes one that answers what it chooses.
+    // Where the duration's randomness comes from. Default the random in effect; a test passes one that answers what it
+    // chooses.
     random?: () => number;
 }
 
@@ -156,9 +166,9 @@ export interface RandomDelayOptionsInterface {
 export function randomDelay(options: RandomDelayOptionsInterface = {}): Promise<void> {
     const minimumInMilliseconds = options.minimumInMilliseconds ?? DefaultRandomDelayMinimumInMilliseconds;
     const maximumInMilliseconds = options.maximumInMilliseconds ?? DefaultRandomDelayMaximumInMilliseconds;
-    const random = options.random ?? Math.random;
+    const random = options.random ?? randomFraction;
     const durationInMilliseconds = random() * (maximumInMilliseconds - minimumInMilliseconds) + minimumInMilliseconds;
-    return delay(durationInMilliseconds, options.clock ?? SystemClock);
+    return delay(durationInMilliseconds, options.clock ?? currentClock());
 }
 
 export const DefaultWaitUntilTimeoutInMilliseconds = 5_000;
@@ -171,8 +181,8 @@ export interface WaitUntilOptionsInterface {
     intervalInMilliseconds?: number;
     // What is being waited for, named in the timeout's message so a failure says which wait it was.
     description?: string;
-    // Where the time is read and the waits between asks are timed. Default SystemClock; a test passes a clock it moves
-    // by hand.
+    // Where the time is read and the waits between asks are timed. Default the clock in effect; a test passes a clock it
+    // moves by hand.
     clock?: ClockInterface;
 }
 
@@ -194,7 +204,7 @@ export async function waitUntil<Value>(
 ): Promise<Value> {
     const timeoutInMilliseconds = options.timeoutInMilliseconds ?? DefaultWaitUntilTimeoutInMilliseconds;
     const intervalInMilliseconds = options.intervalInMilliseconds ?? DefaultWaitUntilIntervalInMilliseconds;
-    const clock = options.clock ?? SystemClock;
+    const clock = options.clock ?? currentClock();
     const deadline = clock.now() + timeoutInMilliseconds;
     while(true) {
         // Read the clock before asking, so an ask that itself takes past the deadline still gets its answer heard.

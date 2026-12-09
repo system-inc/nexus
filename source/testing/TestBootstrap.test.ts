@@ -538,6 +538,17 @@ const runs = {
         'SkipsWithReason',
         "Test.case('waits on the base', { skip: 'the base build lands later' }, function() { Assert.true(true); });",
     ),
+    // Two cases share a name, so a hook can't tell which it runs for, and the one on its manual clock is failed for it.
+    sharesNameOnManualClock: runPlanted(
+        'SharesNameOnManualClock',
+        [
+            "Test.group('a clock', function() {",
+            '    Test.beforeEach(function() {});',
+            "    Test.case('moves', { manualClock: true }, function() { Assert.true(true); });",
+            "    Test.case('moves', function() { Assert.true(true); });",
+            '});',
+        ].join('\n'),
+    ),
 };
 
 void NodeTest.describe('the seal', function() {
@@ -966,6 +977,16 @@ void NodeTest.describe('the test context', function() {
             );
         },
     );
+
+    void NodeTest.test('fails a case on its manual clock whose full name another case shares', async function() {
+        const run = await runs.sharesNameOnManualClock;
+        Assert.same(run.exitCode, 1);
+        Assert.same(unitOutcome(run), 'Failed');
+        Assert.matches(
+            failureMessages(run),
+            /Test\.case\('moves'\) runs on its manual clock or seeded random, .* 'a clock > moves', and another case has that name too/u,
+        );
+    });
 });
 
 void NodeTest.describe('the reporter', function() {

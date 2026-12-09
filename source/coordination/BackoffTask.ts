@@ -2,7 +2,7 @@
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { randomUuid } from '@nexus/source/security/random/Random';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { currentClock } from '@nexus/source/time/Clock';
 
 const defaultInitialBackoff = 1000;
 const defaultMaxAttempts = 3;
@@ -17,7 +17,8 @@ export interface BackoffTaskOptions {
     maximumAttempts?: number;
     initialBackoff?: number;
     logLevel?: BackoffTaskLogLevelType;
-    // Where the waits between attempts are timed. Default SystemClock; a test passes a clock it moves by hand.
+    // Where the waits between attempts are timed. Default the clock in effect when the task is made; a test passes a
+    // clock it moves by hand.
     clock?: ClockInterface;
     // Where log lines are written. Default console.log; a test passes one that keeps them to read.
     output?: (message: string, ...optionalParameters: unknown[]) => void;
@@ -55,7 +56,7 @@ export class BackoffTask<T = unknown> {
         this.maximumAttempts = options?.maximumAttempts ?? defaultMaxAttempts;
         this.initialBackoff = options?.initialBackoff ?? defaultInitialBackoff;
         this.logLevel = options?.logLevel ?? 'error';
-        this.clock = options?.clock ?? SystemClock;
+        this.clock = options?.clock ?? currentClock();
         this.output =
             options?.output ??
             function(message, ...optionalParameters) {
