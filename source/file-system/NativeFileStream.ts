@@ -12,16 +12,13 @@ import type {
     IdentifiedFileStatusInterface,
 } from '@nexus/source/file-system/File';
 import {
-    bytesOf,
     closeQuietly,
-    DefaultPieceSizeInBytes,
     descriptorStatus,
     eventFailure,
     identifiedStatusOf,
     kindAt,
     openFlags,
     readRangeFromDescriptor,
-    refuseBadRange,
 } from '@nexus/source/file-system/FileHandleOperations';
 import type {
     FileAppenderInterface,
@@ -37,6 +34,7 @@ import {
     fileSystemFailureOf,
     type FileSystemResultType,
 } from '@nexus/source/file-system/FileSystemResult';
+import { bytesOf, DefaultPieceSizeInBytes, refuseBadRange } from '@nexus/source/file-system/PortableFileOperations';
 
 // Convert the requested protections into flags for the initial open.
 function readerFlags(options?: FileReaderOpenOptionsInterface): number {

@@ -11,8 +11,9 @@ import type {
     FileDescriptorInterface,
     FileDescriptorOpenOptionsInterface,
 } from '@nexus/source/file-system/FileDescriptor';
-import { bytesOf, descriptorStatus, openFlags } from '@nexus/source/file-system/FileHandleOperations';
+import { descriptorStatus, openFlags } from '@nexus/source/file-system/FileHandleOperations';
 import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { bytesOf } from '@nexus/source/file-system/PortableFileOperations';
 
 const flags = NodeFileSystem.constants;
 

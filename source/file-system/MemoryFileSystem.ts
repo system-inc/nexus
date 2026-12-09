@@ -18,7 +18,6 @@ import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import type { DirectoryCreateOptionsInterface, DirectoryEntryInterface } from '@nexus/source/file-system/Directory';
-import { byEntryName } from '@nexus/source/file-system/Directory';
 import type {
     FileByteRangeInterface,
     FileInterface,
@@ -28,7 +27,6 @@ import type {
     IdentifiedFileStatusInterface,
 } from '@nexus/source/file-system/File';
 import type { FileDescriptorInterface } from '@nexus/source/file-system/FileDescriptor';
-import { bytesOf, DefaultPieceSizeInBytes, refuseBadRange } from '@nexus/source/file-system/FileHandleOperations';
 import type { FilePipeInterface } from '@nexus/source/file-system/FilePipe';
 import type {
     FileSystemDirectoryInterface,
@@ -44,6 +42,12 @@ import type {
 import { fileSystemFailureOf, fileSystemFailureOfCode } from '@nexus/source/file-system/FileSystemResult';
 import type { FileWatchInterface } from '@nexus/source/file-system/FileWatch';
 import { Path } from '@nexus/source/file-system/Path';
+import {
+    byEntryName,
+    bytesOf,
+    DefaultPieceSizeInBytes,
+    refuseBadRange,
+} from '@nexus/source/file-system/PortableFileOperations';
 import { generateRandomToken } from '@nexus/source/security/random/Random';
 
 // The root every path is taken from, and where a bare temporary prefix goes, as a machine's /tmp.

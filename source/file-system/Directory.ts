@@ -127,14 +127,6 @@ export interface DirectoryInterface {
     ) => string | undefined;
 }
 
-// Orders entries by name in code unit order, the same on every machine and in every locale, as every file system lists.
-export function byEntryName(first: DirectoryEntryInterface, second: DirectoryEntryInterface): number {
-    if(first.name === second.name) {
-        return 0;
-    }
-    return first.name < second.name ? -1 : 1;
-}
-
 /*
  * Asks select of start and each directory above it, nearest first, and answers the first it accepts, or the nearest it
  * remembered when it accepts none. The one climb every ancestor search here makes.

@@ -25,10 +25,10 @@ import {
     kindOf,
     openFlags,
     readRangeFromDescriptor,
-    refuseBadRange,
 } from '@nexus/source/file-system/FileHandleOperations';
 import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { refuseBadRange } from '@nexus/source/file-system/PortableFileOperations';
 
 // The codes a file system answers when it can't flush a directory, which keeps its names by its own means.
 const directoryFlushRefusals = new Set(['EINVAL', 'ENOTSUP', 'EPERM', 'EISDIR']);

@@ -6,14 +6,12 @@
  * come later, with a cohere rule.
  */
 
-// Dependencies - Third-party
-import * as TypeScript from 'typescript';
-
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { modulesLoadedAtRuntime } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
@@ -24,70 +22,11 @@ const fileSystemModules = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/prom
 // Nexus's root, which the list's paths are relative to: the directory above source/.
 const nexusRoot = Path.absolute('../..', import.meta.dirname);
 
-// Whether a node names one of the file system's modules as a string literal.
-function namesFileSystem(node: TypeScript.Node | undefined): boolean {
-    return node !== undefined && TypeScript.isStringLiteralLike(node) && fileSystemModules.has(node.text);
-}
-
-// Whether an import brings in only types, which reach nothing at run time: `import type`, or every name marked type.
-function importsOnlyTypes(declaration: TypeScript.ImportDeclaration): boolean {
-    const clause = declaration.importClause;
-    if(clause === undefined) {
-        return false;
-    }
-    if(clause.phaseModifier === TypeScript.SyntaxKind.TypeKeyword) {
-        return true;
-    }
-    const bindings = clause.namedBindings;
-    return (
-        clause.name === undefined &&
-        bindings !== undefined &&
-        TypeScript.isNamedImports(bindings) &&
-        bindings.elements.length > 0 &&
-        bindings.elements.every(function(element) {
-            return element.isTypeOnly;
-        })
-    );
-}
-
-/*
- * Whether source reaches node:fs or node:fs/promises at run time: an import or export from it that isn't only types,
- * `import fs = require('fs')`, a dynamic import(), a require(), or process.getBuiltinModule(), each naming the module
- * as a literal. A module named by a computed value is not seen.
- */
+// Whether source reaches node:fs or node:fs/promises at run time (see ModulesLoadedAtRuntime.ts for what counts).
 function reachesFileSystem(fileName: string, source: string): boolean {
-    const sourceFile = TypeScript.createSourceFile(fileName, source, TypeScript.ScriptTarget.Latest, true);
-    let found = false;
-    const visit = function(node: TypeScript.Node): void {
-        if(found) {
-            return;
-        }
-        if(TypeScript.isImportDeclaration(node)) {
-            found = namesFileSystem(node.moduleSpecifier) && !importsOnlyTypes(node);
-        }
-        else if(TypeScript.isExportDeclaration(node)) {
-            found = namesFileSystem(node.moduleSpecifier) && !node.isTypeOnly;
-        }
-        else if(
-            TypeScript.isImportEqualsDeclaration(node) &&
-            TypeScript.isExternalModuleReference(node.moduleReference)
-        ) {
-            found = namesFileSystem(node.moduleReference.expression) && !node.isTypeOnly;
-        }
-        else if(TypeScript.isCallExpression(node)) {
-            const callee = node.expression;
-            const loads =
-                callee.kind === TypeScript.SyntaxKind.ImportKeyword ||
-                (TypeScript.isIdentifier(callee) && callee.text === 'require') ||
-                (TypeScript.isPropertyAccessExpression(callee) && callee.name.text === 'getBuiltinModule');
-            found = loads && namesFileSystem(node.arguments[0]);
-        }
-        if(!found) {
-            TypeScript.forEachChild(node, visit);
-        }
-    };
-    visit(sourceFile);
-    return found;
+    return modulesLoadedAtRuntime(fileName, source).some(function(specifier) {
+        return fileSystemModules.has(specifier);
+    });
 }
 
 // Every TypeScript file under nexus's source/ that reaches node:fs, relative to nexus's root.

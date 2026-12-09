@@ -8,7 +8,7 @@ import * as NodeFileSystem from 'node:fs';
 import { concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { bytesOf, closeQuietly, DefaultPieceSizeInBytes } from '@nexus/source/file-system/FileHandleOperations';
+import { closeQuietly } from '@nexus/source/file-system/FileHandleOperations';
 import type {
     FileNamedPipeCreateOptionsInterface,
     FilePipeInterface,
@@ -23,6 +23,7 @@ import {
     type FileSystemResultType,
 } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { bytesOf, DefaultPieceSizeInBytes } from '@nexus/source/file-system/PortableFileOperations';
 
 /*
  * Opens a named pipe without waiting, with the access flags given, and answers its descriptor, or the failure: Missing

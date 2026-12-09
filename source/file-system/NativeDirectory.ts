@@ -12,13 +12,13 @@ import type {
     DirectoryListOptionsInterface,
     DirectoryRemoveOptionsInterface,
 } from '@nexus/source/file-system/Directory';
-import { byEntryName } from '@nexus/source/file-system/Directory';
 import type { FileKindType } from '@nexus/source/file-system/File';
 import type { FileSystemDirectoryInterface } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 import { NativeFile } from '@nexus/source/file-system/NativeFile';
 import { Path } from '@nexus/source/file-system/Path';
+import { byEntryName } from '@nexus/source/file-system/PortableFileOperations';
 import { Machine } from '@nexus/source/system/Machine';
 
 // The kind of what a directory entry is.
