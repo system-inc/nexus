@@ -132,7 +132,7 @@ export class StopWatch {
  * const [elapsedMilliseconds, files] = measureElapsedMilliseconds(() => getChangedFiles(root));
  */
 export function measureElapsedMilliseconds<ReturnValue>(callbackFunction: () => ReturnValue): [number, ReturnValue] {
-    const startedAt = performance.now();
+    const startInMilliseconds = performance.now();
     const result = callbackFunction();
-    return [Math.round(performance.now() - startedAt), result];
+    return [Math.round(performance.now() - startInMilliseconds), result];
 }

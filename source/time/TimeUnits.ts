@@ -6,17 +6,17 @@ export const MillisecondsPerMinute = 60 * 1000;
 export const MillisecondsPerHour = 60 * MillisecondsPerMinute;
 export const MillisecondsPerDay = 24 * MillisecondsPerHour;
 
-// Converts a Date to Unix time (seconds since epoch).
-export function dateToUnixTime(date: Date): number {
+// The moment of a Date in whole seconds since the Unix epoch, the milliseconds dropped.
+export function atInSecondsFromDate(date: Date): number {
     return Math.floor(date.getTime() / MillisecondsPerSecond);
 }
 
-// Converts Unix time (seconds since epoch) to a Date object.
-export function unixTimeToDate(unixTime: number | null | undefined): Date | null {
-    if(!unixTime) {
+// The Date at a moment in seconds since the Unix epoch, or null when there is none (null, undefined or zero).
+export function dateFromAtInSeconds(atInSeconds: number | null | undefined): Date | null {
+    if(!atInSeconds) {
         return null;
     }
-    return new Date(unixTime * MillisecondsPerSecond);
+    return new Date(atInSeconds * MillisecondsPerSecond);
 }
 
 // Converts an ISO date string to a Date object, returning null when there is no string (null, undefined or empty).

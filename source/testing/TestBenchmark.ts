@@ -4,7 +4,7 @@
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
 // How long a timed benchmark loops for.
-const benchmarkMilliseconds = 1000;
+const benchmarkDurationInMilliseconds = 1000;
 
 /*
  * What a benchmark's body loops on: `while(benchmark.loop()) { ... }`, as Go's b.Loop. In an ordinary run it loops once,
@@ -28,7 +28,7 @@ export class TestBenchmark {
         }
         else {
             const elapsedInMilliseconds = this.stopWatch.elapsedSinceStartInMilliseconds();
-            if(!this.timing || elapsedInMilliseconds >= benchmarkMilliseconds) {
+            if(!this.timing || elapsedInMilliseconds >= benchmarkDurationInMilliseconds) {
                 this.elapsedInMilliseconds ??= elapsedInMilliseconds;
                 return false;
             }

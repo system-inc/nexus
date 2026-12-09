@@ -313,12 +313,12 @@ export function scaleMillisecondsToUnit(absoluteMilliseconds: number): {
  * timeFromNow(memberSince, false, 'en', { twoUnits: true }) // Returns: "6y 7m"
  */
 export function timeFromNow(
-    millisecondsSinceUnixEpoch: number,
+    atInMilliseconds: number,
     abbreviated = false,
     localeCode = 'en',
     options?: { twoUnits?: boolean },
 ): string {
-    const delta = currentClock().nowInMilliseconds() - millisecondsSinceUnixEpoch;
+    const delta = currentClock().nowInMilliseconds() - atInMilliseconds;
     const isPast = delta > 0;
     const abs = Math.abs(delta);
 

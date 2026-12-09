@@ -2,9 +2,10 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 import {
+    atInSecondsFromDate,
+    dateFromAtInSeconds,
     DateIntervalKind,
     dateToISOStringWithTimezone,
-    dateToUnixTime,
     dateWithInterval,
     MillisecondsPerDay,
     MillisecondsPerHour,
@@ -12,7 +13,6 @@ import {
     MillisecondsPerSecond,
     millisecondsToDayDisplay,
     millisecondsToMinutes,
-    unixTimeToDate,
 } from '@nexus/source/time/TimeUnits';
 
 const intervalBaseDate = new Date('2023-06-15T12:30:45.123Z');
@@ -27,56 +27,56 @@ Test.group('Time', function() {
         });
     });
 
-    Test.group('dateToUnixTime', function() {
+    Test.group('atInSecondsFromDate', function() {
         Test.case('converts Date to Unix timestamp', function() {
             const date = new Date('2023-01-01T00:00:00.000Z');
-            const unixTime = dateToUnixTime(date);
-            Assert.equal(unixTime, 1672531200); // Unix timestamp for 2023-01-01T00:00:00.000Z
+            const atInSeconds = atInSecondsFromDate(date);
+            Assert.equal(atInSeconds, 1672531200); // Unix timestamp for 2023-01-01T00:00:00.000Z
         });
 
         Test.case('handles dates with milliseconds correctly', function() {
             const date = new Date('2023-01-01T00:00:00.500Z');
-            const unixTime = dateToUnixTime(date);
-            Assert.equal(unixTime, 1672531200); // Should floor the milliseconds
+            const atInSeconds = atInSecondsFromDate(date);
+            Assert.equal(atInSeconds, 1672531200); // Should floor the milliseconds
         });
 
         Test.case('handles different dates', function() {
             const date1 = new Date('1970-01-01T00:00:00.000Z');
             const date2 = new Date('2000-01-01T00:00:00.000Z');
 
-            Assert.equal(dateToUnixTime(date1), 0);
-            Assert.equal(dateToUnixTime(date2), 946684800);
+            Assert.equal(atInSecondsFromDate(date1), 0);
+            Assert.equal(atInSecondsFromDate(date2), 946684800);
         });
     });
 
-    Test.group('unixTimeToDate', function() {
+    Test.group('dateFromAtInSeconds', function() {
         Test.case('converts Unix timestamp to Date', function() {
-            const unixTime = 1672531200; // 2023-01-01T00:00:00.000Z
-            const date = unixTimeToDate(unixTime);
+            const atInSeconds = 1672531200; // 2023-01-01T00:00:00.000Z
+            const date = dateFromAtInSeconds(atInSeconds);
             Assert.equal(date, new Date('2023-01-01T00:00:00.000Z'));
         });
 
         Test.case('returns null for null input', function() {
-            Assert.equal(unixTimeToDate(null), null);
+            Assert.equal(dateFromAtInSeconds(null), null);
         });
 
         Test.case('returns null for undefined input', function() {
-            Assert.equal(unixTimeToDate(undefined), null);
+            Assert.equal(dateFromAtInSeconds(undefined), null);
         });
 
         Test.case('returns null for zero', function() {
-            Assert.equal(unixTimeToDate(0), null);
+            Assert.equal(dateFromAtInSeconds(0), null);
         });
 
         Test.case('handles negative Unix timestamps', function() {
-            const unixTime = -86400; // One day before epoch
-            const date = unixTimeToDate(unixTime);
+            const atInSeconds = -86400; // One day before epoch
+            const date = dateFromAtInSeconds(atInSeconds);
             Assert.equal(date, new Date('1969-12-31T00:00:00.000Z'));
         });
 
         Test.case('handles large Unix timestamps', function() {
-            const unixTime = 2147483647; // Max 32-bit signed integer
-            const date = unixTimeToDate(unixTime);
+            const atInSeconds = 2147483647; // Max 32-bit signed integer
+            const date = dateFromAtInSeconds(atInSeconds);
             Assert.equal(date, new Date('2038-01-19T03:14:07.000Z'));
         });
     });
@@ -328,8 +328,8 @@ Test.group('Time', function() {
     Test.group('Integration tests', function() {
         Test.case('converts Date to Unix time and back', function() {
             const originalDate = new Date('2023-06-15T12:30:45.000Z');
-            const unixTime = dateToUnixTime(originalDate);
-            const convertedDate = unixTimeToDate(unixTime);
+            const atInSeconds = atInSecondsFromDate(originalDate);
+            const convertedDate = dateFromAtInSeconds(atInSeconds);
 
             Assert.equal(convertedDate?.getTime(), originalDate.getTime());
         });

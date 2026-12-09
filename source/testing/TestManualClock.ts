@@ -25,10 +25,10 @@ export class TestManualClock implements ClockInterface {
     private scheduled: ScheduledWorkInterface[] = [];
     private nextOrder = 0;
 
-    // Starts at startInMilliseconds since the Unix epoch, and at the epoch itself when none is given, so a test reads
+    // Starts at startAtInMilliseconds since the Unix epoch, and at the epoch itself when none is given, so a test reads
     // the same time on every machine. Elapsed time starts at 0.
-    constructor(startInMilliseconds = 0) {
-        this.wallTimeInMilliseconds = startInMilliseconds;
+    constructor(startAtInMilliseconds = 0) {
+        this.wallTimeInMilliseconds = startAtInMilliseconds;
     }
 
     // The time, in milliseconds since the Unix epoch, as Date.now answers it.
@@ -40,16 +40,16 @@ export class TestManualClock implements ClockInterface {
     // Sets the time the clock starts at, for a test that needs a particular day. A clock that has already moved or
     // holds work is refused, since a start is where the clock begins; a test moves the time later with advance, or
     // with jumpWallTime the way a machine sets its time.
-    startAt(milliseconds: number): void {
-        if(!Number.isFinite(milliseconds)) {
+    startAt(startAtInMilliseconds: number): void {
+        if(!Number.isFinite(startAtInMilliseconds)) {
             throw new RangeError(
-                `a manual clock starts at a finite number of milliseconds, not ${String(milliseconds)}`,
+                `a manual clock starts at a finite number of milliseconds, not ${String(startAtInMilliseconds)}`,
             );
         }
         if(this.wallTimeInMilliseconds !== 0 || this.elapsedTimeInMilliseconds !== 0 || this.nextOrder !== 0) {
             throw new Error('a manual clock starts at a time only before it has moved or held any work');
         }
-        this.wallTimeInMilliseconds = milliseconds;
+        this.wallTimeInMilliseconds = startAtInMilliseconds;
     }
 
     // Moves the time nowInMilliseconds answers by stepInMilliseconds, backward when negative, and leaves elapsed time
@@ -92,8 +92,8 @@ export class TestManualClock implements ClockInterface {
     // Moves the time and elapsed time forward together, running each piece of work that falls due on the way, earliest
     // first, at its own time. Work scheduled while advancing runs too when it falls due inside the step. Elapsed time
     // never runs backward, so a negative or non-finite step is refused.
-    advance(milliseconds: number): void {
-        const untilInMilliseconds = this.until(milliseconds);
+    advance(stepInMilliseconds: number): void {
+        const untilInMilliseconds = this.until(stepInMilliseconds);
         for(let due = this.nextDue(untilInMilliseconds); due !== undefined; due = this.nextDue(untilInMilliseconds)) {
             this.runDue(due);
         }
@@ -102,8 +102,8 @@ export class TestManualClock implements ClockInterface {
 
     // Advances as advance does, letting the event loop turn after each piece of work, so the promises it settled run
     // their continuations, which may schedule more work, before the clock moves on.
-    async advanceAsynchronously(milliseconds: number): Promise<void> {
-        const untilInMilliseconds = this.until(milliseconds);
+    async advanceAsynchronously(stepInMilliseconds: number): Promise<void> {
+        const untilInMilliseconds = this.until(stepInMilliseconds);
         await turnOfTheEventLoop();
         for(let due = this.nextDue(untilInMilliseconds); due !== undefined; due = this.nextDue(untilInMilliseconds)) {
             this.runDue(due);
@@ -112,14 +112,14 @@ export class TestManualClock implements ClockInterface {
         this.moveTo(untilInMilliseconds);
     }
 
-    // The elapsed time a step of milliseconds ends at.
-    private until(milliseconds: number): number {
-        if(!Number.isFinite(milliseconds) || milliseconds < 0) {
+    // The elapsed time a step of stepInMilliseconds ends at.
+    private until(stepInMilliseconds: number): number {
+        if(!Number.isFinite(stepInMilliseconds) || stepInMilliseconds < 0) {
             throw new RangeError(
-                `a manual clock advances by a finite number of milliseconds of at least 0, not ${String(milliseconds)}`,
+                `a manual clock advances by a finite number of milliseconds of at least 0, not ${String(stepInMilliseconds)}`,
             );
         }
-        return this.elapsedTimeInMilliseconds + milliseconds;
+        return this.elapsedTimeInMilliseconds + stepInMilliseconds;
     }
 
     // Moves elapsed time forward to elapsedInMilliseconds, and the time nowInMilliseconds answers by the same step, so
