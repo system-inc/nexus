@@ -29,8 +29,13 @@ import {
     encodeWebSocketFrame,
     type WebSocketFrameInterface,
 } from '@nexus/source/protocols/websocket/WebSocketFrame';
-import { webSocketClientRequest, webSocketKey } from '@nexus/source/protocols/websocket/WebSocketHandshake';
+import {
+    webSocketClientRequest,
+    webSocketKey,
+    webSocketRejectionStatus,
+} from '@nexus/source/protocols/websocket/WebSocketHandshake';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
+import { isObjectRecord } from '@nexus/source/validation/Guard';
 
 // The masking key the hand-written client masks every frame with.
 const handMaskingKey = new Uint8Array([0x0a, 0x0b, 0x0c, 0x0d]);
@@ -180,6 +185,25 @@ Test.group('connect', function() {
         },
     );
 
+    Test.case('offers subprotocols a server may choose none of', async function(testContext) {
+        const offered = Promise.withResolvers<string | null>();
+        const served = await servedOnLoopback(testContext, function(connection, request) {
+            offered.resolve(request.headers.get('sec-websocket-protocol'));
+            return echo(connection);
+        });
+        const result = requireSuccessOutcome(
+            await WebSocket.connect(urlOf(served), {
+                timeoutInMilliseconds: 2_000,
+                protocols: ['codex-app-server', 'codex-client.ahra'],
+            }),
+        );
+        testContext.afterTest(function() {
+            result.connection.terminate();
+        });
+        Assert.equal(result.protocol, undefined);
+        Assert.equal(await offered.promise, 'codex-app-server, codex-client.ahra');
+    });
+
     Test.case('opens a WebSocket at a Unix socket path, asking the URL path', async function(testContext) {
         const path = Path.join(testContext.temporaryDirectory(), 'rpc.socket');
         const target = Promise.withResolvers<string>();
@@ -212,6 +236,12 @@ Test.group('connect', function() {
         });
         Assert.succeeded(await connection.send('secret'));
         Assert.has(await connection.receive(), { message: { kind: 'Text', text: 'secret' } });
+        // A device that signs its own certificate, as a Samsung TV does, is trusted by saying why.
+        const device = await opened(testContext, `wss://127.0.0.1:${String(served.server.port)}/`, {
+            tls: { trustAnyCertificateBecause: 'the case made the certificate itself' },
+        });
+        Assert.succeeded(await device.send('device'));
+        Assert.has(await device.receive(), { message: { kind: 'Text', text: 'device' } });
     });
 
     Test.case(
@@ -229,6 +259,7 @@ Test.group('connect', function() {
             Assert.failed(result);
             Assert.equal(result.failure, 'Rejected');
             Assert.equal(result.text, 'HTTP/1.1 404 Not Found');
+            Assert.equal(webSocketRejectionStatus(result), 404);
         },
     );
 
@@ -412,6 +443,20 @@ Test.group('failures', function() {
         },
     );
 
+    // A Samsung Frame TV closes its channel this way once its work is done.
+    Test.case(
+        'answers ProtocolError for a close carrying 1005, a code no endpoint may send',
+        async function(testContext) {
+            const server = firstReceive();
+            const served = await servedOnLoopback(testContext, server.eachConnection);
+            const client = await handWrittenClient(testContext, served.port);
+            requireSuccessOutcome(
+                await client.write(handFrame({ final: true, opcode: 'Close', payload: new Uint8Array([0x03, 0xed]) })),
+            );
+            Assert.has(await server.received, { outcome: 'Failure', failure: 'ProtocolError' });
+        },
+    );
+
     Test.case(
         'a receive whose time passes mid-frame answers TimedOut, and the next finishes the frame',
         async function(testContext) {
@@ -435,10 +480,38 @@ Test.group('failures', function() {
     );
 });
 
+/*
+ * The ws package's name, held in a constant so its import is typed as unknown rather than against ws's own types,
+ * which need not be installed: the case runs where ws resolves and skips where it doesn't.
+ */
+const wsPackageName = 'ws';
+
+// The few parts of the ws package's server the case uses.
+interface WsSocketInterface {
+    readonly on: (event: 'message', listener: (data: unknown, isBinary: boolean) => void) => void;
+    readonly send: (data: unknown, options: { readonly binary: boolean }) => void;
+    readonly terminate: () => void;
+}
+interface WsServerInterface {
+    readonly clients: ReadonlySet<WsSocketInterface>;
+    readonly on: (event: 'connection', listener: (socket: WsSocketInterface) => void) => void;
+    readonly once: (event: 'listening', listener: () => void) => void;
+    readonly address: () => { readonly port: number } | string | null;
+    readonly close: (callback: () => void) => void;
+}
+interface WsModuleInterface {
+    readonly WebSocketServer: new (options: { readonly host: string; readonly port: number }) => WsServerInterface;
+}
+
+// Whether an imported module is ws, by the server class it exports.
+function isWsModule(value: unknown): value is WsModuleInterface {
+    return isObjectRecord(value) && typeof value.WebSocketServer === 'function';
+}
+
 // Whether the ws package resolves from here, as it does beside an ahra checkout and not where nexus stands alone.
 function wsIsInstalled(): boolean {
     try {
-        import.meta.resolve('ws');
+        import.meta.resolve(wsPackageName);
         return true;
     }
     catch {
@@ -480,8 +553,11 @@ Test.group('interoperability', function() {
                 : 'the ws package is not installed beside nexus; install it to check this client against its server',
         },
         async function(testContext) {
-            const ws = await import('ws');
-            const server = new ws.WebSocketServer({ host: '127.0.0.1', port: 0 });
+            const imported: unknown = await import(wsPackageName);
+            if(!isWsModule(imported)) {
+                throw new Error('the ws package has no WebSocketServer');
+            }
+            const server = new imported.WebSocketServer({ host: '127.0.0.1', port: 0 });
             testContext.afterTest(async function() {
                 for(const client of server.clients) {
                     client.terminate();
@@ -510,6 +586,17 @@ Test.group('interoperability', function() {
             Assert.succeeded(await connection.send(new Uint8Array([1, 2, 3])));
             Assert.has(await connection.receive(), { message: { kind: 'Binary', bytes: new Uint8Array([1, 2, 3]) } });
             Assert.equal(await connection.close({ code: 4002 }), { outcome: 'Success' });
+            // ws's server chooses the first subprotocol offered.
+            const chosen = requireSuccessOutcome(
+                await WebSocket.connect(`ws://127.0.0.1:${String(address.port)}/`, {
+                    timeoutInMilliseconds: 2_000,
+                    protocols: ['first', 'second'],
+                }),
+            );
+            testContext.afterTest(function() {
+                chosen.connection.terminate();
+            });
+            Assert.equal(chosen.protocol, 'first');
         },
     );
 });

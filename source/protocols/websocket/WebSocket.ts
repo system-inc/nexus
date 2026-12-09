@@ -53,6 +53,12 @@ export interface WebSocketConnectOptionsInterface {
     readonly tls?: SocketTlsOptionsInterface;
     // Headers of the caller's own for the opening request, as an Authorization or an Origin.
     readonly headers?: Readonly<Record<string, string>>;
+    /*
+     * The subprotocols to offer, in the order this side prefers them, sent as Sec-WebSocket-Protocol. The server
+     * answers one of them or none, and the connection says which; one it answers that wasn't offered is a
+     * ProtocolError.
+     */
+    readonly protocols?: readonly string[];
     // The longest message to take, in bytes; 100 MiB unless given.
     readonly maximumMessageBytes?: number;
 }
@@ -80,7 +86,11 @@ export interface WebSocketServeOptionsInterface {
 export interface WebSocketServeAtPathOptionsInterface
     extends WebSocketServeOptionsInterface, SocketServeAtPathOptionsInterface {}
 
-export type WebSocketConnectResultType = WebSocketResultType<{ readonly connection: WebSocketConnectionInterface }>;
+// The WebSocket open, and the subprotocol the server chose from those offered, undefined when it chose none.
+export type WebSocketConnectResultType = WebSocketResultType<{
+    readonly connection: WebSocketConnectionInterface;
+    readonly protocol: string | undefined;
+}>;
 
 export interface WebSocketInterface {
     /**
@@ -169,6 +179,9 @@ export const WebSocket: WebSocketInterface = {
         if(!secure && options.tls !== undefined) {
             throw new TypeError('tls options are for a wss: URL, and this one is ws:');
         }
+        // Written before connecting, so a header or a subprotocol the request can't carry throws with nothing open.
+        const key = webSocketKey();
+        const request = webSocketClientRequest(parsed.url, key, options.headers, options.protocols);
         // A host in brackets, as an IPv6 address is written in a URL, is connected to without them.
         const host = parsed.url.hostname.replace(/^\[(?<address>.*)\]$/u, '$<address>');
         const port = parsed.url.port === '' ? (secure ? 443 : 80) : Number(parsed.url.port);
@@ -192,8 +205,7 @@ export const WebSocket: WebSocketInterface = {
         if(connected.outcome === 'Failure') {
             return connected;
         }
-        const key = webSocketKey();
-        const written = await connected.connection.write(webSocketClientRequest(parsed.url, key, options.headers));
+        const written = await connected.connection.write(request);
         if(written.outcome === 'Failure') {
             connected.connection.close();
             return written;
@@ -208,13 +220,14 @@ export const WebSocket: WebSocketInterface = {
                   )
                 : read;
         }
-        const checked = checkWebSocketUpgradeAnswer(read.head, key, addressWords);
+        const checked = checkWebSocketUpgradeAnswer(read.head, key, addressWords, options.protocols);
         if(checked.outcome === 'Failure') {
             connected.connection.close();
             return webSocketFailure(checked.failure, checked.message, { text: checked.text });
         }
         return {
             outcome: 'Success',
+            protocol: checked.protocol,
             connection: openWebSocketConnection(connected.connection, {
                 role: 'Client',
                 addressWords,

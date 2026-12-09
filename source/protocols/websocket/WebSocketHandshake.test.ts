@@ -9,6 +9,7 @@ import {
     webSocketAccept,
     webSocketClientRequest,
     webSocketKey,
+    webSocketRejectionStatus,
     webSocketUpgradeAnswer,
 } from '@nexus/source/protocols/websocket/WebSocketHandshake';
 import { Test } from '@nexus/source/testing/Test';
@@ -81,6 +82,25 @@ Test.group('the client request', function() {
         Assert.throws(function() {
             webSocketClientRequest(new URL('ws://example.com/'), exampleKey, { 'X-Note': 'one\r\nInjected: yes' });
         });
+        Assert.throws(function() {
+            webSocketClientRequest(new URL('ws://example.com/'), exampleKey, { 'Sec-WebSocket-Protocol': 'chat' });
+        });
+    });
+
+    Test.case('offers subprotocols in the order given', function() {
+        Assert.contains(
+            webSocketClientRequest(new URL('ws://example.com/'), exampleKey, {}, ['codex-app-server', 'client.ahra']),
+            '\r\nSec-WebSocket-Protocol: codex-app-server, client.ahra\r\n',
+        );
+    });
+
+    Test.case('throws for a subprotocol that is no HTTP token, or one offered twice', function() {
+        Assert.throws(function() {
+            webSocketClientRequest(new URL('ws://example.com/'), exampleKey, {}, ['two words']);
+        });
+        Assert.throws(function() {
+            webSocketClientRequest(new URL('ws://example.com/'), exampleKey, {}, ['chat', 'chat']);
+        });
     });
 });
 
@@ -125,8 +145,40 @@ Test.group('checking the server answer', function() {
                 exampleKey,
                 'server',
             ),
-            { outcome: 'Success' },
+            { outcome: 'Success', protocol: undefined },
         );
+    });
+
+    Test.case('answers the subprotocol the server chose from those offered', function() {
+        Assert.equal(
+            checkWebSocketUpgradeAnswer(
+                {
+                    startLine: 'HTTP/1.1 101 Switching Protocols',
+                    headers: answerHeaders({ 'Sec-WebSocket-Protocol': 'chat' }),
+                },
+                exampleKey,
+                'server',
+                ['superchat', 'chat'],
+            ),
+            { outcome: 'Success', protocol: 'chat' },
+        );
+        Assert.has(
+            checkWebSocketUpgradeAnswer(
+                {
+                    startLine: 'HTTP/1.1 101 Switching Protocols',
+                    headers: answerHeaders({ 'Sec-WebSocket-Protocol': 'other' }),
+                },
+                exampleKey,
+                'server',
+                ['superchat', 'chat'],
+            ),
+            { outcome: 'Failure', failure: 'ProtocolError' },
+        );
+    });
+
+    Test.case('reads the status a server refused the handshake with', function() {
+        Assert.equal(webSocketRejectionStatus({ failure: 'Rejected', text: 'HTTP/1.1 401 Unauthorized' }), 401);
+        Assert.equal(webSocketRejectionStatus({ failure: 'Refused', text: '' }), undefined);
     });
 
     Test.case('answers Rejected for another status, carrying its status line', function() {

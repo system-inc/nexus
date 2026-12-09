@@ -25,6 +25,12 @@ const headLinesMost = 100;
 // A key is sixteen bytes in base64: 22 characters and the padding of two.
 const keyPattern = /^[A-Za-z0-9+/]{22}==$/u;
 
+// The status of an HTTP answer's first line, as "101" of "HTTP/1.1 101 Switching Protocols".
+const statusLinePattern = /^HTTP\/1\.[01] (?<status>\d{3})/u;
+
+// An HTTP token, RFC 9110 section 5.6.2, which a subprotocol's name must be.
+const httpTokenPattern = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/u;
+
 // The head of an HTTP message: its first line, as "GET /rpc HTTP/1.1" or "HTTP/1.1 101 Switching Protocols", and its
 // headers.
 export interface WebSocketHttpHeadInterface {
@@ -59,10 +65,16 @@ function headerListsToken(value: string | null, token: string): boolean {
 }
 
 /*
- * The request a client opens with, for the URL's path and query at the host it names, the key given, and any headers
- * of the caller's own. A header named twice, or one the handshake writes itself, is the caller's defect.
+ * The request a client opens with, for the URL's path and query at the host it names, the key given, the subprotocols
+ * it offers in the order it prefers them, and any headers of the caller's own. A header named twice, one the handshake
+ * writes itself, and a subprotocol that isn't an HTTP token or is offered twice are the caller's defect.
  */
-export function webSocketClientRequest(url: URL, key: string, headers: Readonly<Record<string, string>> = {}): string {
+export function webSocketClientRequest(
+    url: URL,
+    key: string,
+    headers: Readonly<Record<string, string>> = {},
+    protocols: readonly string[] = [],
+): string {
     const handshakeNames = new Set([
         'host',
         'upgrade',
@@ -70,7 +82,16 @@ export function webSocketClientRequest(url: URL, key: string, headers: Readonly<
         'sec-websocket-key',
         'sec-websocket-version',
         'sec-websocket-extensions',
+        'sec-websocket-protocol',
     ]);
+    for(const protocol of protocols) {
+        if(!httpTokenPattern.test(protocol)) {
+            throw new TypeError('a WebSocket subprotocol must be an HTTP token, without spaces, commas or quotes');
+        }
+    }
+    if(new Set(protocols).size !== protocols.length) {
+        throw new TypeError('a WebSocket subprotocol is offered at most once');
+    }
     const lines = [
         `GET ${url.pathname}${url.search} HTTP/1.1`,
         `Host: ${url.host}`,
@@ -78,6 +99,7 @@ export function webSocketClientRequest(url: URL, key: string, headers: Readonly<
         'Connection: Upgrade',
         `Sec-WebSocket-Key: ${key}`,
         'Sec-WebSocket-Version: 13',
+        ...(protocols.length === 0 ? [] : [`Sec-WebSocket-Protocol: ${protocols.join(', ')}`]),
     ];
     for(const [name, value] of Object.entries(headers)) {
         if(handshakeNames.has(name.toLowerCase())) {
@@ -148,23 +170,25 @@ export function webSocketUpgradeAnswer(method: string, headers: Headers): WebSoc
 }
 
 /*
- * Checks a server's answer to the request made with the key, section 4.1: a 101, upgrading to websocket, with the
- * key's accept, and no extension or subprotocol, since none was asked for. Any other status is Rejected; a 101 that
- * isn't a WebSocket's answer is a ProtocolError.
+ * Checks a server's answer to the request made with the key and the subprotocols offered, section 4.1: a 101,
+ * upgrading to websocket, with the key's accept, no extension, since none was asked for, and at most one of the
+ * subprotocols offered, which it answers. A server may choose none of them, as a browser's client allows. Any other
+ * status is Rejected; a 101 that isn't a WebSocket's answer is a ProtocolError.
  */
 export function checkWebSocketUpgradeAnswer(
     head: WebSocketHttpHeadInterface,
     key: string,
     addressWords: string,
+    protocols: readonly string[] = [],
 ):
-    | { readonly outcome: 'Success' }
+    | { readonly outcome: 'Success'; readonly protocol: string | undefined }
     | {
           readonly outcome: 'Failure';
           readonly failure: 'Rejected' | 'ProtocolError';
           readonly message: string;
           readonly text: string;
       } {
-    const status = /^HTTP\/1\.[01] (?<status>\d{3})/u.exec(head.startLine)?.groups?.status;
+    const status = statusLinePattern.exec(head.startLine)?.groups?.status;
     if(status !== '101') {
         return {
             outcome: 'Failure',
@@ -198,10 +222,30 @@ export function checkWebSocketUpgradeAnswer(
     if(head.headers.has('sec-websocket-extensions')) {
         return protocolError('with an extension, though none was asked for');
     }
-    if(head.headers.has('sec-websocket-protocol')) {
-        return protocolError('with a subprotocol, though none was asked for');
+    const protocol = head.headers.get('sec-websocket-protocol')?.trim();
+    if(protocol !== undefined && !protocols.includes(protocol)) {
+        return protocolError(
+            protocols.length === 0
+                ? 'with a subprotocol, though none was offered'
+                : 'with a subprotocol other than those offered',
+        );
     }
-    return { outcome: 'Success' };
+    return { outcome: 'Success', protocol };
+}
+
+/*
+ * The HTTP status a server refused the opening handshake with, read from a Rejected failure's status line, as a caller
+ * that answers 401 by asking for a new login needs; undefined for any other failure.
+ */
+export function webSocketRejectionStatus(failure: {
+    readonly failure: string;
+    readonly text: string;
+}): number | undefined {
+    if(failure.failure !== 'Rejected') {
+        return undefined;
+    }
+    const status = statusLinePattern.exec(failure.text)?.groups?.status;
+    return status === undefined ? undefined : Number(status);
 }
 
 /*
