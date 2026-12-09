@@ -1,4 +1,5 @@
-// Holds the manual clock to moving only when it is moved, only forward, and to running scheduled work at its time.
+// Holds the manual clock to moving only when it is moved, its elapsed time only forward, and to running scheduled work
+// at its time.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
@@ -11,6 +12,47 @@ Test.group('a manual clock', function() {
         clock.advance(1500);
         Assert.equal(clock.now(), 1500);
     });
+
+    Test.case('moves its time and its elapsed time together when advanced', function(testContext) {
+        const clock = testContext.clock;
+        clock.startAt(Date.UTC(2026, 11, 9));
+        Assert.equal(clock.elapsed(), 0);
+        clock.advance(250);
+        Assert.equal(clock.now(), Date.UTC(2026, 11, 9) + 250);
+        Assert.equal(clock.elapsed(), 250);
+    });
+
+    Test.case(
+        'jumps its time either way without moving elapsed time or running work, as a machine sets its clock',
+        function(testContext) {
+            const clock = testContext.clock;
+            clock.startAt(Date.UTC(2026, 11, 9));
+            const ranAtInMilliseconds: number[] = [];
+            clock.schedule(function() {
+                ranAtInMilliseconds.push(clock.elapsed());
+            }, 1_000);
+            clock.advance(400);
+            clock.jumpWallTime(-3_600_000);
+            Assert.equal(clock.now(), Date.UTC(2026, 11, 9) + 400 - 3_600_000);
+            Assert.equal(clock.elapsed(), 400, 'a jump backward leaves elapsed time where it was');
+            clock.jumpWallTime(7_200_000);
+            Assert.equal(clock.elapsed(), 400, 'a jump forward leaves elapsed time where it was');
+            Assert.equal(ranAtInMilliseconds, [], 'work waits on elapsed time, which no jump moves');
+            // Work falls due on elapsed time, so it runs a second after it was scheduled whatever the jumps did.
+            clock.advance(600);
+            Assert.equal(ranAtInMilliseconds, [1_000]);
+            Assert.equal(clock.now(), Date.UTC(2026, 11, 9) + 1_000 + 3_600_000);
+            for(const step of [Number.NaN, Number.NEGATIVE_INFINITY]) {
+                Assert.throws(
+                    function() {
+                        clock.jumpWallTime(step);
+                    },
+                    { name: 'RangeError' },
+                    String(step),
+                );
+            }
+        },
+    );
 
     Test.case('starts where it is told, only before it has moved or held work', function(testContext) {
         testContext.clock.startAt(Date.UTC(2026, 11, 5));

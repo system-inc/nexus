@@ -91,7 +91,7 @@ export function createStandardInputGestures(
     let pressDown: StandardInputPressEventInterface | undefined;
     // Whether a drag is under way, so its press coming up ends it.
     let dragging = false;
-    // The last press that came up, when, and its place in its run.
+    // The last press that came up, when on the clock's elapsed time, and its place in its run.
     let lastPress:
         | {
               readonly button: StandardInputButtonType;
@@ -107,14 +107,16 @@ export function createStandardInputGestures(
                 return [];
             }
             if(event.kind === 'Press') {
-                const now = clock.now();
+                // Read on elapsed time, since what counts is how long passed between presses, which the machine
+                // setting its clock doesn't change.
+                const elapsedInMilliseconds = clock.elapsed();
                 const count =
                     lastPress !== undefined &&
                     lastPress.button === event.button &&
-                    now - lastPress.atInMilliseconds < quickPressMilliseconds
+                    elapsedInMilliseconds - lastPress.atInMilliseconds < quickPressMilliseconds
                         ? nextPressCount(lastPress.count)
                         : 1;
-                lastPress = { button: event.button, atInMilliseconds: now, count };
+                lastPress = { button: event.button, atInMilliseconds: elapsedInMilliseconds, count };
                 pressDown = undefined;
                 const gestures: StandardInputGestureType[] = [
                     {

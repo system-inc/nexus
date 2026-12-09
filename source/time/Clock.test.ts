@@ -67,6 +67,12 @@ Test.group('SystemClock', function() {
     Test.case('reads the time as Date.now does', function() {
         Assert.near(SystemClock.now(), Date.now(), 1000);
     });
+
+    Test.case('reads elapsed time as performance.now does, never backward', function() {
+        const firstInMilliseconds = SystemClock.elapsed();
+        Assert.near(firstInMilliseconds, performance.now(), 1000);
+        Assert.true(UnheldSystemClock.elapsed() >= firstInMilliseconds);
+    });
 });
 
 Test.group('currentClock', function() {

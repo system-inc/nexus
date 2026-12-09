@@ -189,10 +189,11 @@ export const WebSocket: WebSocketInterface = {
         const address: SocketAddressType =
             options.socketPath === undefined ? { host, port } : { path: options.socketPath };
         const addressWords = socketAddressWords(address);
+        // On elapsed time, so the machine setting its clock neither ends the handshake early nor lets it run on.
         const deadline =
             options.timeoutInMilliseconds === undefined
                 ? undefined
-                : currentClock().now() + options.timeoutInMilliseconds;
+                : currentClock().elapsed() + options.timeoutInMilliseconds;
         // Over a path, the certificate is still checked against the URL's host, which a path doesn't name.
         const tls = secure
             ? { ...(options.socketPath === undefined ? {} : { serverName: host }), ...options.tls }
@@ -259,7 +260,7 @@ export const WebSocket: WebSocketInterface = {
                 const read = await readWebSocketHttpHead(
                     connection,
                     peerWordsOf(connection, path),
-                    currentClock().now() + handshakeTimeoutInMilliseconds,
+                    currentClock().elapsed() + handshakeTimeoutInMilliseconds,
                 );
                 if(read.outcome === 'Failure') {
                     connection.close();

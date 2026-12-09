@@ -15,8 +15,14 @@ export interface ClockTimerInterface {
 }
 
 export interface ClockInterface {
-    // The time, in milliseconds since the Unix epoch, as Date.now answers it.
+    // The time, in milliseconds since the Unix epoch, as Date.now answers it. It answers what time it is, for a
+    // timestamp, a date or a schedule a person reads, and it jumps when the machine sets its time, so it doesn't
+    // measure how long something took.
     readonly now: () => number;
+    // Milliseconds since a start of the clock's own choosing, which never move backward. It answers how long has
+    // passed, for a deadline, a timeout, a backoff or a duration: it stays apart from now so that the machine setting
+    // its time, a change for daylight saving or a wake from sleep can't fire a deadline early or hold it off forever.
+    readonly elapsed: () => number;
     // Runs work once, after at least delayInMilliseconds.
     readonly schedule: (work: () => void, delayInMilliseconds: number) => ClockTimerInterface;
 }
@@ -52,10 +58,14 @@ function scheduleOnTimers(work: () => void, delayInMilliseconds: number, holdsPr
     };
 }
 
-// The machine's own clock: Date.now and setTimeout, whose waiting work holds the process open until it runs.
+// The machine's own clock: Date.now, performance.now and setTimeout, whose waiting work holds the process open until it
+// runs.
 export const SystemClock: ClockInterface = {
     now: function() {
         return Date.now();
+    },
+    elapsed: function() {
+        return performance.now();
     },
     schedule: function(work, delayInMilliseconds) {
         return scheduleOnTimers(work, delayInMilliseconds, true);
@@ -67,6 +77,9 @@ export const SystemClock: ClockInterface = {
 export const UnheldSystemClock: ClockInterface = {
     now: function() {
         return Date.now();
+    },
+    elapsed: function() {
+        return performance.now();
     },
     schedule: function(work, delayInMilliseconds) {
         return scheduleOnTimers(work, delayInMilliseconds, false);

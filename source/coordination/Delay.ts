@@ -198,10 +198,11 @@ export async function waitUntil<Value>(
     const timeoutInMilliseconds = options.timeoutInMilliseconds ?? DefaultWaitUntilTimeoutInMilliseconds;
     const intervalInMilliseconds = options.intervalInMilliseconds ?? DefaultWaitUntilIntervalInMilliseconds;
     const clock = options.clock ?? currentClock();
-    const deadline = clock.now() + timeoutInMilliseconds;
+    // The deadline is on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
+    const deadline = clock.elapsed() + timeoutInMilliseconds;
     while(true) {
         // Read the clock before asking, so an ask that itself takes past the deadline still gets its answer heard.
-        const isLastAsk = clock.now() >= deadline;
+        const isLastAsk = clock.elapsed() >= deadline;
         const value = await condition();
         if(value) return value;
         if(isLastAsk) {
@@ -209,6 +210,6 @@ export async function waitUntil<Value>(
                 `Timed out after ${timeoutInMilliseconds} ms waiting for ${options.description ?? 'a condition'}`,
             );
         }
-        await delay(Math.min(intervalInMilliseconds, Math.max(0, deadline - clock.now())), clock);
+        await delay(Math.min(intervalInMilliseconds, Math.max(0, deadline - clock.elapsed())), clock);
     }
 }

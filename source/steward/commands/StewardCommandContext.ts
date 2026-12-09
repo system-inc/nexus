@@ -88,7 +88,8 @@ export interface RunStateInterface {
         step: StepInterface,
         failure: Omit<FailureInterface, 'type' | 'step'>,
     ) => FindingInterface | undefined;
-    readonly secondsSince: (moment: number) => number;
+    // The seconds since a moment read on the run's clock's elapsed time.
+    readonly secondsSince: (momentInMilliseconds: number) => number;
     // The directory holding the tree the run judges: the checkout when STEWARD_CANDIDATE is unset, and otherwise the
     // candidate's tree, copied on the run's first ask and shared by every ask after it. A tree that can't be copied throws
     // StewardCommandRefuse or StewardCommandNotNow, the same one on every ask.
@@ -692,7 +693,7 @@ export class StewardCommandContext {
         else if(tool.stop?.aborted === true) {
             stopWithTool();
         }
-        const began = this.run.environment.clock.now();
+        const beganAtInMilliseconds = this.run.environment.clock.elapsed();
         let failure: unknown;
         let code = -1;
         let heldOutput = false;
@@ -727,7 +728,7 @@ export class StewardCommandContext {
             code,
             contents.bytes,
             contents.dropped,
-            this.run.secondsSince(began),
+            this.run.secondsSince(beganAtInMilliseconds),
             heldOutput,
         );
         if(heldOutput) {

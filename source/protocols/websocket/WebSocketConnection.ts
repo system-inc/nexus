@@ -216,7 +216,8 @@ export function openWebSocketConnection(
     /*
      * count bytes of the frame under way, or the end when the peer closed the connection before the first of them, or a
      * failure. A read's own time passing takes nothing and is answered without being kept; any other failure is the
-     * connection's.
+     * connection's. The deadline is on the clock's elapsed reading, as every deadline here is, so the machine setting
+     * its clock neither cuts a read short nor lets it run on.
      */
     async function readFrameBytes(
         count: number,
@@ -224,7 +225,7 @@ export function openWebSocketConnection(
     ): Promise<Uint8Array | 'Ended' | WebSocketFailureInterface> {
         const read = await socketConnection.readBytes(
             count,
-            deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - currentClock().now()) },
+            deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - currentClock().elapsed()) },
         );
         if(read.outcome === 'Failure') {
             return read.failure === 'TimedOut' && failure === undefined ? read : failWith(read);
@@ -372,7 +373,7 @@ export function openWebSocketConnection(
                 return await receiveMessage(
                     receiveOptions.timeoutInMilliseconds === undefined
                         ? undefined
-                        : currentClock().now() + receiveOptions.timeoutInMilliseconds,
+                        : currentClock().elapsed() + receiveOptions.timeoutInMilliseconds,
                 );
             }
             finally {
@@ -422,7 +423,7 @@ export function openWebSocketConnection(
             else {
                 receiving = true;
                 try {
-                    const deadline = currentClock().now() + timeoutInMilliseconds;
+                    const deadline = currentClock().elapsed() + timeoutInMilliseconds;
                     while(true) {
                         const received = await receiveMessage(deadline);
                         if(received.outcome === 'Failure' || received.ended) {

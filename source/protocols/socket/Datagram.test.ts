@@ -73,6 +73,25 @@ Test.group('send and receive', function() {
     });
 
     Test.case(
+        'times a receive out on time though the clock is set back an hour during the wait',
+        { manualClock: true },
+        async function(testContext) {
+            const receiver = await boundOnLoopback(testContext);
+            let received: Awaited<ReturnType<DatagramSocketInterface['receive']>> | undefined;
+            const receiving = receiver.receive({ timeoutInMilliseconds: 60_000 }).then(function(answered) {
+                received = answered;
+            });
+            await testContext.clock.advanceAsynchronously(30_000);
+            testContext.clock.jumpWallTime(-3_600_000);
+            await testContext.clock.advanceAsynchronously(29_999);
+            Assert.equal(received, undefined, 'a minute has not passed');
+            await testContext.clock.advanceAsynchronously(1);
+            await receiving;
+            Assert.has(received, { outcome: 'Failure', failure: 'TimedOut' });
+        },
+    );
+
+    Test.case(
         "answers Stopped when the caller's stop is aborted, and the socket stays open",
         async function(testContext) {
             const receiver = await boundOnLoopback(testContext);

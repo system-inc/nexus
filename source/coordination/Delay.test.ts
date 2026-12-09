@@ -363,6 +363,32 @@ Test.group('waitUntil', function() {
         Assert.equal(askedAt, [0, 40, 80, 100]);
     });
 
+    Test.case('times out on time though the clock is set back an hour while it waits', async function(testContext) {
+        const clock = testContext.clock;
+        const askedAtInMilliseconds: number[] = [];
+        let settled = false;
+        const rejection = Assert.rejects(
+            waitUntil(
+                function() {
+                    askedAtInMilliseconds.push(clock.elapsed());
+                    if(askedAtInMilliseconds.length === 2) {
+                        clock.jumpWallTime(-3_600_000);
+                    }
+                    return false;
+                },
+                { timeoutInMilliseconds: 100, intervalInMilliseconds: 40, description: 'nothing', clock },
+            ),
+            { message: /Timed out after 100 ms waiting for nothing/u },
+        ).then(function() {
+            settled = true;
+        });
+        await clock.advanceAsynchronously(99);
+        Assert.false(settled, 'the deadline has not passed');
+        await clock.advanceAsynchronously(1);
+        await rejection;
+        Assert.equal(askedAtInMilliseconds, [0, 40, 80, 100]);
+    });
+
     Test.case('rejects with the condition own error when it throws, without asking again', async function(testContext) {
         const clock = testContext.clock;
         let asks = 0;
@@ -399,6 +425,9 @@ function immediateClock(): ImmediateClockInterface {
     return {
         clock: {
             now: function() {
+                return 0;
+            },
+            elapsed: function() {
                 return 0;
             },
             schedule: function(work, delayInMilliseconds): ClockTimerInterface {
