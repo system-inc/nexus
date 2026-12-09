@@ -3,7 +3,11 @@ import {
     commandLineInterfaceBar,
     commandLineInterfaceBox,
     commandLineInterfaceColumnChart,
+    commandLineInterfaceDividerText,
+    commandLineInterfaceJsonText,
     commandLineInterfacePadVisible,
+    commandLineInterfaceSectionText,
+    commandLineInterfaceSubsectionText,
     commandLineInterfaceTable,
 } from '@nexus/source/command-line/CommandOutput';
 import { TerminalColor, terminalPlainText, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
@@ -42,6 +46,26 @@ Test.group('commandLineInterfacePadVisible', function() {
 
     Test.case('never truncates text already past the width', function() {
         Assert.equal(commandLineInterfacePadVisible('forwarding', 4), 'forwarding');
+    });
+});
+
+Test.group('the headings and JSON as text', function() {
+    Test.case('renders a section inside rules, with a blank line above and, once written, below', function() {
+        const rule = '═'.repeat(42);
+        Assert.equal(commandLineInterfaceSectionText('Totals'), `\n${rule}\n  Totals\n${rule}\n`);
+    });
+
+    Test.case('renders a divider after a blank line', function() {
+        Assert.equal(commandLineInterfaceDividerText(), `\n${'='.repeat(22)}`);
+    });
+
+    Test.case('renders a subsection with its count when it has one', function() {
+        Assert.equal(commandLineInterfaceSubsectionText('Accounts'), '--- Accounts ---');
+        Assert.equal(commandLineInterfaceSubsectionText('Accounts', 12), '--- Accounts (12) ---');
+    });
+
+    Test.case('renders a value as JSON indented by two spaces', function() {
+        Assert.equal(commandLineInterfaceJsonText({ port: 3, up: true }), '{\n  "port": 3,\n  "up": true\n}');
     });
 });
 

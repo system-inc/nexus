@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import { File } from '@nexus/source/file-system/File';
+import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { Program } from '@nexus/source/system/Program';
+import { Program, type ProgramInterface } from '@nexus/source/system/Program';
 
 /*
  * Formats a source string the way the project's gate would format the file at `filePath`, through
@@ -18,7 +18,17 @@ import { Program } from '@nexus/source/system/Program';
  * The answer is `cohere --fix --format --stdin-filepath <filePath>`: the source in on stdin, what
  * the gate would write for that path out on stdout, nothing written to disk. Options resolve from
  * the file's own directory, as Prettier's `resolveConfig(filePath)` did.
+ *
+ * Finding cohere asks the file system whether a binary is there and the program capability for the
+ * first one on PATH, and formatting runs it through the program capability, so both are handed in:
+ * File and Program unless the caller gives others, as a test gives fakes that run nothing.
  */
+
+// The capabilities formatSource reaches through, each File's or Program's when not given.
+export interface FormatSourceCapabilitiesInterface {
+    readonly file?: Pick<FileInterface, 'exists'>;
+    readonly program?: Pick<ProgramInterface, 'findOnPath' | 'runAsynchronously'>;
+}
 
 /*
  * The cohere dispatcher's own override variable, spelled the same so one export redirects every
@@ -66,10 +76,13 @@ function installedCoherePath(): string {
  * and nothing in its output would say why. A broken override is fatal even with an install
  * sitting on PATH: whoever set it named the binary they want.
  */
-function resolveCohereBinary(): string {
+function resolveCohereBinary(
+    file: Pick<FileInterface, 'exists'>,
+    program: Pick<ProgramInterface, 'findOnPath'>,
+): string {
     const overridePath = process.env[cohereBinaryOverrideVariable];
     if(overridePath !== undefined && overridePath !== '') {
-        if(File.exists(overridePath)) return overridePath;
+        if(file.exists(overridePath)) return overridePath;
         throw new FormatSourceError(
             'OverrideMissing',
             `$${cohereBinaryOverrideVariable} names ${overridePath}, which does not exist, so nothing was formatted.`,
@@ -78,8 +91,8 @@ function resolveCohereBinary(): string {
 
     // The project's own install first, then the first cohere on PATH, as a shell finds it.
     const installed = installedCoherePath();
-    if(File.exists(installed)) return installed;
-    const onPath = Program.findOnPath(cohereBinaryFileName, process.env.PATH);
+    if(file.exists(installed)) return installed;
+    const onPath = program.findOnPath(cohereBinaryFileName, process.env.PATH);
     if(onPath !== undefined) return onPath;
     throw new FormatSourceError(
         'CohereNotFound',
@@ -98,10 +111,16 @@ function resolveCohereBinary(): string {
  * Throws, with cohere's own words, when cohere is missing or fails. A source that does not parse, or
  * a file type cohere does not format, comes back as given, as the gate leaves such a file alone.
  */
-export async function formatSource(source: string, filePath: string): Promise<string> {
-    const binary = resolveCohereBinary();
+export async function formatSource(
+    source: string,
+    filePath: string,
+    capabilities: FormatSourceCapabilitiesInterface = {},
+): Promise<string> {
+    const file = capabilities.file ?? File;
+    const program = capabilities.program ?? Program;
+    const binary = resolveCohereBinary(file, program);
     // The dispatcher must not inherit its own override, or it starts itself again.
-    const result = await Program.runAsynchronously(binary, ['--fix', '--format', '--stdin-filepath', filePath], {
+    const result = await program.runAsynchronously(binary, ['--fix', '--format', '--stdin-filepath', filePath], {
         environmentChanges: { [cohereBinaryOverrideVariable]: undefined },
         input: { text: source },
         maximumOutputBytes: Infinity,

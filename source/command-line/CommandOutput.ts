@@ -1,13 +1,18 @@
 /*
- * CommandOutput — what a command prints, as opposed to what it parses.
+ * CommandOutput: what a command prints, as opposed to what it parses.
  *
  * Sibling to CommandArguments, which handles the input half. Splitting them keeps each file about
  * one direction of the same boundary: arguments come in through that one, rendered text goes out
  * through this one.
  *
- * Everything here writes to or renders for a terminal, which is why it lives under
- * command-line rather than in utilities/. A browser never draws a box divider, so a
- * general-purpose utilities folder would be claiming a reach this code does not have.
+ * Everything here renders for a terminal, which is why it lives under command-line rather than in
+ * utilities/. A browser never draws a box divider, so a general-purpose utilities folder would be
+ * claiming a reach this code does not have.
+ *
+ * Rendering and writing are apart. Each piece renders to text and writes nothing, so a caller
+ * gathers it where it needs to and a test reads it. The headings and the JSON also come as writers
+ * (`commandLineInterfaceSection` beside `commandLineInterfaceSectionText`), which print what their
+ * renderer answers to the console and are the only code here that writes.
  *
  * Names carry the full `commandLineInterface` prefix, matching the `commandArgument*` convention
  * next door. Verbose on purpose: a bare `section(title)` imported into a four-thousand-line CLI says
@@ -57,18 +62,26 @@ const boxBorderCharacters: Readonly<Record<CommandLineInterfaceBoxBorderType, Bo
 };
 
 /**
- * A major heading, printed inside horizontal rules. The loudest divider a command has; use it for
- * the top of a report, not for every group inside one.
+ * A major heading inside horizontal rules, with a blank line above and below. The loudest divider a
+ * command has; use it for the top of a report, not for every group inside one.
  */
-export function commandLineInterfaceSection(title: string): void {
-    console.log(`\n${'═'.repeat(42)}`);
-    console.log(`  ${title}`);
-    console.log(`${'═'.repeat(42)}\n`);
+export function commandLineInterfaceSectionText(title: string): string {
+    return `\n${'═'.repeat(42)}\n  ${title}\n${'═'.repeat(42)}\n`;
 }
 
-// A plain horizontal rule, for separating blocks that do not each need a title.
+// Writes a section heading to the console.
+export function commandLineInterfaceSection(title: string): void {
+    console.log(commandLineInterfaceSectionText(title));
+}
+
+// A plain horizontal rule after a blank line, for separating blocks that do not each need a title.
+export function commandLineInterfaceDividerText(): string {
+    return `\n${'='.repeat(22)}`;
+}
+
+// Writes a divider to the console.
 export function commandLineInterfaceDivider(): void {
-    console.log(`\n${'='.repeat(22)}`);
+    console.log(commandLineInterfaceDividerText());
 }
 
 /**
@@ -76,8 +89,13 @@ export function commandLineInterfaceDivider(): void {
  * than a separate line because "Accounts (12)" answers "is this list complete" at a glance, which is
  * the question a reader actually has when a section looks short.
  */
+export function commandLineInterfaceSubsectionText(title: string, count?: number): string {
+    return `--- ${count === undefined ? title : `${title} (${count})`} ---`;
+}
+
+// Writes a subsection heading to the console.
 export function commandLineInterfaceSubsection(title: string, count?: number): void {
-    console.log(`--- ${count === undefined ? title : `${title} (${count})`} ---`);
+    console.log(commandLineInterfaceSubsectionText(title, count));
 }
 
 /**
@@ -213,8 +231,13 @@ export function commandLineInterfaceTable<RowType>(
 }
 
 // A value as indented JSON on its own lines, for a command's `--json` output
+export function commandLineInterfaceJsonText(value: unknown): string {
+    return encodeJson(value, null, 2);
+}
+
+// Writes a value's JSON to the console.
 export function commandLineInterfaceJson(value: unknown): void {
-    console.log(encodeJson(value, null, 2));
+    console.log(commandLineInterfaceJsonText(value));
 }
 
 // How long ago a moment was, compact ("3h"), or empty when there is no moment to measure
