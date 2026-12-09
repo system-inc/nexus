@@ -1,9 +1,9 @@
 /*
  * Holds the memory file system to loading wherever the code runs, a browser included. The test walks every module
  * MemoryFileSystem.ts loads at run time, following each nexus import, and fails when one loads a module built into Node
- * that isn't on stillNodeBound below. That list names each module that still does, with why, and the test fails when a
- * listed module no longer does, so the list only ever shrinks. Once it is empty, the test proves the whole graph free
- * of Node.
+ * that isn't on tests/MemoryFileSystemNodeImports.json. That list names each module that still does, with why, and the
+ * test fails when a listed module no longer does, so the list only ever shrinks. Once it is empty, the test proves the
+ * whole graph free of Node.
  */
 
 // Dependencies - Nexus
@@ -12,7 +12,7 @@ import { File } from '@nexus/source/file-system/File';
 import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
-import { modulesLoadedAtRuntime } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
+import { modulesLoadedAtRuntime, reasonsByPath } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { Modules } from '@nexus/source/system/Modules';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -23,13 +23,9 @@ const nexusRoot = Path.besideModule(import.meta, '..', '..');
 const memoryFileSystemModule = 'source/file-system/MemoryFileSystem.ts';
 
 // The modules MemoryFileSystem.ts loads that still load one built into Node, relative to nexus's root, each with why.
-const stillNodeBound: ReadonlyMap<string, string> = new Map([
-    [
-        'source/file-system/FileSystemResult.ts',
-        "fileSystemFailureSystemWords reads the system's error numbers from node:os and its words from node:util",
-    ],
-    ['source/file-system/Path.ts', 'Path and PortablePath are built on node:path, and their file URLs on node:url'],
-]);
+function stillNodeBound(text: string): ReadonlyMap<string, string> {
+    return reasonsByPath(text, 'tests/MemoryFileSystemNodeImports.json');
+}
 
 // A module built into Node that a module in the graph loads.
 interface BuiltinImportInterface {
@@ -102,26 +98,28 @@ Test.group('MemoryFileSystemImports', function() {
         ]);
     });
 
-    Test.case('reaches no module built into Node from MemoryFileSystem.ts but the listed ones', function() {
+    Test.case('reaches no module built into Node from MemoryFileSystem.ts but the listed ones', function(testContext) {
+        const allowed = stillNodeBound(testContext.readTestFile('MemoryFileSystemNodeImports.json'));
         const unlisted = builtinImportsReachedFrom(nexusRoot, memoryFileSystemModule).filter(function(builtinImport) {
-            return !stillNodeBound.has(builtinImport.module);
+            return !allowed.has(builtinImport.module);
         });
 
         Assert.empty(
             unlisted.map(builtinImportText),
             'the memory file system loads in a browser, so nothing it loads may load a module built into Node: the ' +
                 'pure part moves to a module free of Node (as PortableFileOperations.ts holds what it shares with ' +
-                'the native file system)',
+                'the native file system), or the module goes on tests/MemoryFileSystemNodeImports.json with the reason',
         );
     });
 
-    Test.case('lists only modules that still load one built into Node', function() {
+    Test.case('lists only modules that still load one built into Node', function(testContext) {
+        const allowed = stillNodeBound(testContext.readTestFile('MemoryFileSystemNodeImports.json'));
         const bound = new Set(
             builtinImportsReachedFrom(nexusRoot, memoryFileSystemModule).map(function(builtinImport) {
                 return builtinImport.module;
             }),
         );
-        const stale = [...stillNodeBound.keys()].filter(function(module) {
+        const stale = [...allowed.keys()].filter(function(module) {
             return !bound.has(module);
         });
 

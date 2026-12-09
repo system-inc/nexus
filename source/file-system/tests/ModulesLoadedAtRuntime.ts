@@ -1,11 +1,30 @@
 /*
  * The modules a TypeScript source loads when it runs, read with the TypeScript compiler, for the tests that hold nexus
  * to what its files reach: DirectFileSystemUsers.test.ts, for node:fs, and MemoryFileSystemImports.test.ts, for every
- * module built into Node.
+ * module built into Node. Each keeps a list of the files still allowed to, read here too.
  */
 
 // Dependencies - Third-party
 import * as TypeScript from 'typescript';
+
+// Dependencies - Nexus
+import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
+
+// Whether a value is an allowed list's shape: an object from each path to the line of text saying why.
+function isReasonsByPath(value: unknown): value is Record<string, string> {
+    return (
+        isObjectRecord(value) &&
+        Object.values(value).every(function(reason) {
+            return isString(reason) && reason.trim() !== '';
+        })
+    );
+}
+
+// An allowed list's text, read as each path with the one line saying why it is on the list; name says which list.
+export function reasonsByPath(text: string, name: string): ReadonlyMap<string, string> {
+    return new Map(Object.entries(decodeJsonOrThrow(text, name, isReasonsByPath)));
+}
 
 // Whether an import brings in only types, which reach nothing at run time: `import type`, or every name marked type.
 function importsOnlyTypes(declaration: TypeScript.ImportDeclaration): boolean {

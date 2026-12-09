@@ -11,10 +11,8 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { modulesLoadedAtRuntime } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
-import { decodeJsonOrThrow } from '@nexus/source/structured-text/json/Json';
+import { modulesLoadedAtRuntime, reasonsByPath } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { Test } from '@nexus/source/testing/Test';
-import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
 // The names a module can import Node's file system by.
 const fileSystemModules = new Set(['fs', 'node:fs', 'fs/promises', 'node:fs/promises']);
@@ -49,19 +47,9 @@ function directFileSystemUsers(): string[] {
     return users;
 }
 
-// Whether a value is the list's shape: an object from each path to the line of text saying why.
-function isReasonsByPath(value: unknown): value is Record<string, string> {
-    return (
-        isObjectRecord(value) &&
-        Object.values(value).every(function(reason) {
-            return isString(reason) && reason.trim() !== '';
-        })
-    );
-}
-
 // The list, each file with the one line saying why it reaches node:fs directly.
 function allowedUsers(text: string): ReadonlyMap<string, string> {
-    return new Map(Object.entries(decodeJsonOrThrow(text, 'tests/DirectFileSystemUsers.json', isReasonsByPath)));
+    return reasonsByPath(text, 'tests/DirectFileSystemUsers.json');
 }
 
 interface DetectionRowInterface {

@@ -22,7 +22,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { type FileReaderInterface, FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { fileSystemFailureSystemWords } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailureSystemWords } from '@nexus/source/file-system/NativeFileSystemFailure';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
