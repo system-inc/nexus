@@ -6,7 +6,10 @@
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
-import type { EnvironmentInterface, ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
+import type {
+    ProjectInterface,
+    StewardEnvironmentInterface,
+} from '@nexus/source/steward/commands/StewardCommandProject';
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
 import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { Machine } from '@nexus/source/system/Machine';
@@ -62,7 +65,7 @@ function readMachineFile(path: string): Promise<string> {
 }
 
 // The Environment of the running process.
-export function fromProcess(): EnvironmentInterface {
+export function fromProcess(): StewardEnvironmentInterface {
     const variables = new Map<string, string>();
     for(const [name, value] of Object.entries(process.env)) {
         if(value !== undefined) {

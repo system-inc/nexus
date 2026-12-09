@@ -94,7 +94,7 @@ Test.group('gitSealedEnvironmentChanges', function() {
     Test.case('removes the GIT_ variables of the process in effect when given none to inherit', function() {
         const standIn: ProcessInterface = {
             ...currentProcess(),
-            environment: function() {
+            environmentVariables: function() {
                 return { GIT_DIR: '/hook/.git', HOME: '/home/stand-in' };
             },
         };

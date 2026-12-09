@@ -62,7 +62,7 @@ export function gitSealedEnvironmentChanges(
     options: GitSealedEnvironmentOptionsInterface = {},
 ): DictionaryType<string | undefined> {
     const changes: DictionaryType<string | undefined> = {};
-    for(const name of Object.keys(options.inherited ?? currentProcess().environment())) {
+    for(const name of Object.keys(options.inherited ?? currentProcess().environmentVariables())) {
         if(name.startsWith('GIT_')) {
             changes[name] = undefined;
         }

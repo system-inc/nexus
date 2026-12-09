@@ -1,9 +1,9 @@
 /*
  * This process: ending it, whether a module is the program it was started to run, whether another process is running,
- * and its environment. The process is a capability: exitProcessWithError, isProcessEntryPoint and isProcessRunning are
- * doors, each asking currentProcess(), the Process runWithProcess handed the work, or NativeProcess (NativeProcess.ts),
- * this process as Node runs it, outside every run, so a test can run work that would end the process, or ask after
- * one, against a process of its own making.
+ * and its environment variables. The process is a capability: exitProcessWithError, isProcessEntryPoint and
+ * isProcessRunning are doors, each asking currentProcess(), the Process runWithProcess handed the work, or
+ * NativeProcess (NativeProcess.ts), this process as Node runs it, outside every run, so a test can run work that would
+ * end the process, or ask after one, against a process of its own making.
  */
 
 // Dependencies - Nexus
@@ -25,8 +25,8 @@ export interface ProcessInterface {
      */
     readonly isRunning: (processIdentifier: number) => boolean;
     // The variables this process runs with, which a program it starts inherits.
-    readonly environment: () => Readonly<DictionaryType<string | undefined>>;
-    // Sets a variable of this process's environment, or removes it when value is undefined.
+    readonly environmentVariables: () => Readonly<DictionaryType<string | undefined>>;
+    // Sets one of this process's environment variables, or removes it when value is undefined.
     readonly setEnvironmentVariable: (name: string, value: string | undefined) => void;
 }
 

@@ -228,7 +228,7 @@ export class TestContext {
             );
         }
         const processInEffect = currentProcess();
-        const previous = processInEffect.environment()[name];
+        const previous = processInEffect.environmentVariables()[name];
         this.undoings.push(function() {
             processInEffect.setEnvironmentVariable(name, previous);
         });

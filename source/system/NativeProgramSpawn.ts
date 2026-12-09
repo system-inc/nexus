@@ -32,7 +32,7 @@ import { type ClockTimerInterface, currentClockForWait } from '@nexus/source/tim
  * outside every run, with `environmentChanges` made over it.
  */
 export function programEnvironment(options: ProgramEnvironmentOptionsInterface): DictionaryType<string | undefined> {
-    const inherited = options.environment ?? currentProcess().environment();
+    const inherited = options.environment ?? currentProcess().environmentVariables();
     if(options.environmentChanges === undefined) {
         return inherited;
     }

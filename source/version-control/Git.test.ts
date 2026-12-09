@@ -415,7 +415,7 @@ Test.group('Git, through the Program and the process in effect', function() {
         const program = recordingProgram(testContext);
         const standIn: ProcessInterface = {
             ...currentProcess(),
-            environment: function() {
+            environmentVariables: function() {
                 return { PATH: '/usr/bin', GIT_DIR: '/hook/.git', GIT_INDEX_FILE: '/hook/index' };
             },
         };

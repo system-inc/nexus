@@ -17,9 +17,9 @@ import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/command
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import { writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import type {
-    EnvironmentInterface,
     ProjectInterface,
     StepInterface,
+    StewardEnvironmentInterface,
 } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandRefuse } from '@nexus/source/steward/commands/StewardCommandRefuse';
 import { StewardCommandRootLines } from '@nexus/source/steward/commands/StewardCommandRootLines';
@@ -66,7 +66,7 @@ export type TreeUnderTestType =
 // What a step's StewardCommandContext reads and changes of the run it belongs to.
 export interface RunStateInterface {
     readonly project: ProjectInterface;
-    readonly environment: EnvironmentInterface;
+    readonly environment: StewardEnvironmentInterface;
     readonly invocation: InvocationInterface;
     readonly command: ReportCommand;
     readonly inputs: InputsInterface;

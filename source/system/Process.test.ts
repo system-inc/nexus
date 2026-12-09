@@ -154,7 +154,7 @@ Test.group('isProcessRunning', function() {
 });
 
 Test.group('runWithProcess', function() {
-    // A process of the case's own making: one module its entry, two processes running, and an environment of its own.
+    // A process of the case's own making: one module its entry, two processes running, and variables of its own.
     function standInProcess(): ProcessInterface & { readonly variables: Map<string, string> } {
         const variables = new Map([['HOME', '/home/stand-in']]);
         return {
@@ -168,7 +168,7 @@ Test.group('runWithProcess', function() {
             isRunning: function(processIdentifier) {
                 return processIdentifier === 41 || processIdentifier === 42;
             },
-            environment: function() {
+            environmentVariables: function() {
                 return Object.fromEntries(variables);
             },
             setEnvironmentVariable: function(name, value) {
@@ -191,7 +191,7 @@ Test.group('runWithProcess', function() {
                 entry: isProcessEntryPoint('file:///stand-in/Entry.ts'),
                 imported: isProcessEntryPoint(import.meta.url),
                 running: [41, 42, 43].map(isProcessRunning),
-                home: currentProcess().environment().HOME,
+                home: currentProcess().environmentVariables().HOME,
             };
         });
 

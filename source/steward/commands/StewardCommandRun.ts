@@ -47,10 +47,10 @@ import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardComm
 import { LineGuard, plain, writeText } from '@nexus/source/steward/commands/StewardCommandOutput';
 import type {
     CommandInterface,
-    EnvironmentInterface,
     ProjectInterface,
     StepInterface,
     StepVerdictType,
+    StewardEnvironmentInterface,
 } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandRefuse } from '@nexus/source/steward/commands/StewardCommandRefuse';
 import { StewardCommandStepSkipped } from '@nexus/source/steward/commands/StewardCommandStepSkipped';
@@ -209,7 +209,7 @@ function rootsOf(root: string): string[] {
 // written, so nothing is left open for the run to close.
 function openReport(
     destination: string | undefined,
-    environment: EnvironmentInterface,
+    environment: StewardEnvironmentInterface,
     output: LineGuard,
 ): { readonly writer: StewardReportWriter; readonly problem: undefined } | { readonly problem: string } {
     if(destination === undefined && environment.standardOutputIsTerminal) {
@@ -260,7 +260,7 @@ function durationText(milliseconds: number): string {
 // One run of one command: what it was asked, where its report goes, and what its steps left for after the last of them.
 class CommandRun implements RunStateInterface {
     readonly project: ProjectInterface;
-    readonly environment: EnvironmentInterface;
+    readonly environment: StewardEnvironmentInterface;
     readonly output: LineGuard;
     readonly writer: StewardReportWriter;
     readonly invocation: InvocationInterface;
@@ -313,7 +313,7 @@ class CommandRun implements RunStateInterface {
 
     constructor(
         project: ProjectInterface,
-        environment: EnvironmentInterface,
+        environment: StewardEnvironmentInterface,
         output: LineGuard,
         writer: StewardReportWriter,
         invocation: InvocationInterface,
@@ -1305,12 +1305,12 @@ class CommandRun implements RunStateInterface {
 export async function stewardCommandRun(
     project: ProjectInterface,
     argumentsGiven: readonly string[],
-    environmentGiven: EnvironmentInterface,
+    environmentGiven: StewardEnvironmentInterface,
 ): Promise<number> {
     const output = new LineGuard(environmentGiven.standardOutput, environmentGiven.standardError);
     // Everything the run writes to standard error, its own words and the programs its steps run, goes through the
     // guard, so a frame on standard output starts a fresh line in a log that joins the two.
-    const environment: EnvironmentInterface = { ...environmentGiven, standardError: output.standardError };
+    const environment: StewardEnvironmentInterface = { ...environmentGiven, standardError: output.standardError };
     const parsed = parseStewardCommandArguments(project, argumentsGiven);
     const refuse = function(problem: string): number {
         writeText(environment.standardError, `steward: refused: ${problem}\n`);

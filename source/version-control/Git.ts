@@ -123,7 +123,7 @@ function programOptions(options: GitRunAsynchronousOptionsInterface): ProgramRun
         ...(options.ignoringInheritedRepository === true
             ? {
                   environment: Object.fromEntries(
-                      Object.entries(currentProcess().environment()).filter(function([name]) {
+                      Object.entries(currentProcess().environmentVariables()).filter(function([name]) {
                           return !repositoryVariables.has(name);
                       }),
                   ),
@@ -259,7 +259,7 @@ export function runGitCommand(commandArguments: string[], directory?: string): G
  * Callers stamping a deploy should treat undefined as "cannot attribute this build".
  */
 export function getCurrentGitCommitSha(directory: string): string | undefined {
-    const environmentSha = currentProcess().environment().GITHUB_SHA;
+    const environmentSha = currentProcess().environmentVariables().GITHUB_SHA;
     if(environmentSha && environmentSha.length > 0) {
         return environmentSha;
     }

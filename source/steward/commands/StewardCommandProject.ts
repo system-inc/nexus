@@ -128,7 +128,7 @@ export interface CrashWatchInterface {
 
 // Everything Run reads from the process it runs in. fromProcess reads it from the real process; a test builds one by
 // hand, so nothing in this library touches the real process's variables, streams or clock.
-export interface EnvironmentInterface {
+export interface StewardEnvironmentInterface {
     readonly standardOutput: ByteSinkInterface;
     readonly standardError: ByteSinkInterface;
     // The process's environment variables, each name to its value.

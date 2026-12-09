@@ -1,7 +1,7 @@
 /*
  * This process as Node runs it, through its `process` object: the Process every door in Process.ts asks outside every
  * run of runWithProcess, and the only code there that ends this process, reads how it was started, asks after another
- * by signal 0, or changes its environment.
+ * by signal 0, or changes its environment variables.
  */
 
 // Dependencies - Nexus
@@ -59,7 +59,7 @@ export const NativeProcess: ProcessInterface = {
             throw error;
         }
     },
-    environment: function() {
+    environmentVariables: function() {
         return process.env;
     },
     setEnvironmentVariable: function(name, value) {
