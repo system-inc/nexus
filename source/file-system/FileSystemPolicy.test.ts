@@ -14,12 +14,10 @@ import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { FilePipe } from '@nexus/source/file-system/FilePipe';
 import { FileStream } from '@nexus/source/file-system/FileStream';
+import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
-import {
-    fileSystemPolicyRefusal,
-    runOutsideFileSystemPolicy,
-    runWithFileSystemPolicy,
-} from '@nexus/source/file-system/FileSystemPolicy';
+import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import { NativeFileSystem } from '@nexus/source/file-system/NativeFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
@@ -71,10 +69,16 @@ const thisFileCallSite = new RegExp(
 const outsideEveryCase = NodeAsyncHooks.AsyncLocalStorage.snapshot();
 
 Test.group('FileSystemPolicy', function() {
-    Test.case('answers undefined outside any policy, whatever the path', function() {
+    Test.case("answers from the machine's own file system, unsealed, outside any policy", function() {
         outsideEveryCase(function() {
-            Assert.missing(fileSystemPolicyRefusal('Read', 'File.readText', 'Read', '/anywhere/at/all'));
-            Assert.missing(fileSystemPolicyRefusal('Write', 'File.write', 'Write', '/anywhere/at/all'));
+            Assert.same(currentFileSystem(), NativeFileSystem);
+        });
+    });
+
+    Test.case('scopes the file system a case is in, and runs the seal itself outside it', function() {
+        Assert.notSame(currentFileSystem(), NativeFileSystem);
+        runOutsideFileSystemPolicy(function() {
+            Assert.same(currentFileSystem(), NativeFileSystem);
         });
     });
 
@@ -424,16 +428,17 @@ Test.group('FileSystemPolicy', function() {
         );
     });
 
-    // Outside any policy the check is one getStore(); a run with the runner's --benchmark says what that costs.
-    Test.benchmark('a refusal check outside any policy', function(benchmark) {
-        let refusals = 0;
+    // Outside any policy a door's one cost is finding its file system, one getStore(); a run with the runner's
+    // --benchmark says what that costs.
+    Test.benchmark('finding the file system outside any policy', function(benchmark) {
+        let native = 0;
         outsideEveryCase(function() {
             while(benchmark.loop()) {
-                if(fileSystemPolicyRefusal('Read', 'File.readText', 'Read', '/anywhere/at/all') !== undefined) {
-                    refusals++;
+                if(currentFileSystem() === NativeFileSystem) {
+                    native++;
                 }
             }
         });
-        Assert.equal(refusals, 0);
+        Assert.atLeast(native, 1);
     });
 });

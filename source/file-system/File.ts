@@ -1,24 +1,12 @@
-// Whole-file and path operations. Each call checks the case's filesystem policy and answers with its result.
-// Asynchronous variants let the event loop serve other work during file I/O.
-
-// Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
+/*
+ * Whole-file and path operations, each answering its result. File is a door: each call goes to the file system this
+ * work is in (see FileSystem.ts), the machine's own unless the work was handed another, as a test's seal or a file
+ * system in memory. Asynchronous variants let the event loop serve other work during file I/O.
+ */
 
 // Dependencies - Nexus
-import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { AsynchronousFileOperations } from '@nexus/source/file-system/AsynchronousFileOperations';
-import {
-    identifiedStatusOf,
-    kindAt,
-    kindOf,
-    openFlags,
-    readRangeFromDescriptor,
-    refuseBadRange,
-} from '@nexus/source/file-system/FileHandleOperations';
-import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
-import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { Path } from '@nexus/source/file-system/Path';
+import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 
 // What is at a path, as the system tells it. Other is what none of these names, as a door on Solaris.
 export type FileKindType =
@@ -234,600 +222,110 @@ export interface FileInterface {
     ) => Promise<FileSystemResultType>;
 }
 
-// The codes a file system answers when it can't flush a directory, which keeps its names by its own means.
-const directoryFlushRefusals = new Set(['EINVAL', 'ENOTSUP', 'EPERM', 'EISDIR']);
-
-/*
- * Flushes what is at path to disk through a descriptor of its own. The open doesn't wait, so a named pipe at the path
- * answers at once rather than holding the process until something writes to it.
- */
-function flushPath(path: string): void {
-    const descriptor = NodeFileSystem.openSync(
-        path,
-        NodeFileSystem.constants.O_RDONLY | NodeFileSystem.constants.O_NONBLOCK,
-    );
-    try {
-        NodeFileSystem.fsyncSync(descriptor);
-    }
-    finally {
-        NodeFileSystem.closeSync(descriptor);
-    }
-}
-
-// Flushes a directory's names to disk, letting go of a file system that can't flush a directory.
-function flushDirectory(directory: string): void {
-    try {
-        flushPath(directory);
-    }
-    catch(error) {
-        if(isErrorNumberException(error) && typeof error.code === 'string' && directoryFlushRefusals.has(error.code)) {
-            return;
-        }
-        throw error;
-    }
-}
-
-// Writes content through an open descriptor, then sets exact permissions and flushes it to disk when asked.
-function writeThroughDescriptor(
-    descriptor: number,
-    content: string | Uint8Array,
-    options: FileWriteOptionsInterface,
-): void {
-    NodeFileSystem.writeFileSync(descriptor, content);
-    if(options.exactPermissions === true && options.permissions !== undefined) {
-        NodeFileSystem.fchmodSync(descriptor, options.permissions);
-    }
-    if(options.durable === true) {
-        NodeFileSystem.fsyncSync(descriptor);
-    }
-}
-
-/*
- * Writes content into a new file at path through a descriptor, flushing it to disk when durable, and fails `EEXIST`
- * when something is already there. A file it created and couldn't finish is removed, so no one later takes it for a
- * whole one.
- */
-function writeNewFile(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
-    const descriptor = NodeFileSystem.openSync(path, 'wx', options.permissions);
-    let written = false;
-    try {
-        writeThroughDescriptor(descriptor, content, options);
-        written = true;
-    }
-    finally {
-        NodeFileSystem.closeSync(descriptor);
-        if(!written) {
-            NodeFileSystem.rmSync(path, { force: true });
-        }
-    }
-}
-
-/*
- * Writes content over what the file at path holds, or into a new one, through a descriptor of its own, for a write that
- * sets exact permissions or flushes to disk before it answers, and then its directory when durable.
- */
-function writeInPlace(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
-    if(options.onlyIfMissing === true) {
-        writeNewFile(path, content, options);
-    }
-    else {
-        const descriptor = NodeFileSystem.openSync(path, 'w', options.permissions);
-        try {
-            writeThroughDescriptor(descriptor, content, options);
-        }
-        finally {
-            NodeFileSystem.closeSync(descriptor);
-        }
-    }
-    if(options.durable === true) {
-        flushDirectory(Path.directory(path || '.'));
-    }
-}
-
-/*
- * Writes content beside path under a name only this writer holds, the process's id and a random UUID, then renames it
- * over path, or for onlyIfMissing links it there, which fails `EEXIST` when something is already at path. A name shared
- * between writers would let one rename the other's half-written file into place. When durable, the writing file is
- * flushed before it takes path's name and the directory after. The writing file is removed when anything fails.
- */
-function writeAtomically(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
-    const writingPath = `${path}.${String(process.pid)}.${crypto.randomUUID()}.writing`;
-    try {
-        writeNewFile(writingPath, content, options);
-        if(options.onlyIfMissing === true) {
-            NodeFileSystem.linkSync(writingPath, path);
-            NodeFileSystem.rmSync(writingPath, { force: true });
-        }
-        else {
-            NodeFileSystem.renameSync(writingPath, path);
-        }
-        if(options.durable === true) {
-            flushDirectory(Path.directory(path || '.'));
-        }
-    }
-    catch(error) {
-        NodeFileSystem.rmSync(writingPath, { force: true });
-        throw error;
-    }
-}
-
 export const File: FileInterface = {
-    ...AsynchronousFileOperations,
-    readText: function(path: string): FileSystemResultType<{ readonly text: string }> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.readText', 'Read', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            return { outcome: 'Success', text: NodeFileSystem.readFileSync(path, 'utf8') };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', path);
-        }
+    readText: function(path) {
+        return currentFileSystem().file.readText(path);
     },
-    readBytes: function(path: string): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.readBytes', 'Read', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            return { outcome: 'Success', bytes: NodeFileSystem.readFileSync(path) };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', path);
-        }
+    readBytes: function(path) {
+        return currentFileSystem().file.readBytes(path);
     },
-    readByteRange: function(
-        path: string,
-        range: FileByteRangeInterface,
-    ): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
-        refuseBadRange('File.readByteRange', range);
-        const refusal = fileSystemPolicyRefusal('Read', 'File.readByteRange', 'Read', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        let descriptor: number;
-        try {
-            descriptor = NodeFileSystem.openSync(path, 'r');
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', path);
-        }
-        try {
-            return { outcome: 'Success', bytes: readRangeFromDescriptor(descriptor, range) };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', path);
-        }
-        finally {
-            NodeFileSystem.closeSync(descriptor);
-        }
+    readByteRange: function(path, range) {
+        return currentFileSystem().file.readByteRange(path, range);
     },
-    write: function(
-        path: string,
-        content: string | Uint8Array,
-        options?: FileWriteOptionsInterface,
-    ): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.write', 'Write', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        if(options?.createDirectories === true) {
-            try {
-                NodeFileSystem.mkdirSync(Path.directory(path || '.'), { recursive: true });
-            }
-            catch(error) {
-                rethrowIfBug(error);
-                // A recursive mkdir meets `EEXIST` only where a file stands in a directory's place.
-                return fileSystemFailure(error, 'Write', path, {
-                    codeMeanings: { EEXIST: 'NotDirectory', ENOTDIR: 'NotDirectory' },
-                });
-            }
-        }
-        try {
-            if(options?.atomic === true) {
-                writeAtomically(path, content, options);
-            }
-            else if(options?.durable === true || options?.exactPermissions === true) {
-                writeInPlace(path, content, options);
-            }
-            else {
-                NodeFileSystem.writeFileSync(path, content, {
-                    ...(options?.onlyIfMissing === true ? { flag: 'wx' } : {}),
-                    ...(options?.permissions === undefined ? {} : { mode: options.permissions }),
-                });
-            }
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Write', path);
-        }
+    write: function(path, content, options) {
+        return currentFileSystem().file.write(path, content, options);
     },
-    append: function(path: string, content: string | Uint8Array): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.append', 'Append', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.appendFileSync(path, content);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Append', path);
-        }
+    append: function(path, content) {
+        return currentFileSystem().file.append(path, content);
     },
-    exists: function(path: string): boolean {
-        if(fileSystemPolicyRefusal('Read', 'File.exists', 'LookFor', path) !== undefined) {
-            return false;
-        }
-        return NodeFileSystem.existsSync(path);
+    exists: function(path) {
+        return currentFileSystem().file.exists(path);
     },
-    missing: function(path: string): boolean {
-        if(fileSystemPolicyRefusal('Read', 'File.missing', 'LookFor', path) !== undefined) {
-            return true;
-        }
-        return !NodeFileSystem.existsSync(path);
+    missing: function(path) {
+        return currentFileSystem().file.missing(path);
     },
-    isExecutable: function(path: string): boolean {
-        if(fileSystemPolicyRefusal('Read', 'File.isExecutable', 'LookFor', path) !== undefined) {
-            return false;
-        }
-        try {
-            NodeFileSystem.accessSync(path, NodeFileSystem.constants.X_OK);
-            return true;
-        }
-        catch(error) {
-            // access answers a path that isn't there, or can't be run, with a code; anything else is a defect.
-            if(!isErrorNumberException(error) || typeof error.code !== 'string') {
-                throw error;
-            }
-            return false;
-        }
+    isExecutable: function(path) {
+        return currentFileSystem().file.isExecutable(path);
     },
-    status: function(path: string, options?: FileStatusOptionsInterface): FileSystemResultType<FileStatusInterface> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.status', 'ReadStatus', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            const status =
-                options?.followSymbolicLinks === false ? NodeFileSystem.lstatSync(path) : NodeFileSystem.statSync(path);
-            return {
-                outcome: 'Success',
-                type: kindOf(status),
-                ownerUserId: status.uid,
-                ownerGroupId: status.gid,
-                hardLinkCount: status.nlink,
-                sizeInBytes: status.size,
-                accessedAtInMilliseconds: status.atimeMs,
-                modifiedAtInMilliseconds: status.mtimeMs,
-                permissions: status.mode & 0o7777,
-            };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'ReadStatus', path);
-        }
+    status: function(path, options) {
+        return currentFileSystem().file.status(path, options);
     },
-    statusAsynchronously: async function(path, options) {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.statusAsynchronously', 'ReadStatus', path);
-        if(refusal !== undefined) return refusal;
-        try {
-            return identifiedStatusOf(
-                options?.followSymbolicLinks === false
-                    ? await NodeFileSystem.promises.lstat(path, { bigint: true })
-                    : await NodeFileSystem.promises.stat(path, { bigint: true }),
-            );
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'ReadStatus', path);
-        }
+    statusAsynchronously: function(path, options) {
+        return currentFileSystem().file.statusAsynchronously(path, options);
     },
     identifiedStatus: function(path, options) {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.identifiedStatus', 'ReadStatus', path);
-        if(refusal !== undefined) return refusal;
-        try {
-            return identifiedStatusOf(
-                options?.followSymbolicLinks === false
-                    ? NodeFileSystem.lstatSync(path, { bigint: true })
-                    : NodeFileSystem.statSync(path, { bigint: true }),
-            );
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'ReadStatus', path);
-        }
+        return currentFileSystem().file.identifiedStatus(path, options);
     },
-    realPath: function(
-        path: string,
-        options?: FileRealPathOptionsInterface,
-    ): FileSystemResultType<{ readonly realPath: string }> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.realPath', 'Resolve', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            // Node's own realpath walks the path name by name and keeps each as given; the system's asks the disk.
-            const realPath =
-                options?.spelledAsOnDisk === true
-                    ? NodeFileSystem.realpathSync.native(path)
-                    : NodeFileSystem.realpathSync(path);
-            return { outcome: 'Success', realPath };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Resolve', path);
-        }
+    realPath: function(path, options) {
+        return currentFileSystem().file.realPath(path, options);
     },
-    remove: function(path: string): FileSystemResultType<{ readonly removed: boolean }> {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.remove', 'Remove', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.unlinkSync(path);
-            return { outcome: 'Success', removed: true };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            if(isErrorNumberException(error) && (error.code === 'ENOENT' || error.code === 'ENOTDIR')) {
-                return { outcome: 'Success', removed: false };
-            }
-            // unlink answers a directory with `EPERM` on macOS and `EISDIR` on Linux, so what is there decides the kind.
-            if(
-                isErrorNumberException(error) &&
-                (error.code === 'EPERM' || error.code === 'EISDIR') &&
-                kindAt(path) === 'Directory'
-            ) {
-                return fileSystemFailure(error, 'Remove', path, { codeMeanings: { [error.code]: 'IsDirectory' } });
-            }
-            return fileSystemFailure(error, 'Remove', path);
-        }
+    remove: function(path) {
+        return currentFileSystem().file.remove(path);
     },
-    move: function(from: string, to: string): FileSystemResultType {
-        const refusal =
-            fileSystemPolicyRefusal('Write', 'File.move', 'Move', from) ??
-            fileSystemPolicyRefusal('Write', 'File.move', 'Move', to);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.renameSync(from, to);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Move', from, { target: to });
-        }
+    move: function(from, to) {
+        return currentFileSystem().file.move(from, to);
     },
-    copy: function(from: string, to: string, options?: FileCopyOptionsInterface): FileSystemResultType {
-        const refusal =
-            fileSystemPolicyRefusal('Read', 'File.copy', 'Copy', from) ??
-            fileSystemPolicyRefusal('Write', 'File.copy', 'Copy', to);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.copyFileSync(
-                from,
-                to,
-                options?.onlyIfMissing === true ? NodeFileSystem.constants.COPYFILE_EXCL : 0,
-            );
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Copy', from, { target: to });
-        }
+    copy: function(from, to, options) {
+        return currentFileSystem().file.copy(from, to, options);
     },
-    setPermissions: function(path: string, permissions: number): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.setPermissions', 'SetPermissions', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.chmodSync(path, permissions);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'SetPermissions', path);
-        }
+    setPermissions: function(path, permissions) {
+        return currentFileSystem().file.setPermissions(path, permissions);
     },
-    setOwnership: function(path: string, ownerUserId: number, ownerGroupId: number): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.setOwnership', 'SetOwnership', path);
-        if(refusal !== undefined) return refusal;
-        try {
-            NodeFileSystem.chownSync(path, ownerUserId, ownerGroupId);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'SetOwnership', path);
-        }
+    setOwnership: function(path, ownerUserId, ownerGroupId) {
+        return currentFileSystem().file.setOwnership(path, ownerUserId, ownerGroupId);
     },
-    setTimes: function(
-        path: string,
-        times: FileTimesInterface,
-        options?: FileStatusOptionsInterface,
-    ): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.setTimes', 'SetTimes', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            // utimes takes seconds, so a time that isn't a whole or half second may read back off by under a microsecond.
-            const setTimes =
-                options?.followSymbolicLinks === false ? NodeFileSystem.lutimesSync : NodeFileSystem.utimesSync;
-            setTimes(path, times.accessedAtInMilliseconds / 1000, times.modifiedAtInMilliseconds / 1000);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'SetTimes', path);
-        }
+    setTimes: function(path, times, options) {
+        return currentFileSystem().file.setTimes(path, times, options);
     },
-    createSymbolicLink: function(target: string, path: string): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.createSymbolicLink', 'Link', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.symlinkSync(target, path);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Link', path, { target });
-        }
+    createSymbolicLink: function(target, path) {
+        return currentFileSystem().file.createSymbolicLink(target, path);
     },
-    createHardLink: function(existing: string, path: string): FileSystemResultType {
-        // Both ends are judged as writes, since a write through the new name changes the file the existing one names.
-        const refusal =
-            fileSystemPolicyRefusal('Write', 'File.createHardLink', 'Link', existing) ??
-            fileSystemPolicyRefusal('Write', 'File.createHardLink', 'Link', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            NodeFileSystem.linkSync(existing, path);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Link', path, { target: existing });
-        }
+    createHardLink: function(existing, path) {
+        return currentFileSystem().file.createHardLink(existing, path);
     },
-    readSymbolicLink: function(path: string): FileSystemResultType<{ readonly target: string }> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.readSymbolicLink', 'ReadLink', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            return { outcome: 'Success', target: NodeFileSystem.readlinkSync(path) };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            // readlink answers `EINVAL` for a path that is there but isn't a link.
-            return fileSystemFailure(error, 'ReadLink', path, { codeMeanings: { EINVAL: 'Other' } });
-        }
+    readSymbolicLink: function(path) {
+        return currentFileSystem().file.readSymbolicLink(path);
     },
-    flushToDisk: function(path: string): FileSystemResultType {
-        const refusal = fileSystemPolicyRefusal('Write', 'File.flushToDisk', 'Flush', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            flushPath(path);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            if(
-                isErrorNumberException(error) &&
-                typeof error.code === 'string' &&
-                directoryFlushRefusals.has(error.code) &&
-                kindAt(path) === 'Directory'
-            ) {
-                return { outcome: 'Success' };
-            }
-            return fileSystemFailure(error, 'Flush', path);
-        }
+    flushToDisk: function(path) {
+        return currentFileSystem().file.flushToDisk(path);
     },
     setSize: function(path, lengthInBytes) {
-        if(!Number.isSafeInteger(lengthInBytes) || lengthInBytes < 0)
-            throw new RangeError('File.setSize needs a nonnegative integer length');
-        const refusal = fileSystemPolicyRefusal('Write', 'File.setSize', 'Write', path);
-        if(refusal !== undefined) return refusal;
-        try {
-            NodeFileSystem.truncateSync(path, lengthInBytes);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Write', path);
-        }
+        return currentFileSystem().file.setSize(path, lengthInBytes);
     },
-    freeBytes: function(path: string): FileSystemResultType<{ readonly freeBytes: number }> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.freeBytes', 'ReadFreeSpace', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            const volume = NodeFileSystem.statfsSync(path);
-            // bavail leaves out the blocks the system keeps for its superuser, which bfree counts.
-            return { outcome: 'Success', freeBytes: volume.bavail * volume.bsize };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'ReadFreeSpace', path);
-        }
+    freeBytes: function(path) {
+        return currentFileSystem().file.freeBytes(path);
     },
-    identity: function(
-        path: string,
-        options?: FileStatusOptionsInterface,
-    ): FileSystemResultType<{ readonly identity: FileIdentityInterface }> {
-        const refusal = fileSystemPolicyRefusal('Read', 'File.identity', 'ReadStatus', path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            // Read as bigints, since an inode past 2^53 would round as a number and two files could read as one.
-            const status =
-                options?.followSymbolicLinks === false
-                    ? NodeFileSystem.lstatSync(path, { bigint: true })
-                    : NodeFileSystem.statSync(path, { bigint: true });
-            return { outcome: 'Success', identity: { device: status.dev, inode: status.ino } };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'ReadStatus', path);
-        }
+    identity: function(path, options) {
+        return currentFileSystem().file.identity(path, options);
     },
-    writeAsynchronously: async function(
-        path: string,
-        content: string | Uint8Array,
-        options?: FileOpenOptionsInterface & Pick<FileWriteOptionsInterface, 'exactPermissions' | 'durable'>,
-    ): Promise<FileSystemResultType> {
-        const operation = options?.append === true ? 'Append' : 'Write';
-        const refusal = fileSystemPolicyRefusal('Write', 'File.writeAsynchronously', operation, path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        try {
-            if(options?.durable || options?.exactPermissions) {
-                if(options.exactPermissions && options.permissions === undefined) {
-                    throw new BugError('File.writeAsynchronously: exact permissions need a mode');
-                }
-                const handle = await NodeFileSystem.promises.open(path, openFlags(options), options.permissions);
-                try {
-                    if(options.exactPermissions && options.permissions !== undefined)
-                        await handle.chmod(options.permissions);
-                    await handle.writeFile(content);
-                    if(options.durable) await handle.sync();
-                }
-                finally {
-                    await handle.close();
-                }
-                if(options.durable) return await File.flushToDiskAsynchronously(Path.directory(path || '.'));
-                return { outcome: 'Success' };
-            }
-            await NodeFileSystem.promises.writeFile(path, content, {
-                flag: openFlags(options),
-                ...(options?.permissions === undefined ? {} : { mode: options.permissions }),
-            });
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, operation, path);
-        }
+    readTextAsynchronously: function(path) {
+        return currentFileSystem().file.readTextAsynchronously(path);
+    },
+    readBytesAsynchronously: function(path) {
+        return currentFileSystem().file.readBytesAsynchronously(path);
+    },
+    moveAsynchronously: function(from, to) {
+        return currentFileSystem().file.moveAsynchronously(from, to);
+    },
+    createHardLinkAsynchronously: function(existing, path) {
+        return currentFileSystem().file.createHardLinkAsynchronously(existing, path);
+    },
+    removeAsynchronously: function(path) {
+        return currentFileSystem().file.removeAsynchronously(path);
+    },
+    volumeSpaceAsynchronously: function(path) {
+        return currentFileSystem().file.volumeSpaceAsynchronously(path);
+    },
+    setPermissionsAsynchronously: function(path, permissions) {
+        return currentFileSystem().file.setPermissionsAsynchronously(path, permissions);
+    },
+    flushToDiskAsynchronously: function(path) {
+        return currentFileSystem().file.flushToDiskAsynchronously(path);
+    },
+    copyAsynchronously: function(from, to, options) {
+        return currentFileSystem().file.copyAsynchronously(from, to, options);
+    },
+    writeAsynchronously: function(path, content, options) {
+        return currentFileSystem().file.writeAsynchronously(path, content, options);
     },
 };

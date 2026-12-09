@@ -4,10 +4,12 @@
  * environment variable changed or a file written beside itself (see TestSeal.ts).
  *
  * Its file system seal covers only file access through nexus's file-system module (source/file-system/), and only in
- * report mode. Each case and its per-case hooks run under a policy that reads in the project (the nearest .git above
- * the test file) and the case's temporary directories, and writes in its temporary directories; a path outside is
- * logged on the case as "would refuse: ...", never failed. A direct node:fs call, a child process and a native addon
- * are not seen; the nexus files that call node:fs directly are listed in source/file-system/tests/DirectFileSystemUsers.json.
+ * report mode. Each case and its per-case hooks run against the file system in effect, scoped (see
+ * ScopedFileSystem.ts) to a policy that reads in the project (the nearest .git above the test file) and the case's
+ * temporary directories, and writes in its temporary directories; a path outside is logged on the case as
+ * "would refuse: ...", never failed. A case may run its own work against another file system, as one in memory, with
+ * runWithFileSystem. A direct node:fs call, a child process and a native addon are not seen; the nexus files that call
+ * node:fs directly are listed in source/file-system/tests/DirectFileSystemUsers.json.
  *
  * It fails closed. A skip carries its reason, a test group that holds no test case fails, and there is no way to run one
  * test case alone from the file itself, since a committed `only` silently stops every other test; the runner's name filter does
@@ -29,9 +31,11 @@ import { recordIfBug } from '@nexus/source/errors/Bug';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { currentFileSystem, runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
-import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import { runOutsideFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
+import { scopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
 import { randomIntegerBelow } from '@nexus/source/security/random/Random';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
@@ -891,8 +895,11 @@ function registerCase(
                     },
                     function() {
                         return runningTest.run(running, function() {
-                            return runWithFileSystemPolicy(
-                                caseFileSystemPolicy(name, testFile, testContext),
+                            return runWithFileSystem(
+                                scopedFileSystem(
+                                    currentFileSystem(),
+                                    caseFileSystemPolicy(name, testFile, testContext),
+                                ),
                                 function() {
                                     return body(testContext);
                                 },
@@ -1147,7 +1154,10 @@ function beforeEach(hook: TestHookType): void {
     }
     const hookFile = callSite()?.path;
     NodeTest.beforeEach(async function(nodeTestContext) {
-        await runWithFileSystemPolicy(hookFileSystemPolicy(nodeTestContext, hookFile), hook);
+        await runWithFileSystem(
+            scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, hookFile)),
+            hook,
+        );
     });
 }
 
@@ -1164,7 +1174,11 @@ function afterEach(hook: TestHookType): void {
         NodeTest.afterEach(async function(nodeTestContext) {
             const firstError = await runHooksInReverse(
                 hooks.map(function(each) {
-                    return () => runWithFileSystemPolicy(hookFileSystemPolicy(nodeTestContext, each.file), each.hook);
+                    return () =>
+                        runWithFileSystem(
+                            scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, each.file)),
+                            each.hook,
+                        );
                 }),
             );
             if(firstError !== undefined) {

@@ -5,6 +5,7 @@ Review for #fc04jxn, covering the Nexus checkout inside Loom. The inventory incl
 ## Applied in this checkout
 
 - File operations have five owners. `File` reads or changes a whole path. `FileStream` reads in pieces or holds an open reader, writer or appender. `FilePipe` owns named pipes, `FileDescriptor` owns descriptor interoperability and `FileWatch` owns watches. Each native object has a public interface. [Filesystem modules](../source/file-system)
+- Each of those owners, with `Directory`, is a door to the file system the work is in. `currentFileSystem()` answers the one `runWithFileSystem` handed the work, or `NativeFileSystem` outside every run. `memoryFileSystem(seed)` holds files in memory and answers as the disk does. `scopedFileSystem(inner, policy)` is the test's seal: the runner hands each case one over the file system in effect. No call site changes. [File system](../source/file-system/FileSystem.ts)
 - `FileHash.hash(path, options)` uses a reader supplied to `fileHashOver`. A failed later read returns the same failure and never publishes a partial hash. [File hash](../source/encoding/hashing/FileHash.ts)
 - `StreamCompression.compress(source, destination, options)` and `.decompress(...)` process I/O endpoints. Use `streamCompressionOver(files)` to supply the filesystem for path endpoints. A caller can provide chunks and a sink without any filesystem access. Whole-buffer `compress` and `decompress` remain plain exports. [Streaming compression](../source/encoding/compression/StreamCompression.ts)
 
@@ -57,7 +58,7 @@ The file and compression moves above were agreed. Public names in the other prop
 
 ## Inventory
 
-The review covers 343 production modules in this checkout. The entries below identify the files included in the walk. Test files and fixture directories are excluded from this count.
+The review covers 353 production modules in this checkout. The entries below identify the files included in the walk. Test files and fixture directories are excluded from this count.
 
 <details>
 <summary>Modules by directory</summary>
@@ -75,7 +76,7 @@ The review covers 343 production modules in this checkout. The entries below ide
 - `source/errors/` (6) `Assert.ts`, `BaseErrorSerializer.ts`, `Bug.ts`, `ErrorNumberException.ts`, `Outcome.ts`, `ThrownValue.ts`
 - `source/errors/types/` (1) `BaseErrorData.ts`
 - `source/events/` (2) `EventEmitter.ts`, `EventHub.ts`
-- `source/file-system/` (12) `AsynchronousFileOperations.ts`, `Directory.ts`, `File.ts`, `FileDescriptor.ts`, `FileHandleOperations.ts`, `FilePipe.ts`, `FileStream.ts`, `FileSystemPolicy.ts`, `FileSystemResult.ts`, `FileWatch.ts`, `FreeFilePath.ts`, `Path.ts`
+- `source/file-system/` (22) `AsynchronousFileOperations.ts`, `Directory.ts`, `File.ts`, `FileDescriptor.ts`, `FileHandleOperations.ts`, `FilePipe.ts`, `FileStream.ts`, `FileSystem.ts`, `FileSystemPolicy.ts`, `FileSystemResult.ts`, `FileWatch.ts`, `FreeFilePath.ts`, `MemoryFileSystem.ts`, `NativeDirectory.ts`, `NativeFile.ts`, `NativeFileDescriptor.ts`, `NativeFilePipe.ts`, `NativeFileStream.ts`, `NativeFileSystem.ts`, `NativeFileWatch.ts`, `Path.ts`, `ScopedFileSystem.ts`
 - `source/files/` (7) `FileTypeValidator.ts`, `FileValidatorSelection.ts`, `ImageValidator.ts`, `MagicBytes.ts`, `MimeType.ts`, `PdfValidator.ts`, `VideoValidator.ts`
 - `source/geography/` (3) `Countries.ts`, `Geography.ts`, `UnitedStates.ts`
 - `source/localization/` (2) `LocaleOptions.ts`, `Locales.ts`

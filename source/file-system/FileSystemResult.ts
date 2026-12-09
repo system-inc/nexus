@@ -228,6 +228,25 @@ function failureKindOfCode(code: string): FileSystemFailureKindType {
 }
 
 /*
+ * The failure a system error code means for the call, its kind read from the code, as a file system that keeps no disk,
+ * the memory one, answers what the disk would for the same call.
+ */
+export function fileSystemFailureOfCode(
+    code: string,
+    operation: FileSystemOperationType,
+    path: string,
+    options?: FileSystemFailureOptionsInterface,
+): FileSystemFailureInterface {
+    return fileSystemFailureOf({
+        failure: options?.codeMeanings?.[code] ?? failureKindOfCode(code),
+        code,
+        operation,
+        path,
+        ...(options?.target === undefined ? {} : { target: options.target }),
+    });
+}
+
+/*
  * The failure a thrown system error means for the call: only an error that passes isErrorNumberException with a string
  * code becomes a value, its kind read from the code. Anything else thrown, an AssertionError or an error with no code,
  * is a bug, so it is thrown on.
@@ -241,11 +260,5 @@ export function fileSystemFailure(
     if(!isErrorNumberException(error) || typeof error.code !== 'string') {
         throw error;
     }
-    return fileSystemFailureOf({
-        failure: options?.codeMeanings?.[error.code] ?? failureKindOfCode(error.code),
-        code: error.code,
-        operation,
-        path,
-        ...(options?.target === undefined ? {} : { target: options.target }),
-    });
+    return fileSystemFailureOfCode(error.code, operation, path, options);
 }

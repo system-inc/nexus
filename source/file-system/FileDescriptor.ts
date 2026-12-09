@@ -1,14 +1,12 @@
-// File descriptors passed to native calls or inherited by a child. The caller owns a successful open and closes it.
-
-// Dependencies - Node
-import * as NodeFileSystem from 'node:fs';
+/*
+ * File descriptors passed to native calls or inherited by a child. The caller owns a successful open and closes it.
+ * FileDescriptor is a door: each call goes to the file system this work is in (see FileSystem.ts).
+ */
 
 // Dependencies - Nexus
-import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import type { FileOpenOptionsInterface, IdentifiedFileStatusInterface } from '@nexus/source/file-system/File';
-import { bytesOf, descriptorStatus, openFlags } from '@nexus/source/file-system/FileHandleOperations';
-import { fileSystemPolicyRefusal } from '@nexus/source/file-system/FileSystemPolicy';
-import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 
 export type FileDescriptorAccessType = 'Read' | 'ReadWrite' | 'Create' | 'CreateExclusive' | 'Append';
 
@@ -19,16 +17,6 @@ export interface FileDescriptorOpenOptionsInterface {
     readonly withoutBlocking?: boolean;
     readonly permissions?: number;
 }
-
-const flags = NodeFileSystem.constants;
-
-const accessFlags: Readonly<Record<FileDescriptorAccessType, number>> = {
-    Read: flags.O_RDONLY,
-    ReadWrite: flags.O_RDWR,
-    Create: flags.O_WRONLY | flags.O_CREAT | flags.O_TRUNC,
-    CreateExclusive: flags.O_WRONLY | flags.O_CREAT | flags.O_EXCL,
-    Append: flags.O_WRONLY | flags.O_CREAT | flags.O_APPEND,
-};
 
 export interface FileDescriptorInterface {
     readonly open: (
@@ -66,122 +54,34 @@ export interface FileDescriptorInterface {
     readonly close: (descriptor: number) => FileSystemResultType;
 }
 
-// How a failure names a descriptor, where a file's names its path.
-function descriptorName(descriptor: number): string {
-    return `descriptor ${String(descriptor)}`;
-}
-
 export const FileDescriptor: FileDescriptorInterface = {
-    open(
-        path: string,
-        options: FileDescriptorOpenOptionsInterface,
-    ): FileSystemResultType<{ readonly descriptor: number }> {
-        const operation = options.access === 'Read' ? 'Read' : 'Write';
-        const readRefusal =
-            options.access === 'ReadWrite'
-                ? fileSystemPolicyRefusal('Read', 'FileDescriptor.open', 'Read', path)
-                : undefined;
-        const refusal = readRefusal ?? fileSystemPolicyRefusal(operation, 'FileDescriptor.open', operation, path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        const access =
-            accessFlags[options.access] |
-            (options.directoryOnly === true ? flags.O_DIRECTORY : 0) |
-            (options.followSymbolicLinks === false ? flags.O_NOFOLLOW : 0) |
-            (options.withoutBlocking === true ? flags.O_NONBLOCK : 0);
-        try {
-            return { outcome: 'Success', descriptor: NodeFileSystem.openSync(path, access, options.permissions) };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, operation, path);
-        }
+    open: function(path, options) {
+        return currentFileSystem().descriptor.open(path, options);
     },
     openForChild: function<Started>(
         path: string,
         start: (descriptor: number) => Started,
         options?: FileOpenOptionsInterface,
     ): FileSystemResultType<{ readonly started: Started }> {
-        const operation = options?.append === true ? 'Append' : 'Write';
-        const refusal = fileSystemPolicyRefusal('Write', 'FileDescriptor.openForChild', operation, path);
-        if(refusal !== undefined) {
-            return refusal;
-        }
-        let descriptor: number;
-        try {
-            descriptor = NodeFileSystem.openSync(path, openFlags(options), options?.permissions);
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, operation, path);
-        }
-        try {
-            return { outcome: 'Success', started: start(descriptor) };
-        }
-        finally {
-            NodeFileSystem.closeSync(descriptor);
-        }
+        return currentFileSystem().descriptor.openForChild(path, start, options);
     },
-    status: function(descriptor: number): FileSystemResultType<IdentifiedFileStatusInterface> {
-        try {
-            return descriptorStatus(descriptor);
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'ReadStatus', descriptorName(descriptor));
-        }
+    status: function(descriptor) {
+        return currentFileSystem().descriptor.status(descriptor);
     },
     // Reads at the descriptor's current offset, advancing it by the number of bytes actually read.
-    readInto(descriptor: number, bytes: Uint8Array): FileSystemResultType<{ readonly bytesRead: number }> {
-        try {
-            const bytesRead = NodeFileSystem.readSync(descriptor, bytes, 0, bytes.length, null);
-            return { outcome: 'Success', bytesRead };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', `descriptor ${descriptor}`);
-        }
+    readInto: function(descriptor, bytes) {
+        return currentFileSystem().descriptor.readInto(descriptor, bytes);
     },
-    readBytes: function(descriptor: number): FileSystemResultType<{ readonly bytes: Uint8Array<ArrayBuffer> }> {
-        try {
-            return { outcome: 'Success', bytes: NodeFileSystem.readFileSync(descriptor) };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Read', descriptorName(descriptor));
-        }
+    readBytes: function(descriptor) {
+        return currentFileSystem().descriptor.readBytes(descriptor);
     },
-    write: function(
-        descriptor: number,
-        content: string | Uint8Array,
-    ): FileSystemResultType<{ readonly writtenBytes: number }> {
-        try {
-            return { outcome: 'Success', writtenBytes: NodeFileSystem.writeSync(descriptor, bytesOf(content)) };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Write', descriptorName(descriptor));
-        }
+    write: function(descriptor, content) {
+        return currentFileSystem().descriptor.write(descriptor, content);
     },
-    setPermissions(descriptor: number, permissions: number): FileSystemResultType {
-        try {
-            NodeFileSystem.fchmodSync(descriptor, permissions);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'SetPermissions', `descriptor ${descriptor}`);
-        }
+    setPermissions: function(descriptor, permissions) {
+        return currentFileSystem().descriptor.setPermissions(descriptor, permissions);
     },
-    close(descriptor: number): FileSystemResultType {
-        try {
-            NodeFileSystem.closeSync(descriptor);
-            return { outcome: 'Success' };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return fileSystemFailure(error, 'Close', `descriptor ${descriptor}`);
-        }
+    close: function(descriptor) {
+        return currentFileSystem().descriptor.close(descriptor);
     },
 };
