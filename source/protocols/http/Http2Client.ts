@@ -31,16 +31,13 @@ import {
     type HttpRequestTextResultType,
     requestFailure,
 } from '@nexus/source/protocols/http/HttpRequest';
-import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/socket/Socket';
 import { socketCodeWords } from '@nexus/source/protocols/socket/SocketFailure';
+import {
+    type SocketTlsOptionsInterface,
+    socketTlsTrust,
+    type SocketTlsTrustInterface,
+} from '@nexus/source/protocols/socket/SocketTls';
 import { parseUrl } from '@nexus/source/protocols/url/Url';
-
-/*
- * How an https origin's server is trusted: the system's authorities unless certificateAuthorities names others, its
- * certificate made out to serverName or else the origin's host. Socket's pin and its trust of any certificate are left
- * out, since a service spoken to over HTTP/2 holds a certificate an authority signed.
- */
-export type Http2TlsOptionsType = Pick<SocketTlsOptionsInterface, 'serverName' | 'certificateAuthorities'>;
 
 export interface Http2ConnectOptionsInterface {
     // How long connecting may take, the TLS handshake included; the connection is closed when it passes. Absent is the
@@ -48,8 +45,11 @@ export interface Http2ConnectOptionsInterface {
     readonly timeoutInMilliseconds?: number;
     // Stops connecting, or closes the connection once open, when aborted.
     readonly stop?: AbortSignal;
-    // How an https origin's server is trusted; given for an http origin, it is the caller's defect.
-    readonly tls?: Http2TlsOptionsType;
+    /*
+     * How an https origin's server is trusted, as Socket's tls option says: absent is the system's authorities and a
+     * certificate made out to the origin's host. Given for an http origin, it is the caller's defect.
+     */
+    readonly tls?: SocketTlsOptionsInterface;
 }
 
 export type Http2RequestMethodType = Exclude<HttpMethodKindType, 'ALL'>;
@@ -125,7 +125,8 @@ export interface Http2ClientInterface {
     /**
      * Connects to the origin, an https URL, or an http one spoken to over HTTP/2 from its first byte, and answers the
      * connection once it is open; a URL's path is left out. Fails as requestText does before an answer begins:
-     * InvalidUrl, Unreachable (an untrusted certificate among its codes), TimedOut and Stopped.
+     * InvalidUrl, Unreachable (an untrusted certificate among its codes, and a certificate not the one pinned, which
+     * has no code, in its message), TimedOut and Stopped.
      *
      * @example
      * const connected = await Http2Client.connect('https://api.push.apple.com', { timeoutInMilliseconds: 10_000 });
@@ -217,21 +218,21 @@ function headersOf(answered: NodeHttp2.IncomingHttpHeaders): Headers {
  * here so close can end it: a session that has gone away gracefully, as after a `GOAWAY`, only ends its side of the
  * socket and waits for the server to end the other, which a server that never does leaves open.
  */
-function socketTo(url: URL, tls: Http2TlsOptionsType | undefined): NodeNet.Socket {
+function socketTo(url: URL, tlsTrust: SocketTlsTrustInterface | undefined): NodeNet.Socket {
     // An IPv6 host is written in brackets in a URL, and connected to without them.
     const host = url.hostname.replace(/^\[(.*)\]$/u, '$1');
     const port = Number(url.port === '' ? (url.protocol === 'https:' ? 443 : 80) : url.port);
-    if(url.protocol !== 'https:') {
+    if(tlsTrust === undefined) {
         return NodeNet.connect({ host, port });
     }
-    // A name is sent in the handshake, never an address, which TLS's server name can't hold.
-    const serverName = tls?.serverName ?? (NodeNet.isIP(host) === 0 ? host : undefined);
+    // A name is sent in the handshake, never an address, which TLS's server name can't hold; the trust's own
+    // serverName, when given, takes its place.
     return NodeTls.connect({
         host,
         port,
         ALPNProtocols: ['h2'],
-        ...(serverName === undefined ? {} : { servername: serverName }),
-        ...(tls?.certificateAuthorities === undefined ? {} : { ca: [...tls.certificateAuthorities] }),
+        ...(NodeNet.isIP(host) === 0 ? { servername: host } : {}),
+        ...tlsTrust.connectionOptions,
     });
 }
 
@@ -454,10 +455,17 @@ function connectionOver(
     };
 }
 
-// Opens a session to the URL's origin, answering the connection once it is open, or why it isn't.
-function openSession(url: URL, options: Http2ConnectOptionsInterface): Promise<Http2ConnectResultType> {
+/*
+ * Opens a session to the URL's origin, over TLS trusting as tlsTrust says when it is given, answering the connection
+ * once it is open, or why it isn't.
+ */
+function openSession(
+    url: URL,
+    tlsTrust: SocketTlsTrustInterface | undefined,
+    options: Http2ConnectOptionsInterface,
+): Promise<Http2ConnectResultType> {
     const target = url.origin;
-    const socket = socketTo(url, options.tls);
+    const socket = socketTo(url, tlsTrust);
     const session = NodeHttp2.connect(target, {
         createConnection: function() {
             return socket;
@@ -482,6 +490,18 @@ function openSession(url: URL, options: Http2ConnectOptionsInterface): Promise<H
             resolve(result);
         }
         function connected(): void {
+            /*
+             * A pin is checked once the handshake is done, before any request can be asked over the session; the
+             * session's own opening, its preface and settings, has gone to the server by then and carries nothing of
+             * the caller's.
+             */
+            if(tlsTrust !== undefined && socket instanceof NodeTls.TLSSocket) {
+                const untrustedWords = tlsTrust.untrustedWords(socket);
+                if(untrustedWords !== undefined) {
+                    settle(requestFailure('Unreachable', target, { words: untrustedWords }));
+                    return;
+                }
+            }
             settle({ outcome: 'Success', connection: connectionOver(session, socket, target, options) });
         }
         function failed(error: unknown): void {
@@ -521,11 +541,13 @@ async function connect(
     if(options.tls !== undefined && parsed.url.protocol !== 'https:') {
         throw new TypeError(`tls is for an https origin, and ${target} is not one`);
     }
+    // Built before connecting, so trust that can't mean anything throws with nothing open.
+    const tlsTrust = parsed.url.protocol === 'https:' ? socketTlsTrust(options.tls ?? {}) : undefined;
     if(options.stop?.aborted === true) {
         return requestFailure('Stopped', target, {});
     }
     // Awaited here so a refusal above rejects, as a caller awaiting the connect expects, rather than throws.
-    const connected = await openSession(parsed.url, options);
+    const connected = await openSession(parsed.url, tlsTrust, options);
     return connected;
 }
 

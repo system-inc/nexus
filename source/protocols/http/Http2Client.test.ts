@@ -93,6 +93,8 @@ interface ServedInterface {
     readonly origin: string;
     readonly sessions: Set<NodeHttp2.ServerHttp2Session>;
     readonly certificate: string;
+    // The certificate's SHA-256 fingerprint, as TLS writes it, for the cases that pin it.
+    readonly fingerprint: string;
 }
 
 // Starts an HTTP/2 server on loopback, over TLS unless asked for cleartext, closed with every session once the case ends.
@@ -130,7 +132,12 @@ async function serve(testContext: TestContext, cleartext = false): Promise<Serve
         throw new Error('the server is not listening on a port');
     }
     const scheme = cleartext ? 'http' : 'https';
-    return { origin: `${scheme}://127.0.0.1:${String(address.port)}`, sessions, certificate: made.certificate };
+    return {
+        origin: `${scheme}://127.0.0.1:${String(address.port)}`,
+        sessions,
+        certificate: made.certificate,
+        fingerprint: made.fingerprint,
+    };
 }
 
 // A server on loopback that takes each connection and never speaks, so a TLS handshake with it never finishes.
@@ -178,6 +185,58 @@ Test.group('connect', function() {
         Assert.equal(result.failure, 'Unreachable');
         Assert.equal(result.code, 'DEPTH_ZERO_SELF_SIGNED_CERT');
     });
+
+    Test.case('trusts the certificate pinned, and no other', async function(testContext) {
+        const served = await serve(testContext);
+        const pinned = requireSuccessOutcome(
+            await Http2Client.connect(served.origin, {
+                timeoutInMilliseconds: 5_000,
+                tls: { pinnedCertificateSha256: served.fingerprint.replaceAll(':', '').toLowerCase() },
+            }),
+        );
+        testContext.afterTest(pinned.connection.close);
+        Assert.has(await pinned.connection.requestText('/text'), { outcome: 'Success', text: 'hello ✓' });
+        const other = await Http2Client.connect(served.origin, {
+            timeoutInMilliseconds: 5_000,
+            tls: { pinnedCertificateSha256: '00'.repeat(32) },
+        });
+        Assert.failed(other, {
+            message: `cannot reach ${served.origin}: its certificate is not the one pinned (${served.fingerprint})`,
+        });
+        Assert.equal(other.failure, 'Unreachable');
+    });
+
+    Test.case('trusts any certificate when told why', async function(testContext) {
+        const served = await serve(testContext);
+        const connected = requireSuccessOutcome(
+            await Http2Client.connect(served.origin, {
+                timeoutInMilliseconds: 5_000,
+                tls: { trustAnyCertificateBecause: 'the case made the certificate itself' },
+            }),
+        );
+        testContext.afterTest(connected.connection.close);
+        Assert.has(await connected.connection.requestText('/text'), { outcome: 'Success', text: 'hello ✓' });
+    });
+
+    Test.case(
+        'throws for trust given two ways, an empty reason, or a fingerprint of the wrong length',
+        async function(testContext) {
+            const served = await serve(testContext);
+            await Assert.rejects(
+                Http2Client.connect(served.origin, {
+                    tls: { certificateAuthorities: [served.certificate], trustAnyCertificateBecause: 'why' },
+                }),
+                { name: 'TypeError' },
+            );
+            await Assert.rejects(Http2Client.connect(served.origin, { tls: { trustAnyCertificateBecause: ' ' } }), {
+                name: 'TypeError',
+            });
+            await Assert.rejects(Http2Client.connect(served.origin, { tls: { pinnedCertificateSha256: 'ab:cd' } }), {
+                name: 'RangeError',
+            });
+            Assert.equal(served.sessions.size, 0, 'nothing was opened');
+        },
+    );
 
     Test.case('answers Unreachable for a port nothing listens on, naming only the origin', async function() {
         // A port taken and let go, which nothing listens on once its server has closed.

@@ -27,9 +27,10 @@ import {
     type HttpRequestTextResultType,
     requestFailure,
 } from '@nexus/source/protocols/http/HttpRequest';
-import { Socket, type SocketTlsOptionsInterface } from '@nexus/source/protocols/socket/Socket';
+import { Socket } from '@nexus/source/protocols/socket/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import { socketCodeWords, type SocketFailureInterface } from '@nexus/source/protocols/socket/SocketFailure';
+import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/socket/SocketTls';
 import { parseUrl } from '@nexus/source/protocols/url/Url';
 
 export type HttpDeviceRequestMethodType = Exclude<HttpMethodKindType, 'ALL'>;

@@ -36,29 +36,7 @@ import {
     socketFailureOfError,
     type SocketResultType,
 } from '@nexus/source/protocols/socket/SocketFailure';
-
-/*
- * How a connection over TLS trusts the server, which it checks before connect answers. With none of the three ways
- * below, the system's authorities are trusted and the certificate must be for the name connected to, as a browser
- * checks it. At most one of the three may be given, since each replaces the default's check of the chain.
- */
-export interface SocketTlsOptionsInterface {
-    // The name the certificate must be made out to, sent in the handshake too; absent is the host connected to.
-    readonly serverName?: string;
-    // Authorities, as PEM text, trusted in place of the system's, for a server whose certificate a private one signed.
-    readonly certificateAuthorities?: readonly string[];
-    /*
-     * The SHA-256 fingerprint of the one certificate to accept, in hexadecimal, its pairs separated by colons or not:
-     * for a device that signs its own certificate. The fingerprint is the whole trust, so the chain, the name and the
-     * dates go unchecked, and any other certificate answers Untrusted.
-     */
-    readonly pinnedCertificateSha256?: string;
-    /*
-     * Accepts any certificate, saying why: for a device whose certificate changes and can't be pinned. The connection
-     * is encrypted and trusts no one, so the reason is refused empty, as a skipped test's is, for the next reader.
-     */
-    readonly trustAnyCertificateBecause?: string;
-}
+import { type SocketTlsOptionsInterface, socketTlsTrust } from '@nexus/source/protocols/socket/SocketTls';
 
 export interface SocketConnectOptionsInterface {
     // How long connecting may take, the TLS handshake included; the socket is destroyed when it passes. Absent is the
@@ -245,46 +223,6 @@ function refuseUnlessConnectable(address: SocketAddressType): void {
     refuseUnlessPort(address.port, 1);
 }
 
-// A fingerprint as Node writes one, its pairs in capitals separated by colons, or undefined for text that isn't one.
-function fingerprintAsNodeWritesIt(fingerprint: string): string | undefined {
-    const hexadecimal = fingerprint.replaceAll(':', '').toUpperCase();
-    if(!/^[0-9A-F]{64}$/u.test(hexadecimal)) {
-        return undefined;
-    }
-    return hexadecimal.match(/../gu)?.join(':');
-}
-
-// What node:tls is told to trust, for the options given, each refused when it can't mean anything.
-function tlsTrustOptions(tls: SocketTlsOptionsInterface): NodeTls.ConnectionOptions {
-    const ways = [tls.certificateAuthorities, tls.pinnedCertificateSha256, tls.trustAnyCertificateBecause].filter(
-        function(way) {
-            return way !== undefined;
-        },
-    );
-    if(ways.length > 1) {
-        throw new TypeError(
-            'give at most one of certificateAuthorities, pinnedCertificateSha256 and trustAnyCertificateBecause',
-        );
-    }
-    if(tls.trustAnyCertificateBecause !== undefined && tls.trustAnyCertificateBecause.trim() === '') {
-        throw new TypeError('trustAnyCertificateBecause says why, so it must not be empty');
-    }
-    if(
-        tls.pinnedCertificateSha256 !== undefined &&
-        fingerprintAsNodeWritesIt(tls.pinnedCertificateSha256) === undefined
-    ) {
-        throw new RangeError(
-            `pinnedCertificateSha256 must be 32 bytes in hexadecimal, not '${tls.pinnedCertificateSha256}'`,
-        );
-    }
-    return {
-        ...(tls.serverName === undefined ? {} : { servername: tls.serverName }),
-        ...(tls.certificateAuthorities === undefined ? {} : { ca: [...tls.certificateAuthorities] }),
-        // A pin is checked here once the handshake is done, so node:tls is told to let the chain through to it.
-        rejectUnauthorized: tls.pinnedCertificateSha256 === undefined && tls.trustAnyCertificateBecause === undefined,
-    };
-}
-
 // Connects as connect does, under a deadline as well when converse gives one, which answers TimedOut, and answers the
 // connection with the promise of the limit that ends it.
 function connectWithin(
@@ -295,7 +233,7 @@ function connectWithin(
     refuseUnlessConnectable(address);
     refuseUnlessSocketTimeout(options.timeoutInMilliseconds);
     const tls = options.tls === true ? {} : options.tls;
-    const tlsOptions = tls === undefined ? undefined : tlsTrustOptions(tls);
+    const tlsTrust = tls === undefined ? undefined : socketTlsTrust(tls);
     const addressWords = socketAddressWords(address);
     const stoppedFailure = socketFailure('Stopped', `connecting to ${addressWords} was stopped`);
     if(options.stop?.aborted === true) {
@@ -304,9 +242,9 @@ function connectWithin(
     const netOptions = 'path' in address ? { path: address.path } : { host: address.host, port: address.port };
     return new Promise(function(resolve) {
         const socket =
-            tlsOptions === undefined
+            tlsTrust === undefined
                 ? NodeNet.createConnection(netOptions)
-                : NodeTls.connect({ ...netOptions, ...tlsOptions });
+                : NodeTls.connect({ ...netOptions, ...tlsTrust.connectionOptions });
         /*
          * Set on the socket rather than given as connect's option, which tls.connect doesn't pass on: Node holds it
          * until the socket connects, then sets it on the connection, beneath TLS's when there is one.
@@ -314,7 +252,7 @@ function connectWithin(
         if(options.noDelay === true && !('path' in address)) {
             socket.setNoDelay(true);
         }
-        const readyEvent = tlsOptions === undefined ? 'connect' : 'secureConnect';
+        const readyEvent = tlsTrust === undefined ? 'connect' : 'secureConnect';
         let timer: ReturnType<typeof setTimeout> | undefined;
 
         function settle(result: SocketResultType<SocketConnectionOpenedInterface>): void {
@@ -342,16 +280,10 @@ function connectWithin(
             settle(socketFailure('TimedOut', `cannot connect to ${addressWords} in time`));
         }
         function connected(): void {
-            const pin = tls?.pinnedCertificateSha256;
-            if(pin !== undefined && socket instanceof NodeTls.TLSSocket) {
-                const fingerprint = socket.getPeerCertificate().fingerprint256;
-                if(fingerprint !== fingerprintAsNodeWritesIt(pin)) {
-                    settle(
-                        socketFailure(
-                            'Untrusted',
-                            `cannot connect to ${addressWords}: its certificate is not the one pinned (${fingerprint})`,
-                        ),
-                    );
+            if(tlsTrust !== undefined && socket instanceof NodeTls.TLSSocket) {
+                const untrustedWords = tlsTrust.untrustedWords(socket);
+                if(untrustedWords !== undefined) {
+                    settle(socketFailure('Untrusted', `cannot connect to ${addressWords}: ${untrustedWords}`));
                     return;
                 }
             }
