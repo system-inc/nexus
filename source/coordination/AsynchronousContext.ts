@@ -52,3 +52,10 @@ export class AsynchronousContext<Value> {
         return this.storage.run(undefined, work);
     }
 }
+
+// Captures the current asynchronous contexts so a callback invoked later runs with the same capabilities as its caller.
+export function bindAsynchronousContext<Arguments extends unknown[], Result>(
+    work: (...callbackArguments: Arguments) => Result,
+): (...callbackArguments: Arguments) => Result {
+    return NativeAsynchronousLocalStorage === undefined ? work : NativeAsynchronousLocalStorage.bind(work);
+}
