@@ -183,7 +183,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     let nextInode = 1n;
 
     const newDirectory = function(permissions: number): MemoryDirectoryInterface {
-        const now = currentClock().now();
+        const now = currentClock().nowInMilliseconds();
         return {
             type: 'Directory',
             inode: nextInode++,
@@ -195,7 +195,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     };
 
     const newFile = function(bytes: Uint8Array<ArrayBuffer>, permissions: number): MemoryFileInterface {
-        const now = currentClock().now();
+        const now = currentClock().nowInMilliseconds();
         return {
             type: 'File',
             inode: nextInode++,
@@ -212,7 +212,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     // Marks an entry of this tree changed now.
     const touch = function(entry: MemoryEntryType): void {
         // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the entry is this file system's own tree, which no caller outside it holds
-        entry.modifiedAtInMilliseconds = currentClock().now();
+        entry.modifiedAtInMilliseconds = currentClock().nowInMilliseconds();
     };
 
     // The path made absolute from the root, with every . and .. resolved.
@@ -336,7 +336,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
         if(found.entry.type === 'Directory') {
             return { outcome: 'Failure', code: 'EISDIR' };
         }
-        found.entry.accessedAtInMilliseconds = currentClock().now();
+        found.entry.accessedAtInMilliseconds = currentClock().nowInMilliseconds();
         return { outcome: 'Success', file: found.entry };
     };
 
@@ -526,7 +526,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
             }
         };
         walk(found.entry, '');
-        found.entry.accessedAtInMilliseconds = currentClock().now();
+        found.entry.accessedAtInMilliseconds = currentClock().nowInMilliseconds();
         return { outcome: 'Success', entries: entries.sort(byEntryName) };
     };
 

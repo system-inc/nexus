@@ -260,16 +260,21 @@ export function webSocketRejectionStatus(failure: {
 export async function readWebSocketHttpHead(
     connection: SocketConnectionInterface,
     addressWords: string,
-    deadline: number | undefined,
+    deadlineInMilliseconds: number | undefined,
 ): Promise<{ readonly outcome: 'Success'; readonly head: WebSocketHttpHeadInterface } | SocketFailureInterface> {
     let startLine: string | undefined;
     const headers = new Headers();
     for(let lineCount = 0; lineCount < headLinesMost; lineCount++) {
         const read = await connection.readLine({
             maximumBytes: headLineBytesMost,
-            ...(deadline === undefined
+            ...(deadlineInMilliseconds === undefined
                 ? {}
-                : { timeoutInMilliseconds: Math.max(0, deadline - currentClock().elapsed()) }),
+                : {
+                      timeoutInMilliseconds: Math.max(
+                          0,
+                          deadlineInMilliseconds - currentClock().elapsedInMilliseconds(),
+                      ),
+                  }),
         });
         if(read.outcome === 'Failure') {
             return read;

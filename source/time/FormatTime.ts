@@ -318,7 +318,7 @@ export function timeFromNow(
     localeCode = 'en',
     options?: { twoUnits?: boolean },
 ): string {
-    const delta = currentClock().now() - millisecondsSinceUnixEpoch;
+    const delta = currentClock().nowInMilliseconds() - millisecondsSinceUnixEpoch;
     const isPast = delta > 0;
     const abs = Math.abs(delta);
 
@@ -853,7 +853,7 @@ export function formatDate(date: Date, format: TimeFormatType, localeCode: strin
         case 'TimeFromNowCasual':
             return timeFromNowCasual(date);
         case 'TimeDuration':
-            return timeDuration(currentClock().now() - date.getTime());
+            return timeDuration(currentClock().nowInMilliseconds() - date.getTime());
     }
 }
 

@@ -221,11 +221,18 @@ export function openWebSocketConnection(
      */
     async function readFrameBytes(
         count: number,
-        deadline: number | undefined,
+        deadlineInMilliseconds: number | undefined,
     ): Promise<Uint8Array | 'Ended' | WebSocketFailureInterface> {
         const read = await socketConnection.readBytes(
             count,
-            deadline === undefined ? {} : { timeoutInMilliseconds: Math.max(0, deadline - currentClock().elapsed()) },
+            deadlineInMilliseconds === undefined
+                ? {}
+                : {
+                      timeoutInMilliseconds: Math.max(
+                          0,
+                          deadlineInMilliseconds - currentClock().elapsedInMilliseconds(),
+                      ),
+                  },
         );
         if(read.outcome === 'Failure') {
             return read.failure === 'TimedOut' && failure === undefined ? read : failWith(read);
@@ -241,10 +248,10 @@ export function openWebSocketConnection(
 
     // The next frame, its payload unmasked, or the end when the peer closed the connection between frames, or a failure.
     async function nextFrame(
-        deadline: number | undefined,
+        deadlineInMilliseconds: number | undefined,
     ): Promise<WebSocketFrameInterface | 'Ended' | WebSocketFailureInterface> {
         if(firstTwoBytes === undefined) {
-            const read = await readFrameBytes(2, deadline);
+            const read = await readFrameBytes(2, deadlineInMilliseconds);
             if(!(read instanceof Uint8Array)) {
                 return read;
             }
@@ -254,7 +261,7 @@ export function openWebSocketConnection(
             const headByteCount = webSocketFrameHeadByteCount(firstTwoBytes);
             let head = firstTwoBytes;
             if(headByteCount > 2) {
-                const rest = await readFrameBytes(headByteCount - 2, deadline);
+                const rest = await readFrameBytes(headByteCount - 2, deadlineInMilliseconds);
                 if(rest === 'Ended') {
                     return interruptedMidFrame();
                 }
@@ -275,7 +282,7 @@ export function openWebSocketConnection(
         }
         let payload: Uint8Array = new Uint8Array(0);
         if(pendingHead.payloadByteCount > 0) {
-            const read = await readFrameBytes(pendingHead.payloadByteCount, deadline);
+            const read = await readFrameBytes(pendingHead.payloadByteCount, deadlineInMilliseconds);
             if(read === 'Ended') {
                 return interruptedMidFrame();
             }
@@ -295,7 +302,7 @@ export function openWebSocketConnection(
     }
 
     // Reads frames until a whole message, answering control frames on the way, or the end, or a failure.
-    async function receiveMessage(deadline: number | undefined): Promise<WebSocketReceiveResultType> {
+    async function receiveMessage(deadlineInMilliseconds: number | undefined): Promise<WebSocketReceiveResultType> {
         while(true) {
             if(peerClose !== undefined) {
                 return { outcome: 'Success', ended: true, ...peerClose };
@@ -303,7 +310,7 @@ export function openWebSocketConnection(
             if(failure !== undefined) {
                 return failure;
             }
-            const frame = await nextFrame(deadline);
+            const frame = await nextFrame(deadlineInMilliseconds);
             if(frame === 'Ended') {
                 // A peer that closes the connection once this side's close has gone has closed, if without answering.
                 if(closeSent) {
@@ -373,7 +380,7 @@ export function openWebSocketConnection(
                 return await receiveMessage(
                     receiveOptions.timeoutInMilliseconds === undefined
                         ? undefined
-                        : currentClock().elapsed() + receiveOptions.timeoutInMilliseconds,
+                        : currentClock().elapsedInMilliseconds() + receiveOptions.timeoutInMilliseconds,
                 );
             }
             finally {
@@ -423,9 +430,9 @@ export function openWebSocketConnection(
             else {
                 receiving = true;
                 try {
-                    const deadline = currentClock().elapsed() + timeoutInMilliseconds;
+                    const deadlineInMilliseconds = currentClock().elapsedInMilliseconds() + timeoutInMilliseconds;
                     while(true) {
-                        const received = await receiveMessage(deadline);
+                        const received = await receiveMessage(deadlineInMilliseconds);
                         if(received.outcome === 'Failure' || received.ended) {
                             break;
                         }

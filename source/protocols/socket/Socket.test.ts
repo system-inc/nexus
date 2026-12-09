@@ -436,7 +436,11 @@ Test.group('waitUntilAnswers', function() {
             }
             await waiting;
             Assert.has(result, { outcome: 'Failure', failure: 'TimedOut' });
-            Assert.equal(testContext.clock.now(), 1_000, 'the deadline passed on the manual clock, as it moved');
+            Assert.equal(
+                testContext.clock.nowInMilliseconds(),
+                1_000,
+                'the deadline passed on the manual clock, as it moved',
+            );
         },
     );
 });

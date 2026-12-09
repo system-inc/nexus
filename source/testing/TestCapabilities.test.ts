@@ -67,7 +67,7 @@ Test.group('a case asking for its manual clock', function() {
         await waiting;
 
         Assert.true(settled);
-        Assert.equal(currentClock().now(), 60_000);
+        Assert.equal(currentClock().nowInMilliseconds(), 60_000);
     });
 });
 

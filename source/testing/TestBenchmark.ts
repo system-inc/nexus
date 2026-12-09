@@ -15,7 +15,7 @@ export class TestBenchmark {
     private readonly timing: boolean;
     private loops = 0;
     private readonly stopWatch = new StopWatch();
-    private elapsedMilliseconds: number | undefined;
+    private elapsedInMilliseconds: number | undefined;
 
     constructor(timing: boolean) {
         this.timing = timing;
@@ -27,9 +27,9 @@ export class TestBenchmark {
             this.stopWatch.start();
         }
         else {
-            const elapsed = this.stopWatch.elapsedSinceStartInMilliseconds();
-            if(!this.timing || elapsed >= benchmarkMilliseconds) {
-                this.elapsedMilliseconds ??= elapsed;
+            const elapsedInMilliseconds = this.stopWatch.elapsedSinceStartInMilliseconds();
+            if(!this.timing || elapsedInMilliseconds >= benchmarkMilliseconds) {
+                this.elapsedInMilliseconds ??= elapsedInMilliseconds;
                 return false;
             }
         }
@@ -39,10 +39,10 @@ export class TestBenchmark {
 
     // What one loop took, in words, or undefined when the body never finished looping.
     said(): string | undefined {
-        if(this.elapsedMilliseconds === undefined) {
+        if(this.elapsedInMilliseconds === undefined) {
             return undefined;
         }
-        const nanoseconds = (this.elapsedMilliseconds * 1_000_000) / this.loops;
+        const nanoseconds = (this.elapsedInMilliseconds * 1_000_000) / this.loops;
         return `${String(this.loops)} loops, ${nanoseconds.toFixed(0)} ns a loop`;
     }
 }

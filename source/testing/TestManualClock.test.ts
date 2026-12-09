@@ -8,18 +8,18 @@ import { Test } from '@nexus/source/testing/Test';
 Test.group('a manual clock', function() {
     Test.case('starts at the epoch and moves only when advanced', function(testContext) {
         const clock = testContext.clock;
-        Assert.equal(clock.now(), 0);
+        Assert.equal(clock.nowInMilliseconds(), 0);
         clock.advance(1500);
-        Assert.equal(clock.now(), 1500);
+        Assert.equal(clock.nowInMilliseconds(), 1500);
     });
 
     Test.case('moves its time and its elapsed time together when advanced', function(testContext) {
         const clock = testContext.clock;
         clock.startAt(Date.UTC(2026, 11, 9));
-        Assert.equal(clock.elapsed(), 0);
+        Assert.equal(clock.elapsedInMilliseconds(), 0);
         clock.advance(250);
-        Assert.equal(clock.now(), Date.UTC(2026, 11, 9) + 250);
-        Assert.equal(clock.elapsed(), 250);
+        Assert.equal(clock.nowInMilliseconds(), Date.UTC(2026, 11, 9) + 250);
+        Assert.equal(clock.elapsedInMilliseconds(), 250);
     });
 
     Test.case(
@@ -27,21 +27,21 @@ Test.group('a manual clock', function() {
         function(testContext) {
             const clock = testContext.clock;
             clock.startAt(Date.UTC(2026, 11, 9));
-            const ranAtInMilliseconds: number[] = [];
+            const ranInMilliseconds: number[] = [];
             clock.schedule(function() {
-                ranAtInMilliseconds.push(clock.elapsed());
+                ranInMilliseconds.push(clock.elapsedInMilliseconds());
             }, 1_000);
             clock.advance(400);
             clock.jumpWallTime(-3_600_000);
-            Assert.equal(clock.now(), Date.UTC(2026, 11, 9) + 400 - 3_600_000);
-            Assert.equal(clock.elapsed(), 400, 'a jump backward leaves elapsed time where it was');
+            Assert.equal(clock.nowInMilliseconds(), Date.UTC(2026, 11, 9) + 400 - 3_600_000);
+            Assert.equal(clock.elapsedInMilliseconds(), 400, 'a jump backward leaves elapsed time where it was');
             clock.jumpWallTime(7_200_000);
-            Assert.equal(clock.elapsed(), 400, 'a jump forward leaves elapsed time where it was');
-            Assert.equal(ranAtInMilliseconds, [], 'work waits on elapsed time, which no jump moves');
+            Assert.equal(clock.elapsedInMilliseconds(), 400, 'a jump forward leaves elapsed time where it was');
+            Assert.equal(ranInMilliseconds, [], 'work waits on elapsed time, which no jump moves');
             // Work falls due on elapsed time, so it runs a second after it was scheduled whatever the jumps did.
             clock.advance(600);
-            Assert.equal(ranAtInMilliseconds, [1_000]);
-            Assert.equal(clock.now(), Date.UTC(2026, 11, 9) + 1_000 + 3_600_000);
+            Assert.equal(ranInMilliseconds, [1_000]);
+            Assert.equal(clock.nowInMilliseconds(), Date.UTC(2026, 11, 9) + 1_000 + 3_600_000);
             for(const step of [Number.NaN, Number.NEGATIVE_INFINITY]) {
                 Assert.throws(
                     function() {
@@ -56,7 +56,7 @@ Test.group('a manual clock', function() {
 
     Test.case('starts where it is told, only before it has moved or held work', function(testContext) {
         testContext.clock.startAt(Date.UTC(2026, 11, 5));
-        Assert.equal(testContext.clock.now(), Date.UTC(2026, 11, 5));
+        Assert.equal(testContext.clock.nowInMilliseconds(), Date.UTC(2026, 11, 5));
         testContext.clock.advance(1);
         Assert.throws(
             function() {
@@ -78,20 +78,20 @@ Test.group('a manual clock', function() {
                 String(step),
             );
         }
-        Assert.equal(clock.now(), 10);
+        Assert.equal(clock.nowInMilliseconds(), 10);
     });
 
     Test.case('runs scheduled work when it falls due, earliest first, each at its own time', function(testContext) {
         const clock = testContext.clock;
         const ran: [string, number][] = [];
         clock.schedule(function() {
-            ran.push(['late', clock.now()]);
+            ran.push(['late', clock.nowInMilliseconds()]);
         }, 30);
         clock.schedule(function() {
-            ran.push(['early', clock.now()]);
+            ran.push(['early', clock.nowInMilliseconds()]);
             // Work scheduled while advancing runs too, when it falls due inside the step.
             clock.schedule(function() {
-                ran.push(['chained', clock.now()]);
+                ran.push(['chained', clock.nowInMilliseconds()]);
             }, 5);
         }, 10);
         clock.advance(9);
@@ -102,7 +102,7 @@ Test.group('a manual clock', function() {
             ['chained', 15],
             ['late', 30],
         ]);
-        Assert.equal(clock.now(), 30);
+        Assert.equal(clock.nowInMilliseconds(), 30);
         Assert.equal(clock.pendingCount(), 0);
     });
 
@@ -136,9 +136,9 @@ Test.group('a manual clock', function() {
                 clock.schedule(resolve, 10);
             });
             void waited.then(function() {
-                ran.push(clock.now());
+                ran.push(clock.nowInMilliseconds());
                 clock.schedule(function() {
-                    ran.push(clock.now());
+                    ran.push(clock.nowInMilliseconds());
                 }, 10);
             });
             await clock.advanceAsynchronously(25);

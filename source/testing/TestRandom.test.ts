@@ -17,7 +17,7 @@ Test.group('a test random', function() {
 Test.group('a test context', function() {
     Test.case('holds one virtual clock for the case, starting at the epoch', function(testContext) {
         Assert.equal(testContext.clock, testContext.clock);
-        Assert.equal(testContext.clock.now(), 0);
+        Assert.equal(testContext.clock.nowInMilliseconds(), 0);
     });
 
     Test.case('holds one seeded random for the case', function(testContext) {

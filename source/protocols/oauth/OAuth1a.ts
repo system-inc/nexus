@@ -105,7 +105,7 @@ export async function generateOAuth1aSignature(options: {
  */
 export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): Promise<string> {
     // Generate timestamp (seconds since epoch)
-    const timestamp = Math.floor((options.clock ?? currentClock()).now() / 1000).toString();
+    const timestamp = Math.floor((options.clock ?? currentClock()).nowInMilliseconds() / 1000).toString();
 
     // Collect OAuth parameters
     const nonce = (options.generateNonce ?? generateNonce)();

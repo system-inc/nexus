@@ -145,10 +145,10 @@ export function processesFromListing(listing: string): ProcessesListResultType {
             parentProcessIdentifier,
             processGroupIdentifier,
             residentKibibytes,
-            elapsed,
+            elapsedText,
             command,
         ] = match;
-        const elapsedInSeconds = elapsed === undefined ? undefined : elapsedSeconds(elapsed);
+        const elapsedInSeconds = elapsedText === undefined ? undefined : elapsedSeconds(elapsedText);
         if(elapsedInSeconds === undefined) {
             return unreadable(line);
         }

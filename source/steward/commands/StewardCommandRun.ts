@@ -268,7 +268,7 @@ class CommandRun implements RunStateInterface {
     readonly held: CommandInterface | undefined;
     // The project's root as the machine spells it, with each copied tree's put before it once that is copied.
     roots: readonly string[];
-    readonly startedAtInMilliseconds: number;
+    readonly startInMilliseconds: number;
     inputs: InputsInterface = { event: 'Ask', replay: 'Kept', builtFrom: 'Candidate' };
     landing: LandingInterface | undefined = undefined;
     // The first step that ended Failed, named in the reason every step skipped after it holds. Absent while none has.
@@ -328,7 +328,7 @@ class CommandRun implements RunStateInterface {
         this.command = command;
         this.held = invocation.held;
         this.roots = roots;
-        this.startedAtInMilliseconds = environment.clock.elapsed();
+        this.startInMilliseconds = environment.clock.elapsedInMilliseconds();
     }
 
     // Hands a crash no step's promise held to the step running now, or, between steps, fails the run.
@@ -1014,7 +1014,7 @@ class CommandRun implements RunStateInterface {
     // Failed step rather than a crash with no End. It answers what the step leaves the command's outcome as.
     async runStep(signal: AbortSignal, step: StepInterface): Promise<OutcomeType> {
         this.write({ type: 'StepStarted', name: step.name, phase: step.phase });
-        const beganAtInMilliseconds = this.environment.clock.elapsed();
+        const beginInMilliseconds = this.environment.clock.elapsedInMilliseconds();
         const context = new StewardCommandContext(signal, step, this, this.output);
         const settled = (async function(): Promise<StepSettledType> {
             // Where the catch's record puts a bug, declared before the try so the catch opens with recordIfBug.
@@ -1058,7 +1058,7 @@ class CommandRun implements RunStateInterface {
         const timedOut = first.kind === 'Deadline' || (first.kind === 'Threw' && signal.aborted);
         // A step cut off by the deadline may still be running; from here it writes nothing more.
         const stepRecordedFailure = context.end();
-        const seconds = this.secondsSince(beganAtInMilliseconds);
+        const seconds = this.secondsSince(beginInMilliseconds);
         const deadlineText = durationText(this.held?.deadlineMilliseconds ?? 0);
 
         if(timedOut) {
@@ -1296,7 +1296,7 @@ class CommandRun implements RunStateInterface {
     // The time since a moment read on the clock's elapsed time, in seconds, which the machine setting its clock doesn't
     // change. It is held at zero or above all the same, since a report refuses negative seconds.
     secondsSince(momentInMilliseconds: number): number {
-        return Math.max(0, (this.environment.clock.elapsed() - momentInMilliseconds) / 1000);
+        return Math.max(0, (this.environment.clock.elapsedInMilliseconds() - momentInMilliseconds) / 1000);
     }
 }
 
@@ -1361,13 +1361,13 @@ export async function stewardCommandRun(
         outcome = 'Failed';
     }
     commandRun.say(
-        `${parsed.word} ${outcome} in ${commandRun.secondsSince(commandRun.startedAtInMilliseconds).toFixed(1)}s`,
+        `${parsed.word} ${outcome} in ${commandRun.secondsSince(commandRun.startInMilliseconds).toFixed(1)}s`,
     );
     const judgedNothing = outcome === 'Refused' || outcome === 'NotNow' || outcome === 'TimedOut';
     commandRun.write({
         type: 'End',
         outcome,
-        seconds: commandRun.secondsSince(commandRun.startedAtInMilliseconds),
+        seconds: commandRun.secondsSince(commandRun.startInMilliseconds),
         // Every such outcome sets a reason, and a report still says something if one doesn't.
         ...(judgedNothing
             ? { reason: commandRun.endReason ?? 'the run ended without judging, and no reason was kept' }

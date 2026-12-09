@@ -693,7 +693,7 @@ export class StewardCommandContext {
         else if(tool.stop?.aborted === true) {
             stopWithTool();
         }
-        const beganAtInMilliseconds = this.run.environment.clock.elapsed();
+        const beginInMilliseconds = this.run.environment.clock.elapsedInMilliseconds();
         let failure: unknown;
         let code = -1;
         let heldOutput = false;
@@ -728,7 +728,7 @@ export class StewardCommandContext {
             code,
             contents.bytes,
             contents.dropped,
-            this.run.secondsSince(beganAtInMilliseconds),
+            this.run.secondsSince(beginInMilliseconds),
             heldOutput,
         );
         if(heldOutput) {

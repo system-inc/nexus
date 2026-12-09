@@ -29,44 +29,44 @@ const delayModule = Path.join(import.meta.dirname, 'Delay.ts');
 Test.group('delay', function() {
     Test.case('settles once its time has passed on the clock given in its options', async function(testContext) {
         const clock = testContext.clock;
-        let settledAt: number | undefined;
+        let settledAtInMilliseconds: number | undefined;
         const waiting = delay(500, { clock }).then(function() {
-            settledAt = clock.now();
+            settledAtInMilliseconds = clock.nowInMilliseconds();
         });
 
         await clock.advanceAsynchronously(499);
-        Assert.equal(settledAt, undefined);
+        Assert.equal(settledAtInMilliseconds, undefined);
         await clock.advanceAsynchronously(1);
         await waiting;
 
-        Assert.equal(settledAt, 500);
+        Assert.equal(settledAtInMilliseconds, 500);
     });
 
     Test.case('still takes a clock in place of its options', async function(testContext) {
         const clock = testContext.clock;
-        let settledAt: number | undefined;
+        let settledAtInMilliseconds: number | undefined;
         const waiting = delay(10, clock).then(function() {
-            settledAt = clock.now();
+            settledAtInMilliseconds = clock.nowInMilliseconds();
         });
         await clock.advanceAsynchronously(20);
         await waiting;
 
-        Assert.equal(settledAt, 10);
+        Assert.equal(settledAtInMilliseconds, 10);
     });
 
     Test.case('settles as soon as its stop is aborted, and lets its timer go', async function(testContext) {
         const clock = testContext.clock;
         const stop = new AbortController();
-        let settledAt: number | undefined;
+        let settledAtInMilliseconds: number | undefined;
         const waiting = delay(60_000, { clock, stop: stop.signal }).then(function() {
-            settledAt = clock.now();
+            settledAtInMilliseconds = clock.nowInMilliseconds();
         });
         await clock.advanceAsynchronously(10);
 
         stop.abort();
         await waiting;
 
-        Assert.equal(settledAt, 10);
+        Assert.equal(settledAtInMilliseconds, 10);
         Assert.equal(clock.pendingCount(), 0);
     });
 
@@ -81,15 +81,15 @@ Test.group('delay', function() {
     Test.case('settles when its time passes, though its stop is aborted after', async function(testContext) {
         const clock = testContext.clock;
         const stop = new AbortController();
-        let settledAt: number | undefined;
+        let settledAtInMilliseconds: number | undefined;
         const waiting = delay(5, { clock, stop: stop.signal }).then(function() {
-            settledAt = clock.now();
+            settledAtInMilliseconds = clock.nowInMilliseconds();
         });
         await clock.advanceAsynchronously(5);
         stop.abort();
         await waiting;
 
-        Assert.equal(settledAt, 5);
+        Assert.equal(settledAtInMilliseconds, 5);
     });
 
     Test.case('lets the process end during a wait that does not hold it', function() {
@@ -109,19 +109,19 @@ Test.group('delay', function() {
 
     Test.case('waits on the clock in effect when handed none', async function(testContext) {
         const clock = testContext.clock;
-        let settledAt: number | undefined;
+        let settledAtInMilliseconds: number | undefined;
         const waiting = runWithClock(clock, function() {
             return delay(500, { holdsProcess: false }).then(function() {
-                settledAt = clock.now();
+                settledAtInMilliseconds = clock.nowInMilliseconds();
             });
         });
 
         await clock.advanceAsynchronously(499);
-        Assert.equal(settledAt, undefined);
+        Assert.equal(settledAtInMilliseconds, undefined);
         await clock.advanceAsynchronously(1);
         await waiting;
 
-        Assert.equal(settledAt, 500);
+        Assert.equal(settledAtInMilliseconds, 500);
     });
 });
 
@@ -259,20 +259,20 @@ Test.group('backoffNext', function() {
 Test.group('backoff', function() {
     Test.case('waits exactly the jittered duration its random source chooses', async function(testContext) {
         const clock = testContext.clock;
-        let settledAt: number | undefined;
+        let settledAtInMilliseconds: number | undefined;
         const waiting = backoff(2, {
             minimumInMilliseconds: 1000,
             maximumInMilliseconds: 10000,
             random: randomAnswering(0.8),
             clock,
         }).then(function() {
-            settledAt = clock.now();
+            settledAtInMilliseconds = clock.nowInMilliseconds();
         });
         // Past any wait attempt 2 could choose, so a wait jittered by some other random source settles too.
         await clock.advanceAsynchronously(10000);
         await waiting;
         // Backoff = 2000, jitter = 0.5 + 0.8 * 0.5 = 0.9, wait = Math.floor(2000 * 0.9) = 1800
-        Assert.equal(settledAt, 1800);
+        Assert.equal(settledAtInMilliseconds, 1800);
     });
 });
 
@@ -313,11 +313,11 @@ Test.group('waitUntil', function() {
 
     Test.case('rejects on timeout, naming the wait, rather than giving up silently', async function(testContext) {
         const clock = testContext.clock;
-        const askedAt: number[] = [];
+        const askedAtInMilliseconds: number[] = [];
         const rejection = Assert.rejects(
             waitUntil(
                 function() {
-                    askedAt.push(clock.now());
+                    askedAtInMilliseconds.push(clock.nowInMilliseconds());
                     return false;
                 },
                 { timeoutInMilliseconds: 40, intervalInMilliseconds: 5, description: 'the gate to open', clock },
@@ -327,15 +327,15 @@ Test.group('waitUntil', function() {
         await clock.advanceAsynchronously(40);
         await rejection;
         // It kept asking at every interval and gave up only after its last ask, at the deadline.
-        Assert.equal(askedAt, [0, 5, 10, 15, 20, 25, 30, 35, 40]);
+        Assert.equal(askedAtInMilliseconds, [0, 5, 10, 15, 20, 25, 30, 35, 40]);
     });
 
     Test.case('asks once more at the deadline, so a condition true by then is heard', async function(testContext) {
         const clock = testContext.clock;
-        const deadlineAt = clock.now() + 30;
+        const deadlineAtInMilliseconds = clock.nowInMilliseconds() + 30;
         const waiting = waitUntil(
             function() {
-                return clock.now() >= deadlineAt;
+                return clock.nowInMilliseconds() >= deadlineAtInMilliseconds;
             },
             { timeoutInMilliseconds: 30, intervalInMilliseconds: 1_000, clock },
         );
@@ -345,12 +345,12 @@ Test.group('waitUntil', function() {
 
     Test.case('reads the time and waits on the clock in effect when handed none', async function(testContext) {
         const clock = testContext.clock;
-        const askedAt: number[] = [];
+        const askedAtInMilliseconds: number[] = [];
         const rejection = Assert.rejects(
             runWithClock(clock, function() {
                 return waitUntil(
                     function() {
-                        askedAt.push(clock.now());
+                        askedAtInMilliseconds.push(clock.nowInMilliseconds());
                         return false;
                     },
                     { timeoutInMilliseconds: 100, intervalInMilliseconds: 40, description: 'nothing' },
@@ -360,18 +360,18 @@ Test.group('waitUntil', function() {
         );
         await clock.advanceAsynchronously(100);
         await rejection;
-        Assert.equal(askedAt, [0, 40, 80, 100]);
+        Assert.equal(askedAtInMilliseconds, [0, 40, 80, 100]);
     });
 
     Test.case('times out on time though the clock is set back an hour while it waits', async function(testContext) {
         const clock = testContext.clock;
-        const askedAtInMilliseconds: number[] = [];
+        const askedInMilliseconds: number[] = [];
         let settled = false;
         const rejection = Assert.rejects(
             waitUntil(
                 function() {
-                    askedAtInMilliseconds.push(clock.elapsed());
-                    if(askedAtInMilliseconds.length === 2) {
+                    askedInMilliseconds.push(clock.elapsedInMilliseconds());
+                    if(askedInMilliseconds.length === 2) {
                         clock.jumpWallTime(-3_600_000);
                     }
                     return false;
@@ -386,7 +386,7 @@ Test.group('waitUntil', function() {
         Assert.false(settled, 'the deadline has not passed');
         await clock.advanceAsynchronously(1);
         await rejection;
-        Assert.equal(askedAtInMilliseconds, [0, 40, 80, 100]);
+        Assert.equal(askedInMilliseconds, [0, 40, 80, 100]);
     });
 
     Test.case('rejects with the condition own error when it throws, without asking again', async function(testContext) {
@@ -424,10 +424,10 @@ function immediateClock(): ImmediateClockInterface {
     const scheduledDelays: number[] = [];
     return {
         clock: {
-            now: function() {
+            nowInMilliseconds: function() {
                 return 0;
             },
-            elapsed: function() {
+            elapsedInMilliseconds: function() {
                 return 0;
             },
             schedule: function(work, delayInMilliseconds): ClockTimerInterface {

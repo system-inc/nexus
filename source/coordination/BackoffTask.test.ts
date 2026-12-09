@@ -419,7 +419,7 @@ Test.group('BackoffTask', function() {
             // The retry waits 0ms, so it runs without the clock moving at all
             await clock.advanceAsynchronously(0);
             Assert.count(task.calls, 2);
-            Assert.equal(clock.now(), 0);
+            Assert.equal(clock.nowInMilliseconds(), 0);
 
             const result = await resultPromise;
             Assert.equal(result, 'success');

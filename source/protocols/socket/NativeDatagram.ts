@@ -132,7 +132,7 @@ function datagramSocketOver(socket: NodeDgram.Socket, sendOnly: boolean): Datagr
             // The deadline is read and waited on from one clock, the one in effect, so a manual clock moves both. It is
             // read on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
             const clock = currentClock();
-            const startedAtInMilliseconds = clock.elapsed();
+            const startInMilliseconds = clock.elapsedInMilliseconds();
             try {
                 while(true) {
                     const first = held.shift();
@@ -151,7 +151,7 @@ function datagramSocketOver(socket: NodeDgram.Socket, sendOnly: boolean): Datagr
                     const left =
                         options.timeoutInMilliseconds === undefined
                             ? undefined
-                            : options.timeoutInMilliseconds - (clock.elapsed() - startedAtInMilliseconds);
+                            : options.timeoutInMilliseconds - (clock.elapsedInMilliseconds() - startInMilliseconds);
                     if(left !== undefined && left <= 0) {
                         return socketFailure(
                             'TimedOut',

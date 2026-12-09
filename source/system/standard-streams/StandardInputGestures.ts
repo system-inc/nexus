@@ -109,7 +109,7 @@ export function createStandardInputGestures(
             if(event.kind === 'Press') {
                 // Read on elapsed time, since what counts is how long passed between presses, which the machine
                 // setting its clock doesn't change.
-                const elapsedInMilliseconds = clock.elapsed();
+                const elapsedInMilliseconds = clock.elapsedInMilliseconds();
                 const count =
                     lastPress !== undefined &&
                     lastPress.button === event.button &&

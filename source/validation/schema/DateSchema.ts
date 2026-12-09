@@ -83,7 +83,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
         return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
-            if(dateValue.getTime() >= currentClock().now()) {
+            if(dateValue.getTime() >= currentClock().nowInMilliseconds()) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'past', message: overrides.errorMessage, parameters }],
@@ -105,7 +105,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
         return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
-            if(dateValue.getTime() <= currentClock().now()) {
+            if(dateValue.getTime() <= currentClock().nowInMilliseconds()) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'future', message: overrides.errorMessage, parameters }],

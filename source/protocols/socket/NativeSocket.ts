@@ -346,15 +346,15 @@ export const NativeSocket: SocketInterface = {
         // The deadline is read and waited on from one clock, the one in effect, so a manual clock moves both. It is read
         // on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
         const clock = currentClock();
-        const deadline = clock.elapsed() + options.timeoutInMilliseconds;
+        const deadlineInMilliseconds = clock.elapsedInMilliseconds() + options.timeoutInMilliseconds;
         while(true) {
             if(options.stop?.aborted === true) {
                 return socketFailure('Stopped', `waiting for ${addressWords} to answer was stopped`);
             }
             // Read before asking, so an ask that itself runs to the deadline still has its answer heard.
-            const isLastAsk = clock.elapsed() >= deadline;
+            const isLastAsk = clock.elapsedInMilliseconds() >= deadlineInMilliseconds;
             const answered = await NativeSocket.answers(address, {
-                timeoutInMilliseconds: Math.max(1, deadline - clock.elapsed()),
+                timeoutInMilliseconds: Math.max(1, deadlineInMilliseconds - clock.elapsedInMilliseconds()),
             });
             if(answered) {
                 return { outcome: 'Success' };
@@ -365,7 +365,10 @@ export const NativeSocket: SocketInterface = {
                     `nothing answered at ${addressWords} in ${String(options.timeoutInMilliseconds)} ms`,
                 );
             }
-            await delay(Math.min(intervalInMilliseconds, Math.max(0, deadline - clock.elapsed())), clock);
+            await delay(
+                Math.min(intervalInMilliseconds, Math.max(0, deadlineInMilliseconds - clock.elapsedInMilliseconds())),
+                clock,
+            );
         }
     },
     serveAtPath: async function(path, eachConnection, options = {}) {

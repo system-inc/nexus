@@ -18,11 +18,12 @@ export interface ClockInterface {
     // The time, in milliseconds since the Unix epoch, as Date.now answers it. It answers what time it is, for a
     // timestamp, a date or a schedule a person reads, and it jumps when the machine sets its time, so it doesn't
     // measure how long something took.
-    readonly now: () => number;
+    readonly nowInMilliseconds: () => number;
     // Milliseconds since a start of the clock's own choosing, which never move backward. It answers how long has
-    // passed, for a deadline, a timeout, a backoff or a duration: it stays apart from now so that the machine setting
-    // its time, a change for daylight saving or a wake from sleep can't fire a deadline early or hold it off forever.
-    readonly elapsed: () => number;
+    // passed, for a deadline, a timeout, a backoff or a duration: it stays apart from nowInMilliseconds so that the
+    // machine setting its time, a change for daylight saving or a wake from sleep can't fire a deadline early or hold it
+    // off forever.
+    readonly elapsedInMilliseconds: () => number;
     // Runs work once, after at least delayInMilliseconds.
     readonly schedule: (work: () => void, delayInMilliseconds: number) => ClockTimerInterface;
 }
@@ -61,10 +62,10 @@ function scheduleOnTimers(work: () => void, delayInMilliseconds: number, holdsPr
 // The machine's own clock: Date.now, performance.now and setTimeout, whose waiting work holds the process open until it
 // runs.
 export const SystemClock: ClockInterface = {
-    now: function() {
+    nowInMilliseconds: function() {
         return Date.now();
     },
-    elapsed: function() {
+    elapsedInMilliseconds: function() {
         return performance.now();
     },
     schedule: function(work, delayInMilliseconds) {
@@ -75,10 +76,10 @@ export const SystemClock: ClockInterface = {
 // The machine's own clock, whose waiting work doesn't hold the process open: a wait on it ends with the process if
 // nothing else keeps the process running.
 export const UnheldSystemClock: ClockInterface = {
-    now: function() {
+    nowInMilliseconds: function() {
         return Date.now();
     },
-    elapsed: function() {
+    elapsedInMilliseconds: function() {
         return performance.now();
     },
     schedule: function(work, delayInMilliseconds) {
@@ -111,5 +112,5 @@ export function runWithClock<Result>(clock: ClockInterface, work: () => Result):
 
 // The time now on the clock in effect, as a Date, for code that read `new Date()`.
 export function currentDate(): Date {
-    return new Date(currentClock().now());
+    return new Date(currentClock().nowInMilliseconds());
 }
