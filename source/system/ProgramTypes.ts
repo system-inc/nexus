@@ -10,8 +10,9 @@ import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/s
  * - DirectoryNotFound: the directory it was to run in isn't there, or isn't a directory. The system says this with the
  *   same `ENOENT` it gives for a missing program, so the directory is looked at to tell the two apart.
  * - NotPermitted: the system refused to start it (`EACCES`, `EPERM`), as for a file that isn't executable.
- * - FileNotOpened: a file one of its streams was to be written to couldn't be opened, so it was never started; the
- *   message says why in File's words, and code in the system's.
+ * - FileNotOpened: a file one of its streams goes through couldn't be opened or written, so it was never started: a
+ *   file its output was to be written to, or the temporary file run hands a large input through; the message says why
+ *   in File's words, and code in the system's.
  * - ExitedWithCode: it ran and exited with a code the caller doesn't accept, which is any but zero unless told.
  * - EndedBySignal: a signal nobody in this call sent ended it.
  * - Stopped: the caller stopped it, through stop or a started child's stop.
@@ -86,7 +87,11 @@ export interface ProgramStoppingInterface {
 }
 
 export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInterface {
-    // What the program reads on its standard input. Absent, it reads nothing and meets the end at once.
+    /*
+     * What the program reads on its standard input. Absent, it reads nothing and meets the end at once. For run and
+     * runForBytes, text or bytes past 64 KiB reach the program as a temporary file whose name is already removed, not a
+     * pipe, since spawnSync on macOS sometimes never ends a larger one (see Program.ts).
+     */
     readonly input?: ProgramInputType;
     // Absent is Capture.
     readonly standardOutput?: ProgramOutputType;

@@ -243,7 +243,12 @@ Test.group('Git.run and Git.runAsynchronously', function() {
         async function(testContext, runner) {
             const directory = committedRepository(testContext);
             const large = 'x'.repeat(2 * 1024 * 1024);
-            const written = Git.run(['hash-object', '-w', '--stdin'], { directory, input: { text: large } });
+            // Bounded, so a git left waiting for the end of its input fails in seconds rather than holding the run.
+            const written = Git.run(['hash-object', '-w', '--stdin'], {
+                directory,
+                input: { text: large },
+                timeoutInMilliseconds: 30_000,
+            });
             Assert.succeeded(written);
             const blob = written.standardOutput.trimEnd();
 

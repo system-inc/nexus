@@ -3,14 +3,18 @@
 // Dependencies - Node
 import type * as NodeChildProcess from 'node:child_process';
 import * as NodeNet from 'node:net';
+import * as NodeOperatingSystem from 'node:os';
 import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { Assert } from '@nexus/source/errors/Assert';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { NativeFile } from '@nexus/source/file-system/NativeFile';
+import { NativeFileDescriptor } from '@nexus/source/file-system/NativeFileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
 import type {
     ProgramEnvironmentOptionsInterface,
@@ -134,6 +138,78 @@ export function inputBytes(input: ProgramInputType | undefined): Uint8Array | un
         return undefined;
     }
     return 'text' in input ? utf8ToBytes(input.text) : input.bytes;
+}
+
+// The most input run hands spawnSync to write through its pipe, one socket buffer; more goes as a file (withInputFile).
+export const PipedInputBoundBytes = 64 * 1024;
+
+// How many input files this process has named, so each it makes has a name of its own.
+let inputFileCount = 0;
+
+// Writes all of the bytes to the descriptor, asking again for the rest when a write takes only part of them.
+function writeWhole(descriptor: number, bytes: Uint8Array): FileSystemResultType {
+    let writtenBytes = 0;
+    while(writtenBytes < bytes.byteLength) {
+        const written = NativeFileDescriptor.write(descriptor, bytes.subarray(writtenBytes));
+        if(written.outcome === 'Failure') {
+            return written;
+        }
+        writtenBytes += written.writtenBytes;
+    }
+    return { outcome: 'Success' };
+}
+
+// Closes a descriptor withInputFile opened to read. Nothing was written through it, so its close has nothing to report,
+// and one that fails is this code's defect.
+function closeReading(descriptor: number): void {
+    Assert.succeeded(NativeFileDescriptor.close(descriptor), 'a descriptor opened only to read closes');
+}
+
+/*
+ * Writes the input to a new file in the system's temporary directory, opens it to read, removes its name, and hands the
+ * descriptor to start, which spawns the program with it as standard input; the descriptor is closed once start returns
+ * or throws. The program reads the bytes to their end from its own copy, and nothing is left on disk once both close.
+ * Made through the machine's own file system, never the one in effect, since a program needs a real descriptor even
+ * when a test runs in memory. Answers why the file couldn't be written, and start is then not called.
+ */
+export function withInputFile<Started>(
+    input: Uint8Array,
+    start: (descriptor: number) => Started,
+): FileSystemResultType<{ readonly started: Started }> {
+    let path: string;
+    let created: FileSystemResultType<{ readonly descriptor: number }>;
+    // A name another process left behind is passed over for the next.
+    do {
+        inputFileCount += 1;
+        path = Path.join(
+            NodeOperatingSystem.tmpdir(),
+            `program-input-${String(process.pid)}-${String(inputFileCount)}`,
+        );
+        created = NativeFileDescriptor.open(path, { access: 'CreateExclusive', permissions: 0o600 });
+    } while(created.outcome === 'Failure' && created.failure === 'AlreadyExists');
+    if(created.outcome === 'Failure') {
+        return created;
+    }
+    const written = writeWhole(created.descriptor, input);
+    const opened = written.outcome === 'Success' ? NativeFileDescriptor.open(path, { access: 'Read' }) : written;
+    // The name goes as soon as the file is open to read, or once writing it failed, so neither leaves it behind. Closing
+    // what was written reports a write the system deferred and then failed.
+    const removed = NativeFile.remove(path);
+    const closed = NativeFileDescriptor.close(created.descriptor);
+    if(opened.outcome === 'Failure') {
+        return opened;
+    }
+    const unready = removed.outcome === 'Failure' ? removed : closed.outcome === 'Failure' ? closed : undefined;
+    if(unready !== undefined) {
+        closeReading(opened.descriptor);
+        return unready;
+    }
+    try {
+        return { outcome: 'Success', started: start(opened.descriptor) };
+    }
+    finally {
+        closeReading(opened.descriptor);
+    }
 }
 
 /*

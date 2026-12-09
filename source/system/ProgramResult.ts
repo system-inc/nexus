@@ -150,7 +150,7 @@ function failureMessage(
         case 'NotPermitted':
             return `cannot run ${command}: permission denied`;
         case 'FileNotOpened':
-            return `cannot run ${command}: ${details.fileMessage ?? `an output file could not be opened (${String(details.code)})`}`;
+            return `cannot run ${command}: ${details.fileMessage ?? `a file its streams go through could not be opened (${String(details.code)})`}`;
         case 'ExitedWithCode': {
             const detail = lastErrorLine(standardError);
             const exited = `${command} exited with code ${String(details.exitCode)}`;
@@ -241,7 +241,8 @@ export function startFailure(command: string, code: string, directory: string | 
     );
 }
 
-// The failure for a program never started, since a file its output was to be written to couldn't be opened.
+// The failure for a program never started, since a file its output was to be written to, or its input handed through,
+// couldn't be opened or written.
 export function fileFailure(command: string, failure: FileSystemFailureInterface): ProgramFailureInterface {
     return programFailure(
         'FileNotOpened',

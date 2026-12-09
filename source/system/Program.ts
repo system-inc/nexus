@@ -39,9 +39,11 @@ import {
     inputStdio,
     isRunning,
     outputDestination,
+    PipedInputBoundBytes,
     programEnvironment,
     spawnWithOutputs,
     streamsClosed,
+    withInputFile,
 } from '@nexus/source/system/ProgramSpawn';
 import type {
     ProgramBackgroundOptionsInterface,
@@ -181,23 +183,45 @@ function runForBytes(
         );
     }
     const input = inputBytes(options.input);
-    const spawned = spawnWithOutputs(
-        outputDestination(options.standardOutput),
-        outputDestination(options.standardError),
-        function(standardOutputStdio, standardErrorStdio) {
-            return NodeChildProcess.spawnSync(command, [...commandArguments], {
-                // `NodeJS.ProcessEnv` may be widened by any package in the consuming project, so the
-                // plain dictionary is narrowed only here, where it crosses into Node's typings.
-                env: programEnvironment(options) as NodeJS.ProcessEnv,
-                cwd: options.directory,
-                stdio: [inputStdio(options.input), standardOutputStdio, standardErrorStdio],
-                ...(input === undefined ? {} : { input }),
-                ...(options.timeoutInMilliseconds === undefined ? {} : { timeout: options.timeoutInMilliseconds }),
-                killSignal: options.stopping?.signal ?? 'SIGTERM',
-                maxBuffer: options.maximumOutputBytes ?? DefaultMaximumOutputBytes,
-            });
-        },
-    );
+    // Spawns with standard input as Node's stdio names it, and the bytes spawnSync writes to it when it is a pipe.
+    const spawnWithInput = function(
+        standardInputStdio: 'pipe' | 'inherit' | 'ignore' | number,
+        pipedInput: Uint8Array | undefined,
+    ) {
+        return spawnWithOutputs(
+            outputDestination(options.standardOutput),
+            outputDestination(options.standardError),
+            function(standardOutputStdio, standardErrorStdio) {
+                return NodeChildProcess.spawnSync(command, [...commandArguments], {
+                    // `NodeJS.ProcessEnv` may be widened by any package in the consuming project, so the
+                    // plain dictionary is narrowed only here, where it crosses into Node's typings.
+                    env: programEnvironment(options) as NodeJS.ProcessEnv,
+                    cwd: options.directory,
+                    stdio: [standardInputStdio, standardOutputStdio, standardErrorStdio],
+                    ...(pipedInput === undefined ? {} : { input: pipedInput }),
+                    ...(options.timeoutInMilliseconds === undefined ? {} : { timeout: options.timeoutInMilliseconds }),
+                    killSignal: options.stopping?.signal ?? 'SIGTERM',
+                    maxBuffer: options.maximumOutputBytes ?? DefaultMaximumOutputBytes,
+                });
+            },
+        );
+    };
+    /*
+     * Node's spawnSync on macOS sometimes never ends an input larger than one socket buffer: the program waits in read
+     * for the end and spawnSync waits for the program, forever, about 1 run in 3,000. Measured: 5 of 16,000 stalled at
+     * 70 KB and 3 of 32,000 at 70 KB and 2 MiB, none of 16,000 at 64 KiB and below, none of 16,000 through a file. So
+     * input past PipedInputBoundBytes goes to the program as a file, and a smaller one, or none, through the pipe.
+     */
+    let spawned: ReturnType<typeof spawnWithInput>;
+    if(input !== undefined && input.byteLength > PipedInputBoundBytes) {
+        const handed = withInputFile(input, function(descriptor) {
+            return spawnWithInput(descriptor, undefined);
+        });
+        spawned = handed.outcome === 'Success' ? handed.started : handed;
+    }
+    else {
+        spawned = spawnWithInput(inputStdio(options.input), input);
+    }
     if(spawned.outcome === 'Failure') {
         return { ...fileFailure(command, spawned), standardOutput: new Uint8Array() };
     }

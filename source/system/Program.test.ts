@@ -2,9 +2,11 @@
 
 // Dependencies - Nexus
 import { Assert, Shape } from '@nexus/source/errors/Assert';
+import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { Machine } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import {
@@ -464,6 +466,77 @@ Test.group('Program.runForBytes and Program.runForBytesAsynchronously', function
             }),
         );
     });
+});
+
+// A script that says what its standard input is: a regular file, a socket or a pipe.
+const standardInputKindScript =
+    "const status = process.getBuiltinModule('node:fs').fstatSync(0);" +
+    " process.stdout.write(status.isFile() ? 'File' : status.isSocket() ? 'Socket' : status.isFIFO() ? 'Pipe' : 'Other');";
+
+// The names this process gives the files run hands a large input through, which none should outlive.
+function leftInputFiles(): string[] {
+    const temporary = Machine.temporaryDirectory();
+    Assert.succeeded(temporary);
+    const listed = Directory.list(temporary.path);
+    Assert.succeeded(listed);
+    return listed.entries
+        .map(function(entry) {
+            return entry.name;
+        })
+        .filter(function(name) {
+            return name.startsWith(`program-input-${String(process.pid)}-`);
+        });
+}
+
+Test.group('Program.run, handing its input', function() {
+    // Each run is bounded, so a program left waiting for the end of its input fails the case rather than holding it.
+    Test.table(
+        'hands an input of one socket buffer through a pipe, and a larger one as a file',
+        [
+            { name: '64 KiB', size: 64 * 1024, kinds: ['Socket', 'Pipe'] },
+            { name: 'one byte past 64 KiB', size: 64 * 1024 + 1, kinds: ['File'] },
+        ],
+        function(testContext, row) {
+            const result = Program.run(process.execPath, ['--eval', standardInputKindScript], {
+                input: { text: 'x'.repeat(row.size) },
+                timeoutInMilliseconds: 30_000,
+            });
+            Assert.succeeded(result);
+            Assert.oneOf(result.standardOutput, row.kinds);
+        },
+    );
+
+    Test.case('hands a large input to the program byte for byte, and leaves no file behind', function() {
+        const input = new Uint8Array(2 * 1024 * 1024 + 3).map(function(_, index) {
+            return index % 256;
+        });
+        const result = Program.runForBytes(process.execPath, ['--eval', 'process.stdin.pipe(process.stdout);'], {
+            input: { bytes: input },
+            maximumOutputBytes: Number.POSITIVE_INFINITY,
+            timeoutInMilliseconds: 30_000,
+        });
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, input);
+        Assert.equal(leftInputFiles(), []);
+    });
+
+    Test.case(
+        'answers FileNotOpened, and starts nothing, when the file for a large input cannot be written',
+        function(testContext) {
+            const missing = Path.join(testContext.temporaryDirectory(), 'missing');
+            testContext.setEnvironmentVariable('TMPDIR', missing);
+            const result = Program.run(process.execPath, ['--eval', "process.stdout.write('ran');"], {
+                input: { text: 'x'.repeat(64 * 1024 + 1) },
+                timeoutInMilliseconds: 30_000,
+            });
+            Assert.failed(result);
+            Assert.equal(result.failure, 'FileNotOpened');
+            Assert.equal(result.processIdentifier, undefined);
+            Assert.equal(result.standardOutput, '');
+            Assert.startsWith(result.message, `cannot run ${process.execPath}: `);
+            Assert.contains(result.message, missing);
+        },
+    );
 });
 
 Test.group('Program, writing output to a file', function() {
