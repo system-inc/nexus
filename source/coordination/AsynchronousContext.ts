@@ -10,11 +10,8 @@
  * as long as its run, and no longer.
  */
 
-// The assertion collector also runs in browsers. Resolve the Node facility only when the host provides it.
-const asyncHooks =
-    typeof process === 'object' && typeof process.getBuiltinModule === 'function'
-        ? process.getBuiltinModule('node:async_hooks')
-        : undefined;
+// Dependencies - Nexus
+import { NativeAsynchronousLocalStorage } from '@nexus/source/coordination/NativeAsynchronousLocalStorage';
 
 // What a run holds: its value, boxed so a run outside every value holds nothing, which no value can be mistaken for.
 interface AsynchronousContextHeldInterface<Value> {
@@ -25,12 +22,15 @@ export class AsynchronousContext<Value> {
     private readonly storage;
 
     constructor() {
-        if(asyncHooks === undefined) throw new Error('AsynchronousContext requires a host with AsyncLocalStorage');
-        this.storage = new asyncHooks.AsyncLocalStorage<AsynchronousContextHeldInterface<Value> | undefined>();
+        if(NativeAsynchronousLocalStorage === undefined) {
+            throw new Error('AsynchronousContext requires a host with AsyncLocalStorage');
+        }
+        this.storage = new NativeAsynchronousLocalStorage<AsynchronousContextHeldInterface<Value> | undefined>();
     }
 
+    // A context, or undefined on a host without AsyncLocalStorage, so code that runs in a browser too can do without one.
     static ifAvailable<Value>(): AsynchronousContext<Value> | undefined {
-        return asyncHooks === undefined ? undefined : new AsynchronousContext<Value>();
+        return NativeAsynchronousLocalStorage === undefined ? undefined : new AsynchronousContext<Value>();
     }
 
     // Runs work with value, and everything it awaits or schedules, answering what work answers.

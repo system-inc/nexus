@@ -52,6 +52,11 @@ export interface FileDescriptorInterface {
     ) => FileSystemResultType<{ readonly writtenBytes: number }>;
     readonly setPermissions: (descriptor: number, permissions: number) => FileSystemResultType;
     readonly close: (descriptor: number) => FileSystemResultType;
+    /*
+     * Whether an open descriptor is a terminal, one a person reads or types at, rather than a pipe or a file, as the
+     * system answers for it; false for a descriptor that isn't open.
+     */
+    readonly isTerminal: (descriptor: number) => boolean;
 }
 
 export const FileDescriptor: FileDescriptorInterface = {
@@ -83,5 +88,8 @@ export const FileDescriptor: FileDescriptorInterface = {
     },
     close: function(descriptor) {
         return currentFileSystem().descriptor.close(descriptor);
+    },
+    isTerminal: function(descriptor) {
+        return currentFileSystem().descriptor.isTerminal(descriptor);
     },
 };

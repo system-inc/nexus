@@ -1,7 +1,7 @@
 /*
  * The machine's own programs, through node:child_process: the Program every door in Program.ts asks outside every run of
- * runWithProgram. This, with the parts it starts children through (ChildProcess.ts, ProgramPipeline.ts and
- * ProgramSpawn.ts), is the only code that starts a program.
+ * runWithProgram. This, with the parts it starts children through (NativeChildProcess.ts, NativeProgramPipeline.ts and
+ * NativeProgramSpawn.ts), is the only code that starts a program.
  *
  * Each deadline nexus times itself, runAsynchronously's, a started child's, a pipeline's, the wait for output a
  * program's own children hold open and the wait before a stop insists, is timed on the clock in effect (Clock.ts),
@@ -19,25 +19,15 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { startChild, startInBackground } from '@nexus/source/system/ChildProcess';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import { ChildProcessTranscript } from '@nexus/source/system/ChildProcessTranscript';
-import type { ProgramInterface } from '@nexus/source/system/Program';
-import { runPipeline } from '@nexus/source/system/ProgramPipeline';
-import {
-    DefaultMaximumOutputBytes,
-    fileFailure,
-    programResult,
-    refuseInvalidOptions,
-    startFailure,
-    withTextOutput,
-} from '@nexus/source/system/ProgramResult';
+import { startChild, startInBackground } from '@nexus/source/system/NativeChildProcess';
+import { runPipeline } from '@nexus/source/system/NativeProgramPipeline';
 import {
     capturedBytes,
     childExited,
     childStarted,
     childStopper,
-    HeldOutputBoundMilliseconds,
     inputBytes,
     inputStdio,
     isRunning,
@@ -47,16 +37,26 @@ import {
     spawnWithOutputs,
     streamsClosed,
     withInputFile,
-} from '@nexus/source/system/ProgramSpawn';
-import type {
-    ProgramLiveOutputOptionsInterface,
-    ProgramLiveOutputResultType,
-    ProgramPipelineOptionsInterface,
-    ProgramPipelineResultType,
-    ProgramResultType,
-    ProgramRunAsynchronousOptionsInterface,
-    ProgramRunOptionsInterface,
-    ProgramStageInterface,
+} from '@nexus/source/system/NativeProgramSpawn';
+import type { ProgramInterface } from '@nexus/source/system/Program';
+import {
+    DefaultMaximumOutputBytes,
+    fileFailure,
+    programResult,
+    refuseInvalidOptions,
+    startFailure,
+    withTextOutput,
+} from '@nexus/source/system/ProgramResult';
+import {
+    HeldOutputBoundMilliseconds,
+    type ProgramLiveOutputOptionsInterface,
+    type ProgramLiveOutputResultType,
+    type ProgramPipelineOptionsInterface,
+    type ProgramPipelineResultType,
+    type ProgramResultType,
+    type ProgramRunAsynchronousOptionsInterface,
+    type ProgramRunOptionsInterface,
+    type ProgramStageInterface,
 } from '@nexus/source/system/ProgramTypes';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { currentClock } from '@nexus/source/time/Clock';

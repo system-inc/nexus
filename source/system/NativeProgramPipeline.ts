@@ -9,17 +9,9 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import {
-    DefaultMaximumOutputBytes,
-    programResult,
-    refuseInvalidExitCodes,
-    refuseInvalidOptions,
-    startFailure,
-} from '@nexus/source/system/ProgramResult';
-import {
     childExited,
     childStarted,
     childStopper,
-    HeldOutputBoundMilliseconds,
     inputBytes,
     inputStdio,
     isRunning,
@@ -27,12 +19,20 @@ import {
     programEnvironment,
     spawnWithOutputs,
     streamsClosed,
-} from '@nexus/source/system/ProgramSpawn';
-import type {
-    ProgramPipelineOptionsInterface,
-    ProgramPipelineResultType,
-    ProgramResultType,
-    ProgramStageInterface,
+} from '@nexus/source/system/NativeProgramSpawn';
+import {
+    DefaultMaximumOutputBytes,
+    programResult,
+    refuseInvalidExitCodes,
+    refuseInvalidOptions,
+    startFailure,
+} from '@nexus/source/system/ProgramResult';
+import {
+    HeldOutputBoundMilliseconds,
+    type ProgramPipelineOptionsInterface,
+    type ProgramPipelineResultType,
+    type ProgramResultType,
+    type ProgramStageInterface,
 } from '@nexus/source/system/ProgramTypes';
 import { currentClock } from '@nexus/source/time/Clock';
 

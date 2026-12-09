@@ -5,7 +5,14 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { requestDeviceText } from '@nexus/source/protocols/http/HttpDeviceRequest';
-import { HttpServer, type HttpServerRequestInterface } from '@nexus/source/protocols/http/HttpServer';
+import {
+    currentHttpServer,
+    HttpServer,
+    type HttpServerInterface,
+    type HttpServerRequestInterface,
+    runWithHttpServer,
+} from '@nexus/source/protocols/http/HttpServer';
+import { NativeHttpServer } from '@nexus/source/protocols/http/NativeHttpServer';
 import { Socket } from '@nexus/source/protocols/socket/Socket';
 import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
 import { Test } from '@nexus/source/testing/Test';
@@ -269,5 +276,32 @@ Test.group('serveOnPort', function() {
             name: 'RangeError',
         });
         await Assert.rejects(HttpServer.serveOnPort({ host: '', port: 0 }, handler), { name: 'TypeError' });
+    });
+});
+
+Test.group('runWithHttpServer', function() {
+    Test.case('hands the work, and everything it awaits, the server given, and the native one after', async function() {
+        const server: HttpServerInterface = {
+            ...NativeHttpServer,
+            serveOnLoopback: function() {
+                return Promise.resolve({
+                    outcome: 'Failure',
+                    failure: 'InUse',
+                    message: 'a stand-in serves',
+                    code: undefined,
+                    text: '',
+                });
+            },
+        };
+
+        const served = await runWithHttpServer(server, async function() {
+            await Promise.resolve();
+            return HttpServer.serveOnLoopback(function() {
+                return { status: 200 };
+            });
+        });
+
+        Assert.has(served, { outcome: 'Failure', message: 'a stand-in serves' });
+        Assert.equal(currentHttpServer(), NativeHttpServer);
     });
 });

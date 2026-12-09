@@ -12,7 +12,7 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import type { FileInterface } from '@nexus/source/file-system/File';
 import { fileSystemFailure, fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
 
-export const AsynchronousFileOperations: Pick<
+export const NativeAsynchronousFileOperations: Pick<
     FileInterface,
     | 'copyAsynchronously'
     | 'readTextAsynchronously'

@@ -9,13 +9,11 @@ import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encodi
 import { recordIfBug } from '@nexus/source/errors/Bug';
 import { readLines } from '@nexus/source/streams/StreamLines';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
-import { fileFailure, programResult, refuseInvalidOptions, startFailure } from '@nexus/source/system/ProgramResult';
 import {
     capturedBytes,
     childExited,
     childStarted,
     childStopper,
-    HeldOutputBoundMilliseconds,
     inputBytes,
     inputStdio,
     isRunning,
@@ -24,17 +22,19 @@ import {
     releaseChild,
     spawnWithOutputs,
     streamsClosed,
-} from '@nexus/source/system/ProgramSpawn';
-import type {
-    ProgramBackgroundOptionsInterface,
-    ProgramBackgroundResultType,
-    ProgramChildInterface,
-    ProgramChildStreamInterface,
-    ProgramOutputSinkInterface,
-    ProgramResultType,
-    ProgramStartOptionsInterface,
-    ProgramStartResultType,
-    ProgramWriteFailureInterface,
+} from '@nexus/source/system/NativeProgramSpawn';
+import { fileFailure, programResult, refuseInvalidOptions, startFailure } from '@nexus/source/system/ProgramResult';
+import {
+    HeldOutputBoundMilliseconds,
+    type ProgramBackgroundOptionsInterface,
+    type ProgramBackgroundResultType,
+    type ProgramChildInterface,
+    type ProgramChildStreamInterface,
+    type ProgramOutputSinkInterface,
+    type ProgramResultType,
+    type ProgramStartOptionsInterface,
+    type ProgramStartResultType,
+    type ProgramWriteFailureInterface,
 } from '@nexus/source/system/ProgramTypes';
 import { currentClockForWait } from '@nexus/source/time/Clock';
 

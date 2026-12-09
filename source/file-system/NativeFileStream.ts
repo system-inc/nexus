@@ -11,15 +11,6 @@ import type {
     FileOpenOptionsInterface,
     IdentifiedFileStatusInterface,
 } from '@nexus/source/file-system/File';
-import {
-    closeQuietly,
-    descriptorStatus,
-    eventFailure,
-    identifiedStatusOf,
-    kindAt,
-    openFlags,
-    readRangeFromDescriptor,
-} from '@nexus/source/file-system/FileHandleOperations';
 import type {
     FileAppenderInterface,
     FileReaderInterface,
@@ -34,6 +25,15 @@ import {
     fileSystemFailureOf,
     type FileSystemResultType,
 } from '@nexus/source/file-system/FileSystemResult';
+import {
+    closeQuietly,
+    descriptorStatus,
+    eventFailure,
+    identifiedStatusOf,
+    kindAt,
+    openFlags,
+    readRangeFromDescriptor,
+} from '@nexus/source/file-system/NativeFileHandleOperations';
 import { bytesOf, DefaultPieceSizeInBytes, refuseBadRange } from '@nexus/source/file-system/PortableFileOperations';
 
 // Convert the requested protections into flags for the initial open.

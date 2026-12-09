@@ -8,9 +8,6 @@
  * key by key as they type is StandardInputEventReading's.
  */
 
-// Dependencies - Node
-import * as NodeTty from 'node:tty';
-
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import type { FileKindType } from '@nexus/source/file-system/File';
@@ -72,8 +69,7 @@ export const StandardInput: StandardInputInterface = {
         return readLines(process.stdin.iterator({ destroyOnReturn: false }), options);
     },
     isTerminal: function(): boolean {
-        // The system's own answer for the descriptor: `process.stdin.isTTY` is typed a boolean but is undefined on a pipe.
-        return NodeTty.isatty(standardInputDescriptor);
+        return FileDescriptor.isTerminal(standardInputDescriptor);
     },
     kind: function(): FileSystemResultType<{ readonly kind: FileKindType }> {
         const status = FileDescriptor.status(standardInputDescriptor);

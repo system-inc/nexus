@@ -10,7 +10,14 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { Modules, type ModulesLoadingInterface } from '@nexus/source/system/Modules';
+import {
+    currentModules,
+    Modules,
+    type ModulesInterface,
+    type ModulesLoadingInterface,
+    runWithModules,
+} from '@nexus/source/system/Modules';
+import { NativeModules } from '@nexus/source/system/NativeModules';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // The case's directory as Node resolves into it, every link followed, as /private/var on macOS.
@@ -253,5 +260,28 @@ Test.group('Modules', function() {
             await import(Path.toFileUrl(Path.join(directory, 'After.mjs')));
             Assert.equal(shown, ['Before.mjs']);
         });
+    });
+
+    Test.group('runWithModules', function() {
+        Test.case(
+            'hands the work, and everything it awaits, the module system given, and the native one after',
+            async function() {
+                const modules: ModulesInterface = {
+                    ...NativeModules,
+                    resolve: function(specifier) {
+                        return { outcome: 'Success', path: `/stand-in/${specifier}.js` };
+                    },
+                };
+
+                const resolved = await runWithModules(modules, async function() {
+                    await Promise.resolve();
+                    return Modules.resolve('fixture-package', '/project/Importer.ts');
+                });
+
+                Assert.equal(resolved, { outcome: 'Success', path: '/stand-in/fixture-package.js' });
+                Assert.equal(currentModules(), NativeModules);
+                Assert.has(Modules.resolve('fixture-package', '/project/Importer.ts'), { failure: 'NotFound' });
+            },
+        );
     });
 });

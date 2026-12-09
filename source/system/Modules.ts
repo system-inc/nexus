@@ -4,6 +4,10 @@
  * into Node, and puts a hook in front of every module this process loads from here on. It is the proving ground for
  * Adamic's `adamic:system/Modules`, a const value typed by an interface, as Machine and Program are.
  *
+ * The module system is a capability. `Modules` is a door: each call asks currentModules(), the module system
+ * runWithModules handed the work, or NativeModules (NativeModules.ts), this process's own, outside every run, so code
+ * that finds or loads a package runs against a module system of a test's making without one call site changing.
+ *
  * Where Node's own calls answer badly, this answers better:
  * - createRequire hands out a whole require, which throws for a package that isn't there and throws the same
  *   `MODULE_NOT_FOUND` when the package is there and a file it imports is not. Here resolve and load are the two
@@ -19,14 +23,9 @@
  * in testing/ModuleHooks.ts; this is the hook every other caller registers.
  */
 
-// Dependencies - Node
-import * as NodeModule from 'node:module';
-
 // Dependencies - Nexus
-import { rethrowIfBug } from '@nexus/source/errors/Bug';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { errorMessage } from '@nexus/source/errors/ThrownValue';
-import { Path } from '@nexus/source/file-system/Path';
+import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { NativeModules } from '@nexus/source/system/NativeModules';
 
 /*
  * Why a module couldn't be found or loaded, as a closed set:
@@ -125,103 +124,32 @@ export interface ModulesInterface {
     ) => ModulesLoadHookInterface;
 }
 
-// Node's name for each format a replacement may be written in.
-const nodeSourceFormats: Readonly<Record<ModulesSourceFormatType, NodeModule.ModuleFormat>> = {
-    Module: 'module',
-    CommonJs: 'commonjs',
-    Json: 'json',
-};
+const modules = defineCapability<ModulesInterface>('Modules', function() {
+    return NativeModules;
+});
 
-function modulesFailure(failure: ModulesFailureKindType, message: string, code?: string): ModulesFailureInterface {
-    return { outcome: 'Failure', failure, message, code };
+// The module system this work was handed, the innermost when runs are nested, or this process's own outside every run.
+export function currentModules(): ModulesInterface {
+    return modules.current();
 }
 
-// A require reading specifiers from fromFile, which must be absolute, since Node would read a relative one from nowhere.
-function requireFrom(fromFile: string, call: string): NodeJS.Require {
-    if(!Path.isAbsolute(fromFile)) {
-        throw new RangeError(`${call} reads a specifier from an absolute file path, and was given '${fromFile}'`);
-    }
-    return NodeModule.createRequire(fromFile);
+// Runs work, and everything it awaits or schedules, against standIn, answering what work answers.
+export function runWithModules<Result>(standIn: ModulesInterface, work: () => Result): Result {
+    return modules.runWith(standIn, work);
 }
 
-// The failure a thrown resolve means: NotFound and NotExported by Node's code, Other for every other.
-function resolveFailure(error: unknown, specifier: string, fromFile: string): ModulesFailureInterface {
-    const code = isErrorNumberException(error) ? error.code : undefined;
-    if(code === 'MODULE_NOT_FOUND') {
-        return modulesFailure('NotFound', `cannot find ${specifier} from ${fromFile}`, code);
-    }
-    if(code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
-        return modulesFailure(
-            'NotExported',
-            `cannot find ${specifier} from ${fromFile}: its package exports no entry for that path`,
-            code,
-        );
-    }
-    return modulesFailure('Other', `cannot find ${specifier} from ${fromFile}: ${errorMessage(error)}`, code);
-}
-
-// Finds the file, with the require already made, so load resolves and loads through one.
-function resolveWith(fileRequire: NodeJS.Require, specifier: string, fromFile: string): ModulesResolveResultType {
-    if(NodeModule.isBuiltin(specifier)) {
-        return modulesFailure(
-            'Builtin',
-            `cannot find ${specifier} from ${fromFile}: it is built into Node and has no file`,
-        );
-    }
-    try {
-        return { outcome: 'Success', path: fileRequire.resolve(specifier) };
-    }
-    catch(error) {
-        rethrowIfBug(error);
-        return resolveFailure(error, specifier, fromFile);
-    }
-}
-
+// The door: each call goes to the module system in effect.
 export const Modules: ModulesInterface = {
-    resolve: function(specifier: string, fromFile: string): ModulesResolveResultType {
-        return resolveWith(requireFrom(fromFile, 'Modules.resolve'), specifier, fromFile);
+    resolve: function(specifier, fromFile) {
+        return currentModules().resolve(specifier, fromFile);
     },
-    load: function(specifier: string, fromFile: string): ModulesLoadResultType {
-        const fileRequire = requireFrom(fromFile, 'Modules.load');
-        const resolved = resolveWith(fileRequire, specifier, fromFile);
-        if(resolved.outcome === 'Failure') {
-            return resolved;
-        }
-        // Loading the resolved file is loading the specifier, since Node keeps a loaded module by the file it came from.
-        try {
-            return { outcome: 'Success', module: fileRequire(resolved.path), path: resolved.path };
-        }
-        catch(error) {
-            rethrowIfBug(error);
-            return modulesFailure(
-                'LoadFailed',
-                `cannot load ${specifier} from ${fromFile}: ${resolved.path} threw as it loaded: ${errorMessage(error)}`,
-                isErrorNumberException(error) ? error.code : undefined,
-            );
-        }
+    load: function(specifier, fromFile) {
+        return currentModules().load(specifier, fromFile);
     },
-    isBuiltin: function(specifier: string): boolean {
-        return NodeModule.isBuiltin(specifier);
+    isBuiltin: function(specifier) {
+        return currentModules().isBuiltin(specifier);
     },
-    hookLoading: function(
-        hook: (module: ModulesLoadingInterface) => ModulesLoadDecisionType,
-    ): ModulesLoadHookInterface {
-        const registered = NodeModule.registerHooks({
-            load: function(url, context, nextLoad) {
-                const decided = hook({ url, path: url.startsWith('file:') ? Path.fromFileUrl(url) : undefined });
-                if(decided.decision === 'Refuse') {
-                    throw new Error(decided.message);
-                }
-                if(decided.decision === 'Replace') {
-                    return { format: nodeSourceFormats[decided.format], source: decided.source, shortCircuit: true };
-                }
-                return nextLoad(url, context);
-            },
-        });
-        return {
-            remove: function(): void {
-                registered.deregister();
-            },
-        };
+    hookLoading: function(hook) {
+        return currentModules().hookLoading(hook);
     },
 };

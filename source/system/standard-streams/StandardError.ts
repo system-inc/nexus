@@ -4,8 +4,8 @@
  * standard output carries only the answer.
  */
 
-// Dependencies - Node
-import * as NodeTty from 'node:tty';
+// Dependencies - Nexus
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 
 // Standard error's descriptor.
 const standardErrorDescriptor = 2;
@@ -27,7 +27,6 @@ export const StandardError: StandardErrorInterface = {
         process.stderr.write(`${text}\n`);
     },
     isTerminal: function(): boolean {
-        // The system's own answer for the descriptor: `process.stderr.isTTY` is typed a boolean but is undefined on a pipe.
-        return NodeTty.isatty(standardErrorDescriptor);
+        return FileDescriptor.isTerminal(standardErrorDescriptor);
     },
 };

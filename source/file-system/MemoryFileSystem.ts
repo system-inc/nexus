@@ -1196,6 +1196,10 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
         close: function(openDescriptor) {
             return unsupported('Close', descriptorName(openDescriptor), 'FileDescriptor.close');
         },
+        // Memory holds no descriptor, so none is a terminal.
+        isTerminal: function() {
+            return false;
+        },
     };
 
     const watch: FileWatchInterface = {

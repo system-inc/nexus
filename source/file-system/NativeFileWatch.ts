@@ -5,7 +5,6 @@ import * as NodeFileSystem from 'node:fs';
 
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
-import { eventFailure } from '@nexus/source/file-system/FileHandleOperations';
 import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import type {
     FileWatcherInterface,
@@ -13,6 +12,7 @@ import type {
     FileWatchInterface,
     FileWatchOptionsInterface,
 } from '@nexus/source/file-system/FileWatch';
+import { eventFailure } from '@nexus/source/file-system/NativeFileHandleOperations';
 
 export const NativeFileWatch: FileWatchInterface = {
     watch: function(

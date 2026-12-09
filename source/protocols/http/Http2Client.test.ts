@@ -8,7 +8,15 @@ import * as NodeHttp2 from 'node:http2';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
-import { Http2Client, type Http2ConnectionInterface } from '@nexus/source/protocols/http/Http2Client';
+import {
+    currentHttp2Client,
+    Http2Client,
+    type Http2ClientInterface,
+    type Http2ConnectionInterface,
+    runWithHttp2Client,
+} from '@nexus/source/protocols/http/Http2Client';
+import { requestFailure } from '@nexus/source/protocols/http/HttpRequest';
+import { NativeHttp2Client } from '@nexus/source/protocols/http/NativeHttp2Client';
 import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/socket/Socket';
 import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
@@ -478,5 +486,24 @@ Test.group('gone', function() {
         testContext.afterTest(connected.connection.close);
         stop.abort();
         Assert.has(await connected.connection.gone, { gone: 'Stopped' });
+    });
+});
+
+Test.group('runWithHttp2Client', function() {
+    Test.case('hands the work, and everything it awaits, the client given, and the native one after', async function() {
+        const client: Http2ClientInterface = {
+            connect: function(origin) {
+                return Promise.resolve(requestFailure('Unreachable', origin, { words: 'a stand-in connects nowhere' }));
+            },
+        };
+
+        const connected = await runWithHttp2Client(client, async function() {
+            await Promise.resolve();
+            return Http2Client.connect('https://push.example.com');
+        });
+
+        Assert.has(connected, { outcome: 'Failure', failure: 'Unreachable' });
+        Assert.contains(connected.outcome === 'Failure' ? connected.message : '', 'a stand-in connects nowhere');
+        Assert.equal(currentHttp2Client(), NativeHttp2Client);
     });
 });

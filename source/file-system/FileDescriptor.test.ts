@@ -10,6 +10,8 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
+import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
+import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
@@ -175,6 +177,23 @@ Test.group('descriptors', function() {
         });
         Assert.has(FileDescriptor.readBytes(descriptor), { outcome: 'Failure', code: 'EBADF' });
         Assert.has(FileDescriptor.write(descriptor, 'late'), { outcome: 'Failure', code: 'EBADF' });
+        Assert.false(FileDescriptor.isTerminal(descriptor));
+    });
+
+    Test.case("answers that a file's descriptor is no terminal, nor any in memory", function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'Plain.txt');
+        writeText(path, 'text');
+        const descriptor = NodeFileSystem.openSync(path, 'r');
+        testContext.afterTest(function() {
+            NodeFileSystem.closeSync(descriptor);
+        });
+
+        Assert.false(FileDescriptor.isTerminal(descriptor));
+        Assert.false(
+            runWithFileSystem(memoryFileSystem(), function() {
+                return FileDescriptor.isTerminal(0);
+            }),
+        );
     });
 });
 

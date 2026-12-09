@@ -6,7 +6,6 @@ import * as NodeFileSystem from 'node:fs';
 // Dependencies - Nexus
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { AsynchronousFileOperations } from '@nexus/source/file-system/AsynchronousFileOperations';
 import type {
     FileByteRangeInterface,
     FileCopyOptionsInterface,
@@ -19,14 +18,15 @@ import type {
     FileTimesInterface,
     FileWriteOptionsInterface,
 } from '@nexus/source/file-system/File';
+import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { NativeAsynchronousFileOperations } from '@nexus/source/file-system/NativeAsynchronousFileOperations';
 import {
     identifiedStatusOf,
     kindAt,
     kindOf,
     openFlags,
     readRangeFromDescriptor,
-} from '@nexus/source/file-system/FileHandleOperations';
-import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+} from '@nexus/source/file-system/NativeFileHandleOperations';
 import { Path } from '@nexus/source/file-system/Path';
 import { refuseBadRange } from '@nexus/source/file-system/PortableFileOperations';
 
@@ -148,7 +148,7 @@ function writeAtomically(path: string, content: string | Uint8Array, options: Fi
 }
 
 export const NativeFile: FileInterface = {
-    ...AsynchronousFileOperations,
+    ...NativeAsynchronousFileOperations,
     readText: function(path: string): FileSystemResultType<{ readonly text: string }> {
         try {
             return { outcome: 'Success', text: NodeFileSystem.readFileSync(path, 'utf8') };

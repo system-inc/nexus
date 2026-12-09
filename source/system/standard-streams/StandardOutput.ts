@@ -4,9 +4,6 @@
  * warning goes to StandardError, so a pipe carries only the answer.
  */
 
-// Dependencies - Node
-import * as NodeTty from 'node:tty';
-
 // Dependencies - Nexus
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
@@ -59,11 +56,10 @@ export const StandardOutput: StandardOutputInterface = {
         });
     },
     isTerminal: function(): boolean {
-        // The system's own answer for the descriptor: `process.stdout.isTTY` is typed a boolean but is undefined on a pipe.
-        return NodeTty.isatty(standardOutputDescriptor);
+        return FileDescriptor.isTerminal(standardOutputDescriptor);
     },
     window: function(): StandardOutputWindowInterface | undefined {
-        if(!NodeTty.isatty(standardOutputDescriptor)) {
+        if(!FileDescriptor.isTerminal(standardOutputDescriptor)) {
             return undefined;
         }
         return { columns: process.stdout.columns, rows: process.stdout.rows };

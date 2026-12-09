@@ -487,6 +487,9 @@ export function scopedFileSystem(inner: FileSystemInterface, policy: FileSystemP
         close: function(openDescriptor) {
             return inner.descriptor.close(openDescriptor);
         },
+        isTerminal: function(openDescriptor) {
+            return inner.descriptor.isTerminal(openDescriptor);
+        },
     };
 
     const watch: FileWatchInterface = {

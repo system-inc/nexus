@@ -1,7 +1,11 @@
-// FileDescriptor's operations on the machine's own descriptors: open them, hand one to a child, and read and write them.
+/*
+ * FileDescriptor's operations on the machine's own descriptors: open them, hand one to a child, read and write them,
+ * and ask whether one is a terminal.
+ */
 
 // Dependencies - Node
 import * as NodeFileSystem from 'node:fs';
+import * as NodeTty from 'node:tty';
 
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
@@ -11,8 +15,8 @@ import type {
     FileDescriptorInterface,
     FileDescriptorOpenOptionsInterface,
 } from '@nexus/source/file-system/FileDescriptor';
-import { descriptorStatus, openFlags } from '@nexus/source/file-system/FileHandleOperations';
 import { fileSystemFailure, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { descriptorStatus, openFlags } from '@nexus/source/file-system/NativeFileHandleOperations';
 import { bytesOf } from '@nexus/source/file-system/PortableFileOperations';
 
 const flags = NodeFileSystem.constants;
@@ -130,5 +134,9 @@ export const NativeFileDescriptor: FileDescriptorInterface = {
             rethrowIfBug(error);
             return fileSystemFailure(error, 'Close', `descriptor ${descriptor}`);
         }
+    },
+    isTerminal: function(descriptor: number): boolean {
+        // The system's own answer for the descriptor, where a stream's `isTTY` is typed a boolean but is undefined on a pipe.
+        return NodeTty.isatty(descriptor);
     },
 };

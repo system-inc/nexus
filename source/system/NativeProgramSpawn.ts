@@ -28,13 +28,6 @@ import type {
 import { type ClockTimerInterface, currentClockForWait } from '@nexus/source/time/Clock';
 
 /*
- * How long runAsynchronously, a started child's end and a pipeline wait, once a program has exited, for output a program it
- * started still holds open. Past it the answer is given with what was written by then, rather than waiting on a program
- * this call didn't start.
- */
-export const HeldOutputBoundMilliseconds = 2_000;
-
-/*
  * The variables the program runs with: `environment`, or those of the process in effect (Process.ts), this one's own
  * outside every run, with `environmentChanges` made over it.
  */

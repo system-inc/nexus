@@ -122,8 +122,15 @@ export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInt
     readonly acceptedExitCodes?: readonly number[];
 }
 
+/*
+ * How long runAsynchronously, a started child's end and a pipeline wait, once a program has exited, for output a program it
+ * started still holds open. Past it the answer is given with what was written by then, rather than waiting on a program
+ * this call didn't start.
+ */
+export const HeldOutputBoundMilliseconds = 2_000;
+
 export interface ProgramRunAsynchronousOptionsInterface extends ProgramRunOptionsInterface {
-    // How long to collect the remaining output after exit before closing our pipes. Defaults to two seconds.
+    // How long to collect the remaining output after exit before closing our pipes. Absent is HeldOutputBoundMilliseconds.
     readonly outputCloseTimeoutInMilliseconds?: number;
     // Stops the program when aborted, as stopping says, to the process this call started and nothing else. The answer
     // is then Stopped.
