@@ -34,6 +34,7 @@ import type { ModulesInterface } from '@nexus/source/system/Modules';
 import type { ProcessInterface } from '@nexus/source/system/Process';
 import type { ProcessesInterface } from '@nexus/source/system/Processes';
 import type { ProgramInterface } from '@nexus/source/system/Program';
+import type { PosixInterface } from '@nexus/source/system/posix/Posix';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
 // Which world an environment is, said in a refusal so a reader knows where the code ran.
@@ -60,6 +61,8 @@ export interface EnvironmentInterface {
     readonly fetchable?: FetchableInterface;
     readonly http2Client?: Http2ClientInterface;
     readonly httpServer?: HttpServerInterface;
+    // A POSIX host's signal and errno numbering: macOS and Linux have one, and Windows, a browser and a Worker none.
+    readonly posix?: PosixInterface;
 }
 
 // What runWithEnvironment lays over the entered environment: any of its doors, and never its name, which stays the

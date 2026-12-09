@@ -13,17 +13,16 @@
 import { reportIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { endProgram } from '@nexus/source/system/ProgramEnding';
+import type { PosixSignalType } from '@nexus/source/system/posix/Posix';
+import { Posix } from '@nexus/source/system/posix/Posix';
 import { currentClock } from '@nexus/source/time/Clock';
 
 // The signals a program stops on.
-export type ProgramStopSignalType = 'SIGINT' | 'SIGTERM';
+export type ProgramStopSignalType = Extract<PosixSignalType, 'SIGINT' | 'SIGTERM'>;
 
-// Each stop signal's number, the same on every POSIX system.
-const signalNumbers: Readonly<Record<ProgramStopSignalType, number>> = { SIGINT: 2, SIGTERM: 15 };
-
-// The code a program a signal ended exits with, as a shell reports it: 128 and the signal's number.
+// The code a program a signal ended exits with, as a shell reports it: 128 and the number the system gives the signal.
 export function programStopSignalExitCode(signal: ProgramStopSignalType): number {
-    return 128 + signalNumbers[signal];
+    return 128 + Posix.signalNumber(signal);
 }
 
 // Work a stopping program runs before it ends.

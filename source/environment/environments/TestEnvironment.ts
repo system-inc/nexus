@@ -12,7 +12,10 @@ import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvi
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 
-export const TestEnvironment: Required<EnvironmentInterface> = { ...NodeEnvironment, name: 'Test' };
+export const TestEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
+    ...NodeEnvironment,
+    name: 'Test',
+};
 
 // The time zone a test runs in, whatever the machine's, so a date read or printed in local time reads the same on
 // every machine and in every season.

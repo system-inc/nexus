@@ -19,10 +19,17 @@ import { NativeModules } from '@nexus/source/system/NativeModules';
 import { NativeProcess } from '@nexus/source/system/NativeProcess';
 import { NativeProgram } from '@nexus/source/system/NativeProgram';
 import { SystemProcesses } from '@nexus/source/system/Processes';
+import { NativePosix } from '@nexus/source/system/posix/NativePosix';
 import { SystemClock } from '@nexus/source/time/Clock';
 
-// Required, so a door added to the environment and missed here fails to compile rather than refuse in Node.
-export const NodeEnvironment: Required<EnvironmentInterface> = {
+// Whether Node runs on a POSIX system, macOS or Linux, rather than Windows, which numbers no POSIX signals of its own.
+const hostIsPosix = process.platform !== 'win32';
+
+/*
+ * Every door but POSIX's required, so a door added to the environment and missed here fails to compile rather than
+ * refuse in Node. POSIX's is there on macOS and Linux and absent on Windows.
+ */
+export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
     name: 'Node',
     clock: SystemClock,
     random: NativeRandom,
@@ -38,4 +45,5 @@ export const NodeEnvironment: Required<EnvironmentInterface> = {
     fetchable: NativeFetchable,
     http2Client: NativeHttp2Client,
     httpServer: NativeHttpServer,
+    ...(hostIsPosix ? { posix: NativePosix } : {}),
 };
