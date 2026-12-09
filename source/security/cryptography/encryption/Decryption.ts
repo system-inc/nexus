@@ -1,11 +1,10 @@
 // Dependencies - Nexus
-import { decryptString } from '@nexus/source/security/cryptography/DecryptionOperations';
-import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
+import { type AuthenticatedDataType, decryptString } from '@nexus/source/security/cryptography/encryption/AesGcm';
 import type {
     EncryptedDictionaryType,
     PlainTextDictionaryType,
     PlainTextObjectType,
-} from '@nexus/source/security/cryptography/types/EncryptionTypes';
+} from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Decrypts an encrypted string value.

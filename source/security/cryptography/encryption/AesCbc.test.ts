@@ -5,7 +5,7 @@ import * as NodeCrypto from 'node:crypto';
 import { bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
-import { aesCbcDecrypt, aesCbcEncrypt } from '@nexus/source/security/cryptography/AesCbc';
+import { aesCbcDecrypt, aesCbcEncrypt } from '@nexus/source/security/cryptography/encryption/AesCbc';
 import { Test } from '@nexus/source/testing/Test';
 
 /*

@@ -1,11 +1,5 @@
 /*
- * Secp256k1 - the elliptic curve Bitcoin and Ethereum sign with: keys, public key derivation, ECDSA
- * signatures with deterministic nonces, verification, and recovering the signer from a signature.
- *
- * Neither runtime covers this. `crypto.subtle` doesn't offer secp256k1 at all, and `node:crypto`,
- * which does, always hashes what it signs (so it can't sign a Keccak digest), draws a random nonce,
- * and returns neither a low-s signature nor the recovery id Ethereum needs to name the signer. So the
- * curve arithmetic is written here, on BigInt, from the published definitions:
+ * secp256k1 field and group arithmetic, private keys and public key encodings, shared by ECDSA and Schnorr.
  *
  * - The curve and its constants are `SEC 2` version 2, section 2.4.1: y^2 = x^3 + 7 over the prime
  *   field p = 2^256 - 2^32 - 977, with the generator G and its order n given there.
@@ -14,11 +8,6 @@
  *   "Complete addition formulas for prime order elliptic curves", 2015). Complete means one formula
  *   is right for every pair of points, doubling and the point at infinity included, so there is no
  *   special case to branch on and none to get wrong.
- * - Nonces are RFC 6979's deterministic HMAC-SHA256 construction (section 3.2), so a signature never
- *   depends on a random number generator being good at the moment it signs, and signing the same
- *   digest with the same key gives the same signature every time.
- * - Signatures are normalized to low s (s at most n/2), the form Bitcoin's `BIP 62` and Ethereum's
- *   `EIP-2` require, with the recovery id flipped to match.
  *
  * Not constant time. JavaScript's BigInt arithmetic takes time that depends on its operands, so the
  * Montgomery ladder below does the same operations for every key bit and that is as far as this code
@@ -28,15 +17,11 @@
  * or anywhere an untrusted process shares the CPU; a signer there needs a constant-time native
  * implementation. A private key is held as bytes by the caller, but the BigInt copies made from it
  * here can't be zeroed and live until they're collected.
- *
- * Runtime neutral: the nonce's HMAC is `crypto.subtle` and key generation draws from
- * `crypto.getRandomValues` unless the caller hands in its own source, so this runs in Node, browsers
- * and Workers alike.
  */
 
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
+import { inverseModuloPrime, modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes } from '@nexus/source/security/random/Random';
 
@@ -69,19 +54,9 @@ export const Secp256k1Generator: Secp256k1PointInterface = {
 // The point at infinity, the group's identity.
 export const Secp256k1Infinity: Secp256k1PointInterface = { x: 0n, y: 1n, z: 0n };
 
-/*
- * An ECDSA signature. recovery is the bit Ethereum calls yParity (0 or 1): which of the two points with
- * x equal to r was the nonce point, which is what lets a verifier recover the signer's public key.
- */
-export interface Secp256k1SignatureInterface {
-    readonly r: bigint;
-    readonly s: bigint;
-    readonly recovery: number;
-}
-
 // 3b for b = 7, the constant the complete addition formula multiplies by.
 const curveBTimesThree = 21n;
-const halfCurveOrder = Secp256k1CurveOrder >> 1n;
+
 // p is 3 mod 4, so a square root is a single power: a^((p + 1) / 4).
 const squareRootExponent = (Secp256k1FieldPrime + 1n) >> 2n;
 
@@ -99,20 +74,7 @@ function fieldMultiply(left: bigint, right: bigint): bigint {
     return (left * right) % Secp256k1FieldPrime;
 }
 
-/*
- * The inverse of a nonzero value modulo a prime, by Fermat's little theorem (a^(m-2)). Slower than the
- * extended Euclidean algorithm, but the work doesn't depend on the value, which matters when the value
- * is a nonce.
- */
-function modularInverse(value: bigint, modulus: bigint): bigint {
-    const reduced = ((value % modulus) + modulus) % modulus;
-    if(reduced === 0n) {
-        throw new RangeError('Zero has no inverse.');
-    }
-    return modularPower(reduced, modulus - 2n, modulus);
-}
-
-function scalarModulo(value: bigint): bigint {
+export function secp256k1ScalarModulo(value: bigint): bigint {
     const reduced = value % Secp256k1CurveOrder;
     return reduced < 0n ? reduced + Secp256k1CurveOrder : reduced;
 }
@@ -194,7 +156,7 @@ export function secp256k1PointToAffine(point: Secp256k1PointInterface): Secp256k
     if(secp256k1PointIsInfinity(point)) {
         throw new RangeError('The point at infinity has no affine coordinates.');
     }
-    const inverse = modularInverse(point.z, Secp256k1FieldPrime);
+    const inverse = inverseModuloPrime(point.z, Secp256k1FieldPrime);
     return { x: fieldMultiply(point.x, inverse), y: fieldMultiply(point.y, inverse) };
 }
 
@@ -213,7 +175,7 @@ export function secp256k1PointsToAffine(points: readonly Secp256k1PointInterface
         prefixProducts.push(product);
         product = fieldMultiply(product, point.z);
     }
-    let inverse = modularInverse(product, Secp256k1FieldPrime);
+    let inverse = inverseModuloPrime(product, Secp256k1FieldPrime);
     const affinePoints: Secp256k1AffinePointInterface[] = new Array<Secp256k1AffinePointInterface>(points.length);
     for(let index = points.length - 1; index >= 0; index--) {
         const point = points[index];
@@ -303,7 +265,7 @@ export function secp256k1PrivateKeyIsValid(privateKey: Uint8Array): boolean {
     return scalar > 0n && scalar < Secp256k1CurveOrder;
 }
 
-function privateKeyScalar(privateKey: Uint8Array): bigint {
+export function secp256k1PrivateKeyScalar(privateKey: Uint8Array): bigint {
     if(!secp256k1PrivateKeyIsValid(privateKey)) {
         throw new RangeError('A secp256k1 private key is 32 bytes holding an integer from 1 to n - 1.');
     }
@@ -338,164 +300,8 @@ export function secp256k1GeneratePrivateKey(
 
 // The public key for a private key, `SEC 1` encoded: 65 bytes uncompressed by default, or 33 compressed.
 export function secp256k1PublicKey(privateKey: Uint8Array, compressed = false): Uint8Array<ArrayBuffer> {
-    return secp256k1PointToBytes(secp256k1PointMultiply(Secp256k1Generator, privateKeyScalar(privateKey)), compressed);
-}
-
-// A digest as the integer ECDSA signs: bits2int for a 256-bit digest and a 256-bit order is the digest itself.
-function digestInteger(digest: Uint8Array): bigint {
-    if(digest.length !== 32) {
-        throw new RangeError(`secp256k1 signs a 32-byte digest, not ${digest.length} bytes.`);
-    }
-    return bytesToBigInt(digest);
-}
-
-async function hmacSha256(
-    key: Uint8Array<ArrayBuffer>,
-    parts: readonly Uint8Array[],
-): Promise<Uint8Array<ArrayBuffer>> {
-    const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    return new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, concatenateBytes(parts)));
-}
-
-/*
- * RFC 6979 section 3.2's candidate nonces for a digest and key, in order, each in [1, n). With SHA-256
- * and a 256-bit order every candidate is one HMAC block, so step h's loop takes a single V each time.
- * Callers take the first candidate that gives a usable signature.
- */
-async function* deterministicNonces(digest: Uint8Array, privateKey: bigint): AsyncGenerator<bigint> {
-    // Step a and b2: h1 as bits2octets, the digest reduced modulo n, and x as int2octets.
-    const digestOctets = bigIntToBytes(scalarModulo(digestInteger(digest)), 32);
-    const keyOctets = bigIntToBytes(privateKey, 32);
-    // Steps b and c: the RFC's V and K.
-    let hmacValue = new Uint8Array(32).fill(0x01);
-    let hmacKey = new Uint8Array(32);
-    // Steps d through g.
-    hmacKey = await hmacSha256(hmacKey, [hmacValue, new Uint8Array([0x00]), keyOctets, digestOctets]);
-    hmacValue = await hmacSha256(hmacKey, [hmacValue]);
-    hmacKey = await hmacSha256(hmacKey, [hmacValue, new Uint8Array([0x01]), keyOctets, digestOctets]);
-    hmacValue = await hmacSha256(hmacKey, [hmacValue]);
-    // Step h.
-    for(;;) {
-        hmacValue = await hmacSha256(hmacKey, [hmacValue]);
-        const candidate = bytesToBigInt(hmacValue);
-        if(candidate > 0n && candidate < Secp256k1CurveOrder) {
-            yield candidate;
-        }
-        hmacKey = await hmacSha256(hmacKey, [hmacValue, new Uint8Array([0x00])]);
-        hmacValue = await hmacSha256(hmacKey, [hmacValue]);
-    }
-}
-
-// The first RFC 6979 nonce for a digest and key, the k a signature uses unless it gives r or s of zero.
-export async function secp256k1DeterministicNonce(digest: Uint8Array, privateKey: Uint8Array): Promise<bigint> {
-    const first = await deterministicNonces(digest, privateKeyScalar(privateKey)).next();
-    // The generator never finishes; it yields for as long as it's asked.
-    if(first.done === true) {
-        throw new RangeError('RFC 6979 produced no nonce.');
-    }
-    return first.value;
-}
-
-/*
- * Sign a 32-byte digest. The nonce is RFC 6979's, s is normalized low with the recovery id flipped to
- * match, and the recovery id is 0 or 1. A nonce point whose x is at or above n would need recovery id
- * 2 or 3, which Ethereum can't carry; that happens about once in 2^128 signatures and throws rather
- * than signing something that recovers to the wrong key.
- */
-export async function secp256k1Sign(digest: Uint8Array, privateKey: Uint8Array): Promise<Secp256k1SignatureInterface> {
-    const scalar = privateKeyScalar(privateKey);
-    const message = scalarModulo(digestInteger(digest));
-    for await(const nonce of deterministicNonces(digest, scalar)) {
-        const noncePoint = secp256k1PointToAffine(secp256k1PointMultiply(Secp256k1Generator, nonce));
-        const signatureR = scalarModulo(noncePoint.x);
-        if(signatureR === 0n) {
-            continue;
-        }
-        let signatureS = scalarModulo(
-            modularInverse(nonce, Secp256k1CurveOrder) * scalarModulo(message + signatureR * scalar),
-        );
-        if(signatureS === 0n) {
-            continue;
-        }
-        if(noncePoint.x >= Secp256k1CurveOrder) {
-            throw new RangeError('The nonce point needs a recovery id above 1. Nothing was signed.');
-        }
-        let recovery = Number(noncePoint.y & 1n);
-        if(signatureS > halfCurveOrder) {
-            signatureS = Secp256k1CurveOrder - signatureS;
-            recovery ^= 1;
-        }
-        return { r: signatureR, s: signatureS, recovery };
-    }
-    throw new RangeError('RFC 6979 produced no nonce.');
-}
-
-/*
- * Whether a signature is valid for a digest and a `SEC 1` public key. Strict the way Bitcoin and
- * Ethereum transactions are: r and s must each be in [1, n) and s must be low, so of a signature's two
- * forms only the normalized one verifies. A public key that isn't on the curve verifies nothing.
- */
-export function secp256k1Verify(
-    signature: Pick<Secp256k1SignatureInterface, 'r' | 's'>,
-    digest: Uint8Array,
-    publicKey: Uint8Array,
-): boolean {
-    if(signature.r <= 0n || signature.r >= Secp256k1CurveOrder || signature.s <= 0n || signature.s > halfCurveOrder) {
-        return false;
-    }
-    let publicPoint: Secp256k1PointInterface;
-    try {
-        publicPoint = secp256k1PointFromBytes(publicKey);
-    }
-    catch(error) {
-        if(error instanceof Secp256k1PointBytesError) {
-            return false;
-        }
-        throw error;
-    }
-    const inverse = modularInverse(signature.s, Secp256k1CurveOrder);
-    const sum = secp256k1PointAdd(
-        secp256k1PointMultiply(Secp256k1Generator, scalarModulo(digestInteger(digest) * inverse)),
-        secp256k1PointMultiply(publicPoint, scalarModulo(signature.r * inverse)),
+    return secp256k1PointToBytes(
+        secp256k1PointMultiply(Secp256k1Generator, secp256k1PrivateKeyScalar(privateKey)),
+        compressed,
     );
-    if(secp256k1PointIsInfinity(sum)) {
-        return false;
-    }
-    return scalarModulo(secp256k1PointToAffine(sum).x) === signature.r;
-}
-
-/*
- * The public key that made a signature over a digest, 65 bytes uncompressed, from r, s and the
- * recovery id. Accepts either s, since recovery is arithmetic and not a validity check; a caller that
- * needs the strict form verifies as well. Throws when the signature names no point.
- */
-export function secp256k1RecoverPublicKey(
-    signature: Secp256k1SignatureInterface,
-    digest: Uint8Array,
-): Uint8Array<ArrayBuffer> {
-    if(
-        signature.r <= 0n ||
-        signature.r >= Secp256k1CurveOrder ||
-        signature.s <= 0n ||
-        signature.s >= Secp256k1CurveOrder
-    ) {
-        throw new RangeError('A signature needs r and s from 1 to n - 1.');
-    }
-    if(signature.recovery !== 0 && signature.recovery !== 1) {
-        throw new RangeError(`A recovery id is 0 or 1, not ${signature.recovery}.`);
-    }
-    const noncePoint = secp256k1PointFromX(signature.r, signature.recovery);
-    if(noncePoint === null) {
-        throw new RangeError('That signature names no point on secp256k1.');
-    }
-    // Q = r^-1 (s R - z G), as (s r^-1) R + (-z r^-1) G.
-    const inverse = modularInverse(signature.r, Secp256k1CurveOrder);
-    const publicPoint = secp256k1PointAdd(
-        secp256k1PointMultiply(Secp256k1Generator, scalarModulo(-digestInteger(digest) * inverse)),
-        secp256k1PointMultiply(noncePoint, scalarModulo(signature.s * inverse)),
-    );
-    if(secp256k1PointIsInfinity(publicPoint)) {
-        throw new RangeError('That signature recovers to the point at infinity.');
-    }
-    return secp256k1PointToBytes(publicPoint);
 }

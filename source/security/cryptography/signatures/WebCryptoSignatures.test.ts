@@ -1,12 +1,12 @@
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { importHmacKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
-import { sign, verify } from '@nexus/source/security/cryptography/CryptographyOperations';
+import { importHmacKey } from '@nexus/source/security/cryptography/authentication/WebCryptoHmacKey';
+import { sign, verify } from '@nexus/source/security/cryptography/signatures/WebCryptoSignatures';
 import { randomBytes } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
 
-Test.group('CryptoOperations', function() {
+Test.group('WebCryptoSignatures', function() {
     Test.group('sign', function() {
         Test.case('signs string data with HMAC key', async function() {
             const keyMaterial = randomBytes(32);

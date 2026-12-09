@@ -1,18 +1,21 @@
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { importAesKey, newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
-import { decryptString, decryptToString } from '@nexus/source/security/cryptography/DecryptionOperations';
+import { exportKey } from '@nexus/source/security/cryptography/WebCryptoKeyEncoding';
 import {
     authenticatedDataBytes,
+    decryptString,
+    decryptToString,
     encrypt,
     encryptString,
     encryptToString,
-} from '@nexus/source/security/cryptography/EncryptionOperations';
-import { EncryptedDataKind } from '@nexus/source/security/cryptography/types/EncryptionTypes';
+    importAesKey,
+    newAesKey,
+} from '@nexus/source/security/cryptography/encryption/AesGcm';
+import { EncryptedDataKind } from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
 import { Test } from '@nexus/source/testing/Test';
 
-Test.group('EncryptionOperations', function() {
+Test.group('AesGcm', function() {
     Test.case('uses canonical UTF-8 bytes for object AAD and distinguishes absence from an empty object', function() {
         Assert.missing(authenticatedDataBytes(undefined));
         Assert.equal(authenticatedDataBytes({}), utf8ToBytes('{}'));
@@ -230,5 +233,47 @@ Test.group('EncryptionOperations', function() {
 
             Assert.equal(decrypted, originalData);
         });
+    });
+});
+
+Test.group('newAesKey', function() {
+    Test.case('creates a new AES-GCM key', async function() {
+        const key = await newAesKey();
+
+        Assert.notEqual(key, undefined);
+        Assert.equal(key.algorithm.name, 'AES-GCM');
+        Assert.equal(key.type, 'secret');
+        Assert.equal(key.extractable, true);
+    });
+
+    Test.case('creates key with correct usages', async function() {
+        const key = await newAesKey();
+
+        Assert.contains(key.usages, 'encrypt');
+        Assert.contains(key.usages, 'decrypt');
+    });
+});
+
+Test.group('importAesKey', function() {
+    Test.case('imports an AES key from base64', async function() {
+        const originalKey = await newAesKey();
+        const exported = await exportKey(originalKey);
+        const imported = await importAesKey(exported);
+
+        Assert.notEqual(imported, undefined);
+        Assert.equal(imported.algorithm.name, 'AES-GCM');
+        Assert.equal(imported.type, 'secret');
+        Assert.contains(imported.usages, 'encrypt');
+        Assert.contains(imported.usages, 'decrypt');
+    });
+
+    Test.case('creates functionally equivalent keys', async function() {
+        const originalKey = await newAesKey();
+        const exported = await exportKey(originalKey);
+        const imported = await importAesKey(exported);
+
+        const exportedOriginal = await exportKey(originalKey);
+        const exportedImported = await exportKey(imported);
+        Assert.equal(exportedOriginal, exportedImported);
     });
 });

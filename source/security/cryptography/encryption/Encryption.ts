@@ -1,12 +1,11 @@
 // Dependencies - Nexus
-import { EncryptionKey } from '@nexus/source/security/cryptography/EncryptionKey';
-import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/EncryptionOperations';
-import { encryptToString } from '@nexus/source/security/cryptography/EncryptionOperations';
+import { type AuthenticatedDataType, encryptToString } from '@nexus/source/security/cryptography/encryption/AesGcm';
+import { EncryptionKey } from '@nexus/source/security/cryptography/encryption/EncryptionKey';
 import type {
     EncryptedDictionaryType,
     EncryptedObjectType,
     PlainTextDictionaryType,
-} from '@nexus/source/security/cryptography/types/EncryptionTypes';
+} from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
 import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 

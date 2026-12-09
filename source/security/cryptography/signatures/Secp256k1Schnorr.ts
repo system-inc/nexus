@@ -34,14 +34,10 @@ import {
     secp256k1PointMultiply,
     secp256k1PointToAffine,
     secp256k1PrivateKeyIsValid,
-} from '@nexus/source/security/cryptography/Secp256k1';
+    secp256k1ScalarModulo,
+} from '@nexus/source/security/cryptography/curves/Secp256k1';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes } from '@nexus/source/security/random/Random';
-
-function scalarModulo(value: bigint): bigint {
-    const reduced = value % Secp256k1CurveOrder;
-    return reduced < 0n ? reduced + Secp256k1CurveOrder : reduced;
-}
 
 function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> {
     const result = new Uint8Array(left.length);
@@ -94,7 +90,7 @@ export function schnorrVerify(signature: Uint8Array, message: Uint8Array, public
     if(signatureR >= Secp256k1FieldPrime || signatureS >= Secp256k1CurveOrder) {
         return false;
     }
-    const challenge = scalarModulo(
+    const challenge = secp256k1ScalarModulo(
         bytesToBigInt(sha256Tagged('BIP0340/challenge', signature.subarray(0, 32), publicKey, message)),
     );
     // R = s G - e P, as s G + (n - e) P. The ladder takes a scalar in [0, n), so a zero e stays zero.
@@ -132,7 +128,9 @@ export function schnorrSign(
     const publicKeyBytes = bigIntToBytes(publicPoint.x, 32);
 
     const masked = xorBytes(bigIntToBytes(signingScalar, 32), sha256Tagged('BIP0340/aux', auxiliaryRandom));
-    const nonceCandidate = scalarModulo(bytesToBigInt(sha256Tagged('BIP0340/nonce', masked, publicKeyBytes, message)));
+    const nonceCandidate = secp256k1ScalarModulo(
+        bytesToBigInt(sha256Tagged('BIP0340/nonce', masked, publicKeyBytes, message)),
+    );
     if(nonceCandidate === 0n) {
         // A hash of zero modulo n happens with probability about 2^-256.
         throw new RangeError('The BIP-340 nonce came out zero. Nothing was signed.');
@@ -141,12 +139,12 @@ export function schnorrSign(
     const nonce = (noncePoint.y & 1n) === 0n ? nonceCandidate : Secp256k1CurveOrder - nonceCandidate;
     const nonceXBytes = bigIntToBytes(noncePoint.x, 32);
 
-    const challenge = scalarModulo(
+    const challenge = secp256k1ScalarModulo(
         bytesToBigInt(sha256Tagged('BIP0340/challenge', nonceXBytes, publicKeyBytes, message)),
     );
     const signature = concatenateBytes([
         nonceXBytes,
-        bigIntToBytes(scalarModulo(nonce + challenge * signingScalar), 32),
+        bigIntToBytes(secp256k1ScalarModulo(nonce + challenge * signingScalar), 32),
     ]);
     if(!schnorrVerify(signature, message, publicKeyBytes)) {
         throw new RangeError('The BIP-340 signature did not verify. Nothing was returned.');

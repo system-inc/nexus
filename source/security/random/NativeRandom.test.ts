@@ -9,11 +9,15 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
 import { webSocketKey } from '@nexus/source/protocols/websocket/WebSocketHandshake';
-import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
-import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/EncryptionOperations';
-import { rsaOaepEncrypt, rsaPublicKeyFromJsonWebKey } from '@nexus/source/security/cryptography/RsaOaep';
-import { secp256k1GeneratePrivateKey } from '@nexus/source/security/cryptography/Secp256k1';
-import { schnorrPublicKey, schnorrSign, schnorrVerify } from '@nexus/source/security/cryptography/Secp256k1Schnorr';
+import { secp256k1GeneratePrivateKey } from '@nexus/source/security/cryptography/curves/Secp256k1';
+import { newAesKey } from '@nexus/source/security/cryptography/encryption/AesGcm';
+import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/encryption/AesGcm';
+import { rsaOaepEncrypt, rsaPublicKeyFromJsonWebKey } from '@nexus/source/security/cryptography/encryption/RsaOaep';
+import {
+    schnorrPublicKey,
+    schnorrSign,
+    schnorrVerify,
+} from '@nexus/source/security/cryptography/signatures/Secp256k1Schnorr';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
 import type { RandomInterface } from '@nexus/source/security/random/Random';

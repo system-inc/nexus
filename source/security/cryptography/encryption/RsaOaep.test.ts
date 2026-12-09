@@ -10,7 +10,7 @@ import {
     rsaOaepEncrypt,
     type RsaOaepHashType,
     rsaPublicKeyFromJsonWebKey,
-} from '@nexus/source/security/cryptography/RsaOaep';
+} from '@nexus/source/security/cryptography/encryption/RsaOaep';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components

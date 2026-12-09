@@ -69,7 +69,7 @@ Every row above is Applied or Kept, and a Kept row says why its module stays as 
 
 ## Inventory
 
-The inventory below lists 380 production modules. Test files and fixture directories are excluded from this count.
+The inventory below lists 386 production modules. Test files and fixture directories are excluded from this count.
 
 <details>
 <summary>Modules by directory</summary>
@@ -137,8 +137,16 @@ The inventory below lists 380 production modules. Test files and fixture directo
 - `source/protocols/url/` (1) `Url.ts`
 - `source/protocols/wake-on-lan/` (1) `WakeOnLan.ts`
 - `source/protocols/websocket/` (4) `WebSocket.ts`, `WebSocketConnection.ts`, `WebSocketFrame.ts`, `WebSocketHandshake.ts`
-- `source/security/cryptography/` (14) `AesCbc.ts`, `CryptographyKeyFactory.ts`, `CryptographyOperations.ts`, `Decryption.ts`, `DecryptionOperations.ts`, `Encryption.ts`, `EncryptionKey.ts`, `EncryptionOperations.ts`, `Hmac.ts`, `JsonWebToken.ts`, `ModularArithmetic.ts`, `RsaOaep.ts`, `Secp256k1.ts`, `Secp256k1Schnorr.ts`
-- `source/security/cryptography/types/` (2) `EncryptionTypes.ts`, `WebCryptographyTypes.ts`
+- `source/security/cryptography/` (2) `ModularArithmetic.ts`, `WebCryptoKeyEncoding.ts`
+- `source/security/cryptography/authentication/` (2) `Hmac.ts`, `WebCryptoHmacKey.ts`
+- `source/security/cryptography/certificates/` (1) `NativeX509Certificate.ts`
+- `source/security/cryptography/curves/` (1) `Secp256k1.ts`
+- `source/security/cryptography/encryption/` (7) `AesCbc.ts`, `AesGcm.ts`, `Decryption.ts`, `Encryption.ts`, `EncryptionKey.ts`, `EncryptionTypes.ts`, `RsaOaep.ts`
+- `source/security/cryptography/key-agreement/` (1) `EcdhP256.ts`
+- `source/security/cryptography/key-derivation/` (1) `Pbkdf2HmacSha512.ts`
+- `source/security/cryptography/signatures/` (5) `NativeEd25519KeyPair.ts`, `NativeRsaSignature.ts`, `Secp256k1Ecdsa.ts`, `Secp256k1Schnorr.ts`, `WebCryptoSignatures.ts`
+- `source/security/cryptography/tokens/` (1) `JsonWebToken.ts`
+- `source/security/cryptography/types/` (1) `WebCryptographyTypes.ts`
 - `source/security/random/` (3) `NativeRandom.ts`, `NonceGeneration.ts`, `Random.ts`
 - `source/security/secrets/` (2) `EncryptionKeyProvider.ts`, `Secret.ts`
 - `source/steward/commands/` (21) `StewardCommandArguments.ts`, `StewardCommandCheckout.ts`, `StewardCommandContext.ts`, `StewardCommandExplain.ts`, `StewardCommandFirstParent.ts`, `StewardCommandInputs.ts`, `StewardCommandInstallUnderTest.ts`, `StewardCommandMachine.ts`, `StewardCommandNotNow.ts`, `StewardCommandOutput.ts`, `StewardCommandProcess.ts`, `StewardCommandProject.ts`, `StewardCommandRefuse.ts`, `StewardCommandRootLines.ts`, `StewardCommandRun.ts`, `StewardCommandStepEnded.ts`, `StewardCommandStepFailed.ts`, `StewardCommandStepSkipped.ts`, `StewardCommandToolStopped.ts`, `StewardCommandTools.ts`, `StewardCommandTypeScriptInstall.ts`

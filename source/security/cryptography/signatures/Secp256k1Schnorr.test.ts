@@ -1,7 +1,11 @@
 // Dependencies - Nexus
 import { bytesToHex, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { schnorrPublicKey, schnorrSign, schnorrVerify } from '@nexus/source/security/cryptography/Secp256k1Schnorr';
+import {
+    schnorrPublicKey,
+    schnorrSign,
+    schnorrVerify,
+} from '@nexus/source/security/cryptography/signatures/Secp256k1Schnorr';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components

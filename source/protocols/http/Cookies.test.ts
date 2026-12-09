@@ -2,7 +2,7 @@
 import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Cookies } from '@nexus/source/protocols/http/Cookies';
-import { encryptData } from '@nexus/source/security/cryptography/Encryption';
+import { encryptData } from '@nexus/source/security/cryptography/encryption/Encryption';
 import { randomBytes } from '@nexus/source/security/random/Random';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 import { Secret } from '@nexus/source/security/secrets/Secret';

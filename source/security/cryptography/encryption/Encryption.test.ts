@@ -1,11 +1,21 @@
 // Dependencies - Nexus
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { newAesKey } from '@nexus/source/security/cryptography/CryptographyKeyFactory';
-import { decryptArray, decryptData, decryptDictionary } from '@nexus/source/security/cryptography/Decryption';
-import { encryptArray, encryptData, encryptDictionary } from '@nexus/source/security/cryptography/Encryption';
-import type { ExportedEncryptionKeyInterface } from '@nexus/source/security/cryptography/EncryptionKey';
-import { EncryptionKey } from '@nexus/source/security/cryptography/EncryptionKey';
+import { newAesKey } from '@nexus/source/security/cryptography/encryption/AesGcm';
+import {
+    decryptArray,
+    decryptData,
+    decryptDictionary,
+} from '@nexus/source/security/cryptography/encryption/Decryption';
+import {
+    encryptArray,
+    encryptData,
+    encryptDictionary,
+} from '@nexus/source/security/cryptography/encryption/Encryption';
+import {
+    EncryptionKey,
+    type ExportedEncryptionKeyInterface,
+} from '@nexus/source/security/cryptography/encryption/EncryptionKey';
 import { randomBytes } from '@nexus/source/security/random/Random';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 import { Secret } from '@nexus/source/security/secrets/Secret';

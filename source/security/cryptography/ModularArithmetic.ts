@@ -22,3 +22,16 @@ export function modularPower(base: bigint, exponent: bigint, modulus: bigint): b
     }
     return result;
 }
+
+/*
+ * The inverse of a nonzero value modulo a prime, by Fermat's little theorem (a^(m-2)). Slower than the
+ * extended Euclidean algorithm, but the work doesn't depend on the value, which matters when the value
+ * is a nonce.
+ */
+export function inverseModuloPrime(value: bigint, modulus: bigint): bigint {
+    const reduced = ((value % modulus) + modulus) % modulus;
+    if(reduced === 0n) {
+        throw new RangeError('Zero has no inverse.');
+    }
+    return modularPower(reduced, modulus - 2n, modulus);
+}
