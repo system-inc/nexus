@@ -22,14 +22,18 @@
  *
  * A const object rather than plain exports, though every call is pure, so that both forms answer to the same names:
  * `Path.directory(file)` and `PortablePath.directory(key)` read alike and differ only in what they hold.
+ *
+ * Written in plain TypeScript, each call answering as Node's path.posix and url answer (Path.test.ts holds them to it
+ * on a table of cases), so a caller that only joins or compares paths reaches no node: module and loads in a browser
+ * or a Worker. The house runs on macOS and Linux, whose separator is '/', so Path's form is the posix one there. A
+ * Windows form, with drive letters, network share paths and letter case ignored, is not written yet, so on Windows
+ * each call to Path throws a RangeError saying so rather than answer posix; PortablePath answers there as anywhere.
  */
 
-// Dependencies - Node
-import * as NodePath from 'node:path';
-import * as NodeUrl from 'node:url';
-
 // Dependencies - Nexus
-import { parseUrl } from '@nexus/source/protocols/url/Url';
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { pathMatchesGlob } from '@nexus/source/file-system/PathGlob';
+import { decodeUrlComponent, parseUrl } from '@nexus/source/protocols/url/Url';
 
 // The calls both forms answer, each in its own separator.
 export interface PathFormInterface {
@@ -120,76 +124,373 @@ export interface PathInterface extends PathFormInterface {
      * import() takes it. A relative path is refused, since Node would resolve it against the working directory.
      */
     readonly toFileUrl: (path: string) => string;
-    // The path a file URL names, with its escapes decoded. A URL of another protocol is refused.
+    /*
+     * The path a file URL names, with its escapes decoded. A URL of another protocol, one naming a host, and one with
+     * an escaped '/' are refused.
+     */
     readonly fromFileUrl: (url: string | URL) => string;
 }
 
 export interface PortablePathInterface extends PathFormInterface {
     /*
-     * Whether the path matches the pattern, or any of a list of them, as Node's matchesGlob reads a glob: `*` within
-     * a name, `**` across names, `{a,b}` for either, letter case kept. A `**` passes over a name that starts with a dot,
-     * so 'source/.cache/x.ts' doesn't match '**' + '/*.ts'. The path is normalized first, so './source/x.ts' matches
-     * as 'source/x.ts' does. An empty list matches nothing; an empty pattern is refused.
+     * Whether the path matches the pattern, or any of a list of them, as Node's matchesGlob reads a glob on Linux
+     * (PathGlob.ts): `*` within a name, `**` across names, `{a,b}` for either, letter case kept on every host. A `**`
+     * passes over a name that starts with a dot, so 'source/.cache/x.ts' doesn't match '**' + '/*.ts'. The path is
+     * normalized first, so './source/x.ts' matches as 'source/x.ts' does. An empty list matches nothing; an empty
+     * pattern is refused.
      */
     readonly matchesGlob: (path: string, patterns: string | readonly string[]) => boolean;
 }
 
-// What the calls use of a path module, in the house's words, for this machine's separator or for '/'.
+// The path rules the calls are built on, each answering as Node's path.posix call of the same purpose answers.
 interface PathPlatformInterface {
     readonly separator: string;
+    // The segments, the empty ones skipped, joined and normalized; '.' when every one is empty.
     readonly join: (...paths: string[]) => string;
     readonly normalize: (path: string) => string;
-    readonly resolve: (...paths: string[]) => string;
+    // path made absolute against base, which is absolute, so the working directory is never read.
+    readonly resolve: (base: string, path: string) => string;
+    // The way from one absolute path to another, '' when they are the same.
     readonly relative: (from: string, to: string) => string;
     readonly directory: (path: string) => string;
     readonly name: (path: string) => string;
     readonly extension: (path: string) => string;
     readonly isAbsolute: (path: string) => boolean;
-    readonly matchesGlob: (path: string, pattern: string) => boolean;
+}
+
+const slashCode = 0x2f;
+const dotCode = 0x2e;
+
+/*
+ * The path with `.` and `..` worked out and doubled separators made one, without its leading or trailing separator,
+ * as Node's normalizeString writes it. A `..` that climbs above the start is kept when aboveRoot allows it, as a
+ * relative path keeps it, and dropped otherwise, as an absolute path drops it.
+ */
+function normalizeNames(path: string, aboveRoot: boolean): string {
+    let result = '';
+    let lastNameLength = 0;
+    let lastSlash = -1;
+    let dots = 0;
+    let code = 0;
+    for(let index = 0; index <= path.length; index++) {
+        if(index < path.length) {
+            code = path.charCodeAt(index);
+        }
+        else if(code === slashCode) {
+            break;
+        }
+        else {
+            code = slashCode;
+        }
+        if(code === slashCode) {
+            if(lastSlash === index - 1 || dots === 1) {
+                // A doubled separator or a `.`: nothing to write.
+            }
+            else if(dots === 2) {
+                if(
+                    result.length < 2 ||
+                    lastNameLength !== 2 ||
+                    result.charCodeAt(result.length - 1) !== dotCode ||
+                    result.charCodeAt(result.length - 2) !== dotCode
+                ) {
+                    if(result.length > 2) {
+                        const lastSlashIndex = result.lastIndexOf('/');
+                        if(lastSlashIndex === -1) {
+                            result = '';
+                            lastNameLength = 0;
+                        }
+                        else {
+                            result = result.slice(0, lastSlashIndex);
+                            lastNameLength = result.length - 1 - result.lastIndexOf('/');
+                        }
+                        lastSlash = index;
+                        dots = 0;
+                        continue;
+                    }
+                    else if(result.length !== 0) {
+                        result = '';
+                        lastNameLength = 0;
+                        lastSlash = index;
+                        dots = 0;
+                        continue;
+                    }
+                }
+                if(aboveRoot) {
+                    result += result.length > 0 ? '/..' : '..';
+                    lastNameLength = 2;
+                }
+            }
+            else {
+                result += result.length > 0 ? `/${path.slice(lastSlash + 1, index)}` : path.slice(lastSlash + 1, index);
+                lastNameLength = index - lastSlash - 1;
+            }
+            lastSlash = index;
+            dots = 0;
+        }
+        else if(code === dotCode && dots !== -1) {
+            dots++;
+        }
+        else {
+            dots = -1;
+        }
+    }
+    return result;
+}
+
+function isAbsolutePath(path: string): boolean {
+    return path.charCodeAt(0) === slashCode;
+}
+
+function normalizePath(path: string): string {
+    if(path.length === 0) {
+        return '.';
+    }
+    const isAbsolute = isAbsolutePath(path);
+    const trailingSeparator = path.charCodeAt(path.length - 1) === slashCode;
+    const names = normalizeNames(path, !isAbsolute);
+    if(names.length === 0) {
+        if(isAbsolute) {
+            return '/';
+        }
+        return trailingSeparator ? './' : '.';
+    }
+    const withTrailing = trailingSeparator ? `${names}/` : names;
+    return isAbsolute ? `/${withTrailing}` : withTrailing;
+}
+
+// An absolute path normalized with no trailing separator, as Node's resolve answers one.
+function resolveAbsolute(path: string): string {
+    return `/${normalizeNames(path, false)}`;
 }
 
 /*
- * Node's path module in the house's words. This is the one place its shortened names (sep, dirname, basename, extname)
- * are read, so everything below says separator, directory, name and extension.
+ * The way from one absolute path to another, as Node's relative answers it: up from `from` to the longest shared
+ * directory, then down to `to`.
  */
-function pathPlatformOf(nodePath: typeof NodePath.posix): PathPlatformInterface {
-    return {
-        separator: nodePath.sep,
-        join: function(...paths) {
-            return nodePath.join(...paths);
-        },
-        normalize: function(path) {
-            return nodePath.normalize(path);
-        },
-        resolve: function(...paths) {
-            return nodePath.resolve(...paths);
-        },
-        relative: function(from, to) {
-            return nodePath.relative(from, to);
-        },
-        directory: function(path) {
-            return nodePath.dirname(path);
-        },
-        name: function(path) {
-            return nodePath.basename(path);
-        },
-        extension: function(path) {
-            return nodePath.extname(path);
-        },
-        isAbsolute: function(path) {
-            return nodePath.isAbsolute(path);
-        },
-        matchesGlob: function(path, pattern) {
-            return nodePath.matchesGlob(path, pattern);
-        },
-    };
+function relativeBetweenAbsolute(fromPath: string, toPath: string): string {
+    if(fromPath === toPath) {
+        return '';
+    }
+    const from = resolveAbsolute(fromPath);
+    const to = resolveAbsolute(toPath);
+    if(from === to) {
+        return '';
+    }
+    // Each starts after its leading '/'.
+    const fromLength = from.length - 1;
+    const toLength = to.length - 1;
+    const length = fromLength < toLength ? fromLength : toLength;
+    let lastCommonSeparator = -1;
+    let index = 0;
+    for(; index < length; index++) {
+        const fromCode = from.charCodeAt(1 + index);
+        if(fromCode !== to.charCodeAt(1 + index)) {
+            break;
+        }
+        else if(fromCode === slashCode) {
+            lastCommonSeparator = index;
+        }
+    }
+    if(index === length) {
+        if(toLength > length) {
+            if(to.charCodeAt(1 + index) === slashCode) {
+                // from is the whole of to's start: '/a/b' to '/a/b/c'.
+                return to.slice(1 + index + 1);
+            }
+            if(index === 0) {
+                // from is the root: '/' to '/a'.
+                return to.slice(1 + index);
+            }
+        }
+        else if(fromLength > length) {
+            if(from.charCodeAt(1 + index) === slashCode) {
+                // to is the whole of from's start: '/a/b/c' to '/a/b'.
+                lastCommonSeparator = index;
+            }
+            else if(index === 0) {
+                // to is the root: '/a/b' to '/'.
+                lastCommonSeparator = 0;
+            }
+        }
+    }
+    let climb = '';
+    for(index = 1 + lastCommonSeparator + 1; index <= from.length; index++) {
+        if(index === from.length || from.charCodeAt(index) === slashCode) {
+            climb += climb.length === 0 ? '..' : '/..';
+        }
+    }
+    return `${climb}${to.slice(1 + lastCommonSeparator)}`;
 }
 
-// This machine's paths, in its own separator.
-const localPlatform = pathPlatformOf(NodePath);
+function directoryOf(path: string): string {
+    if(path.length === 0) {
+        return '.';
+    }
+    const hasRoot = isAbsolutePath(path);
+    let end = -1;
+    let matchedSlash = true;
+    for(let index = path.length - 1; index >= 1; index--) {
+        if(path.charCodeAt(index) === slashCode) {
+            if(!matchedSlash) {
+                end = index;
+                break;
+            }
+        }
+        else {
+            matchedSlash = false;
+        }
+    }
+    if(end === -1) {
+        return hasRoot ? '/' : '.';
+    }
+    if(hasRoot && end === 1) {
+        // Node keeps a leading '//', which posix leaves to the system to read.
+        return '//';
+    }
+    return path.slice(0, end);
+}
+
+function nameOf(path: string): string {
+    let start = 0;
+    let end = -1;
+    let matchedSlash = true;
+    for(let index = path.length - 1; index >= 0; index--) {
+        if(path.charCodeAt(index) === slashCode) {
+            if(!matchedSlash) {
+                start = index + 1;
+                break;
+            }
+        }
+        else if(end === -1) {
+            matchedSlash = false;
+            end = index + 1;
+        }
+    }
+    if(end === -1) {
+        return '';
+    }
+    return path.slice(start, end);
+}
+
+function extensionOf(path: string): string {
+    let startDot = -1;
+    let startPart = 0;
+    let end = -1;
+    let matchedSlash = true;
+    // Whether a character other than a dot came before the last dot of the last name: 0 for none seen yet, 1 for only
+    // dots, -1 for another character.
+    let beforeDotState = 0;
+    for(let index = path.length - 1; index >= 0; index--) {
+        const code = path.charCodeAt(index);
+        if(code === slashCode) {
+            if(!matchedSlash) {
+                startPart = index + 1;
+                break;
+            }
+            continue;
+        }
+        if(end === -1) {
+            matchedSlash = false;
+            end = index + 1;
+        }
+        if(code === dotCode) {
+            if(startDot === -1) {
+                startDot = index;
+            }
+            else if(beforeDotState !== 1) {
+                beforeDotState = 1;
+            }
+        }
+        else if(startDot !== -1) {
+            beforeDotState = -1;
+        }
+    }
+    if(
+        startDot === -1 ||
+        end === -1 ||
+        beforeDotState === 0 ||
+        (beforeDotState === 1 && startDot === end - 1 && startDot === startPart + 1)
+    ) {
+        // No dot, a dot that starts the name, or a name that is '..'.
+        return '';
+    }
+    return path.slice(startDot, end);
+}
+
+// Paths written with '/': PortablePath's everywhere, and Path's on macOS and Linux, where the house runs.
+const posixPlatform: PathPlatformInterface = {
+    separator: '/',
+    join: function(...paths) {
+        const nonEmpty = paths.filter(function(path) {
+            return path.length > 0;
+        });
+        return nonEmpty.length === 0 ? '.' : normalizePath(nonEmpty.join('/'));
+    },
+    normalize: normalizePath,
+    resolve: function(base, path) {
+        return resolveAbsolute(isAbsolutePath(path) ? path : `${base}/${path}`);
+    },
+    relative: relativeBetweenAbsolute,
+    directory: directoryOf,
+    name: nameOf,
+    extension: extensionOf,
+    isAbsolute: isAbsolutePath,
+};
+
+// Whether this machine runs Windows, read once from the process where there is one; a browser or a Worker has none.
+const hostIsWindows = typeof process === 'object' && process.platform === 'win32';
+
+/*
+ * The refusal of a call to Path on Windows, whose form isn't written: answering posix there would write paths Windows
+ * reads wrongly, without anyone noticing. A bug of where the code runs, not an ordinary failure, so it throws.
+ */
+function windowsRefusal(call: string): never {
+    throw new RangeError(
+        `${call} was called on Windows, where Path has no form yet; it writes posix paths, which Windows would read ` +
+            "wrongly. Use PortablePath for paths written with '/'",
+    );
+}
+
+function refuseWindowsHost(call: string): void {
+    if(hostIsWindows) {
+        windowsRefusal(call);
+    }
+}
+
+// Path's rules on Windows: each call refused, so the first use says so rather than answering posix.
+const windowsRefusingPlatform: PathPlatformInterface = {
+    separator: '/',
+    join: function() {
+        return windowsRefusal('Path.join');
+    },
+    normalize: function() {
+        return windowsRefusal('Path.normalize');
+    },
+    resolve: function() {
+        return windowsRefusal('Path.absolute');
+    },
+    relative: function() {
+        return windowsRefusal('Path.relative');
+    },
+    directory: function() {
+        return windowsRefusal('Path.directory');
+    },
+    name: function() {
+        return windowsRefusal('Path.name');
+    },
+    extension: function() {
+        return windowsRefusal('Path.extension');
+    },
+    isAbsolute: function() {
+        return windowsRefusal('Path.isAbsolute');
+    },
+};
+
+// This machine's paths: the posix rules on macOS and Linux, and a refusal on Windows.
+const localPlatform = hostIsWindows ? windowsRefusingPlatform : posixPlatform;
 
 // Paths written with '/' wherever the code runs.
-const portablePlatform = pathPlatformOf(NodePath.posix);
+const portablePlatform = posixPlatform;
 
 // Refuses an empty path, which names nothing and which Node would read as the working directory.
 function refuseEmpty(path: string, call: string, what: string): void {
@@ -207,9 +508,9 @@ function climbs(platform: PathPlatformInterface, relative: string): boolean {
 }
 
 /*
- * The way from root to path in Node's own terms, '' for the root itself, refusing a pair whose answer would depend on
- * the working directory. Two relative paths that don't climb are placed under the platform's root, where Node compares
- * them without reading the working directory, and the way between them is the same as under any other directory.
+ * The way from root to path as the platform's relative answers it, '' for the root itself, refusing a pair whose answer
+ * would depend on the working directory. Two relative paths that don't climb are placed under the root '/', where the
+ * way between them is the same as under any other directory.
  */
 function relativeBetween(platform: PathPlatformInterface, path: string, root: string, call: string): string {
     refuseEmpty(path, call, 'path');
@@ -235,12 +536,12 @@ function relativeBetween(platform: PathPlatformInterface, path: string, root: st
     return platform.relative(platform.join(platform.separator, root), platform.join(platform.separator, path));
 }
 
-// Whether a way from relativeBetween stays at or under its root. An absolute way is Windows's answer for two drives.
+// Whether a way from relativeBetween stays at or under its root.
 function staysWithin(platform: PathPlatformInterface, relative: string): boolean {
-    return !climbs(platform, relative) && !platform.isAbsolute(relative);
+    return !climbs(platform, relative);
 }
 
-// The calls both forms answer, over the Node path module of the form's separator, each refusal naming the form.
+// The calls both forms answer, over the path rules of the form's separator, each refusal naming the form.
 function pathForm(platform: PathPlatformInterface, formName: 'Path' | 'PortablePath'): PathFormInterface {
     return {
         separator: platform.separator,
@@ -282,7 +583,6 @@ function pathForm(platform: PathPlatformInterface, formName: 'Path' | 'PortableP
                         'depend on the working directory',
                 );
             }
-            // resolve reads the working directory only when no segment is absolute, and base always is.
             return platform.resolve(base, path);
         },
         relative: function(path, root) {
@@ -305,12 +605,58 @@ function refuseRelativeHome(homeDirectory: string, call: string): void {
     }
 }
 
-// The path a file URL names, refusing a URL of another protocol.
+/*
+ * The path a file URL names, its escapes decoded, as Node's fileURLToPath reads it, refusing a URL of another protocol,
+ * one that names a host, and one with an escaped '/', which would read as a separator the URL never had.
+ */
 function pathOfFileUrl(url: URL, call: string): string {
     if(url.protocol !== 'file:') {
         throw new RangeError(`${call} reads a file URL, and was given a ${url.protocol} URL`);
     }
-    return NodeUrl.fileURLToPath(url);
+    if(url.hostname !== '') {
+        throw new RangeError(`${call} reads a file URL on this machine, and was given one on ${url.hostname}`);
+    }
+    if(!url.pathname.includes('%')) {
+        return url.pathname;
+    }
+    if(/%2f/iu.test(url.pathname)) {
+        throw new RangeError(`${call} was given a file URL with an escaped '/', which no path on this machine holds`);
+    }
+    const decoded = decodeUrlComponent(url.pathname);
+    if(decoded.outcome === 'Failure') {
+        throw new RangeError(`${call} was given a file URL that ${decoded.message}`);
+    }
+    return decoded.text;
+}
+
+// Each character Node's pathToFileURL escapes in a path, by its code: the controls, the space, '"', '#', '%', '<',
+// '>', '?', '[', '\', ']', '^', '`', '{', '|', '}', '~' and delete. Every character past ASCII is escaped as its UTF-8.
+const fileUrlEscapedCodes = new Set([
+    0x20, 0x22, 0x23, 0x25, 0x3c, 0x3e, 0x3f, 0x5b, 0x5c, 0x5d, 0x5e, 0x60, 0x7b, 0x7c, 0x7d, 0x7e, 0x7f,
+]);
+
+const hexadecimalDigits = '0123456789ABCDEF';
+
+/*
+ * An absolute path as a file URL, as Node's pathToFileURL writes it: normalized, a trailing separator kept, and every
+ * character a URL would read as its own, or that isn't ASCII, percent-escaped. Node escapes '~' and the brackets too,
+ * where a URL needn't; this matches it.
+ */
+function fileUrlOfPath(path: string): string {
+    let resolved = resolveAbsolute(path);
+    if(path.charCodeAt(path.length - 1) === slashCode && resolved.charCodeAt(resolved.length - 1) !== slashCode) {
+        resolved += '/';
+    }
+    let url = 'file://';
+    for(const byte of utf8ToBytes(resolved)) {
+        if(byte < 0x20 || byte >= 0x80 || fileUrlEscapedCodes.has(byte)) {
+            url += `%${hexadecimalDigits.charAt(byte >>> 4)}${hexadecimalDigits.charAt(byte & 0x0f)}`;
+        }
+        else {
+            url += String.fromCharCode(byte);
+        }
+    }
+    return url;
 }
 
 // The path the text of a file URL names, refusing text that is no URL as pathOfFileUrl refuses another protocol.
@@ -324,8 +670,10 @@ function pathOfFileUrlText(text: string, call: string): string {
 
 export const Path: PathInterface = {
     ...pathForm(localPlatform, 'Path'),
-    listSeparator: NodePath.delimiter,
+    // ':' on macOS and Linux, where the house runs.
+    listSeparator: ':',
     toPortable: function(path) {
+        refuseWindowsHost('Path.toPortable');
         refuseEmpty(path, 'Path.toPortable', 'path');
         return path.split(localPlatform.separator).join('/');
     },
@@ -360,6 +708,7 @@ export const Path: PathInterface = {
         return relative === '' ? '~' : `~${localPlatform.separator}${relative}`;
     },
     moduleFile: function(module) {
+        refuseWindowsHost('Path.moduleFile');
         return pathOfFileUrlText(module.url, 'Path.moduleFile');
     },
     moduleDirectory: function(module) {
@@ -381,9 +730,10 @@ export const Path: PathInterface = {
                     'be relative to the working directory',
             );
         }
-        return NodeUrl.pathToFileURL(path).href;
+        return fileUrlOfPath(path);
     },
     fromFileUrl: function(url) {
+        refuseWindowsHost('Path.fromFileUrl');
         return typeof url === 'string'
             ? pathOfFileUrlText(url, 'Path.fromFileUrl')
             : pathOfFileUrl(url, 'Path.fromFileUrl');
@@ -400,7 +750,7 @@ export const PortablePath: PortablePathInterface = {
         }
         const normalized = portablePlatform.normalize(path);
         return patternList.some(function(pattern) {
-            return portablePlatform.matchesGlob(normalized, pattern);
+            return pathMatchesGlob(normalized, pattern);
         });
     },
 };

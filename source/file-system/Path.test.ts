@@ -1,20 +1,59 @@
-// Holds Path and PortablePath to the answer each gives, on the paths of a macOS or Linux machine, where the house runs:
-// joining, the parts of a name, absolute and relative, containment, portable keys, `~`, the module's own files and glob.
+/*
+ * Holds Path and PortablePath to the answer each gives, on the paths of a macOS or Linux machine, where the house runs:
+ * joining, the parts of a name, absolute and relative, containment, portable keys, `~`, the module's own files and glob.
+ * Path is written in plain TypeScript, so the tables at the end hold every call to the answer Node's own path.posix,
+ * url and matchesGlob give for the same input, the awkward ones most of all; this file imports node:path and node:url
+ * only to ask them.
+ */
+
+// Dependencies - Node
+import * as NodePath from 'node:path';
+import * as NodeUrl from 'node:url';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path, PortablePath } from '@nexus/source/file-system/Path';
+import type * as PathModule from '@nexus/source/file-system/Path';
+import { pathMatchesGlob } from '@nexus/source/file-system/PathGlob';
 import { Test } from '@nexus/source/testing/Test';
+
+// Whether a module loaded by its URL is Path.ts, holding both forms.
+function isPathModule(value: unknown): value is typeof PathModule {
+    return typeof value === 'object' && value !== null && 'Path' in value && 'PortablePath' in value;
+}
 
 Test.group('separator', function() {
     Test.case("is this machine's for Path and always '/' for PortablePath", function() {
         // The tests run on macOS and Linux, whose separator is '/'.
-        Assert.equal(Path.separator, '/');
+        Assert.equal(Path.separator, NodePath.sep);
         Assert.equal(PortablePath.separator, '/');
     });
 
+    Test.case(
+        'refuses every call to Path on Windows, where Path has no form yet, and PortablePath answers',
+        async function() {
+            // Path reads the platform once as it loads, so a copy of the module is loaded while the process says Windows.
+            const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+            Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+            let loaded: unknown;
+            try {
+                loaded = await import(`${new URL('Path.ts', import.meta.url).href}?host=windows`);
+            }
+            finally {
+                if(platform !== undefined) {
+                    Object.defineProperty(process, 'platform', platform);
+                }
+            }
+            Assert.true(isPathModule(loaded), 'the copy loaded is Path.ts');
+            Assert.throws(() => loaded.Path.join('a', 'b'), { name: 'RangeError', message: /Path\.join.*Windows/u });
+            Assert.throws(() => loaded.Path.toPortable('a'), { name: 'RangeError', message: /Windows/u });
+            Assert.throws(() => loaded.Path.fromFileUrl('file:///a'), { name: 'RangeError', message: /Windows/u });
+            Assert.equal(loaded.PortablePath.join('a', 'b'), 'a/b');
+        },
+    );
+
     Test.case('separates directories in the machine search path', function() {
-        Assert.equal(Path.listSeparator, process.platform === 'win32' ? ';' : ':');
+        Assert.equal(Path.listSeparator, NodePath.delimiter);
     });
 
     Test.case('is what join puts between names', function() {
@@ -342,4 +381,519 @@ Test.group('PortablePath', function() {
             Assert.equal(PortablePath.matchesGlob(row.path, row.patterns), row.matches);
         },
     );
+});
+
+// The answer to a call, or that it threw, so a refusal on one side and a value on the other read as different.
+function answerOf(work: () => unknown): string {
+    try {
+        return JSON.stringify(work());
+    }
+    catch {
+        return 'threw';
+    }
+}
+
+// A path as JSON writes it, so a failure names a control character or a lone surrogate it was given.
+function named(path: string): string {
+    return JSON.stringify(path);
+}
+
+/*
+ * Paths a caller may hand either form, the awkward ones most of all: dots and doubled separators in every place,
+ * names that are only dots or start or end with one, percent signs, URL syntax, spaces, controls, unicode composed and
+ * decomposed, an astral character and a lone surrogate, a backslash and a drive letter, which posix reads as names.
+ */
+const awkwardPaths = [
+    '.',
+    './',
+    '..',
+    '../',
+    '...',
+    '/',
+    '//',
+    '///',
+    '/.',
+    '/..',
+    '/../a',
+    '//a',
+    '//a/b',
+    '///a//b///',
+    'a',
+    'a/',
+    'a//',
+    'a/b',
+    'a/b/',
+    'a//b',
+    './a',
+    '././a/./',
+    '../a',
+    '../../a/b',
+    'a/..',
+    'a/../..',
+    'a/b/../../..',
+    'a/./b/../c',
+    'a/b/c/../../d/./e/',
+    '/a/b/../../../c',
+    '/a/./b/.',
+    '/a/b/..',
+    '.../a',
+    'a/...',
+    'a/.../b/..',
+    '.a',
+    '.a/',
+    'a.',
+    'a..',
+    '..a',
+    '..a/b',
+    'a/..b',
+    '.a.b',
+    'a.b.c',
+    'a.tar.gz',
+    '/photos/Beach.JPG',
+    '/home/.bashrc',
+    'dir.d/file',
+    'dir.d/',
+    'a.b/c',
+    ' ',
+    'a b',
+    ' /a ',
+    '%',
+    '%20',
+    '%2f',
+    '%2F',
+    '%25',
+    'a%2fb',
+    '#',
+    '?',
+    'a#b?c',
+    '/a?b#c',
+    'a;b=c&d',
+    '~',
+    '~/a',
+    'a~b',
+    '[a]',
+    '{a,b}',
+    '*.ts',
+    '**/x',
+    'a|b^c`d',
+    '"quoted"',
+    '<a>',
+    'é',
+    'e\u0301',
+    '日本/語.txt',
+    '/Users/someone/Документы',
+    '\ud83d\ude00.png',
+    '\ud800',
+    'a\\b',
+    'C:\\Users',
+    'C:/Users',
+    '\t',
+    'a\nb',
+    '\u007f',
+    '\u0000',
+] as const;
+
+// What a path is joined with: nothing, dots, separators, an absolute path, which joins as a name, and more.
+const joinedSegments = [
+    '',
+    '.',
+    '..',
+    '../..',
+    '/',
+    '//',
+    'b',
+    'b/',
+    '/b',
+    './b',
+    '../b',
+    'b/../..',
+    '.b',
+    'b.c',
+    '...',
+    ' ',
+    '%',
+    'é',
+] as const;
+
+// Absolute bases a path is made absolute against, and roots a path is compared with.
+const absoluteBases = ['/', '//', '/a', '/a/', '/a/b', '/a/./b/..', '/a/b/../../..', '/é', '/a b', '/..x'] as const;
+
+// The way a path that climbs above where it starts reads.
+function climbsAbove(relative: string): boolean {
+    return relative === '..' || relative.startsWith('../');
+}
+
+Test.group('answers as Node answers', function() {
+    Test.case('normalizes and names the parts as node:path.posix does', function() {
+        for(const path of awkwardPaths) {
+            for(const form of [Path, PortablePath]) {
+                Assert.equal(form.normalize(path), NodePath.posix.normalize(path), `normalize ${named(path)}`);
+                Assert.equal(form.directory(path), NodePath.posix.dirname(path), `directory ${named(path)}`);
+                Assert.equal(form.name(path), NodePath.posix.basename(path), `name ${named(path)}`);
+                Assert.equal(form.extension(path), NodePath.posix.extname(path), `extension ${named(path)}`);
+                Assert.equal(
+                    form.stem(path),
+                    NodePath.posix.basename(path, NodePath.posix.extname(path)),
+                    `stem ${named(path)}`,
+                );
+                Assert.equal(form.isAbsolute(path), NodePath.posix.isAbsolute(path), `isAbsolute ${named(path)}`);
+            }
+        }
+    });
+
+    Test.case('joins as node:path.posix does', function() {
+        for(const path of awkwardPaths) {
+            for(const segment of joinedSegments) {
+                for(const form of [Path, PortablePath]) {
+                    Assert.equal(
+                        form.join(path, segment),
+                        NodePath.posix.join(path, segment),
+                        `${named(path)} then ${named(segment)}`,
+                    );
+                    Assert.equal(
+                        form.join(path, segment, path),
+                        NodePath.posix.join(path, segment, path),
+                        `${named(path)} around ${named(segment)}`,
+                    );
+                }
+            }
+        }
+    });
+
+    Test.case('makes a path absolute as node:path.posix resolves it', function() {
+        for(const path of awkwardPaths) {
+            for(const base of absoluteBases) {
+                for(const form of [Path, PortablePath]) {
+                    Assert.equal(
+                        form.absolute(path, base),
+                        NodePath.posix.resolve(base, path),
+                        `${named(path)} against ${base}`,
+                    );
+                }
+            }
+        }
+    });
+
+    Test.case('answers relative and isWithin as node:path.posix.relative does for absolute paths', function() {
+        for(const relativePath of awkwardPaths) {
+            const path = `/${relativePath}`;
+            for(const root of absoluteBases) {
+                // Node answers '' for the root itself, where these answer '.'.
+                const expected = NodePath.posix.relative(root, path) || '.';
+                for(const form of [Path, PortablePath]) {
+                    Assert.equal(form.relative(path, root), expected, `${named(path)} relative to ${root}`);
+                    Assert.equal(form.isWithin(path, root), !climbsAbove(expected), `${named(path)} within ${root}`);
+                }
+                Assert.equal(
+                    Path.portableRelative(path, root),
+                    climbsAbove(expected) ? undefined : expected,
+                    `${named(path)} as a key under ${root}`,
+                );
+            }
+        }
+    });
+
+    Test.case(
+        'answers relative for two relative paths as node:path.posix.relative does from any directory',
+        function() {
+            for(const path of awkwardPaths) {
+                if(NodePath.posix.isAbsolute(path) || climbsAbove(NodePath.posix.normalize(path))) {
+                    continue;
+                }
+                for(const root of ['.', 'a', 'a/b', 'a/./b/', 'b/../a', '.a', 'é']) {
+                    // Node reads both against the working directory, which cancels out when neither climbs above it.
+                    const expected = NodePath.posix.relative(root, path) || '.';
+                    for(const form of [Path, PortablePath]) {
+                        Assert.equal(form.relative(path, root), expected, `${named(path)} relative to ${root}`);
+                        Assert.equal(
+                            form.isWithin(path, root),
+                            !climbsAbove(expected),
+                            `${named(path)} within ${root}`,
+                        );
+                    }
+                }
+            }
+        },
+    );
+
+    Test.case('refuses an empty path everywhere Node would read the working directory', function() {
+        for(const form of [Path, PortablePath]) {
+            Assert.throws(() => form.normalize(''), { name: 'RangeError' });
+            Assert.throws(() => form.directory(''), { name: 'RangeError' });
+            Assert.throws(() => form.absolute('', '/a'), { name: 'RangeError' });
+            Assert.throws(() => form.absolute('a', ''), { name: 'RangeError' });
+            Assert.throws(() => form.relative('', '/a'), { name: 'RangeError' });
+        }
+    });
+
+    Test.case("keeps a leading '//' in a directory, as Node does, though normalize makes it one", function() {
+        // Posix leaves a path that starts with exactly two separators to the system, so Node's dirname keeps them.
+        Assert.equal(Path.directory('//a'), '//');
+        Assert.equal(Path.normalize('//a'), '/a');
+    });
+
+    Test.case('writes a file URL as node:url.pathToFileURL does, and reads it back', function() {
+        for(const relativePath of awkwardPaths) {
+            const path = `/${relativePath}`;
+            const expected = NodeUrl.pathToFileURL(path).href;
+            Assert.equal(Path.toFileUrl(path), expected, named(path));
+            Assert.equal(
+                Path.fromFileUrl(Path.toFileUrl(path)),
+                NodeUrl.fileURLToPath(expected),
+                `${named(path)} read back`,
+            );
+        }
+    });
+
+    Test.case("escapes '~', the brackets, '^' and '|' as Node does, though a URL needn't", function() {
+        Assert.equal(Path.toFileUrl('/a~b/[c]^d|e'), 'file:///a%7Eb/%5Bc%5D%5Ed%7Ce');
+    });
+
+    Test.table(
+        'reads a file URL as node:url.fileURLToPath does, refusing what it refuses',
+        [
+            { name: 'a plain path', url: 'file:///a/b' },
+            { name: 'localhost, which names this machine', url: 'file://localhost/a' },
+            { name: 'another host', url: 'file://server/a' },
+            { name: 'dots, which the URL works out', url: 'file:///a/./b/../c' },
+            { name: 'a query and a fragment, which name no part of the path', url: 'file:///a?b#c' },
+            { name: 'an escaped slash', url: 'file:///a%2fb' },
+            { name: 'an escaped slash in capitals', url: 'file:///a%2Fb' },
+            { name: 'an escaped percent sign', url: 'file:///100%25' },
+            { name: 'a malformed escape', url: 'file:///a%E0%A4' },
+            { name: 'a percent sign with no escape', url: 'file:///a%zz' },
+            { name: 'an escaped space and unicode', url: 'file:///a%20b/%C3%A9' },
+            { name: 'unicode as written', url: 'file:///日本' },
+            { name: 'a backslash, which a file URL reads as a slash', url: 'file:///a\\b' },
+            { name: 'a trailing slash', url: 'file:///a/' },
+            { name: 'the root', url: 'file:///' },
+            { name: 'another protocol', url: 'https://example.com/a' },
+            { name: 'no URL at all', url: 'not a url' },
+        ],
+        function(testContext, row) {
+            Assert.equal(
+                answerOf(() => Path.fromFileUrl(row.url)),
+                answerOf(() => NodeUrl.fileURLToPath(row.url)),
+            );
+        },
+    );
+});
+
+/*
+ * The globs the house writes, from the suite manifests, the lint configurations' stated reasons, the GraphQL code
+ * generator's metadata and the parity tests, each matched against every path below.
+ */
+const houseGlobs = [
+    '**/*.test.ts',
+    'libraries/**',
+    'modules/tasks/data/attachments/**',
+    'data/conversations/**',
+    './libraries/structure/source/api/graphql/schemas/**/*.json',
+    '**/next-env.d.ts',
+    '**/*.test.{ts,tsx,mts,cts,js,jsx,mjs,cjs}',
+    '**/eslint.config.{ts,mts,cts,js,mjs,cjs}',
+    '**/*.{ts,tsx,mts,mjs}',
+    '**/*.{js,mjs,cjs}',
+    '**/*.js',
+    '**/*.generated.*',
+    '**/graphql/GraphQl*.generated.ts',
+    '**/libraries/nexus/**',
+    'modules/**',
+    '**/package.json',
+    'source/*.{ts,tsx}',
+] as const;
+
+/*
+ * Globs in every supported form, the awkward ones most of all: '**' in every place, braces listed, nested, empty and
+ * unclosed, classes with ranges, dots, and characters a glob might read as its own. Every letter is lowercase, since
+ * Node ignores the case of a glob's magic on macOS and keeps it on Linux, so a row with no capitals is answered alike
+ * on both.
+ */
+const awkwardGlobs = [
+    '*',
+    '**',
+    '**/*',
+    '**/*.ts',
+    '**/x/**',
+    'a/**',
+    'a/**/b',
+    'a/**/**/b',
+    '**/..',
+    '**/../b/c',
+    'a/../b',
+    'a/./b',
+    './a',
+    'a//b',
+    '/a/*',
+    '*/b',
+    'a*',
+    '*a*',
+    '***',
+    '*.*',
+    '.*',
+    '*.',
+    '?',
+    '??',
+    '?.ts',
+    'a?c',
+    '[ab]',
+    '[a-c]*',
+    '[c-a]',
+    '[]]',
+    '[a-]',
+    '[.]a',
+    '[',
+    'a]',
+    '{a,b}',
+    '{a,b}/c',
+    '{,a}',
+    '{,}',
+    '{a}',
+    '{}a',
+    '{a,{b,c}}',
+    '{{a,b}}',
+    '{a,b',
+    `\${a,b}`,
+    '(a|b)',
+    'a+b',
+    '#a',
+    'a\\b',
+    'é*',
+    'a b',
+] as const;
+
+const globPaths = [
+    'a',
+    'b',
+    'c',
+    'ab',
+    'abc',
+    'ba',
+    'a/b',
+    'a/b/c',
+    'a/c',
+    'a/x/b',
+    'a/x/y/b',
+    'b/c',
+    'x/a/x/y',
+    '.a',
+    'a/.b',
+    'a/.x/b',
+    '.git/a',
+    'a.ts',
+    'b.ts',
+    'a.b.ts',
+    '.ts',
+    'x/a.ts',
+    'x/.y/a.ts',
+    'a.',
+    ']',
+    '-',
+    'a]',
+    '#a',
+    `\${a,b}`,
+    '{}a',
+    '{a}',
+    '{a,b',
+    '(a|b)',
+    'a+b',
+    'é',
+    'éa',
+    'a b',
+    '/a/b',
+    'a/',
+    './a',
+    '../a',
+    'a/../b',
+    '..',
+    '.',
+    'modules/os/positions/suites/RunSuites.test.ts',
+    'modules/os/positions/suites/RunSuites.ts',
+    'modules/tasks/data/attachments/x/photo.png',
+    'data/conversations/2026/a.jsonl',
+    'libraries/structure/source/api/graphql/schemas/Post.json',
+    './libraries/structure/source/api/graphql/schemas/Post.json',
+    'libraries/structure/source/api/graphql/GraphQlOperations.generated.ts',
+    'libraries/structure/libraries/nexus/source/file-system/Path.ts',
+    'app/next-env.d.ts',
+    'eslint.config.mjs',
+    'x/y.test.tsx',
+    'package.json',
+    'modules/os/package.json',
+    'node_modules/.bin/package.json',
+    'source/Path.tsx',
+    'source/.cache/Path.ts',
+] as const;
+
+Test.group('matches a glob as Node does', function() {
+    Test.case('answers every path as node:path.posix.matchesGlob does, for the globs the house writes', function() {
+        for(const glob of houseGlobs) {
+            for(const path of globPaths) {
+                // PortablePath normalizes the path first, so './a' is 'a' and 'a/../b' is 'b'.
+                const normalized = NodePath.posix.normalize(path);
+                const expected = NodePath.posix.matchesGlob(normalized, glob);
+                Assert.equal(pathMatchesGlob(normalized, glob), expected, `${named(path)} by ${glob}`);
+                Assert.equal(PortablePath.matchesGlob(path, glob), expected, `${named(path)} as written by ${glob}`);
+            }
+        }
+    });
+
+    Test.case('answers every path as node:path.posix.matchesGlob does, for every supported form', function() {
+        for(const glob of awkwardGlobs) {
+            for(const path of globPaths) {
+                const normalized = NodePath.posix.normalize(path);
+                const expected = NodePath.posix.matchesGlob(normalized, glob);
+                Assert.equal(pathMatchesGlob(normalized, glob), expected, `${named(path)} by ${glob}`);
+                Assert.equal(PortablePath.matchesGlob(path, glob), expected, `${named(path)} as written by ${glob}`);
+            }
+        }
+    });
+
+    Test.case(
+        "matches nothing by the house's GraphQL metadata glob, as Node does, since './' is kept in the glob",
+        function() {
+            // The path is normalized and the glob is not, so a glob that starts with './' matches no path; Node agrees.
+            Assert.false(
+                PortablePath.matchesGlob(
+                    './libraries/structure/source/api/graphql/schemas/Post.json',
+                    './libraries/structure/source/api/graphql/schemas/**/*.json',
+                ),
+            );
+        },
+    );
+
+    Test.table(
+        'refuses syntax past the supported set, naming it, rather than match in a way that might differ from Node',
+        [
+            { name: 'an extglob', glob: '+(a|b)', syntax: /extglob \+\(/u },
+            { name: 'a negating extglob', glob: 'x/!(a).ts', syntax: /extglob !\(/u },
+            { name: 'an extglob a brace writes', glob: '*{,a}(b)', syntax: /extglob \*\(/u },
+            { name: 'a POSIX class', glob: '[[:alpha:]]*', syntax: /POSIX class/u },
+            { name: 'a class negated by !', glob: '[!a]*', syntax: /negated/u },
+            { name: 'a class negated by ^', glob: 'x/[^a]', syntax: /negated/u },
+            { name: 'a numeric range', glob: 'v{1..3}', syntax: /range \{1\.\.3\}/u },
+            { name: 'a letter range', glob: '{a..c}', syntax: /range/u },
+            { name: 'a leading !', glob: '!**/*.ts', syntax: /starts with '!'/u },
+        ],
+        function(testContext, row) {
+            Assert.throws(() => PortablePath.matchesGlob('a', row.glob), { name: 'RangeError', message: row.syntax });
+        },
+    );
+
+    Test.case('reads a class of one character as that character, as Node does', function() {
+        // A bracket holding one character is no class at all, so 'a/[b]' matches only 'a/b'.
+        Assert.true(PortablePath.matchesGlob('a/b', 'a/[b]'));
+        Assert.false(PortablePath.matchesGlob('a/c', 'a/[b]'));
+    });
+
+    Test.case('keeps letter case on every host, as Node keeps it on Linux', function() {
+        // Node on macOS ignores the case of a glob's magic, so there 'x.TS' matches '*.ts'; a portable glob does not.
+        Assert.false(PortablePath.matchesGlob('source/x.TS', 'source/*.ts'));
+        Assert.false(PortablePath.matchesGlob('Source/x.ts', 'source/*.ts'));
+        Assert.true(PortablePath.matchesGlob('Source/X.ts', 'Source/X.ts'));
+    });
+
+    Test.case('refuses an empty pattern', function() {
+        Assert.throws(() => PortablePath.matchesGlob('a', ''), { name: 'RangeError', message: /pattern/u });
+    });
 });

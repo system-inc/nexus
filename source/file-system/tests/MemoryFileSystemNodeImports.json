@@ -1,4 +1,3 @@
 {
-    "source/coordination/NativeAsynchronousLocalStorage.ts": "every capability's choice by context, the clock's and the random's among them, is held in AsyncLocalStorage, which it asks of process.getBuiltinModule only on a host that has one; in a browser it loads nothing, and every capability is its native one",
-    "source/file-system/Path.ts": "Path and PortablePath are built on node:path's join, normalize, relative and glob matching, and read file URLs through node:url; a Path in plain TypeScript is its own task"
+    "source/coordination/NativeAsynchronousLocalStorage.ts": "every capability's choice by context, the clock's and the random's among them, is held in AsyncLocalStorage, which it asks of process.getBuiltinModule only on a host that has one; in a browser it loads nothing, and every capability is its native one"
 }
