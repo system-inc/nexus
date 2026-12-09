@@ -40,8 +40,10 @@ import {
     refuseBadCompressOptions,
     refuseBadMaximum,
     SkippableMagicTail,
+    zstandardDecoderParameters,
     ZstandardMagic,
     zstandardParameters,
+    zstandardWindowExceeds,
 } from '@nexus/source/encoding/compression/CompressionFormat';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 
@@ -64,6 +66,8 @@ export interface CompressOptionsInterface {
 }
 
 export interface DecompressOptionsInterface {
+    // Maximum memory window for each Zstandard frame, in bytes, independently of maximumBytes.
+    readonly maximumWindowBytes?: number;
     readonly format: CompressionFormatType;
     // The most bytes the data may decompress to, a whole number from 0; past it, decompress stops and answers TooLarge.
     readonly maximumBytes: number;
@@ -116,7 +120,10 @@ function readWithNode(bytes: Uint8Array, most: number, options: DecompressOption
     try {
         switch(options.format) {
             case 'Zstandard':
-                decompressed = NodeZlib.zstdDecompressSync(bytes, { maxOutputLength: maximumOutputLength });
+                decompressed = NodeZlib.zstdDecompressSync(bytes, {
+                    maxOutputLength: maximumOutputLength,
+                    params: zstandardDecoderParameters(options.maximumWindowBytes),
+                });
                 break;
             case 'Gzip':
                 decompressed = NodeZlib.gunzipSync(bytes, { maxOutputLength: maximumOutputLength });
@@ -254,6 +261,11 @@ function decompressZstandard(bytes: Uint8Array, options: DecompressOptionsInterf
     const pieces: Uint8Array<ArrayBuffer>[] = [];
     let made = 0;
     for(const frame of found.frames) {
+        if(options.maximumWindowBytes !== undefined && zstandardWindowExceeds(frame, options.maximumWindowBytes)) {
+            return compressionFailure('Invalid', options.format, {
+                words: `frame window exceeds ${options.maximumWindowBytes} bytes`,
+            });
+        }
         const read = readWithNode(frame, options.maximumBytes - made, options);
         if(read.outcome === 'Failure') {
             return read;

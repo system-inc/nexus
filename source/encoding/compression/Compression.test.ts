@@ -295,3 +295,13 @@ Test.group('decompress', function() {
         },
     );
 });
+
+Test.case('enforces the declared frame window separately from the decoded byte count', function() {
+    const content = new Uint8Array(16384).fill(42);
+    const encoded = compress(content, { format: 'Zstandard' });
+    const options = { format: 'Zstandard', maximumBytes: content.length } as const;
+    Assert.succeeded(decompress(encoded, { ...options, maximumWindowBytes: 16384 }));
+    const refused = decompress(encoded, { ...options, maximumWindowBytes: 1024 });
+    Assert.failed(refused);
+    Assert.same(refused.failure, 'Invalid');
+});

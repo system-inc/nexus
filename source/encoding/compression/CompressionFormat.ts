@@ -146,9 +146,38 @@ export function isCutOffIn(bytes: Uint8Array, offset: number, expected: readonly
     );
 }
 
+// The decoder accepts its window bound as a base-two exponent. Leave its default in effect when none is requested.
+export function zstandardDecoderParameters(maximumWindowBytes?: number): Record<number, number> {
+    if(maximumWindowBytes === undefined) return {};
+    const windowLog = Math.log2(maximumWindowBytes);
+    if(!Number.isInteger(windowLog) || windowLog < 10 || windowLog > 30) {
+        throw new RangeError('maximumWindowBytes must be a power of two from 1 KiB to 1 GiB');
+    }
+    return { [NodeZlib.constants.ZSTD_d_windowLogMax]: windowLog };
+}
+
 // Throws a RangeError for a maximumBytes that isn't a whole number from 0, the caller's defect.
 export function refuseBadMaximum(options: DecompressOptionsInterface): void {
+    if(options.maximumWindowBytes !== undefined && options.format !== 'Zstandard') {
+        throw new RangeError('maximumWindowBytes is only supported for Zstandard');
+    }
+    if(options.maximumWindowBytes !== undefined) zstandardDecoderParameters(options.maximumWindowBytes);
     if(!Number.isSafeInteger(options.maximumBytes) || options.maximumBytes < 0) {
         throw new RangeError(`maximumBytes is a whole number from 0, not ${String(options.maximumBytes)}`);
     }
+}
+
+// RFC 8878 section 3.1.1. A single-segment frame uses its content size as its window.
+// The caller supplies a complete frame header, including the optional dictionary and size fields.
+export function zstandardWindowExceeds(bytes: Uint8Array, maximum: number): boolean {
+    const descriptor = bytes[4] ?? 0;
+    if((descriptor & 0x20) === 0) {
+        const encoded = bytes[5] ?? 0;
+        const base = 2 ** (10 + (encoded >> 3));
+        return base + (base / 8) * (encoded & 7) > maximum;
+    }
+    const sizeBytes = 2 ** (descriptor >> 6);
+    const dictionaryBytes = [0, 1, 2, 4][descriptor & 3] ?? 0;
+    const size = littleEndianAt(bytes, 5 + dictionaryBytes, sizeBytes);
+    return size + (sizeBytes === 2 ? 256 : 0) > maximum;
 }

@@ -28,8 +28,10 @@ import {
     refuseBadCompressOptions,
     refuseBadMaximum,
     SkippableMagicTail,
+    zstandardDecoderParameters,
     ZstandardMagic,
     zstandardParameters,
+    zstandardWindowExceeds,
 } from '@nexus/source/encoding/compression/CompressionFormat';
 import {
     type CompressedPieceType,
@@ -602,10 +604,21 @@ async function decompressZstandardPieces(run: PiecesRun, options: DecompressOpti
             run.failAtEarlyEnd();
             return;
         }
+        if(options.maximumWindowBytes !== undefined && zstandardWindowExceeds(run.held, options.maximumWindowBytes)) {
+            run.fail(
+                compressionFailure('Invalid', run.format, {
+                    words: `frame window exceeds ${options.maximumWindowBytes} bytes`,
+                }),
+            );
+            return;
+        }
         await transformPieces(
             run,
             zstandardFrameBytes(run, descriptor, headerLength),
-            NodeZlib.createZstdDecompress({ chunkSize: madePieceSizeInBytes }),
+            NodeZlib.createZstdDecompress({
+                chunkSize: Math.max(64, Math.min(madePieceSizeInBytes, run.maximumBytes - run.writtenBytes + 1)),
+                params: zstandardDecoderParameters(options.maximumWindowBytes),
+            }),
             options,
         );
         isFirst = false;
