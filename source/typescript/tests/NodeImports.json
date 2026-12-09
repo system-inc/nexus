@@ -8,5 +8,6 @@
     "source/security/cryptography/Hmac.ts": "a computation over node:crypto's HMAC and PBKDF2 under a key the caller supplies, synchronous for the reasons Hash.ts gives",
     "source/testing/ModuleHooks.ts": "the test runner's own hooks: a stand-in for a built-in's export pushed into its live bindings by node:module's syncBuiltinESMExports, which no capability holds",
     "source/testing/Test.ts": "the test runner, which registers every case with node:test and prints a thrown non-Error with node:util's inspect",
+    "source/testing/TestPageScript.ts": "the test runner compiles shipped JavaScript and evaluates it against the globals of each test page through node:vm",
     "source/testing/TestReporter.ts": "the test runner's reporter, which node:test loads before any path alias resolves, so it can import only Node's own modules"
 }
