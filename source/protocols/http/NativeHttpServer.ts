@@ -8,7 +8,8 @@
 import * as NodeHttp from 'node:http';
 import * as NodeHttps from 'node:https';
 import * as NodeNet from 'node:net';
-import type * as NodeStream from 'node:stream';
+import * as NodeStream from 'node:stream';
+import * as NodeStreamPromises from 'node:stream/promises';
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
@@ -41,12 +42,12 @@ function writeFailureToConsole(text: string): void {
 function readRequestBody(
     request: NodeHttp.IncomingMessage,
     maximumRequestBytes: number,
-): Promise<Uint8Array | 'TooLarge' | 'Gone'> {
+): Promise<Uint8Array<ArrayBuffer> | 'TooLarge' | 'Gone'> {
     return new Promise(function(resolve) {
         const pieces: Uint8Array[] = [];
         let byteCount = 0;
         let settled = false;
-        function settle(result: Uint8Array | 'TooLarge' | 'Gone'): void {
+        function settle(result: Uint8Array<ArrayBuffer> | 'TooLarge' | 'Gone'): void {
             if(!settled) {
                 settled = true;
                 resolve(result);
@@ -74,7 +75,7 @@ function readRequestBody(
 }
 
 // The request as the handler is handed it.
-function requestOf(request: NodeHttp.IncomingMessage, body: Uint8Array): HttpServerRequestInterface {
+function requestOf(request: NodeHttp.IncomingMessage, body: Uint8Array<ArrayBuffer>): HttpServerRequestInterface {
     const target = request.url ?? '';
     // A base for the target's path, which is never sent anywhere.
     const parsed = parseUrl(target, 'http://loopback');
@@ -99,7 +100,7 @@ function requestOf(request: NodeHttp.IncomingMessage, body: Uint8Array): HttpSer
 
 // Writes an answer, its headers' lists as Node takes them, and its body's length unless the handler said otherwise, so a
 // client reads a whole body however simple its reader.
-function writeAnswer(response: NodeHttp.ServerResponse, answer: HttpServerAnswerInterface): void {
+async function writeAnswer(response: NodeHttp.ServerResponse, answer: HttpServerAnswerInterface): Promise<void> {
     const body = typeof answer.body === 'string' ? utf8ToBytes(answer.body) : (answer.body ?? new Uint8Array(0));
     const headers: NodeHttp.OutgoingHttpHeaders = {};
     for(const [name, value] of Object.entries(answer.headers ?? {})) {
@@ -108,6 +109,36 @@ function writeAnswer(response: NodeHttp.ServerResponse, answer: HttpServerAnswer
     const saysLength = Object.keys(headers).some(function(name) {
         return name.toLowerCase() === 'content-length' || name.toLowerCase() === 'transfer-encoding';
     });
+    if('getReader' in body) {
+        response.writeHead(answer.status, headers);
+        if(response.destroyed || response.req.method === 'HEAD') {
+            await body.cancel();
+            response.end();
+            return;
+        }
+        const reader = body.getReader();
+        const cancel = function(): void {
+            void reader.cancel().catch(function() {
+                // A failing body has already failed its pending read.
+            });
+        };
+        response.once('close', cancel);
+        async function* pieces() {
+            for(;;) {
+                const piece = await reader.read();
+                if(piece.done) return;
+                yield piece.value;
+            }
+        }
+        try {
+            await NodeStreamPromises.pipeline(NodeStream.Readable.from(pieces(), { objectMode: false }), response);
+        }
+        finally {
+            response.off('close', cancel);
+            reader.releaseLock();
+        }
+        return;
+    }
     if(!saysLength) {
         headers['content-length'] = body.length;
     }
@@ -135,14 +166,14 @@ function listen(
             return;
         }
         if(body === 'TooLarge') {
-            writeAnswer(response, {
+            await writeAnswer(response, {
                 status: 413,
                 body: `the request is longer than ${String(maximumRequestBytes)} bytes`,
             });
             return;
         }
         try {
-            writeAnswer(response, await handler(requestOf(request, body)));
+            await writeAnswer(response, await handler(requestOf(request, body)));
         }
         catch(error) {
             // A handler's throw, or an answer Node refuses, as a status that is none, has no caller to go to: a bug is
@@ -173,6 +204,8 @@ function listen(
         options.tls === undefined
             ? NodeHttp.createServer(eachRequest)
             : NodeHttps.createServer({ cert: options.tls.certificate, key: options.tls.key }, eachRequest);
+    if(options.keepAliveTimeoutInMilliseconds !== undefined)
+        server.keepAliveTimeout = options.keepAliveTimeoutInMilliseconds;
     const scheme = options.tls === undefined ? 'http' : 'https';
 
     // The connections handed to the upgrade handler, which the server no longer counts as its own, kept so close can

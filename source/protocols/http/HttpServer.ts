@@ -27,7 +27,7 @@ export interface HttpServerRequestInterface {
     readonly path: string;
     readonly query: URLSearchParams;
     readonly headers: Headers;
-    readonly body: Uint8Array;
+    readonly body: Uint8Array<ArrayBuffer>;
     // The body as UTF-8, a bad sequence replaced.
     readonly text: string;
 }
@@ -37,7 +37,7 @@ export interface HttpServerAnswerInterface {
     readonly status: number;
     readonly headers?: Readonly<Record<string, string | readonly string[]>>;
     // Sent as it is, or as UTF-8; absent is no body.
-    readonly body?: string | Uint8Array;
+    readonly body?: string | Uint8Array | ReadableStream<Uint8Array>;
 }
 
 /*
@@ -60,6 +60,8 @@ export type HttpServerUpgradeHandlerType = (
 ) => void | Promise<void>;
 
 export interface HttpServerOptionsInterface {
+    // Maximum idle lifetime of a keep-alive connection after an answer.
+    readonly keepAliveTimeoutInMilliseconds?: number;
     /*
      * Where the server writes what it has no caller to tell: a handler's throw, and a failure of the server's own once
      * listening. The console's error stream unless given.
