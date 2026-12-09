@@ -124,6 +124,96 @@ Test.group('serveOnLoopback', function() {
     });
 });
 
+Test.group('upgrade', function() {
+    Test.case('hands an upgrade request its connection, with the bytes sent after the head', async function() {
+        const handed = Promise.withResolvers<HttpServerRequestInterface>();
+        const served = requireSuccessOutcome(
+            await HttpServer.serveOnLoopback(
+                function() {
+                    return { status: 200, body: 'plain' };
+                },
+                {
+                    upgrade: async function(request, connection) {
+                        handed.resolve(request);
+                        const answered = await connection.write(
+                            'HTTP/1.1 101 Switching Protocols\r\nUpgrade: echo\r\n\r\n',
+                        );
+                        while(answered.outcome === 'Success') {
+                            const line = await connection.readLine();
+                            if(line.outcome === 'Failure' || line.ended) {
+                                return;
+                            }
+                            const said = await connection.write(`said ${line.line}\n`);
+                            if(said.outcome === 'Failure') {
+                                return;
+                            }
+                        }
+                    },
+                },
+            ),
+        );
+        const connected = requireSuccessOutcome(
+            await Socket.connect({ host: '127.0.0.1', port: served.server.port }, { timeoutInMilliseconds: 2_000 }),
+        );
+        // The first line after the head goes in the same write, so the server has it before it upgrades.
+        requireSuccessOutcome(
+            await connected.connection.write(
+                'GET /echo HTTP/1.1\r\nHost: loopback\r\nConnection: Upgrade\r\nUpgrade: echo\r\n\r\nfirst\n',
+            ),
+        );
+        Assert.has(await connected.connection.readLine(), { line: 'HTTP/1.1 101 Switching Protocols' });
+        Assert.has(await connected.connection.readLine(), { line: 'Upgrade: echo' });
+        Assert.has(await connected.connection.readLine(), { line: '' });
+        Assert.has(await connected.connection.readLine(), { line: 'said first' });
+        requireSuccessOutcome(await connected.connection.write('second\n'));
+        Assert.has(await connected.connection.readLine(), { line: 'said second' });
+        Assert.has(await handed.promise, { method: 'GET', target: '/echo', text: '' });
+        // A request without an Upgrade header still reaches the handler.
+        Assert.has(await requestDeviceText(served.server.origin, { timeoutInMilliseconds: 2_000 }), { text: 'plain' });
+        // Closing the server closes the upgraded connection, which the client then hears end.
+        await served.server.close();
+        Assert.has(await connected.connection.read({ timeoutInMilliseconds: 2_000 }), {
+            outcome: 'Success',
+            ended: true,
+        });
+        connected.connection.close();
+    });
+
+    Test.case('writes what an upgrade handler throws, and closes its connection', async function(testContext) {
+        const written = Promise.withResolvers<string>();
+        const served = requireSuccessOutcome(
+            await HttpServer.serveOnLoopback(
+                function() {
+                    return { status: 200 };
+                },
+                {
+                    writeFailure: written.resolve,
+                    upgrade: function() {
+                        throw new Error('the upgrade gave up');
+                    },
+                },
+            ),
+        );
+        testContext.afterTest(served.server.close);
+        const connected = requireSuccessOutcome(
+            await Socket.connect({ host: '127.0.0.1', port: served.server.port }, { timeoutInMilliseconds: 2_000 }),
+        );
+        testContext.afterTest(function() {
+            connected.connection.close();
+        });
+        requireSuccessOutcome(
+            await connected.connection.write(
+                'GET / HTTP/1.1\r\nHost: loopback\r\nConnection: Upgrade\r\nUpgrade: x\r\n\r\n',
+            ),
+        );
+        Assert.equal(
+            await written.promise,
+            `upgrading a request at 127.0.0.1:${String(served.server.port)} failed: the upgrade gave up`,
+        );
+        Assert.has(await connected.connection.read({ timeoutInMilliseconds: 2_000 }), { ended: true });
+    });
+});
+
 Test.group('close', function() {
     Test.case('closes a kept-alive connection, and leaves nothing listening', async function() {
         const served = requireSuccessOutcome(

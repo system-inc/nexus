@@ -13,11 +13,14 @@
 // Dependencies - Node
 import * as NodeHttp from 'node:http';
 import * as NodeHttps from 'node:https';
+import * as NodeNet from 'node:net';
+import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError, reportIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { openSocketConnection, type SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
 import {
     socketAddressWords,
     socketFailureOfError,
@@ -55,6 +58,17 @@ export type HttpServerHandlerType = (
     request: HttpServerRequestInterface,
 ) => HttpServerAnswerInterface | Promise<HttpServerAnswerInterface>;
 
+/*
+ * Takes a request asking to change protocol, as a WebSocket's opening handshake does, with the connection it came on,
+ * any bytes the client sent after its head already held for the connection's first read. The handler writes its own
+ * answer on the connection and owns it from then on, closing it when done; the server's close closes it too. What it
+ * throws closes the connection and is written where the server's writeFailure says.
+ */
+export type HttpServerUpgradeHandlerType = (
+    request: HttpServerRequestInterface,
+    connection: SocketConnectionInterface,
+) => void | Promise<void>;
+
 export interface HttpServerOptionsInterface {
     /*
      * Where the server writes what it has no caller to tell: a handler's throw, and a failure of the server's own once
@@ -66,6 +80,9 @@ export interface HttpServerOptionsInterface {
     readonly maximumRequestBytes?: number;
     // Serves HTTPS with this certificate and private key, as PEM text, rather than HTTP.
     readonly tls?: { readonly certificate: string; readonly key: string };
+    // Takes each request with an Upgrade header, as WebSocket.upgradeHandler's does, rather than the handler. Absent,
+    // the handler answers an upgrade request as any other, without upgrading.
+    readonly upgrade?: HttpServerUpgradeHandlerType;
 }
 
 // A server listening, closed by whoever started it.
@@ -257,6 +274,59 @@ function listen(
             : NodeHttps.createServer({ cert: options.tls.certificate, key: options.tls.key }, eachRequest);
     const scheme = options.tls === undefined ? 'http' : 'https';
 
+    // The connections handed to the upgrade handler, which the server no longer counts as its own, kept so close can
+    // close them.
+    const upgradedConnections = new Set<SocketConnectionInterface>();
+    const upgrade = options.upgrade;
+    async function upgradeOne(
+        request: NodeHttp.IncomingMessage,
+        socket: NodeStream.Duplex,
+        head: Uint8Array,
+        upgradeHandler: HttpServerUpgradeHandlerType,
+    ): Promise<void> {
+        // Node hands an upgrade the socket the request came on, plain or TLS, both a net.Socket.
+        if(!(socket instanceof NodeNet.Socket)) {
+            socket.destroy();
+            writeFailure(`upgrading a request at ${addressWords} failed: the platform handed over no socket`);
+            return;
+        }
+        // The bytes after the request's head, as a WebSocket client's first frame sent at once, are read first.
+        if(head.length > 0) {
+            socket.unshift(head);
+        }
+        const peerWords =
+            socket.remoteAddress === undefined
+                ? `a client of ${addressWords}`
+                : socketAddressWords({ host: socket.remoteAddress, port: socket.remotePort ?? 0 });
+        const connection = openSocketConnection(socket, peerWords, {}).connection;
+        upgradedConnections.add(connection);
+        socket.once('close', function() {
+            upgradedConnections.delete(connection);
+        });
+        try {
+            await upgradeHandler(requestOf(request, new Uint8Array(0)), connection);
+        }
+        catch(error) {
+            // A handler's throw has no caller to go to: a bug is written with its stack, anything else in a line.
+            if(
+                !reportIfBug(
+                    error,
+                    `upgrading ${request.method ?? ''} ${request.url ?? ''} at ${addressWords}`,
+                    writeFailure,
+                )
+            ) {
+                writeFailure(`upgrading a request at ${addressWords} failed: ${errorMessage(error)}`);
+            }
+            // A handler that returns owns its connection; one that throws leaves it to be closed here.
+            connection.close();
+        }
+    }
+    if(upgrade !== undefined) {
+        server.on('upgrade', function(request: NodeHttp.IncomingMessage, socket: NodeStream.Duplex, head: Uint8Array) {
+            void upgradeOne(request, socket, head, upgrade);
+        });
+    }
+
     let closing: Promise<void> | undefined;
     const close = function(): Promise<void> {
         closing ??= new Promise(function(resolve) {
@@ -264,6 +334,9 @@ function listen(
                 resolve();
             });
             server.closeAllConnections();
+            for(const connection of upgradedConnections) {
+                connection.close();
+            }
         });
         return closing;
     };
