@@ -1,10 +1,50 @@
+/*
+ * This process: ending it, whether a module is the program it was started to run, whether another process is running,
+ * and its environment. The process is a capability: exitProcessWithError, isProcessEntryPoint and isProcessRunning are
+ * doors, each asking currentProcess(), the Process runWithProcess handed the work, or NativeProcess (NativeProcess.ts),
+ * this process as Node runs it, outside every run, so a test can run work that would end the process, or ask after
+ * one, against a process of its own making.
+ */
+
 // Dependencies - Nexus
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { defineCapability } from '@nexus/source/capabilities/Capability';
+import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
-import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
-import { Path } from '@nexus/source/file-system/Path';
+import { NativeProcess } from '@nexus/source/system/NativeProcess';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
+
+export interface ProcessInterface {
+    // Ends this process with the exit code; it does not return.
+    readonly exit: (exitCode: number) => never;
+    // Whether the module at moduleUrl (its `import.meta.url`) is the program this process was started to run.
+    readonly isEntryPoint: (moduleUrl: string) => boolean;
+    /*
+     * Whether a process with this id is running on this machine. Only a positive whole number names one process, so
+     * any other answers false without asking. A process that is there but belongs to someone else is running.
+     */
+    readonly isRunning: (processIdentifier: number) => boolean;
+    // The variables this process runs with, which a program it starts inherits.
+    readonly environment: () => Readonly<DictionaryType<string | undefined>>;
+    // Sets a variable of this process's environment, or removes it when value is undefined.
+    readonly setEnvironmentVariable: (name: string, value: string | undefined) => void;
+}
+
+const processes = defineCapability<ProcessInterface>('Process', function() {
+    return NativeProcess;
+});
+
+// The process this work was handed, the innermost when runs are nested, or this process as Node runs it outside every
+// run.
+export function currentProcess(): ProcessInterface {
+    return processes.current();
+}
+
+// Runs work, and everything it awaits or schedules, as standIn, answering what work answers. Named apart from the
+// global `process`, which standIn stands in for.
+export function runWithProcess<Result>(standIn: ProcessInterface, work: () => Result): Result {
+    return processes.runWith(standIn, work);
+}
 
 // Whether stdout and stderr write to the same file or pipe, by the device and inode their descriptors open.
 function standardStreamsShareDestination(): boolean {
@@ -43,60 +83,23 @@ export function exitProcessWithError(message: string): never {
     if(!StandardOutput.isTerminal() && !standardStreamsShareDestination()) {
         console.log(message.split('\n')[0]);
     }
-    process.exit(1);
+    return currentProcess().exit(1);
 }
 
 /**
  * Whether the module at `moduleUrl` (its `import.meta.url`) is the program this process was started to
  * run, rather than a module something else imported. A script runs its work only behind this check, so
  * importing it, to test it or to read what it declares, never posts, writes or reads a secret.
- *
- * `import.meta.main` would say this, but under tsx it is undefined both as the entry and as an import,
- * so the check compares real paths instead: the script node was given and the module's own file, each
- * resolved through symbolic links, so a relative path, another working directory or a linked checkout
- * still match. When either path can't be resolved the module can't be shown to be the entry, and the
- * answer is false, the side that runs nothing.
  */
 export function isProcessEntryPoint(moduleUrl: string): boolean {
-    const entryPath = process.argv[1];
-    if(entryPath === undefined) {
-        return false;
-    }
-    const entryFile = File.realPath(entryPath);
-    const moduleFile = File.realPath(Path.fromFileUrl(moduleUrl));
-    return (
-        entryFile.outcome === 'Success' &&
-        moduleFile.outcome === 'Success' &&
-        entryFile.realPath === moduleFile.realPath
-    );
+    return currentProcess().isEntryPoint(moduleUrl);
 }
 
 /**
  * Whether a process with this id is running on this machine, asked by sending it signal 0, which delivers nothing and
- * only checks that the process is there to receive one.
- *
- * Only a positive whole number names one process. Zero names this process's group and a negative number a group or
- * every process this user owns, so asking about them would answer for many processes at once; they answer false here
- * without asking, as does any number that isn't a process id. A process that exists but belongs to someone else answers
- * `EPERM`, and it is running, so it answers true. Only `ESRCH`, no such process, answers false; anything else the
- * system says is thrown on, since this question has no other answer.
+ * only checks that the process is there to receive one. Only a positive whole number names one process; any other
+ * answers false without asking (see NativeProcess.ts).
  */
-export function isProcessRunning(processId: number): boolean {
-    if(!Number.isSafeInteger(processId) || processId < 1) {
-        return false;
-    }
-    try {
-        // Signal 0 checks for the process and sends nothing.
-        process.kill(processId, 0);
-        return true;
-    }
-    catch(error) {
-        if(isErrorNumberException(error) && error.code === 'EPERM') {
-            return true;
-        }
-        if(isErrorNumberException(error) && error.code === 'ESRCH') {
-            return false;
-        }
-        throw error;
-    }
+export function isProcessRunning(processIdentifier: number): boolean {
+    return currentProcess().isRunning(processIdentifier);
 }

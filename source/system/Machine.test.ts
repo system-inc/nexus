@@ -12,7 +12,14 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { Machine, shortHostName } from '@nexus/source/system/Machine';
+import {
+    currentMachine,
+    Machine,
+    type MachineInterface,
+    runWithMachine,
+    shortHostName,
+    SystemMachine,
+} from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -151,5 +158,49 @@ Test.group('Machine', function() {
             Assert.atLeast(count, 1);
             Assert.equal(count, NodeOperatingSystem.availableParallelism());
         });
+    });
+
+    Test.group('networkInterfaceAddresses', function() {
+        Test.case('answers every address each interface holds, loopback among them', function() {
+            const addresses = Machine.networkInterfaceAddresses();
+            const loopback = addresses.find(function(entry) {
+                return entry.address === '127.0.0.1';
+            });
+
+            Assert.equal(loopback?.family, 'IpV4');
+            Assert.equal(loopback?.internal, true);
+            Assert.equal(
+                addresses.length,
+                Object.values(NodeOperatingSystem.networkInterfaces()).flatMap(function(entries) {
+                    return entries ?? [];
+                }).length,
+            );
+        });
+    });
+
+    Test.group('runWithMachine', function() {
+        Test.case(
+            'hands the work, and everything it awaits, the machine given, and the native one after',
+            async function() {
+                const machine: MachineInterface = {
+                    ...currentMachine(),
+                    homeDirectory: function() {
+                        return { outcome: 'Success', path: '/home/stand-in' };
+                    },
+                    processorCount: function() {
+                        return 3;
+                    },
+                };
+
+                const answered = await runWithMachine(machine, async function() {
+                    await Promise.resolve();
+                    return { home: Machine.homeDirectory(), processors: Machine.processorCount() };
+                });
+
+                Assert.equal(answered, { home: { outcome: 'Success', path: '/home/stand-in' }, processors: 3 });
+                Assert.equal(currentMachine(), SystemMachine);
+                Assert.equal(Machine.processorCount(), NodeOperatingSystem.availableParallelism());
+            },
+        );
     });
 });

@@ -1,11 +1,21 @@
-// Holds exitProcessWithError to what it prints and where, run in a child so its exit ends the child alone.
+/*
+ * Holds the Process doors to this process's own answers, and to a stand-in's under runWithProcess. exitProcessWithError
+ * is held to what it prints and where, run in a child so its exit ends the child alone.
+ */
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
-import { isProcessRunning } from '@nexus/source/system/Process';
+import { NativeProcess } from '@nexus/source/system/NativeProcess';
+import {
+    currentProcess,
+    isProcessEntryPoint,
+    isProcessRunning,
+    type ProcessInterface,
+    runWithProcess,
+} from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
@@ -141,6 +151,76 @@ Test.group('isProcessRunning', function() {
             Assert.false(isProcessRunning(Number.MAX_SAFE_INTEGER + 1));
         },
     );
+});
+
+Test.group('runWithProcess', function() {
+    // A process of the case's own making: one module its entry, two processes running, and an environment of its own.
+    function standInProcess(): ProcessInterface & { readonly variables: Map<string, string> } {
+        const variables = new Map([['HOME', '/home/stand-in']]);
+        return {
+            variables,
+            exit: function(exitCode) {
+                throw new Error(`the stand-in would exit with ${String(exitCode)}`);
+            },
+            isEntryPoint: function(moduleUrl) {
+                return moduleUrl === 'file:///stand-in/Entry.ts';
+            },
+            isRunning: function(processIdentifier) {
+                return processIdentifier === 41 || processIdentifier === 42;
+            },
+            environment: function() {
+                return Object.fromEntries(variables);
+            },
+            setEnvironmentVariable: function(name, value) {
+                if(value === undefined) {
+                    variables.delete(name);
+                }
+                else {
+                    variables.set(name, value);
+                }
+            },
+        };
+    }
+
+    Test.case('the doors ask the process the work was handed, and this one outside the run', async function() {
+        const standIn = standInProcess();
+
+        const answered = await runWithProcess(standIn, async function() {
+            await Promise.resolve();
+            return {
+                entry: isProcessEntryPoint('file:///stand-in/Entry.ts'),
+                imported: isProcessEntryPoint(import.meta.url),
+                running: [41, 42, 43].map(isProcessRunning),
+                home: currentProcess().environment().HOME,
+            };
+        });
+
+        Assert.equal(answered, {
+            entry: true,
+            imported: false,
+            running: [true, true, false],
+            home: '/home/stand-in',
+        });
+        Assert.equal(currentProcess(), NativeProcess);
+        Assert.true(isProcessRunning(process.pid));
+    });
+
+    Test.case('a case sets a variable on the process in effect, and puts it back there', function(testContext) {
+        const standIn = standInProcess();
+        const before = process.env.HOME;
+        // Registered before the changes, so it runs after they are put back, the latest undone first.
+        testContext.afterTest(function() {
+            Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/stand-in' });
+        });
+
+        runWithProcess(standIn, function() {
+            testContext.setEnvironmentVariable('HOME', '/home/elsewhere');
+            testContext.setEnvironmentVariable('STAND_IN_ONLY', 'set');
+        });
+
+        Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/elsewhere', STAND_IN_ONLY: 'set' });
+        Assert.equal(process.env.HOME, before);
+    });
 });
 
 Test.group('exitProcessWithError', function() {

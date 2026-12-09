@@ -5,6 +5,9 @@
  * git wrote, for a blob or an archive. They take what the house's hand-written git helpers each built for themselves:
  * input on standard input, variables set over the environment, an output bound sized for git, exit codes that are
  * answers, and a way past a hook's GIT_DIR. runGitCommand is the older call, trimmed, for its callers.
+ *
+ * Every git here runs through the Program in effect (Program.ts), so a test handed a Program of its own sees each
+ * command git would run, and the environment git inherits is the process in effect's (Process.ts).
  */
 
 // Dependencies - Nexus
@@ -12,6 +15,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { currentProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 
@@ -119,7 +123,7 @@ function programOptions(options: GitRunAsynchronousOptionsInterface): ProgramRun
         ...(options.ignoringInheritedRepository === true
             ? {
                   environment: Object.fromEntries(
-                      Object.entries(process.env).filter(function([name]) {
+                      Object.entries(currentProcess().environment()).filter(function([name]) {
                           return !repositoryVariables.has(name);
                       }),
                   ),
@@ -255,7 +259,7 @@ export function runGitCommand(commandArguments: string[], directory?: string): G
  * Callers stamping a deploy should treat undefined as "cannot attribute this build".
  */
 export function getCurrentGitCommitSha(directory: string): string | undefined {
-    const environmentSha = process.env.GITHUB_SHA;
+    const environmentSha = currentProcess().environment().GITHUB_SHA;
     if(environmentSha && environmentSha.length > 0) {
         return environmentSha;
     }

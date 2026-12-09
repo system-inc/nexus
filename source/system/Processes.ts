@@ -12,9 +12,14 @@
  * Nothing here signals anything. A process found here was not started by its finder, so it is no child to stop: the
  * house's rule is that only a process its own spawn started is signalled, through that spawn's handle, and a caller
  * that stops a server it found by what it holds says why in its own words.
+ *
+ * The process table is a capability. `Processes` is a door: each call asks currentProcesses(), the table
+ * runWithProcesses handed the work, or SystemProcesses, the machine's own as ps and lsof list it through the Program in
+ * effect, outside every run, so a test can run its work against a process table of its own making.
  */
 
 // Dependencies - Nexus
+import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { File } from '@nexus/source/file-system/File';
 import { Program } from '@nexus/source/system/Program';
 
@@ -264,7 +269,9 @@ function openFileHolders(selection: readonly string[], holds: (name: string) => 
     return processesWithIdentifiers(held.processIdentifiers);
 }
 
-export const Processes: ProcessesInterface = {
+// The machine's own process table, as ps and lsof list it: the one every door asks outside every run of
+// runWithProcesses.
+export const SystemProcesses: ProcessesInterface = {
     list: function(): ProcessesListResultType {
         return listProcesses(['-A']);
     },
@@ -303,5 +310,35 @@ export const Processes: ProcessesInterface = {
                 return namesUnixSocket(name, candidate);
             });
         });
+    },
+};
+
+const processTables = defineCapability<ProcessesInterface>('Processes', function() {
+    return SystemProcesses;
+});
+
+// The process table this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+export function currentProcesses(): ProcessesInterface {
+    return processTables.current();
+}
+
+// Runs work, and everything it awaits or schedules, against processes, answering what work answers.
+export function runWithProcesses<Result>(processes: ProcessesInterface, work: () => Result): Result {
+    return processTables.runWith(processes, work);
+}
+
+// The door: each call goes to the process table in effect.
+export const Processes: ProcessesInterface = {
+    list: function() {
+        return currentProcesses().list();
+    },
+    find: function(processIdentifier) {
+        return currentProcesses().find(processIdentifier);
+    },
+    listeningOnTcpPort: function(port) {
+        return currentProcesses().listeningOnTcpPort(port);
+    },
+    holdingUnixSocket: function(path) {
+        return currentProcesses().holdingUnixSocket(path);
     },
 };

@@ -15,6 +15,8 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
+import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
+import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
@@ -96,6 +98,19 @@ Test.case('reads a loose blob under the object name computed by Git', function()
     const expected = '572eb43fe8e34fb87d01c69e01151ff696022924';
     Assert.equal(writeLoose(directory, 'Blob', content), expected);
     Assert.equal(readBlob(directory, expected), content);
+});
+
+Test.case('reads the objects through the file system in effect, as one held in memory', function() {
+    const gitDirectory = '/memory/repository/.git';
+
+    const read = runWithFileSystem(memoryFileSystem(), function() {
+        const merge = writeLoose(gitDirectory, 'Commit', commitText('Merge', ExampleBaseA, ExampleBaseB));
+        const blob = writeLoose(gitDirectory, 'Blob', utf8ToBytes('held in memory\n'));
+        return { parent: readFirstParent(gitDirectory, merge), blob: readBlob(gitDirectory, blob) };
+    });
+
+    Assert.equal(read, { parent: ExampleBaseA, blob: utf8ToBytes('held in memory\n') });
+    Assert.true(File.missing(gitDirectory));
 });
 
 Test.group('readFirstParent reads', function() {

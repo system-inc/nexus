@@ -36,6 +36,7 @@ import type {
     ProgramStartResultType,
     ProgramWriteFailureInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { currentClockForWait } from '@nexus/source/time/Clock';
 
 // The most bytes of a started child's standard error kept for its end.
 const keptErrorBytes = 64 * 1024;
@@ -146,11 +147,12 @@ function startedChild(
     });
     const holdsProcess = options.holdsProcess !== false;
     const stop = childStopper(child, options.stopping, exit, holdsProcess);
-    // A child that has exited is stopped by nothing, so its end stays its own.
+    // A child that has exited is stopped by nothing, so its end stays its own. Its deadline is timed on the clock in
+    // effect, and holds this process open only as the child does.
     const timer =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : setTimeout(function() {
+            : currentClockForWait(holdsProcess).schedule(function() {
                   if(isRunning(child)) {
                       timedOut = true;
                       stop();
@@ -158,7 +160,6 @@ function startedChild(
               }, options.timeoutInMilliseconds);
     if(!holdsProcess) {
         releaseChild(child);
-        timer?.unref();
     }
 
     // A child that exits without reading all of its input ends a write with a broken pipe, which that write answers.
@@ -229,7 +230,7 @@ function startedChild(
 
     const ended = (async function(): Promise<ProgramResultType> {
         const ending = await exit;
-        clearTimeout(timer);
+        timer?.cancel();
         options.stop?.removeEventListener('abort', stopByCaller);
         if(capturedError !== null) {
             await waitForChildProcessOutputToClose(

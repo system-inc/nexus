@@ -82,6 +82,15 @@ export function currentClock(): ClockInterface {
     return clocks.current();
 }
 
+/*
+ * The clock a wait is timed on that holds the process open only as holdsProcess says: the clock in effect, or, when
+ * that is the machine's own and the wait holds no process, UnheldSystemClock, whose timers let the process end first.
+ */
+export function currentClockForWait(holdsProcess: boolean): ClockInterface {
+    const clock = currentClock();
+    return clock === SystemClock && !holdsProcess ? UnheldSystemClock : clock;
+}
+
 // Runs work, and everything it awaits or schedules, on clock, answering what work answers.
 export function runWithClock<Result>(clock: ClockInterface, work: () => Result): Result {
     return clocks.runWith(clock, work);

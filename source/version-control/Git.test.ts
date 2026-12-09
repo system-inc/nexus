@@ -7,8 +7,11 @@ import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { currentProcess, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
+import { type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType } from '@nexus/source/system/ProgramTypes';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
+import type { TestFakeOfType } from '@nexus/source/testing/TestFake';
 import {
     Git,
     type GitRunAsynchronousOptionsInterface,
@@ -376,5 +379,54 @@ Test.group('runGitCommand', function() {
         Assert.equal(result.ok, false);
         Assert.equal(result.stdout, '');
         Assert.equal(result.stderr, 'fatal: Needed a single revision');
+    });
+});
+
+Test.group('Git, through the Program and the process in effect', function() {
+    // A Program that runs nothing, answering each run with the command line it was asked for.
+    function recordingProgram(testContext: TestContext): TestFakeOfType<ProgramInterface> {
+        return testContext.fakeOf<ProgramInterface>('Program', {
+            run: function(command, commandArguments) {
+                return {
+                    outcome: 'Success',
+                    exitCode: 0,
+                    processIdentifier: 7,
+                    standardOutput: `${command} ${commandArguments.join(' ')}\n`,
+                    standardError: '',
+                };
+            },
+        });
+    }
+
+    Test.case('runs each git command through the Program in effect, which sees it', function(testContext) {
+        const program = recordingProgram(testContext);
+
+        const result = runWithProgram(program, function() {
+            return runGitCommand(['rev-parse', 'HEAD'], '/stand-in');
+        });
+
+        Assert.equal(result, { stdout: 'git rev-parse HEAD', stderr: '', ok: true });
+        Assert.equal(program.calls.run, [
+            ['git', ['rev-parse', 'HEAD'], { maximumOutputBytes: 1024 * 1024, directory: '/stand-in' }],
+        ]);
+    });
+
+    Test.case("leaves out the inherited repository from the process in effect's environment", function(testContext) {
+        const program = recordingProgram(testContext);
+        const standIn: ProcessInterface = {
+            ...currentProcess(),
+            environment: function() {
+                return { PATH: '/usr/bin', GIT_DIR: '/hook/.git', GIT_INDEX_FILE: '/hook/index' };
+            },
+        };
+
+        const ran = runWithProcess(standIn, function() {
+            return runWithProgram(program, function() {
+                return Git.run(['status'], { ignoringInheritedRepository: true });
+            });
+        });
+
+        Assert.succeeded(ran);
+        Assert.equal(program.calls.run[0]?.[2]?.environment, { PATH: '/usr/bin' });
     });
 });

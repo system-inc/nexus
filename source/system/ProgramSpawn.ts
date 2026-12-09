@@ -16,6 +16,7 @@ import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemR
 import { NativeFile } from '@nexus/source/file-system/NativeFile';
 import { NativeFileDescriptor } from '@nexus/source/file-system/NativeFileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
+import { currentProcess } from '@nexus/source/system/Process';
 import type {
     ProgramEnvironmentOptionsInterface,
     ProgramFileOutputInterface,
@@ -24,6 +25,7 @@ import type {
     ProgramOutputType,
     ProgramStoppingInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { type ClockTimerInterface, currentClockForWait } from '@nexus/source/time/Clock';
 
 /*
  * How long runAsynchronously, a started child's end and a pipeline wait, once a program has exited, for output a program it
@@ -32,12 +34,16 @@ import type {
  */
 export const HeldOutputBoundMilliseconds = 2_000;
 
-// The variables the program runs with: `environment`, or this process's own, with `environmentChanges` made over it.
+/*
+ * The variables the program runs with: `environment`, or those of the process in effect (Process.ts), this one's own
+ * outside every run, with `environmentChanges` made over it.
+ */
 export function programEnvironment(options: ProgramEnvironmentOptionsInterface): DictionaryType<string | undefined> {
+    const inherited = options.environment ?? currentProcess().environment();
     if(options.environmentChanges === undefined) {
-        return options.environment ?? process.env;
+        return inherited;
     }
-    const variables = new Map(Object.entries(options.environment ?? process.env));
+    const variables = new Map(Object.entries(inherited));
     for(const [name, value] of Object.entries(options.environmentChanges)) {
         if(value === undefined) variables.delete(name);
         else variables.set(name, value);
@@ -292,8 +298,9 @@ function signalChild(child: NodeChildProcess.ChildProcess, signal: NodeJS.Signal
 
 /*
  * Stops a running child as stopping says: the signal given, or stopping's, or `SIGTERM`, then `SIGKILL` once
- * insistAfterMilliseconds have passed with it still running. The wait to insist ends when the child exits, so it holds
- * nothing open after, and holds this process open while it waits only when holdsProcess is true.
+ * insistAfterMilliseconds have passed with it still running. The wait to insist is timed on the clock in effect when
+ * the stopper is made, as the child starts, since a stop may come from an abort heard anywhere. It ends when the child
+ * exits, so it holds nothing open after, and holds this process open while it waits only when holdsProcess is true.
  */
 export function childStopper(
     child: NodeChildProcess.ChildProcess,
@@ -301,9 +308,10 @@ export function childStopper(
     exit: Promise<unknown>,
     holdsProcess: boolean,
 ): (signal?: NodeJS.Signals) => void {
-    let insisting: ReturnType<typeof setTimeout> | undefined;
+    const clock = currentClockForWait(holdsProcess);
+    let insisting: ClockTimerInterface | undefined;
     void exit.then(function() {
-        clearTimeout(insisting);
+        insisting?.cancel();
     });
     return function(signal = stopping?.signal ?? 'SIGTERM') {
         if(!isRunning(child)) {
@@ -311,12 +319,9 @@ export function childStopper(
         }
         signalChild(child, signal);
         if(stopping?.insistAfterMilliseconds !== undefined && insisting === undefined) {
-            insisting = setTimeout(function() {
+            insisting = clock.schedule(function() {
                 signalChild(child, 'SIGKILL');
             }, stopping.insistAfterMilliseconds);
-            if(!holdsProcess) {
-                insisting.unref();
-            }
         }
     };
 }

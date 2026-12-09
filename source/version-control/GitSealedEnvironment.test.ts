@@ -7,6 +7,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { currentProcess, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 import { Git } from '@nexus/source/version-control/Git';
 import {
@@ -88,6 +89,21 @@ Test.group('gitSealedEnvironmentChanges', function() {
             identity: { name: 'Worktrees', email: 'worktrees@example.com' },
         });
         Assert.equal(changes, sealedSettings('Worktrees', 'worktrees@example.com'));
+    });
+
+    Test.case('removes the GIT_ variables of the process in effect when given none to inherit', function() {
+        const standIn: ProcessInterface = {
+            ...currentProcess(),
+            environment: function() {
+                return { GIT_DIR: '/hook/.git', HOME: '/home/stand-in' };
+            },
+        };
+
+        const changes = runWithProcess(standIn, function() {
+            return gitSealedEnvironmentChanges();
+        });
+
+        Assert.equal(changes, { GIT_DIR: undefined, ...sealedSettings('Nexus Test', 'test@example.com') });
     });
 });
 

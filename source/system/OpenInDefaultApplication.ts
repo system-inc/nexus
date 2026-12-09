@@ -1,6 +1,7 @@
 /*
- * Open a file or URL with the macOS open command. The application can keep running after this process exits.
- * Launch failures are reported as warnings because opening the result is optional.
+ * Open a file or URL with the macOS open command, started through the Program in effect (Program.ts), so a test handed
+ * a Program of its own sees what would be opened and nothing opens. The application can keep running after this
+ * process exits. Launch failures are reported as warnings because opening the result is optional.
  */
 
 // Dependencies - Nexus

@@ -1,13 +1,16 @@
 // Finding and running a program, including its input, output and failures.
 
 // Dependencies - Nexus
+import { delay } from '@nexus/source/coordination/Delay';
 import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
-import { Program } from '@nexus/source/system/Program';
+import { NativeProgram } from '@nexus/source/system/NativeProgram';
+import { isProcessRunning } from '@nexus/source/system/Process';
+import { currentProgram, Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import {
     BytesScript,
@@ -18,6 +21,7 @@ import {
     WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
+import { SystemClock } from '@nexus/source/time/Clock';
 
 // The process id of a program that ran, which no case can know before its spawn returns it.
 const anyProcessIdentifier = Shape.any(Number);
@@ -714,4 +718,100 @@ Test.group('Program.findOnPath', function() {
             Path.join(laid.first, 'tool'),
         );
     });
+});
+
+// Waits on the machine's own clock, whatever clock is in effect, until the condition holds, failing past ten seconds.
+async function waitOnMachineClockUntil(condition: () => boolean, what: string): Promise<void> {
+    for(let waited = 0; waited < 10_000; waited += 10) {
+        if(condition()) {
+            return;
+        }
+        await delay(10, SystemClock);
+    }
+    Assert.fail(`${what} never came within ten seconds`);
+}
+
+Test.group('runWithProgram', function() {
+    Test.case(
+        'the door goes to the Program the work was handed, which records what it would run',
+        async function(testContext) {
+            const program = testContext.fakeOf<ProgramInterface>('Program', {
+                run: function(command, commandArguments) {
+                    return {
+                        outcome: 'Success',
+                        exitCode: 0,
+                        processIdentifier: 7,
+                        standardOutput: `${command} ${commandArguments.join(' ')}\n`,
+                        standardError: '',
+                    };
+                },
+            });
+
+            const ran = await runWithProgram(program, async function() {
+                await Promise.resolve();
+                return Program.run('git', ['status'], { directory: '/stand-in' });
+            });
+
+            Assert.equal(ran, {
+                outcome: 'Success',
+                exitCode: 0,
+                processIdentifier: 7,
+                standardOutput: 'git status\n',
+                standardError: '',
+            });
+            Assert.equal(program.calls.run, [['git', ['status'], { directory: '/stand-in' }]]);
+            Assert.equal(currentProgram(), NativeProgram);
+        },
+    );
+});
+
+Test.group('Program, timing its deadlines on the clock in effect', function() {
+    Test.case(
+        "runAsynchronously's deadline passes only as the case's clock moves",
+        { manualClock: true },
+        async function(testContext) {
+            let settled = false;
+            const running = Program.runAsynchronously(process.execPath, ['--eval', WaitingScript], {
+                timeoutInMilliseconds: 50,
+            });
+            void running.then(function() {
+                settled = true;
+            });
+
+            await waitOnMachineClockUntil(function() {
+                return testContext.clock.pendingCount() > 0;
+            }, 'the deadline');
+            await delay(300, SystemClock);
+            Assert.false(settled);
+            testContext.clock.advance(50);
+            const result = await running;
+
+            Assert.failed(result);
+            Assert.equal(result.failure, 'TimedOut');
+            Assert.equal(result.signal, 'SIGTERM');
+        },
+    );
+
+    Test.case(
+        "a started child's deadline passes only as the case's clock moves",
+        { manualClock: true },
+        async function(testContext) {
+            const started = await Program.startChild(process.execPath, ['--eval', WaitingScript], {
+                standardOutput: 'Ignore',
+                timeoutInMilliseconds: 50,
+            });
+            Assert.succeeded(started);
+            testContext.afterTest(function() {
+                started.child.stop('SIGKILL');
+            });
+
+            await delay(300, SystemClock);
+            Assert.true(isProcessRunning(started.child.processIdentifier));
+            testContext.clock.advance(50);
+            const ended = await started.child.ended;
+
+            Assert.failed(ended);
+            Assert.equal(ended.failure, 'TimedOut');
+        },
+    );
 });

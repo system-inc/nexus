@@ -3,10 +3,6 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
 import {
-    type NetworkInterfacesInterface,
-    runWithNetworkInterfaces,
-} from '@nexus/source/protocols/ip/NetworkInterfaces';
-import {
     Datagram,
     type DatagramBindOptionsInterface,
     type DatagramInterface,
@@ -18,6 +14,7 @@ import {
     wakeOnLanMagicPacket,
     WakeOnLanSender,
 } from '@nexus/source/protocols/wake-on-lan/WakeOnLan';
+import { currentMachine, type MachineInterface, runWithMachine } from '@nexus/source/system/Machine';
 import { Test } from '@nexus/source/testing/Test';
 
 const macBytes = [0xa0, 0xd0, 0x5b, 0xd6, 0x73, 0xe2];
@@ -94,74 +91,84 @@ Test.case('WakeOnLanSender sends the magic packet to each address it is given', 
     });
 });
 
-Test.case('a wake sends to each broadcast of the interfaces in effect, by the Datagram in effect', async function() {
-    const interfaces: NetworkInterfacesInterface = {
-        addresses: function() {
-            return [
-                { interfaceName: 'lo0', address: '127.0.0.1', netmask: '255.0.0.0', family: 'IpV4', internal: true },
-                {
-                    interfaceName: 'en0',
-                    address: '192.168.1.42',
-                    netmask: '255.255.255.0',
-                    family: 'IpV4',
-                    internal: false,
-                },
-                {
-                    interfaceName: 'en0',
-                    address: 'fe80::1',
-                    netmask: 'ffff:ffff:ffff:ffff::',
-                    family: 'IpV6',
-                    internal: false,
-                },
-                {
-                    interfaceName: 'en1',
-                    address: '10.10.102.1',
-                    netmask: '255.255.0.0',
-                    family: 'IpV4',
-                    internal: false,
-                },
-            ];
-        },
-    };
-    const sent: { readonly host: string; readonly port: number; readonly bytes: number[] }[] = [];
-    const bound: DatagramBindOptionsInterface[] = [];
-    let closed = 0;
-    const datagram: DatagramInterface = {
-        bind: async function(options = {}) {
-            bound.push(options);
-            return {
-                outcome: 'Success',
-                socket: {
-                    port: 50_000,
-                    send: async function(bytes, to) {
-                        sent.push({ host: to.host, port: to.port, bytes: [...bytes] });
-                        return { outcome: 'Success' };
+Test.case(
+    "a wake sends to each broadcast of the machine in effect's interfaces, by the Datagram in effect",
+    async function() {
+        const machine: MachineInterface = {
+            ...currentMachine(),
+            networkInterfaceAddresses: function() {
+                return [
+                    {
+                        interfaceName: 'lo0',
+                        address: '127.0.0.1',
+                        netmask: '255.0.0.0',
+                        family: 'IpV4',
+                        internal: true,
                     },
-                    receive: async function() {
-                        throw new Error('a wake receives nothing');
+                    {
+                        interfaceName: 'en0',
+                        address: '192.168.1.42',
+                        netmask: '255.255.255.0',
+                        family: 'IpV4',
+                        internal: false,
                     },
-                    close: async function() {
-                        closed++;
+                    {
+                        interfaceName: 'en0',
+                        address: 'fe80::1',
+                        netmask: 'ffff:ffff:ffff:ffff::',
+                        family: 'IpV6',
+                        internal: false,
                     },
-                },
-            };
-        },
-    };
-    const result = await runWithNetworkInterfaces(interfaces, function() {
-        return runWithDatagram(datagram, function() {
-            return sendWakeOnLan('a0:d0:5b:d6:73:e2');
+                    {
+                        interfaceName: 'en1',
+                        address: '10.10.102.1',
+                        netmask: '255.255.0.0',
+                        family: 'IpV4',
+                        internal: false,
+                    },
+                ];
+            },
+        };
+        const sent: { readonly host: string; readonly port: number; readonly bytes: number[] }[] = [];
+        const bound: DatagramBindOptionsInterface[] = [];
+        let closed = 0;
+        const datagram: DatagramInterface = {
+            bind: async function(options = {}) {
+                bound.push(options);
+                return {
+                    outcome: 'Success',
+                    socket: {
+                        port: 50_000,
+                        send: async function(bytes, to) {
+                            sent.push({ host: to.host, port: to.port, bytes: [...bytes] });
+                            return { outcome: 'Success' };
+                        },
+                        receive: async function() {
+                            throw new Error('a wake receives nothing');
+                        },
+                        close: async function() {
+                            closed++;
+                        },
+                    },
+                };
+            },
+        };
+        const result = await runWithMachine(machine, function() {
+            return runWithDatagram(datagram, function() {
+                return sendWakeOnLan('a0:d0:5b:d6:73:e2');
+            });
         });
-    });
-    Assert.equal(result, { sentTo: ['255.255.255.255', '192.168.1.255', '10.10.255.255'], failures: [] });
-    Assert.equal(bound, [{ broadcast: true, sendOnly: true }]);
-    const packet = [...wakeOnLanMagicPacket('a0:d0:5b:d6:73:e2')];
-    Assert.equal(sent, [
-        { host: '255.255.255.255', port: 9, bytes: packet },
-        { host: '192.168.1.255', port: 9, bytes: packet },
-        { host: '10.10.255.255', port: 9, bytes: packet },
-    ]);
-    Assert.equal(closed, 1);
-});
+        Assert.equal(result, { sentTo: ['255.255.255.255', '192.168.1.255', '10.10.255.255'], failures: [] });
+        Assert.equal(bound, [{ broadcast: true, sendOnly: true }]);
+        const packet = [...wakeOnLanMagicPacket('a0:d0:5b:d6:73:e2')];
+        Assert.equal(sent, [
+            { host: '255.255.255.255', port: 9, bytes: packet },
+            { host: '192.168.1.255', port: 9, bytes: packet },
+            { host: '10.10.255.255', port: 9, bytes: packet },
+        ]);
+        Assert.equal(closed, 1);
+    },
+);
 
 Test.case('WakeOnLanSender reports an address it could not send to instead of rejecting', async function() {
     // Port 0 can't be sent to, which Node refuses before any packet leaves, so nothing reaches the network

@@ -1,8 +1,13 @@
 /*
  * The machine this process runs on, as its system tells it: `Machine`, its home directory, its temporary directory, its
- * name, the user and group the process runs as, and how many processors it may use. It is the proving ground for
- * Adamic's `adamic:system/Machine`, a const value typed by an interface, as File is, so code that must stand in another
- * home or user can be handed one rather than import this.
+ * name, the user and group the process runs as, how many processors it may use, and the addresses its network
+ * interfaces hold. It is the proving ground for Adamic's `adamic:system/Machine`, a const value typed by an interface,
+ * as File is.
+ *
+ * The machine is a capability. `Machine` is a door: each call asks currentMachine(), the Machine runWithMachine handed
+ * the work, or SystemMachine, the machine's own over NativeMachineSystem (NativeMachine.ts), outside every run, so code
+ * that must stand in another home, user or network runs against a machine of a test's making without one call site
+ * changing.
  *
  * Each call asks the system when it is called, never once at load, so a case that points `HOME` or `TMPDIR` at its own
  * temporary directory is answered from there. A question the system can't answer is a failure in Adamic's host shape,
@@ -21,15 +26,14 @@
  *   ones this process may run on.
  */
 
-// Dependencies - Node
-import * as NodeOperatingSystem from 'node:os';
-
 // Dependencies - Nexus
+import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { NativeMachineSystem } from '@nexus/source/system/NativeMachine';
 import { Program } from '@nexus/source/system/Program';
 
 /*
@@ -86,6 +90,19 @@ export interface MachineUserInterface {
     readonly groupIdentifier: number;
 }
 
+export type NetworkInterfaceFamilyType = 'IpV4' | 'IpV6';
+
+// One address a network interface holds.
+export interface NetworkInterfaceAddressInterface {
+    // The interface's name, as the system calls it: `en0`, `eth0`, `lo0`.
+    readonly interfaceName: string;
+    readonly address: string;
+    readonly netmask: string;
+    readonly family: NetworkInterfaceFamilyType;
+    // Whether the address is loopback, which reaches nothing off this machine.
+    readonly internal: boolean;
+}
+
 export interface MachineInterface {
     // The user's home directory, absolute, without a separator at its end.
     readonly homeDirectory: () => MachineResultType<{ readonly path: string }>;
@@ -102,6 +119,29 @@ export interface MachineInterface {
     readonly groupName: () => MachineResultType<{ readonly groupName: string }>;
     // How many processors the process may run on, at least one: the bound for work done at once.
     readonly processorCount: () => number;
+    /*
+     * Every address each network interface holds now, read when asked, since an interface comes and goes with its
+     * network: what a broadcast to every network the machine is on, as Wake-on-LAN's, is worked out from.
+     */
+    readonly networkInterfaceAddresses: () => readonly NetworkInterfaceAddressInterface[];
+}
+
+/*
+ * What the system answers for the machine, as Node gives it, before SystemMachine reads it: a home or temporary
+ * directory as the environment names it, empty or relative as it may be, and the user database's entry, which throws
+ * for a user it doesn't know. NativeMachineSystem (NativeMachine.ts) is the machine's own.
+ */
+export interface MachineSystemInterface {
+    // `HOME` as it is, or the user database's home when it is unset.
+    readonly homeDirectory: () => string;
+    // `TMPDIR`, then `TMP` and `TEMP`, or /tmp when none is set, without a separator at its end.
+    readonly temporaryDirectory: () => string;
+    // The full name, as 'studio.local'.
+    readonly hostName: () => string;
+    // The user database's entry for the user the process runs as; throws when the database has none.
+    readonly userEntry: () => MachineUserInterface & { readonly homeDirectory: string };
+    readonly processorCount: () => number;
+    readonly networkInterfaceAddresses: () => readonly NetworkInterfaceAddressInterface[];
 }
 
 // The name up to its first dot, as `hostname -s` gives it: 'studio.local' is 'studio', 'build.example.com' is 'build'.
@@ -134,15 +174,16 @@ function userDatabaseFailure(error: unknown, words: string): MachineFailureInter
     return machineFailure('Unnamed', words, systemErrorCode(error));
 }
 
-export const Machine: MachineInterface = {
+// The machine's own, over the system's answers: the Machine every door asks outside every run of runWithMachine.
+export const SystemMachine: MachineInterface = {
     homeDirectory: function(): MachineResultType<{ readonly path: string }> {
-        const home = NodeOperatingSystem.homedir();
+        const home = NativeMachineSystem.homeDirectory();
         if(home === '') {
             // An empty `HOME` means none was given, as every shell's `${HOME:-...}` reads it, so the database answers.
             try {
                 return {
                     outcome: 'Success',
-                    path: Path.absolute(NodeOperatingSystem.userInfo().homedir || '.', process.cwd()),
+                    path: Path.absolute(NativeMachineSystem.userEntry().homeDirectory || '.', process.cwd()),
                 };
             }
             catch(error) {
@@ -164,7 +205,7 @@ export const Machine: MachineInterface = {
     },
     temporaryDirectory: function(): MachineResultType<MachineTemporaryDirectoryInterface> {
         // Node reads `TMPDIR`, then `TMP` and `TEMP`, or answers /tmp when none is set, without a separator at its end.
-        const temporary = NodeOperatingSystem.tmpdir();
+        const temporary = NativeMachineSystem.temporaryDirectory();
         if(temporary === '' || !Path.isAbsolute(temporary)) {
             return machineFailure(
                 'NotAbsolute',
@@ -184,17 +225,17 @@ export const Machine: MachineInterface = {
         );
     },
     hostName: function(): MachineHostNameInterface {
-        const full = NodeOperatingSystem.hostname();
+        const full = NativeMachineSystem.hostName();
         return { full, short: shortHostName(full) };
     },
     user: function(): MachineResultType<MachineUserInterface> {
         try {
-            const information = NodeOperatingSystem.userInfo();
+            const entry = NativeMachineSystem.userEntry();
             return {
                 outcome: 'Success',
-                name: information.username,
-                userIdentifier: information.uid,
-                groupIdentifier: information.gid,
+                name: entry.name,
+                userIdentifier: entry.userIdentifier,
+                groupIdentifier: entry.groupIdentifier,
             };
         }
         catch(error) {
@@ -220,6 +261,48 @@ export const Machine: MachineInterface = {
         return machineFailure('Other', `cannot find the group's name: ${run.message}`, run.code);
     },
     processorCount: function(): number {
-        return NodeOperatingSystem.availableParallelism();
+        return NativeMachineSystem.processorCount();
+    },
+    networkInterfaceAddresses: function() {
+        return NativeMachineSystem.networkInterfaceAddresses();
+    },
+};
+
+const machines = defineCapability<MachineInterface>('Machine', function() {
+    return SystemMachine;
+});
+
+// The machine this work was handed, the innermost when runs are nested, or the machine's own outside every run.
+export function currentMachine(): MachineInterface {
+    return machines.current();
+}
+
+// Runs work, and everything it awaits or schedules, on machine, answering what work answers.
+export function runWithMachine<Result>(machine: MachineInterface, work: () => Result): Result {
+    return machines.runWith(machine, work);
+}
+
+// The door: each call goes to the machine in effect.
+export const Machine: MachineInterface = {
+    homeDirectory: function() {
+        return currentMachine().homeDirectory();
+    },
+    temporaryDirectory: function() {
+        return currentMachine().temporaryDirectory();
+    },
+    hostName: function() {
+        return currentMachine().hostName();
+    },
+    user: function() {
+        return currentMachine().user();
+    },
+    groupName: function() {
+        return currentMachine().groupName();
+    },
+    processorCount: function() {
+        return currentMachine().processorCount();
+    },
+    networkInterfaceAddresses: function() {
+        return currentMachine().networkInterfaceAddresses();
     },
 };

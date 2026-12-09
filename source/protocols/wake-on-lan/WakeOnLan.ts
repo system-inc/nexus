@@ -1,7 +1,7 @@
 /*
  * Wake-on-LAN: wakes a sleeping machine across the local network with a magic packet carrying its hardware address,
  * sent by broadcast so it reaches a machine that answers to no address of its own while it sleeps. The broadcasts
- * come from the network interfaces in effect (NetworkInterfaces.ts) and the packet leaves through the Datagram in
+ * come from the network interfaces of the machine in effect (Machine.ts) and the packet leaves through the Datagram in
  * effect (Datagram.ts), so a test runs a wake on a machine of its own making and sends nothing.
  */
 
@@ -9,12 +9,12 @@
 import { hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
-import { NetworkInterfaces } from '@nexus/source/protocols/ip/NetworkInterfaces';
 import {
     Datagram,
     type DatagramSocketInterface,
     isDatagramDestinationPort,
 } from '@nexus/source/protocols/socket/Datagram';
+import { Machine } from '@nexus/source/system/Machine';
 
 /*
  * The discard port, where magic packets go by convention. A network card in standby reads every frame for its
@@ -63,7 +63,7 @@ export function wakeOnLanMagicPacket(macAddress: string): Uint8Array<ArrayBuffer
  */
 export function localIpV4BroadcastAddresses(): string[] {
     const addresses = new Set([limitedBroadcastAddress]);
-    for(const interfaceAddress of NetworkInterfaces.addresses()) {
+    for(const interfaceAddress of Machine.networkInterfaceAddresses()) {
         if(interfaceAddress.family === 'IpV4' && !interfaceAddress.internal) {
             addresses.add(ipV4BroadcastAddress(interfaceAddress.address, interfaceAddress.netmask));
         }

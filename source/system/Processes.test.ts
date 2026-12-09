@@ -4,12 +4,17 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import {
+    currentProcesses,
     namesUnixSocket,
     Processes,
     processesFromListing,
+    type ProcessesInterface,
     processIdentifiersHoldingFiles,
+    type RunningProcessInterface,
+    runWithProcesses,
+    SystemProcesses,
 } from '@nexus/source/system/Processes';
-import { Program } from '@nexus/source/system/Program';
+import { Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('processesFromListing', function() {
@@ -234,5 +239,72 @@ Test.group('Processes', function() {
                 { name: 'RangeError' },
             );
         }
+    });
+});
+
+Test.group('runWithProcesses', function() {
+    Test.case(
+        "the door asks the process table the work was handed, and the machine's outside the run",
+        async function() {
+            const server: RunningProcessInterface = {
+                processIdentifier: 4242,
+                parentProcessIdentifier: 1,
+                processGroupIdentifier: 4242,
+                residentMemoryInBytes: 1024,
+                elapsedInSeconds: 60,
+                command: 'server --port 8080',
+            };
+            const table: ProcessesInterface = {
+                list: function() {
+                    return { outcome: 'Success', processes: [server] };
+                },
+                find: function(processIdentifier) {
+                    return {
+                        outcome: 'Success',
+                        process: processIdentifier === server.processIdentifier ? server : undefined,
+                    };
+                },
+                listeningOnTcpPort: function(port) {
+                    return { outcome: 'Success', processes: port === 8080 ? [server] : [] };
+                },
+                holdingUnixSocket: function() {
+                    return { outcome: 'Success', processes: [] };
+                },
+            };
+
+            const answered = await runWithProcesses(table, async function() {
+                await Promise.resolve();
+                return { found: Processes.find(4242), listening: Processes.listeningOnTcpPort(8080) };
+            });
+
+            Assert.equal(answered, {
+                found: { outcome: 'Success', process: server },
+                listening: { outcome: 'Success', processes: [server] },
+            });
+            Assert.equal(currentProcesses(), SystemProcesses);
+        },
+    );
+
+    Test.case("the machine's own table asks ps through the Program in effect", function(testContext) {
+        const program = testContext.fakeOf<ProgramInterface>('Program', {
+            run: function() {
+                return {
+                    outcome: 'Success',
+                    exitCode: 0,
+                    processIdentifier: 9,
+                    standardOutput: ' 4242     1  4242      1       01:00 server --port 8080\n',
+                    standardError: '',
+                };
+            },
+        });
+
+        const found = runWithProgram(program, function() {
+            return Processes.find(4242);
+        });
+
+        Assert.succeeded(found);
+        Assert.equal(found.process?.command, 'server --port 8080');
+        Assert.equal(program.calls.run[0]?.[0], 'ps');
+        Assert.equal(program.calls.run[0]?.[1], ['-p', '4242', '-ww', '-o', 'pid=,ppid=,pgid=,rss=,etime=,command=']);
     });
 });

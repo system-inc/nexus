@@ -12,7 +12,7 @@
 // Dependencies - Nexus
 import { randomFraction } from '@nexus/source/security/random/Random';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
-import { currentClock, SystemClock, UnheldSystemClock } from '@nexus/source/time/Clock';
+import { currentClock, currentClockForWait } from '@nexus/source/time/Clock';
 
 // How a delay waits.
 export interface DelayOptionsInterface {
@@ -34,13 +34,6 @@ function isClock(clockOrOptions: ClockInterface | DelayOptionsInterface): clockO
     return 'schedule' in clockOrOptions;
 }
 
-// The clock a wait handed none is timed on: the clock in effect, or, when that is the machine's own and the wait holds
-// no process, the machine's own clock whose timers let the process end first.
-function clockInEffect(holdsProcess: boolean | undefined): ClockInterface {
-    const clock = currentClock();
-    return clock === SystemClock && holdsProcess === false ? UnheldSystemClock : clock;
-}
-
 /**
  * Waits for a duration in milliseconds, resolving rather than blocking, or until its stop is aborted. A clock may stand
  * in for the options, as `delay(1_000, clock)`.
@@ -58,7 +51,7 @@ export function delay(
     clockOrOptions: ClockInterface | DelayOptionsInterface = {},
 ): Promise<void> {
     const options: DelayOptionsInterface = isClock(clockOrOptions) ? { clock: clockOrOptions } : clockOrOptions;
-    const clock = options.clock ?? clockInEffect(options.holdsProcess);
+    const clock = options.clock ?? currentClockForWait(options.holdsProcess !== false);
     if(options.stop?.aborted === true) {
         return Promise.resolve();
     }

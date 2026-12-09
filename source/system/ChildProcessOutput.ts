@@ -1,16 +1,19 @@
+// Dependencies - Nexus
+import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+
 /**
  * Waits for a child process's captured output streams to close after the process exits. A descendant may still
  * hold a pipe open. If the timeout expires first, stops reading, waits for closure and returns true.
- * Returns false when the streams close on their own before the timeout.
+ * Returns false when the streams close on their own before the timeout. The timeout is timed on the clock in effect.
  */
 export async function waitForChildProcessOutputToClose(
     outputClosed: Promise<void>,
     stopReading: () => void,
     timeoutInMilliseconds: number,
 ): Promise<boolean> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ClockTimerInterface | undefined;
     const timeoutExpired = new Promise<'TimedOut'>(function(resolve) {
-        timer = setTimeout(function() {
+        timer = currentClock().schedule(function() {
             resolve('TimedOut');
         }, timeoutInMilliseconds);
     });
@@ -24,7 +27,7 @@ export async function waitForChildProcessOutputToClose(
         ]);
     }
     finally {
-        clearTimeout(timer);
+        timer?.cancel();
     }
     if(first === 'Closed') {
         return false;

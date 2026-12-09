@@ -46,6 +46,7 @@ import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomIntegerBelow, runWithRandom } from '@nexus/source/security/random/Random';
 import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
+import { currentProcess } from '@nexus/source/system/Process';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
@@ -214,8 +215,11 @@ export class TestContext {
         return this.madeDirectories;
     }
 
-    // Sets an environment variable for the rest of the test, or removes it when value is undefined, and puts back what
-    // was there when the test ends.
+    /*
+     * Sets an environment variable for the rest of the test, or removes it when value is undefined, and puts back what
+     * was there when the test ends. The change is made to the process in effect (Process.ts), and put back on that same
+     * one.
+     */
     setEnvironmentVariable(name: string, value: string | undefined): void {
         if(this.concurrent) {
             throw new Error(
@@ -223,22 +227,12 @@ export class TestContext {
                     'environment is the whole process; run the case on its own, or hand the value to the code under test',
             );
         }
-        const had = Object.hasOwn(process.env, name);
-        const previous = process.env[name];
+        const processInEffect = currentProcess();
+        const previous = processInEffect.environment()[name];
         this.undoings.push(function() {
-            if(had && previous !== undefined) {
-                process.env[name] = previous;
-            }
-            else {
-                Reflect.deleteProperty(process.env, name);
-            }
+            processInEffect.setEnvironmentVariable(name, previous);
         });
-        if(value === undefined) {
-            Reflect.deleteProperty(process.env, name);
-        }
-        else {
-            process.env[name] = value;
-        }
+        processInEffect.setEnvironmentVariable(name, value);
     }
 
     // Runs work when the test ends, passed or failed, after the test's body and before anything made earlier is
