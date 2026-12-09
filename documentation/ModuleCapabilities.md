@@ -69,7 +69,7 @@ Every row above is Applied or Kept, and a Kept row says why its module stays as 
 
 ## Inventory
 
-The review covers 379 production modules in this checkout. The entries below identify the files included in the walk. Test files and fixture directories are excluded from this count.
+The inventory below lists 380 production modules. Test files and fixture directories are excluded from this count.
 
 <details>
 <summary>Modules by directory</summary>
@@ -82,9 +82,10 @@ The review covers 379 production modules in this checkout. The entries below ide
 - `source/coordination/` (14) `AsynchronousContext.ts`, `BackoffTask.ts`, `BatchingQueue.ts`, `Concurrency.ts`, `CountdownLatch.ts`, `CountingSemaphore.ts`, `DeferredValue.ts`, `Delay.ts`, `Function.ts`, `NativeAsynchronousLocalStorage.ts`, `PromiseBarrier.ts`, `PromiseGroup.ts`, `PromiseTimeout.ts`, `TrackedPromise.ts`
 - `source/coordination/testing/` (2) `NeverResolves.ts`, `NextEventLoopTurn.ts`
 - `source/coordination/types/` (3) `ExecutableInterface.ts`, `Job.ts`, `ScheduledExecutableStatusKind.ts`
-- `source/encoding/` (5) `Base58.ts`, `Bech32.ts`, `ByteEncoding.ts`, `RecursiveLengthPrefix.ts`, `Utf8StreamDecoder.ts`
+- `source/encoding/` (4) `Base58.ts`, `Bech32.ts`, `ByteEncoding.ts`, `Utf8StreamDecoder.ts`
 - `source/encoding/compression/` (4) `Compression.ts`, `CompressionFormat.ts`, `CompressionWorkers.ts`, `StreamCompression.ts`
 - `source/encoding/hashing/` (4) `FileHash.ts`, `Hash.ts`, `Keccak.ts`, `SipHash.ts`
+- `source/encoding/serialization/` (2) `RecursiveLengthPrefix.ts`, `V8Serialization.ts`
 - `source/errors/` (6) `Assert.ts`, `BaseErrorSerializer.ts`, `Bug.ts`, `ErrorNumberException.ts`, `Outcome.ts`, `ThrownValue.ts`
 - `source/errors/types/` (1) `BaseErrorData.ts`
 - `source/events/` (2) `EventEmitter.ts`, `EventHub.ts`
