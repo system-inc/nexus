@@ -19,6 +19,7 @@ import { encodeJson } from '@nexus/source/serialization/Json';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildExitInterface } from '@nexus/source/system/ProgramTypes';
+import { currentClock } from '@nexus/source/time/Clock';
 
 // Which of the entry's promises a problem says it broke.
 export type StewardEntryCheckType =
@@ -121,7 +122,7 @@ async function runEntry(
 ): Promise<EntryRunType> {
     const stop = new AbortController();
     let boundPassed = false;
-    const timer = setTimeout(function() {
+    const timer = currentClock().schedule(function() {
         boundPassed = true;
         stop.abort();
     }, runBoundMilliseconds);
@@ -159,7 +160,7 @@ async function runEntry(
         };
     }
     finally {
-        clearTimeout(timer);
+        timer.cancel();
     }
 }
 
