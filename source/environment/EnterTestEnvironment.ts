@@ -23,5 +23,5 @@ if(entered !== undefined && entered.name !== TestEnvironment.name) {
 if(entered === undefined) {
     enterEnvironment(TestEnvironment);
     // Node reads TZ again each time it is set, so every date made after this is in the zone a test runs in.
-    TestEnvironment.process.setEnvironmentVariable('TZ', TestTimeZone);
+    TestEnvironment.environmentVariables.set('TZ', TestTimeZone);
 }

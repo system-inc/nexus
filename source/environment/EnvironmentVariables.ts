@@ -1,5 +1,20 @@
 /*
- * The environment variables a program needs, declared once at its entry, read once and typed:
+ * Environment variables: the configuration a world hands the code by name. They are a capability, and
+ * EnvironmentVariables is how code reaches them: EnvironmentVariables.get(name), EnvironmentVariables.all() and
+ * EnvironmentVariables.set(name, value) ask currentEnvironmentVariables(), the variables runWithEnvironmentVariables
+ * handed the work, or the entered environment's (see Environment.ts) outside every run. Each world provides what it
+ * has, in environment-variables/:
+ * - Node's and the test environment's, EnvironmentVariablesNativeAdapter.ts: this process's own variables, read as
+ *   they are now and set in place, so a program it starts inherits them.
+ * - A Cloudflare Worker's, EnvironmentVariablesCloudflareWorkerAdapter.ts: the Worker's variables and secrets, as
+ *   OpenNext copies them in on the isolate's first request. They are the same for every request it serves, so setting
+ *   one is refused.
+ * - A page's, EnvironmentVariablesBrowserAdapter.ts: none. A build writes a page's variables into the code where it
+ *   reads them by literal name, which a name asked at run time can't reach, so every name answers undefined and setting
+ *   one is refused.
+ * - A test's own, EnvironmentVariablesTestAdapter.ts: a dictionary the test hands in with runWithEnvironmentVariables.
+ *
+ * The variables a program needs to start are declared once at its entry, read once and typed:
  *
  *     const variables = declareEnvironmentVariables({
  *         AHRA_PROJECT_ROOT: EnvironmentVariable.text(),
@@ -12,13 +27,70 @@
  * that reads it finally runs. The values are read from the variables the program had when it entered its environment
  * (environmentVariablesAtEntry), so what a declaration reads is what the program started with, whatever later code
  * sets.
+ *
+ * This module imports no adapter, so it loads in a browser and a Worker as it does in Node.
  */
 
 // Dependencies - Nexus
-import { Process } from '@nexus/source/system/Process';
+import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 
 // The variables a program runs with, by name.
 export type EnvironmentVariablesType = Readonly<Record<string, string | undefined>>;
+
+// Environment variables as a world provides them.
+export interface EnvironmentVariablesAdapterInterface {
+    // One variable as it is now, or undefined when it isn't set.
+    readonly get: (name: string) => string | undefined;
+    // Every variable as it is now, read-only; copy it to change it.
+    readonly all: () => EnvironmentVariablesType;
+    // Sets one variable, or removes it when value is undefined. A world whose variables are fixed refuses, saying why.
+    readonly set: (name: string, value: string | undefined) => void;
+}
+
+// Environment variables as callers reach them, the adapter in effect's own members.
+export type EnvironmentVariablesInterface = EnvironmentVariablesAdapterInterface;
+
+const environmentVariablesCapability = defineCapability<EnvironmentVariablesAdapterInterface>(
+    'EnvironmentVariables',
+    function(environment) {
+        return environment.environmentVariables;
+    },
+);
+
+// The variables this work was handed, the innermost when runs nest, or the entered environment's outside every run.
+export function currentEnvironmentVariables(): EnvironmentVariablesAdapterInterface {
+    return environmentVariablesCapability.currentAdapter();
+}
+
+// Runs work, and everything it awaits or schedules, with variables, answering what work answers.
+export function runWithEnvironmentVariables<Result>(
+    variables: EnvironmentVariablesAdapterInterface,
+    work: () => Result,
+): Result {
+    return runWithEnvironment({ environmentVariables: variables }, work);
+}
+
+/**
+ * The EnvironmentVariables capability: EnvironmentVariables.get(name), where code read `process.env.NAME`,
+ * EnvironmentVariables.all(), where it read `process.env` whole, and EnvironmentVariables.set(name, value), where it
+ * assigned or deleted one, each asking the variables in effect. A test case sets one through its context instead,
+ * which puts it back when the case ends.
+ *
+ * @example
+ * const home = EnvironmentVariables.get('HOME');
+ */
+export const EnvironmentVariables: EnvironmentVariablesInterface = {
+    get: function(name) {
+        return currentEnvironmentVariables().get(name);
+    },
+    all: function() {
+        return currentEnvironmentVariables().all();
+    },
+    set: function(name, value) {
+        currentEnvironmentVariables().set(name, value);
+    },
+};
 
 // What reading one variable answers: its value, or that it is missing, or that its text isn't what it takes.
 export type EnvironmentVariableReadType<Value> =
@@ -127,7 +199,7 @@ let variablesAtEntry: EnvironmentVariablesType | undefined;
 
 // The variables the program had as it entered its environment, read the first time they are asked for.
 export function environmentVariablesAtEntry(): EnvironmentVariablesType {
-    variablesAtEntry ??= Object.freeze({ ...Process.environmentVariables() });
+    variablesAtEntry ??= Object.freeze({ ...EnvironmentVariables.all() });
     return variablesAtEntry;
 }
 

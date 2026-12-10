@@ -1,12 +1,14 @@
 /*
  * How Program asks a world for a process: the variables it runs with, its input and output streams as the world takes
  * them, the files its output goes to opened first, and the one way it is stopped. Nothing here knows the world; each
- * piece reads the capabilities in effect (Process.ts, FileDescriptor.ts, Clock.ts) and the handle the world gave.
+ * piece reads the capabilities in effect (EnvironmentVariables.ts, Process.ts, FileDescriptor.ts, Clock.ts) and the
+ * handle the world gave.
  */
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { bestEffort } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
@@ -29,11 +31,11 @@ import { ProcessHeldChildren } from '@nexus/source/system/process/ProcessEnding'
 import { type ClockTimerInterface, currentClockForWait } from '@nexus/source/time/Clock';
 
 /*
- * The variables the program runs with: `environment`, or those of the process in effect (Process.ts), this one's own
- * outside every run, with `environmentChanges` made over it.
+ * The variables the program runs with: `environment`, or the variables in effect (environment/EnvironmentVariables.ts),
+ * this process's own outside every run, with `environmentChanges` made over it.
  */
 export function programEnvironment(options: ProgramEnvironmentOptionsInterface): DictionaryType<string | undefined> {
-    const inherited = options.environment ?? Process.environmentVariables();
+    const inherited = options.environment ?? EnvironmentVariables.all();
     if(options.environmentChanges === undefined) {
         return inherited;
     }

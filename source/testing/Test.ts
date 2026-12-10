@@ -38,6 +38,8 @@ import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousCont
  */
 import '@nexus/source/environment/EnterTestEnvironment';
 import { enteredEnvironment } from '@nexus/source/environment/Environment';
+import { currentEnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
+import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
 import { testWorldStamp } from '@nexus/source/environment/environments/TestEnvironment';
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
 import { recordIfBug } from '@nexus/source/errors/Bug';
@@ -54,8 +56,7 @@ import { Random, runWithRandom } from '@nexus/source/security/Random';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
-import { currentProcess, Process } from '@nexus/source/system/Process';
-import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
+import { Process } from '@nexus/source/system/Process';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
@@ -85,8 +86,8 @@ export interface TestCaseOptionsInterface {
 }
 
 /*
- * The runner's own settings, each read from the machine's own process, the one the runner was started in, never a
- * stand-in a case runs under, which can't change how the run was started.
+ * The runner's own settings, each read from this process's own variables, the ones the runner was started with, never
+ * stand-ins a case runs under, which can't change how the run was started.
  */
 // The variable a runner sets to replay a run's randomness: every case's seed follows from it and the case's path.
 const randomSeedVariable = 'NEXUS_TEST_RANDOM_SEED';
@@ -154,7 +155,7 @@ export class TestContext {
         }
         const path = this.testFilePath(`${name}.golden`, 'golden');
         const text = typeof value === 'string' ? value : `${encodeJson(value, undefined, 4)}\n`;
-        if(ProcessNativeAdapter.environmentVariables()[updateGoldenVariable] === '1') {
+        if(EnvironmentVariablesNativeAdapter.get(updateGoldenVariable) === '1') {
             requireSuccessOutcome(File.write(path, text, { createDirectories: true }));
             goldenWrites.add(requireSuccessOutcome(File.realPath(path)).realPath);
             goldenWrites.add(requireSuccessOutcome(File.realPath(Path.directory(path))).realPath);
@@ -231,8 +232,8 @@ export class TestContext {
 
     /*
      * Sets an environment variable for the rest of the test, or removes it when value is undefined, and puts back what
-     * was there when the test ends. The change is made to the process in effect (Process.ts), and put back on that same
-     * one.
+     * was there when the test ends. The change is made to the variables in effect (environment/EnvironmentVariables.ts),
+     * this process's own outside every run, and put back on those same ones.
      */
     setEnvironmentVariable(name: string, value: string | undefined): void {
         if(this.concurrent) {
@@ -241,12 +242,12 @@ export class TestContext {
                     'environment is the whole process; run the case on its own, or hand the value to the code under test',
             );
         }
-        const processInEffect = currentProcess();
-        const previous = processInEffect.environmentVariables()[name];
+        const variablesInEffect = currentEnvironmentVariables();
+        const previous = variablesInEffect.get(name);
         this.undoings.push(function() {
-            processInEffect.setEnvironmentVariable(name, previous);
+            variablesInEffect.set(name, previous);
         });
-        processInEffect.setEnvironmentVariable(name, value);
+        variablesInEffect.set(name, value);
     }
 
     // Runs work when the test ends, passed or failed, after the test's body and before anything made earlier is
@@ -340,7 +341,7 @@ const concurrentCaseLimit = Machine.processorCount();
 
 // The run's seed: the runner's when it gives one, else drawn once for the process and said with any failure it led to.
 function runRandomSeed(): number {
-    const given = ProcessNativeAdapter.environmentVariables()[randomSeedVariable];
+    const given = EnvironmentVariablesNativeAdapter.get(randomSeedVariable);
     if(given === undefined) {
         // From the platform's source, never a random in effect, so no run this module loads inside can fix the seed.
         return Random.integerBelow(0x1_0000_0000, RandomNativeAdapter.fillWords);
@@ -380,7 +381,7 @@ const runningTest = new AsynchronousContext<RunningTestInterface>();
  * touched.
  */
 installTestTripwires({
-    mode: testTripwiresMode(ProcessNativeAdapter.environmentVariables()[TestTripwiresVariable]),
+    mode: testTripwiresMode(EnvironmentVariablesNativeAdapter.get(TestTripwiresVariable)),
     runningCase: function() {
         return runningTest.get()?.name;
     },
@@ -672,7 +673,7 @@ function caseFileSystemPolicy(
 ): FileSystemPolicyInterface {
     const projectRoot = projectRootOf(testFile);
     const goldenFolders =
-        ProcessNativeAdapter.environmentVariables()[updateGoldenVariable] === '1' && testFile !== undefined
+        EnvironmentVariablesNativeAdapter.get(updateGoldenVariable) === '1' && testFile !== undefined
             ? [Path.join(Path.directory(testFile), 'tests')]
             : [];
     return {
@@ -915,12 +916,12 @@ function caughtAssertionFailure(failure: AssertionError): AssertionError {
 /*
  * Puts the environment back as it was when a case began, and answers what the case changed, in words. A change made
  * through setEnvironmentVariable is already undone by now, so whatever is left the case changed some other way. It
- * judges and restores the machine's own process, never a stand-in the case ran under, which could talk the seal out of
- * a change.
+ * judges and restores this process's own variables, never stand-ins the case ran under, which could talk the seal out
+ * of a change.
  */
 function putEnvironmentBack(before: ReadonlyMap<string, string | undefined>): string[] {
     const changes: string[] = [];
-    const environment = ProcessNativeAdapter.environmentVariables();
+    const environment = EnvironmentVariablesNativeAdapter.all();
     for(const name of new Set([...Object.keys(environment), ...before.keys()])) {
         const now = environment[name];
         const began = before.get(name);
@@ -933,7 +934,7 @@ function putEnvironmentBack(before: ReadonlyMap<string, string | undefined>): st
         else {
             changes.push(`${now === undefined ? 'removed' : 'changed'} the environment variable ${name}`);
         }
-        ProcessNativeAdapter.setEnvironmentVariable(name, began);
+        EnvironmentVariablesNativeAdapter.set(name, began);
     }
     return changes;
 }
@@ -1006,8 +1007,8 @@ function registerCase(
                 );
             }
             const { running, testContext } = registered.caseRun(nodeTestContext);
-            // The machine's own process, as putEnvironmentBack judges it.
-            const environmentBefore = new Map(Object.entries(ProcessNativeAdapter.environmentVariables()));
+            // This process's own variables, as putEnvironmentBack judges them.
+            const environmentBefore = new Map(Object.entries(EnvironmentVariablesNativeAdapter.all()));
             let bodyFailed = false;
             let bodyError: unknown;
             try {
@@ -1244,7 +1245,7 @@ function benchmark(name: string, body: TestBenchmarkBodyType): void {
     if(name.trim() === '' || name.endsWith('.')) {
         throw new Error(`Test.benchmark('${name}') is named by what it times, not empty and with no period at its end`);
     }
-    const timing = ProcessNativeAdapter.environmentVariables()[benchmarkVariable] === '1';
+    const timing = EnvironmentVariablesNativeAdapter.get(benchmarkVariable) === '1';
     testsRegistered++;
     fileSeal().testsRegistered++;
     registerCase(

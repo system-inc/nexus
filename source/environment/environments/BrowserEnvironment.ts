@@ -1,7 +1,7 @@
 /*
  * A browser's environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's random,
- * the page's own fetch, the console for standard output and error and for the log, and files held in memory for as
- * long as the page is open. A page's client root enters it as the page starts, `enterEnvironment(BrowserEnvironment)`.
+ * the page's own fetch, the console for standard output and error and for the log, files held in memory for as long
+ * as the page is open, and environment variables, of which a page has none (EnvironmentVariablesBrowserAdapter.ts). A page's client root enters it as the page starts, `enterEnvironment(BrowserEnvironment)`.
  *
  * Every other capability is absent, since a page has none of them: no machine, process, process table, programs to run
  * or module system to hook, and no DNS, sockets, datagrams, HTTP/2 connection of its own or server. Asked for one, a
@@ -11,6 +11,7 @@
 
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
+import { EnvironmentVariablesBrowserAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesBrowserAdapter';
 import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { LogConsoleAdapter } from '@nexus/source/log/LogConsoleAdapter';
@@ -45,6 +46,9 @@ export const BrowserEnvironment: EnvironmentInterface = {
     },
     get log() {
         return LogConsoleAdapter;
+    },
+    get environmentVariables() {
+        return EnvironmentVariablesBrowserAdapter;
     },
     // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
     // clock in effect as it makes its root, and before the page enters an environment there is none to read.

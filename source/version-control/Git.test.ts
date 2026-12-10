@@ -3,11 +3,12 @@
 // callers read.
 
 // Dependencies - Nexus
+import { runWithEnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
+import { environmentVariablesTestAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesTestAdapter';
 import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType } from '@nexus/source/system/ProgramTypes';
 import { scriptedBlockingRun } from '@nexus/source/testing/ProgramScript';
@@ -416,16 +417,15 @@ Test.group('Git, through the Program and the process in effect', function() {
         ]);
     });
 
-    Test.case("leaves out the inherited repository from the process in effect's environment", function(testContext) {
+    Test.case('leaves out the inherited repository from the variables in effect', function(testContext) {
         const program = recordingProgram(testContext);
-        const standIn: ProcessAdapterInterface = {
-            ...currentProcess(),
-            environmentVariables: function() {
-                return { PATH: '/usr/bin', GIT_DIR: '/hook/.git', GIT_INDEX_FILE: '/hook/index' };
-            },
-        };
+        const variables = environmentVariablesTestAdapter({
+            PATH: '/usr/bin',
+            GIT_DIR: '/hook/.git',
+            GIT_INDEX_FILE: '/hook/index',
+        });
 
-        const ran = runWithProcess(standIn, function() {
+        const ran = runWithEnvironmentVariables(variables, function() {
             return runWithProgram(program, function() {
                 return Git.run(['status'], { ignoringInheritedRepository: true });
             });

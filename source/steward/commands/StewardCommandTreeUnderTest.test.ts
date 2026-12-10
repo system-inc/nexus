@@ -13,6 +13,7 @@
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -33,7 +34,6 @@ import {
     runCommand,
     stepOf,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
@@ -128,7 +128,7 @@ const programRunner: ToolRunnerInterface = {
         if(name === 'node') {
             return process.execPath;
         }
-        return name === 'git' ? Program.findOnPath('git', Process.environmentVariable('PATH')) : undefined;
+        return name === 'git' ? Program.findOnPath('git', EnvironmentVariables.get('PATH')) : undefined;
     },
     run: runToolCommand,
 };

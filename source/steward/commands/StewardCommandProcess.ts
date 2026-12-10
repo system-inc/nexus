@@ -4,6 +4,7 @@
 //     await main(project);
 
 // Dependencies - Nexus
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import type {
@@ -68,7 +69,7 @@ function readMachineFile(path: string): Promise<string> {
 // The Environment of the running process.
 export function fromProcess(): StewardEnvironmentInterface {
     const variables = new Map<string, string>();
-    for(const [name, value] of Object.entries(Process.environmentVariables())) {
+    for(const [name, value] of Object.entries(EnvironmentVariables.all())) {
         if(value !== undefined) {
             variables.set(name, value);
         }
@@ -102,7 +103,7 @@ export function fromProcess(): StewardEnvironmentInterface {
             cores: () => Machine.processorCount(),
         },
         tools: {
-            find: (name) => Program.findOnPath(name, Process.environmentVariable('PATH')),
+            find: (name) => Program.findOnPath(name, EnvironmentVariables.get('PATH')),
             run: runToolCommand,
         },
         crashes: { listen: listenForCrashes },

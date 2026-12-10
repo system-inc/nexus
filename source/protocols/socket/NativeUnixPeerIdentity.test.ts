@@ -2,13 +2,13 @@
 import * as NodeNet from 'node:net';
 
 // Dependencies - Nexus
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { listenForUnixPeers, readUnixPeerIdentity } from '@nexus/source/protocols/socket/NativeUnixPeerIdentity';
-import { Process } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
-const helper = Process.environmentVariable('NEXUS_PEER_IDENTITY_EXECUTABLE');
+const helper = EnvironmentVariables.get('NEXUS_PEER_IDENTITY_EXECUTABLE');
 
 Test.case(
     'reads the kernel UID while the accepted socket is paused',

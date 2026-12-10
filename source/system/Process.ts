@@ -1,8 +1,9 @@
 /*
  * This process, the program running as us: ending it, stopping it when asked, whether a module is the program it was
- * started to run, whether another process is running, its environment variables and its working directory. The
- * process is a capability, and Process is how code reaches it: Process.end(exitCode), Process.workingDirectory(),
- * Process.environmentVariable(name), Process.isRunning(id) and the rest ask currentProcess(), the process
+ * started to run, whether another process is running, and its working directory. Its environment variables are a
+ * capability of their own (environment/EnvironmentVariables.ts), since a world with no process, as a Cloudflare Worker
+ * is, still has variables. The process is a capability, and Process is how code reaches it: Process.end(exitCode),
+ * Process.workingDirectory(), Process.isRunning(id) and the rest ask currentProcess(), the process
  * runWithProcess handed the work, or the entered environment's (see environment/Environment.ts), ProcessNativeAdapter
  * (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every run, so a test can run work that
  * would end the process, or ask after one, against a process of its own making.
@@ -15,7 +16,6 @@
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
-import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
@@ -42,10 +42,6 @@ export interface ProcessAdapterInterface {
      * any other answers false without asking. A process that is there but belongs to someone else is running.
      */
     readonly isRunning: (processIdentifier: number) => boolean;
-    // The variables this process runs with, which a program it starts inherits.
-    readonly environmentVariables: () => Readonly<DictionaryType<string | undefined>>;
-    // Sets one of this process's environment variables, or removes it when value is undefined.
-    readonly setEnvironmentVariable: (name: string, value: string | undefined) => void;
     // The absolute directory this process reads a relative path from, which a program it starts begins in.
     readonly workingDirectory: () => string;
     // Moves this process to directory, which every later relative path is read from.
@@ -126,30 +122,6 @@ function isProcessRunning(processIdentifier: number): boolean {
 }
 
 /**
- * One environment variable of the process in effect, or undefined when it isn't set, where code read `process.env.NAME`.
- * It reads the variable as it is now, so a value this program set a moment ago is seen. A program that needs a variable
- * to start declares it once at its entry instead (environment/EnvironmentVariables.ts).
- *
- * @example
- * const home = Process.environmentVariable('HOME');
- */
-function processEnvironmentVariable(name: string): string | undefined {
-    return currentProcess().environmentVariables()[name];
-}
-
-// Every environment variable of the process in effect, as it is now, where code read `process.env` whole: to hand a
-// program it starts, or to look through. Read-only; copy it to change it.
-function processEnvironmentVariables(): Readonly<DictionaryType<string | undefined>> {
-    return currentProcess().environmentVariables();
-}
-
-// Sets one environment variable of the process in effect, or removes it when value is undefined, where code assigned
-// or deleted `process.env.NAME`. A test case sets one through its context instead, which puts it back when the case ends.
-function setProcessEnvironmentVariable(name: string, value: string | undefined): void {
-    currentProcess().setEnvironmentVariable(name, value);
-}
-
-/**
  * The absolute directory the process in effect reads a relative path from, where code read `process.cwd()`, so a test
  * or a simulation can hand in a process that stands somewhere else.
  *
@@ -172,7 +144,6 @@ function changeProcessWorkingDirectory(directory: string): void {
  * that never returns, as Process.exitWithError, only through a name whose type is declared.
  */
 export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit'> {
-    readonly environmentVariable: typeof processEnvironmentVariable;
     readonly exitWithError: typeof exitProcessWithError;
     /*
      * Ends the process: stops the children it holds, flushes standard output and standard error, then exits through
@@ -190,11 +161,11 @@ export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit'> 
 }
 
 /**
- * The Process capability: Process.end(exitCode), Process.workingDirectory(), Process.environmentVariable('HOME'),
- * Process.isRunning(id) and the rest, each asking the process in effect.
+ * The Process capability: Process.end(exitCode), Process.workingDirectory(), Process.isRunning(id) and the rest, each
+ * asking the process in effect.
  *
  * @example
- * const home = Process.environmentVariable('HOME');
+ * const directory = Process.workingDirectory();
  */
 export const Process: ProcessInterface = {
     end: function(exitCode, options) {
@@ -208,9 +179,6 @@ export const Process: ProcessInterface = {
     },
     isEntryPoint: isProcessEntryPoint,
     isRunning: isProcessRunning,
-    environmentVariables: processEnvironmentVariables,
-    environmentVariable: processEnvironmentVariable,
-    setEnvironmentVariable: setProcessEnvironmentVariable,
     workingDirectory: processWorkingDirectory,
     changeWorkingDirectory: changeProcessWorkingDirectory,
     exitWithError: exitProcessWithError,

@@ -157,12 +157,11 @@ Test.group('isProcessRunning', function() {
 });
 
 Test.group('runWithProcess', function() {
-    // A process of the case's own making: one module its entry, two processes running, and variables of its own.
-    function standInProcess(): ProcessAdapterInterface & { readonly variables: Map<string, string> } {
-        const variables = new Map([['HOME', '/home/stand-in']]);
+    // A process of the case's own making: one module its entry, two processes running, and a working directory of its
+    // own.
+    function standInProcess(): ProcessAdapterInterface {
         let workingDirectory = '/stand-in';
         return {
-            variables,
             workingDirectory: function() {
                 return workingDirectory;
             },
@@ -178,17 +177,6 @@ Test.group('runWithProcess', function() {
             isRunning: function(processIdentifier) {
                 return processIdentifier === 41 || processIdentifier === 42;
             },
-            environmentVariables: function() {
-                return Object.fromEntries(variables);
-            },
-            setEnvironmentVariable: function(name, value) {
-                if(value === undefined) {
-                    variables.delete(name);
-                }
-                else {
-                    variables.set(name, value);
-                }
-            },
         };
     }
 
@@ -201,7 +189,6 @@ Test.group('runWithProcess', function() {
                 entry: Process.isEntryPoint('file:///stand-in/Entry.ts'),
                 imported: Process.isEntryPoint(import.meta.url),
                 running: [41, 42, 43].map(Process.isRunning),
-                home: Process.environmentVariables().HOME,
             };
         });
 
@@ -209,25 +196,9 @@ Test.group('runWithProcess', function() {
             entry: true,
             imported: false,
             running: [true, true, false],
-            home: '/home/stand-in',
         });
         Assert.equal(currentProcess(), ProcessNativeAdapter);
         Assert.true(Process.isRunning(process.pid));
-    });
-
-    Test.case('reads and sets the environment variables of the process in effect, and only that one', function() {
-        const standIn = standInProcess();
-        const before = Process.environmentVariable('HOME');
-
-        const answered = runWithProcess(standIn, function() {
-            const home = Process.environmentVariable('HOME');
-            Process.setEnvironmentVariable('STAND_IN_ONLY', 'set');
-            Process.setEnvironmentVariable('HOME', undefined);
-            return { home, after: { ...Process.environmentVariables() } };
-        });
-
-        Assert.equal(answered, { home: '/home/stand-in', after: { STAND_IN_ONLY: 'set' } });
-        Assert.equal(Process.environmentVariable('HOME'), before);
     });
 
     Test.case('reads and moves the working directory of the process in effect, and only that one', function() {
@@ -242,23 +213,6 @@ Test.group('runWithProcess', function() {
 
         Assert.equal(answered, { first: '/stand-in', moved: '/stand-in/elsewhere' });
         Assert.equal(Process.workingDirectory(), before);
-    });
-
-    Test.case('a case sets a variable on the process in effect, and puts it back there', function(testContext) {
-        const standIn = standInProcess();
-        const before = Process.environmentVariable('HOME');
-        // Registered before the changes, so it runs after they are put back, the latest undone first.
-        testContext.afterTest(function() {
-            Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/stand-in' });
-        });
-
-        runWithProcess(standIn, function() {
-            testContext.setEnvironmentVariable('HOME', '/home/elsewhere');
-            testContext.setEnvironmentVariable('STAND_IN_ONLY', 'set');
-        });
-
-        Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/elsewhere', STAND_IN_ONLY: 'set' });
-        Assert.equal(Process.environmentVariable('HOME'), before);
     });
 });
 

@@ -7,14 +7,14 @@
  * gone a test's repository has neither, unless the test writes its own into the repository, as some do on purpose.
  *
  * Two forms: gitSealedEnvironmentChanges, the changes for a test's own git to run with, as Git.run's
- * environmentChanges, which only builds them and changes nothing; and sealGitForTestCase,
- * which makes the same changes to the process in effect (Process.ts) for the rest of a case, so the git the code under
- * test starts is sealed too.
+ * environmentChanges, which only builds them and changes nothing; and sealGitForTestCase, which makes the same changes
+ * to the variables in effect (EnvironmentVariables.ts) for the rest of a case, so the git the code under test starts
+ * is sealed too.
  */
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
-import { Process } from '@nexus/source/system/Process';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import type { TestContext } from '@nexus/source/testing/Test';
 
 // Who a commit or a tag says wrote it.
@@ -29,7 +29,7 @@ export const GitSealedIdentity: GitIdentityInterface = { name: 'Nexus Test', ema
 export interface GitSealedEnvironmentOptionsInterface {
     // Who the sealed git writes commits and tags as. Absent is GitSealedIdentity.
     readonly identity?: GitIdentityInterface;
-    // The environment the seal is laid over, whose GIT_ variables it removes. Absent is the process in effect's.
+    // The environment the seal is laid over, whose GIT_ variables it removes. Absent is the variables in effect.
     readonly inherited?: DictionaryType<string | undefined>;
 }
 
@@ -62,7 +62,7 @@ export function gitSealedEnvironmentChanges(
     options: GitSealedEnvironmentOptionsInterface = {},
 ): DictionaryType<string | undefined> {
     const changes: DictionaryType<string | undefined> = {};
-    for(const name of Object.keys(options.inherited ?? Process.environmentVariables())) {
+    for(const name of Object.keys(options.inherited ?? EnvironmentVariables.all())) {
         if(name.startsWith('GIT_')) {
             changes[name] = undefined;
         }
@@ -83,10 +83,10 @@ export function gitSealedEnvironmentChanges(
 }
 
 /*
- * Seals git in the process in effect for the rest of the case, through the case's own setEnvironmentVariable, which
- * installs each variable on the Process capability, so every git started after it, the test's and the code under
- * test's, runs sealed, and the environment is put back when the case ends. A case that runs at once with others is refused it, as setEnvironmentVariable is; such a case hands
- * gitSealedEnvironmentChanges to its git instead.
+ * Seals git in the variables in effect for the rest of the case, through the case's own setEnvironmentVariable, which
+ * sets each one on the EnvironmentVariables capability, so every git started after it, the test's and the code under
+ * test's, runs sealed, and the variables are put back when the case ends. A case that runs at once with others is
+ * refused it, as setEnvironmentVariable is; such a case hands gitSealedEnvironmentChanges to its git instead.
  *
  * @example
  * sealGitForTestCase(testContext);

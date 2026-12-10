@@ -1,8 +1,9 @@
 /*
  * A Cloudflare Worker's environment: what its runtime gives every isolate, the clock (Date.now, performance.now and
  * setTimeout, which the runtime moves only as the Worker waits on its input and output), Web Crypto's random, the
- * runtime's fetch, and its log, the console, for standard output and error, and for the log in Base's envelope
- * (LogCloudflareWorkerAdapter.ts). A Worker's entry enters it as the Worker starts,
+ * runtime's fetch, its log, the console, for standard output and error, and for the log in Base's envelope
+ * (LogCloudflareWorkerAdapter.ts), and its variables and secrets as OpenNext copies them in
+ * (EnvironmentVariablesCloudflareWorkerAdapter.ts). A Worker's entry enters it as the Worker starts,
  * `enterEnvironment(CloudflareWorkerEnvironment)`, and a Worker bundled by a build, as OpenNext bundles a Next server,
  * enters it through BuildCloudflareWorkerEnvironment.ts.
  *
@@ -21,6 +22,7 @@
 
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
+import { EnvironmentVariablesCloudflareWorkerAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesCloudflareWorkerAdapter';
 import { LogCloudflareWorkerAdapter } from '@nexus/source/log/LogCloudflareWorkerAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
@@ -50,5 +52,8 @@ export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     },
     get log() {
         return LogCloudflareWorkerAdapter;
+    },
+    get environmentVariables() {
+        return EnvironmentVariablesCloudflareWorkerAdapter;
     },
 };

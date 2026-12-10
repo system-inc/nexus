@@ -24,6 +24,7 @@
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
+import type { EnvironmentVariablesAdapterInterface } from '@nexus/source/environment/EnvironmentVariables';
 import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
 import type { LogAdapterInterface } from '@nexus/source/log/Log';
 import type { DatagramAdapterInterface } from '@nexus/source/protocols/Datagram';
@@ -75,6 +76,8 @@ export interface EnvironmentInterface {
     // Where a program says what it is doing, at its level: the streams console writes to, a page's console, or a
     // Worker's log.
     readonly log?: LogAdapterInterface;
+    // The configuration a world hands the code by name: a process's variables, a Worker's bindings, a page's none.
+    readonly environmentVariables?: EnvironmentVariablesAdapterInterface;
 }
 
 // What runWithEnvironment lays over the entered environment: any of its adapters, and never its name, which stays the

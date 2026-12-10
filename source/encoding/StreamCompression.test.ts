@@ -14,6 +14,7 @@ import {
     startCompressionWorkers,
     type StartCompressionWorkersType,
 } from '@nexus/source/encoding/compression/CompressionWorkers';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -21,7 +22,6 @@ import { FileStream } from '@nexus/source/file-system/FileStream';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
 import { Random } from '@nexus/source/security/Random';
-import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { Test } from '@nexus/source/testing/Test';
@@ -157,7 +157,7 @@ function unevenThreads(failAt?: number): {
 
 // The zstd command, found on the PATH or in Homebrew's bin, or undefined on a machine without it.
 const zstdCommand =
-    Program.findOnPath('zstd', Process.environmentVariable('PATH')) ??
+    Program.findOnPath('zstd', EnvironmentVariables.get('PATH')) ??
     Program.findOnPath('zstd', '/opt/homebrew/bin:/usr/local/bin');
 
 Test.group('StreamCompression', function() {

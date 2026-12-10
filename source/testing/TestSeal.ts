@@ -5,11 +5,11 @@
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
+import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 
 // What the process held when the file began.
 export interface TestSealSnapshotInterface {
@@ -38,9 +38,9 @@ function resourceCounts(): Map<string, number> {
     return counts;
 }
 
-// The machine's own process's environment, never a stand-in a test runs under, which could talk the seal out of a leak.
+// This process's own environment variables, never stand-ins a test runs under, which could talk the seal out of a leak.
 function environmentEntries(): Map<string, string | undefined> {
-    return new Map(Object.entries(ProcessNativeAdapter.environmentVariables()));
+    return new Map(Object.entries(EnvironmentVariablesNativeAdapter.all()));
 }
 
 // Every path under directory, relative to it with forward slashes, walking into no node_modules and no .git.

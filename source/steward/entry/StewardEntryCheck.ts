@@ -11,13 +11,13 @@
  */
 
 // Dependencies - Nexus
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
-import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildExitInterface } from '@nexus/source/system/ProgramTypes';
 import { Clock } from '@nexus/source/time/Clock';
@@ -104,7 +104,7 @@ function exitSaid(exit: ProgramChildExitInterface): string {
 // entry as a person asking by hand, and `TMPDIR` naming the check's scratch.
 function entryEnvironment(scratch: string): Record<string, string> {
     const environment: Record<string, string> = {};
-    for(const [variable, value] of Object.entries(Process.environmentVariables())) {
+    for(const [variable, value] of Object.entries(EnvironmentVariables.all())) {
         if(value !== undefined && !variable.startsWith('STEWARD_')) {
             environment[variable] = value;
         }

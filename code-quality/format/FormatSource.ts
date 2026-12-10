@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { Process } from '@nexus/source/system/Process';
@@ -81,7 +82,7 @@ function resolveCohereBinary(
     file: Pick<FileInterface, 'exists'>,
     program: Pick<ProgramInterface, 'findOnPath'>,
 ): string {
-    const overridePath = Process.environmentVariable(cohereBinaryOverrideVariable);
+    const overridePath = EnvironmentVariables.get(cohereBinaryOverrideVariable);
     if(overridePath !== undefined && overridePath !== '') {
         if(file.exists(overridePath)) return overridePath;
         throw new FormatSourceError(
@@ -93,13 +94,13 @@ function resolveCohereBinary(
     // The project's own install first, then the first cohere on PATH, as a shell finds it.
     const installed = installedCoherePath();
     if(file.exists(installed)) return installed;
-    const onPath = program.findOnPath(cohereBinaryFileName, Process.environmentVariable('PATH'));
+    const onPath = program.findOnPath(cohereBinaryFileName, EnvironmentVariables.get('PATH'));
     if(onPath !== undefined) return onPath;
     throw new FormatSourceError(
         'CohereNotFound',
         `no cohere binary found, so nothing was formatted. Looked, in order: ` +
             `$${cohereBinaryOverrideVariable} (unset), ${installed}, then each directory on PATH ` +
-            `(${Process.environmentVariable('PATH') ?? 'unset'}). ` +
+            `(${EnvironmentVariables.get('PATH') ?? 'unset'}). ` +
             `Install it in the project with: pnpm add -D @system-inc/cohere, or put a cohere on PATH.`,
     );
 }

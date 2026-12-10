@@ -2,12 +2,13 @@
 // own configuration.
 
 // Dependencies - Nexus
+import { EnvironmentVariables, runWithEnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
+import { environmentVariablesTestAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesTestAdapter';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 import { Git } from '@nexus/source/version-control/Git';
 import {
@@ -91,15 +92,10 @@ Test.group('gitSealedEnvironmentChanges', function() {
         Assert.equal(changes, sealedSettings('Worktrees', 'worktrees@example.com'));
     });
 
-    Test.case('removes the GIT_ variables of the process in effect when given none to inherit', function() {
-        const standIn: ProcessAdapterInterface = {
-            ...currentProcess(),
-            environmentVariables: function() {
-                return { GIT_DIR: '/hook/.git', HOME: '/home/stand-in' };
-            },
-        };
+    Test.case('removes the GIT_ variables in effect when given none to inherit', function() {
+        const variables = environmentVariablesTestAdapter({ GIT_DIR: '/hook/.git', HOME: '/home/stand-in' });
 
-        const changes = runWithProcess(standIn, function() {
+        const changes = runWithEnvironmentVariables(variables, function() {
             return gitSealedEnvironmentChanges();
         });
 
@@ -170,8 +166,8 @@ Test.group('sealGitForTestCase', function() {
 
         sealGitForTestCase(testContext, { identity: { name: 'Case', email: 'case@example.com' } });
 
-        Assert.equal(Process.environmentVariable('GIT_DIR'), undefined);
-        Assert.equal(Process.environmentVariable('GIT_CONFIG_GLOBAL'), '/dev/null');
+        Assert.equal(EnvironmentVariables.get('GIT_DIR'), undefined);
+        Assert.equal(EnvironmentVariables.get('GIT_CONFIG_GLOBAL'), '/dev/null');
         requireSuccessOutcome(Git.run(['init', '--quiet'], { directory }));
         requireSuccessOutcome(Git.run(['commit', '--quiet', '--allow-empty', '--message', 'case'], { directory }));
         const author = Git.run(['log', '--format=%an <%ae>'], { directory });

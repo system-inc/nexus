@@ -8,6 +8,7 @@
 import * as NodeAsyncHooks from 'node:async_hooks';
 
 // Dependencies - Nexus
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -178,7 +179,7 @@ Test.group('FileSystemPolicy', function() {
 
         Test.case('writes a path in the home directory with ~', function(testContext) {
             const places = sealedPlaces(testContext);
-            const home = Assert.exists(Process.environmentVariable('HOME'));
+            const home = Assert.exists(EnvironmentVariables.get('HOME'));
 
             runSealed(places, 'Report', function() {
                 Assert.true(File.missing(Path.join(home, '.gitconfig')));

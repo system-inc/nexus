@@ -7,11 +7,12 @@
  * answers, and a way past a hook's GIT_DIR. runGitCommand is the older call, trimmed, for its callers.
  *
  * Every git here runs through the Program in effect (Program.ts), so a test handed a Program of its own sees each
- * command git would run, and the environment git inherits is the process in effect's (Process.ts).
+ * command git would run, and the environment git inherits is the variables in effect (EnvironmentVariables.ts).
  */
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
@@ -124,7 +125,7 @@ function programOptions(options: GitRunAsynchronousOptionsInterface): ProgramRun
         ...(options.ignoringInheritedRepository === true
             ? {
                   environment: Object.fromEntries(
-                      Object.entries(Process.environmentVariables()).filter(function([name]) {
+                      Object.entries(EnvironmentVariables.all()).filter(function([name]) {
                           return !repositoryVariables.has(name);
                       }),
                   ),
@@ -260,7 +261,7 @@ export function runGitCommand(commandArguments: string[], directory?: string): G
  * Callers stamping a deploy should treat undefined as "cannot attribute this build".
  */
 export function getCurrentGitCommitSha(directory: string): string | undefined {
-    const environmentSha = Process.environmentVariables().GITHUB_SHA;
+    const environmentSha = EnvironmentVariables.get('GITHUB_SHA');
     if(environmentSha && environmentSha.length > 0) {
         return environmentSha;
     }

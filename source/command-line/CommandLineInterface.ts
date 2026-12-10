@@ -10,6 +10,7 @@ import {
     readCommandArguments,
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Log } from '@nexus/source/log/Log';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
@@ -170,7 +171,7 @@ export abstract class CommandLineInterface {
      * that does not exist.
      */
     get identifier(): string {
-        return Process.environmentVariable('COMMAND_LINE_INTERFACE_IDENTIFIER') ?? this.title.toLowerCase();
+        return EnvironmentVariables.get('COMMAND_LINE_INTERFACE_IDENTIFIER') ?? this.title.toLowerCase();
     }
 
     /*

@@ -5,6 +5,7 @@
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
@@ -34,7 +35,7 @@ async function runNode(
 }
 
 Test.case("a tool sees exactly the variables it is handed, and none of the steward's own", async function() {
-    Process.setEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', 'parent');
+    EnvironmentVariables.set('STEWARD_TEST_PARENT_ONLY', 'parent');
     try {
         const ran = await runNode(
             'process.stdout.write(String(process.env.GIVEN) + "," + String(process.env.STEWARD_TEST_PARENT_ONLY))',
@@ -44,7 +45,7 @@ Test.case("a tool sees exactly the variables it is handed, and none of the stewa
         Assert.equal(ran, { code: 0, standardOutput: 'a=b,undefined', standardError: '' });
     }
     finally {
-        Process.setEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', undefined);
+        EnvironmentVariables.set('STEWARD_TEST_PARENT_ONLY', undefined);
     }
 });
 
