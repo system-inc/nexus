@@ -1,6 +1,7 @@
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { randomUuid } from '@nexus/source/security/Random';
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';
 
@@ -60,7 +61,7 @@ export class BackoffTask<T = unknown> {
         this.output =
             options?.output ??
             function(message, ...optionalParameters) {
-                console.log(message, ...optionalParameters);
+                StandardOutput.writeValues(message, ...optionalParameters);
             };
     }
 
