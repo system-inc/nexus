@@ -72,7 +72,7 @@ export interface DnsFailureInterface {
 export type DnsAddressesResultType =
     { readonly outcome: 'Success'; readonly addresses: readonly DnsAddressInterface[] } | DnsFailureInterface;
 
-export interface DnsInterface {
+export interface DnsAdapterInterface {
     /**
      * The addresses a host name stands for, at least one. An address given as the name answers itself.
      *
@@ -246,7 +246,7 @@ async function resolveFamily(
 }
 
 // A Dns that looks names up through the system's lookup given, and resolves them through the resolvers it opens.
-export function dnsOverAdapter(bindings: DnsBindingsInterface): DnsInterface {
+export function dnsOverAdapter(bindings: DnsBindingsInterface): DnsAdapterInterface {
     async function lookUp(hostName: string, options: DnsLookupOptionsInterface): Promise<DnsAddressesResultType> {
         try {
             const found = await bindings.lookup(hostName, {
@@ -342,19 +342,22 @@ export function dnsOverAdapter(bindings: DnsBindingsInterface): DnsInterface {
     };
 }
 
-const dnses = defineCapability<DnsInterface>('Dns', function(environment) {
+const dnses = defineCapability<DnsAdapterInterface>('Dns', function(environment) {
     return environment.dns;
 });
 
 // The Dns this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentDns(): DnsInterface {
+export function currentDns(): DnsAdapterInterface {
     return dnses.current();
 }
 
 // Runs work, and everything it awaits or schedules, against dns, answering what work answers.
-export function runWithDns<Result>(dns: DnsInterface, work: () => Result): Result {
+export function runWithDns<Result>(dns: DnsAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ dns }, work);
 }
+
+// Dns as callers reach it: the same members its adapter fills.
+export type DnsInterface = DnsAdapterInterface;
 
 // Dns as callers reach it: each call goes to the Dns in effect.
 export const Dns: DnsInterface = {

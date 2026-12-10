@@ -18,8 +18,8 @@ import type { FileInterface } from '@nexus/source/file-system/File';
 import type { FileDescriptorInterface } from '@nexus/source/file-system/FileDescriptor';
 import type { FilePipeInterface } from '@nexus/source/file-system/FilePipe';
 import type {
+    FileSystemAdapterInterface,
     FileSystemDirectoryInterface,
-    FileSystemInterface,
     FileSystemStreamInterface,
 } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemAccessType, FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
@@ -31,10 +31,10 @@ import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
 
 // Each scoped file system this module made, with the one it wraps, so the runner's own work can step outside the scope.
-const innerFileSystems = new WeakMap<FileSystemInterface, FileSystemInterface>();
+const innerFileSystems = new WeakMap<FileSystemAdapterInterface, FileSystemAdapterInterface>();
 
 // The file system under every scope fileSystem wraps: fileSystem itself when it is no scoped one.
-export function unscopedFileSystem(fileSystem: FileSystemInterface): FileSystemInterface {
+export function unscopedFileSystem(fileSystem: FileSystemAdapterInterface): FileSystemAdapterInterface {
     let unscoped = fileSystem;
     for(let inner = innerFileSystems.get(unscoped); inner !== undefined; inner = innerFileSystems.get(unscoped)) {
         unscoped = inner;
@@ -47,7 +47,7 @@ export function unscopedFileSystem(fileSystem: FileSystemInterface): FileSystemI
  * compares by the real directory it would land in. A symbolic link in the part that exists is followed, as the system
  * would.
  */
-function realPathAsFarAsExists(fileSystem: FileSystemInterface, path: string): string {
+function realPathAsFarAsExists(fileSystem: FileSystemAdapterInterface, path: string): string {
     const resolved = fileSystem.file.realPath(path, { spelledAsOnDisk: true });
     if(resolved.outcome === 'Success') {
         return resolved.realPath;
@@ -60,7 +60,7 @@ function realPathAsFarAsExists(fileSystem: FileSystemInterface, path: string): s
 }
 
 // Whether a real path is a root or inside one, each root compared by its own real path.
-function isUnderRoots(fileSystem: FileSystemInterface, realPath: string, roots: readonly string[]): boolean {
+function isUnderRoots(fileSystem: FileSystemAdapterInterface, realPath: string, roots: readonly string[]): boolean {
     return roots.some(function(root) {
         const realRoot = realPathAsFarAsExists(fileSystem, root);
         const prefix = realRoot.endsWith(Path.separator) ? realRoot : `${realRoot}${Path.separator}`;
@@ -128,7 +128,7 @@ const outsideWords: Readonly<Record<FileSystemAccessType, string>> = {
  * as 'read'.
  */
 function scopeRefusal(
-    inner: FileSystemInterface,
+    inner: FileSystemAdapterInterface,
     policy: FileSystemPolicyInterface,
     access: FileSystemAccessType,
     functionName: string,
@@ -161,9 +161,9 @@ function scopeRefusal(
 
 // A file system that answers from inner every call whose paths policy allows, and tells policy of the rest.
 export function fileSystemScopedAdapter(
-    inner: FileSystemInterface,
+    inner: FileSystemAdapterInterface,
     policy: FileSystemPolicyInterface,
-): FileSystemInterface {
+): FileSystemAdapterInterface {
     const judge = function(
         access: FileSystemAccessType,
         functionName: string,
@@ -502,7 +502,7 @@ export function fileSystemScopedAdapter(
         },
     };
 
-    const scoped: FileSystemInterface = { file, directory, stream, pipe, descriptor, watch };
+    const scoped: FileSystemAdapterInterface = { file, directory, stream, pipe, descriptor, watch };
     innerFileSystems.set(scoped, inner);
     return scoped;
 }

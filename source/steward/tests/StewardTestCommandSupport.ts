@@ -21,7 +21,7 @@ import { readFile, readLog } from '@nexus/source/steward/report/StewardReportRea
 import type { ReadReportType } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
-import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // How long a test waits on something the skeleton should end on its own, so a skeleton that never ends it fails the
@@ -42,7 +42,7 @@ export interface SetupInterface {
     readonly tools?: ToolRunnerInterface;
     readonly machine?: MachineReaderInterface;
     readonly temporaryDirectory?: string;
-    readonly clock?: ClockInterface;
+    readonly clock?: ClockAdapterInterface;
 }
 
 // What one run left: its exit code, both streams as text, and its root.

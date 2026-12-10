@@ -60,7 +60,7 @@ export type ProcessesListResultType =
 export type ProcessesFindResultType =
     { readonly outcome: 'Success'; readonly process: RunningProcessInterface | undefined } | ProcessesFailureInterface;
 
-export interface ProcessesInterface {
+export interface ProcessesAdapterInterface {
     // Every process on the machine, as ps lists them for this user, which on macOS and Linux is all of them.
     readonly list: () => ProcessesListResultType;
     /*
@@ -211,20 +211,23 @@ export function namesUnixSocket(name: string, path: string): boolean {
     return name === path || name.startsWith(`${path} `);
 }
 
-const processTables = defineCapability<ProcessesInterface>('Processes', function(environment) {
+const processTables = defineCapability<ProcessesAdapterInterface>('Processes', function(environment) {
     return environment.processes;
 });
 
 // The process table this work was handed, the innermost when runs are nested, or the entered environment's outside
 // every run.
-export function currentProcesses(): ProcessesInterface {
+export function currentProcesses(): ProcessesAdapterInterface {
     return processTables.current();
 }
 
 // Runs work, and everything it awaits or schedules, against processes, answering what work answers.
-export function runWithProcesses<Result>(processes: ProcessesInterface, work: () => Result): Result {
+export function runWithProcesses<Result>(processes: ProcessesAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ processes }, work);
 }
+
+// Processes as callers reach it: the same members its adapter fills.
+export type ProcessesInterface = ProcessesAdapterInterface;
 
 // Processes as callers reach it: each call goes to the process table in effect.
 export const Processes: ProcessesInterface = {

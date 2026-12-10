@@ -16,7 +16,7 @@ import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Log } from '@nexus/source/log/Log';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
-export interface ProcessInterface {
+export interface ProcessAdapterInterface {
     // Ends this process with the exit code; it does not return.
     readonly exit: (exitCode: number) => never;
     // Whether the module at moduleUrl (its `import.meta.url`) is the program this process was started to run.
@@ -36,18 +36,18 @@ export interface ProcessInterface {
     readonly changeWorkingDirectory: (directory: string) => void;
 }
 
-const processes = defineCapability<ProcessInterface>('Process', function(environment) {
+const processes = defineCapability<ProcessAdapterInterface>('Process', function(environment) {
     return environment.process;
 });
 
 // The process this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentProcess(): ProcessInterface {
+export function currentProcess(): ProcessAdapterInterface {
     return processes.current();
 }
 
 // Runs work, and everything it awaits or schedules, as standIn, answering what work answers. Named apart from the
 // global `process`, which standIn stands in for.
-export function runWithProcess<Result>(standIn: ProcessInterface, work: () => Result): Result {
+export function runWithProcess<Result>(standIn: ProcessAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ process: standIn }, work);
 }
 
@@ -155,7 +155,7 @@ function changeProcessWorkingDirectory(directory: string): void {
  * is declared with this type because TypeScript narrows after a call that never returns, as Process.exitWithError, only
  * through a name whose type is declared.
  */
-export interface ProcessCapabilityInterface extends ProcessInterface {
+export interface ProcessInterface extends ProcessAdapterInterface {
     readonly environmentVariable: typeof processEnvironmentVariable;
     readonly exitWithError: typeof exitProcessWithError;
 }
@@ -167,7 +167,7 @@ export interface ProcessCapabilityInterface extends ProcessInterface {
  * @example
  * const home = Process.environmentVariable('HOME');
  */
-export const Process: ProcessCapabilityInterface = {
+export const Process: ProcessInterface = {
     exit: function(exitCode) {
         return currentProcess().exit(exitCode);
     },

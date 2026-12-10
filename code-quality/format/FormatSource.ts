@@ -2,7 +2,7 @@
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { Process } from '@nexus/source/system/Process';
-import { Program, type ProgramInterface } from '@nexus/source/system/Program';
+import { Program, type ProgramAdapterInterface } from '@nexus/source/system/Program';
 
 /*
  * Formats a source string the way the project's gate would format the file at `filePath`, through
@@ -28,7 +28,7 @@ import { Program, type ProgramInterface } from '@nexus/source/system/Program';
 // The capabilities formatSource reaches through, each File's or Program's when not given.
 export interface FormatSourceCapabilitiesInterface {
     readonly file?: Pick<FileInterface, 'exists'>;
-    readonly program?: Pick<ProgramInterface, 'findOnPath' | 'runAsynchronously'>;
+    readonly program?: Pick<ProgramAdapterInterface, 'findOnPath' | 'runAsynchronously'>;
 }
 
 /*
@@ -79,7 +79,7 @@ function installedCoherePath(): string {
  */
 function resolveCohereBinary(
     file: Pick<FileInterface, 'exists'>,
-    program: Pick<ProgramInterface, 'findOnPath'>,
+    program: Pick<ProgramAdapterInterface, 'findOnPath'>,
 ): string {
     const overridePath = Process.environmentVariable(cohereBinaryOverrideVariable);
     if(overridePath !== undefined && overridePath !== '') {

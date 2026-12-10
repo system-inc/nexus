@@ -6,7 +6,7 @@
  */
 
 // Dependencies - Nexus
-import type { StandardOutputInterface } from '@nexus/source/system/standard-streams/StandardOutput';
+import type { StandardOutputAdapterInterface } from '@nexus/source/system/standard-streams/StandardOutput';
 
 // Text as the console shows it: bytes read as UTF-8, a trailing line feed left to the console's own.
 export function consoleText(content: string | Uint8Array): string {
@@ -14,7 +14,7 @@ export function consoleText(content: string | Uint8Array): string {
     return text.endsWith('\n') ? text.slice(0, -1) : text;
 }
 
-export const StandardOutputConsoleAdapter: StandardOutputInterface = {
+export const StandardOutputConsoleAdapter: StandardOutputAdapterInterface = {
     write: function(content) {
         console.log(consoleText(content));
     },

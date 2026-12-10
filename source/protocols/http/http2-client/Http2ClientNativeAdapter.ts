@@ -17,7 +17,7 @@ import { socketCodeWords } from '@nexus/source/protocols/SocketFailure';
 import { socketTlsTrust, type SocketTlsTrustInterface } from '@nexus/source/protocols/SocketTls';
 import { parseUrl } from '@nexus/source/protocols/Url';
 import type {
-    Http2ClientInterface,
+    Http2ClientAdapterInterface,
     Http2ConnectionGoneInterface,
     Http2ConnectionInterface,
     Http2ConnectOptionsInterface,
@@ -445,6 +445,6 @@ async function connect(
     return connected;
 }
 
-export const Http2ClientNativeAdapter: Http2ClientInterface = {
+export const Http2ClientNativeAdapter: Http2ClientAdapterInterface = {
     connect,
 };

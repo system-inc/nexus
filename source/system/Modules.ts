@@ -85,7 +85,7 @@ export interface ModulesLoadHookInterface {
     readonly remove: () => void;
 }
 
-export interface ModulesInterface {
+export interface ModulesAdapterInterface {
     /**
      * Finds the file the specifier names as an import in the file at fromFile would, an absolute path, whether or not
      * that file exists: a package's entry by its name, a file by a path relative to fromFile's directory.
@@ -125,20 +125,23 @@ export interface ModulesInterface {
     ) => ModulesLoadHookInterface;
 }
 
-const modules = defineCapability<ModulesInterface>('Modules', function(environment) {
+const modules = defineCapability<ModulesAdapterInterface>('Modules', function(environment) {
     return environment.modules;
 });
 
 // The module system this work was handed, the innermost when runs are nested, or the entered environment's outside every
 // run.
-export function currentModules(): ModulesInterface {
+export function currentModules(): ModulesAdapterInterface {
     return modules.current();
 }
 
 // Runs work, and everything it awaits or schedules, against standIn, answering what work answers.
-export function runWithModules<Result>(standIn: ModulesInterface, work: () => Result): Result {
+export function runWithModules<Result>(standIn: ModulesAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ modules: standIn }, work);
 }
+
+// Modules as callers reach it: the same members its adapter fills.
+export type ModulesInterface = ModulesAdapterInterface;
 
 // Modules as callers reach it: each call goes to the module system in effect.
 export const Modules: ModulesInterface = {

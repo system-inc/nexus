@@ -9,7 +9,7 @@ import { requestDeviceText } from '@nexus/source/protocols/http/HttpDeviceReques
 import {
     currentHttpServer,
     HttpServer,
-    type HttpServerInterface,
+    type HttpServerAdapterInterface,
     type HttpServerRequestInterface,
     runWithHttpServer,
 } from '@nexus/source/protocols/http/HttpServer';
@@ -281,7 +281,7 @@ Test.group('serveOnPort', function() {
 
 Test.group('runWithHttpServer', function() {
     Test.case('hands the work, and everything it awaits, the server given, and the native one after', async function() {
-        const server: HttpServerInterface = {
+        const server: HttpServerAdapterInterface = {
             ...HttpServerNativeAdapter,
             serveOnLoopback: function() {
                 return Promise.resolve({

@@ -18,7 +18,7 @@ import type { StandardInputEventType } from '@nexus/source/system/standard-strea
 import { parseStandardInput } from '@nexus/source/system/standard-streams/StandardInputEvents';
 import type { StandardInputGestureType } from '@nexus/source/system/standard-streams/StandardInputGestures';
 import { createStandardInputGestures } from '@nexus/source/system/standard-streams/StandardInputGestures';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 
 /*
  * What listening needs of the input: process.stdin's shape, which a test meets with a stand-in. Its members are
@@ -56,7 +56,7 @@ export interface StandardInputListeningOptionsInterface {
     // Absent is process.stdout.
     readonly output?: StandardInputListeningOutputInterface;
     // Where the gestures read the time. Absent is the clock in effect when listening starts.
-    readonly clock?: ClockInterface;
+    readonly clock?: ClockAdapterInterface;
 }
 
 // A listener in progress. Stopping twice does nothing the second time.

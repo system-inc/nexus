@@ -7,13 +7,13 @@ import {
     currentProcesses,
     namesUnixSocket,
     Processes,
+    type ProcessesAdapterInterface,
     processesFromListing,
-    type ProcessesInterface,
     processIdentifiersHoldingFiles,
     type RunningProcessInterface,
     runWithProcesses,
 } from '@nexus/source/system/Processes';
-import { Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
+import { Program, type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
 import { ProcessesNativeAdapter } from '@nexus/source/system/processes/ProcessesNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -254,7 +254,7 @@ Test.group('runWithProcesses', function() {
                 elapsedInSeconds: 60,
                 command: 'server --port 8080',
             };
-            const table: ProcessesInterface = {
+            const table: ProcessesAdapterInterface = {
                 list: function() {
                     return { outcome: 'Success', processes: [server] };
                 },
@@ -286,7 +286,7 @@ Test.group('runWithProcesses', function() {
     );
 
     Test.case("the machine's own table asks ps through the Program in effect", function(testContext) {
-        const program = testContext.fakeOf<ProgramInterface>('Program', {
+        const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {
             run: function() {
                 return {
                     outcome: 'Success',

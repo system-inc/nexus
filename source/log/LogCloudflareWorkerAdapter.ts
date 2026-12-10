@@ -20,7 +20,7 @@
  */
 
 // Dependencies - Nexus
-import type { LogInterface, LogLevelType } from '@nexus/source/log/Log';
+import type { LogAdapterInterface, LogLevelType } from '@nexus/source/log/Log';
 
 // The marker every envelope carries, Base's, so its consumer finds these lines among everything else a Worker printed.
 export const LogCloudflareWorkerEnvelopeMarker = 'base:log/1';
@@ -138,7 +138,7 @@ export function logCloudflareWorkerEnvelope(
  * @example
  * const log = logCloudflareWorkerAdapter({ source: 'ApiWorker', leastLevel: 'Information' });
  */
-export function logCloudflareWorkerAdapter(options: LogCloudflareWorkerOptionsInterface): LogInterface {
+export function logCloudflareWorkerAdapter(options: LogCloudflareWorkerOptionsInterface): LogAdapterInterface {
     const leastSeverity = levelSeverities[options.leastLevel ?? 'Debug'];
     // Says values at level through say, unless level is less severe than the least said.
     function sayAt(level: LogLevelType, say: (envelope: LogCloudflareWorkerEnvelopeInterface) => void) {
@@ -167,4 +167,4 @@ export function logCloudflareWorkerAdapter(options: LogCloudflareWorkerOptionsIn
 
 // The Worker's log the environment hands in, every level said, its source the Worker; a Worker that names itself or
 // silences debug enters its own with runWithLog.
-export const LogCloudflareWorkerAdapter: LogInterface = logCloudflareWorkerAdapter({ source: 'Worker' });
+export const LogCloudflareWorkerAdapter: LogAdapterInterface = logCloudflareWorkerAdapter({ source: 'Worker' });

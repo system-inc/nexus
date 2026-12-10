@@ -18,7 +18,7 @@ export interface ClockTimerInterface {
     readonly cancel: () => void;
 }
 
-export interface ClockInterface {
+export interface ClockAdapterInterface {
     // The time, in milliseconds since the Unix epoch, as Date.now answers it. It answers what time it is, for a
     // timestamp, a date or a schedule a person reads, and it jumps when the machine sets its time, so it doesn't
     // measure how long something took.
@@ -32,12 +32,12 @@ export interface ClockInterface {
     readonly schedule: (work: () => void, delayInMilliseconds: number) => ClockTimerInterface;
 }
 
-const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
+const clocks = defineCapability<ClockAdapterInterface>('Clock', function(environment) {
     return environment.clock;
 });
 
 // The clock this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentClock(): ClockInterface {
+export function currentClock(): ClockAdapterInterface {
     return clocks.current();
 }
 
@@ -45,7 +45,7 @@ export function currentClock(): ClockInterface {
  * The clock a wait is timed on that holds the process open only as holdsProcess says: the clock in effect, or, when
  * that is the machine's own and the wait holds no process, ClockNativeUnheldAdapter, whose timers let the process end first.
  */
-export function currentClockForWait(holdsProcess: boolean): ClockInterface {
+export function currentClockForWait(holdsProcess: boolean): ClockAdapterInterface {
     const clock = currentClock();
     return clock === ClockNativeAdapter && !holdsProcess ? ClockNativeUnheldAdapter : clock;
 }
@@ -53,7 +53,7 @@ export function currentClockForWait(holdsProcess: boolean): ClockInterface {
 // How Clock.scheduleRepeating runs its work.
 export interface ScheduleRepeatingOptionsInterface {
     // Where the runs are timed. Absent is the clock in effect; a test passes a clock it moves by hand.
-    readonly clock?: ClockInterface;
+    readonly clock?: ClockAdapterInterface;
     // Whether the waiting between runs keeps the process running. Absent is true, as setInterval does; false lets the
     // process end between runs when nothing else holds it, for a heartbeat or a poll that should never be why a command
     // lingers. A clock a test passes holds nothing either way.
@@ -94,7 +94,7 @@ function scheduleRepeating(
 }
 
 // Runs work, and everything it awaits or schedules, on clock, answering what work answers.
-export function runWithClock<Result>(clock: ClockInterface, work: () => Result): Result {
+export function runWithClock<Result>(clock: ClockAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ clock }, work);
 }
 
@@ -111,7 +111,7 @@ export interface ClockScheduleOptionsInterface {
 }
 
 // The clock as callers reach it: the clock in effect's own readings and schedule, and the vocabulary built on them.
-export interface ClockCapabilityInterface extends ClockInterface {
+export interface ClockInterface extends ClockAdapterInterface {
     readonly schedule: (
         work: () => void,
         delayInMilliseconds: number,
@@ -128,7 +128,7 @@ export interface ClockCapabilityInterface extends ClockInterface {
  * @example
  * const timer = Clock.schedule(flush, 25);
  */
-export const Clock: ClockCapabilityInterface = {
+export const Clock: ClockInterface = {
     nowInMilliseconds: function() {
         return currentClock().nowInMilliseconds();
     },

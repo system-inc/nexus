@@ -7,8 +7,8 @@ import { Assert, Shape } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
-import { type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
+import { currentProcess, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
+import { type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType } from '@nexus/source/system/ProgramTypes';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import type { TestFakeOfType } from '@nexus/source/testing/TestFake';
@@ -384,8 +384,8 @@ Test.group('runGitCommand', function() {
 
 Test.group('Git, through the Program and the process in effect', function() {
     // A Program that runs nothing, answering each run with the command line it was asked for.
-    function recordingProgram(testContext: TestContext): TestFakeOfType<ProgramInterface> {
-        return testContext.fakeOf<ProgramInterface>('Program', {
+    function recordingProgram(testContext: TestContext): TestFakeOfType<ProgramAdapterInterface> {
+        return testContext.fakeOf<ProgramAdapterInterface>('Program', {
             run: function(command, commandArguments) {
                 return {
                     outcome: 'Success',
@@ -413,7 +413,7 @@ Test.group('Git, through the Program and the process in effect', function() {
 
     Test.case("leaves out the inherited repository from the process in effect's environment", function(testContext) {
         const program = recordingProgram(testContext);
-        const standIn: ProcessInterface = {
+        const standIn: ProcessAdapterInterface = {
             ...currentProcess(),
             environmentVariables: function() {
                 return { PATH: '/usr/bin', GIT_DIR: '/hook/.git', GIT_INDEX_FILE: '/hook/index' };

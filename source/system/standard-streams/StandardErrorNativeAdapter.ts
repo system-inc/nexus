@@ -9,7 +9,7 @@ import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
-import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
+import type { StandardErrorAdapterInterface } from '@nexus/source/system/standard-streams/StandardError';
 import { hearWriteErrors, streamShowsColors } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
 
 // Standard error's descriptor.
@@ -21,7 +21,7 @@ function writeError(content: string | Uint8Array): void {
     process.stderr.write(content);
 }
 
-export const StandardErrorNativeAdapter: StandardErrorInterface = {
+export const StandardErrorNativeAdapter: StandardErrorAdapterInterface = {
     write: function(content) {
         writeError(content);
     },

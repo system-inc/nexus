@@ -2,7 +2,7 @@
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { generateNonce } from '@nexus/source/security/NonceGeneration';
 import type { Secret } from '@nexus/source/security/secrets/Secret';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';
 
 /**
@@ -36,7 +36,7 @@ export interface OAuth1aOptionsInterface {
     // Where the nonce comes from, a fresh random one unless a test passes its own to know the header it gets.
     generateNonce?: () => string;
     // Where the timestamp comes from, the clock in effect unless a test passes its own.
-    clock?: ClockInterface;
+    clock?: ClockAdapterInterface;
 }
 
 /**

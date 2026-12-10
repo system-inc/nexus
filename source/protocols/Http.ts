@@ -26,21 +26,21 @@ import {
 } from '@nexus/source/protocols/http/HttpRequest';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
-export interface HttpInterface {
+export interface HttpAdapterInterface {
     fetch: (input: Request | string | URL, initial?: RequestInit) => Promise<Response>;
 }
 
-const httpAdapters = defineCapability<HttpInterface>('Http', function(environment) {
+const httpAdapters = defineCapability<HttpAdapterInterface>('Http', function(environment) {
     return environment.http;
 });
 
 // The adapter this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentHttp(): HttpInterface {
+export function currentHttp(): HttpAdapterInterface {
     return httpAdapters.current();
 }
 
 // Runs work, and everything it awaits or schedules, against http, answering what work answers.
-export function runWithHttp<Result>(http: HttpInterface, work: () => Result): Result {
+export function runWithHttp<Result>(http: HttpAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ http }, work);
 }
 
@@ -125,7 +125,7 @@ function requestJson<ValueType>(
 }
 
 // Http as callers reach it: the adapter in effect's own fetch, and the requests above, each asking through it.
-export interface HttpCapabilityInterface extends HttpInterface {
+export interface HttpInterface extends HttpAdapterInterface {
     readonly requestResponse: typeof requestResponse;
     readonly requestText: typeof requestText;
     readonly requestBytes: typeof requestBytes;
@@ -140,7 +140,7 @@ export interface HttpCapabilityInterface extends HttpInterface {
  * @example
  * const answer = await Http.requestText(statusUrl, { timeoutInMilliseconds: 2_000 });
  */
-export const Http: HttpCapabilityInterface = {
+export const Http: HttpInterface = {
     fetch: function(input, initial) {
         return currentHttp().fetch(input, initial);
     },

@@ -9,7 +9,7 @@
 import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
-import type { LogInterface } from '@nexus/source/log/Log';
+import type { LogAdapterInterface } from '@nexus/source/log/Log';
 import { hearWriteErrors, streamShowsColors } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
 
 // Writes values to stream as one line, as console writes them there, its write errors heard (see hearWriteErrors).
@@ -18,7 +18,7 @@ function writeValues(stream: NodeJS.WriteStream, values: unknown[]): void {
     stream.write(`${NodeUtil.formatWithOptions({ colors: streamShowsColors(stream) }, ...values)}\n`);
 }
 
-export const LogNodeAdapter: LogInterface = {
+export const LogNodeAdapter: LogAdapterInterface = {
     error: function(...values) {
         writeValues(process.stderr, values);
     },

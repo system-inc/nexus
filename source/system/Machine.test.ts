@@ -15,7 +15,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import {
     currentMachine,
     Machine,
-    type MachineInterface,
+    type MachineAdapterInterface,
     runWithMachine,
     shortHostName,
 } from '@nexus/source/system/Machine';
@@ -182,7 +182,7 @@ Test.group('Machine', function() {
         Test.case(
             'hands the work, and everything it awaits, the machine given, and the native one after',
             async function() {
-                const machine: MachineInterface = {
+                const machine: MachineAdapterInterface = {
                     ...currentMachine(),
                     homeDirectory: function() {
                         return { outcome: 'Success', path: '/home/stand-in' };

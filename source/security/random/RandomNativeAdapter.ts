@@ -5,13 +5,13 @@
  */
 
 // Dependencies - Nexus
-import type { RandomInterface } from '@nexus/source/security/Random';
+import type { RandomAdapterInterface } from '@nexus/source/security/Random';
 
 // Web Crypto accepts at most 65,536 bytes in one draw, so a larger fill is drawn in pieces of this many.
 const maximumBytesPerDraw = 65_536;
 const maximumWordsPerDraw = maximumBytesPerDraw / Uint32Array.BYTES_PER_ELEMENT;
 
-export const RandomNativeAdapter: RandomInterface = {
+export const RandomNativeAdapter: RandomAdapterInterface = {
     fillBytes: function(bytes) {
         for(let offset = 0; offset < bytes.length; offset += maximumBytesPerDraw) {
             globalThis.crypto.getRandomValues(bytes.subarray(offset, offset + maximumBytesPerDraw));

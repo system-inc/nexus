@@ -100,7 +100,7 @@ export type SocketEachConnectionType = (connection: SocketConnectionInterface) =
 
 export type SocketConnectResultType = SocketResultType<{ readonly connection: SocketConnectionInterface }>;
 
-export interface SocketInterface {
+export interface SocketAdapterInterface {
     /**
      * Connects to the socket at a path, or at a host and a port, answering the connection once it is open and, over
      * TLS, once the server's certificate is trusted.
@@ -176,19 +176,22 @@ export interface SocketInterface {
     ) => Promise<SocketResultType<{ readonly server: SocketPortServerInterface }>>;
 }
 
-const sockets = defineCapability<SocketInterface>('Socket', function(environment) {
+const sockets = defineCapability<SocketAdapterInterface>('Socket', function(environment) {
     return environment.socket;
 });
 
 // The Socket this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentSocket(): SocketInterface {
+export function currentSocket(): SocketAdapterInterface {
     return sockets.current();
 }
 
 // Runs work, and everything it awaits or schedules, against socket, answering what work answers.
-export function runWithSocket<Result>(socket: SocketInterface, work: () => Result): Result {
+export function runWithSocket<Result>(socket: SocketAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ socket }, work);
 }
+
+// Socket as callers reach it: the same members its adapter fills.
+export type SocketInterface = SocketAdapterInterface;
 
 // Socket as callers reach it: each call goes to the Socket in effect.
 export const Socket: SocketInterface = {

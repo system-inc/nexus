@@ -12,7 +12,7 @@ import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/
 import {
     currentHttp2Client,
     Http2Client,
-    type Http2ClientInterface,
+    type Http2ClientAdapterInterface,
     type Http2ConnectionInterface,
     runWithHttp2Client,
 } from '@nexus/source/protocols/http/Http2Client';
@@ -492,7 +492,7 @@ Test.group('gone', function() {
 
 Test.group('runWithHttp2Client', function() {
     Test.case('hands the work, and everything it awaits, the client given, and the native one after', async function() {
-        const client: Http2ClientInterface = {
+        const client: Http2ClientAdapterInterface = {
             connect: function(origin) {
                 return Promise.resolve(requestFailure('Unreachable', origin, { words: 'a stand-in connects nowhere' }));
             },

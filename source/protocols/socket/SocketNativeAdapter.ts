@@ -19,10 +19,10 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
 import type {
+    SocketAdapterInterface,
     SocketConnectOptionsInterface,
     SocketConverseOptionsInterface,
     SocketEachConnectionType,
-    SocketInterface,
     SocketPortServerInterface,
     SocketServeOptionsInterface,
 } from '@nexus/source/protocols/Socket';
@@ -282,7 +282,7 @@ async function serveOnPort(
     return { outcome: 'Success', server: { port: bound.port, close: listened.close } };
 }
 
-export const SocketNativeAdapter: SocketInterface = {
+export const SocketNativeAdapter: SocketAdapterInterface = {
     connect: async function(address, options = {}) {
         const connected = await connectWithin(address, options, undefined);
         return connected.outcome === 'Failure' ? connected : { outcome: 'Success', connection: connected.connection };

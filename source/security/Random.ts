@@ -28,22 +28,22 @@ export type RandomByteSourceType = (bytes: Uint8Array<ArrayBuffer>) => void;
 export type RandomWordSourceType = (words: Uint32Array<ArrayBuffer>) => void;
 
 // A source of randomness: RandomNativeAdapter, or a seeded one, as RandomSeededAdapter and a test case's RandomTestAdapter are.
-export interface RandomInterface {
+export interface RandomAdapterInterface {
     readonly fillBytes: RandomByteSourceType;
     readonly fillWords: RandomWordSourceType;
 }
 
-const randoms = defineCapability<RandomInterface>('Random', function(environment) {
+const randoms = defineCapability<RandomAdapterInterface>('Random', function(environment) {
     return environment.random;
 });
 
 // The random this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentRandom(): RandomInterface {
+export function currentRandom(): RandomAdapterInterface {
     return randoms.current();
 }
 
 // Runs work, and everything it awaits or schedules, under random, answering what work answers.
-export function runWithRandom<Result>(random: RandomInterface, work: () => Result): Result {
+export function runWithRandom<Result>(random: RandomAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ random }, work);
 }
 
@@ -281,7 +281,7 @@ function randomShuffled<Item>(items: readonly Item[]): Item[] {
 
 // Random as callers reach it: the random in effect's own fills, and every draw above, each from the random in effect
 // unless a caller hands its own source.
-export interface RandomCapabilityInterface extends RandomInterface {
+export interface RandomInterface extends RandomAdapterInterface {
     readonly bytes: typeof randomBytes;
     readonly token: typeof generateRandomToken;
     readonly identifier: typeof generateRandomIdentifier;
@@ -301,7 +301,7 @@ export interface RandomCapabilityInterface extends RandomInterface {
  * @example
  * const jitter = Random.fraction() * spreadInMilliseconds;
  */
-export const Random: RandomCapabilityInterface = {
+export const Random: RandomInterface = {
     fillBytes: bytesInEffect,
     fillWords: wordsInEffect,
     bytes: randomBytes,

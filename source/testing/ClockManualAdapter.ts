@@ -2,7 +2,7 @@
 // reads it, and schedules work on it, only because the test handed it in.
 
 // Dependencies - Nexus
-import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 
 // Work waiting on the clock, due at an elapsed time, in the order it was scheduled among work due at the same time.
 interface ScheduledWorkInterface {
@@ -19,7 +19,7 @@ function turnOfTheEventLoop(): Promise<void> {
     });
 }
 
-export class ClockManualAdapter implements ClockInterface {
+export class ClockManualAdapter implements ClockAdapterInterface {
     private wallTimeInMilliseconds: number;
     private elapsedTimeInMilliseconds = 0;
     private scheduled: ScheduledWorkInterface[] = [];

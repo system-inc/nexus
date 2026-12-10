@@ -7,7 +7,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess, Process, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
+import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 import { Git } from '@nexus/source/version-control/Git';
 import {
@@ -92,7 +92,7 @@ Test.group('gitSealedEnvironmentChanges', function() {
     });
 
     Test.case('removes the GIT_ variables of the process in effect when given none to inherit', function() {
-        const standIn: ProcessInterface = {
+        const standIn: ProcessAdapterInterface = {
             ...currentProcess(),
             environmentVariables: function() {
                 return { GIT_DIR: '/hook/.git', HOME: '/home/stand-in' };

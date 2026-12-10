@@ -12,7 +12,7 @@
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 
-export interface StandardErrorInterface {
+export interface StandardErrorAdapterInterface {
     // Writes text as UTF-8, or bytes as they are, with nothing added.
     readonly write: (content: string | Uint8Array) => void;
     // Writes text and a line feed after it; with no text, an empty line.
@@ -23,20 +23,23 @@ export interface StandardErrorInterface {
     readonly isTerminal: () => boolean;
 }
 
-const standardErrors = defineCapability<StandardErrorInterface>('StandardError', function(environment) {
+const standardErrors = defineCapability<StandardErrorAdapterInterface>('StandardError', function(environment) {
     return environment.standardError;
 });
 
 // The standard error this work was handed, the innermost when runs nest, or the entered environment's outside every
 // run.
-export function currentStandardError(): StandardErrorInterface {
+export function currentStandardError(): StandardErrorAdapterInterface {
     return standardErrors.current();
 }
 
 // Runs work, and everything it awaits or schedules, writing errors to standardError, answering what work answers.
-export function runWithStandardError<Result>(standardError: StandardErrorInterface, work: () => Result): Result {
+export function runWithStandardError<Result>(standardError: StandardErrorAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ standardError }, work);
 }
+
+// StandardError as callers reach it: the same members its adapter fills.
+export type StandardErrorInterface = StandardErrorAdapterInterface;
 
 // StandardError as callers reach it: each call writes to, or asks after, the standard error in effect.
 export const StandardError: StandardErrorInterface = {

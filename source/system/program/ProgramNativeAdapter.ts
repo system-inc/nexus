@@ -21,7 +21,7 @@ import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import { ChildProcessTranscript } from '@nexus/source/system/ChildProcessTranscript';
-import type { ProgramInterface } from '@nexus/source/system/Program';
+import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import {
     HeldOutputBoundMilliseconds,
     type ProgramLiveOutputOptionsInterface,
@@ -340,7 +340,7 @@ async function runWithLiveOutput(
     return { ...result, combinedOutput: captured.combinedOutput };
 }
 
-export const ProgramNativeAdapter: ProgramInterface = {
+export const ProgramNativeAdapter: ProgramAdapterInterface = {
     runWithLiveOutput,
     run: function(
         command: string,

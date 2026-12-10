@@ -13,7 +13,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import {
     currentModules,
     Modules,
-    type ModulesInterface,
+    type ModulesAdapterInterface,
     type ModulesLoadingInterface,
     runWithModules,
 } from '@nexus/source/system/Modules';
@@ -266,7 +266,7 @@ Test.group('Modules', function() {
         Test.case(
             'hands the work, and everything it awaits, the module system given, and the native one after',
             async function() {
-                const modules: ModulesInterface = {
+                const modules: ModulesAdapterInterface = {
                     ...ModulesNativeAdapter,
                     resolve: function(specifier) {
                         return { outcome: 'Success', path: `/stand-in/${specifier}.js` };

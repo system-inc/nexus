@@ -5,7 +5,7 @@
  */
 
 // Dependencies - Nexus
-import type { LogInterface, LogLevelType } from '@nexus/source/log/Log';
+import type { LogAdapterInterface, LogLevelType } from '@nexus/source/log/Log';
 
 // What a recording log is handed for each call: the level it was said at and the values it was given.
 export type LogRecordType = (level: LogLevelType, values: readonly unknown[]) => void;
@@ -22,7 +22,7 @@ export type LogRecordType = (level: LogLevelType, values: readonly unknown[]) =>
  *
  * @param record Handed each call's level and values.
  */
-export function logRecordingAdapter(record: LogRecordType): LogInterface {
+export function logRecordingAdapter(record: LogRecordType): LogAdapterInterface {
     return {
         error: function(...values) {
             record('Error', values);

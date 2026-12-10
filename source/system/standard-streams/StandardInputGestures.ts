@@ -13,7 +13,7 @@ import type {
     StandardInputPositionInterface,
     StandardInputPressEventInterface,
 } from '@nexus/source/system/standard-streams/StandardInputEvents';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';
 
 // How many presses in quick succession a press completes: 2 is a double press, 3 a triple, 4 a quadruple.
@@ -54,7 +54,7 @@ export type StandardInputGestureType =
 
 export interface StandardInputGesturesOptionsInterface {
     // Where the time of each event is read. Absent is the clock in effect when the reader is made.
-    readonly clock?: ClockInterface;
+    readonly clock?: ClockAdapterInterface;
 }
 
 export interface StandardInputGesturesInterface {

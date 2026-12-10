@@ -32,7 +32,7 @@
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
-import type { HttpInterface } from '@nexus/source/protocols/Http';
+import type { HttpAdapterInterface } from '@nexus/source/protocols/Http';
 import { parseUrl } from '@nexus/source/protocols/Url';
 import { decodeJson } from '@nexus/source/serialization/Json';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
@@ -71,7 +71,7 @@ export interface HttpClientWholeBodyOptionsInterface extends HttpClientRequestOp
 // The options of one of Http's requests, which ask through the adapter in effect unless given one.
 export interface HttpRequestOptionsInterface extends HttpClientRequestOptionsInterface {
     // The adapter to ask through, for a caller that is handed one. Absent is the adapter in effect.
-    readonly http?: HttpInterface;
+    readonly http?: HttpAdapterInterface;
 }
 
 // The options of one of Http's requests that reads the whole body: Http.requestText, Http.requestBytes and
@@ -320,7 +320,7 @@ function requestSignal(options: HttpClientRequestOptionsInterface): AbortSignal 
 
 // Asks through adapter, answering the original response, a status outside 200 to 299 included.
 async function responseThrough(
-    adapter: HttpInterface,
+    adapter: HttpAdapterInterface,
     input: string | URL | Request,
     options: HttpClientRequestOptionsInterface,
 ): Promise<HttpRequestResponseResultType> {
@@ -505,7 +505,7 @@ function answerOf(answer: HttpRequestAnswerInterface): HttpRequestAnswerInterfac
  * const client = httpClientOver({ fetch: answerFromRecording });
  * const answer = await client.requestJson(statisticsUrl, StatisticsSchema, { timeoutInMilliseconds: 2_000 });
  */
-export function httpClientOver(adapter: HttpInterface): HttpClientInterface {
+export function httpClientOver(adapter: HttpAdapterInterface): HttpClientInterface {
     // Asks, and reads the whole body as bytes through its streamed body, refusing it past maximumBytes when one is given.
     async function requestWholeBody(
         url: string | URL,

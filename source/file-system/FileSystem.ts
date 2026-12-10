@@ -45,7 +45,7 @@ export type FileSystemStreamInterface = Omit<FileStreamInterface, 'readLines'>;
  * named pipes, descriptors or watches, as the memory file system, still has those owners, and each of their operations
  * answers a failure naming the operation it doesn't support.
  */
-export interface FileSystemInterface {
+export interface FileSystemAdapterInterface {
     readonly file: FileInterface;
     readonly directory: FileSystemDirectoryInterface;
     readonly stream: FileSystemStreamInterface;
@@ -54,17 +54,17 @@ export interface FileSystemInterface {
     readonly watch: FileWatchInterface;
 }
 
-const fileSystems = defineCapability<FileSystemInterface>('FileSystem', function(environment) {
+const fileSystems = defineCapability<FileSystemAdapterInterface>('FileSystem', function(environment) {
     return environment.fileSystem;
 });
 
 // The file system this work was handed, the innermost when runs are nested, or the entered environment's outside every
 // run.
-export function currentFileSystem(): FileSystemInterface {
+export function currentFileSystem(): FileSystemAdapterInterface {
     return fileSystems.current();
 }
 
 // Runs work, and everything it awaits or schedules, against fileSystem, answering what work answers.
-export function runWithFileSystem<Result>(fileSystem: FileSystemInterface, work: () => Result): Result {
+export function runWithFileSystem<Result>(fileSystem: FileSystemAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ fileSystem }, work);
 }

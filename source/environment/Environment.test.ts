@@ -24,7 +24,7 @@ import {
     reasonsByPath,
 } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
-import type { ProgramInterface } from '@nexus/source/system/Program';
+import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import { currentProgram } from '@nexus/source/system/Program';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
@@ -175,7 +175,7 @@ Test.group('Environment', function() {
     Test.case('adds a capability the entered environment lacks through an overlay', function(testContext) {
         const hold = caseHold();
         hold.enter(BrowserEnvironment);
-        const program = testContext.fakeOf<ProgramInterface>('Program', {});
+        const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {});
 
         const answered = hold.runWith({ program }, function() {
             return hold.answer('Program', function(overlay) {
@@ -261,7 +261,7 @@ Test.group('Environment', function() {
     });
 
     Test.case("adds a capability over the program's environment with runWithEnvironment", function(testContext) {
-        const program = testContext.fakeOf<ProgramInterface>('Program', {});
+        const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {});
 
         const answered = runWithEnvironment({ program }, function() {
             return currentProgram();

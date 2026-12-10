@@ -12,9 +12,9 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Path } from '@nexus/source/file-system/Path';
 import type {
+    ModulesAdapterInterface,
     ModulesFailureInterface,
     ModulesFailureKindType,
-    ModulesInterface,
     ModulesLoadDecisionType,
     ModulesLoadHookInterface,
     ModulesLoadingInterface,
@@ -75,7 +75,7 @@ function resolveWith(fileRequire: NodeJS.Require, specifier: string, fromFile: s
     }
 }
 
-export const ModulesNativeAdapter: ModulesInterface = {
+export const ModulesNativeAdapter: ModulesAdapterInterface = {
     resolve: function(specifier: string, fromFile: string): ModulesResolveResultType {
         return resolveWith(requireFrom(fromFile, 'Modules.resolve'), specifier, fromFile);
     },

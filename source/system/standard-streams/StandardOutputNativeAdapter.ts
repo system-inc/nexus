@@ -10,7 +10,7 @@ import * as NodeUtil from 'node:util';
 // Dependencies - Nexus
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
-import type { StandardOutputInterface } from '@nexus/source/system/standard-streams/StandardOutput';
+import type { StandardOutputAdapterInterface } from '@nexus/source/system/standard-streams/StandardOutput';
 
 // Standard output's descriptor.
 const standardOutputDescriptor = 1;
@@ -45,7 +45,7 @@ function writeOut(content: string | Uint8Array): void {
     process.stdout.write(content);
 }
 
-export const StandardOutputNativeAdapter: StandardOutputInterface = {
+export const StandardOutputNativeAdapter: StandardOutputAdapterInterface = {
     write: function(content) {
         writeOut(content);
     },

@@ -68,7 +68,7 @@ export interface DatagramSocketInterface {
     readonly close: () => Promise<void>;
 }
 
-export interface DatagramInterface {
+export interface DatagramAdapterInterface {
     /**
      * Binds a datagram socket, answering it once it is bound, or why it couldn't be, as InUse for a port taken.
      *
@@ -89,20 +89,23 @@ export function isDatagramDestinationPort(port: number): boolean {
     return Number.isSafeInteger(port) && port >= 1 && port <= 65_535;
 }
 
-const datagrams = defineCapability<DatagramInterface>('Datagram', function(environment) {
+const datagrams = defineCapability<DatagramAdapterInterface>('Datagram', function(environment) {
     return environment.datagram;
 });
 
 // The Datagram this work was handed, the innermost when runs are nested, or the entered environment's outside every
 // run.
-export function currentDatagram(): DatagramInterface {
+export function currentDatagram(): DatagramAdapterInterface {
     return datagrams.current();
 }
 
 // Runs work, and everything it awaits or schedules, against datagram, answering what work answers.
-export function runWithDatagram<Result>(datagram: DatagramInterface, work: () => Result): Result {
+export function runWithDatagram<Result>(datagram: DatagramAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ datagram }, work);
 }
+
+// Datagram as callers reach it: the same members its adapter fills.
+export type DatagramInterface = DatagramAdapterInterface;
 
 // Datagram as callers reach it: each call goes to the Datagram in effect.
 export const Datagram: DatagramInterface = {

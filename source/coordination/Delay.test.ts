@@ -5,7 +5,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
-import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { runWithClock } from '@nexus/source/time/Clock';
 
 // A random source that always answers value, so a jittered or random duration is a fixed function of the arguments.
@@ -414,7 +414,7 @@ Test.group('waitUntil', function() {
 
 // What a clock that never waits saw: the clock itself, and the delay each piece of work was scheduled with.
 interface ImmediateClockInterface {
-    readonly clock: ClockInterface;
+    readonly clock: ClockAdapterInterface;
     // The delay each piece of work was scheduled with, oldest first.
     readonly scheduledDelays: number[];
 }

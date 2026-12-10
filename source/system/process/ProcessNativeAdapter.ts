@@ -8,9 +8,9 @@
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import type { ProcessInterface } from '@nexus/source/system/Process';
+import type { ProcessAdapterInterface } from '@nexus/source/system/Process';
 
-export const ProcessNativeAdapter: ProcessInterface = {
+export const ProcessNativeAdapter: ProcessAdapterInterface = {
     exit: function(exitCode) {
         return process.exit(exitCode);
     },

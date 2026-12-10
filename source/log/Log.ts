@@ -19,7 +19,7 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 // A level a line is said at, the most severe first.
 export type LogLevelType = 'Error' | 'Warning' | 'Information' | 'Debug';
 
-export interface LogInterface {
+export interface LogAdapterInterface {
     // Something failed: console.error's level.
     readonly error: (...values: unknown[]) => void;
     // Something was declined or recovered from: console.warn's level.
@@ -30,19 +30,22 @@ export interface LogInterface {
     readonly debug: (...values: unknown[]) => void;
 }
 
-const logs = defineCapability<LogInterface>('Log', function(environment) {
+const logs = defineCapability<LogAdapterInterface>('Log', function(environment) {
     return environment.log;
 });
 
 // The log this work was handed, the innermost when runs nest, or the entered environment's outside every run.
-export function currentLog(): LogInterface {
+export function currentLog(): LogAdapterInterface {
     return logs.current();
 }
 
 // Runs work, and everything it awaits or schedules, logging to log, answering what work answers.
-export function runWithLog<Result>(log: LogInterface, work: () => Result): Result {
+export function runWithLog<Result>(log: LogAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ log }, work);
 }
+
+// Log as callers reach it: the same members its adapter fills.
+export type LogInterface = LogAdapterInterface;
 
 /**
  * The Log capability: Log.error, Log.warning, Log.information and Log.debug, each saying its values to the log in

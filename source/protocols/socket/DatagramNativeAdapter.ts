@@ -16,8 +16,8 @@ import * as NodeDgram from 'node:dgram';
 import { BugError } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import {
+    type DatagramAdapterInterface,
     type DatagramAddressInterface,
-    type DatagramInterface,
     type DatagramSocketInterface,
     isDatagramDestinationPort,
 } from '@nexus/source/protocols/Datagram';
@@ -191,7 +191,7 @@ function datagramSocketOver(socket: NodeDgram.Socket, sendOnly: boolean): Datagr
     };
 }
 
-export const DatagramNativeAdapter: DatagramInterface = {
+export const DatagramNativeAdapter: DatagramAdapterInterface = {
     bind: async function(options = {}) {
         if(options.host === '') {
             throw new TypeError('a host to bind must not be empty');

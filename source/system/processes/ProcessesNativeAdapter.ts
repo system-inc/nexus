@@ -6,8 +6,8 @@
 // Dependencies - Nexus
 import { File } from '@nexus/source/file-system/File';
 import type {
+    ProcessesAdapterInterface,
     ProcessesFindResultType,
-    ProcessesInterface,
     ProcessesListResultType,
 } from '@nexus/source/system/Processes';
 import { namesUnixSocket, processesFromListing, processIdentifiersHoldingFiles } from '@nexus/source/system/Processes';
@@ -74,7 +74,7 @@ function openFileHolders(selection: readonly string[], holds: (name: string) => 
 
 // The machine's own process table, as ps and lsof list it: the one every Processes call asks outside every run of
 // runWithProcesses.
-export const ProcessesNativeAdapter: ProcessesInterface = {
+export const ProcessesNativeAdapter: ProcessesAdapterInterface = {
     list: function(): ProcessesListResultType {
         return listProcesses(['-A']);
     },

@@ -6,7 +6,7 @@ import { encodeJson } from '@nexus/source/serialization/Json';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { MachineInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import { compareCodePoints } from '@nexus/source/text/String';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 
 // How a run reads the machine it runs on: the commands it runs and the files it reads. fromProcess wires the real
 // ones; a test hands fakes, so no test runs sysctl or reads /proc. A reader that reads nothing writes no Machine at
@@ -112,10 +112,10 @@ interface MachineFactsInterface {
 class MachineReading {
     readonly signal: AbortSignal;
     readonly reader: MachineReaderInterface;
-    readonly clock: ClockInterface;
+    readonly clock: ClockAdapterInterface;
     readonly boundMilliseconds: number;
 
-    constructor(signal: AbortSignal, reader: MachineReaderInterface, clock: ClockInterface) {
+    constructor(signal: AbortSignal, reader: MachineReaderInterface, clock: ClockAdapterInterface) {
         this.signal = signal;
         this.reader = reader;
         this.clock = clock;
@@ -372,7 +372,7 @@ export async function readMachine(
     signal: AbortSignal,
     reader: MachineReaderInterface,
     project: ProjectInterface,
-    clock: ClockInterface,
+    clock: ClockAdapterInterface,
 ): Promise<MachineInterface | undefined> {
     const reading = new MachineReading(signal, reader, clock);
     // The toolchains are asked beside the machine's own reads, every read side by side.

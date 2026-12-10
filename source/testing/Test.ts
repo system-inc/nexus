@@ -182,7 +182,7 @@ export class TestContext {
 
     /*
      * The case's own clock, virtual: it starts at the Unix epoch, moves only when the case advances it, and runs work
-     * scheduled on it as it moves past. Code under test reads it because the case hands it in, as a ClockInterface, or,
+     * scheduled on it as it moves past. Code under test reads it because the case hands it in, as a ClockAdapterInterface, or,
      * in a case registered with manualClock, as the clock in effect; startAt sets the day a case needs before the clock
      * moves.
      */

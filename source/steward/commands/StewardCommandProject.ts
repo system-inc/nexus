@@ -18,7 +18,7 @@ import type {
     StewardDeclaredEventInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 
 // How a step says it ended when it returns: Passed, or Replayed when its verdict was read from a kept one whose every
 // input matches rather than run again, which counts as passed. Returning nothing is Passed. A step that throws
@@ -144,7 +144,7 @@ export interface StewardEnvironmentInterface {
     readonly standardOutputIsTerminal: boolean;
     // The clock the run reads each step's seconds and the command's from, and runs the command's deadline on.
     // fromProcess hands ClockNativeAdapter; a test hands its own clock and moves it, so a deadline passes when the test says.
-    readonly clock: ClockInterface;
+    readonly clock: ClockAdapterInterface;
     // Reads the machine the run is on, for the report's Machine object. Absent reads nothing, and the report then
     // holds no Machine.
     readonly machine?: MachineReaderInterface;

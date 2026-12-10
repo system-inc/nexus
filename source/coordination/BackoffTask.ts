@@ -2,7 +2,7 @@
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Random } from '@nexus/source/security/Random';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
-import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';
 
 const defaultInitialBackoff = 1000;
@@ -20,7 +20,7 @@ export interface BackoffTaskOptions {
     logLevel?: BackoffTaskLogLevelType;
     // Where the waits between attempts are timed. Default the clock in effect when the task is made; a test passes a
     // clock it moves by hand.
-    clock?: ClockInterface;
+    clock?: ClockAdapterInterface;
     // Where log lines are written. Default console.log; a test passes one that keeps them to read.
     output?: (message: string, ...optionalParameters: unknown[]) => void;
 }
@@ -42,7 +42,7 @@ export class BackoffTask<T = unknown> {
     private readonly maximumAttempts: number;
     private readonly initialBackoff: number;
     private readonly logLevel: BackoffTaskLogLevelType;
-    private readonly clock: ClockInterface;
+    private readonly clock: ClockAdapterInterface;
     private readonly output: (message: string, ...optionalParameters: unknown[]) => void;
 
     private isRunning = false;

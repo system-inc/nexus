@@ -10,7 +10,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
-import { currentProgram, Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
+import { currentProgram, Program, type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import { ProgramNativeAdapter } from '@nexus/source/system/program/ProgramNativeAdapter';
 import {
@@ -777,7 +777,7 @@ Test.group('runWithProgram', function() {
     Test.case(
         '`Program` goes to the Program the work was handed, which records what it would run',
         async function(testContext) {
-            const program = testContext.fakeOf<ProgramInterface>('Program', {
+            const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {
                 run: function(command, commandArguments) {
                     return {
                         outcome: 'Success',

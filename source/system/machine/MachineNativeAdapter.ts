@@ -11,10 +11,10 @@ import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
 import type {
+    MachineAdapterInterface,
     MachineFailureInterface,
     MachineFailureKindType,
     MachineHostNameInterface,
-    MachineInterface,
     MachineResultType,
     MachineTemporaryDirectoryInterface,
     MachineUserInterface,
@@ -49,7 +49,7 @@ function userDatabaseFailure(error: unknown, words: string): MachineFailureInter
 
 // The machine's own, over the system's answers: the Machine every Machine call asks outside every run of
 // runWithMachine.
-export const MachineNativeAdapter: MachineInterface = {
+export const MachineNativeAdapter: MachineAdapterInterface = {
     homeDirectory: function(): MachineResultType<{ readonly path: string }> {
         const home = NativeMachineBindings.homeDirectory();
         if(home === '') {

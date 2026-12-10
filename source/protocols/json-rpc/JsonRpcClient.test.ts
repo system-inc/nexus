@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { isBug } from '@nexus/source/errors/Bug';
-import { type HttpInterface, runWithHttp } from '@nexus/source/protocols/Http';
+import { type HttpAdapterInterface, runWithHttp } from '@nexus/source/protocols/Http';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { httpClientOver } from '@nexus/source/protocols/http/HttpRequest';
 import { createJsonRpcClient, type JsonRpcClientInterface } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
@@ -18,7 +18,7 @@ const requestSchema = Schema.object({ id: Schema.number(), method: Schema.string
 // the network. bodies records each request body the client sent.
 function answering(answers: ((body: { id: number; method: string }) => Response)[]): {
     readonly client: JsonRpcClientInterface;
-    readonly http: HttpInterface;
+    readonly http: HttpAdapterInterface;
     readonly bodies: unknown[];
 } {
     const bodies: unknown[] = [];

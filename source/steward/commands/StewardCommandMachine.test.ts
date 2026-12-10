@@ -23,7 +23,7 @@ import {
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import { Clock } from '@nexus/source/time/Clock';
 
 const scratch = new Scratch('steward-machine-');
@@ -143,7 +143,7 @@ function machineProject(
 function readOnce(
     fake: FakeMachine,
     project: ProjectInterface,
-    clock: ClockInterface,
+    clock: ClockAdapterInterface,
 ): Promise<MachineInterface | undefined> {
     return readMachine(new AbortController().signal, fake.reader(), project, clock);
 }

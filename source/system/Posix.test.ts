@@ -8,13 +8,13 @@
 import { environmentHold } from '@nexus/source/environment/Environment';
 import { BrowserEnvironment } from '@nexus/source/environment/environments/BrowserEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
-import type { PosixInterface } from '@nexus/source/system/Posix';
+import type { PosixAdapterInterface } from '@nexus/source/system/Posix';
 import { Posix, runWithPosix } from '@nexus/source/system/Posix';
 import { PosixNativeAdapter } from '@nexus/source/system/posix/PosixNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // Linux's numbering for the signals where it differs from macOS's, as a simulation would hand it in.
-const linuxPosix: PosixInterface = {
+const linuxPosix: PosixAdapterInterface = {
     signalNumber: function(signal) {
         return signal === 'SIGUSR1' ? 10 : signal === 'SIGUSR2' ? 12 : PosixNativeAdapter.signalNumber(signal);
     },

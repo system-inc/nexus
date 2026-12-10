@@ -24,24 +24,24 @@
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
-import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
-import type { LogInterface } from '@nexus/source/log/Log';
-import type { DatagramInterface } from '@nexus/source/protocols/Datagram';
-import type { DnsInterface } from '@nexus/source/protocols/Dns';
-import type { HttpInterface } from '@nexus/source/protocols/Http';
-import type { SocketInterface } from '@nexus/source/protocols/Socket';
-import type { Http2ClientInterface } from '@nexus/source/protocols/http/Http2Client';
-import type { HttpServerInterface } from '@nexus/source/protocols/http/HttpServer';
-import type { RandomInterface } from '@nexus/source/security/Random';
-import type { MachineInterface } from '@nexus/source/system/Machine';
-import type { ModulesInterface } from '@nexus/source/system/Modules';
-import type { PosixInterface } from '@nexus/source/system/Posix';
-import type { ProcessInterface } from '@nexus/source/system/Process';
-import type { ProcessesInterface } from '@nexus/source/system/Processes';
-import type { ProgramInterface } from '@nexus/source/system/Program';
-import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
-import type { StandardOutputInterface } from '@nexus/source/system/standard-streams/StandardOutput';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
+import type { LogAdapterInterface } from '@nexus/source/log/Log';
+import type { DatagramAdapterInterface } from '@nexus/source/protocols/Datagram';
+import type { DnsAdapterInterface } from '@nexus/source/protocols/Dns';
+import type { HttpAdapterInterface } from '@nexus/source/protocols/Http';
+import type { SocketAdapterInterface } from '@nexus/source/protocols/Socket';
+import type { Http2ClientAdapterInterface } from '@nexus/source/protocols/http/Http2Client';
+import type { HttpServerAdapterInterface } from '@nexus/source/protocols/http/HttpServer';
+import type { RandomAdapterInterface } from '@nexus/source/security/Random';
+import type { MachineAdapterInterface } from '@nexus/source/system/Machine';
+import type { ModulesAdapterInterface } from '@nexus/source/system/Modules';
+import type { PosixAdapterInterface } from '@nexus/source/system/Posix';
+import type { ProcessAdapterInterface } from '@nexus/source/system/Process';
+import type { ProcessesAdapterInterface } from '@nexus/source/system/Processes';
+import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
+import type { StandardErrorAdapterInterface } from '@nexus/source/system/standard-streams/StandardError';
+import type { StandardOutputAdapterInterface } from '@nexus/source/system/standard-streams/StandardOutput';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 
 // Which world an environment is, said in a refusal so a reader knows where the code ran.
 export type EnvironmentNameType = 'Node' | 'Browser' | 'CloudflareWorker' | 'Test';
@@ -53,28 +53,28 @@ export type EnvironmentNameType = 'Node' | 'Browser' | 'CloudflareWorker' | 'Tes
  */
 export interface EnvironmentInterface {
     readonly name: EnvironmentNameType;
-    readonly clock: ClockInterface;
-    readonly random: RandomInterface;
-    readonly fileSystem?: FileSystemInterface;
-    readonly machine?: MachineInterface;
-    readonly process?: ProcessInterface;
-    readonly processes?: ProcessesInterface;
-    readonly program?: ProgramInterface;
-    readonly modules?: ModulesInterface;
-    readonly dns?: DnsInterface;
-    readonly socket?: SocketInterface;
-    readonly datagram?: DatagramInterface;
-    readonly http?: HttpInterface;
-    readonly http2Client?: Http2ClientInterface;
-    readonly httpServer?: HttpServerInterface;
+    readonly clock: ClockAdapterInterface;
+    readonly random: RandomAdapterInterface;
+    readonly fileSystem?: FileSystemAdapterInterface;
+    readonly machine?: MachineAdapterInterface;
+    readonly process?: ProcessAdapterInterface;
+    readonly processes?: ProcessesAdapterInterface;
+    readonly program?: ProgramAdapterInterface;
+    readonly modules?: ModulesAdapterInterface;
+    readonly dns?: DnsAdapterInterface;
+    readonly socket?: SocketAdapterInterface;
+    readonly datagram?: DatagramAdapterInterface;
+    readonly http?: HttpAdapterInterface;
+    readonly http2Client?: Http2ClientAdapterInterface;
+    readonly httpServer?: HttpServerAdapterInterface;
     // A POSIX host's signal and errno numbering: macOS and Linux have one, and Windows, a browser and a Worker none.
-    readonly posix?: PosixInterface;
+    readonly posix?: PosixAdapterInterface;
     // Where a program answers, and where it says what went wrong: a process's descriptors, or a page's console.
-    readonly standardOutput?: StandardOutputInterface;
-    readonly standardError?: StandardErrorInterface;
+    readonly standardOutput?: StandardOutputAdapterInterface;
+    readonly standardError?: StandardErrorAdapterInterface;
     // Where a program says what it is doing, at its level: the streams console writes to, a page's console, or a
     // Worker's log.
-    readonly log?: LogInterface;
+    readonly log?: LogAdapterInterface;
 }
 
 // What runWithEnvironment lays over the entered environment: any of its adapters, and never its name, which stays the

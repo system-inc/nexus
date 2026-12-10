@@ -19,9 +19,9 @@ import { openSocketConnection, type SocketConnectionInterface } from '@nexus/sou
 import { socketAddressWords, socketFailureOfError } from '@nexus/source/protocols/SocketFailure';
 import { parseUrl } from '@nexus/source/protocols/Url';
 import type {
+    HttpServerAdapterInterface,
     HttpServerAnswerInterface,
     HttpServerHandlerType,
-    HttpServerInterface,
     HttpServerOptionsInterface,
     HttpServerRequestInterface,
     HttpServerServeResultType,
@@ -324,7 +324,7 @@ async function serveOnPort(
     return listened;
 }
 
-export const HttpServerNativeAdapter: HttpServerInterface = {
+export const HttpServerNativeAdapter: HttpServerAdapterInterface = {
     serveOnPort,
     serveOnLoopback: function(handler, options = {}) {
         return serveOnPort({ host: loopbackHost, port: 0 }, handler, options);

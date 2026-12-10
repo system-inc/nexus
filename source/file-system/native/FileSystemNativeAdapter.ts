@@ -4,7 +4,7 @@
  */
 
 // Dependencies - Nexus
-import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
 import { NativeDirectory } from '@nexus/source/file-system/native/NativeDirectory';
 import { NativeFile } from '@nexus/source/file-system/native/NativeFile';
 import { NativeFileDescriptor } from '@nexus/source/file-system/native/NativeFileDescriptor';
@@ -17,7 +17,7 @@ import { NativeFileWatch } from '@nexus/source/file-system/native/NativeFileWatc
  * NativeDirectory reads the temporary directory through Machine and File, and the capabilities reach this module, so
  * whichever of them loads first would find the others not yet made.
  */
-export const FileSystemNativeAdapter: FileSystemInterface = {
+export const FileSystemNativeAdapter: FileSystemAdapterInterface = {
     get file() {
         return NativeFile;
     },

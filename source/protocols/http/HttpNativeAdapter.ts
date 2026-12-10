@@ -5,9 +5,9 @@
  */
 
 // Dependencies - Nexus
-import type { HttpInterface } from '@nexus/source/protocols/Http';
+import type { HttpAdapterInterface } from '@nexus/source/protocols/Http';
 
-export const HttpNativeAdapter: HttpInterface = {
+export const HttpNativeAdapter: HttpAdapterInterface = {
     fetch: function(input, initial) {
         return globalThis.fetch(input, initial);
     },

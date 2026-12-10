@@ -8,18 +8,18 @@
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
-import type { RandomInterface } from '@nexus/source/security/Random';
+import type { RandomAdapterInterface } from '@nexus/source/security/Random';
 import { currentRandom, Random } from '@nexus/source/security/Random';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import { Clock, currentClock } from '@nexus/source/time/Clock';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // What the hooks of the sequential groups saw last, read by the case after.
 interface SeenInterface {
-    clock?: ClockInterface;
-    random?: RandomInterface;
+    clock?: ClockAdapterInterface;
+    random?: RandomAdapterInterface;
 }
 
 const seenBeforeEach: SeenInterface = {};
@@ -28,7 +28,7 @@ const seenAfterTest: SeenInterface = {};
 // The clock and random the last case that asked for them ran on, for the case after to hold its hooks to.
 const askedByLastCase: SeenInterface = {};
 // Every clock a hook of the groups below saw, which a case that ran at once with others finds its own among.
-const clocksSeenBeforeEach = new Set<ClockInterface>();
+const clocksSeenBeforeEach = new Set<ClockAdapterInterface>();
 
 Test.group('a case asking for its manual clock', function() {
     Test.beforeEach(function() {

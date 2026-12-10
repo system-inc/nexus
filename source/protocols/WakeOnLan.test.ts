@@ -3,8 +3,8 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import {
     Datagram,
+    type DatagramAdapterInterface,
     type DatagramBindOptionsInterface,
-    type DatagramInterface,
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
 import {
@@ -14,7 +14,7 @@ import {
     WakeOnLanSender,
 } from '@nexus/source/protocols/WakeOnLan';
 import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
-import { currentMachine, type MachineInterface, runWithMachine } from '@nexus/source/system/Machine';
+import { currentMachine, type MachineAdapterInterface, runWithMachine } from '@nexus/source/system/Machine';
 import { Test } from '@nexus/source/testing/Test';
 
 const macBytes = [0xa0, 0xd0, 0x5b, 0xd6, 0x73, 0xe2];
@@ -94,7 +94,7 @@ Test.case('WakeOnLanSender sends the magic packet to each address it is given', 
 Test.case(
     "a wake sends to each broadcast of the machine in effect's interfaces, by the Datagram in effect",
     async function() {
-        const machine: MachineInterface = {
+        const machine: MachineAdapterInterface = {
             ...currentMachine(),
             networkInterfaceAddresses: function() {
                 return [
@@ -132,7 +132,7 @@ Test.case(
         const sent: { readonly host: string; readonly port: number; readonly bytes: number[] }[] = [];
         const bound: DatagramBindOptionsInterface[] = [];
         let closed = 0;
-        const datagram: DatagramInterface = {
+        const datagram: DatagramAdapterInterface = {
             bind: async function(options = {}) {
                 bound.push(options);
                 return {

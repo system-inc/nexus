@@ -93,7 +93,7 @@ export interface HttpServerListeningInterface {
 
 export type HttpServerServeResultType = SocketResultType<{ readonly server: HttpServerListeningInterface }>;
 
-export interface HttpServerInterface {
+export interface HttpServerAdapterInterface {
     /*
      * Serves the port on the host given, its address, as '127.0.0.1' for this machine alone or '0.0.0.0' for every
      * network it is on, which is never assumed; port 0 takes a free port, which the server says.
@@ -119,19 +119,22 @@ export interface HttpServerInterface {
     ) => Promise<HttpServerServeResultType>;
 }
 
-const httpServers = defineCapability<HttpServerInterface>('HttpServer', function(environment) {
+const httpServers = defineCapability<HttpServerAdapterInterface>('HttpServer', function(environment) {
     return environment.httpServer;
 });
 
 // The server this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentHttpServer(): HttpServerInterface {
+export function currentHttpServer(): HttpServerAdapterInterface {
     return httpServers.current();
 }
 
 // Runs work, and everything it awaits or schedules, against server, answering what work answers.
-export function runWithHttpServer<Result>(server: HttpServerInterface, work: () => Result): Result {
+export function runWithHttpServer<Result>(server: HttpServerAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ httpServer: server }, work);
 }
+
+// HttpServer as callers reach it: the same members its adapter fills.
+export type HttpServerInterface = HttpServerAdapterInterface;
 
 // HttpServer as callers reach it: each serve goes to the server in effect.
 export const HttpServer: HttpServerInterface = {

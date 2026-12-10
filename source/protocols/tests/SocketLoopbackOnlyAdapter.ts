@@ -5,13 +5,13 @@
  */
 
 // Dependencies - Nexus
-import type { SocketInterface } from '@nexus/source/protocols/Socket';
+import type { SocketAdapterInterface } from '@nexus/source/protocols/Socket';
 import { type SocketAddressType, socketAddressWords, socketFailure } from '@nexus/source/protocols/SocketFailure';
 import { SocketNativeAdapter } from '@nexus/source/protocols/socket/SocketNativeAdapter';
 
 const loopbackHosts: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost']);
 
-export function socketLoopbackOnlyAdapter(): { readonly socket: SocketInterface; readonly refused: string[] } {
+export function socketLoopbackOnlyAdapter(): { readonly socket: SocketAdapterInterface; readonly refused: string[] } {
     const refused: string[] = [];
 
     // The failure for an address off this machine, or undefined for one this socket lets through.
@@ -26,7 +26,7 @@ export function socketLoopbackOnlyAdapter(): { readonly socket: SocketInterface;
         );
     }
 
-    const socket: SocketInterface = {
+    const socket: SocketAdapterInterface = {
         ...SocketNativeAdapter,
         connect: async function(address, options) {
             return refusal(address) ?? SocketNativeAdapter.connect(address, options);

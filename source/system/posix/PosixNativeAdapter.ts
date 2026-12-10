@@ -9,9 +9,9 @@ import * as NodeOperatingSystem from 'node:os';
 import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
-import type { PosixInterface } from '@nexus/source/system/Posix';
+import type { PosixAdapterInterface } from '@nexus/source/system/Posix';
 
-export const PosixNativeAdapter: PosixInterface = {
+export const PosixNativeAdapter: PosixAdapterInterface = {
     signalNumber: function(signal) {
         if(!Object.hasOwn(NodeOperatingSystem.constants.signals, signal)) {
             throw new Error(`this host has no signal named ${signal}`);

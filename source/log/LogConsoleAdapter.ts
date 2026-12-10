@@ -6,9 +6,9 @@
  */
 
 // Dependencies - Nexus
-import type { LogInterface } from '@nexus/source/log/Log';
+import type { LogAdapterInterface } from '@nexus/source/log/Log';
 
-export const LogConsoleAdapter: LogInterface = {
+export const LogConsoleAdapter: LogAdapterInterface = {
     error: function(...values) {
         console.error(...values);
     },

@@ -8,7 +8,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import { currentProcess, Process, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
+import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
@@ -158,7 +158,7 @@ Test.group('isProcessRunning', function() {
 
 Test.group('runWithProcess', function() {
     // A process of the case's own making: one module its entry, two processes running, and variables of its own.
-    function standInProcess(): ProcessInterface & { readonly variables: Map<string, string> } {
+    function standInProcess(): ProcessAdapterInterface & { readonly variables: Map<string, string> } {
         const variables = new Map([['HOME', '/home/stand-in']]);
         let workingDirectory = '/stand-in';
         return {

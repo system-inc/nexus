@@ -30,8 +30,8 @@ import type {
 import type { FileDescriptorInterface } from '@nexus/source/file-system/FileDescriptor';
 import type { FilePipeInterface } from '@nexus/source/file-system/FilePipe';
 import type {
+    FileSystemAdapterInterface,
     FileSystemDirectoryInterface,
-    FileSystemInterface,
     FileSystemStreamInterface,
 } from '@nexus/source/file-system/FileSystem';
 import type {
@@ -179,7 +179,9 @@ function identifiedStatusOf(entry: MemoryEntryType): { readonly outcome: 'Succes
 }
 
 // A file system held in memory, with each file seed names written, its directories made as needed.
-export function fileSystemMemoryAdapter(seed?: Readonly<Record<string, string | Uint8Array>>): FileSystemInterface {
+export function fileSystemMemoryAdapter(
+    seed?: Readonly<Record<string, string | Uint8Array>>,
+): FileSystemAdapterInterface {
     let nextInode = 1n;
 
     const newDirectory = function(permissions: number): MemoryDirectoryInterface {

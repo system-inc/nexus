@@ -11,7 +11,7 @@
 
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
-import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
+import type { StandardErrorAdapterInterface } from '@nexus/source/system/standard-streams/StandardError';
 import { formatAsConsoleDoes } from '@nexus/source/text/ConsoleFormat';
 
 // What a recording stand-in is handed each line written to it.
@@ -36,7 +36,7 @@ function recordedLine(content: string | Uint8Array): string {
 export function standardErrorRecordingAdapter(
     record: StandardStreamRecordType,
     format: StandardStreamFormatType = formatAsConsoleDoes,
-): StandardErrorInterface {
+): StandardErrorAdapterInterface {
     return {
         write: function(content) {
             record(recordedLine(content));

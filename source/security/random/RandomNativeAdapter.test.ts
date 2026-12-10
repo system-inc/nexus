@@ -10,7 +10,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
 import { webSocketKey } from '@nexus/source/protocols/WebSocketHandshake';
 import { generateNonce } from '@nexus/source/security/NonceGeneration';
-import type { RandomInterface } from '@nexus/source/security/Random';
+import type { RandomAdapterInterface } from '@nexus/source/security/Random';
 import { currentRandom, Random, runWithRandom } from '@nexus/source/security/Random';
 import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
 import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/AesGcm';
@@ -26,7 +26,7 @@ import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
 // A random that answers zeros and records every draw, so a value drawn from it is plain to see and so is the draw.
-interface ZeroRandomInterface extends RandomInterface {
+interface ZeroRandomInterface extends RandomAdapterInterface {
     readonly draws: () => number;
 }
 

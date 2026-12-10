@@ -30,7 +30,7 @@ import type {
     ProgramStartResultType,
 } from '@nexus/source/system/ProgramTypes';
 
-export interface ProgramInterface {
+export interface ProgramAdapterInterface {
     // Captures a transcript at process exit. Lines written later to inherited pipes still reach the console or
     // callback. Use startChild to control their lifetime directly.
     readonly runWithLiveOutput: (
@@ -130,19 +130,22 @@ export interface ProgramInterface {
     readonly findOnPath: (name: string, path: string | undefined) => string | undefined;
 }
 
-const programs = defineCapability<ProgramInterface>('Program', function(environment) {
+const programs = defineCapability<ProgramAdapterInterface>('Program', function(environment) {
     return environment.program;
 });
 
 // The Program this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentProgram(): ProgramInterface {
+export function currentProgram(): ProgramAdapterInterface {
     return programs.current();
 }
 
 // Runs work, and everything it awaits or schedules, against program, answering what work answers.
-export function runWithProgram<Result>(program: ProgramInterface, work: () => Result): Result {
+export function runWithProgram<Result>(program: ProgramAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ program }, work);
 }
+
+// Program as callers reach it: the same members its adapter fills.
+export type ProgramInterface = ProgramAdapterInterface;
 
 // Program as callers reach it: each call goes to the Program in effect.
 export const Program: ProgramInterface = {

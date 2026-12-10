@@ -6,10 +6,10 @@
  */
 
 // Dependencies - Nexus
-import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
+import type { StandardErrorAdapterInterface } from '@nexus/source/system/standard-streams/StandardError';
 import { consoleText } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
 
-export const StandardErrorConsoleAdapter: StandardErrorInterface = {
+export const StandardErrorConsoleAdapter: StandardErrorAdapterInterface = {
     write: function(content) {
         console.error(consoleText(content));
     },

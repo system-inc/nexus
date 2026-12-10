@@ -110,7 +110,7 @@ export interface Http2ConnectionInterface {
 export type Http2ConnectResultType =
     { readonly outcome: 'Success'; readonly connection: Http2ConnectionInterface } | HttpRequestFailureInterface;
 
-export interface Http2ClientInterface {
+export interface Http2ClientAdapterInterface {
     /**
      * Connects to the origin, an https URL, or an http one spoken to over HTTP/2 from its first byte, and answers the
      * connection once it is open; a URL's path is left out. Fails as Http.requestText does before an answer begins:
@@ -125,20 +125,23 @@ export interface Http2ClientInterface {
     readonly connect: (origin: string | URL, options?: Http2ConnectOptionsInterface) => Promise<Http2ConnectResultType>;
 }
 
-const http2Clients = defineCapability<Http2ClientInterface>('Http2Client', function(environment) {
+const http2Clients = defineCapability<Http2ClientAdapterInterface>('Http2Client', function(environment) {
     return environment.http2Client;
 });
 
 // The HTTP/2 client this work was handed, the innermost when runs are nested, or the entered environment's outside
 // every run.
-export function currentHttp2Client(): Http2ClientInterface {
+export function currentHttp2Client(): Http2ClientAdapterInterface {
     return http2Clients.current();
 }
 
 // Runs work, and everything it awaits or schedules, against client, answering what work answers.
-export function runWithHttp2Client<Result>(client: Http2ClientInterface, work: () => Result): Result {
+export function runWithHttp2Client<Result>(client: Http2ClientAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ http2Client: client }, work);
 }
+
+// Http2Client as callers reach it: the same members its adapter fills.
+export type Http2ClientInterface = Http2ClientAdapterInterface;
 
 // Http2Client as callers reach it: each connect goes to the HTTP/2 client in effect.
 export const Http2Client: Http2ClientInterface = {

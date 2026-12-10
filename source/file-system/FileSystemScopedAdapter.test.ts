@@ -10,7 +10,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { FileStream } from '@nexus/source/file-system/FileStream';
-import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
 import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
@@ -21,8 +21,8 @@ import { Test } from '@nexus/source/testing/Test';
 
 // A sealed memory file system, the one it wraps, the lines its policy was told, and its roots, which a case may change.
 interface SealedInterface {
-    readonly inner: FileSystemInterface;
-    readonly sealed: FileSystemInterface;
+    readonly inner: FileSystemAdapterInterface;
+    readonly sealed: FileSystemAdapterInterface;
     readonly lines: string[];
     readonly roots: string[];
 }

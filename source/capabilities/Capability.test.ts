@@ -15,13 +15,13 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
 import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
-import type { RandomInterface } from '@nexus/source/security/Random';
+import type { RandomAdapterInterface } from '@nexus/source/security/Random';
 import { Test } from '@nexus/source/testing/Test';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // The random capability, read from the environment alone.
-const randoms = defineCapability<RandomInterface>('Random', function(environment) {
+const randoms = defineCapability<RandomAdapterInterface>('Random', function(environment) {
     return environment.random;
 });
 
@@ -32,7 +32,7 @@ Test.group('defineCapability', function() {
 
     Test.case('reads the implementation when it is asked for, never as the capability is made', function() {
         let ready = false;
-        const capability = defineCapability<RandomInterface>('Random', function(environment) {
+        const capability = defineCapability<RandomAdapterInterface>('Random', function(environment) {
             if(!ready) {
                 throw new Error('the implementation was read before the capability was asked for');
             }
@@ -50,7 +50,7 @@ Test.group('defineCapability', function() {
             Assert.same(randoms.current(), random);
             await delay(1);
             Assert.same(randoms.current(), random);
-            const afterImmediate = await new Promise<RandomInterface>(function(resolve) {
+            const afterImmediate = await new Promise<RandomAdapterInterface>(function(resolve) {
                 setImmediate(function() {
                     resolve(randoms.current());
                 });
@@ -88,7 +88,7 @@ Test.group('defineCapability', function() {
         const first = new RandomSeededAdapter(1);
         const second = new RandomSeededAdapter(2);
         // Each reads after a turn of the timers, so the two interleave.
-        const randomAfterATurn = async function(): Promise<RandomInterface> {
+        const randomAfterATurn = async function(): Promise<RandomAdapterInterface> {
             await delay(1);
             return randoms.current();
         };
@@ -105,10 +105,10 @@ Test.group('defineCapability', function() {
     Test.case(
         'answers each capability from the innermost run that holds it, an outer run holding the rest',
         function() {
-            const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
+            const clocks = defineCapability<ClockAdapterInterface>('Clock', function(environment) {
                 return environment.clock;
             });
-            const clock: ClockInterface = { ...ClockNativeAdapter };
+            const clock: ClockAdapterInterface = { ...ClockNativeAdapter };
             const random = new RandomSeededAdapter(1);
 
             runWithEnvironment({ clock }, function() {

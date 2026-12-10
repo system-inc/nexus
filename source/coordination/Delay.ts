@@ -11,13 +11,13 @@
 
 // Dependencies - Nexus
 import { Random } from '@nexus/source/security/Random';
-import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock, currentClockForWait } from '@nexus/source/time/Clock';
 
 // How a delay waits.
 export interface DelayOptionsInterface {
     // Where the wait is timed. Absent is the clock in effect (see Clock.ts); a test passes a clock it moves by hand.
-    readonly clock?: ClockInterface;
+    readonly clock?: ClockAdapterInterface;
     // Ends the wait early when aborted, and lets its timer go. A caller that needs to know whether the whole duration
     // passed reads the stop's own `aborted`, rather than catching the AbortError Node's timers/promises rejects with.
     readonly stop?: AbortSignal;
@@ -30,7 +30,9 @@ export interface DelayOptionsInterface {
 }
 
 // Whether delay was handed a clock where its options go, read by the clock's schedule, which no option is named.
-function isClock(clockOrOptions: ClockInterface | DelayOptionsInterface): clockOrOptions is ClockInterface {
+function isClock(
+    clockOrOptions: ClockAdapterInterface | DelayOptionsInterface,
+): clockOrOptions is ClockAdapterInterface {
     return 'schedule' in clockOrOptions;
 }
 
@@ -48,7 +50,7 @@ function isClock(clockOrOptions: ClockInterface | DelayOptionsInterface): clockO
  */
 export function delay(
     durationInMilliseconds: number,
-    clockOrOptions: ClockInterface | DelayOptionsInterface = {},
+    clockOrOptions: ClockAdapterInterface | DelayOptionsInterface = {},
 ): Promise<void> {
     const options: DelayOptionsInterface = isClock(clockOrOptions) ? { clock: clockOrOptions } : clockOrOptions;
     const clock = options.clock ?? currentClockForWait(options.holdsProcess !== false);
@@ -120,7 +122,7 @@ export function backoffNext(attempt: number, options: BackoffNextOptionsInterfac
 
 export interface BackoffOptionsInterface extends BackoffNextOptionsInterface {
     // Where the wait is timed. Default the clock in effect; a test passes a clock it moves by hand.
-    clock?: ClockInterface;
+    clock?: ClockAdapterInterface;
 }
 
 /**
@@ -144,7 +146,7 @@ export interface RandomDelayOptionsInterface {
     // The longest the wait may be. Default DefaultRandomDelayMaximumInMilliseconds.
     maximumInMilliseconds?: number;
     // Where the wait is timed. Default the clock in effect; a test passes a clock it moves by hand.
-    clock?: ClockInterface;
+    clock?: ClockAdapterInterface;
     // Where the duration's randomness comes from. Default the random in effect; a test passes one that answers what it
     // chooses.
     random?: () => number;
@@ -176,7 +178,7 @@ export interface WaitUntilOptionsInterface {
     description?: string;
     // Where the time is read and the waits between asks are timed. Default the clock in effect; a test passes a clock it
     // moves by hand.
-    clock?: ClockInterface;
+    clock?: ClockAdapterInterface;
 }
 
 /**

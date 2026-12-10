@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { type ClockInterface, type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { type ClockAdapterInterface, type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 /**
  * A delayed-until-idle function, callable like the function it wraps, carrying two controls for
@@ -35,7 +35,7 @@ export interface DelayedUntilIdleFunctionInterface<T extends (...functionArgumen
 export function createDelayedUntilIdleFunction<T extends (...functionArguments: never[]) => void>(
     functionToInvoke: T,
     idleDelayInMilliseconds: number,
-    clock: ClockInterface = currentClock(),
+    clock: ClockAdapterInterface = currentClock(),
 ): DelayedUntilIdleFunctionInterface<T> {
     // These two are the entire state machine, shared by the wrapper, the timer body, flush, and cancel.
     // timeoutHandle is non-null exactly when an invocation is pending, and pendingArguments carries what
@@ -103,7 +103,7 @@ export function createDelayedUntilIdleFunction<T extends (...functionArguments: 
 export function createDelayedFunction<T extends (...functionArguments: never[]) => void>(
     functionToInvoke: T,
     delayInMilliseconds: number,
-    clock: ClockInterface = currentClock(),
+    clock: ClockAdapterInterface = currentClock(),
 ): (...functionToInvokeArguments: Parameters<T>) => void {
     return function delayed(...executedFunctionArguments: Parameters<T>) {
         clock.schedule(function() {
@@ -152,7 +152,7 @@ export function noOperation(): void {
 export function createThrottledFunction<T extends (...functionArguments: never[]) => void>(
     functionToInvoke: T,
     throttleIntervalInMilliseconds: number,
-    clock: ClockInterface = currentClock(),
+    clock: ClockAdapterInterface = currentClock(),
 ): (...functionToInvokeArguments: Parameters<T>) => void {
     let isThrottled = false;
     return function throttled(...executedFunctionArguments: Parameters<T>) {

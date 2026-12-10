@@ -11,7 +11,7 @@
 
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
-import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { LogConsoleAdapter } from '@nexus/source/log/LogConsoleAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
@@ -21,7 +21,7 @@ import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-stre
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // The page's files, made the first time a capability asks for them.
-let pageFileSystem: FileSystemInterface | undefined;
+let pageFileSystem: FileSystemAdapterInterface | undefined;
 
 // Each adapter is read when asked rather than as this loads: a page bundle names this through
 // BuildBrowserEnvironment.ts, which loads it inside the cycle Environment.ts and the capabilities make, so a
@@ -48,7 +48,7 @@ export const BrowserEnvironment: EnvironmentInterface = {
     },
     // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
     // clock in effect as it makes its root, and before the page enters an environment there is none to read.
-    get fileSystem(): FileSystemInterface {
+    get fileSystem(): FileSystemAdapterInterface {
         pageFileSystem ??= fileSystemMemoryAdapter();
         return pageFileSystem;
     },

@@ -107,7 +107,7 @@ export interface MachineResourcesInterface {
     readonly freeMemoryBytes: number;
 }
 
-export interface MachineInterface {
+export interface MachineAdapterInterface {
     // The user's home directory, absolute, without a separator at its end.
     readonly homeDirectory: () => MachineResultType<{ readonly path: string }>;
     // The system's temporary directory as its real path, every link in it followed, and as the system names it.
@@ -156,19 +156,22 @@ export function shortHostName(name: string): string {
     return dot === -1 ? name : name.slice(0, dot);
 }
 
-const machines = defineCapability<MachineInterface>('Machine', function(environment) {
+const machines = defineCapability<MachineAdapterInterface>('Machine', function(environment) {
     return environment.machine;
 });
 
 // The machine this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentMachine(): MachineInterface {
+export function currentMachine(): MachineAdapterInterface {
     return machines.current();
 }
 
 // Runs work, and everything it awaits or schedules, on machine, answering what work answers.
-export function runWithMachine<Result>(machine: MachineInterface, work: () => Result): Result {
+export function runWithMachine<Result>(machine: MachineAdapterInterface, work: () => Result): Result {
     return runWithEnvironment({ machine }, work);
 }
+
+// Machine as callers reach it: the same members its adapter fills.
+export type MachineInterface = MachineAdapterInterface;
 
 // Machine as callers reach it: each call goes to the machine in effect.
 export const Machine: MachineInterface = {

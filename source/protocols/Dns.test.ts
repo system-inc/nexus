@@ -7,7 +7,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import {
     currentDns,
     Dns,
-    type DnsInterface,
+    type DnsAdapterInterface,
     dnsOverAdapter,
     type DnsSystemLookupType,
     type DnsSystemResolverInterface,
@@ -22,7 +22,7 @@ function systemError(code: string): Error {
 }
 
 // A Dns over the lookup given, whose resolve is never asked here.
-function dnsOverLookup(lookup: DnsSystemLookupType): DnsInterface {
+function dnsOverLookup(lookup: DnsSystemLookupType): DnsAdapterInterface {
     return dnsOverAdapter({
         lookup,
         openResolver: function() {
@@ -41,7 +41,7 @@ type FakeAnswerType = readonly string[] | { readonly code: string } | 'Hang';
  * opened and cancelled.
  */
 function fakeResolverSystem(answers: Readonly<Record<string, { ipV4?: FakeAnswerType; ipV6?: FakeAnswerType }>>): {
-    readonly dns: DnsInterface;
+    readonly dns: DnsAdapterInterface;
     readonly asked: string[];
     readonly opened: { count: number };
     readonly cancelled: { count: number; queries: number };

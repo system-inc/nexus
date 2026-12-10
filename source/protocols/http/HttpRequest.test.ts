@@ -9,7 +9,7 @@ import type * as NodeNet from 'node:net';
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
-import { currentHttp, Http, type HttpInterface, runWithHttp } from '@nexus/source/protocols/Http';
+import { currentHttp, Http, type HttpAdapterInterface, runWithHttp } from '@nexus/source/protocols/Http';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import {
     httpClientOver,
@@ -452,7 +452,7 @@ Test.group('requestBytes', function() {
 // An adapter whose body is 64 pieces of a kibibyte each, far past any bound below, declaring the length given and
 // counting how many pieces it was asked for. It ends, so a bound that fails reads it whole rather than hanging.
 function longBodyAdapter(declaredLength: string | undefined): {
-    http: HttpInterface;
+    http: HttpAdapterInterface;
     piecesAsked: () => number;
 } {
     let piecesAsked = 0;
@@ -572,7 +572,7 @@ Test.group('requestJson', function() {
 });
 
 // A fetch that answers from what each URL's path names, without the network, keeping every URL it was asked for.
-function answeringFetch(): { readonly http: HttpInterface; readonly asked: string[] } {
+function answeringFetch(): { readonly http: HttpAdapterInterface; readonly asked: string[] } {
     const asked: string[] = [];
     return {
         http: {

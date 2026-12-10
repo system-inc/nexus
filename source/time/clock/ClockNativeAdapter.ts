@@ -5,7 +5,7 @@
  */
 
 // Dependencies - Nexus
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import type { ClockTimersInterface } from '@nexus/source/time/clock/ClockTimers';
 import { scheduleOnTimers } from '@nexus/source/time/clock/ClockTimers';
 
@@ -20,7 +20,7 @@ export const ClockNativeTimers: ClockTimersInterface<ReturnType<typeof setTimeou
 };
 
 // The machine's own clock, whose waiting work holds the process open until it runs.
-export const ClockNativeAdapter: ClockInterface = {
+export const ClockNativeAdapter: ClockAdapterInterface = {
     nowInMilliseconds: function() {
         return Date.now();
     },
@@ -34,7 +34,7 @@ export const ClockNativeAdapter: ClockInterface = {
 
 // The machine's own clock, whose waiting work doesn't hold the process open: a wait on it ends with the process if
 // nothing else keeps the process running.
-export const ClockNativeUnheldAdapter: ClockInterface = {
+export const ClockNativeUnheldAdapter: ClockAdapterInterface = {
     nowInMilliseconds: function() {
         return Date.now();
     },

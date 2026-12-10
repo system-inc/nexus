@@ -8,8 +8,8 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import {
     currentDatagram,
     Datagram,
+    type DatagramAdapterInterface,
     type DatagramBindOptionsInterface,
-    type DatagramInterface,
     type DatagramSocketInterface,
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
@@ -147,7 +147,7 @@ Test.group('bind', function() {
 Test.group('the Datagram in effect', function() {
     Test.case('is the one runWithDatagram handed the work, which Datagram asks', async function() {
         const asked: DatagramBindOptionsInterface[] = [];
-        const refusing: DatagramInterface = {
+        const refusing: DatagramAdapterInterface = {
             bind: async function(options = {}) {
                 asked.push(options);
                 return socketFailure('NotPermitted', 'the test binds no socket');

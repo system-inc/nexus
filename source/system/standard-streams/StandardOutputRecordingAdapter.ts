@@ -13,7 +13,7 @@ import {
     type StandardStreamFormatType,
     type StandardStreamRecordType,
 } from '@nexus/source/system/standard-streams/StandardErrorRecordingAdapter';
-import type { StandardOutputInterface } from '@nexus/source/system/standard-streams/StandardOutput';
+import type { StandardOutputAdapterInterface } from '@nexus/source/system/standard-streams/StandardOutput';
 import { formatAsConsoleDoes } from '@nexus/source/text/ConsoleFormat';
 
 /**
@@ -26,7 +26,7 @@ import { formatAsConsoleDoes } from '@nexus/source/text/ConsoleFormat';
 export function standardOutputRecordingAdapter(
     record: StandardStreamRecordType,
     format: StandardStreamFormatType = formatAsConsoleDoes,
-): StandardOutputInterface {
+): StandardOutputAdapterInterface {
     const standardError = standardErrorRecordingAdapter(record, format);
     return {
         ...standardError,
