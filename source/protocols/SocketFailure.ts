@@ -190,17 +190,25 @@ export function socketFailure(
 }
 
 /*
- * The failure an error Node told about a socket means, by its code, its message the doing given followed by the code's
- * words: socketFailureOfError(error, 'cannot connect to 127.0.0.1:9') says "cannot connect to 127.0.0.1:9: connection
- * refused (ECONNREFUSED)". Node tells a socket's errors through an event, so there is no caller to throw a stray one to,
- * and an error with no code is Other, named by its message.
+ * The failure a system's own name for why means, its message the doing given followed by the name's words:
+ * socketFailureOfCode('ECONNREFUSED', 'cannot connect to 127.0.0.1:9', said) says "cannot connect to 127.0.0.1:9:
+ * connection refused (ECONNREFUSED)". A failure the system gave no name is Other, named by said, its own words for it.
  */
-export function socketFailureOfError(error: unknown, doing: string): SocketFailureInterface {
-    if(!isErrorNumberException(error) || error.code === undefined) {
-        const said = Error.isError(error) ? error.message : String(error);
+export function socketFailureOfCode(code: string | undefined, doing: string, said: string): SocketFailureInterface {
+    if(code === undefined) {
         return socketFailure('Other', `${doing}: ${said}`);
     }
-    return socketFailure(socketFailureKindOfCode(error.code), `${doing}: ${socketCodeWords(error.code)}`, {
-        code: error.code,
-    });
+    return socketFailure(socketFailureKindOfCode(code), `${doing}: ${socketCodeWords(code)}`, { code });
+}
+
+/*
+ * The failure an error Node told about a socket means, by its code, as socketFailureOfCode reads it. Node tells a
+ * socket's errors through an event, so there is no caller to throw a stray one to, and an error with no code is Other,
+ * named by its message.
+ */
+export function socketFailureOfError(error: unknown, doing: string): SocketFailureInterface {
+    if(!isErrorNumberException(error)) {
+        return socketFailureOfCode(undefined, doing, Error.isError(error) ? error.message : String(error));
+    }
+    return socketFailureOfCode(error.code, doing, error.message);
 }

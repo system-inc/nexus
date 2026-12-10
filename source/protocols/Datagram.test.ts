@@ -8,12 +8,13 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import {
     currentDatagram,
     Datagram,
+    type DatagramAdapterBindAddressInterface,
+    type DatagramAdapterHearingInterface,
     type DatagramAdapterInterface,
-    type DatagramBindOptionsInterface,
+    type DatagramAdapterResultType,
     type DatagramSocketInterface,
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
-import { socketFailure } from '@nexus/source/protocols/SocketFailure';
 import { DatagramNativeAdapter } from '@nexus/source/protocols/socket/DatagramNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
@@ -144,21 +145,115 @@ Test.group('bind', function() {
     });
 });
 
+// What a world answers enabling broadcast unless a case says otherwise.
+function succeeds(): DatagramAdapterResultType {
+    return { outcome: 'Success' };
+}
+
+/*
+ * A world of the test's own, binding one socket at 192.0.2.7:5353 that sends nothing out: it keeps what it is asked to
+ * bind and send, how often it is closed, and the hearing it was handed, so a case tells the socket what arrives.
+ */
+function pretendWorld(enableBroadcast: () => DatagramAdapterResultType = succeeds): {
+    readonly datagram: DatagramAdapterInterface;
+    readonly asked: DatagramAdapterBindAddressInterface[];
+    readonly sent: { readonly text: string; readonly to: string }[];
+    readonly closes: () => number;
+    readonly hearing: () => DatagramAdapterHearingInterface;
+} {
+    const asked: DatagramAdapterBindAddressInterface[] = [];
+    const sent: { readonly text: string; readonly to: string }[] = [];
+    const heard: DatagramAdapterHearingInterface[] = [];
+    let closes = 0;
+    return {
+        datagram: {
+            bind: async function(address, hearing) {
+                asked.push(address);
+                heard.push(hearing);
+                return {
+                    outcome: 'Success',
+                    socket: {
+                        address: { host: '192.0.2.7', port: 5353 },
+                        send: async function(bytes, to) {
+                            sent.push({ text: bytesToUtf8(bytes), to: `${to.host}:${String(to.port)}` });
+                            return { outcome: 'Success' };
+                        },
+                        enableBroadcast,
+                        close: async function() {
+                            closes++;
+                        },
+                    },
+                };
+            },
+        },
+        asked,
+        sent,
+        closes: function() {
+            return closes;
+        },
+        hearing: function() {
+            const hearing = heard[0];
+            if(hearing === undefined) throw new Error('the world has bound nothing to hear');
+            return hearing;
+        },
+    };
+}
+
 Test.group('the Datagram in effect', function() {
     Test.case('is the one runWithDatagram handed the work, which Datagram asks', async function() {
-        const asked: DatagramBindOptionsInterface[] = [];
+        const asked: DatagramAdapterBindAddressInterface[] = [];
         const refusing: DatagramAdapterInterface = {
-            bind: async function(options = {}) {
-                asked.push(options);
-                return socketFailure('NotPermitted', 'the test binds no socket');
+            bind: async function(address) {
+                asked.push(address);
+                return { outcome: 'Failure', code: 'EPERM', message: 'the test binds no socket' };
             },
         };
         Assert.same(currentDatagram(), DatagramNativeAdapter);
         const bound = await runWithDatagram(refusing, function() {
-            return Datagram.bind({ broadcast: true, sendOnly: true });
+            return Datagram.bind({ family: 'IpV6', port: 6001, broadcast: true, sendOnly: true });
         });
-        Assert.has(bound, { outcome: 'Failure', failure: 'NotPermitted' });
-        Assert.equal(asked, [{ broadcast: true, sendOnly: true }]);
+        Assert.failed(bound, { message: 'cannot bind [::]:6001: permission denied (EPERM)' });
+        Assert.equal(bound.failure, 'NotPermitted');
+        Assert.equal(asked, [{ family: 'IpV6', host: undefined, port: 6001 }]);
         Assert.same(currentDatagram(), DatagramNativeAdapter);
+    });
+
+    Test.case('holds and receives what its world tells, and keeps the failure the world says', async function() {
+        const world = pretendWorld();
+        await runWithDatagram(world.datagram, async function() {
+            const socket = requireSuccessOutcome(await Datagram.bind()).socket;
+            Assert.equal(socket.port, 5353);
+            world.hearing().onDatagram?.(utf8ToBytes('one'), { host: '192.0.2.8', port: 7 });
+            world.hearing().onDatagram?.(utf8ToBytes('two'), { host: '192.0.2.9', port: 8 });
+            const first = requireSuccessOutcome(await socket.receive());
+            const second = requireSuccessOutcome(await socket.receive());
+            Assert.equal([bytesToUtf8(first.bytes), bytesToUtf8(second.bytes)], ['one', 'two']);
+            Assert.equal(second.from, { host: '192.0.2.9', port: 8 });
+            Assert.succeeded(await socket.send(utf8ToBytes('reply'), second.from));
+            Assert.equal(world.sent, [{ text: 'reply', to: '192.0.2.9:8' }]);
+
+            const waiting = socket.receive();
+            world.hearing().onFailure({ outcome: 'Failure', code: 'ENETDOWN', message: 'the network went down' });
+            const failed = await waiting;
+            Assert.failed(failed, { message: 'the datagram socket on 192.0.2.7:5353 failed: failed (ENETDOWN)' });
+            Assert.equal(failed.failure, 'NetworkUnreachable');
+            Assert.equal(await socket.send(utf8ToBytes('late'), second.from), failed);
+            await socket.close();
+            await socket.close();
+            Assert.equal(world.closes(), 1);
+        });
+        Assert.equal(world.asked, [{ family: 'IpV4', host: undefined, port: 0 }]);
+    });
+
+    Test.case('closes the socket its world bound when broadcast cannot be enabled', async function() {
+        const world = pretendWorld(function() {
+            return { outcome: 'Failure', code: undefined, message: 'this world has no broadcast' };
+        });
+        const bound = await runWithDatagram(world.datagram, function() {
+            return Datagram.bind({ host: '192.0.2.7', broadcast: true });
+        });
+        Assert.failed(bound, { message: 'cannot enable broadcast on 192.0.2.7:0: this world has no broadcast' });
+        Assert.equal(bound.failure, 'Other');
+        Assert.equal(world.closes(), 1);
     });
 });

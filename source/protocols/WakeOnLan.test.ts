@@ -3,8 +3,8 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import {
     Datagram,
+    type DatagramAdapterBindAddressInterface,
     type DatagramAdapterInterface,
-    type DatagramBindOptionsInterface,
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
 import {
@@ -130,21 +130,23 @@ Test.case(
             },
         };
         const sent: { readonly host: string; readonly port: number; readonly bytes: number[] }[] = [];
-        const bound: DatagramBindOptionsInterface[] = [];
+        const bound: (DatagramAdapterBindAddressInterface & { readonly hearsDatagrams: boolean })[] = [];
+        let broadcastsEnabled = 0;
         let closed = 0;
         const datagram: DatagramAdapterInterface = {
-            bind: async function(options = {}) {
-                bound.push(options);
+            bind: async function(address, hearing) {
+                bound.push({ ...address, hearsDatagrams: hearing.onDatagram !== undefined });
                 return {
                     outcome: 'Success',
                     socket: {
-                        port: 50_000,
+                        address: { host: '0.0.0.0', port: 50_000 },
                         send: async function(bytes, to) {
                             sent.push({ host: to.host, port: to.port, bytes: [...bytes] });
                             return { outcome: 'Success' };
                         },
-                        receive: async function() {
-                            throw new Error('a wake receives nothing');
+                        enableBroadcast: function() {
+                            broadcastsEnabled++;
+                            return { outcome: 'Success' };
                         },
                         close: async function() {
                             closed++;
@@ -159,7 +161,8 @@ Test.case(
             });
         });
         Assert.equal(result, { sentTo: ['255.255.255.255', '192.168.1.255', '10.10.255.255'], failures: [] });
-        Assert.equal(bound, [{ broadcast: true, sendOnly: true }]);
+        Assert.equal(bound, [{ family: 'IpV4', host: undefined, port: 0, hearsDatagrams: false }]);
+        Assert.equal(broadcastsEnabled, 1);
         const packet = [...wakeOnLanMagicPacket('a0:d0:5b:d6:73:e2')];
         Assert.equal(sent, [
             { host: '255.255.255.255', port: 9, bytes: packet },
