@@ -531,6 +531,15 @@ Test.group('the zone a formatter writes for', function() {
         });
     });
 
+    Test.case('writes every format of formatDate in a zone handed in, where no run holds one', function() {
+        Assert.equal(formatDate(evening, 'DateFull', 'en', 'Asia/Tokyo'), 'January 16, 2025');
+        Assert.equal(formatDate(evening, 'DateIso8601', 'en', 'Asia/Tokyo'), '2025-01-16');
+        Assert.equal(formatDate(evening, 'DateTimeCompact', 'en', 'Asia/Tokyo'), 'Jan 16, 2025, 5:00 AM');
+        Assert.equal(formatDate(evening, 'TimeOnly', 'en', 'Asia/Tokyo'), '5:00 AM');
+        Assert.equal(formatDate(evening, 'TimeHourCompact', 'en', 'Asia/Tokyo'), '5am');
+        Assert.equal(formatDate(evening, 'DateFull', 'en'), 'January 15, 2025');
+    });
+
     Test.case('keeps the machine formats in UTC unless handed a zone', function() {
         runWithTimeZone(timeZoneFixedAdapter('Asia/Tokyo'), function() {
             Assert.equal(dateIso8601(evening), '2025-01-15');

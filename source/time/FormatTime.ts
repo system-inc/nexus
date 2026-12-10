@@ -746,50 +746,57 @@ function hourInTimeZone(date: Date, timeZone: string): number {
 }
 
 /*
- * Format a date based on the format type and locale, for a person to read, so every format is in
- * the zone in effect, the ISO ones too: a reader's date beside a UTC date would read as two days.
+ * Format a date based on the format type and locale, for a person to read, in `timeZone` or the zone
+ * in effect, so every format is in the reader's zone, the ISO ones too: a reader's date beside a UTC
+ * date would read as two days. A page hands the zone in where it must write the zone its server
+ * wrote until it mounts, since a browser has no run to hold one.
  */
-export function formatDate(date: Date, format: TimeFormatType, localeCode: string): string {
+export function formatDate(
+    date: Date,
+    format: TimeFormatType,
+    localeCode: string,
+    timeZone: string = TimeZone.current(),
+): string {
     switch(format) {
         // Date only
         case 'DateIso8601':
-            return dateIso8601(date, TimeZone.current());
+            return dateIso8601(date, timeZone);
         case 'DateFull':
-            return dateFull(date, localeCode);
+            return dateFull(date, localeCode, timeZone);
         case 'DateCompact':
-            return dateCompact(date, localeCode);
+            return dateCompact(date, localeCode, timeZone);
         case 'DateWeekday':
-            return dateWeekday(date, localeCode);
+            return dateWeekday(date, localeCode, timeZone);
         case 'DateWeekdayCompact':
-            return dateWeekdayCompact(date, localeCode);
+            return dateWeekdayCompact(date, localeCode, timeZone);
         case 'DateMonthYear':
-            return dateMonthYear(date, localeCode);
+            return dateMonthYear(date, localeCode, timeZone);
         case 'DateTodayYesterdayOrDate':
-            return dateTodayYesterdayOrDate(date, localeCode);
+            return dateTodayYesterdayOrDate(date, localeCode, timeZone);
         case 'DateTimeIfTodayOrDate':
-            return dateTimeIfTodayOrDate(date, localeCode);
+            return dateTimeIfTodayOrDate(date, localeCode, timeZone);
 
         // Date and time
         case 'DateTimeIso8601':
-            return dateTimeIso8601(date, localeCode, TimeZone.current());
+            return dateTimeIso8601(date, localeCode, timeZone);
         case 'DateTimeWeekday':
-            return dateTimeWeekday(date, localeCode);
+            return dateTimeWeekday(date, localeCode, timeZone);
         case 'DateTimeFull':
-            return dateTimeFull(date, localeCode);
+            return dateTimeFull(date, localeCode, timeZone);
         case 'DateTimeCompact':
-            return dateTimeCompact(date, localeCode);
+            return dateTimeCompact(date, localeCode, timeZone);
         case 'DateTimeAtTime':
-            return dateTimeAtTime(date, localeCode);
+            return dateTimeAtTime(date, localeCode, timeZone);
         case 'DateTimeTodayOrYesterday':
-            return dateTimeTodayOrYesterday(date, localeCode);
+            return dateTimeTodayOrYesterday(date, localeCode, timeZone);
 
         // Time only
         case 'TimeOnly':
-            return timeOnly(date, localeCode);
+            return timeOnly(date, localeCode, timeZone);
         case 'TimeOnlyWithSecondsAndZone':
-            return timeOnlyWithSecondsAndZone(date, localeCode);
+            return timeOnlyWithSecondsAndZone(date, localeCode, timeZone);
         case 'TimeHourCompact':
-            return timeHourCompact(hourInTimeZone(date, TimeZone.current()));
+            return timeHourCompact(hourInTimeZone(date, timeZone));
 
         // Live-updating formats
         case 'TimeFromNow':
@@ -797,7 +804,7 @@ export function formatDate(date: Date, format: TimeFormatType, localeCode: strin
         case 'TimeFromNowAbbreviated':
             return timeFromNow(date.getTime(), true, localeCode);
         case 'TimeFromNowCasual':
-            return timeFromNowCasual(date, TimeZone.current());
+            return timeFromNowCasual(date, timeZone);
         case 'TimeDuration':
             return timeDuration(Clock.nowInMilliseconds() - date.getTime());
     }
