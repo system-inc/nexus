@@ -228,7 +228,7 @@ Test.group('runWithProcess', function() {
 
     Test.case('reads and sets the environment variables of the process in effect, and only that one', function() {
         const standIn = standInProcess();
-        const before = process.env.HOME;
+        const before = processEnvironmentVariable('HOME');
 
         const answered = runWithProcess(standIn, function() {
             const home = processEnvironmentVariable('HOME');
@@ -257,7 +257,7 @@ Test.group('runWithProcess', function() {
 
     Test.case('a case sets a variable on the process in effect, and puts it back there', function(testContext) {
         const standIn = standInProcess();
-        const before = process.env.HOME;
+        const before = processEnvironmentVariable('HOME');
         // Registered before the changes, so it runs after they are put back, the latest undone first.
         testContext.afterTest(function() {
             Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/stand-in' });
@@ -269,7 +269,7 @@ Test.group('runWithProcess', function() {
         });
 
         Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/elsewhere', STAND_IN_ONLY: 'set' });
-        Assert.equal(process.env.HOME, before);
+        Assert.equal(processEnvironmentVariable('HOME'), before);
     });
 });
 

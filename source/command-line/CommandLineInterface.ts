@@ -11,7 +11,7 @@ import {
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
+import { exitProcessWithError, isProcessEntryPoint, processEnvironmentVariable } from '@nexus/source/system/Process';
 import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
 import { endProgram } from '@nexus/source/system/ProgramEnding';
 import { armProgramStopSignalsForHeldChildren, programStopping } from '@nexus/source/system/ProgramStopSignals';
@@ -169,7 +169,7 @@ export abstract class CommandLineInterface {
      * that does not exist.
      */
     get identifier(): string {
-        return process.env.COMMAND_LINE_INTERFACE_IDENTIFIER ?? this.title.toLowerCase();
+        return processEnvironmentVariable('COMMAND_LINE_INTERFACE_IDENTIFIER') ?? this.title.toLowerCase();
     }
 
     /*

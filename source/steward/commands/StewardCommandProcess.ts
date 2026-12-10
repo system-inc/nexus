@@ -13,7 +13,7 @@ import type {
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
 import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { Machine } from '@nexus/source/system/Machine';
-import { processWorkingDirectory } from '@nexus/source/system/Process';
+import { processEnvironmentVariable, processWorkingDirectory } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
@@ -102,7 +102,7 @@ export function fromProcess(): StewardEnvironmentInterface {
             cores: () => Machine.processorCount(),
         },
         tools: {
-            find: (name) => Program.findOnPath(name, process.env.PATH),
+            find: (name) => Program.findOnPath(name, processEnvironmentVariable('PATH')),
             run: runToolCommand,
         },
         crashes: { listen: listenForCrashes },

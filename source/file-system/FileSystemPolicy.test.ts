@@ -19,7 +19,7 @@ import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSys
 import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
 import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
-import { processWorkingDirectory } from '@nexus/source/system/Process';
+import { processEnvironmentVariable, processWorkingDirectory } from '@nexus/source/system/Process';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -178,7 +178,7 @@ Test.group('FileSystemPolicy', function() {
 
         Test.case('writes a path in the home directory with ~', function(testContext) {
             const places = sealedPlaces(testContext);
-            const home = Assert.exists(process.env.HOME);
+            const home = Assert.exists(processEnvironmentVariable('HOME'));
 
             runSealed(places, 'Report', function() {
                 Assert.true(File.missing(Path.join(home, '.gitconfig')));

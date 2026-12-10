@@ -7,7 +7,12 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
+import {
+    currentProcess,
+    processEnvironmentVariable,
+    type ProcessInterface,
+    runWithProcess,
+} from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 import { Git } from '@nexus/source/version-control/Git';
 import {
@@ -170,8 +175,8 @@ Test.group('sealGitForTestCase', function() {
 
         sealGitForTestCase(testContext, { identity: { name: 'Case', email: 'case@example.com' } });
 
-        Assert.equal(process.env.GIT_DIR, undefined);
-        Assert.equal(process.env.GIT_CONFIG_GLOBAL, '/dev/null');
+        Assert.equal(processEnvironmentVariable('GIT_DIR'), undefined);
+        Assert.equal(processEnvironmentVariable('GIT_CONFIG_GLOBAL'), '/dev/null');
         requireSuccessOutcome(Git.run(['init', '--quiet'], { directory }));
         requireSuccessOutcome(Git.run(['commit', '--quiet', '--allow-empty', '--message', 'case'], { directory }));
         const author = Git.run(['log', '--format=%an <%ae>'], { directory });

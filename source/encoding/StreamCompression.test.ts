@@ -20,6 +20,7 @@ import { FileStream } from '@nexus/source/file-system/FileStream';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
 import { randomBytes } from '@nexus/source/security/Random';
+import { processEnvironmentVariable } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestRandom } from '@nexus/source/testing/TestRandom';
@@ -152,7 +153,8 @@ function unevenThreads(failAt?: number): {
 
 // The zstd command, found on the PATH or in Homebrew's bin, or undefined on a machine without it.
 const zstdCommand =
-    Program.findOnPath('zstd', process.env.PATH) ?? Program.findOnPath('zstd', '/opt/homebrew/bin:/usr/local/bin');
+    Program.findOnPath('zstd', processEnvironmentVariable('PATH')) ??
+    Program.findOnPath('zstd', '/opt/homebrew/bin:/usr/local/bin');
 
 Test.group('StreamCompression', function() {
     Test.case('pieces and callback endpoints read and write without touching any file capability', async function() {

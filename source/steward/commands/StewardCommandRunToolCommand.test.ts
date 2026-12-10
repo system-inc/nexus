@@ -8,7 +8,7 @@ import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
-import { processWorkingDirectory } from '@nexus/source/system/Process';
+import { processWorkingDirectory, setProcessEnvironmentVariable } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs node with a script as a tool would be run, and waits for its output to end.
@@ -34,7 +34,7 @@ async function runNode(
 }
 
 Test.case("a tool sees exactly the variables it is handed, and none of the steward's own", async function() {
-    process.env.STEWARD_TEST_PARENT_ONLY = 'parent';
+    setProcessEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', 'parent');
     try {
         const ran = await runNode(
             'process.stdout.write(String(process.env.GIVEN) + "," + String(process.env.STEWARD_TEST_PARENT_ONLY))',
@@ -44,7 +44,7 @@ Test.case("a tool sees exactly the variables it is handed, and none of the stewa
         Assert.equal(ran, { code: 0, standardOutput: 'a=b,undefined', standardError: '' });
     }
     finally {
-        delete process.env.STEWARD_TEST_PARENT_ONLY;
+        setProcessEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', undefined);
     }
 });
 
