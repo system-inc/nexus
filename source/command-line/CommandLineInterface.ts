@@ -16,6 +16,7 @@ import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system
 import { endProgram } from '@nexus/source/system/ProgramEnding';
 import { armProgramStopSignalsForHeldChildren, programStopping } from '@nexus/source/system/ProgramStopSignals';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
@@ -93,10 +94,10 @@ export const ProcessCommandLineInterfaceSystem: CommandLineInterfaceSystemInterf
         return process.argv.slice(2);
     },
     writeOutput: function(text) {
-        console.log(text);
+        StandardOutput.writeLine(text);
     },
     writeError: function(text) {
-        console.error(text);
+        StandardError.writeLine(text);
     },
     exit: function(code) {
         process.exit(code);
@@ -596,11 +597,11 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
             const report = unhandledReport(error);
             const stopping = programStopping();
             if(stopping !== undefined) {
-                console.error(report.text);
+                StandardError.writeLine(report.text);
                 return stopping;
             }
             // A failure keeps the line every command line has printed for one, `Error: ` and its message.
-            console.error(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
+            StandardError.writeLine(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
             return endProgram(report.exitCode);
         },
     );

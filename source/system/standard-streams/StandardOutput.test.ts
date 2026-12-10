@@ -138,3 +138,31 @@ Test.group('runWithStandardOutput and runWithStandardError', function() {
         Assert.same(currentStandardError(), NativeStandardError);
     });
 });
+
+Test.group('a reader that leaves early', function() {
+    Test.case('ends the writer as console.log would, rather than spinning on a closed pipe', function() {
+        // Every line after the reader leaves fails with `EPIPE`; standard error is the same pipe, as `2>&1` makes it.
+        const outputModule = Path.join(import.meta.dirname, 'StandardOutput.ts');
+        const script =
+            `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
+            "for(let index = 0; index < 100000; index++) StandardOutput.writeLine('line ' + String(index));\n";
+        const child = [
+            process.execPath,
+            '--import',
+            'tsx',
+            '--import',
+            enterNodeEnvironment,
+            '--input-type=module',
+            '--eval',
+            script,
+        ]
+            .map(function(word) {
+                return `'${word.replaceAll("'", "'\\''")}'`;
+            })
+            .join(' ');
+        const result = Program.run('/bin/sh', ['-c', `${child} 2>&1 | head -1`], { timeoutInMilliseconds: 30_000 });
+
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, 'line 0\n');
+    });
+});

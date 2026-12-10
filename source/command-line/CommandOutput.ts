@@ -23,6 +23,7 @@
 // Dependencies - Nexus
 import { TerminalColor, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { timeFromNow } from '@nexus/source/time/FormatTime';
 
 // The space between table columns.
@@ -71,7 +72,7 @@ export function commandLineInterfaceSectionText(title: string): string {
 
 // Writes a section heading to the console.
 export function commandLineInterfaceSection(title: string): void {
-    console.log(commandLineInterfaceSectionText(title));
+    StandardOutput.writeLine(commandLineInterfaceSectionText(title));
 }
 
 // A plain horizontal rule after a blank line, for separating blocks that do not each need a title.
@@ -81,7 +82,7 @@ export function commandLineInterfaceDividerText(): string {
 
 // Writes a divider to the console.
 export function commandLineInterfaceDivider(): void {
-    console.log(commandLineInterfaceDividerText());
+    StandardOutput.writeLine(commandLineInterfaceDividerText());
 }
 
 /**
@@ -95,7 +96,7 @@ export function commandLineInterfaceSubsectionText(title: string, count?: number
 
 // Writes a subsection heading to the console.
 export function commandLineInterfaceSubsection(title: string, count?: number): void {
-    console.log(commandLineInterfaceSubsectionText(title, count));
+    StandardOutput.writeLine(commandLineInterfaceSubsectionText(title, count));
 }
 
 /**
@@ -237,7 +238,7 @@ export function commandLineInterfaceJsonText(value: unknown): string {
 
 // Writes a value's JSON to the console.
 export function commandLineInterfaceJson(value: unknown): void {
-    console.log(commandLineInterfaceJsonText(value));
+    StandardOutput.writeLine(commandLineInterfaceJsonText(value));
 }
 
 // How long ago a moment was, compact ("3h"), or empty when there is no moment to measure

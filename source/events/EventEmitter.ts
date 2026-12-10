@@ -1,5 +1,6 @@
 // Dependencies - Nexus
 import { reportIfBug } from '@nexus/source/errors/Bug';
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 
 /**
  * A handler stored in the emitter's internal map after its event-specific
@@ -81,7 +82,7 @@ export class EventEmitter<T extends EventMapType = Record<string, unknown>> {
         this.reportError =
             options?.reportError ??
             function(message, error) {
-                console.error(message, error);
+                StandardError.writeValues(message, error);
             };
         if(
             options?.listenerLimit !== undefined &&

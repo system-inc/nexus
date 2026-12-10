@@ -1,4 +1,5 @@
 // Dependencies - Nexus
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';
 
@@ -43,7 +44,7 @@ export class BatchingQueue<T> {
         // unhandled promise rejection.
         if(result instanceof Promise) {
             result.catch(function(error: unknown) {
-                console.error('[BatchingQueue] onFlush rejected:', error);
+                StandardError.writeValues('[BatchingQueue] onFlush rejected:', error);
             });
         }
     }

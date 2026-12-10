@@ -92,7 +92,12 @@ export function recordIfBug(error: unknown, record: (bug: Error) => void): boole
     return true;
 }
 
-// Where reportIfBug writes a bug: the console's error stream, which a server's log and a browser's console both read.
+/*
+ * Where reportIfBug writes a bug: the console's error stream, which a server's log and a browser's console both read.
+ * It stays console rather than the StandardError door because every pure module imports this file for isBug and
+ * rethrowIfBug, and the door would make each of them reach outside the program; reportIfBug moves to a module of its
+ * own, where it can write through the door.
+ */
 function writeBugToConsole(text: string): void {
     console.error(text);
 }

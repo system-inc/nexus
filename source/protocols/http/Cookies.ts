@@ -23,6 +23,7 @@ import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/
 import { decryptData } from '@nexus/source/security/cryptography/Decryption';
 import { encryptData } from '@nexus/source/security/cryptography/Encryption';
 import type { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 
 // Reads a cookie's value, answering undefined for a value it can't read.
 export type CookieParserType<T> = (cookieValue: string) => T | undefined;
@@ -64,7 +65,7 @@ function parsedCookie<T>(name: string, cookie: string, parser: CookieParserType<
     }
     catch(error) {
         rethrowIfBug(error);
-        console.error(`Error parsing cookie ${name}: `, error);
+        StandardError.writeValues(`Error parsing cookie ${name}: `, error);
         return undefined;
     }
 }
@@ -124,7 +125,7 @@ export const Cookies = {
             // on up. A cookie that decrypts but will not parse is our own bad data, which is why the parse failure
             // logs as an error instead.
             rethrowIfBug(error);
-            console.warn(`Error decrypting ${name} cookie: `, error);
+            StandardError.writeValues(`Error decrypting ${name} cookie: `, error);
         }
 
         if(!cookie) {

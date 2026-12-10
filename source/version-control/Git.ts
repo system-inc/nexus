@@ -18,6 +18,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { currentProcess, processWorkingDirectory } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 
 export interface GitRunOptionsInterface {
     // The directory git runs in, and finds its repository from. Absent is this process's working directory.
@@ -324,7 +325,7 @@ export function getChangedFiles(root: string): string[] {
          */
         for(const failure of [changed, staged, untracked]) {
             if(!failure.ok) {
-                console.warn(
+                StandardError.writeLine(
                     `getChangedFiles: git failed in ${directory}, ` +
                         `results may be incomplete: ${failure.stderr || 'no stderr'}`,
                 );

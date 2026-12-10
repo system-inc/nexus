@@ -15,22 +15,45 @@ import type { StandardOutputInterface } from '@nexus/source/system/standard-stre
 // Standard output's descriptor.
 const standardOutputDescriptor = 1;
 
+// The streams whose write errors are already heard.
+const streamsHeard = new WeakSet<NodeJS.WriteStream>();
+
+/*
+ * Hears stream's write errors and lets them go, as console.log does with its own. A reader that leaves early, as
+ * `| head` does, answers the next write with `EPIPE`; unheard, that is an uncaught error, which the bug boundary
+ * reports on standard error, which in `2>&1` is the same closed pipe, which fails again, forever. So a program that
+ * prints keeps running as it did when it printed through console, its output going nowhere once the reader has gone.
+ */
+export function hearWriteErrors(stream: NodeJS.WriteStream): void {
+    if(streamsHeard.has(stream)) {
+        return;
+    }
+    streamsHeard.add(stream);
+    stream.on('error', function() {
+        // A write error on standard output or error has no one left to tell; console lets it go the same way.
+    });
+}
+
 // Whether console.log would color what it describes on this stream: a terminal that shows more than two colors.
 export function streamShowsColors(stream: NodeJS.WriteStream): boolean {
     return stream.isTTY && (typeof stream.getColorDepth === 'function' ? stream.getColorDepth() > 2 : true);
 }
 
+// Writes content to standard output, its write errors heard.
+function writeOut(content: string | Uint8Array): void {
+    hearWriteErrors(process.stdout);
+    process.stdout.write(content);
+}
+
 export const NativeStandardOutput: StandardOutputInterface = {
     write: function(content) {
-        process.stdout.write(content);
+        writeOut(content);
     },
     writeLine: function(text = '') {
-        process.stdout.write(`${text}\n`);
+        writeOut(`${text}\n`);
     },
     writeValues: function(...values) {
-        process.stdout.write(
-            `${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stdout) }, ...values)}\n`,
-        );
+        writeOut(`${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stdout) }, ...values)}\n`);
     },
     writeNow: function(content) {
         const written = FileDescriptor.write(standardOutputDescriptor, content);

@@ -9,23 +9,27 @@ import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
-import { streamShowsColors } from '@nexus/source/system/standard-streams/NativeStandardOutput';
+import { hearWriteErrors, streamShowsColors } from '@nexus/source/system/standard-streams/NativeStandardOutput';
 import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
 
 // Standard error's descriptor.
 const standardErrorDescriptor = 2;
 
+// Writes content to standard error, its write errors heard (see hearWriteErrors).
+function writeError(content: string | Uint8Array): void {
+    hearWriteErrors(process.stderr);
+    process.stderr.write(content);
+}
+
 export const NativeStandardError: StandardErrorInterface = {
     write: function(content) {
-        process.stderr.write(content);
+        writeError(content);
     },
     writeLine: function(text = '') {
-        process.stderr.write(`${text}\n`);
+        writeError(`${text}\n`);
     },
     writeValues: function(...values) {
-        process.stderr.write(
-            `${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stderr) }, ...values)}\n`,
-        );
+        writeError(`${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stderr) }, ...values)}\n`);
     },
     isTerminal: function() {
         return FileDescriptor.isTerminal(standardErrorDescriptor);

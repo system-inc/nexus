@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+
 function stripHopByHopHeaders(headers: Headers) {
     const hopHeaders = [
         'connection',
@@ -26,7 +29,7 @@ function warnKey(key: string, warn: boolean, writeWarning: (message: string) => 
 
 // Writes a warning to the console.
 function consoleWarning(message: string): void {
-    console.warn(message);
+    StandardError.writeLine(message);
 }
 
 /**

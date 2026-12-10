@@ -2,6 +2,7 @@
 import { bytesToBase64, bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
 import { DynamicBuffer } from '@nexus/source/streams/DynamicBuffer';
+import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 
 export async function readableStreamToBase64(readableStream: ReadableStream<Uint8Array>): Promise<string> {
     // Collect the stream chunks into a buffer
@@ -30,7 +31,7 @@ export function transformJsonToBytes<JsonType>() {
 
 // Writes the bytes a stream ended with that made no whole frame to the console.
 function consoleLeftOver(message: string, leftOverLength: number): void {
-    console.error(message, leftOverLength);
+    StandardError.writeValues(message, leftOverLength);
 }
 
 /**
