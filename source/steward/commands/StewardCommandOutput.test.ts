@@ -12,8 +12,8 @@ import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Process } from '@nexus/source/system/Process';
-import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
+import { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 
 // A guard over one joined log, as a runner that reads both streams as one sees it.
 function joinedGuard(): { readonly log: MemorySynchronousByteWriter; readonly guard: LineGuard } {

@@ -55,8 +55,8 @@ const pureFiles = [
     'source/time/Cron.ts',
     'source/time/ParseTime.ts',
     'source/time/QueryDate.ts',
+    'source/time/TimeFormatType.ts',
     'source/time/TimeInterval.ts',
-    'source/time/types/TimeFormatType.ts',
 ];
 
 /*

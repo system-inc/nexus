@@ -6,8 +6,8 @@
 
 // Dependencies - Nexus
 import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
-import type { ClockTimersInterface } from '@nexus/source/time/clock/ClockTimers';
-import { scheduleOnTimers } from '@nexus/source/time/clock/ClockTimers';
+import type { ClockTimersInterface } from '@nexus/source/time/clock/clock-native-adapter/ClockTimers';
+import { scheduleOnTimers } from '@nexus/source/time/clock/clock-native-adapter/ClockTimers';
 
 // The platform's own timers.
 export const ClockNativeTimers: ClockTimersInterface<ReturnType<typeof setTimeout>> = {

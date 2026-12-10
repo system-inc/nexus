@@ -65,8 +65,8 @@ import {
     startedJson,
 } from '@nexus/source/steward/tests/StewardTestReportJson';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
-import type { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
+import type { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 import type { TreeEntryFixtureInterface } from '@nexus/source/version-control/tests/GitFixtures';
 import {
     commitTextOfTree,

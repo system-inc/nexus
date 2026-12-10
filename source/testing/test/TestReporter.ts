@@ -8,7 +8,7 @@
  *
  * Name it beside a reporter for people, each with its destination:
  *     node --import tsx --test --test-reporter=spec --test-reporter-destination=stdout \
- *         --test-reporter=./source/testing/TestReporter.ts --test-reporter-destination=<file> <test files>
+ *         --test-reporter=./source/testing/test/TestReporter.ts --test-reporter-destination=<file> <test files>
  */
 
 // Dependencies - Node

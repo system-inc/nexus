@@ -1,7 +1,7 @@
 /*
  * The house's way to write a test: `Test`, its groups, cases and four hooks, with node:test as the engine underneath.
- * Every file that imports it is sealed: when the file ends, it fails if it held no test case, or if it left a handle open, an
- * environment variable changed or a file written beside itself (see TestSeal.ts).
+ * Every file that imports it is sealed: when the file ends, it fails if it held no test case, or if it left a handle
+ * open, an environment variable changed or a file written beside itself (see test/TestSeal.ts).
  *
  * Its file system seal covers only file access through nexus's file-system module (source/file-system/), and only in
  * report mode. Each case and its per-case hooks run against the file system in effect, scoped (see
@@ -58,14 +58,18 @@ import { RandomTestAdapter } from '@nexus/source/security/random/RandomTestAdapt
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
-import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
-import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
-import { TestConcurrentCasesName } from '@nexus/source/testing/TestReporter';
-import { takeTestSealSnapshot, testSealLeaks } from '@nexus/source/testing/TestSeal';
-import { installTestTripwires, testTripwiresMode, TestTripwiresVariable } from '@nexus/source/testing/TestTripwires';
+import { TestBenchmark } from '@nexus/source/testing/test/TestBenchmark';
+import { TestConcurrentCasesName } from '@nexus/source/testing/test/TestReporter';
+import { takeTestSealSnapshot, testSealLeaks } from '@nexus/source/testing/test/TestSeal';
+import {
+    installTestTripwires,
+    testTripwiresMode,
+    TestTripwiresVariable,
+} from '@nexus/source/testing/test/TestTripwires';
 import { runWithClock } from '@nexus/source/time/Clock';
+import { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 
 // How a test case may be run differently. Nothing else is offered until a real test needs it.
 export interface TestCaseOptionsInterface {
@@ -376,7 +380,7 @@ interface RunningTestInterface {
 const runningTest = new AsynchronousContext<RunningTestInterface>();
 
 /*
- * The tripwires on Date.now, Math.random, setTimeout and setInterval (TestTripwires.ts), laid only when
+ * The tripwires on Date.now, Math.random, setTimeout and setInterval (test/TestTripwires.ts), laid only when
  * NEXUS_TEST_TRIPWIRES asks for them, Throw or Record, and tripping only inside a running case. Off, no global is
  * touched.
  */

@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import { arrayFromLength } from '@nexus/source/collections/Array';
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
-import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 import { Assert } from '@nexus/source/errors/Assert';
+import { nextEventLoopTurn } from '@nexus/source/testing/NextEventLoopTurn';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('CountingSemaphore', function() {

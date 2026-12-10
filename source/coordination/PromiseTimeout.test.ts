@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { promiseWithTimeout } from '@nexus/source/coordination/PromiseTimeout';
-import { neverResolves } from '@nexus/source/coordination/testing/NeverResolves';
 import { Assert } from '@nexus/source/errors/Assert';
+import { neverResolves } from '@nexus/source/testing/NeverResolves';
 import { Test } from '@nexus/source/testing/Test';
 
 // How many timers the process holds open now, read from the process itself rather than from a patched setTimeout.

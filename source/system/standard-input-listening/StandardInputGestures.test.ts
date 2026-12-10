@@ -11,8 +11,8 @@ import type {
 import { parseStandardInput } from '@nexus/source/system/StandardInputEvents';
 import type { StandardInputGestureType } from '@nexus/source/system/standard-input-listening/StandardInputGestures';
 import { createStandardInputGestures } from '@nexus/source/system/standard-input-listening/StandardInputGestures';
-import type { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
+import type { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 
 const noModifierKeys: StandardInputModifierKeysInterface = { alt: false, control: false, shift: false, meta: false };
 

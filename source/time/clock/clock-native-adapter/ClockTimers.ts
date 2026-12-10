@@ -1,6 +1,6 @@
 /*
- * Runs work later on timers handed in: the platform's for ClockNativeAdapter, or a test's stand-in. It reaches no clock of
- * its own, so Clock.ts and ClockNativeAdapter.ts both build on it without importing each other.
+ * Runs work later on timers handed in: the platform's for ClockNativeAdapter, whose part it is, or a test's stand-in. It
+ * reaches no clock of its own.
  */
 
 // Dependencies - Nexus

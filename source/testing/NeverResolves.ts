@@ -1,7 +1,6 @@
 /*
- * Test support for the coordination primitives, which is why it sits beside them rather than
- * inside one of them. Same relationship as `NextEventLoopTurn.ts` in this folder: a shared test
- * helper, not a shared primitive, so no primitive imports it.
+ * A shared test helper, not a primitive: tests import it and no production module does. Same
+ * relationship as `NextEventLoopTurn.ts` in this folder.
  */
 
 /**

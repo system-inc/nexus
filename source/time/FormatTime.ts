@@ -18,9 +18,9 @@ import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 import { parseUtcTimestamp } from '@nexus/source/time/ParseTime';
+import type { TimeFormatType } from '@nexus/source/time/TimeFormatType';
 import type { TimeZoneCalendarDateInterface } from '@nexus/source/time/TimeZone';
 import { TimeZone } from '@nexus/source/time/TimeZone';
-import type { TimeFormatType } from '@nexus/source/time/types/TimeFormatType';
 
 // Module-level cache for Intl.RelativeTimeFormat instances
 const relativeTimeFormatterCache = new Map<string, Intl.RelativeTimeFormat>();

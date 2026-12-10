@@ -4,7 +4,6 @@
  */
 
 // Dependencies - Nexus
-import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 import { Assert } from '@nexus/source/errors/Assert';
 import { isBug } from '@nexus/source/errors/Bug';
 import { bestEffort, OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -12,6 +11,7 @@ import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { type LogLevelType, runWithLog } from '@nexus/source/log/Log';
 import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
+import { nextEventLoopTurn } from '@nexus/source/testing/NextEventLoopTurn';
 import { Test } from '@nexus/source/testing/Test';
 import { formatAsConsoleDoes } from '@nexus/source/text/ConsoleFormat';
 

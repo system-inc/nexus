@@ -22,7 +22,7 @@ import { decodeJson } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 
-const reporterPath = Path.join(import.meta.dirname, 'TestReporter.ts');
+const reporterPath = Path.join(import.meta.dirname, 'test', 'TestReporter.ts');
 const plantedRoot = requireSuccessOutcome(Directory.createTemporary('nexus-test-bootstrap-')).path;
 
 NodeTest.after(function() {

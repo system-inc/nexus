@@ -1,8 +1,7 @@
 /*
- * Test support for the coordination primitives, which is why it sits beside them rather than
- * inside one of them. The primitives themselves import nothing, so that a failing semaphore test
- * is a fact about the semaphore and not about whatever it borrowed to observe itself. A shared
- * test helper is a different relationship from a shared primitive, and this folder draws that line.
+ * A shared test helper, not a primitive: tests import it and no production module does, so a
+ * failing semaphore test is a fact about the semaphore and not about whatever it borrowed to
+ * observe itself.
  */
 
 /**

@@ -20,8 +20,8 @@ import type { ReadObjectInterface } from '@nexus/source/steward/report/StewardRe
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { ReadReportType } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
-import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // How long a test waits on something the skeleton should end on its own, so a skeleton that never ends it fails the

@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import { neverResolves } from '@nexus/source/coordination/testing/NeverResolves';
-import { nextEventLoopTurn } from '@nexus/source/coordination/testing/NextEventLoopTurn';
 import { Assert } from '@nexus/source/errors/Assert';
+import { neverResolves } from '@nexus/source/testing/NeverResolves';
+import { nextEventLoopTurn } from '@nexus/source/testing/NextEventLoopTurn';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('neverResolves', function() {

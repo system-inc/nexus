@@ -26,9 +26,9 @@ import {
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import { currentProgram } from '@nexus/source/system/Program';
-import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
 import { currentClock, runWithClock } from '@nexus/source/time/Clock';
+import { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 
 // Nexus's root, the directory above source/, which `@nexus/*` names.

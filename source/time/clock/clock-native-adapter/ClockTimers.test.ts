@@ -3,7 +3,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
-import { scheduleOnTimers } from '@nexus/source/time/clock/ClockTimers';
+import { scheduleOnTimers } from '@nexus/source/time/clock/clock-native-adapter/ClockTimers';
 
 Test.group('scheduleOnTimers', function() {
     Test.case("schedules on timers that answer a number with no unref, as a browser's do", function() {

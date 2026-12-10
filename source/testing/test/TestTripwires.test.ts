@@ -22,10 +22,10 @@ import {
     testTripwiresMode,
     type TestTripwiresModeType,
     TestTripwiresVariable,
-} from '@nexus/source/testing/TestTripwires';
+} from '@nexus/source/testing/test/TestTripwires';
 
 // The Test module, by its path, for a child test file to import.
-const testModule = Path.join(import.meta.dirname, 'Test.ts');
+const testModule = Path.join(import.meta.dirname, '..', 'Test.ts');
 
 // What a child test file wrote: each line it reported, after its `reported ` mark, and each line a tripwire wrote.
 interface ChildTestFileRunInterface {

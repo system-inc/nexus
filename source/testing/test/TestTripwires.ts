@@ -50,7 +50,7 @@ const passingCallerPatterns: readonly RegExp[] = [
     /\/node_modules\//u,
     /\/nexus\/source\/.*\/[^/]*Adapter\.ts$/u,
     /\/nexus\/source\/.*\/Native[^/]*\.ts$/u,
-    /\/nexus\/source\/testing\/TestTripwires\.ts$/u,
+    /\/nexus\/source\/testing\/test\/TestTripwires\.ts$/u,
 ];
 
 // The file, line and column of the code that called wrapper, or undefined when the stack names none.

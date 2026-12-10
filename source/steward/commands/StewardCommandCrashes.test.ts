@@ -28,9 +28,9 @@ import {
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
-import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
+import { ClockManualAdapter } from '@nexus/source/time/clock/ClockManualAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 const scratch = new Scratch('steward-crashes-');
