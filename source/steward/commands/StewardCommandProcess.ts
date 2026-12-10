@@ -114,7 +114,7 @@ export function fromProcess(): StewardEnvironmentInterface {
 // reached the streams, so a runner reads the steward's own exit code and the whole report. A step still running past
 // the command's deadline is left behind: the process exits rather than waiting on it.
 export async function main(project: ProjectInterface): Promise<void> {
-    const code = await stewardCommandRun(project, process.argv.slice(2), fromProcess());
+    const code = await stewardCommandRun(project, Process.arguments(), fromProcess());
     await new Promise<void>(function(resolve) {
         process.stdout.write('', function() {
             resolve();

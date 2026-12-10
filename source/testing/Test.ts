@@ -466,7 +466,7 @@ function thrownAsError(thrown: unknown): Error {
  * anything, and that hook runs the file's own afterAll hooks and then looks for what the file left behind.
  */
 interface FileSealInterface {
-    // The file, as process.argv names it while the file loads.
+    // The file, as Process.scriptPath names it while the file loads.
     readonly testFile: string | undefined;
     // Its afterAll hooks outside every test group, run before its seal looks for leaks, so a handle a file closes in its
     // last hook counts as closed.
@@ -484,7 +484,7 @@ const fileSeals: FileSealInterface[] = [];
 const closedFileSeals = new Set<FileSealInterface>();
 let currentFileSeal: FileSealInterface | undefined;
 // What the process held when the last seal looked, so each leak is charged once, to the first file it shows after.
-let sealBaseline = takeTestSealSnapshot(process.argv[1]);
+let sealBaseline = takeTestSealSnapshot(Process.scriptPath());
 
 /*
  * Runs hooks last registered first, as a stack of finally blocks unwinds, so what a hook set up after another is torn
@@ -567,7 +567,7 @@ async function closeFileSeal(seal: FileSealInterface): Promise<void> {
 
 // The seal of the file loading now, made and hooked the first time the file registers anything.
 function fileSeal(): FileSealInterface {
-    const testFile = process.argv[1];
+    const testFile = Process.scriptPath();
     if(currentFileSeal !== undefined && currentFileSeal.testFile === testFile) {
         return currentFileSeal;
     }

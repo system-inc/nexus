@@ -1,7 +1,7 @@
 // What a project declares about its steward, and what Run reads from the process it runs in. A project's own
 // steward holds only its own steps and calls Run:
 //
-//     process.exitCode = await run(project, process.argv.slice(2), fromProcess());
+//     process.exitCode = await run(project, Process.arguments(), fromProcess());
 
 // Dependencies - Nexus
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';

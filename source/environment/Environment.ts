@@ -111,7 +111,10 @@ export interface EnvironmentHoldInterface {
     readonly answer: <Interface>(capability: string, select: EnvironmentCapabilitySelectType<Interface>) => Interface;
 }
 
-// The script this process was started to run, as a refusal names it, or a phrase saying there is none.
+/*
+ * The script this process was started to run, as a refusal names it, or a phrase saying there is none. Read from Node's
+ * own `process`, not Process, since the refusal is said when no environment is entered and Process has no answer.
+ */
 function programEntry(): string {
     return (typeof process === 'object' ? process.argv[1] : undefined) ?? 'a program with no entry script';
 }

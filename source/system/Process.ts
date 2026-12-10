@@ -1,13 +1,13 @@
 /*
- * This process, the program running as us: ending it, stopping it when asked, becoming another program, whether a
- * module is the program it was started to run, the runtime running it, whether another process is running, and its
- * working directory. Its environment variables are a capability of their own (environment/EnvironmentVariables.ts),
- * since a world with no process, as a Cloudflare Worker is, still has variables. The process is a capability, and
- * Process is how code reaches it: Process.end(exitCode), Process.workingDirectory(), Process.isRunning(id) and the rest
- * ask currentProcess(), the process runWithProcess handed the work, or the entered environment's (see
- * environment/Environment.ts), ProcessNativeAdapter (ProcessNativeAdapter.ts) in Node's, this process as Node runs it,
- * outside every run, so a test can run work that would end the process, or ask after one, against a process of its own
- * making.
+ * This process, the program running as us: ending it, stopping it when asked, becoming another program, the script and
+ * the arguments it was started with, whether a module is the program it was started to run, the runtime running it,
+ * whether another process is running, and its working directory. Its environment variables are a capability of their
+ * own (environment/EnvironmentVariables.ts), since a world with no process, as a Cloudflare Worker is, still has
+ * variables. The process is a capability, and Process is how code reaches it: Process.end(exitCode),
+ * Process.arguments(), Process.workingDirectory() and the rest ask currentProcess(), the process runWithProcess handed
+ * the work, or the entered environment's (see environment/Environment.ts), ProcessNativeAdapter
+ * (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every run, so a test can run work that
+ * would end the process, or ask after one, against a process of its own making.
  *
  * What is the same in every world lives here: the ending (process/ProcessEnding.ts) stops the children the process
  * holds and flushes its output before it exits, and the stop signals (process/ProcessStopSignals.ts) run the stop hooks
@@ -76,6 +76,14 @@ export interface ProcessAdapterInterface {
         programArguments: readonly string[],
         environmentVariables: EnvironmentVariablesType,
     ) => ProcessReplacementFailureInterface;
+    /*
+     * What this process was started with after its runtime and its script, in the order given: a fresh list each time
+     * it is asked. A world with no process, as a Cloudflare Worker or a page is, has no arguments to answer.
+     */
+    readonly arguments: () => readonly string[];
+    // The path of the script this process was started to run, or undefined when it was started with none, as
+    // `node --eval` and a REPL are.
+    readonly scriptPath: () => string | undefined;
     // Whether the module at moduleUrl (its `import.meta.url`) is the program this process was started to run.
     readonly isEntryPoint: (moduleUrl: string) => boolean;
     // The absolute path of the runtime running this process, which starts this same runtime again.
@@ -144,6 +152,29 @@ function exitProcessWithError(message: string): never {
         StandardOutput.writeValues(message.split('\n')[0]);
     }
     return currentProcess().exit(1);
+}
+
+/**
+ * What the process in effect was started with after its runtime and its script, where code read
+ * `process.argv.slice(2)`, so a test or a simulation can hand in a process started with arguments of its own.
+ *
+ * @example
+ * const read = readCommandArguments(Process.arguments(), declaration);
+ */
+function processArguments(): readonly string[] {
+    return currentProcess().arguments();
+}
+
+/**
+ * The path of the script the process in effect was started to run, where code read `process.argv[1]`, or undefined
+ * when it was started with none. Code that names its own program asks it, as a test file's seal names the file loading
+ * and a secret's reader names the script that read it, so a test or a simulation can hand in a script of its own.
+ *
+ * @example
+ * const program = Path.name(Process.scriptPath() ?? 'node');
+ */
+function processScriptPath(): string | undefined {
+    return currentProcess().scriptPath();
 }
 
 /**
@@ -234,8 +265,8 @@ export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit'> 
 }
 
 /**
- * The Process capability: Process.end(exitCode), Process.workingDirectory(), Process.replaceWith(path, arguments,
- * variables) and the rest, each asking the process in effect.
+ * The Process capability: Process.end(exitCode), Process.arguments(), Process.workingDirectory(),
+ * Process.replaceWith(path, arguments, variables) and the rest, each asking the process in effect.
  *
  * @example
  * const directory = Process.workingDirectory();
@@ -251,6 +282,8 @@ export const Process: ProcessInterface = {
         return processStopping();
     },
     replaceWith: replaceProcessWith,
+    arguments: processArguments,
+    scriptPath: processScriptPath,
     isEntryPoint: isProcessEntryPoint,
     runtimePath: processRuntimePath,
     isRunning: isProcessRunning,

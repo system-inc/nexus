@@ -78,10 +78,11 @@ export const CommandPathSeparator = ' ';
 
 /*
  * What a CLI reads its arguments from, writes to and ends the process with. The process's own unless a test passes a
- * stand-in, so a test can run a CLI and read what it printed without patching the console or process.exit.
+ * stand-in, so a test can run a CLI and read what it printed without patching the console or process.exit. The
+ * process's own reads the arguments of the process in effect, so a CLI run under runWithProcess reads the stand-in's.
  */
 export interface CommandLineInterfaceSystemInterface {
-    // The arguments after the program and the script, as process.argv holds them.
+    // The arguments after the program and the script, as Process.arguments answers them.
     readonly commandLineArguments: () => string[];
     // Writes text and ends the line, as console.log does.
     readonly writeOutput: (text: string) => void;
@@ -92,7 +93,7 @@ export interface CommandLineInterfaceSystemInterface {
 
 export const ProcessCommandLineInterfaceSystem: CommandLineInterfaceSystemInterface = {
     commandLineArguments: function() {
-        return process.argv.slice(2);
+        return [...Process.arguments()];
     },
     writeOutput: function(text) {
         StandardOutput.writeLine(text);

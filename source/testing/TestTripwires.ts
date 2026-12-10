@@ -17,6 +17,7 @@
 
 // Dependencies - Nexus
 import { BugError } from '@nexus/source/errors/Bug';
+import { Process } from '@nexus/source/system/Process';
 
 // How the tripwires act, or Off.
 export type TestTripwiresModeType = 'Off' | 'Throw' | 'Record';
@@ -121,7 +122,7 @@ export function installTestTripwires(options: TestTripwiresOptionsInterface): ()
         if(!recorded.has(key)) {
             recorded.add(key);
             write(
-                `nexus tripwire: ${platformCall.name} from ${caller} in '${caseName}' of ${process.argv[1] ?? 'no file'}`,
+                `nexus tripwire: ${platformCall.name} from ${caller} in '${caseName}' of ${Process.scriptPath() ?? 'no file'}`,
             );
         }
     };

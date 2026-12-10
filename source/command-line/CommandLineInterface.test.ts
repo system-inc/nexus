@@ -5,13 +5,14 @@ import {
     type CommandLineInterfaceSystemInterface,
     declaredCommand,
     type DeclaredCommandInterface,
+    ProcessCommandLineInterfaceSystem,
 } from '@nexus/source/command-line/CommandLineInterface';
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import { Process } from '@nexus/source/system/Process';
+import { currentProcess, Process, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
@@ -141,6 +142,30 @@ Test.group('CommandLineInterface help', function() {
             '--help',
         ]);
     });
+});
+
+Test.group('ProcessCommandLineInterfaceSystem', function() {
+    Test.case(
+        'reads the arguments of the process in effect, a stand-in under runWithProcess',
+        async function(testContext) {
+            const run = fakeRun(testContext);
+            const standIn = {
+                ...currentProcess(),
+                arguments: function() {
+                    return ['check', 'one', '--two'];
+                },
+            };
+
+            await runWithProcess(standIn, function() {
+                return new TestCommandLineInterface(
+                    { description: 'check', run },
+                    ProcessCommandLineInterfaceSystem,
+                ).run();
+            });
+
+            Assert.equal(run.calls, [[['one', '--two']]]);
+        },
+    );
 });
 
 // What `check` takes, as a command carrying its declaration declares it.

@@ -1,7 +1,8 @@
 /*
  * Holds the Process capability to this process's own answers, and to a stand-in's under runWithProcess.
- * Process.exitWithError is held to what it prints and where, and Process.replaceWith to the program the process
- * becomes, each run in a child, so an exit or a replacement ends the child alone.
+ * Process.arguments and Process.scriptPath are held to what a child was started with, Process.exitWithError to what it
+ * prints and where, and Process.replaceWith to the program the process becomes, each run in a child, so an exit or a
+ * replacement ends the child alone.
  */
 
 // Dependencies - Nexus
@@ -12,7 +13,6 @@ import { Path } from '@nexus/source/file-system/Path';
 import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
-import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 /*
@@ -102,6 +102,14 @@ function processScript(directory: string, body: string): string {
     return script;
 }
 
+// Writes a script that prints the arguments and the script the process answers, as one line of JSON.
+function startedWithScript(directory: string): string {
+    return processScript(
+        directory,
+        'console.log(JSON.stringify({ arguments: Process.arguments(), scriptPath: Process.scriptPath() ?? null }));\n',
+    );
+}
+
 // Runs node with tsx and the given arguments, answering what it printed.
 function runNode(nodeArguments: readonly string[]): string {
     const result = Program.run(Process.runtimePath(), ['--import', 'tsx', ...nodeArguments]);
@@ -141,6 +149,37 @@ Test.group('Process.isEntryPoint', function() {
             'entry: false\n',
         );
     });
+});
+
+Test.group('Process.arguments and Process.scriptPath', function() {
+    Test.case(
+        'answer what the process was started with after its runtime, and the script it runs',
+        function(testContext) {
+            const script = startedWithScript(testContext.temporaryDirectory());
+
+            Assert.equal(decodeJsonOrThrow(runNode([script, 'one', '--two', '--', 'three'])), {
+                arguments: ['one', '--two', '--', 'three'],
+                scriptPath: script,
+            });
+        },
+    );
+
+    Test.case(
+        'answer every argument and no script when node was handed code to run in place of one',
+        function(testContext) {
+            const script = startedWithScript(testContext.temporaryDirectory());
+            const evaluated = `await import(${encodeJson(script)});`;
+
+            Assert.equal(decodeJsonOrThrow(runNode(['--input-type=module', '--eval', evaluated, 'one', 'two'])), {
+                arguments: ['one', 'two'],
+                scriptPath: null,
+            });
+            Assert.equal(decodeJsonOrThrow(runNode(['--input-type=module', `--eval=${evaluated}`, 'one'])), {
+                arguments: ['one'],
+                scriptPath: null,
+            });
+        },
+    );
 });
 
 Test.group('Process.replaceWith', function() {
@@ -274,9 +313,9 @@ interface ProcessReplacementRecordInterface {
 
 Test.group('runWithProcess', function() {
     /*
-     * A process of the case's own making: one module its entry, two processes running, a runtime and a working
-     * directory of its own, and a replacement it never makes. A replacement that succeeds never returns, so the
-     * stand-in's throws, and the work stops there as it would have.
+     * A process of the case's own making: started with a script and arguments of its own, that script its entry, two
+     * processes running, a runtime and a working directory of its own, and a replacement it never makes. A replacement
+     * that succeeds never returns, so the stand-in's throws, and the work stops there as it would have.
      */
     function standInProcess(): ProcessAdapterInterface {
         let workingDirectory = '/stand-in';
@@ -289,6 +328,12 @@ Test.group('runWithProcess', function() {
             },
             exit: function(exitCode) {
                 throw new Error(`the stand-in would exit with ${String(exitCode)}`);
+            },
+            arguments: function() {
+                return ['report', '--days', '7'];
+            },
+            scriptPath: function() {
+                return '/stand-in/Entry.ts';
             },
             isEntryPoint: function(moduleUrl) {
                 return moduleUrl === 'file:///stand-in/Entry.ts';
@@ -322,8 +367,20 @@ Test.group('runWithProcess', function() {
             imported: false,
             running: [true, true, false],
         });
-        Assert.equal(currentProcess(), ProcessNativeAdapter);
+        Assert.notSame(currentProcess(), standIn);
         Assert.true(Process.isRunning(process.pid));
+    });
+
+    Test.case("answers the stand-in's arguments and script, and this one's outside the run", async function() {
+        const standIn = standInProcess();
+
+        const answered = await runWithProcess(standIn, async function() {
+            await Promise.resolve();
+            return { arguments: Process.arguments(), scriptPath: Process.scriptPath() };
+        });
+
+        Assert.equal(answered, { arguments: ['report', '--days', '7'], scriptPath: '/stand-in/Entry.ts' });
+        Assert.notEqual(Process.scriptPath(), '/stand-in/Entry.ts');
     });
 
     Test.case('reads and moves the working directory of the process in effect, and only that one', function() {

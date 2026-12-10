@@ -21,6 +21,18 @@ const replacementFailureKinds = [
     'TooManyOpen',
 ] as const satisfies readonly ProcessReplacementFailureKindType[];
 
+// Each spelling Node takes of `--eval` and `--print`, which run the code given in place of a script.
+const evaluatedCodePattern = /^(-e|-p|-pe|--eval|--print)(=.*)?$/su;
+
+/*
+ * Where this process's arguments begin in `process.argv`: after the runtime and the script, or after the runtime alone
+ * when Node was handed code to run with `--eval` or `--print`, since it then holds no script and the first argument
+ * stands where the script would.
+ */
+function argumentsStart(): number {
+    return process.execArgv.some((argument) => evaluatedCodePattern.test(argument)) ? 1 : 2;
+}
+
 export const ProcessNativeAdapter: ProcessAdapterInterface = {
     exit: function(exitCode) {
         return process.exit(exitCode);
@@ -70,6 +82,13 @@ export const ProcessNativeAdapter: ProcessAdapterInterface = {
             throw error;
         }
     },
+    arguments: function() {
+        return process.argv.slice(argumentsStart());
+    },
+    // Node resolves the script it was given to an absolute path before any module runs.
+    scriptPath: function() {
+        return argumentsStart() === 2 ? process.argv[1] : undefined;
+    },
     /*
      * `import.meta.main` would say this, but under tsx it is undefined both as the entry and as an import, so the check
      * compares real paths instead: the script node was given and the module's own file, each resolved through symbolic
@@ -77,7 +96,7 @@ export const ProcessNativeAdapter: ProcessAdapterInterface = {
      * resolved the module can't be shown to be the entry, and the answer is false, the side that runs nothing.
      */
     isEntryPoint: function(moduleUrl) {
-        const entryPath = process.argv[1];
+        const entryPath = ProcessNativeAdapter.scriptPath();
         if(entryPath === undefined) {
             return false;
         }
