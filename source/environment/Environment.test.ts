@@ -62,7 +62,7 @@ const browserSafeModules: readonly ImportGraphRowInterface[] = [
     { name: 'File', module: 'source/file-system/File.ts' },
     { name: 'Directory', module: 'source/file-system/Directory.ts' },
     { name: 'the file system', module: 'source/file-system/FileSystem.ts' },
-    { name: 'fetch', module: 'source/protocols/http/Fetchable.ts' },
+    { name: 'HTTP', module: 'source/protocols/Http.ts' },
     { name: 'Program', module: 'source/system/Program.ts' },
     { name: 'Process', module: 'source/system/Process.ts' },
     { name: 'the process table', module: 'source/system/Processes.ts' },

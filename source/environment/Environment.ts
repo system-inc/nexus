@@ -27,8 +27,8 @@ import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
 import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
 import type { DatagramInterface } from '@nexus/source/protocols/Datagram';
 import type { DnsInterface } from '@nexus/source/protocols/Dns';
+import type { HttpInterface } from '@nexus/source/protocols/Http';
 import type { SocketInterface } from '@nexus/source/protocols/Socket';
-import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import type { Http2ClientInterface } from '@nexus/source/protocols/http/Http2Client';
 import type { HttpServerInterface } from '@nexus/source/protocols/http/HttpServer';
 import type { RandomInterface } from '@nexus/source/security/Random';
@@ -63,7 +63,7 @@ export interface EnvironmentInterface {
     readonly dns?: DnsInterface;
     readonly socket?: SocketInterface;
     readonly datagram?: DatagramInterface;
-    readonly fetchable?: FetchableInterface;
+    readonly http?: HttpInterface;
     readonly http2Client?: Http2ClientInterface;
     readonly httpServer?: HttpServerInterface;
     // A POSIX host's signal and errno numbering: macOS and Linux have one, and Windows, a browser and a Worker none.

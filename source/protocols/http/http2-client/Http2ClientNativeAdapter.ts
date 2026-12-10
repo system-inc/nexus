@@ -329,7 +329,7 @@ function connectionOver(
             if(answered.outcome === 'Failure') {
                 return answered;
             }
-            // Decoded as requestText decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
+            // Decoded as Http.requestText decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
             return {
                 outcome: 'Success',
                 text: bytesToUtf8(answered.bytes),

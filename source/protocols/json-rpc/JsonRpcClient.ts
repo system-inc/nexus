@@ -9,7 +9,7 @@
  * Every result is checked at the boundary against the caller's schema or guard, so what comes back
  * is the shape that was checked. A server's own error becomes a JsonRpcError with its code and
  * words; a failed status is an HttpError; a call that got no answer at all, a server that couldn't
- * be reached or a time that ran out, is a JsonRpcRequestError, asked through requestText, so it is
+ * be reached or a time that ran out, is a JsonRpcRequestError, asked through Http.requestText, so it is
  * never the TypeError a bare fetch says it in.
  *
  * Retrying is the caller's choice per call and off by default, because a call is not always safe to
@@ -18,14 +18,15 @@
  * never a JSON-RPC error, which is the server's considered answer.
  *
  * A client is bound to its endpoint and its transport, the one requestText it sends through: an
- * HTTP client over a fetch of the caller's own, as a test's, or the fetch in effect (Fetchable.ts)
- * unless given one. Callers hold JsonRpcClientInterface, the one call they make.
+ * HTTP client over an adapter of the caller's own, as a test's, or Http.requestText over the adapter in
+ * effect (protocols/Http.ts) unless given one. Callers hold JsonRpcClientInterface, the one call they make.
  */
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
+import { Http } from '@nexus/source/protocols/Http';
 import { HttpError, httpErrorFromResponse } from '@nexus/source/protocols/http/HttpError';
-import { type HttpClientInterface, requestText } from '@nexus/source/protocols/http/HttpRequest';
+import type { HttpClientInterface } from '@nexus/source/protocols/http/HttpRequest';
 import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
@@ -59,8 +60,8 @@ export interface JsonRpcClientOptionsInterface {
     readonly url: string;
     // How long each attempt waits for its answer; 10 seconds unless given.
     readonly timeoutInMilliseconds?: number;
-    // What each request goes through. Absent is requestText over the fetch in effect, read at each call, so a test
-    // runs a client against a fetch that answers without the network with runWithFetchable.
+    // What each request goes through. Absent is Http.requestText over the adapter in effect, read at each call, so a
+    // test runs a client against an adapter that answers without the network with runWithHttp.
     readonly transport?: JsonRpcTransportType;
 }
 
@@ -98,8 +99,8 @@ function isRetryable(error: unknown): boolean {
     return error instanceof JsonRpcRequestError && error.failure !== 'InvalidUrl';
 }
 
-// The transport a client given none sends through: requestText over the fetch in effect, read at each call.
-const transportInEffect: JsonRpcTransportType = { requestText };
+// The transport a client given none sends through: Http.requestText over the adapter in effect, read at each call.
+const transportInEffect: JsonRpcTransportType = { requestText: Http.requestText };
 
 /**
  * A client for the JSON-RPC 2.0 endpoint at options.url, sending through options.transport.

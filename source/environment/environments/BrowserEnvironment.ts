@@ -14,7 +14,7 @@
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
-import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
+import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-streams/StandardErrorConsoleAdapter';
 import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
@@ -34,8 +34,8 @@ export const BrowserEnvironment: EnvironmentInterface = {
     get random() {
         return RandomNativeAdapter;
     },
-    get fetchable() {
-        return NativeFetchable;
+    get http() {
+        return HttpNativeAdapter;
     },
     get standardOutput() {
         return StandardOutputConsoleAdapter;

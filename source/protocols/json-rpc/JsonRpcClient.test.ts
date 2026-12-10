@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { isBug } from '@nexus/source/errors/Bug';
-import { type FetchableInterface, runWithFetchable } from '@nexus/source/protocols/http/Fetchable';
+import { type HttpInterface, runWithHttp } from '@nexus/source/protocols/Http';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { httpClientOver } from '@nexus/source/protocols/http/HttpRequest';
 import { createJsonRpcClient, type JsonRpcClientInterface } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
@@ -18,7 +18,7 @@ const requestSchema = Schema.object({ id: Schema.number(), method: Schema.string
 // the network. bodies records each request body the client sent.
 function answering(answers: ((body: { id: number; method: string }) => Response)[]): {
     readonly client: JsonRpcClientInterface;
-    readonly fetchable: FetchableInterface;
+    readonly http: HttpInterface;
     readonly bodies: unknown[];
 } {
     const bodies: unknown[] = [];
@@ -35,10 +35,10 @@ function answering(answers: ((body: { id: number; method: string }) => Response)
         }
         return Promise.resolve(answerOfCall(body));
     };
-    const fetchable = { fetch: answer };
+    const http = { fetch: answer };
     return {
-        client: createJsonRpcClient({ url: 'https://rpc.example.test', transport: httpClientOver(fetchable) }),
-        fetchable,
+        client: createJsonRpcClient({ url: 'https://rpc.example.test', transport: httpClientOver(http) }),
+        http,
         bodies,
     };
 }
@@ -121,11 +121,11 @@ function rejecting(thrown: Error[]): { readonly client: JsonRpcClientInterface; 
     };
 }
 
-Test.case('a client given no transport sends through the fetch in effect, read at each call', async function() {
-    const { fetchable, bodies } = answering([(body) => json({ jsonrpc: '2.0', id: body.id, result: '0x7' })]);
+Test.case('a client given no transport sends through the Http adapter in effect, read at each call', async function() {
+    const { http, bodies } = answering([(body) => json({ jsonrpc: '2.0', id: body.id, result: '0x7' })]);
     const client = createJsonRpcClient({ url: 'https://rpc.example.test' });
     Assert.equal(client.url, 'https://rpc.example.test');
-    const result = await runWithFetchable(fetchable, function() {
+    const result = await runWithHttp(http, function() {
         return client.call('eth_blockNumber', [], isString);
     });
     Assert.equal(result, '0x7');

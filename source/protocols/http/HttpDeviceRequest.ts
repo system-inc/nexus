@@ -11,7 +11,7 @@
  * against a Socket of its own reaches no device. Its deadline is required and covers the connect, the TLS handshake,
  * the head and the body together, and its stop ends any of them. TLS trusts as Socket's does: the system's
  * authorities, the caller's, a certificate pinned by its fingerprint, or any certificate with a reason. It answers
- * requestText's shape (HttpRequest.ts), its kinds and its words, so a caller branches on either the same way.
+ * Http.requestText's shape (HttpRequest.ts), its kinds and its words, so a caller branches on either the same way.
  *
  * The reader takes what devices write: a line ended by a bare line feed, a header the platform's Headers can't hold
  * (left out), a header folded onto a second line, interim 1xx heads (skipped), and a body by its length, by chunks, or
@@ -381,7 +381,7 @@ async function readBody(
 
 /**
  * Asks a device at the URL and reads its whole answer as UTF-8 text, within the deadline given, trusting its
- * certificate as tls says. Answers as requestText does: a status is an answer, not a failure.
+ * certificate as tls says. Answers as Http.requestText does: a status is an answer, not a failure.
  *
  * @example
  * const answer = await requestDeviceText(`https://${hub.ipAddress}/Endpoints/${appId}/Connect`, {
@@ -430,7 +430,8 @@ export async function requestDeviceText(
             return {
                 answered: {
                     outcome: 'Success',
-                    // Decoded as requestText decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
+                    // Decoded as Http.requestText decodes: UTF-8, a leading byte order mark dropped, a bad sequence
+                    // replaced.
                     text: bytesToUtf8(answerBody),
                     status: answerHead.status,
                     ok: answerHead.status >= 200 && answerHead.status <= 299,

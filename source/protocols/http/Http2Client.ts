@@ -6,7 +6,7 @@
  * new stream.
  *
  * Http2Client.connect answers a connection once its TLS handshake is done, within a deadline and under a stop. Each
- * request on it answers requestText's shape (HttpRequest.ts), its kinds and its words, with a deadline, a stop and
+ * request on it answers Http.requestText's shape (HttpRequest.ts), its kinds and its words, with a deadline, a stop and
  * maximumBytes of its own, so a caller branches on it as on any other request. The connection says when it has gone
  * away, by the server's `GOAWAY`, a close, a failure or this side's own close, so its caller knows to connect again;
  * a request asked of a connection gone answers Unreachable at once.
@@ -84,14 +84,14 @@ export interface Http2ConnectionInterface {
     readonly origin: string;
     /**
      * Asks the server at the path, its query included, and reads its whole body as UTF-8 text. A status is an answer,
-     * not a failure, as for requestText.
+     * not a failure, as for Http.requestText.
      *
      * @example
      * const answer = await connection.requestText(`/3/device/${deviceToken}`, { method: 'POST', body: payload });
      * if(answer.outcome === 'Failure') return answer;
      */
     readonly requestText: (path: string, options?: Http2RequestOptionsInterface) => Promise<HttpRequestTextResultType>;
-    // Asks as requestText does, and reads the whole body as bytes.
+    // Asks as Http.requestText does, and reads the whole body as bytes.
     readonly requestBytes: (
         path: string,
         options?: Http2RequestOptionsInterface,
@@ -113,7 +113,7 @@ export type Http2ConnectResultType =
 export interface Http2ClientInterface {
     /**
      * Connects to the origin, an https URL, or an http one spoken to over HTTP/2 from its first byte, and answers the
-     * connection once it is open; a URL's path is left out. Fails as requestText does before an answer begins:
+     * connection once it is open; a URL's path is left out. Fails as Http.requestText does before an answer begins:
      * InvalidUrl, Unreachable (an untrusted certificate among its codes, and a certificate not the one pinned, which
      * has no code, in its message), TimedOut and Stopped.
      *

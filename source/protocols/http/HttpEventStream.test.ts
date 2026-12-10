@@ -1,21 +1,22 @@
-// Holds readHttpEventStream to the frames it hands over and the outcome it answers, reading bodies a fetchable hands
+// Holds readHttpEventStream to the frames it hands over and the outcome it answers, reading bodies an adapter hands
 // back from pieces this file writes, so no connection is made.
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { Http } from '@nexus/source/protocols/Http';
 import {
     httpEventStreamFrameFromBlock,
     type HttpEventStreamFrameInterface,
     readHttpEventStream,
 } from '@nexus/source/protocols/http/HttpEventStream';
-import { type HttpRequestStreamedBodyInterface, requestStream } from '@nexus/source/protocols/http/HttpRequest';
+import type { HttpRequestStreamedBodyInterface } from '@nexus/source/protocols/http/HttpRequest';
 import { Test } from '@nexus/source/testing/Test';
 
 // A streamed body whose pieces are the texts given, then an end, or the error given in place of the end.
 async function streamedBodyOf(pieces: readonly string[], ending?: Error): Promise<HttpRequestStreamedBodyInterface> {
-    const answer = await requestStream('https://example.com/events', {
-        fetchable: {
+    const answer = await Http.requestStream('https://example.com/events', {
+        http: {
             fetch: async function() {
                 // One piece a pull, since an error clears whatever is still queued, as a connection cut off would.
                 let next = 0;

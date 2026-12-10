@@ -7,7 +7,7 @@
 // Dependencies - Nexus
 import type { HttpRequestFailureInterface, HttpRequestFailureKindType } from '@nexus/source/protocols/http/HttpRequest';
 
-// A JSON-RPC call that got no answer, with why, as requestText said it.
+// A JSON-RPC call that got no answer, with why, as Http.requestText said it.
 export class JsonRpcRequestError extends Error {
     // Why no answer came: Unreachable, TimedOut, BodyInterrupted, or InvalidUrl for a client given no URL to ask.
     readonly failure: HttpRequestFailureKindType;

@@ -9,7 +9,7 @@
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { FileSystemNativeAdapter } from '@nexus/source/file-system/native/FileSystemNativeAdapter';
 import { DnsNativeAdapter } from '@nexus/source/protocols/dns/DnsNativeAdapter';
-import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
+import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
 import { Http2ClientNativeAdapter } from '@nexus/source/protocols/http/http2-client/Http2ClientNativeAdapter';
 import { DatagramNativeAdapter } from '@nexus/source/protocols/socket/DatagramNativeAdapter';
@@ -71,8 +71,8 @@ export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentIn
     get datagram() {
         return DatagramNativeAdapter;
     },
-    get fetchable() {
-        return NativeFetchable;
+    get http() {
+        return HttpNativeAdapter;
     },
     get http2Client() {
         return Http2ClientNativeAdapter;
