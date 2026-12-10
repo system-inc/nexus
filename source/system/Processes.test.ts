@@ -3,18 +3,23 @@
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
 import {
     currentProcesses,
-    namesUnixSocket,
     Processes,
     type ProcessesAdapterInterface,
-    processesFromListing,
-    processIdentifiersHoldingFiles,
     type RunningProcessInterface,
     runWithProcesses,
 } from '@nexus/source/system/Processes';
 import { Program, type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
-import { ProcessesNativeAdapter } from '@nexus/source/system/processes/ProcessesNativeAdapter';
+import {
+    namesUnixSocket,
+    processesFromListing,
+    ProcessesNativeAdapter,
+    processIdentifiersHoldingFiles,
+} from '@nexus/source/system/processes/ProcessesNativeAdapter';
 import { scriptedBlockingRun } from '@nexus/source/testing/ProgramScript';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -63,7 +68,7 @@ Test.group('processesFromListing', function() {
         Assert.equal(processesFromListing('  12 not a process\n'), {
             outcome: 'Failure',
             failure: 'Unreadable',
-            message: "cannot list the processes: ps wrote '  12 not a process'",
+            reason: "ps wrote '  12 not a process'",
         });
     });
 });
@@ -149,7 +154,7 @@ Test.group('processIdentifiersHoldingFiles', function() {
                 {
                     outcome: 'Failure',
                     failure: 'Unreadable',
-                    message: `cannot list the processes: lsof wrote '${row.line}'`,
+                    reason: `lsof wrote '${row.line}'`,
                 },
             );
         },
@@ -256,20 +261,12 @@ Test.group('runWithProcesses', function() {
                 command: 'server --port 8080',
             };
             const table: ProcessesAdapterInterface = {
-                list: function() {
+                listProcesses: function() {
                     return { outcome: 'Success', processes: [server] };
                 },
-                find: function(processIdentifier) {
-                    return {
-                        outcome: 'Success',
-                        process: processIdentifier === server.processIdentifier ? server : undefined,
-                    };
-                },
-                listeningOnTcpPort: function(port) {
-                    return { outcome: 'Success', processes: port === 8080 ? [server] : [] };
-                },
-                holdingUnixSocket: function() {
-                    return { outcome: 'Success', processes: [] };
+                socketHolders: function(socket) {
+                    const listening = 'tcpListeningPort' in socket && socket.tcpListeningPort === 8080;
+                    return { outcome: 'Success', processIdentifiers: listening ? [server.processIdentifier] : [] };
                 },
             };
 
@@ -309,6 +306,139 @@ Test.group('runWithProcesses', function() {
             '-ww',
             '-o',
             'pid=,ppid=,pgid=,rss=,etime=,command=',
+        ]);
+    });
+
+    Test.case("the machine's own table asks lsof for a port's listeners and ps for them by id", function(testContext) {
+        const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {
+            runBlocking: function(specification) {
+                return scriptedBlockingRun({
+                    processIdentifier: 9,
+                    standardOutput:
+                        specification.command === 'lsof'
+                            ? recordedTcpListenerFields
+                            : ' 8524     1  8524      1       01:00 server --port 2472\n',
+                });
+            },
+        });
+
+        const listening = runWithProgram(program, function() {
+            return Processes.listeningOnTcpPort(2472);
+        });
+
+        Assert.succeeded(listening);
+        Assert.equal(
+            listening.processes.map(function(entry) {
+                return entry.processIdentifier;
+            }),
+            [8524],
+        );
+        Assert.equal(program.calls.runBlocking[0]?.[0].commandArguments, [
+            '-n',
+            '-P',
+            '-w',
+            '-iTCP:2472',
+            '-sTCP:LISTEN',
+            '-F',
+            'pn',
+        ]);
+        Assert.equal(program.calls.runBlocking[1]?.[0].commandArguments.slice(0, 2), ['-p', '8524']);
+    });
+});
+
+// A process a table of a test's own lists.
+function runningProcess(processIdentifier: number, command: string): RunningProcessInterface {
+    return {
+        processIdentifier,
+        parentProcessIdentifier: 1,
+        processGroupIdentifier: processIdentifier,
+        residentMemoryInBytes: 1024,
+        elapsedInSeconds: 60,
+        command,
+    };
+}
+
+Test.group('Processes over a table of its own', function() {
+    Test.case('keeps only the processes asked for by id, so a table may answer all of them', function() {
+        const server = runningProcess(4242, 'server --port 8080');
+        const other = runningProcess(7, 'other');
+        const table: ProcessesAdapterInterface = {
+            listProcesses: function() {
+                return { outcome: 'Success', processes: [other, server] };
+            },
+            socketHolders: function() {
+                return { outcome: 'Success', processIdentifiers: [server.processIdentifier] };
+            },
+        };
+
+        runWithProcesses(table, function() {
+            Assert.equal(Processes.find(4242), { outcome: 'Success', process: server });
+            Assert.equal(Processes.find(9001), { outcome: 'Success', process: undefined });
+            Assert.equal(Processes.listeningOnTcpPort(8080), { outcome: 'Success', processes: [server] });
+            Assert.equal(Processes.list(), { outcome: 'Success', processes: [other, server] });
+        });
+    });
+
+    Test.case('asks for no listing when nothing holds the socket', function(testContext) {
+        const table = testContext.fakeOf<ProcessesAdapterInterface>('Processes', {
+            socketHolders: function() {
+                return { outcome: 'Success', processIdentifiers: [] };
+            },
+        });
+
+        runWithProcesses(table, function() {
+            Assert.equal(Processes.listeningOnTcpPort(8080), { outcome: 'Success', processes: [] });
+            Assert.equal(Processes.holdingUnixSocket('/run/nothing.sock'), { outcome: 'Success', processes: [] });
+        });
+        Assert.equal(table.calls.socketHolders, [
+            [{ tcpListeningPort: 8080 }],
+            [{ unixSocketPaths: ['/run/nothing.sock'] }],
+        ]);
+    });
+
+    Test.case("says a table's failure in its own words, after what the table said", function() {
+        const table: ProcessesAdapterInterface = {
+            listProcesses: function() {
+                return { outcome: 'Failure', failure: 'ListingFailed', reason: 'ps exited with code 2: no' };
+            },
+            socketHolders: function() {
+                return { outcome: 'Failure', failure: 'Unreadable', reason: "lsof wrote 'pabc'" };
+            },
+        };
+
+        runWithProcesses(table, function() {
+            Assert.equal(Processes.find(4242), {
+                outcome: 'Failure',
+                failure: 'ListingFailed',
+                message: 'cannot list the processes: ps exited with code 2: no',
+            });
+            Assert.equal(Processes.holdingUnixSocket('/run/app.sock'), {
+                outcome: 'Failure',
+                failure: 'Unreadable',
+                message: "cannot list the processes: lsof wrote 'pabc'",
+            });
+        });
+    });
+
+    Test.case('asks for a Unix socket by its path and by what a link at it points to', function(testContext) {
+        const directory = testContext.temporaryDirectory();
+        const target = Path.join(directory, 'Server.sock');
+        const link = Path.join(directory, 'Link.sock');
+        Assert.succeeded(File.write(target, ''));
+        Assert.succeeded(File.createSymbolicLink(target, link));
+        const table = testContext.fakeOf<ProcessesAdapterInterface>('Processes', {
+            socketHolders: function() {
+                return { outcome: 'Success', processIdentifiers: [] };
+            },
+        });
+
+        const holding = runWithProcesses(table, function() {
+            return Processes.holdingUnixSocket(link);
+        });
+
+        Assert.equal(holding, { outcome: 'Success', processes: [] });
+        Assert.equal(table.calls.socketHolders, [
+            [{ unixSocketPaths: [link, requireSuccessOutcome(File.realPath(target)).realPath] }],
         ]);
     });
 });
