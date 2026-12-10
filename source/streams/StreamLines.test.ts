@@ -7,6 +7,7 @@ import * as NodeStream from 'node:stream';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import type { ByteStreamReaderInterface, ByteStreamResultType } from '@nexus/source/streams/ByteStream';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 import { readLines } from '@nexus/source/streams/StreamLines';
 import { Test } from '@nexus/source/testing/Test';
@@ -18,9 +19,24 @@ async function* chunksOf(chunks: readonly (string | Uint8Array)[]): AsyncGenerat
     }
 }
 
+// A byte stream that hands over the chunks given, then closes as ended says.
+function byteStreamOf(chunks: readonly string[], ended: ByteStreamResultType): ByteStreamReaderInterface {
+    return {
+        pieces: async function*() {
+            for(const chunk of chunks) {
+                yield utf8ToBytes(chunk);
+            }
+        },
+        closed: Promise.resolve(ended),
+        stopReading: function() {
+            // Every piece is already in hand, so there is nothing to stop.
+        },
+    };
+}
+
 // Every result readLines answers for the source, in order.
 async function readAll(
-    source: AsyncIterable<string | Uint8Array>,
+    source: AsyncIterable<string | Uint8Array> | ByteStreamReaderInterface,
     options: StreamLinesOptionsInterface = {},
 ): Promise<StreamLineResultType[]> {
     const results: StreamLineResultType[] = [];
@@ -111,6 +127,33 @@ Test.group('readLines', function() {
                 outcome: 'Failure',
                 failure: 'Interrupted',
                 message: 'the input failed before its end: read ECONNRESET',
+                code: 'ECONNRESET',
+            },
+        ]);
+    });
+
+    Test.case('reads a byte stream to its end, its last line too', async function() {
+        Assert.equal(linesOf(await readAll(byteStreamOf(['one\ntw', 'o\nthree'], { outcome: 'Success' }))), [
+            'one',
+            'two',
+            'three',
+        ]);
+    });
+
+    Test.case('ends the read with Interrupted when a byte stream closes with a failure', async function() {
+        const reset = byteStreamOf(['kept\nhalf'], {
+            outcome: 'Failure',
+            failure: 'Reset',
+            message: 'the stream failed: read ECONNRESET',
+            code: 'ECONNRESET',
+        });
+
+        Assert.equal(await readAll(reset), [
+            { outcome: 'Success', line: 'kept' },
+            {
+                outcome: 'Failure',
+                failure: 'Interrupted',
+                message: 'the input failed before its end: the stream failed: read ECONNRESET',
                 code: 'ECONNRESET',
             },
         ]);

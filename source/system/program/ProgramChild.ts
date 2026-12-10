@@ -7,6 +7,7 @@
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { recordIfBug } from '@nexus/source/errors/Bug';
+import type { ByteStreamReaderInterface } from '@nexus/source/streams/ByteStream';
 import { readLines } from '@nexus/source/streams/StreamLines';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
@@ -18,7 +19,6 @@ import {
     type ProgramChildStreamInterface,
     type ProgramOutputSinkInterface,
     type ProgramProcessInterface,
-    type ProgramProcessOutputStreamInterface,
     type ProgramResultType,
     type ProgramStartOptionsInterface,
     type ProgramStartResultType,
@@ -39,6 +39,7 @@ import {
     readEach,
     streamsClosed,
     withOutputs,
+    writeInputAndEnd,
 } from '@nexus/source/system/program/ProgramStart';
 import { Clock } from '@nexus/source/time/Clock';
 
@@ -67,11 +68,11 @@ function inputClosed(command: string): ProgramWriteFailureInterface {
 function childStream(
     command: string,
     name: 'standardOutput' | 'standardError',
-    stream: ProgramProcessOutputStreamInterface | undefined,
+    stream: ByteStreamReaderInterface | undefined,
 ): ProgramChildStreamInterface {
     let taken = false;
     // The stream for its one reader. A stream not started as `Stream`, or one already taken, is the caller's defect.
-    const take = function(): ProgramProcessOutputStreamInterface {
+    const take = function(): ByteStreamReaderInterface {
         if(stream === undefined) {
             throw new TypeError(`${command} was started without ${name}: 'Stream', so it has nothing to read`);
         }
@@ -83,10 +84,14 @@ function childStream(
     };
     return {
         lines: function(options = {}) {
-            return readLines(take().pieces(), options);
+            return readLines(take(), options);
         },
         bytes: function() {
-            return take().pieces();
+            // Taken now, so a second reader is refused as it asks, not at its first read.
+            const reader = take();
+            return (async function*() {
+                yield* reader.pieces();
+            })();
         },
     };
 }
@@ -97,7 +102,7 @@ function childStream(
  * the order they arrive.
  */
 async function watchOutputSink(
-    stream: ProgramProcessOutputStreamInterface | undefined,
+    stream: ByteStreamReaderInterface | undefined,
     destination: ProgramStartOptionsInterface['standardError'],
     deliver: (action: () => void) => void,
 ): Promise<void> {
@@ -127,8 +132,9 @@ function startedChild(
     let stopped = false;
     const exit = child.exited.then(function(ending) {
         exited = true;
-        // A child that exited never reads its input again, so the pipe to it is let go.
-        child.input?.destroy();
+        // A child that exited never reads its input again, so the pipe to it is ended and let go.
+        // cohere-disable-next-line nexus/correctness-require-used-outcome -- the child has exited, so an end that fails has no reader to tell, and the child's own end is the answer
+        void child.input?.end();
         return ending;
     });
     const holdsProcess = options.holdsProcess !== false;
@@ -153,7 +159,7 @@ function startedChild(
     }
 
     const suppliedInput = options.input === 'Written' ? undefined : inputBytes(options.input);
-    if(suppliedInput !== undefined) child.input?.end(suppliedInput);
+    if(suppliedInput !== undefined) writeInputAndEnd(child.input, suppliedInput);
 
     const stopByCaller = function(): void {
         if(child.isRunning()) {
@@ -259,18 +265,19 @@ function startedChild(
             if(inputEnded) {
                 throw new TypeError(`${command}'s input was ended, so nothing more can be written to it`);
             }
-            if(exited || child.input.isDestroyed()) {
+            if(exited) {
                 return inputClosed(command);
             }
             const written = await child.input.write(typeof content === 'string' ? utf8ToBytes(content) : content);
-            return written === 'Written' ? { outcome: 'Success' } : inputClosed(command);
+            return written.outcome === 'Success' ? written : inputClosed(command);
         },
         endInput: function() {
             if(child.input === undefined) {
                 throw new TypeError(`${command} was started without input: 'Written', so it has no input to end`);
             }
             inputEnded = true;
-            child.input.end();
+            // cohere-disable-next-line nexus/correctness-require-used-outcome -- endInput answers nothing, as a child that closed its input or exited says so in its own end
+            void child.input.end();
         },
         standardOutput: standardOutputStream,
         standardError: childStream(

@@ -15,12 +15,14 @@
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import type { ByteStreamReaderInterface } from '@nexus/source/streams/ByteStream';
 import { LineSplitter } from '@nexus/source/streams/LineSplitter';
 
 /*
  * Why a read of lines ended before its source did:
  * - TooLong: a line is longer than the maximumLineBytes asked for.
- * - Interrupted: the source failed, as a connection reset or a stream destroyed with an error does, named in code.
+ * - Interrupted: the source failed, as a connection reset or a stream destroyed with an error does, named in code, or
+ *   a byte stream's reading was stopped before its end.
  */
 export type StreamLinesFailureKindType = 'TooLong' | 'Interrupted';
 
@@ -47,8 +49,16 @@ function lineText(bytes: Uint8Array): string {
     return text.endsWith('\r') ? text.slice(0, -1) : text;
 }
 
+// The pieces a source hands over: an iterable's own, or a byte stream's.
+function sourcePieces(
+    source: AsyncIterable<string | Uint8Array> | ByteStreamReaderInterface,
+): AsyncIterable<string | Uint8Array> {
+    return 'pieces' in source ? source.pieces() : source;
+}
+
 /**
- * Each line of the source, in order, then the end, or a failure that ends the read. A Node stream is read through its
+ * Each line of the source, in order, then the end, or a failure that ends the read. A byte stream (ByteStream.ts) ends
+ * its pieces at a failure and says it in closed, which ends the read as Interrupted. A Node stream is read through its
  * `iterator({ destroyOnReturn: false })` when a reader that stops early should leave it open for the next, as standard
  * input should; iterating the stream itself destroys it when the loop breaks.
  *
@@ -59,7 +69,7 @@ function lineText(bytes: Uint8Array): string {
  * }
  */
 export async function* readLines(
-    source: AsyncIterable<string | Uint8Array>,
+    source: AsyncIterable<string | Uint8Array> | ByteStreamReaderInterface,
     options: StreamLinesOptionsInterface = {},
 ): AsyncGenerator<StreamLineResultType, void, undefined> {
     if(
@@ -90,7 +100,7 @@ export async function* readLines(
     };
 
     try {
-        for await(const chunk of source) {
+        for await(const chunk of sourcePieces(source)) {
             splitter.push(typeof chunk === 'string' ? utf8ToBytes(chunk) : chunk);
             for(const line of completed.splice(0)) {
                 const result = resultOf(line);
@@ -116,6 +126,17 @@ export async function* readLines(
             failure: 'Interrupted',
             message: `the input failed before its end: ${Error.isError(error) ? error.message : String(error)}`,
             code: isErrorNumberException(error) ? error.code : undefined,
+        };
+        return;
+    }
+    // A byte stream's pieces end at a failure too, which its closed says.
+    const ended = 'pieces' in source ? await source.closed : undefined;
+    if(ended?.outcome === 'Failure') {
+        yield {
+            outcome: 'Failure',
+            failure: 'Interrupted',
+            message: `the input failed before its end: ${ended.message}`,
+            code: ended.code,
         };
         return;
     }

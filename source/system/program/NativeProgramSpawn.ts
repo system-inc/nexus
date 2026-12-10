@@ -4,7 +4,6 @@
 import type * as NodeChildProcess from 'node:child_process';
 import * as NodeNet from 'node:net';
 import * as NodeOperatingSystem from 'node:os';
-import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
@@ -127,18 +126,6 @@ export function withInputFile<Started>(
 }
 
 /*
- * Bytes Node handed over, a stream spawnSync captured or a piece of a pipe, as the plain bytes they are, empty for a
- * stream that wasn't captured. Node hands a Buffer, which compares unequal to the same bytes held as a Uint8Array, so
- * it is viewed as one, without a copy.
- */
-export function capturedBytes(bytes: Uint8Array | null | undefined): Uint8Array {
-    if(bytes === null || bytes === undefined) {
-        return new Uint8Array();
-    }
-    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-}
-
-/*
  * Answers once a spawned child has started, or with the system's code for why it couldn't. Node says both as events,
  * a moment after spawn returns, so this listens before anything else can. Every error after the start is heard and
  * let go: Node raises one only for a signal it couldn't send, and an error with no listener would end this process.
@@ -215,35 +202,5 @@ export function releaseChild(child: NodeChildProcess.ChildProcess): void {
         if(stream instanceof NodeNet.Socket) {
             stream.unref();
         }
-    }
-}
-
-// Settles once the stream has closed, after its last bytes, whether it ended or reading it stopped.
-export function streamClosed(stream: NodeStream.Readable): Promise<void> {
-    return new Promise(function(resolve) {
-        stream.once('close', function() {
-            resolve();
-        });
-    });
-}
-
-// The pieces of a pipe's bytes as the plain bytes each holds, as Node's Buffers would compare unequal to them.
-async function* plainPieces(source: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array, void, undefined> {
-    for await(const piece of source) {
-        yield capturedBytes(piece);
-    }
-}
-
-/*
- * What a child writes to a stream, piece by piece, read as the reader asks, so a reader that falls behind leaves the
- * child's output waiting in its pipe. A reader that leaves before the end lets the rest go, so the child never waits on
- * a pipe nobody reads.
- */
-export async function* streamPieces(stream: NodeStream.Readable): AsyncGenerator<Uint8Array, void, undefined> {
-    try {
-        yield* plainPieces(stream.iterator({ destroyOnReturn: false }));
-    }
-    finally {
-        stream.resume();
     }
 }

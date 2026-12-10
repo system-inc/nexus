@@ -3,6 +3,7 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import type { ByteStreamReaderInterface, ByteStreamWriterInterface } from '@nexus/source/streams/ByteStream';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 
 /*
@@ -300,7 +301,7 @@ export interface ProgramChildStreamInterface {
     readonly lines: (options?: StreamLinesOptionsInterface) => AsyncGenerator<StreamLineResultType, void, undefined>;
     /*
      * The stream as the bytes it carries, each piece as the pipe gave it, for a reader that decodes them itself. A pipe
-     * that fails throws its error from the read, which StreamLines, given these pieces, answers as Interrupted.
+     * that fails ends the pieces there, as its end does; lines answers it as Interrupted.
      */
     readonly bytes: () => AsyncGenerator<Uint8Array, void, undefined>;
 }
@@ -485,37 +486,6 @@ export type ProgramProcessStartedType =
     | { readonly outcome: 'Success'; readonly processIdentifier: number }
     | ({ readonly outcome: 'Failure' } & ProgramProcessErrorInterface);
 
-/*
- * The input of a process a world started with input 'Pipe'. A process that exits without reading all of its input ends
- * a write with a broken pipe, which the write answers as Closed and nothing else hears.
- */
-export interface ProgramProcessInputStreamInterface {
-    // Writes bytes, answering once they have left this process, or Closed when the process's input is closed.
-    readonly write: (bytes: Uint8Array) => Promise<'Written' | 'Closed'>;
-    // Writes the bytes given, if any, then closes the input, so the process meets its end.
-    readonly end: (bytes?: Uint8Array) => void;
-    // Lets go of the pipe at once, as for a process that has exited and will never read again.
-    readonly destroy: () => void;
-    // Whether the pipe is gone, destroyed here or broken.
-    readonly isDestroyed: () => boolean;
-}
-
-/*
- * An output stream of a process a world started with it as 'Pipe'. One reader takes its pieces.
- */
-export interface ProgramProcessOutputStreamInterface {
-    /*
-     * What the process writes, piece by piece, read as the reader asks, so a reader that falls behind leaves the process
-     * waiting on its pipe. A reader that leaves early lets the rest go, so the process never waits on a pipe nobody
-     * reads. A pipe that fails throws its error from the read.
-     */
-    readonly pieces: () => AsyncGenerator<Uint8Array, void, undefined>;
-    // Settles once the stream has closed, after its last piece, whether it ended or reading it stopped.
-    readonly closed: Promise<void>;
-    // Closes this process's end of the pipe, as for output a process's own children hold open past its exit.
-    readonly stopReading: () => void;
-}
-
 // A process a world started, from the moment its start was asked for.
 export interface ProgramProcessInterface {
     /*
@@ -529,11 +499,14 @@ export interface ProgramProcessInterface {
     readonly isRunning: () => boolean;
     // Sends the signal to this process and nothing else, while it runs; to a process that isn't running, nothing.
     readonly signal: (signal: NodeJS.Signals) => void;
-    // Its input when it was started as 'Pipe'.
-    readonly input: ProgramProcessInputStreamInterface | undefined;
+    /*
+     * Its input when it was started as 'Pipe'. A process that exits without reading all of its input fails a write as
+     * ReaderGone, which is no failure of the process's.
+     */
+    readonly input: ByteStreamWriterInterface | undefined;
     // Its output streams, each when it was started as 'Pipe'.
-    readonly standardOutput: ProgramProcessOutputStreamInterface | undefined;
-    readonly standardError: ProgramProcessOutputStreamInterface | undefined;
+    readonly standardOutput: ByteStreamReaderInterface | undefined;
+    readonly standardError: ByteStreamReaderInterface | undefined;
     // Lets it, and every pipe to it, stop holding this process open, so this process ends when its own work does.
     readonly release: () => void;
 }

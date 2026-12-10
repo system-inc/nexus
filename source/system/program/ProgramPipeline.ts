@@ -35,6 +35,7 @@ import {
     readEach,
     streamsClosed,
     withOutputs,
+    writeInputAndEnd,
 } from '@nexus/source/system/program/ProgramStart';
 import { Clock } from '@nexus/source/time/Clock';
 
@@ -286,7 +287,7 @@ export async function runPipeline(
 
     const input = inputBytes(options.input);
     if(input !== undefined) {
-        runs[0]?.child.input?.end(input);
+        writeInputAndEnd(runs[0]?.child.input, input);
     }
 
     // Timed on the clock in effect.

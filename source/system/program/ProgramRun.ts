@@ -38,6 +38,7 @@ import {
     readEach,
     streamsClosed,
     withOutputs,
+    writeInputAndEnd,
 } from '@nexus/source/system/program/ProgramStart';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { Clock } from '@nexus/source/time/Clock';
@@ -146,7 +147,7 @@ export async function runForBytesAsynchronously(
 
     const input = inputBytes(options.input);
     if(input !== undefined) {
-        child.input?.end(input);
+        writeInputAndEnd(child.input, input);
     }
 
     // Only a stream this call captures is piped to this process, so each one here is kept, up to its bound.

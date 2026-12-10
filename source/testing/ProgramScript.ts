@@ -13,12 +13,12 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import type { ByteStreamReaderInterface, ByteStreamResultType } from '@nexus/source/streams/ByteStream';
 import type {
     ProgramChildExitInterface,
     ProgramProcessBlockingResultType,
     ProgramProcessErrorInterface,
     ProgramProcessInterface,
-    ProgramProcessOutputStreamInterface,
     ProgramProcessStartedType,
     ProgramProcessStartSpecificationInterface,
 } from '@nexus/source/system/ProgramTypes';
@@ -43,8 +43,8 @@ function scriptedBytes(written: string | Uint8Array | undefined): Uint8Array {
 }
 
 // An output stream that gives its one piece to its reader, and closes once it is read or its reading stops.
-function scriptedStream(bytes: Uint8Array): ProgramProcessOutputStreamInterface {
-    const closing = Promise.withResolvers<void>();
+function scriptedStream(bytes: Uint8Array): ByteStreamReaderInterface {
+    const closing = Promise.withResolvers<ByteStreamResultType>();
     let stopped = false;
     return {
         pieces: async function*() {
@@ -52,13 +52,18 @@ function scriptedStream(bytes: Uint8Array): ProgramProcessOutputStreamInterface 
                 if(!stopped && bytes.byteLength > 0) yield bytes;
             }
             finally {
-                closing.resolve();
+                closing.resolve({ outcome: 'Success' });
             }
         },
         closed: closing.promise,
         stopReading: function() {
             stopped = true;
-            closing.resolve();
+            closing.resolve({
+                outcome: 'Failure',
+                failure: 'Stopped',
+                message: 'reading stopped before the stream ended',
+                code: undefined,
+            });
         },
     };
 }
@@ -104,16 +109,18 @@ export function scriptedProcess(
             specification.input === 'Pipe'
                 ? {
                       write: async function() {
-                          return running ? 'Written' : 'Closed';
+                          return running
+                              ? { outcome: 'Success' }
+                              : {
+                                    outcome: 'Failure',
+                                    failure: 'ReaderGone',
+                                    message: 'the scripted process has exited',
+                                    code: undefined,
+                                };
                       },
-                      end: function() {
+                      end: async function() {
                           // The script reads nothing, so its input's end changes nothing.
-                      },
-                      destroy: function() {
-                          // Nothing is held for the script's input.
-                      },
-                      isDestroyed: function() {
-                          return !running;
+                          return { outcome: 'Success' };
                       },
                   }
                 : undefined,

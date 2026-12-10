@@ -7,10 +7,10 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import type { ByteStreamReaderInterface, ByteStreamWriterInterface } from '@nexus/source/streams/ByteStream';
 import { Process } from '@nexus/source/system/Process';
 import { ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
 import type {
@@ -22,7 +22,6 @@ import type {
     ProgramProcessBlockingSpecificationInterface,
     ProgramProcessInputType,
     ProgramProcessInterface,
-    ProgramProcessOutputStreamInterface,
     ProgramProcessOutputType,
     ProgramStoppingInterface,
 } from '@nexus/source/system/ProgramTypes';
@@ -170,29 +169,33 @@ export function blockingInput(
 
 /*
  * Hands each piece the stream gives to receive, until it ends. A pipe that fails, or one whose reading was stopped,
- * ends the reading here: what was read is kept, and the stream's closed still settles.
+ * ends its pieces early, and what was read is kept: a program's answer says how the program ended, and a stream that
+ * ended early is told by what it holds.
  */
 export async function readEach(
-    stream: ProgramProcessOutputStreamInterface | undefined,
+    stream: ByteStreamReaderInterface | undefined,
     receive: (bytes: Uint8Array) => void,
 ): Promise<void> {
     if(stream === undefined) return;
-    try {
-        for await(const piece of stream.pieces()) {
-            receive(piece);
-        }
-    }
-    catch(error) {
-        // A pipe that failed, or whose reading stopped, says so with a code: the stream ended early, its closed settles
-        // as it closes, and the answer carries what was read before. Anything else, a bug in receive included, goes on.
-        if(!isErrorNumberException(error) || error.code === undefined) throw error;
+    for await(const piece of stream.pieces()) {
+        receive(piece);
     }
 }
 
+/*
+ * Writes the bytes to a program's input and ends it, letting both answers go: a program that exits without reading
+ * all of its input fails the write as ReaderGone, which is no failure of the program's.
+ */
+export function writeInputAndEnd(input: ByteStreamWriterInterface | undefined, bytes: Uint8Array): void {
+    if(input === undefined) return;
+    // cohere-disable-next-line nexus/correctness-require-used-outcome -- a write a program never read fails as ReaderGone, and how the program ended is its answer
+    void input.write(bytes);
+    // cohere-disable-next-line nexus/correctness-require-used-outcome -- the end follows the write, and fails only as it did
+    void input.end();
+}
+
 // Settles once every stream given has closed. An undefined stream was never piped to this process, so there is no wait.
-export async function streamsClosed(
-    streams: readonly (ProgramProcessOutputStreamInterface | undefined)[],
-): Promise<void> {
+export async function streamsClosed(streams: readonly (ByteStreamReaderInterface | undefined)[]): Promise<void> {
     await Promise.all(
         streams.flatMap(function(stream) {
             return stream === undefined ? [] : [stream.closed];

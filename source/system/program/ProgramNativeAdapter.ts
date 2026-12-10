@@ -15,18 +15,20 @@ import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import {
+    capturedBytes,
+    nodeByteStreamReader,
+    nodeByteStreamWriter,
+} from '@nexus/source/streams/native/NativeByteStream';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import type {
     ProgramProcessBlockingResultType,
     ProgramProcessBlockingSpecificationInterface,
-    ProgramProcessInputStreamInterface,
     ProgramProcessInputType,
     ProgramProcessInterface,
-    ProgramProcessOutputStreamInterface,
     ProgramProcessStartSpecificationInterface,
 } from '@nexus/source/system/ProgramTypes';
 import {
-    capturedBytes,
     childExited,
     childStarted,
     isRunning,
@@ -36,8 +38,6 @@ import {
     processError,
     releaseChild,
     signalChild,
-    streamClosed,
-    streamPieces,
     withInputFile,
 } from '@nexus/source/system/program/NativeProgramSpawn';
 
@@ -73,46 +73,6 @@ function inputStdio(input: ProgramProcessInputType): NodeStdioType | NodeStream.
     }
 }
 
-// The input of a started child, written through its pipe.
-function inputStream(standardInput: NodeStream.Writable): ProgramProcessInputStreamInterface {
-    // A child that exits without reading all of its input ends a write with a broken pipe, which that write answers.
-    standardInput.on('error', function() {
-        // Heard so that it does not crash this process; the write it failed answers Closed.
-    });
-    return {
-        write: function(bytes) {
-            return new Promise(function(resolve) {
-                standardInput.write(bytes, function(error) {
-                    resolve(error === null || error === undefined ? 'Written' : 'Closed');
-                });
-            });
-        },
-        end: function(bytes) {
-            if(bytes === undefined) standardInput.end();
-            else standardInput.end(bytes);
-        },
-        destroy: function() {
-            standardInput.destroy();
-        },
-        isDestroyed: function() {
-            return standardInput.destroyed;
-        },
-    };
-}
-
-// An output stream of a started child, its close heard from the start so it is never missed.
-function outputStream(stream: NodeStream.Readable): ProgramProcessOutputStreamInterface {
-    return {
-        pieces: function() {
-            return streamPieces(stream);
-        },
-        closed: streamClosed(stream),
-        stopReading: function() {
-            stream.destroy();
-        },
-    };
-}
-
 // The handle to a child spawn returned, its start and exit heard at once, before anything else can.
 function processHandle(child: NodeChildProcess.ChildProcess): ProgramProcessInterface {
     const handle: ProgramProcessInterface = {
@@ -125,9 +85,9 @@ function processHandle(child: NodeChildProcess.ChildProcess): ProgramProcessInte
         signal: function(signal) {
             signalChild(child, signal);
         },
-        input: child.stdin === null ? undefined : inputStream(child.stdin),
-        standardOutput: child.stdout === null ? undefined : outputStream(child.stdout),
-        standardError: child.stderr === null ? undefined : outputStream(child.stderr),
+        input: child.stdin === null ? undefined : nodeByteStreamWriter(child.stdin),
+        standardOutput: child.stdout === null ? undefined : nodeByteStreamReader(child.stdout),
+        standardError: child.stderr === null ? undefined : nodeByteStreamReader(child.stderr),
         release: function() {
             releaseChild(child);
         },
