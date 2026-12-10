@@ -13,6 +13,9 @@ import type { PosixInterface } from '@nexus/source/system/posix/Posix';
 
 export const NativePosix: PosixInterface = {
     signalNumber: function(signal) {
+        if(!Object.hasOwn(NodeOperatingSystem.constants.signals, signal)) {
+            throw new Error(`this host has no signal named ${signal}`);
+        }
         return NodeOperatingSystem.constants.signals[signal];
     },
     errorName: function(errorNumber) {

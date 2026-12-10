@@ -29,6 +29,17 @@ Test.group('NativePosix', function() {
         Assert.equal(NativePosix.signalNumber('SIGTERM'), 15);
     });
 
+    Test.case('uses the host table for signals outside the portable set', function() {
+        if(process.platform === 'darwin') {
+            Assert.equal(NativePosix.signalNumber('SIGINFO'), 29);
+            Assert.throws(() => NativePosix.signalNumber('SIGPWR'), { message: /SIGPWR/u });
+        }
+        else if(process.platform === 'linux') {
+            Assert.true(NativePosix.signalNumber('SIGPWR') > 0);
+            Assert.throws(() => NativePosix.signalNumber('SIGINFO'), { message: /SIGINFO/u });
+        }
+    });
+
     Test.case('names a positive errno as the system reported it', function() {
         Assert.equal(NativePosix.errorName(2), 'ENOENT');
         Assert.equal(NativePosix.errorName(13), 'EACCES');

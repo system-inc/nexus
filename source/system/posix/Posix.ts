@@ -15,37 +15,8 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 // The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativePosix } from '@nexus/source/system/posix/NativePosix';
 
-// The signals by their POSIX names, the spelling every system uses for them.
-export type PosixSignalType =
-    | 'SIGHUP'
-    | 'SIGINT'
-    | 'SIGQUIT'
-    | 'SIGILL'
-    | 'SIGTRAP'
-    | 'SIGABRT'
-    | 'SIGBUS'
-    | 'SIGFPE'
-    | 'SIGKILL'
-    | 'SIGUSR1'
-    | 'SIGSEGV'
-    | 'SIGUSR2'
-    | 'SIGPIPE'
-    | 'SIGALRM'
-    | 'SIGTERM'
-    | 'SIGCHLD'
-    | 'SIGCONT'
-    | 'SIGSTOP'
-    | 'SIGTSTP'
-    | 'SIGTTIN'
-    | 'SIGTTOU'
-    | 'SIGURG'
-    | 'SIGXCPU'
-    | 'SIGXFSZ'
-    | 'SIGVTALRM'
-    | 'SIGPROF'
-    | 'SIGWINCH'
-    | 'SIGIO'
-    | 'SIGSYS';
+// The signal names a child process can report, including extensions such as Darwin's SIGINFO.
+export type PosixSignalType = NodeJS.Signals;
 
 export interface PosixInterface {
     // The number this system gives signal, as a wait status encodes it and an exit status of 128 and it reports it.
