@@ -13,7 +13,11 @@ import type {
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
 import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { Machine } from '@nexus/source/system/Machine';
-import { processEnvironmentVariable, processWorkingDirectory } from '@nexus/source/system/Process';
+import {
+    processEnvironmentVariable,
+    processEnvironmentVariables,
+    processWorkingDirectory,
+} from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
@@ -68,7 +72,7 @@ function readMachineFile(path: string): Promise<string> {
 // The Environment of the running process.
 export function fromProcess(): StewardEnvironmentInterface {
     const variables = new Map<string, string>();
-    for(const [name, value] of Object.entries(process.env)) {
+    for(const [name, value] of Object.entries(processEnvironmentVariables())) {
         if(value !== undefined) {
             variables.set(name, value);
         }

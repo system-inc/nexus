@@ -18,6 +18,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { decodeJson } from '@nexus/source/serialization/Json';
+import { processEnvironmentVariables } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 
 const reporterPath = Path.join(import.meta.dirname, 'TestReporter.ts');
@@ -47,7 +48,7 @@ async function runTestFile(
     variables: Readonly<Record<string, string>> = {},
 ): Promise<PlantedRunInterface> {
     // The run is a node:test run of its own, not a child of this one, so the variable that marks a child is left out.
-    const environment = { ...process.env };
+    const environment = { ...processEnvironmentVariables() };
     Reflect.deleteProperty(environment, 'NODE_TEST_CONTEXT');
     /*
      * tsx's disk cache off, so the planted run's seal sees only what the file left open. With the cache on, every tsx
