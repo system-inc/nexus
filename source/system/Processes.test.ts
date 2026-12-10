@@ -15,6 +15,7 @@ import {
 } from '@nexus/source/system/Processes';
 import { Program, type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
 import { ProcessesNativeAdapter } from '@nexus/source/system/processes/ProcessesNativeAdapter';
+import { scriptedBlockingRun } from '@nexus/source/testing/ProgramScript';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('processesFromListing', function() {
@@ -287,14 +288,11 @@ Test.group('runWithProcesses', function() {
 
     Test.case("the machine's own table asks ps through the Program in effect", function(testContext) {
         const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {
-            run: function() {
-                return {
-                    outcome: 'Success',
-                    exitCode: 0,
+            runBlocking: function() {
+                return scriptedBlockingRun({
                     processIdentifier: 9,
                     standardOutput: ' 4242     1  4242      1       01:00 server --port 8080\n',
-                    standardError: '',
-                };
+                });
             },
         });
 
@@ -304,7 +302,13 @@ Test.group('runWithProcesses', function() {
 
         Assert.succeeded(found);
         Assert.equal(found.process?.command, 'server --port 8080');
-        Assert.equal(program.calls.run[0]?.[0], 'ps');
-        Assert.equal(program.calls.run[0]?.[1], ['-p', '4242', '-ww', '-o', 'pid=,ppid=,pgid=,rss=,etime=,command=']);
+        Assert.equal(program.calls.runBlocking[0]?.[0].command, 'ps');
+        Assert.equal(program.calls.runBlocking[0]?.[0].commandArguments, [
+            '-p',
+            '4242',
+            '-ww',
+            '-o',
+            'pid=,ppid=,pgid=,rss=,etime=,command=',
+        ]);
     });
 });

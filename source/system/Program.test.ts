@@ -21,6 +21,7 @@ import {
     waitUntil,
     WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
+import { scriptedBlockingRun } from '@nexus/source/testing/ProgramScript';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
@@ -778,14 +779,11 @@ Test.group('runWithProgram', function() {
         '`Program` goes to the Program the work was handed, which records what it would run',
         async function(testContext) {
             const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {
-                run: function(command, commandArguments) {
-                    return {
-                        outcome: 'Success',
-                        exitCode: 0,
+                runBlocking: function(specification) {
+                    return scriptedBlockingRun({
                         processIdentifier: 7,
-                        standardOutput: `${command} ${commandArguments.join(' ')}\n`,
-                        standardError: '',
-                    };
+                        standardOutput: `${specification.command} ${specification.commandArguments.join(' ')}\n`,
+                    });
                 },
             });
 
@@ -801,7 +799,9 @@ Test.group('runWithProgram', function() {
                 standardOutput: 'git status\n',
                 standardError: '',
             });
-            Assert.equal(program.calls.run, [['git', ['status'], { directory: '/stand-in' }]]);
+            Assert.has(program.calls.runBlocking, [
+                [{ command: 'git', commandArguments: ['status'], directory: '/stand-in' }],
+            ]);
             Assert.equal(currentProgram(), ProgramNativeAdapter);
         },
     );

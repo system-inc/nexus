@@ -10,6 +10,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { currentProcess, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType } from '@nexus/source/system/ProgramTypes';
+import { scriptedBlockingRun } from '@nexus/source/testing/ProgramScript';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import type { TestFakeOfType } from '@nexus/source/testing/TestFake';
 import {
@@ -386,14 +387,11 @@ Test.group('Git, through the Program and the process in effect', function() {
     // A Program that runs nothing, answering each run with the command line it was asked for.
     function recordingProgram(testContext: TestContext): TestFakeOfType<ProgramAdapterInterface> {
         return testContext.fakeOf<ProgramAdapterInterface>('Program', {
-            run: function(command, commandArguments) {
-                return {
-                    outcome: 'Success',
-                    exitCode: 0,
+            runBlocking: function(specification) {
+                return scriptedBlockingRun({
                     processIdentifier: 7,
-                    standardOutput: `${command} ${commandArguments.join(' ')}\n`,
-                    standardError: '',
-                };
+                    standardOutput: `${specification.command} ${specification.commandArguments.join(' ')}\n`,
+                });
             },
         });
     }
@@ -406,8 +404,15 @@ Test.group('Git, through the Program and the process in effect', function() {
         });
 
         Assert.equal(result, { stdout: 'git rev-parse HEAD', stderr: '', ok: true });
-        Assert.equal(program.calls.run, [
-            ['git', ['rev-parse', 'HEAD'], { maximumOutputBytes: 1024 * 1024, directory: '/stand-in' }],
+        Assert.has(program.calls.runBlocking, [
+            [
+                {
+                    command: 'git',
+                    commandArguments: ['rev-parse', 'HEAD'],
+                    maximumOutputBytes: 1024 * 1024,
+                    directory: '/stand-in',
+                },
+            ],
         ]);
     });
 
@@ -427,6 +432,6 @@ Test.group('Git, through the Program and the process in effect', function() {
         });
 
         Assert.succeeded(ran);
-        Assert.equal(program.calls.run[0]?.[2]?.environment, { PATH: '/usr/bin' });
+        Assert.equal(program.calls.runBlocking[0]?.[0].environment, { PATH: '/usr/bin' });
     });
 });

@@ -6,10 +6,14 @@
  * the caller a running child to read, write, stop or wait for. Program.startInBackground returns a detached child's
  * process id. Program.pipeline connects commands with pipes and returns a result for each stage.
  *
- * Programs are a capability. `Program` is what code calls: each call asks currentProgram(), the Program runWithProgram
- * handed the work, or the entered environment's (see environment/Environment.ts), ProgramNativeAdapter (ProgramNativeAdapter.ts) in
- * Node's, the machine's own, outside every run, so a test can run its work
- * against a Program that records what it would run and answers as the test says, without one call site changing.
+ * Programs are a capability. A world gives two things, through ProgramAdapterInterface: starting a process and hearing
+ * it (startProcess), and running one while this thread waits (runBlocking), which no asynchronous start can stand in
+ * for. Everything else is built here once, over the adapter in effect, the same in every world: options checked,
+ * the environment and the output files, timeouts and stops on the clock in effect, the children the program holds
+ * (ProgramEnding.ts), byte bounds, decoding and the answer. Each call asks currentProgram(), the Program runWithProgram
+ * handed the work, or the entered environment's (see environment/Environment.ts), ProgramNativeAdapter
+ * (ProgramNativeAdapter.ts) in Node's, the machine's own, outside every run, so a test can run its work against a
+ * Program that records what it would start and answers as the test says, without one call site changing.
  */
 
 // Dependencies - Nexus
@@ -22,6 +26,10 @@ import type {
     ProgramLiveOutputResultType,
     ProgramPipelineOptionsInterface,
     ProgramPipelineResultType,
+    ProgramProcessBlockingResultType,
+    ProgramProcessBlockingSpecificationInterface,
+    ProgramProcessInterface,
+    ProgramProcessStartSpecificationInterface,
     ProgramResultType,
     ProgramRunAsynchronousOptionsInterface,
     ProgramRunOptionsInterface,
@@ -29,8 +37,46 @@ import type {
     ProgramStartOptionsInterface,
     ProgramStartResultType,
 } from '@nexus/source/system/ProgramTypes';
+import { startChild, startInBackground } from '@nexus/source/system/program/ProgramChild';
+import { runPipeline } from '@nexus/source/system/program/ProgramPipeline';
+import { withTextOutput } from '@nexus/source/system/program/ProgramResult';
+import { runForBytes, runForBytesAsynchronously, runWithLiveOutput } from '@nexus/source/system/program/ProgramRun';
+import { findOnPath } from '@nexus/source/system/program/ProgramSearch';
 
+/*
+ * What a world gives Program: a process started and heard, and a process run to its end while this thread waits. A
+ * world keeps its own defects behind these two, and Program signals a process only through the handle its world gave.
+ */
 export interface ProgramAdapterInterface {
+    /*
+     * Starts the process and answers its handle at once, before it is known whether it started: a pipeline starts
+     * every stage before it waits on any, so no stage's output is read away before the next is given it, and a file
+     * Program opened for it is closed once it returns, the process holding its own copy. The handle's started says
+     * whether it ran.
+     */
+    readonly startProcess: (specification: ProgramProcessStartSpecificationInterface) => ProgramProcessInterface;
+    // Runs the process to its end, blocking this thread until it exits, and answers how it ended.
+    readonly runBlocking: (
+        specification: ProgramProcessBlockingSpecificationInterface,
+    ) => ProgramProcessBlockingResultType;
+}
+
+const programs = defineCapability<ProgramAdapterInterface>('Program', function(environment) {
+    return environment.program;
+});
+
+// The Program this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
+export function currentProgram(): ProgramAdapterInterface {
+    return programs.currentAdapter();
+}
+
+// Runs work, and everything it awaits or schedules, against program, answering what work answers.
+export function runWithProgram<Result>(program: ProgramAdapterInterface, work: () => Result): Result {
+    return runWithEnvironment({ program }, work);
+}
+
+// Program as callers reach it: each call built over the adapter in effect.
+export interface ProgramInterface {
     // Captures a transcript at process exit. Lines written later to inherited pipes still reach the console or
     // callback. Use startChild to control their lifetime directly.
     readonly runWithLiveOutput: (
@@ -130,50 +176,31 @@ export interface ProgramAdapterInterface {
     readonly findOnPath: (name: string, path: string | undefined) => string | undefined;
 }
 
-const programs = defineCapability<ProgramAdapterInterface>('Program', function(environment) {
-    return environment.program;
-});
-
-// The Program this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
-export function currentProgram(): ProgramAdapterInterface {
-    return programs.currentAdapter();
-}
-
-// Runs work, and everything it awaits or schedules, against program, answering what work answers.
-export function runWithProgram<Result>(program: ProgramAdapterInterface, work: () => Result): Result {
-    return runWithEnvironment({ program }, work);
-}
-
-// Program as callers reach it: the same members its adapter fills.
-export type ProgramInterface = ProgramAdapterInterface;
-
-// Program as callers reach it: each call goes to the Program in effect.
+// Program as callers reach it: each call built over the Program in effect.
 export const Program: ProgramInterface = {
     runWithLiveOutput: function(command, commandArguments, options) {
-        return currentProgram().runWithLiveOutput(command, commandArguments, options);
+        return runWithLiveOutput(currentProgram(), command, commandArguments, options);
     },
     run: function(command, commandArguments, options) {
-        return currentProgram().run(command, commandArguments, options);
+        return withTextOutput(runForBytes(currentProgram(), command, commandArguments, options));
     },
-    runAsynchronously: function(command, commandArguments, options) {
-        return currentProgram().runAsynchronously(command, commandArguments, options);
+    runAsynchronously: async function(command, commandArguments, options) {
+        return withTextOutput(await runForBytesAsynchronously(currentProgram(), command, commandArguments, options));
     },
     runForBytes: function(command, commandArguments, options) {
-        return currentProgram().runForBytes(command, commandArguments, options);
+        return runForBytes(currentProgram(), command, commandArguments, options);
     },
     runForBytesAsynchronously: function(command, commandArguments, options) {
-        return currentProgram().runForBytesAsynchronously(command, commandArguments, options);
+        return runForBytesAsynchronously(currentProgram(), command, commandArguments, options);
     },
     startChild: function(command, commandArguments, options) {
-        return currentProgram().startChild(command, commandArguments, options);
+        return startChild(currentProgram(), command, commandArguments, options);
     },
     startInBackground: function(command, commandArguments, options) {
-        return currentProgram().startInBackground(command, commandArguments, options);
+        return startInBackground(currentProgram(), command, commandArguments, options);
     },
-    pipeline: function(stages, options) {
-        return currentProgram().pipeline(stages, options);
+    pipeline: function(stages, options = {}) {
+        return runPipeline(currentProgram(), stages, options);
     },
-    findOnPath: function(name, path) {
-        return currentProgram().findOnPath(name, path);
-    },
+    findOnPath,
 };

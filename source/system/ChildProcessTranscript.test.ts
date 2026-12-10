@@ -93,6 +93,35 @@ Test.case('live output decodes split UTF-8 per stream and merges text in deliver
     Assert.equal(lines, ['stdout one', 'stderr middle', 'stdout 😀\uFEFF', 'stdout tail']);
 });
 
+/*
+ * A child that writes to its two streams in turn, with no observer answering it, is heard in the order it wrote: each
+ * piece reaches the transcript before the next is written, so the merged text keeps the child's own order across pipes.
+ */
+Test.case('merges writes to both streams in the order the child made them, unacknowledged', async function() {
+    const script = [
+        "const { setTimeout: sleep } = require('node:timers/promises');",
+        '(async () => {',
+        "for(const [stream, text] of [['stdout', 'one\\n'], ['stderr', 'two\\n'], ['stdout', 'three\\n'], ['stderr', 'four\\n'], ['stderr', 'five\\n'], ['stdout', 'six\\n']]) {",
+        '    process[stream].write(text);',
+        '    await sleep(100);',
+        '}',
+        '})();',
+    ].join('\n');
+    const lines: string[] = [];
+    const result = await Program.runWithLiveOutput(process.execPath, ['--eval', script], {
+        silent: true,
+        onOutputLine: function(line, stream) {
+            lines.push(`${stream} ${line}`);
+            return false;
+        },
+    });
+    Assert.succeeded(result);
+    Assert.equal(result.combinedOutput, 'one\ntwo\nthree\nfour\nfive\nsix\n');
+    Assert.equal(result.standardOutput, 'one\nthree\nsix\n');
+    Assert.equal(result.standardError, 'two\nfour\nfive\n');
+    Assert.equal(lines, ['stdout one', 'stderr two', 'stdout three', 'stderr four', 'stderr five', 'stdout six']);
+});
+
 Test.table(
     'prints the lines selected by the observer and every line on a verbose run',
     [

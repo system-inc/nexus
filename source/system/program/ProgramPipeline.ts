@@ -1,32 +1,24 @@
-// Run a pipeline, including its input, output and individual stage failures.
-
-// Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
-import type * as NodeStream from 'node:stream';
+/*
+ * Run a pipeline over the adapter in effect's startProcess, including its input, output and individual stage failures.
+ * The world joins each stage to the next (an input of { outputOf }), so on a machine the operating system's own pipes
+ * carry the bytes between stages, and none pass through this process.
+ */
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
+import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import {
     HeldOutputBoundMilliseconds,
     type ProgramPipelineOptionsInterface,
     type ProgramPipelineResultType,
+    type ProgramProcessInputType,
+    type ProgramProcessInterface,
+    type ProgramProcessOutputType,
     type ProgramResultType,
     type ProgramStageInterface,
 } from '@nexus/source/system/ProgramTypes';
-import {
-    childExited,
-    childStarted,
-    childStopper,
-    inputBytes,
-    inputStdio,
-    isRunning,
-    outputDestination,
-    programEnvironment,
-    spawnWithOutputs,
-    streamsClosed,
-} from '@nexus/source/system/program/NativeProgramSpawn';
 import {
     DefaultMaximumOutputBytes,
     programResult,
@@ -34,19 +26,27 @@ import {
     refuseInvalidOptions,
     startFailure,
 } from '@nexus/source/system/program/ProgramResult';
+import {
+    inputBytes,
+    outputDestination,
+    processInput,
+    processStopper,
+    programEnvironment,
+    readEach,
+    streamsClosed,
+    withOutputs,
+} from '@nexus/source/system/program/ProgramStart';
 import { Clock } from '@nexus/source/time/Clock';
 
-// One stage as a pipeline runs it: its child, what it wrote to the streams the pipeline captures, and how it is ending.
+// One stage as a pipeline runs it: its process, what it wrote to the streams the pipeline captures, and how it is ending.
 interface PipelineStageRunInterface {
     readonly stage: ProgramStageInterface;
-    readonly child: NodeChildProcess.ChildProcess;
-    readonly started: ReturnType<typeof childStarted>;
-    readonly exit: ReturnType<typeof childExited>;
+    readonly child: ProgramProcessInterface;
     // Stops the stage as the pipeline's stopping says.
-    readonly stop: ReturnType<typeof childStopper>;
+    readonly stop: ReturnType<typeof processStopper>;
     readonly captured: { readonly standardOutput: Uint8Array[]; readonly standardError: Uint8Array[] };
-    // Settles once every stream the pipeline captures of this stage has closed.
-    readonly capturedClosed: Promise<void>;
+    // The streams the pipeline captures of this stage, each read here.
+    readonly capturedStreams: readonly ('standardOutput' | 'standardError')[];
     timedOut: boolean;
     outputTooLarge: boolean;
     // Stopped by the caller.
@@ -61,55 +61,58 @@ interface PipelineStageEndingInterface {
     readonly followed: boolean;
 }
 
+// The streams of one stage as the pipeline asks the world for them.
+interface PipelineStageStreamsInterface {
+    readonly input: ProgramProcessInputType;
+    readonly standardOutput: ProgramProcessOutputType;
+    readonly standardError: ProgramProcessOutputType;
+}
+
 /*
- * Spawns one stage on the streams given, and keeps what it writes to each the pipeline captures, up to
+ * Starts one stage on the streams given, and keeps what it writes to each the pipeline captures, up to
  * maximumOutputBytes a stream. Past the bound, the stage is marked OutputTooLarge and passedBound is called to stop the
  * pipeline.
  */
-function spawnStage(
+function startStage(
+    program: ProgramAdapterInterface,
     stage: ProgramStageInterface,
-    stdio: NodeChildProcess.StdioOptions,
+    streams: PipelineStageStreamsInterface,
     environment: DictionaryType<string | undefined>,
     options: ProgramPipelineOptionsInterface,
     captures: { readonly standardOutput: boolean; readonly standardError: boolean },
     passedBound: () => void,
 ): PipelineStageRunInterface {
-    const child = NodeChildProcess.spawn(stage.command, [...stage.commandArguments], {
-        // Narrowed only here, where it crosses into Node's typings, as for run.
-        env: environment as NodeJS.ProcessEnv,
-        cwd: options.directory,
-        stdio,
-        detached: false,
+    const child = program.startProcess({
+        command: stage.command,
+        commandArguments: stage.commandArguments,
+        environment,
+        directory: options.directory,
+        input: streams.input,
+        standardOutput: streams.standardOutput,
+        standardError: streams.standardError,
+        startNewSession: false,
     });
-    const streams = [
-        { name: 'standardOutput', stream: captures.standardOutput ? child.stdout : null },
-        { name: 'standardError', stream: captures.standardError ? child.stderr : null },
-    ] as const;
-    const exit = childExited(child);
+    const capturedStreams = (['standardOutput', 'standardError'] as const).filter(function(name) {
+        return captures[name];
+    });
     const run: PipelineStageRunInterface = {
         stage,
         child,
-        started: childStarted(child),
-        exit,
-        stop: childStopper(child, options.stopping, exit, true),
+        stop: processStopper(child, options.stopping, true),
         captured: { standardOutput: [], standardError: [] },
-        capturedClosed: streamsClosed(
-            streams.map(function(entry) {
-                return entry.stream;
-            }),
-        ),
+        capturedStreams,
         timedOut: false,
         outputTooLarge: false,
         stopped: false,
         stoppedForAnother: false,
     };
     const maximumOutputBytes = options.maximumOutputBytes ?? DefaultMaximumOutputBytes;
-    for(const entry of streams) {
+    for(const name of capturedStreams) {
         let size = 0;
-        entry.stream?.on('data', function(bytes: Uint8Array) {
+        void readEach(child[name], function(bytes) {
             size += bytes.byteLength;
             if(size <= maximumOutputBytes) {
-                run.captured[entry.name].push(bytes);
+                run.captured[name].push(bytes);
                 return;
             }
             if(!run.outputTooLarge) {
@@ -126,23 +129,27 @@ async function stageEnding(
     run: PipelineStageRunInterface,
     options: ProgramPipelineOptionsInterface,
 ): Promise<PipelineStageEndingInterface> {
-    const started = await run.started;
+    const started = await run.child.started;
     if(started.outcome === 'Failure') {
-        return { result: startFailure(run.stage.command, started.code, options.directory), followed: false };
+        return { result: startFailure(run.stage.command, started, options.directory), followed: false };
     }
-    const ending = await run.exit;
+    const ending = await run.child.exited;
+    const capturedStreams = run.capturedStreams.map(function(name) {
+        return run.child[name];
+    });
     await waitForChildProcessOutputToClose(
-        run.capturedClosed,
+        streamsClosed(capturedStreams),
         function() {
-            run.child.stdout?.destroy();
-            run.child.stderr?.destroy();
+            for(const stream of capturedStreams) {
+                stream?.stopReading();
+            }
         },
         HeldOutputBoundMilliseconds,
     );
     const result = programResult(
         run.stage.command,
         {
-            code: undefined,
+            error: undefined,
             processIdentifier: started.processIdentifier,
             exitCode: ending.exitCode,
             signal: ending.signal,
@@ -197,6 +204,7 @@ function pipelineResult(endings: readonly PipelineStageEndingInterface[]): Progr
 
 // Runs the stages each reading the one before it, and answers every stage's result.
 export async function runPipeline(
+    program: ProgramAdapterInterface,
     stages: readonly ProgramStageInterface[],
     options: ProgramPipelineOptionsInterface,
 ): Promise<ProgramPipelineResultType> {
@@ -211,12 +219,12 @@ export async function runPipeline(
     const runs: PipelineStageRunInterface[] = [];
 
     /*
-     * Stops every stage still running, as stopping says, to the child each spawn started. A stage that has exited, or
-     * never started, is sent nothing and keeps its own end.
+     * Stops every stage still running, as stopping says, through the handle each start gave. A stage that has exited,
+     * or never started, is sent nothing and keeps its own end.
      */
     const stopRunning = function(reason: 'TimedOut' | 'ForAnother' | 'ByCaller'): void {
         for(const run of runs) {
-            if(!isRunning(run.child)) {
+            if(!run.child.isRunning()) {
                 continue;
             }
             run.timedOut ||= reason === 'TimedOut';
@@ -227,68 +235,58 @@ export async function runPipeline(
     };
 
     /*
-     * Every stage is spawned before any is awaited, so no stage can exit and have its output read away before the next
+     * Every stage is started before any is awaited, so no stage can exit and have its output read away before the next
      * is given it. A stage that can't start says so at once, by having no process id, and the stages after it are never
-     * spawned, since they would read from nothing. The pipeline's files are open while its stages are spawned, each
-     * stage taking its own copy.
+     * started, since they would read from nothing. The pipeline's files are open while its stages are started, each
+     * stage taking its own copy, so stages that write one file share one opening and never write over each other.
      */
-    const spawned = spawnWithOutputs(
+    const startedStages = withOutputs(
         outputDestination(options.standardOutput),
         outputDestination(options.standardError),
-        function(lastOutputStdio, standardErrorStdio) {
-            let previousOutput: NodeStream.Readable | null = null;
+        function(lastOutput, standardError) {
+            let previous: ProgramProcessInterface | undefined;
             for(const [index, stage] of stages.entries()) {
                 const last = index === stages.length - 1;
-                const run = spawnStage(
+                const run = startStage(
+                    program,
                     stage,
-                    [previousOutput ?? inputStdio(options.input), last ? lastOutputStdio : 'pipe', standardErrorStdio],
+                    {
+                        input: previous === undefined ? processInput(options.input) : { outputOf: previous },
+                        standardOutput: last ? lastOutput : 'Pipe',
+                        standardError,
+                    },
                     environment,
                     options,
-                    {
-                        standardOutput: last && lastOutputStdio === 'pipe',
-                        standardError: standardErrorStdio === 'pipe',
-                    },
+                    { standardOutput: last && lastOutput === 'Pipe', standardError: standardError === 'Pipe' },
                     function() {
                         stopRunning('ForAnother');
                     },
                 );
-                /*
-                 * The stage now holds its own copy of the pipe from the stage before, so this process's copy is let go.
-                 * Were it kept, a stage whose reader ended would wait on a full pipe forever, rather than meet `SIGPIPE`
-                 * as it does under a shell.
-                 */
-                previousOutput?.destroy();
                 runs.push(run);
-                if(run.child.pid === undefined) {
+                if(run.child.processIdentifier === undefined) {
                     stopRunning('ForAnother');
                     break;
                 }
-                previousOutput = last ? null : run.child.stdout;
+                previous = run.child;
             }
         },
     );
-    if(spawned.outcome === 'Failure') {
+    if(startedStages.outcome === 'Failure') {
         const commands = stages.map(function(stage) {
             return stage.command;
         });
         return {
             outcome: 'Failure',
             failure: 'FileNotOpened',
-            message: `cannot run ${commands.join(' | ')}: ${spawned.message}`,
+            message: `cannot run ${commands.join(' | ')}: ${startedStages.message}`,
             standardOutput: '',
             stages: [],
         };
     }
 
     const input = inputBytes(options.input);
-    const firstStandardInput = runs[0]?.child.stdin;
-    if(input !== undefined && firstStandardInput !== null && firstStandardInput !== undefined) {
-        // A first stage that exits without reading all of its input ends this write with a broken pipe, which is no
-        // failure of the stage's.
-        firstStandardInput.on('error', function() {
-            // Heard so that it does not crash this process, and otherwise let go.
-        });
-        firstStandardInput.end(input);
+    if(input !== undefined) {
+        runs[0]?.child.input?.end(input);
     }
 
     // Timed on the clock in effect.

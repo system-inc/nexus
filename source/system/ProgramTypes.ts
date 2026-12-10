@@ -2,6 +2,7 @@
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
+import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 
 /*
@@ -106,7 +107,7 @@ export interface ProgramRunOptionsInterface extends ProgramEnvironmentOptionsInt
     /*
      * What the program reads on its standard input. Absent, it reads nothing and meets the end at once. For run and
      * runForBytes, text or bytes past 64 KiB reach the program as a temporary file whose name is already removed, not a
-     * pipe, since spawnSync on macOS sometimes never ends a larger one (see Program.ts).
+     * pipe, since spawnSync on macOS sometimes never ends a larger one (see ProgramNativeAdapter.ts).
      */
     readonly input?: ProgramInputType;
     // Absent is Capture.
@@ -409,3 +410,152 @@ export type ProgramPipelineResultType =
           readonly stages: readonly ProgramResultType[];
       }
     | ProgramPipelineFailureInterface;
+
+/*
+ * What a world gives Program to start a process with (ProgramAdapterInterface in Program.ts), everything decided
+ * before it reaches the world: the whole environment, files already opened, as descriptors.
+ */
+
+// Where a process's standard input comes from as a world starts it: a pipe this process writes, this process's own,
+// nothing, an open descriptor, or the standard output of another process the same world started, joined by a pipe this
+// process never reads, as a pipeline's stages are.
+export type ProgramProcessInputType =
+    'Pipe' | 'Inherit' | 'Ignore' | ProgramBorrowedDescriptorInterface | { readonly outputOf: ProgramProcessInterface };
+
+// Where one of a process's output streams goes as a world starts it: a pipe this process reads, this process's own,
+// nowhere, or an open descriptor, a file Program opened included.
+export type ProgramProcessOutputType = 'Pipe' | 'Inherit' | 'Ignore' | ProgramBorrowedDescriptorInterface;
+
+// A process as a world starts it.
+export interface ProgramProcessSpecificationInterface {
+    readonly command: string;
+    readonly commandArguments: readonly string[];
+    // Every variable the process runs with, and no other.
+    readonly environment: DictionaryType<string | undefined>;
+    // Where it runs. Undefined is this process's working directory.
+    readonly directory: string | undefined;
+    readonly standardOutput: ProgramProcessOutputType;
+    readonly standardError: ProgramProcessOutputType;
+}
+
+export interface ProgramProcessStartSpecificationInterface extends ProgramProcessSpecificationInterface {
+    readonly input: ProgramProcessInputType;
+    // On POSIX, starts it as the leader of a session of its own, so a signal to this process's group never reaches it.
+    readonly startNewSession: boolean;
+}
+
+/*
+ * A process a world runs while this thread waits for its end, which is why its deadline, its bound on what it writes
+ * and the signal that stops it are the world's to keep: nothing in this process runs until it has ended.
+ */
+export interface ProgramProcessBlockingSpecificationInterface extends ProgramProcessSpecificationInterface {
+    // The bytes written to its input, then the input closed, or its input as the other ways say.
+    readonly input: { readonly bytes: Uint8Array } | 'Inherit' | 'Ignore' | ProgramBorrowedDescriptorInterface;
+    // How long it may run before the world stops it. Undefined is no limit.
+    readonly timeoutInMilliseconds: number | undefined;
+    // The signal a timeout or an outsized output stops it with.
+    readonly stopSignal: NodeJS.Signals;
+    // The most bytes each piped stream may hold before the world stops it, or Infinity for no bound.
+    readonly maximumOutputBytes: number;
+}
+
+/*
+ * Why a world couldn't start a process, in the shared kinds (SystemFailure.ts). NotDirectory is here, though no
+ * answer of Program's says it, because it and NotFound are both what a start says when the directory it was to run in
+ * isn't one, and Program looks at the directory to tell which.
+ */
+export type ProgramProcessStartFailureKindType =
+    | 'NotFound'
+    | 'NotDirectory'
+    | 'AccessDenied'
+    | 'NotPermitted'
+    | 'ArgumentsTooLong'
+    | 'NotExecutable'
+    | 'TooManyOpen'
+    | 'Other';
+
+// A world's reason a process didn't start or didn't finish, as its kind and the world's own name for it (`ENOENT`).
+export interface ProgramProcessErrorInterface {
+    readonly failure: ProgramProcessStartFailureKindType;
+    readonly code: string;
+}
+
+// Whether a process a world started is running, with its process id, or why it couldn't start.
+export type ProgramProcessStartedType =
+    | { readonly outcome: 'Success'; readonly processIdentifier: number }
+    | ({ readonly outcome: 'Failure' } & ProgramProcessErrorInterface);
+
+/*
+ * The input of a process a world started with input 'Pipe'. A process that exits without reading all of its input ends
+ * a write with a broken pipe, which the write answers as Closed and nothing else hears.
+ */
+export interface ProgramProcessInputStreamInterface {
+    // Writes bytes, answering once they have left this process, or Closed when the process's input is closed.
+    readonly write: (bytes: Uint8Array) => Promise<'Written' | 'Closed'>;
+    // Writes the bytes given, if any, then closes the input, so the process meets its end.
+    readonly end: (bytes?: Uint8Array) => void;
+    // Lets go of the pipe at once, as for a process that has exited and will never read again.
+    readonly destroy: () => void;
+    // Whether the pipe is gone, destroyed here or broken.
+    readonly isDestroyed: () => boolean;
+}
+
+/*
+ * An output stream of a process a world started with it as 'Pipe'. One reader takes its pieces.
+ */
+export interface ProgramProcessOutputStreamInterface {
+    /*
+     * What the process writes, piece by piece, read as the reader asks, so a reader that falls behind leaves the process
+     * waiting on its pipe. A reader that leaves early lets the rest go, so the process never waits on a pipe nobody
+     * reads. A pipe that fails throws its error from the read.
+     */
+    readonly pieces: () => AsyncGenerator<Uint8Array, void, undefined>;
+    // Settles once the stream has closed, after its last piece, whether it ended or reading it stopped.
+    readonly closed: Promise<void>;
+    // Closes this process's end of the pipe, as for output a process's own children hold open past its exit.
+    readonly stopReading: () => void;
+}
+
+// A process a world started, from the moment its start was asked for.
+export interface ProgramProcessInterface {
+    /*
+     * The process id its start returned, known as start answers, or undefined for a process that couldn't start. Signal
+     * it only through signal.
+     */
+    readonly processIdentifier: number | undefined;
+    readonly started: Promise<ProgramProcessStartedType>;
+    readonly exited: Promise<ProgramChildExitInterface>;
+    // Whether it is a process that started and hasn't exited, known at once, as the world knows it.
+    readonly isRunning: () => boolean;
+    // Sends the signal to this process and nothing else, while it runs; to a process that isn't running, nothing.
+    readonly signal: (signal: NodeJS.Signals) => void;
+    // Its input when it was started as 'Pipe'.
+    readonly input: ProgramProcessInputStreamInterface | undefined;
+    // Its output streams, each when it was started as 'Pipe'.
+    readonly standardOutput: ProgramProcessOutputStreamInterface | undefined;
+    readonly standardError: ProgramProcessOutputStreamInterface | undefined;
+    // Lets it, and every pipe to it, stop holding this process open, so this process ends when its own work does.
+    readonly release: () => void;
+}
+
+// How a process a world ran while this thread waited ended.
+export interface ProgramProcessBlockingEndingInterface {
+    // The process id its start returned, or undefined when it couldn't start.
+    readonly processIdentifier: number | undefined;
+    // Why it couldn't start, or the error the world met after it started, as a broken pipe to its input.
+    readonly error: ProgramProcessErrorInterface | undefined;
+    readonly exitCode: number | null;
+    readonly signal: NodeJS.Signals | null;
+    // The world stopped it at its deadline.
+    readonly timedOut: boolean;
+    // The world stopped it as a piped stream passed maximumOutputBytes.
+    readonly outputTooLarge: boolean;
+    // What it wrote to each piped stream, empty for one that wasn't piped.
+    readonly standardOutput: Uint8Array;
+    readonly standardError: Uint8Array;
+}
+
+// A blocking run's answer: how it ended, or why a file the world hands its input through couldn't be made.
+export type ProgramProcessBlockingResultType = FileSystemResultType<{
+    readonly ending: ProgramProcessBlockingEndingInterface;
+}>;

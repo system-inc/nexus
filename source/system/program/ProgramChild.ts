@@ -1,14 +1,15 @@
-// Start a child with a handle to its input, output and lifetime, or leave it running in its own session.
-
-// Dependencies - Node
-import * as NodeChildProcess from 'node:child_process';
-import type * as NodeStream from 'node:stream';
+/*
+ * Start a child with a handle to its input, output and lifetime, or leave it running in its own session, over the
+ * adapter in effect's startProcess. A started child's deadline and the wait before its stop insists are timed on the
+ * clock in effect, read when it starts.
+ */
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { recordIfBug } from '@nexus/source/errors/Bug';
 import { readLines } from '@nexus/source/streams/StreamLines';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
+import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import {
     HeldOutputBoundMilliseconds,
     type ProgramBackgroundOptionsInterface,
@@ -16,31 +17,29 @@ import {
     type ProgramChildInterface,
     type ProgramChildStreamInterface,
     type ProgramOutputSinkInterface,
+    type ProgramProcessInterface,
+    type ProgramProcessOutputStreamInterface,
     type ProgramResultType,
     type ProgramStartOptionsInterface,
     type ProgramStartResultType,
     type ProgramWriteFailureInterface,
 } from '@nexus/source/system/ProgramTypes';
 import {
-    capturedBytes,
-    childExited,
-    childStarted,
-    childStopper,
-    inputBytes,
-    inputStdio,
-    isRunning,
-    outputDestination,
-    programEnvironment,
-    releaseChild,
-    spawnWithOutputs,
-    streamsClosed,
-} from '@nexus/source/system/program/NativeProgramSpawn';
-import {
     fileFailure,
     programResult,
     refuseInvalidOptions,
     startFailure,
 } from '@nexus/source/system/program/ProgramResult';
+import {
+    inputBytes,
+    outputDestination,
+    processInput,
+    processStopper,
+    programEnvironment,
+    readEach,
+    streamsClosed,
+    withOutputs,
+} from '@nexus/source/system/program/ProgramStart';
 import { Clock } from '@nexus/source/time/Clock';
 
 // The most bytes of a started child's standard error kept for its end.
@@ -61,40 +60,19 @@ function inputClosed(command: string): ProgramWriteFailureInterface {
     return { outcome: 'Failure', failure: 'InputClosed', message: `cannot write to ${command}: its input is closed` };
 }
 
-// The pieces of a pipe's bytes as the plain bytes each holds, as Node's Buffers would compare unequal to them.
-async function* plainPieces(source: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array, void, undefined> {
-    for await(const piece of source) {
-        yield capturedBytes(piece);
-    }
-}
-
 /*
- * What a child writes to a stream, piece by piece, read as the reader asks, so a reader that falls behind leaves the
- * child's output waiting in its pipe. A reader that leaves before the end lets the rest go, so the child never waits on
- * a pipe nobody reads.
- */
-async function* streamPieces(stream: NodeStream.Readable): AsyncGenerator<Uint8Array, void, undefined> {
-    try {
-        yield* plainPieces(stream.iterator({ destroyOnReturn: false }));
-    }
-    finally {
-        stream.resume();
-    }
-}
-
-/*
- * A started child's output stream as its caller reads it, by one reader. The stream is null when the child wasn't
+ * A started child's output stream as its caller reads it, by one reader. The stream is undefined when the child wasn't
  * started with it as `Stream`, and every read of it then throws.
  */
 function childStream(
     command: string,
     name: 'standardOutput' | 'standardError',
-    stream: NodeStream.Readable | null,
+    stream: ProgramProcessOutputStreamInterface | undefined,
 ): ProgramChildStreamInterface {
     let taken = false;
     // The stream for its one reader. A stream not started as `Stream`, or one already taken, is the caller's defect.
-    const take = function(): NodeStream.Readable {
-        if(stream === null) {
+    const take = function(): ProgramProcessOutputStreamInterface {
+        if(stream === undefined) {
             throw new TypeError(`${command} was started without ${name}: 'Stream', so it has nothing to read`);
         }
         if(taken) {
@@ -105,38 +83,41 @@ function childStream(
     };
     return {
         lines: function(options = {}) {
-            return readLines(streamPieces(take()), options);
+            return readLines(take().pieces(), options);
         },
         bytes: function() {
-            return streamPieces(take());
+            return take().pieces();
         },
     };
 }
 
-// A sink takes its data callback immediately so stdout and stderr can share the same observer.
-function watchOutputSink(
-    stream: NodeStream.Readable | null,
+/*
+ * Hands what a stream carries to the sink its caller gave, each piece as it arrives and then its close, after its last
+ * piece, and settles once the close is delivered. Both streams of a child may share one sink, which then hears them in
+ * the order they arrive.
+ */
+async function watchOutputSink(
+    stream: ProgramProcessOutputStreamInterface | undefined,
     destination: ProgramStartOptionsInterface['standardError'],
     deliver: (action: () => void) => void,
-): void {
-    if(stream === null || typeof destination !== 'object' || !('write' in destination)) return;
+): Promise<void> {
+    if(stream === undefined || typeof destination !== 'object' || !('write' in destination)) return;
     const sink: ProgramOutputSinkInterface = destination;
-    stream.on('data', function(bytes: Uint8Array) {
+    await readEach(stream, function(bytes) {
         deliver(function() {
             sink.write(bytes);
         });
     });
-    stream.once('close', function() {
-        deliver(function() {
-            sink.closed?.();
-        });
+    await stream.closed;
+    deliver(function() {
+        sink.closed?.();
     });
 }
 
 // The handle to a child that has started, its streams read and its end watched from here on.
 function startedChild(
     command: string,
-    child: NodeChildProcess.ChildProcess,
+    child: ProgramProcessInterface,
     processIdentifier: number,
     options: ProgramStartOptionsInterface,
 ): ProgramChildInterface {
@@ -144,14 +125,14 @@ function startedChild(
     let inputEnded = false;
     let timedOut = false;
     let stopped = false;
-    const exit = childExited(child).then(function(ending) {
+    const exit = child.exited.then(function(ending) {
         exited = true;
         // A child that exited never reads its input again, so the pipe to it is let go.
-        child.stdin?.destroy();
+        child.input?.destroy();
         return ending;
     });
     const holdsProcess = options.holdsProcess !== false;
-    const stop = childStopper(child, options.stopping, exit, holdsProcess, options.endsWithProgram ?? holdsProcess);
+    const stop = processStopper(child, options.stopping, holdsProcess, options.endsWithProgram ?? holdsProcess);
     // A child that has exited is stopped by nothing, so its end stays its own. Its deadline is timed on the clock in
     // effect, and holds this process open only as the child does.
     const timer =
@@ -159,7 +140,7 @@ function startedChild(
             ? undefined
             : Clock.schedule(
                   function() {
-                      if(isRunning(child)) {
+                      if(child.isRunning()) {
                           timedOut = true;
                           stop();
                       }
@@ -168,19 +149,14 @@ function startedChild(
                   { holdsProcess },
               );
     if(!holdsProcess) {
-        releaseChild(child);
+        child.release();
     }
 
-    // A child that exits without reading all of its input ends a write with a broken pipe, which that write answers.
-    child.stdin?.on('error', function() {
-        // Heard so that it does not crash this process; the write it failed answers InputClosed.
-    });
-
     const suppliedInput = options.input === 'Written' ? undefined : inputBytes(options.input);
-    if(suppliedInput !== undefined) child.stdin?.end(suppliedInput);
+    if(suppliedInput !== undefined) child.input?.end(suppliedInput);
 
     const stopByCaller = function(): void {
-        if(isRunning(child)) {
+        if(child.isRunning()) {
             stopped = true;
             stop();
         }
@@ -189,8 +165,8 @@ function startedChild(
     if(options.stop?.aborted) stopByCaller();
 
     function stopReadingOutput(): void {
-        child.stdout?.destroy();
-        child.stderr?.destroy();
+        child.standardOutput?.stopReading();
+        child.standardError?.stopReading();
     }
     const completion = Promise.withResolvers<void>();
     let outputFailed = false;
@@ -209,10 +185,15 @@ function startedChild(
             if(!recordIfBug(error, failOutput)) failOutput(error);
         }
     }
-    watchOutputSink(child.stdout, options.standardOutput, deliver);
-    watchOutputSink(child.stderr, options.standardError, deliver);
+    // The output has closed once both streams have, and each sink has heard its close.
+    const sinksClosed = Promise.all([
+        watchOutputSink(child.standardOutput, options.standardOutput, deliver),
+        watchOutputSink(child.standardError, options.standardError, deliver),
+    ]);
     const readingClosed =
-        child.stdout === null && child.stderr === null ? exit : streamsClosed([child.stdout, child.stderr]);
+        child.standardOutput === undefined && child.standardError === undefined
+            ? exit
+            : Promise.all([streamsClosed([child.standardOutput, child.standardError]), sinksClosed]);
     void readingClosed.then(function() {
         completion.resolve();
     });
@@ -224,9 +205,9 @@ function startedChild(
 
     // Standard error is kept here only when captured; a stream the caller reads is theirs, and isn't waited on.
     const capturedError =
-        options.standardError === undefined || options.standardError === 'Capture' ? child.stderr : null;
+        options.standardError === undefined || options.standardError === 'Capture' ? child.standardError : undefined;
     let keptError: Uint8Array = new Uint8Array();
-    capturedError?.on('data', function(bytes: Uint8Array) {
+    void readEach(capturedError, function(bytes) {
         keptError = keptEnd(concatenateBytes([keptError, bytes]));
     });
     const errorEnded = streamsClosed([capturedError]);
@@ -234,18 +215,18 @@ function startedChild(
     const standardOutputStream = childStream(
         command,
         'standardOutput',
-        options.standardOutput === undefined || options.standardOutput === 'Stream' ? child.stdout : null,
+        options.standardOutput === undefined || options.standardOutput === 'Stream' ? child.standardOutput : undefined,
     );
 
     const ended = (async function(): Promise<ProgramResultType> {
         const ending = await exit;
         timer?.cancel();
         options.stop?.removeEventListener('abort', stopByCaller);
-        if(capturedError !== null) {
+        if(capturedError !== undefined) {
             await waitForChildProcessOutputToClose(
                 errorEnded,
                 function() {
-                    capturedError.destroy();
+                    capturedError.stopReading();
                 },
                 HeldOutputBoundMilliseconds,
             );
@@ -253,7 +234,7 @@ function startedChild(
         return programResult(
             command,
             {
-                code: undefined,
+                error: undefined,
                 processIdentifier,
                 exitCode: ending.exitCode,
                 signal: ending.signal,
@@ -272,33 +253,33 @@ function startedChild(
         outputClosed,
         stopReadingOutput,
         write: async function(content) {
-            if(options.input !== 'Written' || child.stdin === null) {
+            if(options.input !== 'Written' || child.input === undefined) {
                 throw new TypeError(`${command} was started without input: 'Written', so nothing can be written to it`);
             }
             if(inputEnded) {
                 throw new TypeError(`${command}'s input was ended, so nothing more can be written to it`);
             }
-            if(exited || child.stdin.destroyed) {
+            if(exited || child.input.isDestroyed()) {
                 return inputClosed(command);
             }
-            const standardInput = child.stdin;
-            return new Promise(function(resolve) {
-                standardInput.write(typeof content === 'string' ? utf8ToBytes(content) : content, function(error) {
-                    resolve(error === null || error === undefined ? { outcome: 'Success' } : inputClosed(command));
-                });
-            });
+            const written = await child.input.write(typeof content === 'string' ? utf8ToBytes(content) : content);
+            return written === 'Written' ? { outcome: 'Success' } : inputClosed(command);
         },
         endInput: function() {
-            if(child.stdin === null) {
+            if(child.input === undefined) {
                 throw new TypeError(`${command} was started without input: 'Written', so it has no input to end`);
             }
             inputEnded = true;
-            child.stdin.end();
+            child.input.end();
         },
         standardOutput: standardOutputStream,
-        standardError: childStream(command, 'standardError', options.standardError === 'Stream' ? child.stderr : null),
+        standardError: childStream(
+            command,
+            'standardError',
+            options.standardError === 'Stream' ? child.standardError : undefined,
+        ),
         stop: function(signal) {
-            if(isRunning(child)) {
+            if(child.isRunning()) {
                 stopped = true;
                 stop(signal);
             }
@@ -309,69 +290,73 @@ function startedChild(
 
 // Starts the program and answers once it is running, with a handle to it, or why it couldn't start.
 export async function startChild(
+    program: ProgramAdapterInterface,
     command: string,
     commandArguments: readonly string[],
     options: ProgramStartOptionsInterface = {},
 ): Promise<ProgramStartResultType> {
     refuseInvalidOptions({ ...options, maximumOutputBytes: undefined });
-    const spawned = spawnWithOutputs(
+    const startedProcess = withOutputs(
         outputDestination(options.standardOutput),
         outputDestination(options.standardError),
-        function(standardOutputStdio, standardErrorStdio) {
-            return NodeChildProcess.spawn(command, [...commandArguments], {
-                // Narrowed only here, where it crosses into Node's typings, as for run.
-                env: programEnvironment(options) as NodeJS.ProcessEnv,
-                cwd: options.directory,
-                stdio: [
-                    options.input === 'Written' ? 'pipe' : inputStdio(options.input),
-                    standardOutputStdio,
-                    standardErrorStdio,
-                ],
-                detached: options.startNewSession === true,
+        function(standardOutput, standardError) {
+            return program.startProcess({
+                command,
+                commandArguments,
+                environment: programEnvironment(options),
+                directory: options.directory,
+                input: processInput(options.input),
+                standardOutput,
+                standardError,
+                startNewSession: options.startNewSession === true,
             });
         },
     );
-    if(spawned.outcome === 'Failure') {
-        return fileFailure(command, spawned);
+    if(startedProcess.outcome === 'Failure') {
+        return fileFailure(command, startedProcess);
     }
-    const started = await childStarted(spawned.started);
+    const started = await startedProcess.started.started;
     if(started.outcome === 'Failure') {
-        return startFailure(command, started.code, options.directory);
+        return startFailure(command, started, options.directory);
     }
     return {
         outcome: 'Success',
-        child: startedChild(command, spawned.started, started.processIdentifier, options),
+        child: startedChild(command, startedProcess.started, started.processIdentifier, options),
     };
 }
 
 // Starts the program in the background, to outlive this process, and answers its process id once it is running.
 export async function startInBackground(
+    program: ProgramAdapterInterface,
     command: string,
     commandArguments: readonly string[],
     options: ProgramBackgroundOptionsInterface = {},
 ): Promise<ProgramBackgroundResultType> {
-    const spawned = spawnWithOutputs(
+    const startedProcess = withOutputs(
         outputDestination(options.standardOutput ?? 'Ignore'),
         outputDestination(options.standardError ?? 'Ignore'),
-        function(standardOutputStdio, standardErrorStdio) {
-            return NodeChildProcess.spawn(command, [...commandArguments], {
-                // Narrowed only here, where it crosses into Node's typings, as for run.
-                env: programEnvironment(options) as NodeJS.ProcessEnv,
-                cwd: options.directory,
-                stdio: ['ignore', standardOutputStdio, standardErrorStdio],
+        function(standardOutput, standardError) {
+            return program.startProcess({
+                command,
+                commandArguments,
+                environment: programEnvironment(options),
+                directory: options.directory,
+                input: 'Ignore',
+                standardOutput,
+                standardError,
                 // Its own session, so it belongs to no group of this process's, and nothing sent to one reaches it.
-                detached: true,
+                startNewSession: true,
             });
         },
     );
-    if(spawned.outcome === 'Failure') {
-        return fileFailure(command, spawned);
+    if(startedProcess.outcome === 'Failure') {
+        return fileFailure(command, startedProcess);
     }
-    const started = await childStarted(spawned.started);
+    const started = await startedProcess.started.started;
     if(started.outcome === 'Failure') {
-        return startFailure(command, started.code, options.directory);
+        return startFailure(command, started, options.directory);
     }
     // Let go, so this process ends when its own work does, whether the program has ended or not.
-    spawned.started.unref();
+    startedProcess.started.release();
     return { outcome: 'Success', processIdentifier: started.processIdentifier };
 }

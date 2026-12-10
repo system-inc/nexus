@@ -8,26 +8,17 @@ import type {
     ProgramFailureInterface,
     ProgramFailureKindType,
     ProgramOutputInterface,
+    ProgramProcessErrorInterface,
+    ProgramProcessStartFailureKindType,
     ProgramResultType,
     ProgramRunOptionsInterface,
 } from '@nexus/source/system/ProgramTypes';
-import { failureKindFromSystemNameAmong } from '@nexus/source/system/SystemFailure';
 
 // `execFileSync`'s own bound on each captured stream.
 export const DefaultMaximumOutputBytes = 1024 * 1024;
 
 // The most characters of the program's last line of standard error a failure's message carries.
 const messageDetailLength = 300;
-
-// The kinds of the shared dictionary a start's code may say; any other reads as Other.
-const programKindsFromSystem = [
-    'NotFound',
-    'AccessDenied',
-    'NotPermitted',
-    'ArgumentsTooLong',
-    'NotExecutable',
-    'TooManyOpen',
-] as const satisfies readonly ProgramFailureKindType[];
 
 // The options every call checks and a run's answer reads: where it ran, its bounds, its stops and its exit codes.
 type ProgramAnswerOptionsType = Pick<
@@ -44,14 +35,14 @@ type ProgramEndingType = {
     // The caller stopped it while it ran.
     readonly stopped: boolean;
 } &
-    // It ran, as the process its spawn returned.
+    // It ran, as the process its start returned.
     (
-        | { readonly code: undefined; readonly processIdentifier: number }
+        | { readonly error: undefined; readonly processIdentifier: number }
         /*
-         * spawnSync's error, by the system's code: one that kept it from starting, with no process id, or one it met after
-         * the start, as `EPIPE` for input the program never read.
+         * A blocking run's error, as the world said it: one that kept it from starting, with no process id, or one met
+         * after the start, as a broken pipe for input the program never read.
          */
-        | { readonly code: string; readonly processIdentifier: number | undefined }
+        | { readonly error: ProgramProcessErrorInterface; readonly processIdentifier: number | undefined }
     );
 
 // What a failure's answer and message are made from.
@@ -114,13 +105,16 @@ function isDirectory(path: string): boolean {
     return status.outcome === 'Success' && status.type === 'Directory';
 }
 
-// The kind a code from starting the program means.
-function startFailureKind(code: string, directory: string | undefined): ProgramFailureKindType {
-    // A directory that isn't one fails the start with the code a missing program does, or with `ENOTDIR`.
-    if((code === 'ENOENT' || code === 'ENOTDIR') && directory !== undefined && !isDirectory(directory)) {
+// The kind a world's reason for a failed start means to Program's caller.
+function startFailureKind(
+    failure: ProgramProcessStartFailureKindType,
+    directory: string | undefined,
+): ProgramFailureKindType {
+    // A directory that isn't one fails the start as a missing program does, or as NotDirectory.
+    if((failure === 'NotFound' || failure === 'NotDirectory') && directory !== undefined && !isDirectory(directory)) {
         return 'DirectoryNotFound';
     }
-    return failureKindFromSystemNameAmong(code, programKindsFromSystem);
+    return failure === 'NotDirectory' ? 'Other' : failure;
 }
 
 // The program's last line of standard error that holds anything, cut to a length a message can carry.
@@ -214,13 +208,19 @@ export function programResult<StandardOutputType extends string | Uint8Array>(
     output: ProgramOutputInterface<StandardOutputType>,
 ): ProgramResultType<StandardOutputType> {
     const details = {
-        code: ending.code,
+        code: ending.error?.code,
         exitCode: ending.exitCode ?? undefined,
         signal: ending.signal ?? undefined,
         processIdentifier: ending.processIdentifier,
     };
-    if(ending.code !== undefined) {
-        return programFailure(startFailureKind(ending.code, options.directory), command, details, options, output);
+    if(ending.error !== undefined) {
+        return programFailure(
+            startFailureKind(ending.error.failure, options.directory),
+            command,
+            details,
+            options,
+            output,
+        );
     }
     if(ending.timedOut) {
         return programFailure('TimedOut', command, details, options, output);
@@ -240,12 +240,16 @@ export function programResult<StandardOutputType extends string | Uint8Array>(
     return { ...output, outcome: 'Success', exitCode: ending.exitCode, processIdentifier: ending.processIdentifier };
 }
 
-// The failure for a program that couldn't start, with the system's code for why.
-export function startFailure(command: string, code: string, directory: string | undefined): ProgramFailureInterface {
+// The failure for a program that couldn't start, with the world's reason why.
+export function startFailure(
+    command: string,
+    error: ProgramProcessErrorInterface,
+    directory: string | undefined,
+): ProgramFailureInterface {
     return programFailure(
-        startFailureKind(code, directory),
+        startFailureKind(error.failure, directory),
         command,
-        { code, exitCode: undefined, signal: undefined, processIdentifier: undefined },
+        { code: error.code, exitCode: undefined, signal: undefined, processIdentifier: undefined },
         { directory },
         { standardOutput: '', standardError: '' },
     );
