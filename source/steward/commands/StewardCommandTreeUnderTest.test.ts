@@ -34,6 +34,7 @@ import {
     runCommand,
     stepOf,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
@@ -126,7 +127,7 @@ function builtFromBase(history: HistoryInterface): ReadonlyMap<string, string> {
 const programRunner: ToolRunnerInterface = {
     find: function(name: string): string | undefined {
         if(name === 'node') {
-            return process.execPath;
+            return Process.runtimePath();
         }
         return name === 'git' ? Program.findOnPath('git', EnvironmentVariables.get('PATH')) : undefined;
     },
@@ -136,7 +137,7 @@ const programRunner: ToolRunnerInterface = {
 // Runs node for real and finds no git, as a box without it.
 const nodeOnlyRunner: ToolRunnerInterface = {
     find: function(name: string): string | undefined {
-        return name === 'node' ? process.execPath : undefined;
+        return name === 'node' ? Process.runtimePath() : undefined;
     },
     run: runToolCommand,
 };

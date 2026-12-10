@@ -6,6 +6,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { logCloudflareWorkerEnvelope } from '@nexus/source/log/LogCloudflareWorkerAdapter';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -29,7 +30,7 @@ function consoleCallsInChild(options: string, statements: string): string {
         '}\n' +
         `const log = logCloudflareWorkerAdapter(${options});\n` +
         `${statements}\n`;
-    const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script]);
+    const result = Program.run(Process.runtimePath(), ['--import', 'tsx', '--input-type=module', '--eval', script]);
     Assert.succeeded(result);
     return result.standardOutput;
 }

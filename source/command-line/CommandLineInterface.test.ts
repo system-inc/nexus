@@ -11,6 +11,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
@@ -272,7 +273,7 @@ function runNode(nodeArguments: readonly string[]): {
     readonly exitCode: number | null;
 } {
     // A failure exits 1, a bug 70 and an interrupt 130, each a way the command line is meant to end.
-    const result = Program.run(process.execPath, ['--import', 'tsx', ...nodeArguments], {
+    const result = Program.run(Process.runtimePath(), ['--import', 'tsx', ...nodeArguments], {
         acceptedExitCodes: [0, 1, 70, 130],
     });
     Assert.succeeded(result);

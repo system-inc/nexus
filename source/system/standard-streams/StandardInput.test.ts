@@ -6,6 +6,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramInputType } from '@nexus/source/system/ProgramTypes';
 import { Test } from '@nexus/source/testing/Test';
@@ -28,7 +29,7 @@ function readInChild(
         "process.stdout.write(JSON.stringify(typeof answer === 'boolean' ? answer : " +
         "answer.outcome === 'Success' && 'bytes' in answer ? [...answer.bytes] : answer));\n";
     const result = Program.run(
-        process.execPath,
+        Process.runtimePath(),
         ['--import', 'tsx', '--input-type=module', '--eval', script],
         input === undefined ? {} : { input },
     );
@@ -59,9 +60,13 @@ Test.group('StandardInput', function() {
             'const reads = [];\n' +
             'for await(const read of StandardInput.readLines()) reads.push(read);\n' +
             'process.stdout.write(JSON.stringify(reads));\n';
-        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
-            input: { text: 'first\nsecond ✓\r\n\nlast' },
-        });
+        const result = Program.run(
+            Process.runtimePath(),
+            ['--import', 'tsx', '--input-type=module', '--eval', script],
+            {
+                input: { text: 'first\nsecond ✓\r\n\nlast' },
+            },
+        );
 
         Assert.succeeded(result);
         Assert.equal(
@@ -87,7 +92,7 @@ Test.group('StandardInput', function() {
                 `import ${encodeJson(enterNodeEnvironment)};\n` +
                 `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
                 'process.stdout.write(JSON.stringify(StandardInput.kind()));\n';
-            const child = `${encodeJson(process.execPath)} --import tsx --input-type=module --eval "$1"`;
+            const child = `${encodeJson(Process.runtimePath())} --import tsx --input-type=module --eval "$1"`;
             const inShell = function(line: string): string {
                 const result = Program.run('/bin/sh', ['-c', line, 'sh', script]);
                 Assert.succeeded(result);

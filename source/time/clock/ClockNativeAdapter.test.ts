@@ -4,6 +4,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import { ClockNativeAdapter, ClockNativeUnheldAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
@@ -21,7 +22,7 @@ function scheduleInChild(
         `import { ${clock} } from ${encodeJson(clockNativeAdapterModule)};\n` +
         "process.on('exit', () => process.stdout.write('ended'));\n" +
         `${clock}.schedule(() => process.stdout.write('ran '), ${String(delayInMilliseconds)});\n`;
-    const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
+    const result = Program.run(Process.runtimePath(), ['--import', 'tsx', '--input-type=module', '--eval', script], {
         timeoutInMilliseconds: 30_000,
     });
     Assert.succeeded(result);
@@ -91,9 +92,13 @@ Test.group('ClockNativeUnheldAdapter', function() {
             `import { ClockNativeAdapter, ClockNativeUnheldAdapter } from ${encodeJson(clockNativeAdapterModule)};\n` +
             "ClockNativeUnheldAdapter.schedule(() => process.stdout.write('unheld '), 5);\n" +
             "ClockNativeAdapter.schedule(() => process.stdout.write('held'), 100);\n";
-        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
-            timeoutInMilliseconds: 30_000,
-        });
+        const result = Program.run(
+            Process.runtimePath(),
+            ['--import', 'tsx', '--input-type=module', '--eval', script],
+            {
+                timeoutInMilliseconds: 30_000,
+            },
+        );
 
         Assert.succeeded(result);
         Assert.equal(result.standardOutput, 'unheld held');

@@ -86,7 +86,7 @@ Test.case(
             clock: new ClockManualAdapter(),
             tools: {
                 find: function(name: string): string | undefined {
-                    return name === 'node' ? process.execPath : undefined;
+                    return name === 'node' ? Process.runtimePath() : undefined;
                 },
                 run: runToolCommand,
             },

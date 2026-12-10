@@ -15,12 +15,13 @@ import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMem
 import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs a child Node that writes text to its standard output, the descriptor it is handed, and waits for it to end.
 function runChildWriting(descriptor: number, text: string): void {
     const child = NodeChildProcess.spawnSync(
-        process.execPath,
+        Process.runtimePath(),
         ['--eval', `process.stdout.write(${encodeJson(text)})`],
         { stdio: ['ignore', descriptor, 'ignore'] },
     );

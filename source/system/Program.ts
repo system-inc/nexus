@@ -139,7 +139,7 @@ export interface ProgramInterface {
      * names it by, or why it couldn't start.
      *
      * @example
-     * const started = await Program.startInBackground(process.execPath, [celebrationScript], {
+     * const started = await Program.startInBackground(Process.runtimePath(), [celebrationScript], {
      *     standardOutput: { file: logPath, append: true },
      *     standardError: { file: logPath, append: true },
      * });

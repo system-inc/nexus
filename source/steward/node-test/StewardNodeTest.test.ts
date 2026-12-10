@@ -16,6 +16,7 @@ import { runNodeTest } from '@nexus/source/steward/node-test/StewardNodeTest';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { readRunLog, runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
+import { Process } from '@nexus/source/system/Process';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -28,7 +29,7 @@ Test.afterAll(function() {
 // Runs node for real, found as the node running the test.
 const nodeRunner: ToolRunnerInterface = {
     find: function(name: string): string | undefined {
-        return name === 'node' ? process.execPath : undefined;
+        return name === 'node' ? Process.runtimePath() : undefined;
     },
     run: runToolCommand,
 };

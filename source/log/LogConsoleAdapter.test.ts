@@ -5,6 +5,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -24,7 +25,7 @@ Test.group('LogConsoleAdapter', function() {
             "LogConsoleAdapter.say('Warning', ['declined', detail]);\n" +
             "LogConsoleAdapter.say('Information', ['done', detail]);\n" +
             "LogConsoleAdapter.say('Debug', ['looked', detail]);\n";
-        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script]);
+        const result = Program.run(Process.runtimePath(), ['--import', 'tsx', '--input-type=module', '--eval', script]);
 
         Assert.succeeded(result);
         Assert.equal(result.standardOutput, 'error 2 true\nwarn 2 true\nlog 2 true\ndebug 2 true\n');

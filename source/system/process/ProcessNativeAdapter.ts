@@ -1,18 +1,74 @@
 /*
  * This process as Node runs it, through its `process` object: the Process every call in Process.ts asks outside every
- * run of runWithProcess, and the only code there that ends this process, reads how it was started, asks after another
- * by signal 0, or reads or moves its working directory.
+ * run of runWithProcess, and the only code there that ends this process, replaces it with another program, reads how it
+ * was started and which runtime runs it, asks after another by signal 0, or reads or moves its working directory.
  */
 
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import type { ProcessAdapterInterface } from '@nexus/source/system/Process';
+import type { ProcessAdapterInterface, ProcessReplacementFailureKindType } from '@nexus/source/system/Process';
+import { failureKindFromSystemNameAmong } from '@nexus/source/system/SystemFailure';
+
+// The shared kinds a refused replacement's code may say (SystemFailure.ts); any other reads as Other.
+const replacementFailureKinds = [
+    'NotFound',
+    'AccessDenied',
+    'NotPermitted',
+    'ArgumentsTooLong',
+    'NotExecutable',
+    'TooManyOpen',
+] as const satisfies readonly ProcessReplacementFailureKindType[];
 
 export const ProcessNativeAdapter: ProcessAdapterInterface = {
     exit: function(exitCode) {
         return process.exit(exitCode);
+    },
+    /*
+     * Node's `process.execve`, which is there from Node 22.15 and 23.5 and never on Windows; where it isn't, the
+     * replacement answers Unavailable. It takes the program's arguments with its own name first, so path goes first,
+     * and an environment of text alone, refusing a name whose value is unset, so those are left out here.
+     *
+     * Where the system refuses the program, Node 24 ends this process inside Node, printing the error's name, and a
+     * later Node throws the error, the process going on as it was; that error, the one an `execve` call raised, is
+     * answered as the failure it names. Anything else thrown, a TypeError for arguments Node won't take, is the
+     * caller's defect and goes on up.
+     */
+    replaceWith: function(path, programArguments, environmentVariables) {
+        if(typeof process.execve !== 'function') {
+            return {
+                outcome: 'Failure',
+                failure: 'Unavailable',
+                code: undefined,
+                message:
+                    "this runtime can't replace a process with another program: Node has `process.execve` from 22.15 " +
+                    `and 23.5, and never on Windows, and this is Node ${process.version} on ${process.platform}`,
+            };
+        }
+        const environment: Record<string, string> = {};
+        for(const [name, value] of Object.entries(environmentVariables)) {
+            if(value !== undefined) {
+                environment[name] = value;
+            }
+        }
+        try {
+            // `NodeJS.ProcessEnv` may be widened by any package in the consuming project, as Next's requires
+            // `NODE_ENV`, so the plain dictionary is narrowed only here, where it crosses into Node's typings, as
+            // Program's native adapter does.
+            return process.execve(path, [path, ...programArguments], environment as NodeJS.ProcessEnv);
+        }
+        catch(error) {
+            if(isErrorNumberException(error) && error.syscall === 'execve' && error.code !== undefined) {
+                return {
+                    outcome: 'Failure',
+                    failure: failureKindFromSystemNameAmong(error.code, replacementFailureKinds),
+                    code: error.code,
+                    message: `${path} couldn't replace this process: ${error.message}`,
+                };
+            }
+            throw error;
+        }
     },
     /*
      * `import.meta.main` would say this, but under tsx it is undefined both as the entry and as an import, so the check
@@ -32,6 +88,9 @@ export const ProcessNativeAdapter: ProcessAdapterInterface = {
             moduleFile.outcome === 'Success' &&
             entryFile.realPath === moduleFile.realPath
         );
+    },
+    runtimePath: function() {
+        return process.execPath;
     },
     /*
      * Only a positive whole number names one process. Zero names this process's group and a negative number a group or

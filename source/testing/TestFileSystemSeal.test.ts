@@ -9,6 +9,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -63,7 +64,7 @@ function runPlanted(directory: string): PlantedRunInterface {
     Assert.succeeded(File.write(Path.join(directory, 'package.json'), '{ "type": "module" }\n'));
     // The run is a node:test run of its own, not a child of this one, so the variable that marks a child is left out.
     const run = Program.run(
-        process.execPath,
+        Process.runtimePath(),
         ['--import', 'tsx', '--test', '--test-reporter=tap', Path.join(directory, 'Planted.ts')],
         { environmentChanges: { NODE_TEST_CONTEXT: undefined }, acceptedExitCodes: [0, 1] },
     );

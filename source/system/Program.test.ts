@@ -36,13 +36,13 @@ const runners: readonly { readonly name: string; readonly runScript: RunScriptTy
     {
         name: 'Program.run',
         runScript: async function(script, options) {
-            return Program.run(process.execPath, ['--eval', script], options);
+            return Program.run(Process.runtimePath(), ['--eval', script], options);
         },
     },
     {
         name: 'Program.runAsynchronously',
         runScript: async function(script, options) {
-            return Program.runAsynchronously(process.execPath, ['--eval', script], options);
+            return Program.runAsynchronously(Process.runtimePath(), ['--eval', script], options);
         },
     },
 ];
@@ -158,8 +158,8 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 Shape.exactly({
                     outcome: 'Failure',
                     failure: 'ExitedWithCode',
-                    message: `${process.execPath} exited with code 3: fatal: the last line`,
-                    command: process.execPath,
+                    message: `${Process.runtimePath()} exited with code 3: fatal: the last line`,
+                    command: Process.runtimePath(),
                     code: undefined,
                     exitCode: 3,
                     signal: undefined,
@@ -176,7 +176,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const result = await runner.runScript('process.exit(1);');
-            Assert.failed(result, { message: `${process.execPath} exited with code 1` });
+            Assert.failed(result, { message: `${Process.runtimePath()} exited with code 1` });
         },
     );
 
@@ -199,7 +199,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         async function(testContext, runner) {
             const started = Clock.elapsedInMilliseconds();
             const result = await runner.runScript(WaitingScript, { timeoutInMilliseconds: 200 });
-            Assert.failed(result, { message: `${process.execPath} ran past 200 ms and was stopped` });
+            Assert.failed(result, { message: `${Process.runtimePath()} ran past 200 ms and was stopped` });
             Assert.equal(result.failure, 'TimedOut');
             Assert.equal(result.signal, 'SIGTERM');
             Assert.atMost(Clock.elapsedInMilliseconds() - started, 5_000);
@@ -214,7 +214,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 timeoutInMilliseconds: 200,
                 stopping: { signal: 'SIGINT' },
             });
-            Assert.failed(result, { message: `${process.execPath} ran past 200 ms and was stopped` });
+            Assert.failed(result, { message: `${Process.runtimePath()} ran past 200 ms and was stopped` });
             Assert.equal(result.failure, 'TimedOut');
             Assert.equal(result.signal, 'SIGINT');
         },
@@ -228,7 +228,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 "const line = 'x'.repeat(1024); const write = () => { process.stdout.write(line, write); }; write();",
                 { maximumOutputBytes: 64 * 1024 },
             );
-            Assert.failed(result, { message: `${process.execPath} wrote more than 65536 bytes and was stopped` });
+            Assert.failed(result, { message: `${Process.runtimePath()} wrote more than 65536 bytes and was stopped` });
             Assert.equal(result.failure, 'OutputTooLarge');
         },
     );
@@ -270,10 +270,10 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         runners,
         async function(testContext, runner) {
             const failed = await runner.runScript('process.exit(2);', { acceptedExitCodes: [0, 1] });
-            Assert.failed(failed, { message: `${process.execPath} exited with code 2` });
+            Assert.failed(failed, { message: `${Process.runtimePath()} exited with code 2` });
             Assert.equal(failed.exitCode, 2);
             const zero = await runner.runScript('process.exit(0);', { acceptedExitCodes: [1] });
-            Assert.failed(zero, { message: `${process.execPath} exited with code 0` });
+            Assert.failed(zero, { message: `${Process.runtimePath()} exited with code 0` });
         },
     );
 
@@ -345,8 +345,8 @@ Test.group('Program, starting', function() {
             const expected: ProgramResultType = {
                 outcome: 'Failure',
                 failure: 'DirectoryNotFound',
-                message: `cannot run ${process.execPath} in ${missing}: no such directory`,
-                command: process.execPath,
+                message: `cannot run ${Process.runtimePath()} in ${missing}: no such directory`,
+                command: Process.runtimePath(),
                 code: 'ENOENT',
                 exitCode: undefined,
                 signal: undefined,
@@ -354,9 +354,9 @@ Test.group('Program, starting', function() {
                 standardOutput: '',
                 standardError: '',
             };
-            Assert.equal(Program.run(process.execPath, ['--eval', '0'], { directory: missing }), expected);
+            Assert.equal(Program.run(Process.runtimePath(), ['--eval', '0'], { directory: missing }), expected);
             Assert.equal(
-                await Program.runAsynchronously(process.execPath, ['--eval', '0'], { directory: missing }),
+                await Program.runAsynchronously(Process.runtimePath(), ['--eval', '0'], { directory: missing }),
                 expected,
             );
         },
@@ -365,13 +365,13 @@ Test.group('Program, starting', function() {
     Test.case('answers DirectoryNotFound when the directory to run in is a file', function(testContext) {
         const file = Path.join(testContext.temporaryDirectory(), 'a-file');
         Assert.succeeded(File.write(file, 'not a directory'));
-        const result = Program.run(process.execPath, ['--eval', '0'], { directory: file });
-        Assert.failed(result, { message: `cannot run ${process.execPath} in ${file}: no such directory` });
+        const result = Program.run(Process.runtimePath(), ['--eval', '0'], { directory: file });
+        Assert.failed(result, { message: `cannot run ${Process.runtimePath()} in ${file}: no such directory` });
         Assert.equal(result.failure, 'DirectoryNotFound');
     });
 
     Test.case('passes each argument to the program as it is, never through a shell', function() {
-        const result = Program.run(process.execPath, [
+        const result = Program.run(Process.runtimePath(), [
             '--eval',
             'process.stdout.write(JSON.stringify(process.argv.slice(1)));',
             '$HOME; echo no',
@@ -386,7 +386,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
     Test.case('answers Stopped when the caller stops it', async function(testContext) {
         const stop = new AbortController();
         const running = Program.runAsynchronously(
-            process.execPath,
+            Process.runtimePath(),
             ['--eval', `process.stdout.write('up'); ${WaitingScript}`],
             {
                 stop: stop.signal,
@@ -402,7 +402,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
             stop.abort();
         }, 200);
         const result = await running;
-        Assert.failed(result, { message: `${process.execPath} was stopped` });
+        Assert.failed(result, { message: `${Process.runtimePath()} was stopped` });
         Assert.equal(result.failure, 'Stopped');
         Assert.equal(result.signal, 'SIGTERM');
     });
@@ -412,7 +412,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
         async function(testContext) {
             const marker = Path.join(testContext.temporaryDirectory(), 'listening');
             const stop = new AbortController();
-            const running = Program.runAsynchronously(process.execPath, ['--eval', unyieldingScript(marker)], {
+            const running = Program.runAsynchronously(Process.runtimePath(), ['--eval', unyieldingScript(marker)], {
                 stop: stop.signal,
                 stopping: { insistAfterMilliseconds: 200 },
             });
@@ -426,7 +426,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
             }, 'the marker file');
             stop.abort();
             const result = await running;
-            Assert.failed(result, { message: `${process.execPath} was stopped` });
+            Assert.failed(result, { message: `${Process.runtimePath()} was stopped` });
             Assert.equal(result.failure, 'Stopped');
             Assert.equal(result.signal, 'SIGKILL');
         },
@@ -442,23 +442,23 @@ Test.group('Program.runForBytes and Program.runForBytesAsynchronously', function
             standardOutput: WrittenBytes,
             standardError: 'said',
         });
-        Assert.has(Program.runForBytes(process.execPath, ['--eval', BytesScript]), expected);
-        Assert.has(await Program.runForBytesAsynchronously(process.execPath, ['--eval', BytesScript]), expected);
+        Assert.has(Program.runForBytes(Process.runtimePath(), ['--eval', BytesScript]), expected);
+        Assert.has(await Program.runForBytesAsynchronously(Process.runtimePath(), ['--eval', BytesScript]), expected);
     });
 
     Test.case('answers a failure with the bytes written before it', async function() {
         const failing = `${BytesScript} process.exit(4);`;
         for(const result of [
-            Program.runForBytes(process.execPath, ['--eval', failing]),
-            await Program.runForBytesAsynchronously(process.execPath, ['--eval', failing]),
+            Program.runForBytes(Process.runtimePath(), ['--eval', failing]),
+            await Program.runForBytesAsynchronously(Process.runtimePath(), ['--eval', failing]),
         ]) {
-            Assert.failed(result, { message: `${process.execPath} exited with code 4: said` });
+            Assert.failed(result, { message: `${Process.runtimePath()} exited with code 4: said` });
             Assert.equal(result.standardOutput, WrittenBytes);
         }
     });
 
     Test.case('answers empty bytes for a stream it did not capture', function() {
-        const result = Program.runForBytes(process.execPath, ['--eval', BytesScript], {
+        const result = Program.runForBytes(Process.runtimePath(), ['--eval', BytesScript], {
             standardOutput: 'Ignore',
             standardError: 'Ignore',
         });
@@ -504,7 +504,7 @@ Test.group('Program.run, handing its input', function() {
             { name: 'one byte past 64 KiB', size: 64 * 1024 + 1, kinds: ['File'] },
         ],
         function(testContext, row) {
-            const result = Program.run(process.execPath, ['--eval', standardInputKindScript], {
+            const result = Program.run(Process.runtimePath(), ['--eval', standardInputKindScript], {
                 input: { text: 'x'.repeat(row.size) },
                 timeoutInMilliseconds: 30_000,
             });
@@ -517,7 +517,7 @@ Test.group('Program.run, handing its input', function() {
         const input = new Uint8Array(2 * 1024 * 1024 + 3).map(function(_, index) {
             return index % 256;
         });
-        const result = Program.runForBytes(process.execPath, ['--eval', 'process.stdin.pipe(process.stdout);'], {
+        const result = Program.runForBytes(Process.runtimePath(), ['--eval', 'process.stdin.pipe(process.stdout);'], {
             input: { bytes: input },
             maximumOutputBytes: Number.POSITIVE_INFINITY,
             timeoutInMilliseconds: 30_000,
@@ -532,7 +532,7 @@ Test.group('Program.run, handing its input', function() {
         function(testContext) {
             const missing = Path.join(testContext.temporaryDirectory(), 'missing');
             testContext.setEnvironmentVariable('TMPDIR', missing);
-            const result = Program.run(process.execPath, ['--eval', "process.stdout.write('ran');"], {
+            const result = Program.run(Process.runtimePath(), ['--eval', "process.stdout.write('ran');"], {
                 input: { text: 'x'.repeat(64 * 1024 + 1) },
                 timeoutInMilliseconds: 30_000,
             });
@@ -540,7 +540,7 @@ Test.group('Program.run, handing its input', function() {
             Assert.equal(result.failure, 'FileNotOpened');
             Assert.equal(result.processIdentifier, undefined);
             Assert.equal(result.standardOutput, '');
-            Assert.startsWith(result.message, `cannot run ${process.execPath}: `);
+            Assert.startsWith(result.message, `cannot run ${Process.runtimePath()}: `);
             Assert.contains(result.message, missing);
         },
     );
@@ -626,7 +626,9 @@ Test.group('Program, writing output to a file', function() {
         async function(testContext, runner) {
             const log = Path.join(testContext.temporaryDirectory(), 'no-such-directory', 'out.log');
             const result = await runner.runScript("process.stdout.write('never');", { standardOutput: { file: log } });
-            Assert.failed(result, { message: `cannot run ${process.execPath}: cannot write ${log}: no such file` });
+            Assert.failed(result, {
+                message: `cannot run ${Process.runtimePath()}: cannot write ${log}: no such file`,
+            });
             Assert.equal(result.failure, 'FileNotOpened');
             Assert.equal(result.code, 'ENOENT');
             Assert.equal(result.processIdentifier, undefined);
@@ -639,7 +641,7 @@ Test.group('Program, writing output to a file', function() {
             const log = Path.join(testContext.temporaryDirectory(), 'both.log');
             Assert.throws(
                 function() {
-                    return Program.run(process.execPath, ['--eval', '0'], {
+                    return Program.run(Process.runtimePath(), ['--eval', '0'], {
                         standardOutput: { file: log, append: true },
                         standardError: { file: log },
                     });
@@ -665,11 +667,11 @@ Test.group('Program, refusing options that are no such thing', function() {
     Test.table('throws a RangeError for each, from both calls', refusedOptions, async function(testContext, row) {
         Assert.throws(
             function() {
-                return Program.run(process.execPath, ['--eval', '0'], row.options);
+                return Program.run(Process.runtimePath(), ['--eval', '0'], row.options);
             },
             { name: 'RangeError' },
         );
-        await Assert.rejects(Program.runAsynchronously(process.execPath, ['--eval', '0'], row.options), {
+        await Assert.rejects(Program.runAsynchronously(Process.runtimePath(), ['--eval', '0'], row.options), {
             name: 'RangeError',
         });
     });
@@ -678,7 +680,7 @@ Test.group('Program, refusing options that are no such thing', function() {
         for(const run of [Program.run, Program.runForBytes]) {
             Assert.throws(
                 function() {
-                    return run(process.execPath, ['--eval', '0'], { stopping: { insistAfterMilliseconds: 100 } });
+                    return run(Process.runtimePath(), ['--eval', '0'], { stopping: { insistAfterMilliseconds: 100 } });
                 },
                 { name: 'TypeError' },
             );
@@ -692,7 +694,7 @@ Test.case('an asynchronous run keeps output a grandchild writes after the child 
         `require('node:child_process').spawn(process.execPath, ['-e', ${encodeJson(grandchild)}], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`,
         'process.stdout.write("early\\n");',
     ].join('\n');
-    const result = await Program.runAsynchronously(process.execPath, ['--eval', child], {
+    const result = await Program.runAsynchronously(Process.runtimePath(), ['--eval', child], {
         outputCloseTimeoutInMilliseconds: 5000,
     });
     Assert.succeeded(result);
@@ -813,7 +815,7 @@ Test.group('Program, timing its deadlines on the clock in effect', function() {
         { manualClock: true },
         async function(testContext) {
             let settled = false;
-            const running = Program.runAsynchronously(process.execPath, ['--eval', WaitingScript], {
+            const running = Program.runAsynchronously(Process.runtimePath(), ['--eval', WaitingScript], {
                 timeoutInMilliseconds: 50,
             });
             void running.then(function() {
@@ -838,7 +840,7 @@ Test.group('Program, timing its deadlines on the clock in effect', function() {
         "a started child's deadline passes only as the case's clock moves",
         { manualClock: true },
         async function(testContext) {
-            const started = await Program.startChild(process.execPath, ['--eval', WaitingScript], {
+            const started = await Program.startChild(Process.runtimePath(), ['--eval', WaitingScript], {
                 standardOutput: 'Ignore',
                 timeoutInMilliseconds: 50,
             });

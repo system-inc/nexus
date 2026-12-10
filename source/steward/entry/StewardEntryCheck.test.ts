@@ -12,6 +12,7 @@ import { encodeJson } from '@nexus/source/serialization/Json';
 import type { StewardEntryCheckType } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { checkStewardEntry } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { explainReport, LogForm, writeReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
+import { Process } from '@nexus/source/system/Process';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -82,7 +83,7 @@ function fakeRepository(
     );
     Assert.succeeded(File.write(Path.join(root, 'README.md'), '# A repository\n', { createDirectories: true }));
     if(entryOf !== undefined) {
-        const entry = `#!/bin/sh\n${entryOf(`'${process.execPath}' '${fake}'`)}\n`;
+        const entry = `#!/bin/sh\n${entryOf(`'${Process.runtimePath()}' '${fake}'`)}\n`;
         Assert.succeeded(File.write(Path.join(root, 'steward'), entry, { permissions }));
         // Written with the mode asked for whatever the process's umask, so a row's mode is the one it names.
         Assert.succeeded(File.setPermissions(Path.join(root, 'steward'), permissions));

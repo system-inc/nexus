@@ -6,6 +6,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { Process } from '@nexus/source/system/Process';
 import {
     currentProcesses,
     Processes,
@@ -187,7 +188,7 @@ Test.group('Processes', function() {
         'finds a child this test started, with this process as its parent',
         { skip: processTableSkip },
         async function(testContext) {
-            const started = await Program.startChild(process.execPath, [
+            const started = await Program.startChild(Process.runtimePath(), [
                 '--eval',
                 "process.stdout.write('up\\n'); setInterval(() => {}, 1000);",
                 'processes-marker',
@@ -219,7 +220,7 @@ Test.group('Processes', function() {
     );
 
     Test.case('answers no process for one that has exited', { skip: processTableSkip }, async function() {
-        const started = await Program.startChild(process.execPath, ['--eval', '0']);
+        const started = await Program.startChild(Process.runtimePath(), ['--eval', '0']);
         Assert.succeeded(started);
         Assert.succeeded(await started.child.ended);
         Assert.equal(Processes.find(started.child.processIdentifier), { outcome: 'Success', process: undefined });

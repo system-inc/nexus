@@ -8,6 +8,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
@@ -48,9 +49,13 @@ Test.afterAll(function() {
 function runChild(mode: 'blocking' | 'bare'): Promise<{ bytes: number; markerExists: boolean }> {
     const markerPath = Path.join(temporaryDirectory, `marker-${mode}.txt`);
     return new Promise(function(resolve, reject) {
-        const child = NodeChildProcess.spawn(process.execPath, [...process.execArgv, childPath, mode, markerPath], {
-            stdio: ['ignore', 'pipe', 'inherit'],
-        });
+        const child = NodeChildProcess.spawn(
+            Process.runtimePath(),
+            [...process.execArgv, childPath, mode, markerPath],
+            {
+                stdio: ['ignore', 'pipe', 'inherit'],
+            },
+        );
         child.on('error', reject);
         let bytes = 0;
         child.stdout.on('data', function(chunk: Uint8Array) {

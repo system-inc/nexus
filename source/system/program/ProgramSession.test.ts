@@ -4,6 +4,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { Process } from '@nexus/source/system/Process';
 import { ProgramSession } from '@nexus/source/system/program/ProgramSession';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -11,10 +12,12 @@ Test.case('closing joins a pending start and reaps only the children it owns', a
     const session = new ProgramSession();
     const independent = new ProgramSession();
     try {
-        const sibling = await independent.startChild(process.execPath, ['-e', 'process.stdin.resume()'], {
+        const sibling = await independent.startChild(Process.runtimePath(), ['-e', 'process.stdin.resume()'], {
             input: 'Written',
         });
-        const pending = session.startChild(process.execPath, ['-e', 'process.stdin.resume()'], { input: 'Written' });
+        const pending = session.startChild(Process.runtimePath(), ['-e', 'process.stdin.resume()'], {
+            input: 'Written',
+        });
         const closing = session.close();
         const child = await pending;
         Assert.same(session.close(), closing);
@@ -31,7 +34,7 @@ Test.case('closing joins a pending start and reaps only the children it owns', a
 Test.case('a failed start closes programs that started successfully', async function(testContext) {
     const session = new ProgramSession();
     try {
-        const first = await session.startChild(process.execPath, ['-e', 'process.stdin.resume()'], {
+        const first = await session.startChild(Process.runtimePath(), ['-e', 'process.stdin.resume()'], {
             input: 'Written',
         });
         await Assert.rejects(session.startChild(Path.join(testContext.temporaryDirectory(), 'missing'), []));
@@ -63,13 +66,17 @@ Test.case(
         p.unref();
     `;
         try {
-            const child = await session.startChild(process.execPath, ['-e', parent, descendant, release, finished], {
-                standardOutput: {
-                    write() {
-                        /* The pipe is held open without writing. */
+            const child = await session.startChild(
+                Process.runtimePath(),
+                ['-e', parent, descendant, release, finished],
+                {
+                    standardOutput: {
+                        write() {
+                            /* The pipe is held open without writing. */
+                        },
                     },
                 },
-            });
+            );
             Assert.same((await child.exited).exitCode, 0);
             await session.close();
             Assert.false(File.exists(finished));

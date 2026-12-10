@@ -9,6 +9,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import type { StreamLineResultType } from '@nexus/source/streams/StreamLines';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildInterface, ProgramStartOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import {
@@ -37,7 +38,7 @@ async function startScript(
     script: string,
     options?: ProgramStartOptionsInterface,
 ): Promise<ProgramChildInterface> {
-    const started = await Program.startChild(process.execPath, ['--eval', script], options);
+    const started = await Program.startChild(Process.runtimePath(), ['--eval', script], options);
     Assert.succeeded(started);
     testContext.afterTest(async function() {
         started.child.stop();
@@ -123,7 +124,7 @@ Test.group('Program.startChild', function() {
         const child = await startScript(testContext, 'process.exit(0);', { input: 'Written' });
         Assert.succeeded(await child.ended);
         const written = await child.write('too late\n');
-        Assert.failed(written, { message: `cannot write to ${process.execPath}: its input is closed` });
+        Assert.failed(written, { message: `cannot write to ${Process.runtimePath()}: its input is closed` });
         Assert.equal(written.failure, 'InputClosed');
     });
 
@@ -132,7 +133,7 @@ Test.group('Program.startChild', function() {
         Assert.equal(await nextLine(child.standardOutput.lines()), 'up');
         child.stop();
         const ended = await child.ended;
-        Assert.failed(ended, { message: `${process.execPath} was stopped` });
+        Assert.failed(ended, { message: `${Process.runtimePath()} was stopped` });
         Assert.equal(ended.failure, 'Stopped');
         Assert.equal(ended.signal, 'SIGTERM');
         // Stopping a child that has ended sends nothing, so it is safe to call from any cleanup.
@@ -177,7 +178,7 @@ Test.group('Program.startChild', function() {
             Assert.equal(await nextLine(child.standardOutput.lines()), 'ready');
             child.stop();
             const ended = await child.ended;
-            Assert.failed(ended, { message: `${process.execPath} was stopped` });
+            Assert.failed(ended, { message: `${Process.runtimePath()} was stopped` });
             Assert.equal(ended.signal, 'SIGKILL');
         },
     );
@@ -185,7 +186,7 @@ Test.group('Program.startChild', function() {
     Test.case('answers TimedOut when the child runs past its time, and stops it', async function(testContext) {
         const child = await startScript(testContext, WaitingScript, { timeoutInMilliseconds: 200 });
         const ended = await child.ended;
-        Assert.failed(ended, { message: `${process.execPath} ran past 200 ms and was stopped` });
+        Assert.failed(ended, { message: `${Process.runtimePath()} ran past 200 ms and was stopped` });
         Assert.equal(ended.failure, 'TimedOut');
     });
 
@@ -196,7 +197,7 @@ Test.group('Program.startChild', function() {
             stopping: { insistAfterMilliseconds: 200 },
         });
         const ended = await child.ended;
-        Assert.failed(ended, { message: `${process.execPath} ran past 1000 ms and was stopped` });
+        Assert.failed(ended, { message: `${Process.runtimePath()} ran past 1000 ms and was stopped` });
         Assert.equal(ended.failure, 'TimedOut');
         Assert.equal(ended.signal, 'SIGKILL');
     });
@@ -210,7 +211,7 @@ Test.group('Program.startChild', function() {
                     ' process.exitCode = 3;',
             );
             const ended = await child.ended;
-            Assert.failed(ended, { message: `${process.execPath} exited with code 3: fatal: the last line` });
+            Assert.failed(ended, { message: `${Process.runtimePath()} exited with code 3: fatal: the last line` });
             Assert.atMost(ended.standardError.length, 64 * 1024);
             Assert.startsWith(ended.standardError, 'noise\n');
             Assert.endsWith(ended.standardError, 'noise\nfatal: the last line\n');
@@ -270,7 +271,7 @@ Test.group('Program.startChild', function() {
             }
             Assert.equal(lines, ['warning: first', 'fatal: last']);
             const ended = await child.ended;
-            Assert.failed(ended, { message: `${process.execPath} exited with code 2` });
+            Assert.failed(ended, { message: `${Process.runtimePath()} exited with code 2` });
             Assert.equal(ended.standardError, '');
         },
     );
@@ -311,9 +312,11 @@ Test.group('Program.startChild', function() {
         Assert.failed(missing, { message: `cannot run ${missingProgram}: no such program` });
         Assert.equal(missing.failure, 'NotFound');
         const missingDirectory = Path.join(directory, 'no-such-directory');
-        const elsewhere = await Program.startChild(process.execPath, ['--eval', '0'], { directory: missingDirectory });
+        const elsewhere = await Program.startChild(Process.runtimePath(), ['--eval', '0'], {
+            directory: missingDirectory,
+        });
         Assert.failed(elsewhere, {
-            message: `cannot run ${process.execPath} in ${missingDirectory}: no such directory`,
+            message: `cannot run ${Process.runtimePath()} in ${missingDirectory}: no such directory`,
         });
     });
 });
@@ -350,7 +353,7 @@ const processGroupSkip =
 Test.group('Program.startInBackground', function() {
     Test.case('starts the program with its input closed, and answers its process id', async function(testContext) {
         const log = Path.join(testContext.temporaryDirectory(), 'background.log');
-        const started = await Program.startInBackground(process.execPath, ['--eval', backgroundScript], {
+        const started = await Program.startInBackground(Process.runtimePath(), ['--eval', backgroundScript], {
             standardOutput: { file: log },
         });
         Assert.succeeded(started);
@@ -360,7 +363,7 @@ Test.group('Program.startInBackground', function() {
 
     Test.case('starts the program in its own session', { skip: processGroupSkip }, async function(testContext) {
         const log = Path.join(testContext.temporaryDirectory(), 'session.log');
-        const started = await Program.startInBackground(process.execPath, ['--eval', backgroundScript], {
+        const started = await Program.startInBackground(Process.runtimePath(), ['--eval', backgroundScript], {
             standardOutput: { file: log },
         });
         Assert.succeeded(started);
@@ -380,9 +383,13 @@ Test.group('Program.startInBackground', function() {
             'const started = await Program.startInBackground(process.execPath, ' +
             `['--eval', ${encodeJson(backgroundScript)}], { standardOutput: { file: ${encodeJson(log)} } });\n` +
             'process.stdout.write(started.outcome);\n';
-        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', starter], {
-            timeoutInMilliseconds: 30_000,
-        });
+        const result = Program.run(
+            Process.runtimePath(),
+            ['--import', 'tsx', '--input-type=module', '--eval', starter],
+            {
+                timeoutInMilliseconds: 30_000,
+            },
+        );
         Assert.succeeded(result);
         Assert.equal(result.standardOutput, 'Success');
         // The starter has ended, and the program it started hasn't yet written its last line.
@@ -400,10 +407,12 @@ Test.group('Program.startInBackground', function() {
 
     Test.case('answers FileNotOpened, and starts nothing, when its file cannot be opened', async function(testContext) {
         const log = Path.join(testContext.temporaryDirectory(), 'no-such-directory', 'background.log');
-        const started = await Program.startInBackground(process.execPath, ['--eval', backgroundScript], {
+        const started = await Program.startInBackground(Process.runtimePath(), ['--eval', backgroundScript], {
             standardError: { file: log, append: true },
         });
-        Assert.failed(started, { message: `cannot run ${process.execPath}: cannot append to ${log}: no such file` });
+        Assert.failed(started, {
+            message: `cannot run ${Process.runtimePath()}: cannot append to ${log}: no such file`,
+        });
         Assert.equal(started.failure, 'FileNotOpened');
     });
 });
@@ -447,7 +456,7 @@ function unheldStarter(log: string, ending: UnheldEndingType): string {
 // Runs the starter to its end, failing the case when it doesn't end by itself.
 function runUnheldStarter(log: string, ending: UnheldEndingType): void {
     const result = Program.run(
-        process.execPath,
+        Process.runtimePath(),
         ['--import', 'tsx', '--input-type=module', '--eval', unheldStarter(log, ending)],
         { timeoutInMilliseconds: 30_000 },
     );

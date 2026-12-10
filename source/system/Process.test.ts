@@ -1,13 +1,15 @@
 /*
  * Holds the Process capability to this process's own answers, and to a stand-in's under runWithProcess.
- * Process.exitWithError is held to what it prints and where, run in a child so its exit ends the child alone.
+ * Process.exitWithError is held to what it prints and where, and Process.replaceWith to the program the process
+ * becomes, each run in a child, so an exit or a replacement ends the child alone.
  */
 
 // Dependencies - Nexus
+import type { EnvironmentVariablesType } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
@@ -49,7 +51,7 @@ function runJoined(testContext: TestContext): RefusalRunInterface {
     const joinedPath = Path.join(directory, 'joined.txt');
     const script = refusingScript(directory);
     const output = { file: joinedPath };
-    const result = Program.run(process.execPath, ['--import', 'tsx', script], {
+    const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script], {
         standardOutput: output,
         standardError: output,
         acceptedExitCodes: [1],
@@ -63,7 +65,7 @@ function runJoined(testContext: TestContext): RefusalRunInterface {
 // Runs the refusing script with stdout and stderr to separate pipes, as `| tail` leaves stderr on the terminal.
 function runSeparate(testContext: TestContext): RefusalRunInterface {
     const directory = testContext.temporaryDirectory();
-    const result = Program.run(process.execPath, ['--import', 'tsx', refusingScript(directory)], {
+    const result = Program.run(Process.runtimePath(), ['--import', 'tsx', refusingScript(directory)], {
         acceptedExitCodes: [1],
     });
     Assert.succeeded(result);
@@ -87,9 +89,22 @@ function entryPointScripts(directory: string): { readonly answer: string; readon
     return { answer, importer };
 }
 
+// Writes a script that enters Node's environment and runs body with Process imported, in the directory.
+function processScript(directory: string, body: string): string {
+    const script = Path.join(directory, 'Replace.ts');
+    const processModule = Path.join(import.meta.dirname, 'Process.ts');
+    Assert.succeeded(
+        File.write(
+            script,
+            `import ${encodeJson(enterNodeEnvironment)};\nimport { Process } from ${encodeJson(processModule)};\n${body}`,
+        ),
+    );
+    return script;
+}
+
 // Runs node with tsx and the given arguments, answering what it printed.
 function runNode(nodeArguments: readonly string[]): string {
-    const result = Program.run(process.execPath, ['--import', 'tsx', ...nodeArguments]);
+    const result = Program.run(Process.runtimePath(), ['--import', 'tsx', ...nodeArguments]);
     Assert.equal(result.standardError, '');
     Assert.succeeded(result);
     return result.standardOutput;
@@ -128,6 +143,100 @@ Test.group('Process.isEntryPoint', function() {
     });
 });
 
+Test.group('Process.replaceWith', function() {
+    Test.case(
+        'becomes the program in place, handed the arguments after its own name and only the variables with a value',
+        function(testContext) {
+            // The child says its process id, then becomes this runtime again, running a program that says its own id,
+            // the name it was started by, its arguments and its variables.
+            const replacedProgram =
+                "console.log(['replaced', process.pid, process.argv0, ...process.argv.slice(1), " +
+                'process.env.GREETING, String(process.env.UNSET)].join(" "))';
+            const script = processScript(
+                testContext.temporaryDirectory(),
+                'console.log("node " + String(process.pid));\n' +
+                    'const replacement = Process.replaceWith(\n' +
+                    '    Process.runtimePath(),\n' +
+                    `    ['--eval', ${encodeJson(replacedProgram)}, 'handed'],\n` +
+                    "    { GREETING: 'hello', UNSET: undefined },\n" +
+                    ');\n' +
+                    'console.log("not replaced: " + replacement.message);\n',
+            );
+
+            const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script]);
+
+            Assert.succeeded(result);
+            const [nodeLine, replacedLine] = result.standardOutput.trimEnd().split('\n');
+            const nodeProcess = nodeLine?.split(' ')[1];
+            Assert.equal(
+                replacedLine,
+                `replaced ${String(nodeProcess)} ${Process.runtimePath()} handed hello undefined`,
+            );
+        },
+    );
+
+    Test.case(
+        "answers Unavailable where the runtime can't replace a process, and the process goes on",
+        function(testContext) {
+            // Node before 22.15 and Node on Windows have no process.execve; the child takes it away to be one of them.
+            const script = processScript(
+                testContext.temporaryDirectory(),
+                "Reflect.deleteProperty(process, 'execve');\n" +
+                    "const replacement = Process.replaceWith('/bin/sh', ['-c', 'echo replaced'], {});\n" +
+                    'console.log(JSON.stringify({ ...replacement, message: replacement.message.split(":")[0] }));\n',
+            );
+
+            const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script]);
+
+            Assert.succeeded(result);
+            Assert.equal(decodeJsonOrThrow(result.standardOutput), {
+                outcome: 'Failure',
+                failure: 'Unavailable',
+                message: "this runtime can't replace a process with another program",
+            });
+        },
+    );
+
+    Test.case(
+        'answers the failure the system names where a runtime throws it, and the process goes on',
+        function(testContext) {
+            // A Node after 24 throws the system's refusal rather than ending the process, so the child's execve
+            // throws one.
+            const script = processScript(
+                testContext.temporaryDirectory(),
+                'process.execve = function() {\n' +
+                    "    throw Object.assign(new Error('process.execve failed with error code ENOENT'), {\n" +
+                    "        code: 'ENOENT',\n" +
+                    "        syscall: 'execve',\n" +
+                    '    });\n' +
+                    '};\n' +
+                    "const replacement = Process.replaceWith('/stand-in/missing', [], {});\n" +
+                    'console.log(JSON.stringify(replacement));\n',
+            );
+
+            const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script]);
+
+            Assert.succeeded(result);
+            Assert.equal(decodeJsonOrThrow(result.standardOutput), {
+                outcome: 'Failure',
+                failure: 'NotFound',
+                code: 'ENOENT',
+                message:
+                    "/stand-in/missing couldn't replace this process: process.execve failed with error code ENOENT",
+            });
+        },
+    );
+});
+
+Test.group('Process.runtimePath', function() {
+    Test.case('answers the runtime running this process, which starts it again', function() {
+        const result = Program.run(Process.runtimePath(), ['--print', 'process.execPath']);
+
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, `${Process.runtimePath()}\n`);
+    });
+});
+
 Test.group('isProcessRunning', function() {
     Test.case('answers true for this process', function() {
         Assert.true(Process.isRunning(process.pid));
@@ -139,7 +248,7 @@ Test.group('isProcessRunning', function() {
     });
 
     Test.case('answers false for a process that has exited', function() {
-        const child = Program.run(process.execPath, ['--eval', '0']);
+        const child = Program.run(Process.runtimePath(), ['--eval', '0']);
         Assert.succeeded(child);
         Assert.false(Process.isRunning(child.processIdentifier));
     });
@@ -156,9 +265,19 @@ Test.group('isProcessRunning', function() {
     );
 });
 
+// What a stand-in records of a replacement: the program, its arguments and its variables.
+interface ProcessReplacementRecordInterface {
+    readonly path: string;
+    readonly programArguments: readonly string[];
+    readonly environmentVariables: EnvironmentVariablesType;
+}
+
 Test.group('runWithProcess', function() {
-    // A process of the case's own making: one module its entry, two processes running, and a working directory of its
-    // own.
+    /*
+     * A process of the case's own making: one module its entry, two processes running, a runtime and a working
+     * directory of its own, and a replacement it never makes. A replacement that succeeds never returns, so the
+     * stand-in's throws, and the work stops there as it would have.
+     */
     function standInProcess(): ProcessAdapterInterface {
         let workingDirectory = '/stand-in';
         return {
@@ -176,6 +295,12 @@ Test.group('runWithProcess', function() {
             },
             isRunning: function(processIdentifier) {
                 return processIdentifier === 41 || processIdentifier === 42;
+            },
+            runtimePath: function() {
+                return '/stand-in/bin/node';
+            },
+            replaceWith: function(path) {
+                throw new Error(`the stand-in would become ${path}`);
             },
         };
     }
@@ -213,6 +338,44 @@ Test.group('runWithProcess', function() {
 
         Assert.equal(answered, { first: '/stand-in', moved: '/stand-in/elsewhere' });
         Assert.equal(Process.workingDirectory(), before);
+    });
+
+    Test.case("answers the stand-in's runtime, and this one's outside the run", function() {
+        const runtimePath = runWithProcess(standInProcess(), function() {
+            return Process.runtimePath();
+        });
+
+        Assert.equal(runtimePath, '/stand-in/bin/node');
+        Assert.notEqual(Process.runtimePath(), '/stand-in/bin/node');
+    });
+
+    Test.case('records the program a stand-in would have become, and this process goes on', function() {
+        // A stand-in that records each replacement before it stops the work.
+        const replacements: ProcessReplacementRecordInterface[] = [];
+        const recording: ProcessAdapterInterface = {
+            ...standInProcess(),
+            replaceWith: function(path, programArguments, environmentVariables) {
+                replacements.push({ path, programArguments, environmentVariables });
+                throw new Error(`the stand-in would become ${path}`);
+            },
+        };
+
+        Assert.throws(
+            function() {
+                return runWithProcess(recording, function() {
+                    return Process.replaceWith('/bin/bash', ['-c', 'echo "$GREETING"'], { GREETING: 'hello' });
+                });
+            },
+            { message: 'the stand-in would become /bin/bash' },
+        );
+
+        Assert.equal(replacements, [
+            {
+                path: '/bin/bash',
+                programArguments: ['-c', 'echo "$GREETING"'],
+                environmentVariables: { GREETING: 'hello' },
+            },
+        ]);
     });
 });
 

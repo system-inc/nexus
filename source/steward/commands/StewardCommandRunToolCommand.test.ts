@@ -22,7 +22,7 @@ async function runNode(
     const standardOutput = new MemorySynchronousByteWriter();
     const standardError = new MemorySynchronousByteWriter();
     const exit = await runToolCommand(signal, {
-        path: process.execPath,
+        path: Process.runtimePath(),
         arguments: ['-e', script],
         directory: Process.workingDirectory(),
         variables,

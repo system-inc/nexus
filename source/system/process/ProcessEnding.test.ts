@@ -140,7 +140,7 @@ Test.group('Process.end', function() {
 Test.group('ProcessHeldChildren', function() {
     Test.case('holds a child Program starts until it exits', async function() {
         const before = ProcessHeldChildren.count();
-        const started = await Program.startChild(process.execPath, ['--eval', waitingScript]);
+        const started = await Program.startChild(Process.runtimePath(), ['--eval', waitingScript]);
         Assert.succeeded(started);
 
         Assert.equal(ProcessHeldChildren.count(), before + 1);
@@ -166,7 +166,7 @@ Test.group('ProcessHeldChildren', function() {
 
     Test.case('never holds a child started not to hold this process', async function() {
         const before = ProcessHeldChildren.count();
-        const started = await Program.startChild(process.execPath, ['--eval', waitingScript], {
+        const started = await Program.startChild(Process.runtimePath(), ['--eval', waitingScript], {
             holdsProcess: false,
         });
         Assert.succeeded(started);

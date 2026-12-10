@@ -5,6 +5,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { typeScriptProgramArguments } from '@nexus/source/system/TypeScriptProgram';
 import { Test } from '@nexus/source/testing/Test';
@@ -23,7 +24,7 @@ Test.group('TypeScriptProgram', function() {
             ),
         );
 
-        const result = Program.run(process.execPath, typeScriptProgramArguments(script, ['first', 'second']), {
+        const result = Program.run(Process.runtimePath(), typeScriptProgramArguments(script, ['first', 'second']), {
             timeoutInMilliseconds: 30_000,
         });
 

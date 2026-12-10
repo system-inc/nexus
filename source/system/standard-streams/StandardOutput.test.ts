@@ -5,6 +5,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import {
     currentStandardError,
@@ -31,7 +32,7 @@ function writtenInChild(statements: string): { readonly output: string; readonly
         `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
         `import { StandardError } from ${encodeJson(errorModule)};\n` +
         `${statements}\n`;
-    const result = Program.run(process.execPath, [
+    const result = Program.run(Process.runtimePath(), [
         '--import',
         'tsx',
         '--import',
@@ -144,7 +145,7 @@ Test.group('a reader that leaves early', function() {
             `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
             "for(let index = 0; index < 100000; index++) StandardOutput.writeLine('line ' + String(index));\n";
         const child = [
-            process.execPath,
+            Process.runtimePath(),
             '--import',
             'tsx',
             '--import',

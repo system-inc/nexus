@@ -1,12 +1,13 @@
 /*
- * This process, the program running as us: ending it, stopping it when asked, whether a module is the program it was
- * started to run, whether another process is running, and its working directory. Its environment variables are a
- * capability of their own (environment/EnvironmentVariables.ts), since a world with no process, as a Cloudflare Worker
- * is, still has variables. The process is a capability, and Process is how code reaches it: Process.end(exitCode),
- * Process.workingDirectory(), Process.isRunning(id) and the rest ask currentProcess(), the process
- * runWithProcess handed the work, or the entered environment's (see environment/Environment.ts), ProcessNativeAdapter
- * (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every run, so a test can run work that
- * would end the process, or ask after one, against a process of its own making.
+ * This process, the program running as us: ending it, stopping it when asked, becoming another program, whether a
+ * module is the program it was started to run, the runtime running it, whether another process is running, and its
+ * working directory. Its environment variables are a capability of their own (environment/EnvironmentVariables.ts),
+ * since a world with no process, as a Cloudflare Worker is, still has variables. The process is a capability, and
+ * Process is how code reaches it: Process.end(exitCode), Process.workingDirectory(), Process.isRunning(id) and the rest
+ * ask currentProcess(), the process runWithProcess handed the work, or the entered environment's (see
+ * environment/Environment.ts), ProcessNativeAdapter (ProcessNativeAdapter.ts) in Node's, this process as Node runs it,
+ * outside every run, so a test can run work that would end the process, or ask after one, against a process of its own
+ * making.
  *
  * What is the same in every world lives here: the ending (process/ProcessEnding.ts) stops the children the process
  * holds and flushes its output before it exits, and the stop signals (process/ProcessStopSignals.ts) run the stop hooks
@@ -17,6 +18,7 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
+import type { EnvironmentVariablesType } from '@nexus/source/environment/EnvironmentVariables';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Log } from '@nexus/source/log/Log';
@@ -29,14 +31,55 @@ import type {
 import { onProcessStop, processStopping } from '@nexus/source/system/process/ProcessStopSignals';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
+/*
+ * Why this process couldn't become another program, which it stays:
+ * - Unavailable: the runtime can't replace a process, as Node before 22.15, Node 23 before 23.5, and Node on Windows
+ *   can't.
+ * - NotFound, AccessDenied, NotPermitted, ArgumentsTooLong, NotExecutable, TooManyOpen: the system refused, in the
+ *   shared kinds (SystemFailure.ts).
+ * - Other: every other name the system gave.
+ */
+export type ProcessReplacementFailureKindType =
+    | 'Unavailable'
+    | 'NotFound'
+    | 'AccessDenied'
+    | 'NotPermitted'
+    | 'ArgumentsTooLong'
+    | 'NotExecutable'
+    | 'TooManyOpen'
+    | 'Other';
+
+// What replacing this process answers, only ever a failure, since a replacement that succeeds never returns.
+export interface ProcessReplacementFailureInterface {
+    readonly outcome: 'Failure';
+    readonly failure: ProcessReplacementFailureKindType;
+    // The system's own name for why (`ENOENT`), or undefined where the runtime can't replace a process at all.
+    readonly code: string | undefined;
+    readonly message: string;
+}
+
 export interface ProcessAdapterInterface {
     /*
      * Ends this process with the exit code at once, nothing stopped or flushed first; it does not return. Code ends the
      * process through Process.end, which does both and then calls this.
      */
     readonly exit: (exitCode: number) => never;
+    /*
+     * Becomes the program at path, in place: the same process id, the same standard streams and working directory, and
+     * nothing of this program left, no exit heard and no stop hook run. The program is handed programArguments as
+     * given, its own name not among them, since path is that name, as Program.run hands its arguments; and
+     * environmentVariables as its whole environment, every variable with a value, one without left out. Returns only
+     * when the replacement fails, saying why, and this process goes on as it was.
+     */
+    readonly replaceWith: (
+        path: string,
+        programArguments: readonly string[],
+        environmentVariables: EnvironmentVariablesType,
+    ) => ProcessReplacementFailureInterface;
     // Whether the module at moduleUrl (its `import.meta.url`) is the program this process was started to run.
     readonly isEntryPoint: (moduleUrl: string) => boolean;
+    // The absolute path of the runtime running this process, which starts this same runtime again.
+    readonly runtimePath: () => string;
     /*
      * Whether a process with this id is running on this machine. Only a positive whole number names one process, so
      * any other answers false without asking. A process that is there but belongs to someone else is running.
@@ -113,6 +156,36 @@ function isProcessEntryPoint(moduleUrl: string): boolean {
 }
 
 /**
+ * Turns the process in effect into the program at path, where code called `process.execve`: the same process id and
+ * standard streams, running programArguments, which leave out the program's own name, with environmentVariables, whose
+ * unset values are left out. Never returns when it succeeds; a failure, the runtime unable to replace a process or the
+ * system refusing, is answered, and the process goes on. Nothing of this program runs after it, so whatever has to be
+ * written or closed is done first.
+ *
+ * @example
+ * const replacement = Process.replaceWith('/bin/bash', ['-c', script], EnvironmentVariables.all());
+ * Process.exitWithError(`couldn't hand off to bash: ${replacement.message}`);
+ */
+function replaceProcessWith(
+    path: string,
+    programArguments: readonly string[],
+    environmentVariables: EnvironmentVariablesType,
+): ProcessReplacementFailureInterface {
+    return currentProcess().replaceWith(path, programArguments, environmentVariables);
+}
+
+/**
+ * The absolute path of the runtime running the process in effect, where code read `process.execPath`, so code that
+ * starts this same runtime again, a test running a script in a child, asks the process rather than Node.
+ *
+ * @example
+ * Program.run(Process.runtimePath(), ['--import', 'tsx', script]);
+ */
+function processRuntimePath(): string {
+    return currentProcess().runtimePath();
+}
+
+/**
  * Whether a process with this id is running on this machine, asked by sending it signal 0, which delivers nothing and
  * only checks that the process is there to receive one. Only a positive whole number names one process; any other
  * answers false without asking (see ProcessNativeAdapter.ts).
@@ -161,8 +234,8 @@ export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit'> 
 }
 
 /**
- * The Process capability: Process.end(exitCode), Process.workingDirectory(), Process.isRunning(id) and the rest, each
- * asking the process in effect.
+ * The Process capability: Process.end(exitCode), Process.workingDirectory(), Process.replaceWith(path, arguments,
+ * variables) and the rest, each asking the process in effect.
  *
  * @example
  * const directory = Process.workingDirectory();
@@ -177,7 +250,9 @@ export const Process: ProcessInterface = {
     stopping: function() {
         return processStopping();
     },
+    replaceWith: replaceProcessWith,
     isEntryPoint: isProcessEntryPoint,
+    runtimePath: processRuntimePath,
     isRunning: isProcessRunning,
     workingDirectory: processWorkingDirectory,
     changeWorkingDirectory: changeProcessWorkingDirectory,

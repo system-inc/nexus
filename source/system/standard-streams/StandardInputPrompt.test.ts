@@ -8,6 +8,7 @@ import * as NodeStream from 'node:stream';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { PromptInterface } from '@nexus/source/system/standard-streams/StandardInputPrompt';
 import { createPrompt } from '@nexus/source/system/standard-streams/StandardInputPrompt';
@@ -142,7 +143,7 @@ Test.group('Prompt', function() {
                 "const answered = await Prompt.askQuestion('? ');\n" +
                 'process.stderr.write(JSON.stringify(answered));\n' +
                 "setTimeout(() => { process.stderr.write(' and held'); process.exit(3); }, 2_000).unref();\n";
-            const child = `${encodeJson(process.execPath)} --import tsx --input-type=module --eval "$1"`;
+            const child = `${encodeJson(Process.runtimePath())} --import tsx --input-type=module --eval "$1"`;
             const result = Program.run(
                 '/bin/sh',
                 ['-c', `(echo hello; while sleep 0.2; do echo; done) | ${child}`, 'sh', script],

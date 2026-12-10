@@ -5,6 +5,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { waitUntil } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
@@ -16,7 +17,7 @@ Test.group('Program.runWithLiveOutput', function() {
     Test.case('captures each complete line, the final unterminated line, and the original text', async function() {
         const lines: string[] = [];
         const result = await Program.runWithLiveOutput(
-            process.execPath,
+            Process.runtimePath(),
             ['--eval', 'process.stdout.write("one\\ntwo\\nthree")'],
             {
                 silent: true,
@@ -34,7 +35,7 @@ Test.group('Program.runWithLiveOutput', function() {
 
     Test.case('answers an unsuccessful exit with captured output', async function() {
         const result = await Program.runWithLiveOutput(
-            process.execPath,
+            Process.runtimePath(),
             ['--eval', 'process.stderr.write("said"); process.exitCode = 2'],
             { silent: true },
         );
@@ -47,7 +48,7 @@ Test.group('Program.runWithLiveOutput', function() {
     Test.case('inherits the environment when no environment is supplied', async function(testContext) {
         testContext.setEnvironmentVariable('PROGRAM_LIVE_INHERITED', 'inherited');
         const result = await Program.runWithLiveOutput(
-            process.execPath,
+            Process.runtimePath(),
             ['--eval', 'process.stdout.write(process.env.PROGRAM_LIVE_INHERITED ?? "")'],
             { silent: true },
         );
@@ -75,7 +76,7 @@ Test.case('live output decodes split UTF-8 per stream and merges text in deliver
     ].join('\n');
     const lines: string[] = [];
     const acknowledgements = ['first', 'second', 'third'];
-    const result = await Program.runWithLiveOutput(process.execPath, ['--eval', script], {
+    const result = await Program.runWithLiveOutput(Process.runtimePath(), ['--eval', script], {
         directory,
         silent: true,
         onOutputLine: function(line, stream) {
@@ -108,7 +109,7 @@ Test.case('merges writes to both streams in the order the child made them, unack
         '})();',
     ].join('\n');
     const lines: string[] = [];
-    const result = await Program.runWithLiveOutput(process.execPath, ['--eval', script], {
+    const result = await Program.runWithLiveOutput(Process.runtimePath(), ['--eval', script], {
         silent: true,
         onOutputLine: function(line, stream) {
             lines.push(`${stream} ${line}`);
@@ -141,7 +142,7 @@ Test.table(
             'if(result.outcome === "Failure") process.exitCode = 1;',
         ].join('\n');
         const result = await Program.runAsynchronously(
-            process.execPath,
+            Process.runtimePath(),
             ['--import', 'tsx', '--import', enterNodeEnvironment, '--input-type=module', '--eval', parent],
             {
                 environmentChanges: { FORCE_COLOR: undefined },
@@ -168,7 +169,7 @@ Test.case(
             "process.stdout.write('early\\n');",
         ].join('\n');
         const lines: string[] = [];
-        const result = await Program.runWithLiveOutput(process.execPath, ['--eval', child], {
+        const result = await Program.runWithLiveOutput(Process.runtimePath(), ['--eval', child], {
             silent: true,
             onOutputLine: function(line) {
                 lines.push(line);
