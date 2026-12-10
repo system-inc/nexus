@@ -1,7 +1,7 @@
 /*
  * The environment: everything outside the code that the code depends on, as one value holding every capability's
- * adapter, the clock the program reads, the random it draws from, its file system, the programs it runs, and so on. A
- * program enters one as it starts, before anything reaches a capability:
+ * adapter, the clock the program reads, the random it draws from, the time zone it writes for, its file system, the
+ * programs it runs, and so on. A program enters one as it starts, before anything reaches a capability:
  *
  *     enterEnvironment(NodeEnvironment);
  *
@@ -43,19 +43,22 @@ import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import type { StandardErrorAdapterInterface } from '@nexus/source/system/standard-streams/StandardError';
 import type { StandardOutputAdapterInterface } from '@nexus/source/system/standard-streams/StandardOutput';
 import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
+import type { TimeZoneAdapterInterface } from '@nexus/source/time/TimeZone';
 
 // Which world an environment is, said in a refusal so a reader knows where the code ran.
 export type EnvironmentNameType = 'Node' | 'Browser' | 'CloudflareWorker' | 'Test';
 
 /*
- * Every capability's adapter, one field per capability named for it. Every world has a clock and a random, so those
- * two are always there; any other capability a world lacks, as a browser lacks a process table, is left out, and the
- * capability refuses by name when asked.
+ * Every capability's adapter, one field per capability named for it. Every world has a clock, a random and a time zone,
+ * so those three are always there; any other capability a world lacks, as a browser lacks a process table, is left
+ * out, and the capability refuses by name when asked.
  */
 export interface EnvironmentInterface {
     readonly name: EnvironmentNameType;
     readonly clock: ClockAdapterInterface;
     readonly random: RandomAdapterInterface;
+    // The zone the world writes dates for: the host's, a page reader's, or UTC in a Worker until a request says whose.
+    readonly timeZone: TimeZoneAdapterInterface;
     readonly fileSystem?: FileSystemAdapterInterface;
     readonly machine?: MachineAdapterInterface;
     readonly process?: ProcessAdapterInterface;

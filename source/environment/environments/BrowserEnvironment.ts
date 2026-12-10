@@ -1,7 +1,9 @@
 /*
  * A browser's environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's random,
- * the page's own fetch, the console for standard output and error and for the log, files held in memory for as long
- * as the page is open, and environment variables, of which a page has none (EnvironmentVariablesBrowserAdapter.ts). A page's client root enters it as the page starts, `enterEnvironment(BrowserEnvironment)`.
+ * the zone of the person reading (TimeZoneBrowserAdapter.ts), the page's own fetch, the console for standard output
+ * and error and for the log, files held in memory for as long as the page is open, and environment variables, of which
+ * a page has none (EnvironmentVariablesBrowserAdapter.ts). A page's client root enters it as the page starts,
+ * `enterEnvironment(BrowserEnvironment)`.
  *
  * Every other capability is absent, since a page has none of them: no machine, process, process table, programs to run
  * or module system to hook, and no DNS, sockets, datagrams, HTTP/2 connection of its own or server. Asked for one, a
@@ -20,6 +22,7 @@ import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeA
 import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-streams/StandardErrorConsoleAdapter';
 import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
+import { TimeZoneBrowserAdapter } from '@nexus/source/time/time-zone/TimeZoneBrowserAdapter';
 
 // The page's files, made the first time a capability asks for them.
 let pageFileSystem: FileSystemAdapterInterface | undefined;
@@ -34,6 +37,9 @@ export const BrowserEnvironment: EnvironmentInterface = {
     },
     get random() {
         return RandomNativeAdapter;
+    },
+    get timeZone() {
+        return TimeZoneBrowserAdapter;
     },
     get http() {
         return HttpNativeAdapter;

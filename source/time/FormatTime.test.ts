@@ -3,14 +3,25 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { LanguageCodeUs } from '@nexus/source/localization/LocaleOptions';
 import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
 import { Test } from '@nexus/source/testing/Test';
+import { runWithClock } from '@nexus/source/time/Clock';
 import {
+    dateFull,
+    dateIso8601,
+    dateTimeAtTime,
+    dateTimeIso8601,
+    formatDate,
     formatDateLong,
     formatDateMonth,
     formatDateMonthYear,
     formatDateShort,
     formatDateTimestamp,
+    getContextualDay,
     timeDuration,
+    timeFromNowCasual,
+    timeOnly,
 } from '@nexus/source/time/FormatTime';
+import { runWithTimeZone } from '@nexus/source/time/TimeZone';
+import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 
 // Fixed test date for consistent testing across timezones
 const testDate = new Date('2025-01-15T14:30:45.123Z'); // Wednesday, January 15, 2025 at 2:30:45 PM UTC
@@ -492,5 +503,84 @@ Test.group('timeDuration', function() {
         // 400 days: one 365-day year, one 30-day month, five days
         Assert.equal(timeDuration(400 * day * 1000), '1y 1mo 5d 0:00:00');
         Assert.equal(timeDuration((365 * day + hour) * 1000), '1y 1:00:00');
+    });
+});
+
+// 20:00 UTC on the 15th is already the morning of the 16th in Tokyo.
+const evening = new Date('2025-01-15T20:00:00Z');
+
+Test.group('the zone a formatter writes for', function() {
+    Test.case(
+        "writes the zone in effect's date when handed no zone, and the test environment's UTC outside",
+        function() {
+            Assert.equal(dateFull(evening), 'January 15, 2025');
+            runWithTimeZone(timeZoneFixedAdapter('Asia/Tokyo'), function() {
+                Assert.equal(dateFull(evening), 'January 16, 2025');
+                Assert.equal(timeOnly(evening), '5:00 AM');
+                Assert.equal(formatDate(evening, 'DateIso8601', 'en'), '2025-01-16');
+                Assert.equal(formatDate(evening, 'DateTimeIso8601', 'en'), '2025-01-16 5:00 AM');
+                Assert.equal(formatDate(evening, 'TimeHourCompact', 'en'), '5am');
+                Assert.equal(formatDateShort(evening), '1/16/2025');
+            });
+        },
+    );
+
+    Test.case('writes a zone handed in over the zone in effect', function() {
+        runWithTimeZone(timeZoneFixedAdapter('Asia/Tokyo'), function() {
+            Assert.equal(dateFull(evening, 'en', 'America/Denver'), 'January 15, 2025');
+        });
+    });
+
+    Test.case('keeps the machine formats in UTC unless handed a zone', function() {
+        runWithTimeZone(timeZoneFixedAdapter('Asia/Tokyo'), function() {
+            Assert.equal(dateIso8601(evening), '2025-01-15');
+            Assert.equal(dateTimeIso8601(evening), '2025-01-15 8:00 PM');
+            Assert.equal(dateIso8601(evening, 'Asia/Tokyo'), '2025-01-16');
+            Assert.equal(dateTimeIso8601(evening, 'en', 'America/Denver'), '2025-01-15 1:00 PM');
+        });
+    });
+});
+
+// Now is 03:00 UTC on the 15th: the 15th in UTC and Tokyo, still the evening of the 14th in Denver.
+const now = Date.parse('2025-01-15T03:00:00Z');
+// 20:00 UTC on the 14th: the 14th in UTC and Denver, the morning of the 15th in Tokyo.
+const moment = new Date('2025-01-14T20:00:00Z');
+
+Test.group('getContextualDay', function() {
+    Test.case(
+        'answers Today and Yesterday as calendar dates in the zone, on each side of a day boundary',
+        function(testContext) {
+            testContext.clock.startAt(now);
+            runWithClock(testContext.clock, function() {
+                Assert.equal(getContextualDay(moment, 'UTC'), 'Yesterday');
+                Assert.equal(getContextualDay(moment, 'America/Denver'), 'Today');
+                Assert.equal(getContextualDay(moment, 'Asia/Tokyo'), 'Today');
+                Assert.equal(getContextualDay(new Date('2025-01-13T20:00:00Z'), 'UTC'), null);
+                Assert.equal(getContextualDay(new Date('2025-01-13T20:00:00Z'), 'America/Denver'), 'Yesterday');
+            });
+        },
+    );
+
+    Test.case('reads the zone in effect when handed none, as the contextual formats do', function(testContext) {
+        testContext.clock.startAt(now);
+        runWithClock(testContext.clock, function() {
+            Assert.equal(getContextualDay(moment), 'Yesterday');
+            Assert.equal(dateTimeAtTime(moment), 'Yesterday at 8:00 PM');
+            runWithTimeZone(timeZoneFixedAdapter('America/Denver'), function() {
+                Assert.equal(getContextualDay(moment), 'Today');
+                Assert.equal(dateTimeAtTime(moment), 'Today at 1:00 PM');
+            });
+        });
+    });
+
+    Test.case('counts calendar days in the zone for timeFromNowCasual', function(testContext) {
+        testContext.clock.startAt(now);
+        runWithClock(testContext.clock, function() {
+            // 23:00 UTC on the 15th falls on the 15th in both zones: today in UTC, and tomorrow in Denver, where now
+            // is still the 14th.
+            const lateEvening = new Date('2025-01-15T23:00:00Z');
+            Assert.equal(timeFromNowCasual(lateEvening, 'UTC'), '');
+            Assert.equal(timeFromNowCasual(lateEvening, 'America/Denver'), 'tomorrow');
+        });
     });
 });

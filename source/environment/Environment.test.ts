@@ -29,13 +29,19 @@ import { currentProgram } from '@nexus/source/system/Program';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
 import { currentClock, runWithClock } from '@nexus/source/time/Clock';
+import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 
 // Nexus's root, the directory above source/, which `@nexus/*` names.
 const nexusRoot = Path.besideModule(import.meta, '..', '..');
 
 // An environment of a test's own, with a clock told apart from every other by being its own.
 function testEnvironment(): EnvironmentInterface {
-    return { name: 'Test', clock: new ClockManualAdapter(), random: RandomNativeAdapter };
+    return {
+        name: 'Test',
+        clock: new ClockManualAdapter(),
+        random: RandomNativeAdapter,
+        timeZone: timeZoneFixedAdapter('UTC'),
+    };
 }
 
 // A hold of the case's own, so entering it leaves the program's alone.

@@ -5,6 +5,11 @@
  * `dateTimeIso8601`, and relative ones like `timeFromNow` that answer "how long ago" instead of
  * "when". This was the bulk of a file called `Time.ts`, and that name is what hid the fact that
  * formatting was almost all of it.
+ *
+ * A formatter handed no zone writes for the zone in effect, TimeZone.current() (time/TimeZone.ts), the
+ * reader's, and never the host's: a server running under its reader's zone renders a date as their
+ * browser does. The machine formats say UTC out loud instead, where a date is a key or is sorted:
+ * dateIso8601's and dateTimeIso8601's defaults, dateTimeSortable, dateSortable and formatDateVersion.
  */
 
 // Dependencies - Nexus
@@ -13,6 +18,8 @@ import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 import { parseUtcTimestamp } from '@nexus/source/time/ParseTime';
+import type { TimeZoneCalendarDateInterface } from '@nexus/source/time/TimeZone';
+import { TimeZone } from '@nexus/source/time/TimeZone';
 import type { TimeFormatType } from '@nexus/source/time/types/TimeFormatType';
 
 // Module-level cache for Intl.RelativeTimeFormat instances
@@ -51,8 +58,10 @@ export function getDateTimeFormatter(localeCode: string, options: Intl.DateTimeF
  * Formats a date as ISO 8601 format (`YYYY-MM-DD`), the calendar day in `timeZone`.
  * This is a machine format and is intentionally locale-independent.
  *
- * With no `timeZone` it is the UTC day. Pass the zone you mean: `'UTC'`, or `userTimeZone()` for
- * the local day, since in Utah the UTC day is already tomorrow after 5 or 6 pm.
+ * With no `timeZone` it is the UTC day, deliberately, since this is the date a storage key or a file
+ * name is made from, and a key must not change with whoever writes it. Pass the zone you mean:
+ * `'UTC'`, or `TimeZone.current()` for the reader's day, since in Utah the UTC day is already tomorrow
+ * after 5 or 6 pm.
  *
  * @example
  * dateIso8601(new Date('2025-01-15T14:30:00Z'), 'UTC')
@@ -79,7 +88,7 @@ export function dateFull(date: Date, localeCode = 'en', timeZone?: string): stri
         year: 'numeric',
         month: 'long',
         day: 'numeric',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -95,7 +104,7 @@ export function dateCompact(date: Date, localeCode = 'en', timeZone?: string): s
         year: 'numeric',
         month: 'short',
         day: 'numeric',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -112,7 +121,7 @@ export function dateWeekday(date: Date, localeCode = 'en', timeZone?: string): s
         year: 'numeric',
         month: 'long',
         day: 'numeric',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -129,7 +138,7 @@ export function dateWeekdayCompact(date: Date, localeCode = 'en', timeZone?: str
         month: 'short',
         day: 'numeric',
         year: 'numeric',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -144,7 +153,7 @@ export function dateMonthYear(date: Date, localeCode = 'en', timeZone?: string):
     return getDateTimeFormatter(localeCode, {
         year: 'numeric',
         month: 'long',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -164,7 +173,7 @@ export function dateTimeWeekday(date: Date, localeCode = 'en', timeZone?: string
         hour: 'numeric',
         minute: '2-digit',
         timeZoneName: 'short',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -183,7 +192,7 @@ export function dateTimeFull(date: Date, localeCode = 'en', timeZone?: string): 
         day: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -202,7 +211,7 @@ export function dateTimeCompact(date: Date, localeCode = 'en', timeZone?: string
         year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -221,7 +230,7 @@ export function timeOnlyWithSecondsAndZone(date: Date, localeCode = 'en', timeZo
         second: '2-digit',
         hour12: undefined,
         timeZoneName: 'longGeneric',
-        timeZone,
+        timeZone: timeZone ?? TimeZone.current(),
     });
     return formatter.format(date);
 }
@@ -371,17 +380,23 @@ export function timeFromNow(
     return getRelativeTimeFormatter(localeCode, 'always').format(isPast ? -wholeValue : wholeValue, unit);
 }
 
+// How many calendar days later falls after earlier, each a date as one zone's calendar reads it.
+function calendarDaysBetween(earlier: TimeZoneCalendarDateInterface, later: TimeZoneCalendarDateInterface): number {
+    const earlierDay = Date.UTC(earlier.year, earlier.month - 1, earlier.day);
+    const laterDay = Date.UTC(later.year, later.month - 1, later.day);
+    return Math.round((laterDay - earlierDay) / (1000 * 60 * 60 * 24));
+}
+
 /**
- * Natural, conversational relative time formatting.
+ * Natural, conversational relative time formatting, counting calendar days in `timeZone`.
  * "tomorrow", "in a couple days", "in 3 days", "next week", "in 2 weeks", "in about a month"
  * Only handles future dates. Returns empty string for past/today.
  */
-export function timeFromNowCasual(date: Date): string {
-    const now = Clock.nowAsDate();
-    now.setHours(0, 0, 0, 0);
-    const target = new Date(date);
-    target.setHours(0, 0, 0, 0);
-    const days = Math.round((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+export function timeFromNowCasual(date: Date, timeZone: string = TimeZone.current()): string {
+    const days = calendarDaysBetween(
+        TimeZone.calendarDate(Clock.nowAsDate(), timeZone),
+        TimeZone.calendarDate(date, timeZone),
+    );
 
     if(days <= 0) return '';
     if(days === 1) return 'tomorrow';
@@ -558,75 +573,17 @@ export function timeDurationCompact(
 }
 
 // ================================================================================================
-// Time Zones
-// ================================================================================================
-/**
- * Formats an IANA time zone identifier (e.g. "America/New_York") as a display label.
- *
- * @example
- * timeZoneLabel("America/New_York")  // Returns: "America / New York"
- * timeZoneLabel("Asia/Ho_Chi_Minh")  // Returns: "Asia / Ho Chi Minh"
- */
-export function timeZoneLabel(timeZone: string): string {
-    return timeZone.replace(/_/g, ' ').replace(/\//g, ' / ');
-}
-
-/**
- * Returns the current time in a time zone, formatted the same as timeOnly().
- *
- * @example
- * timeOnlyFromTimeZone("America/New_York")  // en: "2:30 PM" | de: "14:30"
- */
-export function timeOnlyFromTimeZone(timeZone: string, localeCode = 'en'): string {
-    return getDateTimeFormatter(localeCode, {
-        timeZone,
-        hour: 'numeric',
-        minute: '2-digit',
-    }).format(Clock.nowAsDate());
-}
-
-/**
- * Returns the current UTC offset label for a time zone.
- * This is locale-independent (always returns "UTC+N" format).
- *
- * @example
- * timeZoneOffsetLabel("America/New_York")  // "UTC-5"
- * timeZoneOffsetLabel("Asia/Kolkata")      // "UTC+5:30"
- */
-export function timeZoneOffsetLabel(timeZone: string): string {
-    const now = Clock.nowAsDate();
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        timeZoneName: 'longOffset',
-    }).formatToParts(now);
-
-    const offsetPart = parts.find(function(part) {
-        return part.type === 'timeZoneName';
-    });
-
-    // offsetPart.value is like "GMT+05:30" or "GMT-05:00" or "GMT"
-    const raw = offsetPart?.value ?? 'GMT';
-    if(raw === 'GMT') return 'UTC+0';
-
-    // Replace GMT with UTC and strip trailing :00 for whole-hour offsets
-    const utc = raw.replace('GMT', 'UTC');
-
-    // Remove leading zeros from hours (e.g., UTC-05 → UTC-5) and strip :00
-    return utc.replace(/([+-])0(\d)/, '$1$2').replace(/:00$/, '');
-}
-
-// ================================================================================================
 // Internal Helpers
 // ================================================================================================
 /**
- * Formats a time using Intl.DateTimeFormat.
+ * Formats a time using Intl.DateTimeFormat, in `timeZone` or the zone in effect.
  * Shared by all functions that need to render a time string.
  */
 export function formatTime(date: Date, localeCode: string, timeZone?: string): string {
     return getDateTimeFormatter(localeCode, {
         hour: 'numeric',
         minute: '2-digit',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -634,46 +591,22 @@ export function formatTime(date: Date, localeCode: string, timeZone?: string): s
 // Date and Time Formatting
 // ================================================================================================
 /**
- * Formats a date with ISO date and 12-hour time.
+ * Formats a date with ISO date and 12-hour time, both in `timeZone`, so the date always sits beside
+ * its own time: a UTC date beside a Utah time would show tomorrow's date after 5 or 6 pm.
  * The ISO date portion is locale-independent; the time portion is locale-aware.
+ *
+ * With no `timeZone` it is UTC's date and time, as dateIso8601's default is, for a line a machine
+ * also reads; formatDate passes the zone in effect, for a reader.
  *
  * @example
  * dateTimeIso8601(new Date('2025-01-15T14:30:00Z'))
  * // Returns: "2025-01-15 2:30 PM" (UTC date and time)
  *
- * dateTimeIso8601(new Date('2025-01-15T14:30:00'), true)
- * // Returns: "2025-01-15 2:30 PM" (local date and time)
+ * dateTimeIso8601(new Date('2025-01-15T14:30:00Z'), 'en', 'America/Denver')
+ * // Returns: "2025-01-15 7:30 AM" (Denver's date and time)
  */
-export function dateTimeIso8601(date: Date, useLocalTimezone = false, localeCode = 'en', timeZone?: string): string {
-    let isoDate: string;
-
-    if(useLocalTimezone || timeZone) {
-        if(timeZone) {
-            // Use Intl to get the date parts in the target timezone
-            const parts = new Intl.DateTimeFormat('en-CA', {
-                timeZone,
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-            }).format(date);
-            isoDate = parts;
-        }
-        else {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            isoDate = `${year}-${month}-${day}`;
-        }
-    }
-    else {
-        // The UTC day, so the time below is the UTC time too. This branch once paired a UTC date with a
-        // local time, which after 5 or 6 pm in Utah showed tomorrow's date beside tonight's time.
-        isoDate = dateIso8601(date, 'UTC');
-    }
-
-    const time = formatTime(date, localeCode, useLocalTimezone || timeZone ? timeZone : 'UTC');
-
-    return `${isoDate} ${time}`;
+export function dateTimeIso8601(date: Date, localeCode = 'en', timeZone = 'UTC'): string {
+    return `${dateIso8601(date, timeZone)} ${formatTime(date, localeCode, timeZone)}`;
 }
 
 // ================================================================================================
@@ -690,21 +623,21 @@ export function timeOnly(date: Date, localeCode = 'en', timeZone?: string): stri
 }
 
 /**
- * Determines if a date is today, yesterday, or neither.
+ * Determines if a date is today, yesterday, or neither, as calendar dates in `timeZone`: the
+ * calendar date `date` falls on there against the one the clock's now falls on there, so a
+ * server and its reader's browser agree on which day is today.
  * Shared by all contextual date functions.
  */
-export function getContextualDay(date: Date): 'Today' | 'Yesterday' | null {
-    const now = Clock.nowAsDate();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
+export function getContextualDay(date: Date, timeZone: string = TimeZone.current()): 'Today' | 'Yesterday' | null {
+    const daysAgo = calendarDaysBetween(
+        TimeZone.calendarDate(date, timeZone),
+        TimeZone.calendarDate(Clock.nowAsDate(), timeZone),
+    );
 
-    const inputDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-    if(inputDate.getTime() === today.getTime()) {
+    if(daysAgo === 0) {
         return 'Today';
     }
-    else if(inputDate.getTime() === yesterday.getTime()) {
+    else if(daysAgo === 1) {
         return 'Yesterday';
     }
     return null;
@@ -722,7 +655,7 @@ export function getContextualDay(date: Date): 'Today' | 'Yesterday' | null {
  * dateTodayYesterdayOrDate(oldDate)    // en: "Wednesday, March 26" | de: "Mittwoch, 26. März"
  */
 export function dateTodayYesterdayOrDate(date: Date, localeCode = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
+    const contextualDay = getContextualDay(date, timeZone);
 
     if(contextualDay === 'Today') {
         return 'Today';
@@ -735,7 +668,7 @@ export function dateTodayYesterdayOrDate(date: Date, localeCode = 'en', timeZone
         weekday: 'long',
         month: 'long',
         day: 'numeric',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -747,7 +680,7 @@ export function dateTodayYesterdayOrDate(date: Date, localeCode = 'en', timeZone
  * dateTimeIfTodayOrDate(oldDate)    // en: "Jan 15" | de: "15. Jan."
  */
 export function dateTimeIfTodayOrDate(date: Date, localeCode = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
+    const contextualDay = getContextualDay(date, timeZone);
 
     if(contextualDay === 'Today') {
         return formatTime(date, localeCode, timeZone);
@@ -755,7 +688,7 @@ export function dateTimeIfTodayOrDate(date: Date, localeCode = 'en', timeZone?: 
     return getDateTimeFormatter(localeCode, {
         month: 'short',
         day: 'numeric',
-        ...(timeZone && { timeZone }),
+        timeZone: timeZone ?? TimeZone.current(),
     }).format(date);
 }
 
@@ -768,7 +701,7 @@ export function dateTimeIfTodayOrDate(date: Date, localeCode = 'en', timeZone?: 
  * dateTimeAtTime(oldDate)       // en: "Jan 15, 2025, 2:30 PM" | de: "15. Jan. 2025, 14:30"
  */
 export function dateTimeAtTime(date: Date, localeCode = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
+    const contextualDay = getContextualDay(date, timeZone);
 
     if(contextualDay === 'Today') {
         return `Today at ${formatTime(date, localeCode, timeZone)}`;
@@ -789,7 +722,7 @@ export function dateTimeAtTime(date: Date, localeCode = 'en', timeZone?: string)
  * dateTimeTodayOrYesterday(oldDate)     // en: "2:30 PM" | de: "14:30"
  */
 export function dateTimeTodayOrYesterday(date: Date, localeCode = 'en', timeZone?: string): string {
-    const contextualDay = getContextualDay(date);
+    const contextualDay = getContextualDay(date, timeZone);
     const time = formatTime(date, localeCode, timeZone);
 
     if(contextualDay === 'Today') {
@@ -802,12 +735,25 @@ export function dateTimeTodayOrYesterday(date: Date, localeCode = 'en', timeZone
     return time;
 }
 
-// Format a date based on the format type and locale
+// The hour of the day, 0 to 23, date falls in on timeZone's wall clock.
+function hourInTimeZone(date: Date, timeZone: string): number {
+    const hour = getDateTimeFormatter('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone })
+        .formatToParts(date)
+        .find(function(part) {
+            return part.type === 'hour';
+        })?.value;
+    return Number.parseInt(hour ?? '0', 10);
+}
+
+/*
+ * Format a date based on the format type and locale, for a person to read, so every format is in
+ * the zone in effect, the ISO ones too: a reader's date beside a UTC date would read as two days.
+ */
 export function formatDate(date: Date, format: TimeFormatType, localeCode: string): string {
     switch(format) {
         // Date only
         case 'DateIso8601':
-            return dateIso8601(date);
+            return dateIso8601(date, TimeZone.current());
         case 'DateFull':
             return dateFull(date, localeCode);
         case 'DateCompact':
@@ -825,7 +771,7 @@ export function formatDate(date: Date, format: TimeFormatType, localeCode: strin
 
         // Date and time
         case 'DateTimeIso8601':
-            return dateTimeIso8601(date, true, localeCode);
+            return dateTimeIso8601(date, localeCode, TimeZone.current());
         case 'DateTimeWeekday':
             return dateTimeWeekday(date, localeCode);
         case 'DateTimeFull':
@@ -843,7 +789,7 @@ export function formatDate(date: Date, format: TimeFormatType, localeCode: strin
         case 'TimeOnlyWithSecondsAndZone':
             return timeOnlyWithSecondsAndZone(date, localeCode);
         case 'TimeHourCompact':
-            return timeHourCompact(date.getHours());
+            return timeHourCompact(hourInTimeZone(date, TimeZone.current()));
 
         // Live-updating formats
         case 'TimeFromNow':
@@ -851,7 +797,7 @@ export function formatDate(date: Date, format: TimeFormatType, localeCode: strin
         case 'TimeFromNowAbbreviated':
             return timeFromNow(date.getTime(), true, localeCode);
         case 'TimeFromNowCasual':
-            return timeFromNowCasual(date);
+            return timeFromNowCasual(date, TimeZone.current());
         case 'TimeDuration':
             return timeDuration(Clock.nowInMilliseconds() - date.getTime());
     }
@@ -873,7 +819,7 @@ export function formatDateShort(date: Date, options?: LocaleOptions): string {
         month: 'numeric',
         day: 'numeric',
         year: 'numeric',
-        timeZone: options?.timezone,
+        timeZone: options?.timezone ?? TimeZone.current(),
     });
 }
 
@@ -887,7 +833,7 @@ export function formatDateLong(date: Date, options?: LocaleOptions): string {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
-        timeZone: options?.timezone,
+        timeZone: options?.timezone ?? TimeZone.current(),
     });
 }
 
@@ -899,7 +845,7 @@ export function formatDateMonth(date: Date, options?: LocaleOptions): string {
     return new Date(date).toLocaleDateString(options?.languageCode ?? LanguageCodeUs, {
         month: 'long',
         year: 'numeric',
-        timeZone: options?.timezone,
+        timeZone: options?.timezone ?? TimeZone.current(),
     });
 }
 
@@ -916,7 +862,7 @@ export function formatDateTimestamp(date: Date, options?: LocaleOptions): string
         hour: 'numeric',
         minute: 'numeric',
         timeZoneName: 'short',
-        timeZone: options?.timezone,
+        timeZone: options?.timezone ?? TimeZone.current(),
     });
 }
 
@@ -928,12 +874,13 @@ export function formatDateMonthYear(date: Date, options?: LocaleOptions): string
     return new Date(date).toLocaleDateString(options?.languageCode ?? LanguageCodeUs, {
         month: '2-digit',
         year: '2-digit',
-        timeZone: options?.timezone,
+        timeZone: options?.timezone ?? TimeZone.current(),
     });
 }
 
 /**
- * Format a date as a version timestamp for cache-busting query parameters.
+ * Format a date as a version timestamp for cache-busting query parameters, in UTC, since a version
+ * must read the same wherever it is made.
  * Example: "2026-03-05-14-32-08"
  */
 export function formatDateVersion(date: Date): string {

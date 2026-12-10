@@ -1,6 +1,8 @@
 /*
- * The test environment: Node's adapters, every one, named Test, so a failure says it happened in a test's world rather
- * than a program's. EnterTestEnvironment.ts enters it, and pins the time zone; Test.ts imports that first of all.
+ * The test environment: Node's adapters, every one but the time zone, named Test, so a failure says it happened in a
+ * test's world rather than a program's. Its time zone is UTC, whatever the machine's, so a date a test formats reads
+ * the same on every machine and in every season; a case writes for another zone with runWithTimeZone.
+ * EnterTestEnvironment.ts enters it, and pins the host's zone to the same UTC; Test.ts imports that first of all.
  *
  * testWorldStamp says the world a test run happened in, the environment, nexus's commit, the time zone and the run's
  * seed, so a failure printed with it names everything needed to make it happen again.
@@ -11,15 +13,18 @@ import type { EnvironmentInterface } from '@nexus/source/environment/Environment
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-
-export const TestEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
-    ...NodeEnvironment,
-    name: 'Test',
-};
+import { TimeZone } from '@nexus/source/time/TimeZone';
+import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 
 // The time zone a test runs in, whatever the machine's, so a date read or printed in local time reads the same on
 // every machine and in every season.
 export const TestTimeZone = 'UTC';
+
+export const TestEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
+    ...NodeEnvironment,
+    name: 'Test',
+    timeZone: timeZoneFixedAdapter(TestTimeZone),
+};
 
 // Nexus's root, the directory above source/.
 const nexusRoot = Path.besideModule(import.meta, '..', '..');
@@ -76,6 +81,6 @@ export function nexusVersion(): string {
 // The world a test run happened in, as a failure says it: 'the Test environment, nexus at commit 0575fe407912, time
 // zone UTC, seed 1234'.
 export function testWorldStamp(environmentName: string, seed: number): string {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const timeZone = TimeZone.current();
     return `the ${environmentName} environment, nexus at ${nexusVersion()}, time zone ${timeZone}, seed ${String(seed)}`;
 }

@@ -26,6 +26,7 @@ import { ProgramNativeAdapter } from '@nexus/source/system/program/ProgramNative
 import { StandardErrorNativeAdapter } from '@nexus/source/system/standard-streams/StandardErrorNativeAdapter';
 import { StandardOutputNativeAdapter } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
+import { TimeZoneNativeAdapter } from '@nexus/source/time/time-zone/TimeZoneNativeAdapter';
 
 // Whether Node runs on a POSIX system, macOS or Linux, rather than Windows, which numbers no POSIX signals of its own.
 const hostIsPosix = process.platform !== 'win32';
@@ -45,6 +46,9 @@ export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentIn
     },
     get random() {
         return RandomNativeAdapter;
+    },
+    get timeZone() {
+        return TimeZoneNativeAdapter;
     },
     get fileSystem() {
         return FileSystemNativeAdapter;
