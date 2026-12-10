@@ -19,8 +19,10 @@ Test.group('standardOutputRecordingAdapter', function() {
 
             standardOutput.write('written\n');
             standardOutput.write(new TextEncoder().encode('grüße'));
-            standardOutput.writeLine('a line');
-            standardOutput.writeLine();
+            runWithStandardOutput(standardOutput, function() {
+                StandardOutput.writeLine('a line');
+                StandardOutput.writeLine();
+            });
             standardOutput.writeValues('%s has %d', 'nexus', 3, { capability: 'Clock' });
 
             Assert.equal(lines, ['written', 'grüße', 'a line', '', "nexus has 3 { capability: 'Clock' }"]);

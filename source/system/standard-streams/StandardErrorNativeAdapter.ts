@@ -25,9 +25,6 @@ export const StandardErrorNativeAdapter: StandardErrorAdapterInterface = {
     write: function(content) {
         writeError(content);
     },
-    writeLine: function(text = '') {
-        writeError(`${text}\n`);
-    },
     writeValues: function(...values) {
         writeError(`${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stderr) }, ...values)}\n`);
     },

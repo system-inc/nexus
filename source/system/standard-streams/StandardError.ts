@@ -5,18 +5,18 @@
  *
  * Standard error is a capability, as standard output is (see StandardOutput.ts): StandardError is what code calls, each
  * call asking currentStandardError(), the process's descriptor in Node's environment (StandardErrorNativeAdapter.ts), the
- * console in a page's or a Worker's.
+ * console in a page's or a Worker's. Its adapter provides what only a world can, and writeLine is built once over its
+ * write, as StandardOutput's is.
  */
 
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 
+// Standard error as a world provides it.
 export interface StandardErrorAdapterInterface {
     // Writes text as UTF-8, or bytes as they are, with nothing added.
     readonly write: (content: string | Uint8Array) => void;
-    // Writes text and a line feed after it; with no text, an empty line.
-    readonly writeLine: (text?: string) => void;
     // Writes values as console.error does, each after a space and a line feed after them all.
     readonly writeValues: (...values: unknown[]) => void;
     // Whether standard error is a terminal a person reads, rather than a pipe or a file.
@@ -38,16 +38,19 @@ export function runWithStandardError<Result>(standardError: StandardErrorAdapter
     return runWithEnvironment({ standardError }, work);
 }
 
-// StandardError as callers reach it: the same members its adapter fills.
-export type StandardErrorInterface = StandardErrorAdapterInterface;
+// StandardError as callers reach it: its adapter's members, and writeLine built over write.
+export interface StandardErrorInterface extends StandardErrorAdapterInterface {
+    // Writes text and a line feed after it; with no text, an empty line.
+    readonly writeLine: (text?: string) => void;
+}
 
 // StandardError as callers reach it: each call writes to, or asks after, the standard error in effect.
 export const StandardError: StandardErrorInterface = {
     write: function(content) {
         currentStandardError().write(content);
     },
-    writeLine: function(text) {
-        currentStandardError().writeLine(text);
+    writeLine: function(text = '') {
+        currentStandardError().write(`${text}\n`);
     },
     writeValues: function(...values) {
         currentStandardError().writeValues(...values);

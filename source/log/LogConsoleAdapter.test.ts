@@ -20,10 +20,10 @@ Test.group('LogConsoleAdapter', function() {
             "        process.stdout.write(method + ' ' + values.length + ' ' + String(values[1] === detail) + '\\n');\n" +
             '    };\n' +
             '}\n' +
-            "LogConsoleAdapter.error('failed', detail);\n" +
-            "LogConsoleAdapter.warning('declined', detail);\n" +
-            "LogConsoleAdapter.information('done', detail);\n" +
-            "LogConsoleAdapter.debug('looked', detail);\n";
+            "LogConsoleAdapter.say('Error', ['failed', detail]);\n" +
+            "LogConsoleAdapter.say('Warning', ['declined', detail]);\n" +
+            "LogConsoleAdapter.say('Information', ['done', detail]);\n" +
+            "LogConsoleAdapter.say('Debug', ['looked', detail]);\n";
         const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script]);
 
         Assert.succeeded(result);

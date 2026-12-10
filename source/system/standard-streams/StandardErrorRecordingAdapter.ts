@@ -3,10 +3,11 @@
  * holds what a piece of work warned, or silences it, as a command run for its report or a test that reads what was
  * said. StandardOutputRecordingAdapter.ts is standard output's, built on this one.
  *
- * Each write is recorded as one line, as the console takes it: writeLine's text, writeValues' values made into text,
- * and write's text, its bytes read as UTF-8 and one trailing line feed left to the record, as the console's own
- * streams leave it (StandardErrorConsoleAdapter.ts). So a capture that also replaces console.error records the same
- * lines whichever the work printed through. It is no terminal.
+ * Each write is recorded as one line, as the console takes it: writeValues' values made into text, and write's text,
+ * its bytes read as UTF-8 and one trailing line feed left to the record, as the console's own streams leave it
+ * (StandardErrorConsoleAdapter.ts), so a writeLine, written as its text and a line feed, is recorded as its text. So a
+ * capture that also replaces console.error records the same lines whichever the work printed through. It is no
+ * terminal.
  */
 
 // Dependencies - Nexus
@@ -40,9 +41,6 @@ export function standardErrorRecordingAdapter(
     return {
         write: function(content) {
             record(recordedLine(content));
-        },
-        writeLine: function(text = '') {
-            record(text);
         },
         writeValues: function(...values) {
             record(format(...values));

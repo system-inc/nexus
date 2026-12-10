@@ -18,9 +18,6 @@ export const StandardOutputConsoleAdapter: StandardOutputAdapterInterface = {
     write: function(content) {
         console.log(consoleText(content));
     },
-    writeLine: function(text = '') {
-        console.log(text);
-    },
     writeValues: function(...values) {
         console.log(...values);
     },

@@ -6,19 +6,27 @@
  */
 
 // Dependencies - Nexus
-import type { LogAdapterInterface } from '@nexus/source/log/Log';
+import type { LogAdapterInterface, LogLevelType } from '@nexus/source/log/Log';
 
-export const LogConsoleAdapter: LogAdapterInterface = {
-    error: function(...values) {
+// Hands values to the console method each level goes to, reading the method as it says, so a page's console replaced
+// after this loads is the one said to.
+const consoleSays: Readonly<Record<LogLevelType, (values: readonly unknown[]) => void>> = {
+    Error: function(values) {
         console.error(...values);
     },
-    warning: function(...values) {
+    Warning: function(values) {
         console.warn(...values);
     },
-    information: function(...values) {
+    Information: function(values) {
         console.log(...values);
     },
-    debug: function(...values) {
+    Debug: function(values) {
         console.debug(...values);
+    },
+};
+
+export const LogConsoleAdapter: LogAdapterInterface = {
+    say: function(level, values) {
+        consoleSays[level](values);
     },
 };

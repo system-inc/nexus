@@ -2,6 +2,7 @@
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
+import { runWithStandardError, StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { standardErrorRecordingAdapter } from '@nexus/source/system/standard-streams/StandardErrorRecordingAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -13,7 +14,9 @@ Test.group('standardErrorRecordingAdapter', function() {
         });
 
         standardError.write('warned\n');
-        standardError.writeLine('twice');
+        runWithStandardError(standardError, function() {
+            StandardError.writeLine('twice');
+        });
         standardError.writeValues('%d gaps', 2);
 
         Assert.equal(lines, ['warned', 'twice', '2 gaps']);

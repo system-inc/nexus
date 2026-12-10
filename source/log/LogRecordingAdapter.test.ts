@@ -13,17 +13,19 @@ interface RecordedCallInterface {
 }
 
 Test.group('logRecordingAdapter', function() {
-    Test.case('records each level and its values as they are', function() {
+    Test.case('records what Log says at each level, the level and its values as they are', function() {
         const calls: RecordedCallInterface[] = [];
         const log = logRecordingAdapter(function(level, values) {
             calls.push({ level, values });
         });
         const detail = { attempt: 2 };
 
-        log.error('failed', detail);
-        log.warning('declined');
-        log.information('%d done', 3);
-        log.debug();
+        runWithLog(log, function() {
+            Log.error('failed', detail);
+            Log.warning('declined');
+            Log.information('%d done', 3);
+            Log.debug();
+        });
 
         Assert.equal(calls, [
             { level: 'Error', values: ['failed', detail] },

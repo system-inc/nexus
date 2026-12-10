@@ -100,9 +100,6 @@ Test.group('runWithStandardOutput and runWithStandardError', function() {
             write: function(content: string | Uint8Array) {
                 lines.push(String(content));
             },
-            writeLine: function(text = '') {
-                lines.push(`${text}\n`);
-            },
             writeValues: function(...values: unknown[]) {
                 lines.push(`${values.map(String).join(' ')}\n`);
             },

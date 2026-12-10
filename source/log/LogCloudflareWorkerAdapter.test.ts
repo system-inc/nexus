@@ -105,7 +105,8 @@ Test.group('logCloudflareWorkerAdapter', function() {
         function() {
             const calls = consoleCallsInChild(
                 "{ source: 'ApiWorker' }",
-                "log.error('Failed'); log.warning('Declined'); log.information('Done'); log.debug('Looked');",
+                "log.say('Error', ['Failed']); log.say('Warning', ['Declined']); " +
+                    "log.say('Information', ['Done']); log.say('Debug', ['Looked']);",
             );
 
             Assert.equal(
@@ -121,7 +122,7 @@ Test.group('logCloudflareWorkerAdapter', function() {
     Test.case('says nothing less severe than its least level', function() {
         const calls = consoleCallsInChild(
             "{ source: 'ApiWorker', leastLevel: 'Information' }",
-            "log.debug('Looked'); log.information('Done'); log.error('Failed');",
+            "log.say('Debug', ['Looked']); log.say('Information', ['Done']); log.say('Error', ['Failed']);",
         );
 
         Assert.equal(calls, 'log base:log/1 ApiWorker information Done\nerror base:log/1 ApiWorker error Failed\n');

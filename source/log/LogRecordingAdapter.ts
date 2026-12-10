@@ -24,17 +24,8 @@ export type LogRecordType = (level: LogLevelType, values: readonly unknown[]) =>
  */
 export function logRecordingAdapter(record: LogRecordType): LogAdapterInterface {
     return {
-        error: function(...values) {
-            record('Error', values);
-        },
-        warning: function(...values) {
-            record('Warning', values);
-        },
-        information: function(...values) {
-            record('Information', values);
-        },
-        debug: function(...values) {
-            record('Debug', values);
+        say: function(level, values) {
+            record(level, values);
         },
     };
 }

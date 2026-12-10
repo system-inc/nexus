@@ -9,26 +9,26 @@
 import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
-import type { LogAdapterInterface } from '@nexus/source/log/Log';
+import type { LogAdapterInterface, LogLevelType } from '@nexus/source/log/Log';
 import { hearWriteErrors, streamShowsColors } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
 
 // Writes values to stream as one line, as console writes them there, its write errors heard (see hearWriteErrors).
-function writeValues(stream: NodeJS.WriteStream, values: unknown[]): void {
+function writeValues(stream: NodeJS.WriteStream, values: readonly unknown[]): void {
     hearWriteErrors(stream);
     stream.write(`${NodeUtil.formatWithOptions({ colors: streamShowsColors(stream) }, ...values)}\n`);
 }
 
+// Whether console says each level on standard error, as console.error and console.warn do, rather than on standard
+// output, as console.log and console.debug do.
+const levelsOnStandardError: Readonly<Record<LogLevelType, boolean>> = {
+    Error: true,
+    Warning: true,
+    Information: false,
+    Debug: false,
+};
+
 export const LogNodeAdapter: LogAdapterInterface = {
-    error: function(...values) {
-        writeValues(process.stderr, values);
-    },
-    warning: function(...values) {
-        writeValues(process.stderr, values);
-    },
-    information: function(...values) {
-        writeValues(process.stdout, values);
-    },
-    debug: function(...values) {
-        writeValues(process.stdout, values);
+    say: function(level, values) {
+        writeValues(levelsOnStandardError[level] ? process.stderr : process.stdout, values);
     },
 };

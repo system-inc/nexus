@@ -13,9 +13,6 @@ export const StandardErrorConsoleAdapter: StandardErrorAdapterInterface = {
     write: function(content) {
         console.error(consoleText(content));
     },
-    writeLine: function(text = '') {
-        console.error(text);
-    },
     writeValues: function(...values) {
         console.error(...values);
     },

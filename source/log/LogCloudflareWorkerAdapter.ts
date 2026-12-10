@@ -132,6 +132,23 @@ export function logCloudflareWorkerEnvelope(
     };
 }
 
+// Hands an envelope to the console method Base's consumer keys each level on, reading the method as it says, so a
+// console the runtime or a test replaces after this loads is the one said to.
+const consoleSays: Readonly<Record<LogLevelType, (envelope: LogCloudflareWorkerEnvelopeInterface) => void>> = {
+    Error: function(envelope) {
+        console.error(envelope);
+    },
+    Warning: function(envelope) {
+        console.warn(envelope);
+    },
+    Information: function(envelope) {
+        console.log(envelope);
+    },
+    Debug: function(envelope) {
+        console.log(envelope);
+    },
+};
+
 /**
  * A Worker's log, each call one envelope through the console method Base's consumer keys on.
  *
@@ -140,28 +157,14 @@ export function logCloudflareWorkerEnvelope(
  */
 export function logCloudflareWorkerAdapter(options: LogCloudflareWorkerOptionsInterface): LogAdapterInterface {
     const leastSeverity = levelSeverities[options.leastLevel ?? 'Debug'];
-    // Says values at level through say, unless level is less severe than the least said.
-    function sayAt(level: LogLevelType, say: (envelope: LogCloudflareWorkerEnvelopeInterface) => void) {
-        return function(...values: unknown[]): void {
+    return {
+        say: function(level, values) {
+            // A level less severe than the least said is dropped.
             if(levelSeverities[level] > leastSeverity) {
                 return;
             }
-            say(logCloudflareWorkerEnvelope(options.source, level, values));
-        };
-    }
-    return {
-        error: sayAt('Error', function(envelope) {
-            console.error(envelope);
-        }),
-        warning: sayAt('Warning', function(envelope) {
-            console.warn(envelope);
-        }),
-        information: sayAt('Information', function(envelope) {
-            console.log(envelope);
-        }),
-        debug: sayAt('Debug', function(envelope) {
-            console.log(envelope);
-        }),
+            consoleSays[level](logCloudflareWorkerEnvelope(options.source, level, values));
+        },
     };
 }
 

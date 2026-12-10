@@ -49,9 +49,6 @@ export const StandardOutputNativeAdapter: StandardOutputAdapterInterface = {
     write: function(content) {
         writeOut(content);
     },
-    writeLine: function(text = '') {
-        writeOut(`${text}\n`);
-    },
     writeValues: function(...values) {
         writeOut(`${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stdout) }, ...values)}\n`);
     },

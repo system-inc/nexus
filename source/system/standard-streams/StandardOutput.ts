@@ -8,6 +8,10 @@
  * descriptor in Node's (StandardOutputNativeAdapter.ts), the console in a page's or a Worker's
  * (StandardOutputConsoleAdapter.ts). So a test can hold what its work printed, and code that prints says so in its
  * imports, where console.log reaches out unseen.
+ *
+ * A world provides what only it can: writing, writing values its own way (devtools keeps objects to expand, Node colors
+ * them where the stream shows colors), writing at once, and whether it is a terminal and how large. writeLine is the
+ * same in every world, the text and a line feed written, so StandardOutput writes it once over the adapter's write.
  */
 
 // Dependencies - Nexus
@@ -21,11 +25,10 @@ export interface StandardOutputWindowInterface {
     readonly rows: number;
 }
 
+// Standard output as a world provides it.
 export interface StandardOutputAdapterInterface {
     // Writes text as UTF-8, or bytes as they are, with nothing added.
     readonly write: (content: string | Uint8Array) => void;
-    // Writes text and a line feed after it; with no text, an empty line.
-    readonly writeLine: (text?: string) => void;
     // Writes values as console.log does, each after a space and a line feed after them all: where code logged an object.
     readonly writeValues: (...values: unknown[]) => void;
     /*
@@ -58,16 +61,19 @@ export function runWithStandardOutput<Result>(
     return runWithEnvironment({ standardOutput }, work);
 }
 
-// StandardOutput as callers reach it: the same members its adapter fills.
-export type StandardOutputInterface = StandardOutputAdapterInterface;
+// StandardOutput as callers reach it: its adapter's members, and writeLine built over write.
+export interface StandardOutputInterface extends StandardOutputAdapterInterface {
+    // Writes text and a line feed after it; with no text, an empty line.
+    readonly writeLine: (text?: string) => void;
+}
 
 // StandardOutput as callers reach it: each call writes to, or asks after, the standard output in effect.
 export const StandardOutput: StandardOutputInterface = {
     write: function(content) {
         currentStandardOutput().write(content);
     },
-    writeLine: function(text) {
-        currentStandardOutput().writeLine(text);
+    writeLine: function(text = '') {
+        currentStandardOutput().write(`${text}\n`);
     },
     writeValues: function(...values) {
         currentStandardOutput().writeValues(...values);
