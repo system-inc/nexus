@@ -22,6 +22,7 @@ import {
 } from '@nexus/source/protocols/http/HttpRequest';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { Test } from '@nexus/source/testing/Test';
+import { currentClock } from '@nexus/source/time/Clock';
 import { Schema } from '@nexus/source/validation/Schema';
 
 // What the server answers each path with.
@@ -63,7 +64,7 @@ function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResp
         case '/cut':
             response.writeHead(200, { 'content-length': '100' });
             response.write('partial');
-            setTimeout(function() {
+            currentClock().schedule(function() {
                 response.socket?.destroy();
             }, 20);
             return;
@@ -71,7 +72,7 @@ function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResp
             // Two pieces with a pause between, so the second can't arrive with the first.
             response.writeHead(200, { 'content-type': 'text/plain', 'x-answer': 'streamed' });
             response.write('one ');
-            setTimeout(function() {
+            currentClock().schedule(function() {
                 response.end('two ✓');
             }, 20);
             return;
@@ -84,9 +85,9 @@ function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResp
             // Eleven bytes in three pieces with no declared length, so only counting can bound it.
             response.writeHead(200);
             response.write('01234');
-            setTimeout(function() {
+            currentClock().schedule(function() {
                 response.write('56789');
-                setTimeout(function() {
+                currentClock().schedule(function() {
                     response.end('!');
                 }, 10);
             }, 10);
@@ -224,7 +225,7 @@ Test.group('requestText', function() {
     Test.case("answers Stopped when the caller's stop is aborted, whatever its reason", async function() {
         const stop = new AbortController();
         const asking = requestText(`${origin}/silent`, { stop: stop.signal, timeoutInMilliseconds: 5_000 });
-        setTimeout(function() {
+        currentClock().schedule(function() {
             stop.abort(new Error('the caller gave up'));
         }, 50);
         const result = await asking;
@@ -372,7 +373,7 @@ Test.group('requestStream', function() {
             const result = await requestStream(`${origin}/drip`, { stop: stop.signal });
             Assert.succeeded(result);
             Assert.succeeded(await result.body.read());
-            setTimeout(function() {
+            currentClock().schedule(function() {
                 stop.abort(new Error('the caller gave up'));
             }, 20);
             const stopped = await result.body.read();

@@ -18,6 +18,7 @@ import { NativeSocket } from '@nexus/source/protocols/socket/NativeSocket';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { loopbackOnlySocket } from '@nexus/source/protocols/tests/LoopbackOnlySocket';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
+import { currentClock } from '@nexus/source/time/Clock';
 
 // A server side that answers each line it reads with the line said back, until the peer closes.
 async function echoLines(connection: SocketConnectionInterface): Promise<void> {
@@ -160,7 +161,7 @@ Test.group('connect', function() {
             { host: '127.0.0.1', port: served.server.port },
             { tls: true, stop: stop.signal },
         );
-        setTimeout(function() {
+        currentClock().schedule(function() {
             stop.abort();
         }, 50);
         const result = await connecting;
@@ -393,7 +394,7 @@ Test.group('answers', function() {
 Test.group('waitUntilAnswers', function() {
     Test.case('answers Success once a server starting later listens', async function(testContext) {
         const path = socketPathIn(testContext, 'later.socket');
-        setTimeout(function() {
+        currentClock().schedule(function() {
             void Socket.serveAtPath(path, silent).then(function(served) {
                 testContext.afterTest(requireSuccessOutcome(served).server.close);
             });

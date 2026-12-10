@@ -22,6 +22,7 @@ import {
     WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
+import { currentClock } from '@nexus/source/time/Clock';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // The process id of a program that ran, which no case can know before its spawn returns it.
@@ -396,7 +397,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
             stop.abort();
             await running;
         });
-        setTimeout(function() {
+        currentClock().schedule(function() {
             stop.abort();
         }, 200);
         const result = await running;

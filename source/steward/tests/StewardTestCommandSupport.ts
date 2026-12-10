@@ -21,7 +21,8 @@ import { readFile, readLog } from '@nexus/source/steward/report/StewardReportRea
 import type { ReadReportType } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
-import type { ClockInterface } from '@nexus/source/time/Clock';
+import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // How long a test waits on something the skeleton should end on its own, so a skeleton that never ends it fails the
 // test rather than hanging the suite.
@@ -179,9 +180,10 @@ export function verifyProject(...steps: StepInterface[]): ProjectInterface {
 
 // Waits for promise, rejecting once GuardMilliseconds pass first, saying what never came.
 export async function within<Value>(promise: Promise<Value>, saying: string): Promise<Value> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ClockTimerInterface | undefined;
     const guard = new Promise<never>(function(_, reject) {
-        timer = setTimeout(function() {
+        // Real time on purpose: the guard ends a hung test even when the run under it waits on a manual clock.
+        timer = NativeClock.schedule(function() {
             reject(new Error(`${saying} within ${String(GuardMilliseconds)}ms`));
         }, GuardMilliseconds);
     });
@@ -189,7 +191,7 @@ export async function within<Value>(promise: Promise<Value>, saying: string): Pr
         return await Promise.race([promise, guard]);
     }
     finally {
-        clearTimeout(timer);
+        timer?.cancel();
     }
 }
 
@@ -201,13 +203,14 @@ export function untilAborted(signal: AbortSignal): Promise<void> {
             resolve();
             return;
         }
-        const timer = setTimeout(function() {
+        // Real time on purpose: the guard ends a hung test even when the run under it waits on a manual clock.
+        const timer = NativeClock.schedule(function() {
             reject(new Error('the signal was never aborted'));
         }, GuardMilliseconds);
         signal.addEventListener(
             'abort',
             function() {
-                clearTimeout(timer);
+                timer.cancel();
                 resolve();
             },
             { once: true },
