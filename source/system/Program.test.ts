@@ -22,7 +22,7 @@ import {
     WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
-import { NativeClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // The process id of a program that ran, which no case can know before its spawn returns it.
 const anyProcessIdentifier = Shape.any(Number);

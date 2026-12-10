@@ -1,86 +1,18 @@
-// Holds the machine's clock to running work after its delay, a delay past the longest one timer holds included.
+// Holds the Clock door to answering the clock the work was handed, and the machine's own outside every run.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
-import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
-import {
-    currentClock,
-    currentDate,
-    NativeClock,
-    runWithClock,
-    scheduleOnTimers,
-    UnheldNativeClock,
-} from '@nexus/source/time/Clock';
+import { currentClock, currentDate, runWithClock } from '@nexus/source/time/Clock';
 import { startOfToday } from '@nexus/source/time/TimeMath';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
-// The module under test, by its path, for a child to import.
-const clockModule = Path.join(import.meta.dirname, 'Clock.ts');
-
-// Runs a child that schedules work a minute off on the clock named, and answers what it wrote before it ended, or how
-// it failed. The run's own bound stops a child that waits the minute out.
-function scheduleInChild(clock: 'NativeClock' | 'UnheldNativeClock', delayInMilliseconds: number): string {
-    const script =
-        `import { ${clock} } from ${encodeJson(clockModule)};\n` +
-        "process.on('exit', () => process.stdout.write('ended'));\n" +
-        `${clock}.schedule(() => process.stdout.write('ran '), ${String(delayInMilliseconds)});\n`;
-    const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
-        timeoutInMilliseconds: 30_000,
-    });
-    Assert.succeeded(result);
-    return result.standardOutput;
-}
-
+// Waits on the machine's own clock, so the awaits a handed clock must carry through are real ones.
 function realDelay(milliseconds: number): Promise<void> {
     return new Promise(function(resolve) {
-        setTimeout(resolve, milliseconds);
+        NativeClock.schedule(resolve, milliseconds);
     });
 }
-
-Test.group('NativeClock', function() {
-    Test.case('runs work once its delay has passed', async function() {
-        let ran = false;
-        NativeClock.schedule(function() {
-            ran = true;
-        }, 5);
-        await realDelay(40);
-        Assert.true(ran);
-    });
-
-    Test.case(
-        'holds work whose delay is past the longest one timer holds, rather than running it at once',
-        async function() {
-            let ran = false;
-            const timer = NativeClock.schedule(function() {
-                ran = true;
-            }, 2_147_483_647 + 1000);
-            await realDelay(40);
-            timer.cancel();
-            Assert.false(ran);
-        },
-    );
-
-    Test.case('runs nothing it was told to cancel', async function() {
-        let ran = false;
-        NativeClock.schedule(function() {
-            ran = true;
-        }, 5).cancel();
-        await realDelay(40);
-        Assert.false(ran);
-    });
-
-    Test.case('reads the time as Date.now does', function() {
-        Assert.near(NativeClock.nowInMilliseconds(), Date.now(), 1000);
-    });
-
-    Test.case('reads elapsed time as performance.now does, never backward', function() {
-        const firstInMilliseconds = NativeClock.elapsedInMilliseconds();
-        Assert.near(firstInMilliseconds, performance.now(), 1000);
-        Assert.true(UnheldNativeClock.elapsedInMilliseconds() >= firstInMilliseconds);
-    });
-});
 
 Test.group('currentClock', function() {
     Test.case("answers the machine's own outside every run", function() {
@@ -101,83 +33,5 @@ Test.group('currentClock', function() {
         // Today on the handed clock, in the machine's zone, starts on the day noon UTC falls on there.
         const noon = new Date(Date.UTC(2026, 11, 8, 12));
         Assert.equal(seen.today.getTime(), new Date(noon.getFullYear(), noon.getMonth(), noon.getDate()).getTime());
-    });
-});
-
-Test.group('UnheldNativeClock', function() {
-    Test.case('lets the process end before its work runs', function() {
-        // A delay past the longest one timer holds is chained, and the chain holds nothing either.
-        Assert.equal(scheduleInChild('UnheldNativeClock', 60_000), 'ended');
-        Assert.equal(scheduleInChild('UnheldNativeClock', 2_147_483_647 + 1000), 'ended');
-    });
-
-    Test.case('runs work when something else holds the process past its delay', function() {
-        // NativeClock's later work holds the process, so the unheld work, due first, still runs.
-        const script =
-            `import { NativeClock, UnheldNativeClock } from ${encodeJson(clockModule)};\n` +
-            "UnheldNativeClock.schedule(() => process.stdout.write('unheld '), 5);\n" +
-            "NativeClock.schedule(() => process.stdout.write('held'), 100);\n";
-        const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
-            timeoutInMilliseconds: 30_000,
-        });
-
-        Assert.succeeded(result);
-        Assert.equal(result.standardOutput, 'unheld held');
-    });
-
-    Test.case('runs nothing it was told to cancel', async function() {
-        let ran = false;
-        UnheldNativeClock.schedule(function() {
-            ran = true;
-        }, 5).cancel();
-        await realDelay(40);
-        Assert.false(ran);
-    });
-});
-
-Test.group('NativeClock holding the process', function() {
-    Test.case('holds the process until its work runs', function() {
-        Assert.equal(scheduleInChild('NativeClock', 50), 'ran ended');
-    });
-});
-
-Test.group('scheduleOnTimers', function() {
-    Test.case("schedules on timers that answer a number with no unref, as a browser's do", function() {
-        // A browser's timers, by hand: each set answers a number, and running one is the case's own call.
-        const waiting = new Map<number, () => void>();
-        let nextTimer = 1;
-        const browserTimers = {
-            setTimeout: function(work: () => void): number {
-                waiting.set(nextTimer, work);
-                return nextTimer++;
-            },
-            clearTimeout: function(timer: number): void {
-                waiting.delete(timer);
-            },
-        };
-        const ran: string[] = [];
-
-        scheduleOnTimers(
-            function() {
-                ran.push('unheld');
-            },
-            5,
-            false,
-            browserTimers,
-        );
-        const cancelled = scheduleOnTimers(
-            function() {
-                ran.push('cancelled');
-            },
-            5,
-            false,
-            browserTimers,
-        );
-        cancelled.cancel();
-        for(const work of waiting.values()) {
-            work();
-        }
-
-        Assert.equal(ran, ['unheld']);
     });
 });

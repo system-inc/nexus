@@ -15,7 +15,7 @@ import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { NativeClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // The page's files, made the first time a door asks for them.
 let pageFileSystem: FileSystemInterface | undefined;

@@ -20,7 +20,7 @@ import { NativeModules } from '@nexus/source/system/modules/NativeModules';
 import { NativePosix } from '@nexus/source/system/posix/NativePosix';
 import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
 import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
-import { NativeClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // Whether Node runs on a POSIX system, macOS or Linux, rather than Windows, which numbers no POSIX signals of its own.
 const hostIsPosix = process.platform !== 'win32';

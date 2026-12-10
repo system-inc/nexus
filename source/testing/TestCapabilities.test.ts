@@ -13,7 +13,8 @@ import { currentRandom, randomHex, randomIntegerBelow, randomUuid } from '@nexus
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { currentClock, currentDate, NativeClock } from '@nexus/source/time/Clock';
+import { currentClock, currentDate } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // What the hooks of the sequential groups saw last, read by the case after.
 interface SeenInterface {

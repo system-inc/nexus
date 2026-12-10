@@ -18,7 +18,7 @@ import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
 import type { RandomInterface } from '@nexus/source/security/Random';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { NativeClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // The random door, read from the environment alone.
 const randoms = defineCapability<RandomInterface>('Random', function(environment) {

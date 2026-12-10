@@ -16,7 +16,7 @@ import { Machine } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
-import { NativeClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // Hands each exception nothing caught and each rejection nothing handled to onCrash, in place of the process dying
 // with a report cut off, and answers how to stop.

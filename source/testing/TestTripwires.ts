@@ -10,8 +10,8 @@
  *   platform's own, so a whole suite runs and every leak is listed.
  *
  * Only a call from inside a running test case, made by the house's own code, trips. A call from Node itself or from a
- * package in node_modules, from a Native file (nexus's one implementation of a door, which reaches the platform by
- * design), or from the Clock's own NativeClock goes through, as does any call outside a test case, the runner's own.
+ * package in node_modules, or from a Native file (nexus's one implementation of a door, which reaches the platform by
+ * design, as time/clock/NativeClock.ts) goes through, as does any call outside a test case, the runner's own.
  */
 
 // Dependencies - Nexus
@@ -41,12 +41,11 @@ const backDoors = {
     setInterval: { name: 'setInterval', use: 'the Clock: currentClock().schedule, scheduled again as each run ends' },
 } satisfies Record<string, BackDoorInterface>;
 
-// The frames that may reach a back door: Node's own, packages, nexus's Native files, the Clock, and these tripwires.
+// The frames that may reach a back door: Node's own, packages, nexus's Native files, and these tripwires.
 const passingCallerPatterns: readonly RegExp[] = [
     /^node:/u,
     /\/node_modules\//u,
     /\/nexus\/source\/.*\/Native[^/]*\.ts$/u,
-    /\/nexus\/source\/time\/Clock\.ts$/u,
     /\/nexus\/source\/testing\/TestTripwires\.ts$/u,
 ];
 

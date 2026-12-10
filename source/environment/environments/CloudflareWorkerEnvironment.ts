@@ -20,7 +20,7 @@
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { NativeClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     name: 'CloudflareWorker',
