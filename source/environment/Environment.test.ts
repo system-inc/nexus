@@ -57,6 +57,10 @@ const browserSafeModules: readonly ImportGraphRowInterface[] = [
         module: 'source/environment/environments/CloudflareWorkerEnvironment.ts',
     },
     { name: "the world a page's build names", module: 'source/environment/BuildBrowserEnvironment.ts' },
+    {
+        name: "the world a Cloudflare Worker's build names",
+        module: 'source/environment/BuildCloudflareWorkerEnvironment.ts',
+    },
     { name: 'the clock', module: 'source/time/Clock.ts' },
     { name: 'random', module: 'source/security/Random.ts' },
     { name: 'File', module: 'source/file-system/File.ts' },

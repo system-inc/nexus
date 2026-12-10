@@ -3,7 +3,8 @@
  * setTimeout, which the runtime moves only as the Worker waits on its input and output), Web Crypto's random, the
  * runtime's fetch, and its log, the console, for standard output and error, and for the log in Base's envelope
  * (LogCloudflareWorkerAdapter.ts). A Worker's entry enters it as the Worker starts,
- * `enterEnvironment(CloudflareWorkerEnvironment)`.
+ * `enterEnvironment(CloudflareWorkerEnvironment)`, and a Worker bundled by a build, as OpenNext bundles a Next server,
+ * enters it through BuildCloudflareWorkerEnvironment.ts.
  *
  * Every other capability is absent, and one asked for refuses by name, "Program isn't in the CloudflareWorker
  * environment":
@@ -27,12 +28,27 @@ import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-strea
 import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
+// Each adapter is read when asked rather than as this loads: a Worker's bundle names this through
+// BuildCloudflareWorkerEnvironment.ts, which loads it inside the cycle Environment.ts and the capabilities make, so a
+// capability's module may still be loading.
 export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     name: 'CloudflareWorker',
-    clock: ClockNativeAdapter,
-    random: RandomNativeAdapter,
-    http: HttpNativeAdapter,
-    standardOutput: StandardOutputConsoleAdapter,
-    standardError: StandardErrorConsoleAdapter,
-    log: LogCloudflareWorkerAdapter,
+    get clock() {
+        return ClockNativeAdapter;
+    },
+    get random() {
+        return RandomNativeAdapter;
+    },
+    get http() {
+        return HttpNativeAdapter;
+    },
+    get standardOutput() {
+        return StandardOutputConsoleAdapter;
+    },
+    get standardError() {
+        return StandardErrorConsoleAdapter;
+    },
+    get log() {
+        return LogCloudflareWorkerAdapter;
+    },
 };
