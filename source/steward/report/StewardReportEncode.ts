@@ -2,8 +2,8 @@
 // table's order and every text is held to its bound on the way, shortened and saying so.
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/json/Json';
-import { compactJson, encodeStrictJsonString } from '@nexus/source/serialization/json/StrictJson';
+import { encodeJson } from '@nexus/source/serialization/Json';
+import { compactJson, encodeStrictJsonString } from '@nexus/source/serialization/StrictJson';
 import { StewardReportEncoder } from '@nexus/source/steward/report/StewardReportEncoder';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';

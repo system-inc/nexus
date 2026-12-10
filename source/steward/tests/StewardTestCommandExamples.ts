@@ -3,7 +3,7 @@
 
 // Dependencies - Nexus
 import { bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
+import type { StrictJsonValueType } from '@nexus/source/serialization/StrictJson';
 import { FirstParentDescription } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';

@@ -5,10 +5,7 @@
  * environment (environment/Environment.ts), the overlay runWithEnvironment handed the work first, the innermost when
  * runs nest, then the environment the program entered as it started. So a test runs its work against a stand-in
  * without one call site changing, and a door never chooses its own implementation, since only a program's entry knows
- * which world it runs in.
- *
- * Until every entry enters an environment (#4pqzaac), a door also names its native implementation, which it answers
- * when nothing is entered, saying so once on standard error.
+ * which world it runs in. With nothing entered, a door refuses, naming the fix.
  */
 
 // Dependencies - Nexus
@@ -21,20 +18,14 @@ export interface CapabilityInterface<Interface> {
     readonly current: () => Interface;
 }
 
-/*
- * The choosing for one capability, named name in what it says. Select and the native implementation are read each
- * time the capability is answered, never as this is made, since a native implementation often reaches the
- * capability's own doors as it loads, as the file system's do, so whichever module loads first would find the other
- * not yet made.
- */
+// The choosing for one capability, named name in what it says, read from the environment each time it is answered.
 export function defineCapability<Interface>(
     name: string,
     select: EnvironmentDoorSelectType<Interface>,
-    nativeUntilEveryEntryEnters?: () => Interface,
 ): CapabilityInterface<Interface> {
     return {
         current: function() {
-            return environmentAnswer(name, select, nativeUntilEveryEntryEnters);
+            return environmentAnswer(name, select);
         },
     };
 }

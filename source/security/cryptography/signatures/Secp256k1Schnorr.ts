@@ -24,6 +24,7 @@
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sha256Tagged } from '@nexus/source/encoding/hashing/Hash';
+import { randomBytes } from '@nexus/source/security/Random';
 import {
     Secp256k1CurveOrder,
     Secp256k1FieldPrime,
@@ -37,7 +38,6 @@ import {
     secp256k1ScalarModulo,
 } from '@nexus/source/security/cryptography/curves/Secp256k1';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { randomBytes } from '@nexus/source/security/random/Random';
 
 function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> {
     const result = new Uint8Array(left.length);

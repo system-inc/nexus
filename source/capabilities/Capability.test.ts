@@ -15,10 +15,10 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
 import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
-import type { RandomInterface } from '@nexus/source/security/random/Random';
+import type { RandomInterface } from '@nexus/source/security/Random';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/Clock';
 
 // The random door, read from the environment alone.
 const randoms = defineCapability<RandomInterface>('Random', function(environment) {
@@ -106,7 +106,7 @@ Test.group('defineCapability', function() {
         const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
             return environment.clock;
         });
-        const clock: ClockInterface = { ...SystemClock };
+        const clock: ClockInterface = { ...NativeClock };
         const random = new SeededRandom(1);
 
         runWithEnvironment({ clock }, function() {

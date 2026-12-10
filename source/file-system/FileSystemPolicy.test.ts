@@ -17,8 +17,8 @@ import { FileStream } from '@nexus/source/file-system/FileStream';
 import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
 import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
-import { NativeFileSystem } from '@nexus/source/file-system/NativeFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
+import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 

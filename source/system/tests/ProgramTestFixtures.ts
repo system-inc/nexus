@@ -4,7 +4,7 @@
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 
 /*
  * The part of a script that keeps it running until it is stopped, or for twenty seconds, which no case waits for, so a

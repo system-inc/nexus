@@ -4,7 +4,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { readJsonRequest, readJsonResponse, readRequestText } from '@nexus/source/protocols/http/HttpJson';
 import { Test } from '@nexus/source/testing/Test';
-import { Schema } from '@nexus/source/validation/schema/Schema';
+import { Schema } from '@nexus/source/validation/Schema';
 
 const greetingSchema = Schema.object({ name: Schema.string(), count: Schema.number() });
 

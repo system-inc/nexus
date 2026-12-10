@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { bech32ConvertBits, bech32Decode, bech32Encode } from '@nexus/source/encoding/Bech32';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components

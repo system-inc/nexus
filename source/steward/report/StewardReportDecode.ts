@@ -3,8 +3,8 @@
 // check, and a field the shape would have refused reads as its type's emptiest value, never as anything else.
 
 // Dependencies - Nexus
-import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/json/StrictJson';
-import { memberOf, numberValue } from '@nexus/source/serialization/json/StrictJson';
+import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
+import { memberOf, numberValue } from '@nexus/source/serialization/StrictJson';
 import type {
     BetterType,
     CommandType,

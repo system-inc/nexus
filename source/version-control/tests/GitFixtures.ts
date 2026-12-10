@@ -3,7 +3,7 @@
 
 // Dependencies - Nexus
 import { bytesToHex, concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { compress } from '@nexus/source/encoding/compression/Compression';
+import { compress } from '@nexus/source/encoding/Compression';
 import { hashBytes, startHash } from '@nexus/source/encoding/hashing/Hash';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';

@@ -19,9 +19,9 @@
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { HttpHeaderSetCookie } from '@nexus/source/protocols/http/HttpHeaders';
-import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/encryption/AesGcm';
-import { decryptData } from '@nexus/source/security/cryptography/encryption/Decryption';
-import { encryptData } from '@nexus/source/security/cryptography/encryption/Encryption';
+import type { AuthenticatedDataType } from '@nexus/source/security/cryptography/AesGcm';
+import { decryptData } from '@nexus/source/security/cryptography/Decryption';
+import { encryptData } from '@nexus/source/security/cryptography/Encryption';
 import type { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Reads a cookie's value, answering undefined for a value it can't read.

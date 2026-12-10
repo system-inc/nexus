@@ -49,7 +49,7 @@ const pureFolders = [
 const pureFiles = [
     'source/file-system/Path.ts',
     'source/file-system/PathGlob.ts',
-    'source/time/cron/Cron.ts',
+    'source/time/Cron.ts',
     'source/time/ParseTime.ts',
     'source/time/QueryDate.ts',
     'source/time/TimeInterval.ts',
@@ -63,8 +63,8 @@ const pureFiles = [
  * formatting, which renders values into a string as console.log would and reaches nothing outside the program either.
  */
 const nativeModulesThatAreNoDoor = [
-    'source/coordination/NativeAsynchronousLocalStorage.ts',
-    'source/text/NativeConsoleFormat.ts',
+    'source/coordination/asynchronous-context/NativeAsynchronousLocalStorage.ts',
+    'source/text/console-format/NativeConsoleFormat.ts',
 ];
 
 // The prefix every import within nexus is written with, standing for nexus's root.
@@ -276,10 +276,10 @@ Test.group('PureFolders', function() {
     Test.table(
         'names a door by where it is: a native implementation, or a module of the environment',
         [
-            { name: 'a native implementation', path: 'source/file-system/NativeFile.ts', door: true },
+            { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', door: true },
             {
                 name: "the host's asynchronous context",
-                path: 'source/coordination/NativeAsynchronousLocalStorage.ts',
+                path: 'source/coordination/asynchronous-context/NativeAsynchronousLocalStorage.ts',
                 door: false,
             },
             { name: 'a module of the environment', path: 'source/environment/Environment.ts', door: true },

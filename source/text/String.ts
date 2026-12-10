@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { breaksLine, isCamelCase, isConstantCase } from '@nexus/source/validation/StringForm';
 
 /**

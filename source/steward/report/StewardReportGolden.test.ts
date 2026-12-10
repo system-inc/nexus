@@ -22,8 +22,8 @@
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
-import type { StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
+import { encodeJson } from '@nexus/source/serialization/Json';
+import type { StrictJsonValueType } from '@nexus/source/serialization/StrictJson';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { FieldType, StewardDeclaredEventInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import type {

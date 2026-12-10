@@ -66,7 +66,7 @@ export function isArray(value: unknown): value is unknown[] {
  * handed over by a library.
  *
  * Its neighbours: `isPlainObject` below checks the prototype too, for code that walks into an object's
- * keys, and `isJsonObject` in `serialization/json/Json` checks every value is JSON all the way down.
+ * keys, and `isJsonObject` in `serialization/Json` checks every value is JSON all the way down.
  */
 export function isObjectRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);

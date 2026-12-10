@@ -10,7 +10,7 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';

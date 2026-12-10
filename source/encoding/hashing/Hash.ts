@@ -35,7 +35,7 @@ import {
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
-import { encodeCanonicalJson } from '@nexus/source/serialization/json/CanonicalJson';
+import { encodeCanonicalJson } from '@nexus/source/serialization/CanonicalJson';
 import { isPlainObject } from '@nexus/source/validation/Guard';
 
 /*

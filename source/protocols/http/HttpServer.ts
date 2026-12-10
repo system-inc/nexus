@@ -16,10 +16,8 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
-// The native default, which stays until every entry enters an environment (#4pqzaac).
-import { NativeHttpServer } from '@nexus/source/protocols/http/NativeHttpServer';
-import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
-import type { SocketResultType } from '@nexus/source/protocols/socket/SocketFailure';
+import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
+import type { SocketResultType } from '@nexus/source/protocols/SocketFailure';
 
 // A request as the handler is handed it, its body already read whole.
 export interface HttpServerRequestInterface {
@@ -121,16 +119,9 @@ export interface HttpServerInterface {
     ) => Promise<HttpServerServeResultType>;
 }
 
-const httpServers = defineCapability<HttpServerInterface>(
-    'HttpServer',
-    function(environment) {
-        return environment.httpServer;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return NativeHttpServer;
-    },
-);
+const httpServers = defineCapability<HttpServerInterface>('HttpServer', function(environment) {
+    return environment.httpServer;
+});
 
 // The server this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentHttpServer(): HttpServerInterface {

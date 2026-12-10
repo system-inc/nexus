@@ -13,18 +13,26 @@
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
-import { NativeFetchable } from '@nexus/source/protocols/http/NativeFetchable';
+import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/Clock';
 
 // The page's files, made the first time a door asks for them.
 let pageFileSystem: FileSystemInterface | undefined;
 
+// Each door is read when asked rather than as this loads: a page bundle names this through BuildBrowserEnvironment.ts,
+// which loads it inside the cycle Environment.ts and the doors make, so a door's module may still be loading.
 export const BrowserEnvironment: EnvironmentInterface = {
     name: 'Browser',
-    clock: SystemClock,
-    random: NativeRandom,
-    fetchable: NativeFetchable,
+    get clock() {
+        return NativeClock;
+    },
+    get random() {
+        return NativeRandom;
+    },
+    get fetchable() {
+        return NativeFetchable;
+    },
     // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
     // clock in effect as it makes its root, and before the page enters an environment there is none to read.
     get fileSystem(): FileSystemInterface {

@@ -5,7 +5,7 @@
  */
 
 // Dependencies - Nexus
-import type { RandomInterface } from '@nexus/source/security/random/Random';
+import type { RandomInterface } from '@nexus/source/security/Random';
 
 // Web Crypto accepts at most 65,536 bytes in one draw, so a larger fill is drawn in pieces of this many.
 const maximumBytesPerDraw = 65_536;

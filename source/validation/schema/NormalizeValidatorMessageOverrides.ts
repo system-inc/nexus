@@ -2,7 +2,7 @@
 import type {
     ValidatorMessageOverridesArgumentType,
     ValidatorMessageOverridesInterface,
-} from '@nexus/source/validation/schema/Schema';
+} from '@nexus/source/validation/Schema';
 
 /*
  * Function - normalizeValidatorMessageOverrides

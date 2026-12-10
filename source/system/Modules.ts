@@ -27,8 +27,6 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
-// The native default, which stays until every entry enters an environment (#4pqzaac).
-import { NativeModules } from '@nexus/source/system/NativeModules';
 
 /*
  * Why a module couldn't be found or loaded, as a closed set:
@@ -127,16 +125,9 @@ export interface ModulesInterface {
     ) => ModulesLoadHookInterface;
 }
 
-const modules = defineCapability<ModulesInterface>(
-    'Modules',
-    function(environment) {
-        return environment.modules;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return NativeModules;
-    },
-);
+const modules = defineCapability<ModulesInterface>('Modules', function(environment) {
+    return environment.modules;
+});
 
 // The module system this work was handed, the innermost when runs are nested, or the entered environment's outside every
 // run.

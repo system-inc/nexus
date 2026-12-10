@@ -18,9 +18,9 @@ import {
     type MachineInterface,
     runWithMachine,
     shortHostName,
-    SystemMachine,
 } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
+import { NativeMachine } from '@nexus/source/system/machine/NativeMachine';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('Machine', function() {
@@ -198,7 +198,7 @@ Test.group('Machine', function() {
                 });
 
                 Assert.equal(answered, { home: { outcome: 'Success', path: '/home/stand-in' }, processors: 3 });
-                Assert.equal(currentMachine(), SystemMachine);
+                Assert.equal(currentMachine(), NativeMachine);
                 Assert.equal(Machine.processorCount(), NodeOperatingSystem.availableParallelism());
             },
         );

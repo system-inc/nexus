@@ -8,7 +8,7 @@ import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';

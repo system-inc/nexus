@@ -18,13 +18,13 @@
 
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
-import { NativeFetchable } from '@nexus/source/protocols/http/NativeFetchable';
+import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/Clock';
 
 export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     name: 'CloudflareWorker',
-    clock: SystemClock,
+    clock: NativeClock,
     random: NativeRandom,
     fetchable: NativeFetchable,
 };

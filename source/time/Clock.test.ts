@@ -3,16 +3,16 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import {
     currentClock,
     currentDate,
+    NativeClock,
     runWithClock,
     scheduleOnTimers,
-    SystemClock,
-    UnheldSystemClock,
+    UnheldNativeClock,
 } from '@nexus/source/time/Clock';
 import { startOfToday } from '@nexus/source/time/TimeMath';
 
@@ -21,7 +21,7 @@ const clockModule = Path.join(import.meta.dirname, 'Clock.ts');
 
 // Runs a child that schedules work a minute off on the clock named, and answers what it wrote before it ended, or how
 // it failed. The run's own bound stops a child that waits the minute out.
-function scheduleInChild(clock: 'SystemClock' | 'UnheldSystemClock', delayInMilliseconds: number): string {
+function scheduleInChild(clock: 'NativeClock' | 'UnheldNativeClock', delayInMilliseconds: number): string {
     const script =
         `import { ${clock} } from ${encodeJson(clockModule)};\n` +
         "process.on('exit', () => process.stdout.write('ended'));\n" +
@@ -39,10 +39,10 @@ function realDelay(milliseconds: number): Promise<void> {
     });
 }
 
-Test.group('SystemClock', function() {
+Test.group('NativeClock', function() {
     Test.case('runs work once its delay has passed', async function() {
         let ran = false;
-        SystemClock.schedule(function() {
+        NativeClock.schedule(function() {
             ran = true;
         }, 5);
         await realDelay(40);
@@ -53,7 +53,7 @@ Test.group('SystemClock', function() {
         'holds work whose delay is past the longest one timer holds, rather than running it at once',
         async function() {
             let ran = false;
-            const timer = SystemClock.schedule(function() {
+            const timer = NativeClock.schedule(function() {
                 ran = true;
             }, 2_147_483_647 + 1000);
             await realDelay(40);
@@ -64,7 +64,7 @@ Test.group('SystemClock', function() {
 
     Test.case('runs nothing it was told to cancel', async function() {
         let ran = false;
-        SystemClock.schedule(function() {
+        NativeClock.schedule(function() {
             ran = true;
         }, 5).cancel();
         await realDelay(40);
@@ -72,19 +72,19 @@ Test.group('SystemClock', function() {
     });
 
     Test.case('reads the time as Date.now does', function() {
-        Assert.near(SystemClock.nowInMilliseconds(), Date.now(), 1000);
+        Assert.near(NativeClock.nowInMilliseconds(), Date.now(), 1000);
     });
 
     Test.case('reads elapsed time as performance.now does, never backward', function() {
-        const firstInMilliseconds = SystemClock.elapsedInMilliseconds();
+        const firstInMilliseconds = NativeClock.elapsedInMilliseconds();
         Assert.near(firstInMilliseconds, performance.now(), 1000);
-        Assert.true(UnheldSystemClock.elapsedInMilliseconds() >= firstInMilliseconds);
+        Assert.true(UnheldNativeClock.elapsedInMilliseconds() >= firstInMilliseconds);
     });
 });
 
 Test.group('currentClock', function() {
     Test.case("answers the machine's own outside every run", function() {
-        Assert.same(currentClock(), SystemClock);
+        Assert.same(currentClock(), NativeClock);
     });
 
     Test.case('answers the clock the work was handed, through its awaits', async function(testContext) {
@@ -104,19 +104,19 @@ Test.group('currentClock', function() {
     });
 });
 
-Test.group('UnheldSystemClock', function() {
+Test.group('UnheldNativeClock', function() {
     Test.case('lets the process end before its work runs', function() {
         // A delay past the longest one timer holds is chained, and the chain holds nothing either.
-        Assert.equal(scheduleInChild('UnheldSystemClock', 60_000), 'ended');
-        Assert.equal(scheduleInChild('UnheldSystemClock', 2_147_483_647 + 1000), 'ended');
+        Assert.equal(scheduleInChild('UnheldNativeClock', 60_000), 'ended');
+        Assert.equal(scheduleInChild('UnheldNativeClock', 2_147_483_647 + 1000), 'ended');
     });
 
     Test.case('runs work when something else holds the process past its delay', function() {
-        // SystemClock's later work holds the process, so the unheld work, due first, still runs.
+        // NativeClock's later work holds the process, so the unheld work, due first, still runs.
         const script =
-            `import { SystemClock, UnheldSystemClock } from ${encodeJson(clockModule)};\n` +
-            "UnheldSystemClock.schedule(() => process.stdout.write('unheld '), 5);\n" +
-            "SystemClock.schedule(() => process.stdout.write('held'), 100);\n";
+            `import { NativeClock, UnheldNativeClock } from ${encodeJson(clockModule)};\n` +
+            "UnheldNativeClock.schedule(() => process.stdout.write('unheld '), 5);\n" +
+            "NativeClock.schedule(() => process.stdout.write('held'), 100);\n";
         const result = Program.run(process.execPath, ['--import', 'tsx', '--input-type=module', '--eval', script], {
             timeoutInMilliseconds: 30_000,
         });
@@ -127,7 +127,7 @@ Test.group('UnheldSystemClock', function() {
 
     Test.case('runs nothing it was told to cancel', async function() {
         let ran = false;
-        UnheldSystemClock.schedule(function() {
+        UnheldNativeClock.schedule(function() {
             ran = true;
         }, 5).cancel();
         await realDelay(40);
@@ -135,9 +135,9 @@ Test.group('UnheldSystemClock', function() {
     });
 });
 
-Test.group('SystemClock holding the process', function() {
+Test.group('NativeClock holding the process', function() {
     Test.case('holds the process until its work runs', function() {
-        Assert.equal(scheduleInChild('SystemClock', 50), 'ran ended');
+        Assert.equal(scheduleInChild('NativeClock', 50), 'ran ended');
     });
 });
 

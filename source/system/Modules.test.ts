@@ -17,7 +17,7 @@ import {
     type ModulesLoadingInterface,
     runWithModules,
 } from '@nexus/source/system/Modules';
-import { NativeModules } from '@nexus/source/system/NativeModules';
+import { NativeModules } from '@nexus/source/system/modules/NativeModules';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // The case's directory as Node resolves into it, every link followed, as /private/var on macOS.

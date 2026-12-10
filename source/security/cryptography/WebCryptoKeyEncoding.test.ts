@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
 import { exportKey } from '@nexus/source/security/cryptography/WebCryptoKeyEncoding';
-import { newAesKey } from '@nexus/source/security/cryptography/encryption/AesGcm';
 import { generateEcdhP256KeyPair } from '@nexus/source/security/cryptography/key-agreement/EcdhP256';
 import { Test } from '@nexus/source/testing/Test';
 

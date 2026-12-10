@@ -5,8 +5,8 @@
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
-import { decodeStrictJsonBytes } from '@nexus/source/serialization/json/StrictJson';
+import { encodeJson } from '@nexus/source/serialization/Json';
+import { decodeStrictJsonBytes } from '@nexus/source/serialization/StrictJson';
 import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';

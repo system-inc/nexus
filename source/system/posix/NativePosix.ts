@@ -9,7 +9,7 @@ import * as NodeOperatingSystem from 'node:os';
 import * as NodeUtil from 'node:util';
 
 // Dependencies - Nexus
-import type { PosixInterface } from '@nexus/source/system/posix/Posix';
+import type { PosixInterface } from '@nexus/source/system/Posix';
 
 export const NativePosix: PosixInterface = {
     signalNumber: function(signal) {

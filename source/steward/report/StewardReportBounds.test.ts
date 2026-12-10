@@ -5,7 +5,7 @@
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type {
     EndInterface,

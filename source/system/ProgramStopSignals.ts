@@ -12,9 +12,9 @@
 // Dependencies - Nexus
 import { reportIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import type { PosixSignalType } from '@nexus/source/system/Posix';
+import { Posix } from '@nexus/source/system/Posix';
 import { endProgram } from '@nexus/source/system/ProgramEnding';
-import type { PosixSignalType } from '@nexus/source/system/posix/Posix';
-import { Posix } from '@nexus/source/system/posix/Posix';
 import { currentClock } from '@nexus/source/time/Clock';
 
 // The signals a program stops on.

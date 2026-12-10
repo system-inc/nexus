@@ -5,7 +5,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramInputType } from '@nexus/source/system/ProgramTypes';
 import { Test } from '@nexus/source/testing/Test';
@@ -13,12 +13,16 @@ import { Test } from '@nexus/source/testing/Test';
 // The module under test, by its path, for the child to import.
 const standardInputModule = Path.join(import.meta.dirname, 'StandardInput.ts');
 
+// The module each child's script imports first, to enter Node's environment as every program does as it starts.
+const enterNodeEnvironment = Path.join(import.meta.dirname, '..', '..', 'environment', 'EnterNodeEnvironment.ts');
+
 // Runs a child that reads its standard input through StandardInput and prints what it answered, as JSON.
 function readInChild(
     read: 'readText' | 'readBytes' | 'isTerminal' | 'kind',
     input: ProgramInputType | undefined,
 ): string {
     const script =
+        `import ${encodeJson(enterNodeEnvironment)};\n` +
         `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
         `const answer = StandardInput.${read}();\n` +
         "process.stdout.write(JSON.stringify(typeof answer === 'boolean' ? answer : " +
@@ -50,6 +54,7 @@ Test.group('StandardInput', function() {
 
     Test.case('reads standard input a line at a time, as it arrives', function() {
         const script =
+            `import ${encodeJson(enterNodeEnvironment)};\n` +
             `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
             'const reads = [];\n' +
             'for await(const read of StandardInput.readLines()) reads.push(read);\n' +
@@ -79,6 +84,7 @@ Test.group('StandardInput', function() {
             const file = Path.join(testContext.temporaryDirectory(), 'input.txt');
             Assert.succeeded(File.write(file, 'from a file\n'));
             const script =
+                `import ${encodeJson(enterNodeEnvironment)};\n` +
                 `import { StandardInput } from ${encodeJson(standardInputModule)};\n` +
                 'process.stdout.write(JSON.stringify(StandardInput.kind()));\n';
             const child = `${encodeJson(process.execPath)} --import tsx --input-type=module --eval "$1"`;

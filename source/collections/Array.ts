@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { randomFraction } from '@nexus/source/security/random/Random';
+import { randomFraction } from '@nexus/source/security/Random';
 
 /**
  * Reads the element at the closest valid index, sliding the given one into range first. Below zero

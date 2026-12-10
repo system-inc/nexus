@@ -6,13 +6,13 @@ import { Assert } from '@nexus/source/errors/Assert';
 import {
     currentProcesses,
     namesUnixSocket,
+    NativeProcesses,
     Processes,
     processesFromListing,
     type ProcessesInterface,
     processIdentifiersHoldingFiles,
     type RunningProcessInterface,
     runWithProcesses,
-    SystemProcesses,
 } from '@nexus/source/system/Processes';
 import { Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -281,7 +281,7 @@ Test.group('runWithProcesses', function() {
                 found: { outcome: 'Success', process: server },
                 listening: { outcome: 'Success', processes: [server] },
             });
-            Assert.equal(currentProcesses(), SystemProcesses);
+            Assert.equal(currentProcesses(), NativeProcesses);
         },
     );
 

@@ -4,7 +4,7 @@
 // (RandomByteSourceType, RandomWordSourceType), and next fits code that takes `() => number` in place of Math.random.
 
 // Dependencies - Nexus
-import type { RandomByteSourceType, RandomWordSourceType } from '@nexus/source/security/random/Random';
+import type { RandomByteSourceType, RandomWordSourceType } from '@nexus/source/security/Random';
 
 // A seed: a whole number of 32 bits, or text, which is hashed into one.
 export type SeededRandomSeedType = number | string;

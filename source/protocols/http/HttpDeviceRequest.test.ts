@@ -5,12 +5,12 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { runWithSocket, Socket } from '@nexus/source/protocols/Socket';
+import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
 import { requestDeviceText } from '@nexus/source/protocols/http/HttpDeviceRequest';
 import { HttpServer, type HttpServerRequestInterface } from '@nexus/source/protocols/http/HttpServer';
-import { runWithSocket, Socket } from '@nexus/source/protocols/socket/Socket';
-import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
-import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
-import { loopbackOnlySocket } from '@nexus/source/protocols/socket/tests/LoopbackOnlySocket';
+import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
+import { loopbackOnlySocket } from '@nexus/source/protocols/tests/LoopbackOnlySocket';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // Reads a request's head, to its blank line, as a device's server does before it answers.

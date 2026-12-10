@@ -6,7 +6,7 @@ import type {
     CommandArgumentPositionalDeclarationInterface,
 } from '@nexus/source/command-line/CommandArguments';
 import { readCommandArguments } from '@nexus/source/command-line/CommandArguments';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { declarationOf, describeSteps } from '@nexus/source/steward/commands/StewardCommandExplain';
 import { FirstParentStepName } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { checkToolchainVersions } from '@nexus/source/steward/commands/StewardCommandMachine';

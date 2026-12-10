@@ -2,14 +2,14 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { decompress } from '@nexus/source/encoding/compression/Compression';
+import { decompress } from '@nexus/source/encoding/Compression';
 import { zstandardParameters } from '@nexus/source/encoding/compression/CompressionFormat';
 import { startCompressionWorkers } from '@nexus/source/encoding/compression/CompressionWorkers';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components
-import { RepeatedCompressionText } from './tests/CompressionSamples';
+import { RepeatedCompressionText } from '../tests/CompressionSamples';
 
 Test.group('startCompressionWorkers', function() {
     Test.case(

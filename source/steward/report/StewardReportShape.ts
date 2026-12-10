@@ -3,8 +3,8 @@
 // implementation names the same one.
 
 // Dependencies - Nexus
-import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/json/StrictJson';
-import { isFiniteNumber, isIntegerLiteral, memberOf, numberValue } from '@nexus/source/serialization/json/StrictJson';
+import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
+import { isFiniteNumber, isIntegerLiteral, memberOf, numberValue } from '@nexus/source/serialization/StrictJson';
 import type { ObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReasonType } from '@nexus/source/steward/report/StewardReportReasons';

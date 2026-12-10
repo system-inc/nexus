@@ -1,4 +1,4 @@
-// A clock a test moves by hand and passes to the code under test in place of SystemClock. It patches nothing: code
+// A clock a test moves by hand and passes to the code under test in place of NativeClock. It patches nothing: code
 // reads it, and schedules work on it, only because the test handed it in.
 
 // Dependencies - Nexus

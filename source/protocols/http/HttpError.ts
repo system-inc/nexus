@@ -4,7 +4,7 @@ import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErro
 import { HttpHeaderContentType } from '@nexus/source/protocols/http/HttpHeaders';
 import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
 import { isMediaTypeJson, isMediaTypeText } from '@nexus/source/protocols/http/MediaType';
-import { decodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJson } from '@nexus/source/serialization/Json';
 
 export class HttpError extends Error {
     // The HTTP headers of the response.

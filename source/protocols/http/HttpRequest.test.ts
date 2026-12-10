@@ -20,9 +20,9 @@ import {
     requestText,
     responseBodyBytes,
 } from '@nexus/source/protocols/http/HttpRequest';
-import { NativeFetchable } from '@nexus/source/protocols/http/NativeFetchable';
+import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { Test } from '@nexus/source/testing/Test';
-import { Schema } from '@nexus/source/validation/schema/Schema';
+import { Schema } from '@nexus/source/validation/Schema';
 
 // What the server answers each path with.
 function answer(request: NodeHttp.IncomingMessage, response: NodeHttp.ServerResponse): void {

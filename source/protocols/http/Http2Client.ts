@@ -20,15 +20,13 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
+import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/SocketTls';
 import type { HttpMethodKindType } from '@nexus/source/protocols/http/HttpMethod';
 import type {
     HttpRequestBytesResultType,
     HttpRequestFailureInterface,
     HttpRequestTextResultType,
 } from '@nexus/source/protocols/http/HttpRequest';
-// The native default, which stays until every entry enters an environment (#4pqzaac).
-import { NativeHttp2Client } from '@nexus/source/protocols/http/NativeHttp2Client';
-import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/socket/SocketTls';
 
 export interface Http2ConnectOptionsInterface {
     // How long connecting may take, the TLS handshake included; the connection is closed when it passes. Absent is the
@@ -127,16 +125,9 @@ export interface Http2ClientInterface {
     readonly connect: (origin: string | URL, options?: Http2ConnectOptionsInterface) => Promise<Http2ConnectResultType>;
 }
 
-const http2Clients = defineCapability<Http2ClientInterface>(
-    'Http2Client',
-    function(environment) {
-        return environment.http2Client;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return NativeHttp2Client;
-    },
-);
+const http2Clients = defineCapability<Http2ClientInterface>('Http2Client', function(environment) {
+    return environment.http2Client;
+});
 
 // The HTTP/2 client this work was handed, the innermost when runs are nested, or the entered environment's outside
 // every run.

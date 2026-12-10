@@ -11,7 +11,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';

@@ -13,7 +13,7 @@ import { enteredEnvironment, enterEnvironment } from '@nexus/source/environment/
 import { TestEnvironment, TestTimeZone } from '@nexus/source/environment/environments/TestEnvironment';
 
 const entered = enteredEnvironment();
-if(entered !== undefined && entered !== TestEnvironment) {
+if(entered !== undefined && entered.name !== TestEnvironment.name) {
     throw new Error(
         `the ${entered.name} environment was entered before the test environment, by a program's entry this test ` +
             'file loaded before Test.ts; run it with `--import @nexus/source/environment/EnterTestEnvironment`, ' +

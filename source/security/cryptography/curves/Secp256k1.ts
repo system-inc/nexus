@@ -21,9 +21,9 @@
 
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { randomBytes } from '@nexus/source/security/Random';
 import { inverseModuloPrime, modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { randomBytes } from '@nexus/source/security/random/Random';
 
 // The field prime, `SEC 2` section 2.4.1.
 export const Secp256k1FieldPrime = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn;

@@ -17,7 +17,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';

@@ -30,9 +30,9 @@
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
+import { parseUrl } from '@nexus/source/protocols/Url';
 import { currentFetchable, type FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
-import { parseUrl } from '@nexus/source/protocols/url/Url';
-import { decodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJson } from '@nexus/source/serialization/Json';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 /*

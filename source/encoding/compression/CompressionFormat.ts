@@ -10,7 +10,7 @@ import type {
     CompressionFormatType,
     CompressOptionsInterface,
     DecompressOptionsInterface,
-} from '@nexus/source/encoding/compression/Compression';
+} from '@nexus/source/encoding/Compression';
 
 // The levels each format takes. Node clamps a Zstandard level past 22 to 22 without a word, so the range is held here.
 const levelRanges: Readonly<Record<CompressionFormatType, { readonly lowest: number; readonly highest: number }>> = {

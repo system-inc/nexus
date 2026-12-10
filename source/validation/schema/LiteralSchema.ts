@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
+import { BaseSchema } from '@nexus/source/validation/BaseSchema';
 import type { GuardLiteralType } from '@nexus/source/validation/Guard';
-import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
 import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*

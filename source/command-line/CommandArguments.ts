@@ -32,7 +32,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { editDistance } from '@nexus/source/text/String';
 
 // Reading against declarations

@@ -7,7 +7,7 @@ import { bytesToUtf8, utf8ByteLength } from '@nexus/source/encoding/ByteEncoding
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 
 // The verb understood by the release-pinned peer credential executable.
 const peerUidHelperWords: readonly string[] = ['peer-uid'];

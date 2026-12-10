@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import type { JsonValueTransformerInterface } from '@nexus/source/serialization/json/JsonValueTransformers';
 import type { JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
 

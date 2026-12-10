@@ -12,8 +12,8 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { currentFileSystem, runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
-import { NativeFileSystem } from '@nexus/source/file-system/NativeFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
+import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs work in the context the file loaded in, outside every case, so outside the seal the runner runs each case in.

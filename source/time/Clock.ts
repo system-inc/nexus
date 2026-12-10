@@ -1,7 +1,7 @@
 /*
  * Where code reads the time and schedules work to run later. The clock is a capability: code that waits or reads the
  * time asks currentClock(), the clock runWithClock handed the work, or the entered environment's (see
- * environment/Environment.ts), SystemClock in each one so far, outside every run, rather than calling Date.now and
+ * environment/Environment.ts), NativeClock in each one so far, outside every run, rather than calling Date.now and
  * setTimeout itself. So a test case that asks for it runs on its manual clock,
  * which moves only when the case moves it, and a test can still hand a clock to one call, and nothing is patched.
  */
@@ -103,7 +103,7 @@ export function scheduleOnTimers<Timer = ReturnType<typeof setTimeout>>(
 
 // The machine's own clock: Date.now, performance.now and setTimeout, whose waiting work holds the process open until it
 // runs.
-export const SystemClock: ClockInterface = {
+export const NativeClock: ClockInterface = {
     nowInMilliseconds: function() {
         return Date.now();
     },
@@ -117,7 +117,7 @@ export const SystemClock: ClockInterface = {
 
 // The machine's own clock, whose waiting work doesn't hold the process open: a wait on it ends with the process if
 // nothing else keeps the process running.
-export const UnheldSystemClock: ClockInterface = {
+export const UnheldNativeClock: ClockInterface = {
     nowInMilliseconds: function() {
         return Date.now();
     },
@@ -129,16 +129,9 @@ export const UnheldSystemClock: ClockInterface = {
     },
 };
 
-const clocks = defineCapability<ClockInterface>(
-    'Clock',
-    function(environment) {
-        return environment.clock;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return SystemClock;
-    },
-);
+const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
+    return environment.clock;
+});
 
 // The clock this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentClock(): ClockInterface {
@@ -147,11 +140,11 @@ export function currentClock(): ClockInterface {
 
 /*
  * The clock a wait is timed on that holds the process open only as holdsProcess says: the clock in effect, or, when
- * that is the machine's own and the wait holds no process, UnheldSystemClock, whose timers let the process end first.
+ * that is the machine's own and the wait holds no process, UnheldNativeClock, whose timers let the process end first.
  */
 export function currentClockForWait(holdsProcess: boolean): ClockInterface {
     const clock = currentClock();
-    return clock === SystemClock && !holdsProcess ? UnheldSystemClock : clock;
+    return clock === NativeClock && !holdsProcess ? UnheldNativeClock : clock;
 }
 
 // Runs work, and everything it awaits or schedules, on clock, answering what work answers.

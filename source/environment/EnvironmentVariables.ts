@@ -125,10 +125,7 @@ export type EnvironmentVariablesDeclaredType<
 // The variables the program had when it entered its environment, kept from the first time they are asked for.
 let variablesAtEntry: EnvironmentVariablesType | undefined;
 
-/*
- * The variables the program had as it entered its environment. EnterNodeEnvironment.ts reads them as it enters; a
- * program that reads them before entering any, until every entry enters one (#4pqzaac), has them read then.
- */
+// The variables the program had as it entered its environment, read the first time they are asked for.
 export function environmentVariablesAtEntry(): EnvironmentVariablesType {
     variablesAtEntry ??= Object.freeze({ ...currentProcess().environmentVariables() });
     return variablesAtEntry;

@@ -9,7 +9,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import type { StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
+import type { StrictJsonValueType } from '@nexus/source/serialization/StrictJson';
 import type {
     CommandType,
     OutcomeType,

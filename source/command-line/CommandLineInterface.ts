@@ -10,7 +10,7 @@ import {
     readCommandArguments,
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
 import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
 import { endProgram } from '@nexus/source/system/ProgramEnding';

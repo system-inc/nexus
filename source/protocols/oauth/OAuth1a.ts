@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
+import { generateNonce } from '@nexus/source/security/NonceGeneration';
 import type { Secret } from '@nexus/source/security/secrets/Secret';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';

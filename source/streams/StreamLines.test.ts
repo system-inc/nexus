@@ -6,7 +6,7 @@ import * as NodeStream from 'node:stream';
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 import { readLines } from '@nexus/source/streams/StreamLines';
 import { Test } from '@nexus/source/testing/Test';

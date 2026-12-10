@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { randomBytes } from '@nexus/source/security/Random';
 import { importHmacKey } from '@nexus/source/security/cryptography/authentication/WebCryptoHmacKey';
-import { randomBytes } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('importHmacKey', function() {

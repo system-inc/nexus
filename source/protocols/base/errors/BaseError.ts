@@ -6,7 +6,7 @@ import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErro
 import { BaseErrorIdentifierKeys } from '@nexus/source/protocols/base/errors/BaseErrorIdentifiers';
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
 import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
-import { decodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJson } from '@nexus/source/serialization/Json';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
 // live in BaseErrorIdentifiers beside this file.

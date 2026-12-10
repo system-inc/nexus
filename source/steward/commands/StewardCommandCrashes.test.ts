@@ -30,7 +30,7 @@ import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
-import { SystemClock } from '@nexus/source/time/Clock';
+import { NativeClock } from '@nexus/source/time/Clock';
 
 const scratch = new Scratch('steward-crashes-');
 
@@ -214,7 +214,7 @@ Test.group('a deadline', function() {
         const ran = await runCommand(project, {
             arguments: ['verify'],
             directory: scratch.directory(),
-            clock: SystemClock,
+            clock: NativeClock,
         });
         Assert.equal(ran.exit, 0);
     });

@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import { currentClock } from '@nexus/source/time/Clock';
-import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { BaseSchema } from '@nexus/source/validation/BaseSchema';
+import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/Schema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
-import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/schema/Schema';
 import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 // Class - DateSchema

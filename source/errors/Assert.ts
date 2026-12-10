@@ -16,7 +16,7 @@
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { recordIfBug } from '@nexus/source/errors/Bug';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { describeValue } from '@nexus/source/text/ValueDescription';
 import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 

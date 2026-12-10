@@ -1,0 +1,12 @@
+/*
+ * The system's own Dns, through Node: what Node's environment holds as its Dns. It lives apart from the door, Dns.ts,
+ * so the door loads where Node's resolver doesn't, as in a browser.
+ */
+
+// Dependencies - Nexus
+import type { DnsInterface } from '@nexus/source/protocols/Dns';
+import { dnsOver } from '@nexus/source/protocols/Dns';
+import { NativeDnsBindings } from '@nexus/source/protocols/dns/NativeDnsBindings';
+
+// The system's own, through Node: its getaddrinfo lookup, and a c-ares resolver of each resolve's own.
+export const NativeDns: DnsInterface = dnsOver(NativeDnsBindings);

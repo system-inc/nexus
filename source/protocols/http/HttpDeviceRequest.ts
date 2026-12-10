@@ -22,17 +22,17 @@
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { Socket } from '@nexus/source/protocols/Socket';
+import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
+import { socketCodeWords, type SocketFailureInterface } from '@nexus/source/protocols/SocketFailure';
+import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/SocketTls';
+import { parseUrl } from '@nexus/source/protocols/Url';
 import type { HttpMethodKindType } from '@nexus/source/protocols/http/HttpMethod';
 import {
     type HttpRequestFailureInterface,
     type HttpRequestTextResultType,
     requestFailure,
 } from '@nexus/source/protocols/http/HttpRequest';
-import { Socket } from '@nexus/source/protocols/socket/Socket';
-import type { SocketConnectionInterface } from '@nexus/source/protocols/socket/SocketConnection';
-import { socketCodeWords, type SocketFailureInterface } from '@nexus/source/protocols/socket/SocketFailure';
-import type { SocketTlsOptionsInterface } from '@nexus/source/protocols/socket/SocketTls';
-import { parseUrl } from '@nexus/source/protocols/url/Url';
 
 export type HttpDeviceRequestMethodType = Exclude<HttpMethodKindType, 'ALL'>;
 

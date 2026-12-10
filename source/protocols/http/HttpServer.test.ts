@@ -4,6 +4,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Socket } from '@nexus/source/protocols/Socket';
 import { requestDeviceText } from '@nexus/source/protocols/http/HttpDeviceRequest';
 import {
     currentHttpServer,
@@ -12,9 +13,8 @@ import {
     type HttpServerRequestInterface,
     runWithHttpServer,
 } from '@nexus/source/protocols/http/HttpServer';
-import { NativeHttpServer } from '@nexus/source/protocols/http/NativeHttpServer';
-import { Socket } from '@nexus/source/protocols/socket/Socket';
-import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
+import { NativeHttpServer } from '@nexus/source/protocols/http/http-server/NativeHttpServer';
+import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('serveOnLoopback', function() {

@@ -8,7 +8,9 @@
  * and each door (capabilities/Capability.ts) answers from it from then on. A door never chooses its own
  * implementation, since only a program's entry knows which world it runs in, Node, a browser or a Cloudflare Worker,
  * and so a door loads wherever the code runs. The environments live in environments/: NodeEnvironment.ts,
- * BrowserEnvironment.ts, CloudflareWorkerEnvironment.ts and TestEnvironment.ts; importing EnterNodeEnvironment.ts enters Node's, as a launcher's `--import` does.
+ * BrowserEnvironment.ts, CloudflareWorkerEnvironment.ts and TestEnvironment.ts; importing EnterNodeEnvironment.ts
+ * enters Node's, as a launcher's `--import` does. A bundle is entered by its build instead, which names its world
+ * through BuildEnvironment.ts. Asked with nothing entered, a door refuses, naming the program and the fix.
  *
  * Work runs against other answers for some doors with runWithEnvironment: an overlay over the entered environment,
  * held through everything the work awaits or schedules, the innermost first when runs nest. A test hands its manual
@@ -21,20 +23,21 @@
 
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
+import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
 import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
-import type { DnsInterface } from '@nexus/source/protocols/dns/Dns';
+import type { DatagramInterface } from '@nexus/source/protocols/Datagram';
+import type { DnsInterface } from '@nexus/source/protocols/Dns';
+import type { SocketInterface } from '@nexus/source/protocols/Socket';
 import type { FetchableInterface } from '@nexus/source/protocols/http/Fetchable';
 import type { Http2ClientInterface } from '@nexus/source/protocols/http/Http2Client';
 import type { HttpServerInterface } from '@nexus/source/protocols/http/HttpServer';
-import type { DatagramInterface } from '@nexus/source/protocols/socket/Datagram';
-import type { SocketInterface } from '@nexus/source/protocols/socket/Socket';
-import type { RandomInterface } from '@nexus/source/security/random/Random';
+import type { RandomInterface } from '@nexus/source/security/Random';
 import type { MachineInterface } from '@nexus/source/system/Machine';
 import type { ModulesInterface } from '@nexus/source/system/Modules';
+import type { PosixInterface } from '@nexus/source/system/Posix';
 import type { ProcessInterface } from '@nexus/source/system/Process';
 import type { ProcessesInterface } from '@nexus/source/system/Processes';
 import type { ProgramInterface } from '@nexus/source/system/Program';
-import type { PosixInterface } from '@nexus/source/system/posix/Posix';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
 // Which world an environment is, said in a refusal so a reader knows where the code ran.
@@ -81,51 +84,35 @@ interface EnvironmentOverlayLinkInterface {
 // An environment entered and the overlays over it: the program's own, below, and any a test makes to enter
 // environments of its own without touching the program's.
 export interface EnvironmentHoldInterface {
-    // Enters environment. Entering the one already entered again does nothing; entering a different one throws.
+    // Enters environment. Entering the world already entered again does nothing, through any copy of nexus; entering
+    // a different one throws.
     readonly enter: (environment: EnvironmentInterface) => void;
     // The environment entered, or undefined before one is.
     readonly entered: () => EnvironmentInterface | undefined;
     // Runs work, and everything it awaits or schedules, with overlay over what it was in, answering what work answers.
     readonly runWith: <Result>(overlay: EnvironmentOverlayType, work: () => Result) => Result;
-    /*
-     * The door's answer: the innermost overlay's that holds one, else the entered environment's, else, until every
-     * entry enters an environment (#4pqzaac), the door's native implementation when nothing is entered. Throws, naming
-     * the door and the fix, when none of those answers.
-     */
-    readonly answer: <Interface>(
-        door: string,
-        select: EnvironmentDoorSelectType<Interface>,
-        nativeUntilEveryEntryEnters?: () => Interface,
-    ) => Interface;
+    // The door's answer: the innermost overlay's that holds one, else the entered environment's. Throws, naming the
+    // door and the fix, when neither answers.
+    readonly answer: <Interface>(door: string, select: EnvironmentDoorSelectType<Interface>) => Interface;
 }
 
-// Writes a line to standard error on a host that has one, as Node does. A browser has no process, so nothing is
-// written there.
-function writeToStandardError(line: string): void {
-    if(typeof process === 'object' && typeof process.stderr === 'object') {
-        process.stderr.write(`${line}\n`);
-    }
-}
-
-// The script this process was started to run, as a fallback line names it, or a phrase saying there is none.
+// The script this process was started to run, as a refusal names it, or a phrase saying there is none.
 function programEntry(): string {
     return (typeof process === 'object' ? process.argv[1] : undefined) ?? 'a program with no entry script';
 }
 
-/*
- * A hold of its own: the program keeps one, and a test makes another to enter environments without changing the
- * program's. writeLine says the fallback to a native default, once per hold, which is once per process for the
- * program's; it writes to standard error unless a test hands its own.
- */
-export function environmentHold(writeLine: (line: string) => void = writeToStandardError): EnvironmentHoldInterface {
+// A hold of its own: the program keeps one, and a test makes another to enter environments without changing the
+// program's.
+export function environmentHold(): EnvironmentHoldInterface {
     let entered: EnvironmentInterface | undefined;
-    let saidFallback = false;
     // Undefined on a host without AsyncLocalStorage, as a browser is today, where work runs in the entered environment.
     const overlays = AsynchronousContext.ifAvailable<EnvironmentOverlayLinkInterface>();
 
     return {
         enter: function(environment) {
-            if(entered === environment) {
+            // Each copy of nexus in a realm makes its own object for the same world, so the same world entered through
+            // another copy is the one already entered.
+            if(entered === environment || entered?.name === environment.name) {
                 return;
             }
             if(entered !== undefined) {
@@ -147,7 +134,7 @@ export function environmentHold(writeLine: (line: string) => void = writeToStand
             }
             return overlays.run({ overlay, outer: overlays.get() }, work);
         },
-        answer: function(door, select, nativeUntilEveryEntryEnters) {
+        answer: function(door, select) {
             for(let link = overlays?.get(); link !== undefined; link = link.outer) {
                 const fromOverlay = select(link.overlay);
                 if(fromOverlay !== undefined) {
@@ -164,28 +151,25 @@ export function environmentHold(writeLine: (line: string) => void = writeToStand
                 }
                 return fromEntered;
             }
-            // The native default stays until every entry enters an environment (#4pqzaac); the line names the entry
-            // that doesn't yet, so it can be found.
-            if(nativeUntilEveryEntryEnters !== undefined) {
-                if(!saidFallback) {
-                    saidFallback = true;
-                    writeLine(
-                        `nexus: ${door} answered its native default with no environment entered; ${programEntry()} ` +
-                            'enters none yet, and a program enters one as it starts (#4pqzaac)',
-                    );
-                }
-                return nativeUntilEveryEntryEnters();
-            }
             throw new Error(
-                `${door} has no answer: no environment is entered; a program enters one as it starts: ` +
-                    'enterEnvironment(NodeEnvironment)',
+                `${door} has no answer: ${programEntry()} entered no environment. A program enters one as it starts, ` +
+                    "Node's by importing @nexus/source/environment/EnterNodeEnvironment first or preloading it with " +
+                    "--import, and a bundle's build names one by aliasing @nexus/source/environment/BuildEnvironment",
             );
         },
     };
 }
 
-// The program's own, which every door answers from.
-const programHold = environmentHold();
+/*
+ * The program's own, which every door answers from: one per realm, kept on globalThis, since a realm can load nexus
+ * more than once. A bundler gives each of its layers its own copy of this module, as Next's server does for its route
+ * handlers, its server components and its instrumentation, and a CommonJS script loads a copy beside the ESM one, and
+ * an environment entered through any copy is the program's for all of them.
+ */
+const programHoldKey = Symbol.for('nexus.environment.programHold');
+const realm = globalThis as typeof globalThis & { [programHoldKey]?: EnvironmentHoldInterface };
+const programHold = realm[programHoldKey] ?? environmentHold();
+realm[programHoldKey] = programHold;
 
 // Enters environment as the program's, once, as the program starts. The same one again does nothing; a different one
 // throws, since a test nests its own with runWithEnvironment.
@@ -193,8 +177,16 @@ export function enterEnvironment(environment: EnvironmentInterface): void {
     programHold.enter(environment);
 }
 
-// The environment the program entered, or undefined before it enters one.
+// Enters the world the build names (BuildEnvironment.ts), when the program has entered none and a build names one.
+function enterBuildEnvironmentIfNoneEntered(): void {
+    if(programHold.entered() === undefined && buildEnvironment !== undefined) {
+        programHold.enter(buildEnvironment());
+    }
+}
+
+// The environment the program entered, or the one its build names, or undefined before it enters one.
 export function enteredEnvironment(): EnvironmentInterface | undefined {
+    enterBuildEnvironmentIfNoneEntered();
     return programHold.entered();
 }
 
@@ -205,10 +197,7 @@ export function runWithEnvironment<Result>(overlay: EnvironmentOverlayType, work
 }
 
 // A door's answer in the program's environment, as EnvironmentHoldInterface's answer says.
-export function environmentAnswer<Interface>(
-    door: string,
-    select: EnvironmentDoorSelectType<Interface>,
-    nativeUntilEveryEntryEnters?: () => Interface,
-): Interface {
-    return programHold.answer(door, select, nativeUntilEveryEntryEnters);
+export function environmentAnswer<Interface>(door: string, select: EnvironmentDoorSelectType<Interface>): Interface {
+    enterBuildEnvironmentIfNoneEntered();
+    return programHold.answer(door, select);
 }

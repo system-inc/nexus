@@ -14,7 +14,7 @@
  * that stops a server it found by what it holds says why in its own words.
  *
  * The process table is a capability. `Processes` is a door: each call asks currentProcesses(), the table
- * runWithProcesses handed the work, or the entered environment's (see environment/Environment.ts), SystemProcesses in
+ * runWithProcesses handed the work, or the entered environment's (see environment/Environment.ts), NativeProcesses in
  * Node's, the machine's own as ps and lsof list it through the Program in effect, outside every run, so a test can run
  * its work against a process table of its own making.
  */
@@ -273,7 +273,7 @@ function openFileHolders(selection: readonly string[], holds: (name: string) => 
 
 // The machine's own process table, as ps and lsof list it: the one every door asks outside every run of
 // runWithProcesses.
-export const SystemProcesses: ProcessesInterface = {
+export const NativeProcesses: ProcessesInterface = {
     list: function(): ProcessesListResultType {
         return listProcesses(['-A']);
     },
@@ -315,16 +315,9 @@ export const SystemProcesses: ProcessesInterface = {
     },
 };
 
-const processTables = defineCapability<ProcessesInterface>(
-    'Processes',
-    function(environment) {
-        return environment.processes;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return SystemProcesses;
-    },
-);
+const processTables = defineCapability<ProcessesInterface>('Processes', function(environment) {
+    return environment.processes;
+});
 
 // The process table this work was handed, the innermost when runs are nested, or the entered environment's outside
 // every run.

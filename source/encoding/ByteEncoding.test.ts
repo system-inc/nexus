@@ -20,7 +20,7 @@ import {
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // True only when the two types are the same type, so neither a wider nor a narrower answer passes.

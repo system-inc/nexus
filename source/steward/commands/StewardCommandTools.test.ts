@@ -10,7 +10,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandToolStopped } from '@nexus/source/steward/commands/StewardCommandToolStopped';

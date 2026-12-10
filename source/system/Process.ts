@@ -13,8 +13,6 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
-// The native default, which stays until every entry enters an environment (#4pqzaac).
-import { NativeProcess } from '@nexus/source/system/NativeProcess';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
 export interface ProcessInterface {
@@ -33,16 +31,9 @@ export interface ProcessInterface {
     readonly setEnvironmentVariable: (name: string, value: string | undefined) => void;
 }
 
-const processes = defineCapability<ProcessInterface>(
-    'Process',
-    function(environment) {
-        return environment.process;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return NativeProcess;
-    },
-);
+const processes = defineCapability<ProcessInterface>('Process', function(environment) {
+    return environment.process;
+});
 
 // The process this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentProcess(): ProcessInterface {

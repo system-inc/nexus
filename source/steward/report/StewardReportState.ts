@@ -4,8 +4,8 @@
 
 // Dependencies - Nexus
 import { startHash } from '@nexus/source/encoding/hashing/Hash';
-import type { JsonObjectNodeInterface } from '@nexus/source/serialization/json/StrictJson';
-import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/serialization/json/StrictJson';
+import type { JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
+import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/serialization/StrictJson';
 import type {
     FieldType,
     ObjectType,

@@ -38,11 +38,9 @@ function testEnvironment(): EnvironmentInterface {
     return { name: 'Test', clock: new TestManualClock(), random: NativeRandom };
 }
 
-// A hold that throws if it ever falls back to a native default, which a case that names none never asks it to.
-function quietHold(): EnvironmentHoldInterface {
-    return environmentHold(function(line) {
-        throw new Error(`the hold fell back to a native default: ${line}`);
-    });
+// A hold of the case's own, so entering it leaves the program's alone.
+function caseHold(): EnvironmentHoldInterface {
+    return environmentHold();
 }
 
 interface ImportGraphRowInterface {
@@ -58,11 +56,29 @@ const browserSafeModules: readonly ImportGraphRowInterface[] = [
         name: "a Cloudflare Worker's environment",
         module: 'source/environment/environments/CloudflareWorkerEnvironment.ts',
     },
+    { name: "the world a page's build names", module: 'source/environment/BuildBrowserEnvironment.ts' },
+    { name: 'the clock', module: 'source/time/Clock.ts' },
+    { name: 'random', module: 'source/security/Random.ts' },
+    { name: 'File', module: 'source/file-system/File.ts' },
+    { name: 'Directory', module: 'source/file-system/Directory.ts' },
+    { name: 'the file system', module: 'source/file-system/FileSystem.ts' },
+    { name: 'fetch', module: 'source/protocols/http/Fetchable.ts' },
+    { name: 'Program', module: 'source/system/Program.ts' },
+    { name: 'Process', module: 'source/system/Process.ts' },
+    { name: 'the process table', module: 'source/system/Processes.ts' },
+    { name: 'the machine', module: 'source/system/Machine.ts' },
+    { name: 'modules', module: 'source/system/Modules.ts' },
+    { name: 'POSIX', module: 'source/system/Posix.ts' },
+    { name: 'DNS', module: 'source/protocols/Dns.ts' },
+    { name: 'sockets', module: 'source/protocols/Socket.ts' },
+    { name: 'datagrams', module: 'source/protocols/Datagram.ts' },
+    { name: 'HTTP/2', module: 'source/protocols/http/Http2Client.ts' },
+    { name: 'the HTTP server', module: 'source/protocols/http/HttpServer.ts' },
 ];
 
 Test.group('Environment', function() {
     Test.case('answers no environment until one is entered, then that one', function() {
-        const hold = quietHold();
+        const hold = caseHold();
         const environment = testEnvironment();
 
         Assert.same(hold.entered(), undefined);
@@ -72,7 +88,7 @@ Test.group('Environment', function() {
     });
 
     Test.case('does nothing when the environment entered is entered again', function() {
-        const hold = quietHold();
+        const hold = caseHold();
         const environment = testEnvironment();
         hold.enter(environment);
 
@@ -81,8 +97,27 @@ Test.group('Environment', function() {
         Assert.same(hold.entered(), environment);
     });
 
+    Test.case('does nothing when the same world is entered through another copy of nexus', function() {
+        const hold = caseHold();
+        const environment = testEnvironment();
+        hold.enter(environment);
+
+        hold.enter(testEnvironment());
+
+        Assert.same(hold.entered(), environment);
+    });
+
+    Test.case('shares the program environment with every copy of nexus in the realm', async function() {
+        // A query makes a second instance of the module, as a bundler's layer or a CommonJS copy would.
+        const copy = (await import(`${import.meta.url.replace('Environment.test.ts', 'Environment.ts')}?copy`)) as {
+            readonly enteredEnvironment: typeof enteredEnvironment;
+        };
+
+        Assert.same(copy.enteredEnvironment(), enteredEnvironment());
+    });
+
     Test.case('refuses a different environment once one is entered, naming the one entered', function() {
-        const hold = quietHold();
+        const hold = caseHold();
         const environment = testEnvironment();
         hold.enter(environment);
 
@@ -102,7 +137,7 @@ Test.group('Environment', function() {
     Test.case(
         'answers the innermost overlay holding the door, through awaits, and the environment after',
         async function(testContext) {
-            const hold = quietHold();
+            const hold = caseHold();
             const environment = testEnvironment();
             hold.enter(environment);
             const outerClock = new TestManualClock();
@@ -137,7 +172,7 @@ Test.group('Environment', function() {
     );
 
     Test.case('adds a door the entered environment lacks through an overlay', function(testContext) {
-        const hold = quietHold();
+        const hold = caseHold();
         hold.enter(BrowserEnvironment);
         const program = testContext.fakeOf<ProgramInterface>('Program', {});
 
@@ -157,7 +192,7 @@ Test.group('Environment', function() {
             { name: 'a Cloudflare Worker', environment: CloudflareWorkerEnvironment },
         ],
         function(testContext, row) {
-            const hold = quietHold();
+            const hold = caseHold();
             hold.enter(row.environment);
 
             Assert.throws(
@@ -174,7 +209,7 @@ Test.group('Environment', function() {
     );
 
     Test.case("makes the browser's files when first asked, and answers the same ones after", function() {
-        const hold = quietHold();
+        const hold = caseHold();
         hold.enter(BrowserEnvironment);
         const answerFileSystem = function(): unknown {
             return hold.answer('FileSystem', function(overlay) {
@@ -185,8 +220,8 @@ Test.group('Environment', function() {
         Assert.same(answerFileSystem(), answerFileSystem());
     });
 
-    Test.case('refuses a door with no native default when no environment is entered', function() {
-        const hold = quietHold();
+    Test.case('refuses a door when no environment is entered, naming the program and the fix', function() {
+        const hold = caseHold();
 
         Assert.throws(
             function() {
@@ -196,35 +231,12 @@ Test.group('Environment', function() {
             },
             {
                 message:
-                    'Clock has no answer: no environment is entered; a program enters one as it starts: ' +
-                    'enterEnvironment(NodeEnvironment)',
+                    `Clock has no answer: ${process.argv[1]} entered no environment. A program enters one as it ` +
+                    "starts, Node's by importing @nexus/source/environment/EnterNodeEnvironment first or preloading " +
+                    "it with --import, and a bundle's build names one by aliasing " +
+                    '@nexus/source/environment/BuildEnvironment',
             },
         );
-    });
-
-    Test.case('answers the native default while no environment is entered, saying so once', function() {
-        const lines: string[] = [];
-        const hold = environmentHold(function(line) {
-            lines.push(line);
-        });
-        const native = new TestManualClock();
-        const answerClock = function(): unknown {
-            return hold.answer(
-                'Clock',
-                function(overlay) {
-                    return overlay.clock;
-                },
-                function() {
-                    return native;
-                },
-            );
-        };
-
-        Assert.same(answerClock(), native);
-        Assert.same(answerClock(), native);
-
-        Assert.equal(lines.length, 1);
-        Assert.startsWith(lines[0] ?? '', 'nexus: Clock answered its native default with no environment entered; ');
     });
 
     Test.case(

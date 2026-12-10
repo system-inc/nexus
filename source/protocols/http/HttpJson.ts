@@ -11,7 +11,7 @@
 // Dependencies - Nexus
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { httpErrorFromResponse } from '@nexus/source/protocols/http/HttpError';
-import { decodeJson, type JsonDecodeOutcomeType } from '@nexus/source/serialization/json/Json';
+import { decodeJson, type JsonDecodeOutcomeType } from '@nexus/source/serialization/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /**

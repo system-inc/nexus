@@ -8,6 +8,7 @@ import * as NodeHttp2 from 'node:http2';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/Socket';
 import {
     currentHttp2Client,
     Http2Client,
@@ -16,9 +17,8 @@ import {
     runWithHttp2Client,
 } from '@nexus/source/protocols/http/Http2Client';
 import { requestFailure } from '@nexus/source/protocols/http/HttpRequest';
-import { NativeHttp2Client } from '@nexus/source/protocols/http/NativeHttp2Client';
-import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/socket/Socket';
-import { loopbackCertificate } from '@nexus/source/protocols/socket/tests/LoopbackCertificate';
+import { NativeHttp2Client } from '@nexus/source/protocols/http/http2-client/NativeHttp2Client';
+import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // How many requests to /together the server holds before it answers them all, so each answer proves the rest were

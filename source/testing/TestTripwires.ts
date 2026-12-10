@@ -11,7 +11,7 @@
  *
  * Only a call from inside a running test case, made by the house's own code, trips. A call from Node itself or from a
  * package in node_modules, from a Native file (nexus's one implementation of a door, which reaches the platform by
- * design), or from the Clock's own SystemClock goes through, as does any call outside a test case, the runner's own.
+ * design), or from the Clock's own NativeClock goes through, as does any call outside a test case, the runner's own.
  */
 
 // Dependencies - Nexus

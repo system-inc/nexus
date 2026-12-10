@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { randomFraction } from '@nexus/source/security/random/Random';
+import { randomFraction } from '@nexus/source/security/Random';
 
 // Angle Conversion
 

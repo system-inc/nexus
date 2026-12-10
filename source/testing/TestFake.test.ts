@@ -5,7 +5,7 @@
 // Dependencies - Nexus
 import type { AssertionError } from '@nexus/source/errors/Assert';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { testFakeOf } from '@nexus/source/testing/TestFake';
 

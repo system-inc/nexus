@@ -2,7 +2,7 @@
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonc } from '@nexus/source/serialization/json/Jsonc';
+import { decodeJsonc } from '@nexus/source/serialization/Jsonc';
 
 /**
  * Resolves the project's `tsconfig.json` for an esbuild invocation, or

@@ -49,7 +49,7 @@ import {
     DefaultPieceSizeInBytes,
     refuseBadRange,
 } from '@nexus/source/file-system/PortableFileOperations';
-import { generateRandomToken } from '@nexus/source/security/random/Random';
+import { generateRandomToken } from '@nexus/source/security/Random';
 import { currentClock } from '@nexus/source/time/Clock';
 
 // The root every path is taken from, and where a bare temporary prefix goes, as a machine's /tmp.

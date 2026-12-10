@@ -7,8 +7,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
-import { NativeProcess } from '@nexus/source/system/NativeProcess';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import {
     currentProcess,
     isProcessEntryPoint,
@@ -17,6 +16,7 @@ import {
     runWithProcess,
 } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
+import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 /*

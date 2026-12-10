@@ -15,7 +15,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Path, PortablePath, WindowsPath } from '@nexus/source/file-system/Path';
 import type * as PathModule from '@nexus/source/file-system/Path';
 import { pathMatchesGlob } from '@nexus/source/file-system/PathGlob';
-import { decodeJsonOrThrow } from '@nexus/source/serialization/json/Json';
+import { decodeJsonOrThrow } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 

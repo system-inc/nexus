@@ -15,7 +15,7 @@ import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildExitInterface } from '@nexus/source/system/ProgramTypes';

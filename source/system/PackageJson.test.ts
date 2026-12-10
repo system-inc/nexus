@@ -2,10 +2,10 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { readPackageJson } from '@nexus/source/system/PackageJson';
 import { Test } from '@nexus/source/testing/Test';
-import { Schema } from '@nexus/source/validation/schema/Schema';
+import { Schema } from '@nexus/source/validation/Schema';
 
 const workersFolderSliceSchema = Schema.object({
     base: Schema.object({ workersFolder: Schema.string() }).partial(),

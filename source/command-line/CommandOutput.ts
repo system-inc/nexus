@@ -22,7 +22,7 @@
 
 // Dependencies - Nexus
 import { TerminalColor, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { timeFromNow } from '@nexus/source/time/FormatTime';
 
 // The space between table columns.

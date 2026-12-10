@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import type { ExportedEncryptionKeyInterface } from '@nexus/source/security/cryptography/encryption/EncryptionKey';
-import { EncryptionKey } from '@nexus/source/security/cryptography/encryption/EncryptionKey';
+import type { ExportedEncryptionKeyInterface } from '@nexus/source/security/cryptography/EncryptionKey';
+import { EncryptionKey } from '@nexus/source/security/cryptography/EncryptionKey';
 
 /**
  * Provides encryption keys for the server.

@@ -5,7 +5,7 @@ import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardVariables } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { plain } from '@nexus/source/steward/commands/StewardCommandOutput';

@@ -8,12 +8,12 @@
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
+import type { RandomInterface } from '@nexus/source/security/Random';
+import { currentRandom, randomHex, randomIntegerBelow, randomUuid } from '@nexus/source/security/Random';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import type { RandomInterface } from '@nexus/source/security/random/Random';
-import { currentRandom, randomHex, randomIntegerBelow, randomUuid } from '@nexus/source/security/random/Random';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { currentClock, currentDate, SystemClock } from '@nexus/source/time/Clock';
+import { currentClock, currentDate, NativeClock } from '@nexus/source/time/Clock';
 
 // What the hooks of the sequential groups saw last, read by the case after.
 interface SeenInterface {
@@ -51,8 +51,8 @@ Test.group('a case asking for its manual clock', function() {
     Test.case("left the last case's afterEach and afterTest work on its clock, and runs on the machine's", function() {
         Assert.same(seenAfterEach.clock, askedByLastCase.clock);
         Assert.same(seenAfterTest.clock, askedByLastCase.clock);
-        Assert.same(seenBeforeEach.clock, SystemClock);
-        Assert.same(currentClock(), SystemClock);
+        Assert.same(seenBeforeEach.clock, NativeClock);
+        Assert.same(currentClock(), NativeClock);
     });
 
     Test.case('waits only as the case moves the clock', { manualClock: true }, async function(testContext) {

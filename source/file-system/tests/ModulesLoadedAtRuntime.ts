@@ -13,7 +13,7 @@ import * as TypeScript from 'typescript';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonOrThrow } from '@nexus/source/serialization/json/Json';
+import { decodeJsonOrThrow } from '@nexus/source/serialization/Json';
 import { Modules } from '@nexus/source/system/Modules';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 

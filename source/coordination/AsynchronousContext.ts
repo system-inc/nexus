@@ -11,7 +11,7 @@
  */
 
 // Dependencies - Nexus
-import { NativeAsynchronousLocalStorage } from '@nexus/source/coordination/NativeAsynchronousLocalStorage';
+import { NativeAsynchronousLocalStorage } from '@nexus/source/coordination/asynchronous-context/NativeAsynchronousLocalStorage';
 
 // What a run holds: its value, boxed so a run outside every value holds nothing, which no value can be mistaken for.
 interface AsynchronousContextHeldInterface<Value> {

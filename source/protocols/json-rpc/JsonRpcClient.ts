@@ -29,10 +29,10 @@ import { type HttpClientInterface, requestText } from '@nexus/source/protocols/h
 import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
 import type { JsonArrayInterface } from '@nexus/source/serialization/json/types/JsonTypes';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
-import { Schema } from '@nexus/source/validation/schema/Schema';
+import { Schema } from '@nexus/source/validation/Schema';
 
 // How long a call waits for its answer by default before it counts as failed.
 const defaultTimeoutInMilliseconds = 10_000;

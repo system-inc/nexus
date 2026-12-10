@@ -13,7 +13,7 @@ import {
     latin1ToBytes,
     utf8ByteLength,
 } from '@nexus/source/encoding/ByteEncoding';
-import { decompress } from '@nexus/source/encoding/compression/Compression';
+import { decompress } from '@nexus/source/encoding/Compression';
 import { startHash } from '@nexus/source/encoding/hashing/Hash';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -22,9 +22,9 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { type FileReaderInterface, FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { fileSystemFailureSystemWords } from '@nexus/source/file-system/NativeFileSystemFailure';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { fileSystemFailureSystemWords } from '@nexus/source/file-system/native/NativeFileSystemFailure';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';

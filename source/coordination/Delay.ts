@@ -10,7 +10,7 @@
  */
 
 // Dependencies - Nexus
-import { randomFraction } from '@nexus/source/security/random/Random';
+import { randomFraction } from '@nexus/source/security/Random';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock, currentClockForWait } from '@nexus/source/time/Clock';
 

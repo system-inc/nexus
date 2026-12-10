@@ -20,14 +20,14 @@ import {
     type DatagramInterface,
     type DatagramSocketInterface,
     isDatagramDestinationPort,
-} from '@nexus/source/protocols/socket/Datagram';
+} from '@nexus/source/protocols/Datagram';
 import {
     socketAddressWords,
     socketFailure,
     type SocketFailureInterface,
     socketFailureOfError,
     type SocketResultType,
-} from '@nexus/source/protocols/socket/SocketFailure';
+} from '@nexus/source/protocols/SocketFailure';
 import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 /*

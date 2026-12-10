@@ -144,7 +144,7 @@ Test.group('NodeImports', function() {
         [
             { name: 'a module in source', path: 'source/system/Program.ts', held: true },
             { name: 'a module in code-quality', path: 'code-quality/format/FormatSource.ts', held: true },
-            { name: 'a native implementation', path: 'source/system/NativeProgram.ts', held: false },
+            { name: 'a native implementation', path: 'source/system/program/NativeProgram.ts', held: false },
             { name: 'a test', path: 'source/system/Program.test.ts', held: false },
             { name: 'a fixture', path: 'source/file-system/tests/FileFixtures.ts', held: false },
             { name: 'a declaration file', path: 'source/types/Ambient.d.ts', held: false },

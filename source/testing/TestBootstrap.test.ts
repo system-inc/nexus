@@ -17,7 +17,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeJson } from '@nexus/source/serialization/Json';
 import { Program } from '@nexus/source/system/Program';
 
 const reporterPath = Path.join(import.meta.dirname, 'TestReporter.ts');
@@ -179,7 +179,7 @@ const runs = {
     closesInAfterAll: runPlanted(
         'ClosesInAfterAll',
         [
-            "import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/socket/Socket';",
+            "import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/Socket';",
             'let server: SocketPortServerInterface;',
             'Test.beforeAll(async function() {',
             '    const listening = await Socket.serveOnLoopback(function() {});',

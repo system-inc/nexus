@@ -25,13 +25,13 @@ import type {
     SocketInterface,
     SocketPortServerInterface,
     SocketServeOptionsInterface,
-} from '@nexus/source/protocols/socket/Socket';
+} from '@nexus/source/protocols/Socket';
 import {
     openSocketConnection,
     refuseUnlessSocketTimeout,
     type SocketConnectionInterface,
     type SocketConnectionOpenedInterface,
-} from '@nexus/source/protocols/socket/SocketConnection';
+} from '@nexus/source/protocols/SocketConnection';
 import {
     type SocketAddressType,
     socketAddressWords,
@@ -39,8 +39,8 @@ import {
     type SocketFailureInterface,
     socketFailureOfError,
     type SocketResultType,
-} from '@nexus/source/protocols/socket/SocketFailure';
-import { socketTlsTrust } from '@nexus/source/protocols/socket/SocketTls';
+} from '@nexus/source/protocols/SocketFailure';
+import { socketTlsTrust } from '@nexus/source/protocols/SocketTls';
 import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 // How long serveAtPath waits on a socket file already there before calling it a crashed server's. A live server's

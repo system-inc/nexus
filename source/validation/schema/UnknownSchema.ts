@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { BaseSchema } from '@nexus/source/validation/schema/BaseSchema';
+import { BaseSchema } from '@nexus/source/validation/BaseSchema';
 
 /*
  * Class - UnknownSchema

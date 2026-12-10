@@ -8,20 +8,20 @@ import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
-import { webSocketKey } from '@nexus/source/protocols/websocket/WebSocketHandshake';
+import { webSocketKey } from '@nexus/source/protocols/WebSocketHandshake';
+import { generateNonce } from '@nexus/source/security/NonceGeneration';
+import type { RandomInterface } from '@nexus/source/security/Random';
+import { currentRandom, randomHex, runWithRandom } from '@nexus/source/security/Random';
+import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
+import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/AesGcm';
+import { rsaOaepEncrypt, rsaPublicKeyFromJsonWebKey } from '@nexus/source/security/cryptography/RsaOaep';
 import { secp256k1GeneratePrivateKey } from '@nexus/source/security/cryptography/curves/Secp256k1';
-import { newAesKey } from '@nexus/source/security/cryptography/encryption/AesGcm';
-import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/encryption/AesGcm';
-import { rsaOaepEncrypt, rsaPublicKeyFromJsonWebKey } from '@nexus/source/security/cryptography/encryption/RsaOaep';
 import {
     schnorrPublicKey,
     schnorrSign,
     schnorrVerify,
 } from '@nexus/source/security/cryptography/signatures/Secp256k1Schnorr';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { generateNonce } from '@nexus/source/security/random/NonceGeneration';
-import type { RandomInterface } from '@nexus/source/security/random/Random';
-import { currentRandom, randomHex, runWithRandom } from '@nexus/source/security/random/Random';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 

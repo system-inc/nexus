@@ -20,8 +20,6 @@ import type { FilePipeInterface } from '@nexus/source/file-system/FilePipe';
 import type { FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import type { FileWatchInterface } from '@nexus/source/file-system/FileWatch';
-// The native default, which stays until every entry enters an environment (#4pqzaac).
-import { NativeFileSystem } from '@nexus/source/file-system/NativeFileSystem';
 
 // Directory's members that only climb from a directory asking File.exists, which Directory makes the same way over any
 // file system, so no file system answers them itself.
@@ -55,16 +53,9 @@ export interface FileSystemInterface {
     readonly watch: FileWatchInterface;
 }
 
-const fileSystems = defineCapability<FileSystemInterface>(
-    'FileSystem',
-    function(environment) {
-        return environment.fileSystem;
-    },
-    // The native default stays until every entry enters an environment (#4pqzaac).
-    function() {
-        return NativeFileSystem;
-    },
-);
+const fileSystems = defineCapability<FileSystemInterface>('FileSystem', function(environment) {
+    return environment.fileSystem;
+});
 
 // The file system this work was handed, the innermost when runs are nested, or the entered environment's outside every
 // run.

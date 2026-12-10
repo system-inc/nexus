@@ -23,7 +23,7 @@
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64Url, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { SignatureAlgorithmType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
-import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { encodeJson } from '@nexus/source/serialization/Json';
 
 /*
  * Base64 alphabets differ between PEM (standard, RFC 4648 section 4) and JWS

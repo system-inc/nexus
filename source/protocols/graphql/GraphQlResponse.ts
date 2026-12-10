@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
 import type { GuardType } from '@nexus/source/validation/Guard';
-import { Schema } from '@nexus/source/validation/schema/Schema';
+import { Schema } from '@nexus/source/validation/Schema';
 
 /**
  * What a GraphQL endpoint answers with, and how to read an error out of it.
