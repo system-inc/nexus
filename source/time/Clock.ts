@@ -49,6 +49,49 @@ export function currentClockForWait(holdsProcess: boolean): ClockInterface {
     return clock === NativeClock && !holdsProcess ? UnheldNativeClock : clock;
 }
 
+// How scheduleRepeating runs its work.
+export interface ScheduleRepeatingOptionsInterface {
+    // Where the runs are timed. Absent is the clock in effect; a test passes a clock it moves by hand.
+    readonly clock?: ClockInterface;
+    // Whether the waiting between runs keeps the process running. Absent is true, as setInterval does; false lets the
+    // process end between runs when nothing else holds it, for a heartbeat or a poll that should never be why a command
+    // lingers. A clock a test passes holds nothing either way.
+    readonly holdsProcess?: boolean;
+}
+
+/*
+ * Runs work every intervalInMilliseconds until cancelled, as setInterval does, on the clock in effect. Each run is
+ * scheduled as the one before it starts, so the cadence holds however long the work takes, and an interval under one
+ * millisecond is one, as setInterval's is, so a clock a test advances never runs the work forever at one instant.
+ */
+export function scheduleRepeating(
+    work: () => void,
+    intervalInMilliseconds: number,
+    options: ScheduleRepeatingOptionsInterface = {},
+): ClockTimerInterface {
+    const clock = options.clock ?? currentClockForWait(options.holdsProcess !== false);
+    const everyInMilliseconds =
+        Number.isFinite(intervalInMilliseconds) && intervalInMilliseconds >= 1 ? intervalInMilliseconds : 1;
+    let timer: ClockTimerInterface | undefined;
+    let cancelled = false;
+    const scheduleNext = function(): void {
+        timer = clock.schedule(function() {
+            if(cancelled) {
+                return;
+            }
+            scheduleNext();
+            work();
+        }, everyInMilliseconds);
+    };
+    scheduleNext();
+    return {
+        cancel: function() {
+            cancelled = true;
+            timer?.cancel();
+        },
+    };
+}
+
 // Runs work, and everything it awaits or schedules, on clock, answering what work answers.
 export function runWithClock<Result>(clock: ClockInterface, work: () => Result): Result {
     return runWithEnvironment({ clock }, work);
