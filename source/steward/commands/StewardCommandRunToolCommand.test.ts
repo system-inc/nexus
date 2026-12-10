@@ -7,7 +7,7 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Process } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -18,8 +18,8 @@ async function runNode(
     standardInput: Uint8Array,
     signal: AbortSignal = new AbortController().signal,
 ): Promise<{ code: number; standardOutput: string; standardError: string }> {
-    const standardOutput = new MemoryByteSink();
-    const standardError = new MemoryByteSink();
+    const standardOutput = new MemorySynchronousByteWriter();
+    const standardError = new MemorySynchronousByteWriter();
     const exit = await runToolCommand(signal, {
         path: process.execPath,
         arguments: ['-e', script],
@@ -81,8 +81,8 @@ Test.case('a program that is not there rejects', async function() {
             directory: Process.workingDirectory(),
             variables: [],
             standardInput: new Uint8Array(0),
-            standardOutput: new MemoryByteSink(),
-            standardError: new MemoryByteSink(),
+            standardOutput: new MemorySynchronousByteWriter(),
+            standardError: new MemorySynchronousByteWriter(),
         }),
     );
 });

@@ -5,25 +5,25 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 
 // Whether bytes, when written, leave their stream in the middle of a line, or wasMidLine when they are empty.
 function endsMidLine(bytes: Uint8Array, wasMidLine: boolean): boolean {
     return bytes.length > 0 ? bytes[bytes.length - 1] !== 0x0a : wasMidLine;
 }
 
-export class LineGuard implements ByteSinkInterface {
-    readonly destination: ByteSinkInterface;
+export class LineGuard implements SynchronousByteWriterInterface {
+    readonly destination: SynchronousByteWriterInterface;
     midLine = false;
     errorMidLine = false;
     // The view that always starts on a fresh line: the steps' lines and the report's frames are written through it,
     // each in one call, so nothing lands inside them. Either stream left mid-line is ended by a newline on standard
     // output, which ends the line in a joined log too.
-    readonly lineStart: ByteSinkInterface;
+    readonly lineStart: SynchronousByteWriterInterface;
     // Standard error, written through so the guard sees where its last line stands.
-    readonly standardError: ByteSinkInterface;
+    readonly standardError: SynchronousByteWriterInterface;
 
-    constructor(destination: ByteSinkInterface, standardError: ByteSinkInterface) {
+    constructor(destination: SynchronousByteWriterInterface, standardError: SynchronousByteWriterInterface) {
         this.destination = destination;
         this.lineStart = {
             write: (bytes: Uint8Array): void => {
@@ -64,7 +64,7 @@ export function plain(text: string): string {
     return shown;
 }
 
-// Writes text as UTF-8 to a sink.
-export function writeText(sink: ByteSinkInterface, text: string): void {
-    sink.write(utf8ToBytes(text));
+// Writes text as UTF-8 to a writer.
+export function writeText(writer: SynchronousByteWriterInterface, text: string): void {
+    writer.write(utf8ToBytes(text));
 }

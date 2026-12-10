@@ -1,11 +1,11 @@
 /*
- * BitStreamWriter - bits appended one at a time, most significant first, into whole bytes, the last one
- * padded with zero bits: the bit order `BIP-158`'s Golomb-coded sets are written in.
+ * A writer of bits packed into bytes: bits appended one at a time, most significant first, into whole bytes, the last
+ * one padded with zero bits, the bit order `BIP-158`'s Golomb-coded sets are written in.
  *
  * Pure, runtime neutral.
  */
 
-export class BitStreamWriter {
+export class BitWriter {
     private readonly bytes: number[] = [];
     private bitCount = 0;
 

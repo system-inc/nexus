@@ -39,7 +39,7 @@ import {
     TestsStarted,
 } from '@nexus/source/steward/report/tests/StewardTestReportTexts';
 import { FileForm, LogForm, readReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Test } from '@nexus/source/testing/Test';
 
 const testsEnded = '{"type":"StepEnded","name":"Tests","phase":"Test","outcome":"Passed","seconds":1}';
@@ -298,11 +298,11 @@ function findingObject(length: number, withLines: boolean): FindingInterface {
 }
 
 // Writes Findings of each size in turn, largest first, each until the writer refuses one, so the room left past what
-// is kept back for End is less than the smallest Finding's frames. Answers the first refusal and the writes the sink
-// held just before it.
+// is kept back for End is less than the smallest Finding's frames. Answers the first refusal and the writes the memory
+// writer held just before it.
 function fillToTheBound(
     writer: StewardReportWriter,
-    sink: MemoryByteSink,
+    memoryWriter: MemorySynchronousByteWriter,
 ): { readonly refusal: unknown; readonly writesBefore: number } {
     let first: { readonly refusal: unknown; readonly writesBefore: number } | undefined;
     const sizes: readonly FindingInterface[] = [
@@ -311,13 +311,13 @@ function fillToTheBound(
     ];
     for(const finding of sizes) {
         for(;;) {
-            const writesBefore = sink.writes.length;
+            const writesBefore = memoryWriter.writes.length;
             try {
                 writer.write(finding);
             }
             catch(refusal) {
                 first ??= { refusal, writesBefore };
-                Assert.count(sink.writes, writesBefore);
+                Assert.count(memoryWriter.writes, writesBefore);
                 break;
             }
         }
@@ -332,12 +332,12 @@ Test.group("a writer keeps a log's frames within 4 MiB", function() {
     Test.case(
         'it refuses an object that would pass the bound, writes nothing of it, and the largest End fits',
         function() {
-            const sink = new MemoryByteSink();
-            const writer = LogForm.newWriter(sink);
+            const memoryWriter = new MemorySynchronousByteWriter();
+            const writer = LogForm.newWriter(memoryWriter);
             for(const object of [beginObject, testsStartedObject, testsFailedObject, failureObject]) {
                 writer.write(object);
             }
-            const filled = fillToTheBound(writer, sink);
+            const filled = fillToTheBound(writer, memoryWriter);
             Assert.instanceOf(filled.refusal, Refusal, `the writer answered ${String(filled.refusal)}`);
             Assert.equal(filled.refusal.reason, 'ReportTooLarge');
             Assert.equal(filled.refusal.line, 0);
@@ -347,21 +347,21 @@ Test.group("a writer keeps a log's frames within 4 MiB", function() {
 
             writer.write(largestEnd);
             writer.close();
-            const written = sink.bytes();
+            const written = memoryWriter.bytes();
             Assert.atMost(written.length, ReportFramesBound);
             // The Findings filled the log to within the smallest one's frames of the room kept back, so the End took
             // nearly all that room and a smaller reserve would have refused it.
             Assert.atLeast(written.length, ReportFramesBound - 256, `the log is ${String(written.length)} bytes`);
             const result = readReport(LogForm, written, { exit: 124 });
             Assert.equal(result.outcome, 'TimedOut');
-            Assert.count(result.objects, sink.writes.length - 1);
+            Assert.count(result.objects, memoryWriter.writes.length - 1);
             Assert.equal(result.objects.at(-1)?.object, largestEnd);
         },
     );
 
     Test.case('a report in a file is never refused for its size', function() {
-        const sink = new MemoryByteSink();
-        const writer = FileForm.newWriter(sink);
+        const memoryWriter = new MemorySynchronousByteWriter();
+        const writer = FileForm.newWriter(memoryWriter);
         for(const object of [beginObject, testsStartedObject, testsFailedObject, failureObject]) {
             writer.write(object);
         }
@@ -370,7 +370,7 @@ Test.group("a writer keeps a log's frames within 4 MiB", function() {
         }
         writer.write(largestEnd);
         writer.close();
-        const written = sink.bytes();
+        const written = memoryWriter.bytes();
         Assert.atLeast(written.length, ReportFramesBound, `the file is ${String(written.length)} bytes`);
         Assert.count(readReport(FileForm, written, { exit: 124 }).objects, 305);
     });
@@ -418,14 +418,14 @@ Test.table(
         { name: 'the 101st Failure in a file', object: failureObject, bound: 100, form: FileForm },
     ],
     function(_, row) {
-        const sink = new MemoryByteSink();
-        const writer = row.form.newWriter(sink);
+        const memoryWriter = new MemorySynchronousByteWriter();
+        const writer = row.form.newWriter(memoryWriter);
         writer.write(beginObject);
         writer.write(testsStartedObject);
         for(let index = 0; index < row.bound; index++) {
             writer.write(row.object);
         }
-        const written = sink.writes.length;
+        const written = memoryWriter.writes.length;
         const refusal = Assert.throws(function() {
             writer.write(row.object);
         });
@@ -434,6 +434,6 @@ Test.table(
         Assert.missing(refusal.field);
         Assert.equal(refusal.object, row.bound + 3);
         Assert.equal(refusal.early, row.bound + 2);
-        Assert.count(sink.writes, written);
+        Assert.count(memoryWriter.writes, written);
     },
 );

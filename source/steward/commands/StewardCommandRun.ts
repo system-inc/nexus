@@ -69,7 +69,7 @@ import type {
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 import { Process } from '@nexus/source/system/Process';
 import { oneLine } from '@nexus/source/text/String';
 import { commonDirectoryOf, gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
@@ -214,7 +214,7 @@ function openReport(
     output: LineGuard,
 ): { readonly writer: StewardReportWriter; readonly problem: undefined } | { readonly problem: string } {
     if(destination === undefined && environment.standardOutputIsTerminal) {
-        const keptBack: ByteSinkInterface = {
+        const keptBack: SynchronousByteWriterInterface = {
             write: function() {
                 // A person's terminal is kept from the report, which the writer still holds to the contract.
             },
@@ -231,9 +231,9 @@ function openReport(
             problem: `the report's file ${encodeJson(destination)} can't be written: ${fileSystemFailureCause(emptied)}`,
         };
     }
-    const file: ByteSinkInterface = {
+    const file: SynchronousByteWriterInterface = {
         write: function(bytes: Uint8Array): void {
-            // The writer takes a sink's throw as the report broken, and says it.
+            // The report's writer takes this writer's throw as the report broken, and says it.
             const appended = File.append(path, bytes);
             if(appended.outcome === 'Failure') {
                 throw new Error(fileSystemFailureCause(appended));

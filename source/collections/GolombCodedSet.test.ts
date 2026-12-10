@@ -7,10 +7,10 @@ import {
     golombRiceEncode,
 } from '@nexus/source/collections/GolombCodedSet';
 import { bytesToHex, byteView, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { BitReader } from '@nexus/source/encoding/bits/BitReader';
+import { BitWriter } from '@nexus/source/encoding/bits/BitWriter';
 import { sipHash24 } from '@nexus/source/encoding/hashing/SipHash';
 import { Assert } from '@nexus/source/errors/Assert';
-import { BitStreamReader } from '@nexus/source/streams/BitStreamReader';
-import { BitStreamWriter } from '@nexus/source/streams/BitStreamWriter';
 import { Test } from '@nexus/source/testing/Test';
 
 /*
@@ -40,31 +40,31 @@ const sipHashParameters = {
 };
 
 Test.case('bits are written and read most significant first, padded with zeros to a byte', function() {
-    const writer = new BitStreamWriter().writeBits(0b101, 3).writeBit(true);
+    const writer = new BitWriter().writeBits(0b101, 3).writeBit(true);
     Assert.equal(bytesToHex(writer.result()), 'b0');
-    const reader = new BitStreamReader(writer.result());
+    const reader = new BitReader(writer.result());
     Assert.equal(reader.readBits(3), 0b101);
     Assert.equal(reader.readBit(), true);
     Assert.equal(reader.remainingBits, 4);
     Assert.equal(reader.readBits(4), 0);
     Assert.throws(() => reader.readBit(), { name: 'RangeError' });
-    Assert.throws(() => new BitStreamWriter().writeBits(8, 3), { name: 'RangeError' });
+    Assert.throws(() => new BitWriter().writeBits(8, 3), { name: 'RangeError' });
 });
 
 Test.case('Golomb-Rice writes the quotient in unary and the remainder in P bits', function() {
     // With P = 2: 9 is quotient 2 ("110") and remainder 1 ("01"); 0 is "0" "00"; 3 is "0" "11".
-    const writer = new BitStreamWriter();
+    const writer = new BitWriter();
     for(const value of [9, 0, 3]) {
         golombRiceEncode(writer, value, 2);
     }
     // 11001 000 011, padded: 11001000 01100000.
     Assert.equal(bytesToHex(writer.result()), 'c860');
-    const reader = new BitStreamReader(writer.result());
+    const reader = new BitReader(writer.result());
     Assert.equal([golombRiceDecode(reader, 2), golombRiceDecode(reader, 2), golombRiceDecode(reader, 2)], [9, 0, 3]);
     // Values past 32 bits survive, since a filter's range can pass 2^32.
-    const large = new BitStreamWriter();
+    const large = new BitWriter();
     golombRiceEncode(large, 2 ** 40 + 5, 38);
-    Assert.equal(golombRiceDecode(new BitStreamReader(large.result()), 38), 2 ** 40 + 5);
+    Assert.equal(golombRiceDecode(new BitReader(large.result()), 38), 2 ** 40 + 5);
 });
 
 Test.case('a set of two placed items encodes their sorted differences, and matches only them', function() {

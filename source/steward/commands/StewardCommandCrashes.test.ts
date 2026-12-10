@@ -1,5 +1,5 @@
 // Holds the run to failing closed on what no step's own promise holds: a crash while a step runs fails that step, a
-// crash between steps fails the run, which still ends with its End; a sink a step hands a tool that throws is said,
+// crash between steps fails the run, which still ends with its End; a writer a step hands a tool that throws is said,
 // never thrown where no one hears it; and a deadline past the longest timer doesn't pass at once.
 
 // Dependencies - Nexus
@@ -26,7 +26,7 @@ import {
     stepOf,
     verifyProject,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
@@ -77,10 +77,10 @@ async function runWithCrashes(
     machine: MachineReaderInterface | undefined,
     ...steps: StepInterface[]
 ): Promise<{ readonly exit: number; readonly report: string[] }> {
-    const standardOutput = new MemoryByteSink();
+    const standardOutput = new MemorySynchronousByteWriter();
     const exit = await stewardCommandRun(verifyProject(...steps), ['verify'], {
         standardOutput,
-        standardError: new MemoryByteSink(),
+        standardError: new MemorySynchronousByteWriter(),
         variables: new Map(),
         workingDirectory: scratch.directory(),
         standardOutputIsTerminal: false,
@@ -150,9 +150,10 @@ Test.group('a crash', function() {
     });
 });
 
-Test.group('a sink a step hands a tool', function() {
-    // A sink that throws as the tool's output arrives would throw where no one hears it; runTool keeps the throw and,
-    // once the tool has ended, throws StewardCommandToolStopped saying it, so the step fails with the sink's own words.
+Test.group('a writer a step hands a tool', function() {
+    // A writer that throws as the tool's output arrives would throw where no one hears it; runTool keeps the throw and,
+    // once the tool has ended, throws StewardCommandToolStopped saying it, so the step fails with the writer's own
+    // words.
     Test.case('that throws is said once the tool ends', async function(testContext) {
         const fakeRun = testContext.fake(function(_: AbortSignal, command: ToolCommandInterface) {
             command.standardOutput.write(bytesOf('a report\n'));

@@ -1,11 +1,11 @@
 /*
- * BitStreamReader - the bits BitStreamWriter writes, read back most significant first, refusing to run
+ * A reader of bits packed into bytes: the bits BitWriter writes, read back most significant first, refusing to run
  * past the last byte.
  *
  * Pure, runtime neutral.
  */
 
-export class BitStreamReader {
+export class BitReader {
     private bitOffset = 0;
 
     constructor(private readonly source: Uint8Array) {}

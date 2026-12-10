@@ -17,7 +17,7 @@ import {
     readReport,
     writeReport,
 } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Test } from '@nexus/source/testing/Test';
 
 // What a streaming reader answered and heard, for a test to compare with the whole reader's answer.
@@ -44,16 +44,16 @@ function exampleLog(): Uint8Array {
         { type: 'StepEnded', name: 'Tests', phase: 'Test', outcome: 'Failed', seconds: 1 },
         { type: 'End', outcome: 'Failed', seconds: 2 },
     ];
-    const sink = new MemoryByteSink();
-    sink.write(utf8ToBytes(`starting the steward\r\n${'y'.repeat(FrameLineBound * 2)}\n`));
-    const writer = LogForm.newWriter(sink);
+    const memoryWriter = new MemorySynchronousByteWriter();
+    memoryWriter.write(utf8ToBytes(`starting the steward\r\n${'y'.repeat(FrameLineBound * 2)}\n`));
+    const writer = LogForm.newWriter(memoryWriter);
     for(const [index, object] of objects.entries()) {
         writer.write(object);
-        sink.write(utf8ToBytes(`compiling package ${String(index)}, ünïcode and all\n`));
+        memoryWriter.write(utf8ToBytes(`compiling package ${String(index)}, ünïcode and all\n`));
     }
     writer.close();
-    sink.write(utf8ToBytes('the steward is done'));
-    return sink.bytes();
+    memoryWriter.write(utf8ToBytes('the steward is done'));
+    return memoryWriter.bytes();
 }
 
 // The same log with the second piece of object 3 lost, so the reader refuses it partway through.

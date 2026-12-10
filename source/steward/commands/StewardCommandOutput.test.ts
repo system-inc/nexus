@@ -10,14 +10,14 @@ import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommand
 import { runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Process } from '@nexus/source/system/Process';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // A guard over one joined log, as a runner that reads both streams as one sees it.
-function joinedGuard(): { readonly log: MemoryByteSink; readonly guard: LineGuard } {
-    const log = new MemoryByteSink();
+function joinedGuard(): { readonly log: MemorySynchronousByteWriter; readonly guard: LineGuard } {
+    const log = new MemorySynchronousByteWriter();
     return { log, guard: new LineGuard(log, log) };
 }
 
@@ -67,7 +67,7 @@ Test.case('an empty write leaves where the line stands as it was', function() {
 Test.case(
     'a program a step ran that left half a line on each stream still leaves a joined log that reads whole',
     async function() {
-        const log = new MemoryByteSink();
+        const log = new MemorySynchronousByteWriter();
         const project = verifyProject(
             stepOf('Tests', 'Test', async function(context) {
                 await context.runTool({

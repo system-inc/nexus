@@ -29,14 +29,14 @@ import {
     typedObjects,
     writeReport,
 } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Test } from '@nexus/source/testing/Test';
 
 // A destination that keeps what it is written until its failingWrite'th write, which throws, as a closed pipe or
 // a full disk does.
-class FailingSink implements ByteSinkInterface {
-    readonly kept = new MemoryByteSink();
+class FailingWriter implements SynchronousByteWriterInterface {
+    readonly kept = new MemorySynchronousByteWriter();
     readonly failingWrite: number;
     writes = 0;
 
@@ -77,15 +77,18 @@ Test.table(
 // An object is on the log before the next is given, so a runner can tell people about it while the steward still
 // runs, and the end line waits for close.
 Test.case('the writer writes each object as it is given', function() {
-    const sink = new MemoryByteSink();
-    const writer = LogForm.newWriter(sink);
+    const memoryWriter = new MemorySynchronousByteWriter();
+    const writer = LogForm.newWriter(memoryWriter);
     writer.write({ type: 'Begin', command: 'Verify', project: 'example' });
-    Assert.equal(sink.text().startsWith('steward-report: 1 1/1 '), true);
-    Assert.true(!sink.text().includes(EndLinePrefix), `the end line was written before close:\n${sink.text()}`);
+    Assert.equal(memoryWriter.text().startsWith('steward-report: 1 1/1 '), true);
+    Assert.true(
+        !memoryWriter.text().includes(EndLinePrefix),
+        `the end line was written before close:\n${memoryWriter.text()}`,
+    );
     writer.write({ type: 'StepStarted', name: 'Tests', phase: 'Test' });
-    Assert.equal(sink.text().split('\n').length - 1, 2);
+    Assert.equal(memoryWriter.text().split('\n').length - 1, 2);
     writer.close();
-    Assert.equal(sink.text().split('\n').at(-2)?.startsWith(`${EndLinePrefix} 2 `), true);
+    Assert.equal(memoryWriter.text().split('\n').at(-2)?.startsWith(`${EndLinePrefix} 2 `), true);
 });
 
 // An object too long for one frame line travels as several, each line within the bound, and reads back whole.
@@ -132,8 +135,8 @@ Test.case('the writer refuses an object past its pieces on a log only', function
         metrics: [],
         events: [],
     };
-    const sink = new MemoryByteSink();
-    const writer = LogForm.newWriter(sink);
+    const memoryWriter = new MemorySynchronousByteWriter();
+    const writer = LogForm.newWriter(memoryWriter);
     writer.write(explain);
     const refusal = Assert.throws(function() {
         writer.write(declaration);
@@ -142,7 +145,7 @@ Test.case('the writer refuses an object past its pieces on a log only', function
     Assert.equal(refusal.reason, 'ObjectTooLarge');
     Assert.equal(refusal.object, 2);
     Assert.missing(refusal.field);
-    Assert.count(sink.writes, 1);
+    Assert.count(memoryWriter.writes, 1);
 
     const read = typedObjects(readReport(FileForm, writeReport(FileForm, [explain, declaration]), { exit: 0 }))[1];
     Assert.equal(read?.type === 'Declaration' ? read.inputs.length : 0, 2400);
@@ -740,12 +743,12 @@ Test.table(
         },
     ],
     function(_, row: RefusedRowInterface) {
-        const sink = new MemoryByteSink();
-        const writer = row.form.newWriter(sink);
+        const memoryWriter = new MemorySynchronousByteWriter();
+        const writer = row.form.newWriter(memoryWriter);
         for(const object of row.refused.before) {
             writer.write(object);
         }
-        const written = sink.writes.length;
+        const written = memoryWriter.writes.length;
         const refusal = Assert.throws(function() {
             writer.write(row.refused.object);
         });
@@ -755,12 +758,12 @@ Test.table(
         Assert.equal(refusal.object, row.refused.before.length + 1);
         Assert.equal(refusal.line, 0);
         Assert.equal(refusal.early, row.refused.before.length);
-        Assert.count(sink.writes, written);
+        Assert.count(memoryWriter.writes, written);
         if(row.refused.before.length === 0) {
             return;
         }
         writer.close();
-        const result = row.form.read(sink.bytes(), {});
+        const result = row.form.read(memoryWriter.bytes(), {});
         Assert.equal(result.answer, 'Read', result.answer === 'Refused' ? result.refusal.message : '');
         Assert.count(result.objects, row.refused.before.length);
     },
@@ -774,8 +777,8 @@ Test.table(
         { name: 'a file', form: FileForm },
     ],
     function(_, row) {
-        const sink = new MemoryByteSink();
-        const writer = row.form.newWriter(sink);
+        const memoryWriter = new MemorySynchronousByteWriter();
+        const writer = row.form.newWriter(memoryWriter);
         const ended: StewardReportObjectType = {
             type: 'StepEnded',
             name: 'Tests',
@@ -794,7 +797,7 @@ Test.table(
         writer.write(ended);
         writer.write({ type: 'End', outcome: 'Passed', seconds: 2 });
         writer.close();
-        const result = readReport(row.form, sink.bytes(), { exit: 0 });
+        const result = readReport(row.form, memoryWriter.bytes(), { exit: 0 });
         Assert.equal(result.outcome, 'Passed');
         Assert.equal(result.notes, []);
         Assert.equal(
@@ -816,8 +819,8 @@ Test.table(
         { name: 'a file', form: FileForm },
     ],
     function(_, row) {
-        const sink = new MemoryByteSink();
-        const writer = row.form.newWriter(sink);
+        const memoryWriter = new MemorySynchronousByteWriter();
+        const writer = row.form.newWriter(memoryWriter);
         const empty = Assert.throws(function() {
             writer.close();
         });
@@ -826,11 +829,11 @@ Test.table(
         Assert.equal(empty.object, 0);
         Assert.missing(empty.field);
         Assert.equal(empty.early, 0);
-        Assert.count(sink.writes, 0);
+        Assert.count(memoryWriter.writes, 0);
 
         writer.write(begin);
         writer.close();
-        const written = sink.writes.length;
+        const written = memoryWriter.writes.length;
         Assert.instanceOf(
             Assert.throws(function() {
                 writer.write({ type: 'End', outcome: 'Passed', seconds: 0 });
@@ -845,9 +848,9 @@ Test.table(
             StewardReportWriterClosed,
             'a second close did not answer WriterClosed',
         );
-        Assert.count(sink.writes, written);
+        Assert.count(memoryWriter.writes, written);
 
-        const result = readReport(row.form, sink.bytes(), { exit: 0 });
+        const result = readReport(row.form, memoryWriter.bytes(), { exit: 0 });
         Assert.equal(result.outcome, 'Failed');
         Assert.equal(result.notes, [{ kind: 'EndMissing' }]);
     },
@@ -863,8 +866,8 @@ Test.group('a destination that throws breaks the writer', function() {
             { name: 'a file', form: FileForm },
         ],
         function(_, row) {
-            const sink = new FailingSink(2);
-            const writer = row.form.newWriter(sink);
+            const failingWriter = new FailingWriter(2);
+            const writer = row.form.newWriter(failingWriter);
             writer.write(begin);
             const broken = Assert.throws(function() {
                 writer.write(started);
@@ -883,13 +886,13 @@ Test.group('a destination that throws breaks the writer', function() {
                 }),
                 broken,
             );
-            Assert.equal(sink.writes, 2);
+            Assert.equal(failingWriter.writes, 2);
         },
     );
 
     Test.case('writing the end line', function() {
-        const sink = new FailingSink(2);
-        const writer = LogForm.newWriter(sink);
+        const failingWriter = new FailingWriter(2);
+        const writer = LogForm.newWriter(failingWriter);
         writer.write(begin);
         const broken = Assert.throws(function() {
             writer.close();
@@ -903,7 +906,7 @@ Test.group('a destination that throws breaks the writer', function() {
             broken,
         );
         // Without its end line the log keeps nothing.
-        const result = LogForm.read(sink.kept.bytes(), {});
+        const result = LogForm.read(failingWriter.kept.bytes(), {});
         Assert.equal(result.answer === 'Refused' ? result.refusal.reason : result.answer, 'EndLineMissing');
     });
 });

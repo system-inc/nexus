@@ -6,7 +6,7 @@ import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import { Program } from '@nexus/source/system/Program';
 import { compareCodePoints } from '@nexus/source/text/String';
@@ -25,7 +25,7 @@ export const DefaultHeldOutputBoundMilliseconds = 10000;
 export interface ToolExitInterface {
     // The code it exited with: 0, another code, or -1 when a signal stopped it.
     readonly code: number;
-    // Settles once nothing more of the program's output will be written to the command's sinks. Absent means it has
+    // Settles once nothing more of the program's output will be written to the command's writers. Absent means it has
     // ended already, as it has for a runner that answers only once all of it is read.
     readonly outputEnded?: Promise<void>;
     // Gives up on output still held open: what is still being read stops, and outputEnded then settles promptly.
@@ -48,9 +48,9 @@ export interface ToolCommandInterface {
     // What the program reads on its standard input, empty when the Tool gives none, so a program never reads the
     // steward's own standard input.
     readonly standardInput: Uint8Array;
-    // Take what the program writes on each stream. They may be the same sink.
-    readonly standardOutput: ByteSinkInterface;
-    readonly standardError: ByteSinkInterface;
+    // Take what the program writes on each stream. They may be the same writer.
+    readonly standardOutput: SynchronousByteWriterInterface;
+    readonly standardError: SynchronousByteWriterInterface;
 }
 
 // How a run starts outside programs for its steps. fromProcess wires the real ones; a test hands fakes, so no test
@@ -87,7 +87,7 @@ export interface ToolInterface {
     // When set, takes what the tool writes on standard output, whole and as written, for a step that reads it, such as
     // one that parses a tool's report. The result's output then keeps standard error alone. Unset, both streams go to
     // the output.
-    readonly standardOutput?: ByteSinkInterface;
+    readonly standardOutput?: SynchronousByteWriterInterface;
     // What the tool reads on its standard input. Absent is none: the tool reads an empty input, never the steward's
     // own.
     readonly standardInput?: Uint8Array;
@@ -242,7 +242,7 @@ export function toolDirectory(workingDirectory: string, tool: ToolInterface): st
  * Runs one program through Program, with the command's variables and none of the process's own, and answers
  * once it exits. When signal is aborted, the child process its own spawn returned is stopped with `SIGKILL`, a kill
  * the program can't trap, as Go's exec stops one, and nothing else: what the program started is never signalled. The
- * two output streams are read apart and handed on as each arrives, so when both go to one sink, the words keep their
+ * two output streams are read apart and handed on as each arrives, so when both go to one writer, the words keep their
  * order within a stream and arrive between streams as they come.
  */
 export async function runToolCommand(signal: AbortSignal, command: ToolCommandInterface): Promise<ToolExitInterface> {

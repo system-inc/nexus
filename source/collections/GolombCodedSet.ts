@@ -22,11 +22,11 @@
 
 // Dependencies - Nexus
 import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
-import { BitStreamReader } from '@nexus/source/streams/BitStreamReader';
-import { BitStreamWriter } from '@nexus/source/streams/BitStreamWriter';
+import { BitReader } from '@nexus/source/encoding/bits/BitReader';
+import { BitWriter } from '@nexus/source/encoding/bits/BitWriter';
 
 // `BIP-158`'s golomb_encode: value's quotient by 2^riceParameter in unary, then its remainder in riceParameter bits.
-export function golombRiceEncode(writer: BitStreamWriter, value: number, riceParameter: number): void {
+export function golombRiceEncode(writer: BitWriter, value: number, riceParameter: number): void {
     const divisor = 2 ** riceParameter;
     const quotient = Math.floor(value / divisor);
     for(let index = 0; index < quotient; index++) {
@@ -37,7 +37,7 @@ export function golombRiceEncode(writer: BitStreamWriter, value: number, ricePar
 }
 
 // `BIP-158`'s golomb_decode, the inverse of golombRiceEncode.
-export function golombRiceDecode(reader: BitStreamReader, riceParameter: number): number {
+export function golombRiceDecode(reader: BitReader, riceParameter: number): number {
     let quotient = 0;
     while(reader.readBit()) {
         quotient++;
@@ -111,7 +111,7 @@ export function golombCodedSetBuild(
         distinct.set(bytesToHex(item), item);
     }
     const itemCount = distinct.size;
-    const writer = new BitStreamWriter();
+    const writer = new BitWriter();
     let previous = 0;
     for(const value of sortedHashes([...distinct.values()], hashRange(itemCount, parameters), parameters)) {
         golombRiceEncode(writer, value - previous, parameters.riceParameter);
@@ -134,7 +134,7 @@ export function golombCodedSetMatchAny(
         return false;
     }
     const targets = sortedHashes(items, hashRange(set.itemCount, parameters), parameters);
-    const reader = new BitStreamReader(set.encoded);
+    const reader = new BitReader(set.encoded);
     let targetIndex = 0;
     let value = 0;
     for(let index = 0; index < set.itemCount; index++) {

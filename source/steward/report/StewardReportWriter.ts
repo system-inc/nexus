@@ -13,7 +13,7 @@ import { MessageBound, plainProblem, ReportFramesBound } from '@nexus/source/ste
 import { StewardReportState } from '@nexus/source/steward/report/StewardReportState';
 import { StewardReportWriterBroken } from '@nexus/source/steward/report/StewardReportWriterBroken';
 import { StewardReportWriterClosed } from '@nexus/source/steward/report/StewardReportWriterClosed';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 
 // The longest frame line, under every runner's line cut found so far.
 export const FrameLineBound = 16384;
@@ -79,7 +79,7 @@ export const LargestEndFrameBytes = largestEndFrameBytes();
 export const LargestEndLineBytes = `${EndLinePrefix} ${String(LargestObjectNumber)} ${'0'.repeat(64)}\n`.length;
 
 export class StewardReportWriter {
-    readonly destination: ByteSinkInterface;
+    readonly destination: SynchronousByteWriterInterface;
     // True for a log, where objects travel as frames and the report closes with an end line.
     readonly framed: boolean;
     readonly state = new StewardReportState(undefined);
@@ -91,18 +91,18 @@ export class StewardReportWriter {
     roots: readonly string[] = [];
     broken: StewardReportWriterBroken | undefined = undefined;
 
-    private constructor(destination: ByteSinkInterface, framed: boolean) {
+    private constructor(destination: SynchronousByteWriterInterface, framed: boolean) {
         this.destination = destination;
         this.framed = framed;
     }
 
     // Writes a report framed onto a runner's log, among whatever else the steward prints there.
-    static toLog(destination: ByteSinkInterface): StewardReportWriter {
+    static toLog(destination: SynchronousByteWriterInterface): StewardReportWriter {
         return new StewardReportWriter(destination, true);
     }
 
     // Writes a report as plain JSON lines, one object a line, as `--report <path>` asks.
-    static toFile(destination: ByteSinkInterface): StewardReportWriter {
+    static toFile(destination: SynchronousByteWriterInterface): StewardReportWriter {
         return new StewardReportWriter(destination, false);
     }
 

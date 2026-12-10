@@ -9,15 +9,15 @@ import type { StewardReportObjectType } from '@nexus/source/steward/report/Stewa
 import type { ReadOptions, ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 
 export const ExampleCommit = '0123456789abcdef0123456789abcdef01234567';
 
 // One of a report's two destinations, so each test can hold both to the same rule.
 export interface ReportFormInterface {
     readonly name: 'Log' | 'File';
-    readonly newWriter: (destination: ByteSinkInterface) => StewardReportWriter;
+    readonly newWriter: (destination: SynchronousByteWriterInterface) => StewardReportWriter;
     readonly read: (bytes: Uint8Array, options: ReadOptions) => ReadResultType;
 }
 
@@ -45,14 +45,14 @@ export function writeReport(
     objects: readonly StewardReportObjectType[],
     roots: readonly string[] = [],
 ): Uint8Array {
-    const sink = new MemoryByteSink();
-    const writer = form.newWriter(sink);
+    const memoryWriter = new MemorySynchronousByteWriter();
+    const writer = form.newWriter(memoryWriter);
     writer.setRoots(roots);
     for(const object of objects) {
         writer.write(object);
     }
     writer.close();
-    return sink.bytes();
+    return memoryWriter.bytes();
 }
 
 // Reads a report of the form, failing the test unless it reads.

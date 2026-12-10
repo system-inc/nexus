@@ -18,7 +18,7 @@ import type {
 } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { CommandType as ReportCommand } from '@nexus/source/steward/report/StewardReportObjects';
 import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 
 // The flags Run itself reads. A project's flag may not take one of their names.
 export const FlagReport = 'report';
@@ -312,7 +312,7 @@ function capitalized(text: string): string {
 
 // Says what each command the project holds does, or what one command does and every flag it takes.
 export function writeHelp(
-    destination: ByteSinkInterface,
+    destination: SynchronousByteWriterInterface,
     project: ProjectInterface,
     parsed: InvocationInterface,
 ): void {

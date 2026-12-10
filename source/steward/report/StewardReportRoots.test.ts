@@ -8,7 +8,7 @@ import type { StewardReportObjectType } from '@nexus/source/steward/report/Stewa
 import { Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { FileForm, LogForm, readReport, typedObjects } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { Test } from '@nexus/source/testing/Test';
 
 const root = '/work/project';
@@ -145,14 +145,14 @@ Test.table(
         { name: 'a file', form: FileForm },
     ],
     function(_, row) {
-        const sink = new MemoryByteSink();
-        const writer = row.form.newWriter(sink);
+        const memoryWriter = new MemorySynchronousByteWriter();
+        const writer = row.form.newWriter(memoryWriter);
         writer.setRoots([root, resolved]);
         for(const object of objects) {
             writer.write(object);
         }
         writer.close();
-        const read = typedObjects(readReport(row.form, sink.bytes(), { exit: 1 }));
+        const read = typedObjects(readReport(row.form, memoryWriter.bytes(), { exit: 1 }));
         const unit = read[2];
         const finding = read[3];
         const failure = read[4];
@@ -177,7 +177,7 @@ Test.table(
         Assert.equal(event.fields[0]?.value, 'out.txt');
         // A file's text is the objects themselves, so no path under the root may be left anywhere in it.
         if(row.form === FileForm) {
-            const text = sink.text();
+            const text = memoryWriter.text();
             Assert.true(!text.includes(`${root}/`), `the file still holds ${root}/:\n${text}`);
         }
     },
@@ -192,7 +192,7 @@ Test.table(
         { name: 'a file', form: FileForm },
     ],
     function(_, row) {
-        const writer = row.form.newWriter(new MemoryByteSink());
+        const writer = row.form.newWriter(new MemorySynchronousByteWriter());
         writer.setRoots([root]);
         writer.write({ type: 'Begin', command: 'Verify', project: 'example' });
         writer.write({ type: 'StepStarted', name: 'Tests', phase: 'Test' });

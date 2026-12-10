@@ -19,7 +19,7 @@ import type { PhaseType } from '@nexus/source/steward/report/StewardReportObject
 import type { ReadObjectInterface } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { ReadReportType } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { MemorySynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/MemorySynchronousByteWriter';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
@@ -55,8 +55,8 @@ export interface RanInterface {
 
 // Runs a project through run with an Environment built by hand, never the real process's.
 export async function runCommand(project: ProjectInterface, given: SetupInterface): Promise<RanInterface> {
-    const standardOutput = new MemoryByteSink();
-    const standardError = new MemoryByteSink();
+    const standardOutput = new MemorySynchronousByteWriter();
+    const standardError = new MemorySynchronousByteWriter();
     const exit = await stewardCommandRun(project, given.arguments, {
         standardOutput,
         standardError,

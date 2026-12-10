@@ -1,122 +1,18 @@
 // Dependencies - Nexus
 import { arrayFromLength } from '@nexus/source/collections/Array';
 import { noOperation } from '@nexus/source/coordination/Function';
-import { bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import {
-    readableStreamToBase64,
-    transformBytesToJson,
-    transformJsonToBytes,
-} from '@nexus/source/streams/StreamTransforms';
+import { readLengthPrefixedJson, writeLengthPrefixedJson } from '@nexus/source/streams/LengthPrefixedJson';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 
-Test.group('StreamTransforms', function() {
-    Test.group('readableStreamToBase64', function() {
-        Test.case('converts empty stream to empty base64 string', async function() {
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.close();
-                },
-            });
-
-            const result = await readableStreamToBase64(stream);
-            Assert.equal(result, '');
-        });
-
-        Test.case('converts simple text stream to base64', async function() {
-            const testData = 'Hello, World!';
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.enqueue(utf8ToBytes(testData));
-                    controller.close();
-                },
-            });
-
-            const result = await readableStreamToBase64(stream);
-            const expected = bytesToBase64(utf8ToBytes(testData));
-            Assert.equal(result, expected);
-        });
-
-        Test.case('handles stream with multiple chunks', async function() {
-            const chunks = ['Hello', ', ', 'World', '!'];
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    chunks.forEach(function(chunk) {
-                        controller.enqueue(utf8ToBytes(chunk));
-                    });
-                    controller.close();
-                },
-            });
-
-            const result = await readableStreamToBase64(stream);
-            const expected = bytesToBase64(utf8ToBytes(chunks.join('')));
-            Assert.equal(result, expected);
-        });
-
-        Test.case('handles binary data stream', async function() {
-            const binaryData = new Uint8Array([0, 1, 2, 3, 255, 254, 253]);
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.enqueue(binaryData);
-                    controller.close();
-                },
-            });
-
-            const result = await readableStreamToBase64(stream);
-            const expected = bytesToBase64(binaryData);
-            Assert.equal(result, expected);
-        });
-
-        Test.case('handles large data stream', async function() {
-            const largeData = new Uint8Array(10000).fill(42);
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    // Split into multiple chunks
-                    for(let chunkStartIndex = 0; chunkStartIndex < largeData.length; chunkStartIndex += 1000) {
-                        controller.enqueue(largeData.slice(chunkStartIndex, chunkStartIndex + 1000));
-                    }
-                    controller.close();
-                },
-            });
-
-            const result = await readableStreamToBase64(stream);
-            const expected = bytesToBase64(largeData);
-            Assert.equal(result, expected);
-        });
-
-        Test.case('handles stream with mixed chunk sizes', async function() {
-            const data1 = new Uint8Array([1, 2]);
-            const data2 = new Uint8Array([3, 4, 5, 6, 7]);
-            const data3 = new Uint8Array([8]);
-            const data4 = new Uint8Array([9, 10, 11, 12]);
-
-            const stream = new ReadableStream<Uint8Array>({
-                start(controller) {
-                    controller.enqueue(data1);
-                    controller.enqueue(data2);
-                    controller.enqueue(data3);
-                    controller.enqueue(data4);
-                    controller.close();
-                },
-            });
-
-            const result = await readableStreamToBase64(stream);
-            const combined = new Uint8Array(12);
-            combined.set(data1, 0);
-            combined.set(data2, 2);
-            combined.set(data3, 7);
-            combined.set(data4, 8);
-            const expected = bytesToBase64(combined);
-            Assert.equal(result, expected);
-        });
-    });
-
-    Test.group('transformJsonToBytes', function() {
+Test.group('LengthPrefixedJson', function() {
+    Test.group('writeLengthPrefixedJson', function() {
         Test.case('transforms simple JSON object to bytes with length prefix', async function() {
             const input = { message: 'hello' };
-            const transform = transformJsonToBytes<typeof input>();
+            const transform = writeLengthPrefixedJson<typeof input>();
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -149,7 +45,7 @@ Test.group('StreamTransforms', function() {
                 { id: 2, name: 'Bob' },
                 { id: 3, name: 'Charlie' },
             ];
-            const transform = transformJsonToBytes<(typeof inputs)[0]>();
+            const transform = writeLengthPrefixedJson<(typeof inputs)[0]>();
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -195,7 +91,7 @@ Test.group('StreamTransforms', function() {
                 },
                 data: [1, 2, 3, { nested: 'value' }],
             };
-            const transform = transformJsonToBytes<typeof input>();
+            const transform = writeLengthPrefixedJson<typeof input>();
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -223,7 +119,7 @@ Test.group('StreamTransforms', function() {
 
         Test.case('handles empty objects and arrays', async function() {
             const inputs = [{}, [], { empty: {} }, { emptyArray: [] }];
-            const transform = transformJsonToBytes<Record<string, unknown> | unknown[]>();
+            const transform = writeLengthPrefixedJson<Record<string, unknown> | unknown[]>();
 
             const readable = new ReadableStream({
                 start(controller) {
@@ -254,9 +150,52 @@ Test.group('StreamTransforms', function() {
 
             Assert.equal(result, expected);
         });
+
+        Test.case('counts the bytes of the UTF-8 JSON, not its characters', async function() {
+            const readable = new ReadableStream<string>({
+                start(controller) {
+                    controller.enqueue('naïve ✓');
+                    controller.close();
+                },
+            });
+
+            const reader = readable.pipeThrough(writeLengthPrefixedJson<string>()).getReader();
+            const chunks: Uint8Array[] = [];
+            while(true) {
+                const { done, value } = await reader.read();
+                if(done) break;
+                chunks.push(value);
+            }
+
+            // Nine characters with their quotes, twelve bytes, since ï takes two and ✓ three.
+            Assert.equal(chunks.map((chunk) => bytesToUtf8(chunk)).join(''), '12:"naïve ✓"');
+        });
+
+        Test.table(
+            'errors the stream for a value with no JSON representation, writing no frame',
+            [
+                { name: 'undefined', value: undefined },
+                { name: 'a function', value: noOperation },
+            ],
+            async function(testContext, row) {
+                const readable = new ReadableStream<unknown>({
+                    start(controller) {
+                        controller.enqueue(row.value);
+                        controller.close();
+                    },
+                });
+
+                const reader = readable.pipeThrough(writeLengthPrefixedJson<unknown>()).getReader();
+
+                await Assert.rejects(reader.read(), {
+                    name: 'TypeError',
+                    message: 'the value has no JSON representation',
+                });
+            },
+        );
     });
 
-    Test.group('transformBytesToJson', function() {
+    Test.group('readLengthPrefixedJson', function() {
         Test.case('transforms bytes back to JSON object', async function() {
             const originalData = { message: 'hello world' };
             const jsonString = encodeJson(originalData);
@@ -272,7 +211,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -306,7 +245,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -317,7 +256,7 @@ Test.group('StreamTransforms', function() {
                 results.push(value);
             }
 
-            Assert.equal(results, objects);
+            Assert.equal<readonly unknown[]>(results, objects);
         });
 
         Test.case('handles fragmented data across multiple chunks', async function() {
@@ -343,7 +282,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -375,7 +314,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -395,7 +334,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -413,7 +352,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -434,7 +373,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -461,8 +400,8 @@ Test.group('StreamTransforms', function() {
             });
 
             // Transform through JSON -> bytes -> JSON
-            const jsonToBytes = transformJsonToBytes<(typeof originalData)[0]>();
-            const bytesToJson = transformBytesToJson();
+            const jsonToBytes = writeLengthPrefixedJson<(typeof originalData)[0]>();
+            const bytesToJson = readLengthPrefixedJson();
 
             const transformed = readable.pipeThrough(jsonToBytes).pipeThrough(bytesToJson);
 
@@ -475,7 +414,7 @@ Test.group('StreamTransforms', function() {
                 results.push(value);
             }
 
-            Assert.equal(results, originalData);
+            Assert.equal<readonly unknown[]>(results, originalData);
         });
 
         Test.case('handles complex nested objects in round-trip', async function() {
@@ -508,8 +447,8 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const jsonToBytes = transformJsonToBytes<typeof originalData>();
-            const bytesToJson = transformBytesToJson();
+            const jsonToBytes = writeLengthPrefixedJson<typeof originalData>();
+            const bytesToJson = readLengthPrefixedJson();
 
             const transformed = readable.pipeThrough(jsonToBytes).pipeThrough(bytesToJson);
 
@@ -542,8 +481,8 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const jsonToBytes = transformJsonToBytes<typeof largeObject>();
-            const bytesToJson = transformBytesToJson();
+            const jsonToBytes = writeLengthPrefixedJson<typeof largeObject>();
+            const bytesToJson = readLengthPrefixedJson();
 
             const transformed = readable.pipeThrough(jsonToBytes).pipeThrough(bytesToJson);
 
@@ -567,7 +506,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -585,7 +524,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson();
+            const transform = readLengthPrefixedJson();
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 
@@ -607,7 +546,7 @@ Test.group('StreamTransforms', function() {
                 },
             });
 
-            const transform = transformBytesToJson(writeLeftOver);
+            const transform = readLengthPrefixedJson(writeLeftOver);
             const transformed = readable.pipeThrough(transform);
             const reader = transformed.getReader();
 

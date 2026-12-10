@@ -17,7 +17,7 @@ import type {
     PhaseType,
     StewardDeclaredEventInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 
 // How a step says it ended when it returns: Passed, or Replayed when its verdict was read from a kept one whose every
@@ -129,8 +129,8 @@ export interface CrashWatchInterface {
 // Everything Run reads from the process it runs in. fromProcess reads it from the real process; a test builds one by
 // hand, so nothing in this library touches the real process's variables, streams or clock.
 export interface StewardEnvironmentInterface {
-    readonly standardOutput: ByteSinkInterface;
-    readonly standardError: ByteSinkInterface;
+    readonly standardOutput: SynchronousByteWriterInterface;
+    readonly standardError: SynchronousByteWriterInterface;
     // The process's environment variables, each name to its value.
     readonly variables: ReadonlyMap<string, string>;
     // The arguments node itself was started with, before the steward's own entry, such as `--import tsx`: how the

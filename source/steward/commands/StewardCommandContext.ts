@@ -50,9 +50,9 @@ import type {
     UnitEndedInterface,
 } from '@nexus/source/steward/report/StewardReportObjects';
 import type { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
-import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { GuardedByteSink } from '@nexus/source/streams/GuardedByteSink';
+import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 import { TailBuffer } from '@nexus/source/streams/TailBuffer';
+import { GuardedSynchronousByteWriter } from '@nexus/source/streams/synchronous-byte-writer/GuardedSynchronousByteWriter';
 import { isFileName, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
 
@@ -150,8 +150,8 @@ export class StewardCommandContext {
     // path.
     readonly workingDirectory: string;
     // For a person reading the log, and for what the step's tools say.
-    readonly standardOutput: ByteSinkInterface;
-    readonly standardError: ByteSinkInterface;
+    readonly standardOutput: SynchronousByteWriterInterface;
+    readonly standardError: SynchronousByteWriterInterface;
     readonly step: StepInterface;
     readonly run: RunStateInterface;
     ended = false;
@@ -168,7 +168,7 @@ export class StewardCommandContext {
         signal: AbortSignal,
         step: StepInterface,
         run: RunStateInterface,
-        standardOutput: ByteSinkInterface,
+        standardOutput: SynchronousByteWriterInterface,
         installing?: string,
     ) {
         this.signal = signal;
@@ -673,10 +673,10 @@ export class StewardCommandContext {
 
         const kept = new TailBuffer(ToolOutputKept);
         const said = new StewardCommandRootLines(this.run.roots, kept, this.standardError);
-        // A sink the step hands in may throw, and a runner writes to it as the tool's output arrives, where a throw would
-        // reach no one; the first throw is kept and said once the tool has ended.
-        const output = new GuardedByteSink(tool.standardOutput ?? said);
-        const errors = new GuardedByteSink(said);
+        // A writer the step hands in may throw, and a runner writes to it as the tool's output arrives, where a throw
+        // would reach no one; the first throw is kept and said once the tool has ended.
+        const output = new GuardedSynchronousByteWriter(tool.standardOutput ?? said);
+        const errors = new GuardedSynchronousByteWriter(said);
         // The tool runs under the step's signal, stopped early too when the step's own stop is aborted.
         const stopTool = new AbortController();
         const stopWithStep = (): void => {
@@ -741,11 +741,11 @@ export class StewardCommandContext {
         if(stopTool.signal.aborted) {
             throw new StewardCommandToolStopped(stopTool.signal.reason, result);
         }
-        const sinkFailure = output.failure ?? errors.failure;
-        if(sinkFailure !== undefined) {
+        const writerFailure = output.failure ?? errors.failure;
+        if(writerFailure !== undefined) {
             throw new StewardCommandToolStopped(
-                new Error(`${tool.name}'s output couldn't be handed on: ${errorMessage(sinkFailure.thrown)}`, {
-                    cause: sinkFailure.thrown,
+                new Error(`${tool.name}'s output couldn't be handed on: ${errorMessage(writerFailure.thrown)}`, {
+                    cause: writerFailure.thrown,
                 }),
                 result,
             );
