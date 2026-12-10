@@ -13,9 +13,9 @@ import { bytesToBase64, utf8ByteLength } from '@nexus/source/encoding/ByteEncodi
 import { hash } from '@nexus/source/encoding/hashing/Hash';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
 import { socketFailure, type SocketFailureInterface } from '@nexus/source/protocols/SocketFailure';
-import { randomBytes, type RandomByteSourceType } from '@nexus/source/security/Random';
+import { Random, type RandomByteSourceType } from '@nexus/source/security/Random';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // The GUID section 1.3 joins to the key before hashing it, the same for every WebSocket.
 const acceptGuid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -48,7 +48,7 @@ export type WebSocketUpgradeAnswerType =
 // The Sec-WebSocket-Key of a client's request: sixteen random bytes in base64, a nonce, drawn from the source given or
 // the platform's cryptographic source, never the random in effect.
 export function webSocketKey(drawBytes: RandomByteSourceType = NativeRandom.fillBytes): string {
-    return bytesToBase64(randomBytes(16, drawBytes));
+    return bytesToBase64(Random.bytes(16, drawBytes));
 }
 
 // The Sec-WebSocket-Accept a server answers a key with: the SHA-1 of the key and the GUID, in base64, section 4.2.2.
@@ -270,10 +270,7 @@ export async function readWebSocketHttpHead(
             ...(deadlineInMilliseconds === undefined
                 ? {}
                 : {
-                      timeoutInMilliseconds: Math.max(
-                          0,
-                          deadlineInMilliseconds - currentClock().elapsedInMilliseconds(),
-                      ),
+                      timeoutInMilliseconds: Math.max(0, deadlineInMilliseconds - Clock.elapsedInMilliseconds()),
                   }),
         });
         if(read.outcome === 'Failure') {

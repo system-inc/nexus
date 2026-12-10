@@ -30,7 +30,7 @@ import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 const scratch = new Scratch('steward-crashes-');
@@ -104,7 +104,7 @@ Test.group('a crash', function() {
             crashes,
             undefined,
             stepOf('Tests', 'Test', function(): Promise<StepVerdictType | undefined> {
-                currentClock().schedule(function() {
+                Clock.schedule(function() {
                     crashes.crash(new Error('a timer threw'));
                 }, 1);
                 return new Promise(function() {

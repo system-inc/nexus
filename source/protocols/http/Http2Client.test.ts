@@ -20,7 +20,7 @@ import { requestFailure } from '@nexus/source/protocols/http/HttpRequest';
 import { NativeHttp2Client } from '@nexus/source/protocols/http/http2-client/NativeHttp2Client';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // How many requests to /together the server holds before it answers them all, so each answer proves the rest were
 // open on the connection at the same time.
@@ -81,7 +81,7 @@ function answerer(): (stream: NodeHttp2.ServerHttp2Stream, headers: NodeHttp2.In
                 // Eleven bytes in two pieces with no declared length, so only counting can bound it.
                 stream.respond({ ':status': 200 });
                 stream.write('01234');
-                currentClock().schedule(function() {
+                Clock.schedule(function() {
                     stream.end('56789!');
                 }, 10);
                 return;
@@ -276,7 +276,7 @@ Test.group('connect', function() {
             stop: stop.signal,
             timeoutInMilliseconds: 5_000,
         });
-        currentClock().schedule(function() {
+        Clock.schedule(function() {
             stop.abort();
         }, 50);
         Assert.has(await connecting, { outcome: 'Failure', failure: 'Stopped' });
@@ -373,7 +373,7 @@ Test.group('requestText', function() {
             const connection = await connectTo(testContext, served);
             const stop = new AbortController();
             const asking = connection.requestText('/silent', { stop: stop.signal, timeoutInMilliseconds: 5_000 });
-            currentClock().schedule(function() {
+            Clock.schedule(function() {
                 stop.abort(new Error('the caller gave up'));
             }, 50);
             const result = await asking;

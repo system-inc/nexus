@@ -1,5 +1,5 @@
 /*
- * Holds the Process doors to this process's own answers, and to a stand-in's under runWithProcess. exitProcessWithError
+ * Holds the Process doors to this process's own answers, and to a stand-in's under runWithProcess. Process.exitWithError
  * is held to what it prints and where, run in a child so its exit ends the child alone.
  */
 
@@ -8,18 +8,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import {
-    changeProcessWorkingDirectory,
-    currentProcess,
-    isProcessEntryPoint,
-    isProcessRunning,
-    processEnvironmentVariable,
-    processEnvironmentVariables,
-    type ProcessInterface,
-    processWorkingDirectory,
-    runWithProcess,
-    setProcessEnvironmentVariable,
-} from '@nexus/source/system/Process';
+import { currentProcess, Process, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
@@ -47,8 +36,8 @@ function refusingScript(directory: string): string {
         File.write(
             script,
             `import ${encodeJson(enterNodeEnvironment)};\n` +
-                `import { exitProcessWithError } from ${encodeJson(processModule)};\n` +
-                "exitProcessWithError('the command was refused\\nUsage: refuse <name>');\n",
+                `import { Process } from ${encodeJson(processModule)};\n` +
+                "Process.exitWithError('the command was refused\\nUsage: refuse <name>');\n",
         ),
     );
     return script;
@@ -90,8 +79,8 @@ function entryPointScripts(directory: string): { readonly answer: string; readon
         File.write(
             answer,
             `import ${encodeJson(enterNodeEnvironment)};\n` +
-                `import { isProcessEntryPoint } from ${encodeJson(processModule)};\n` +
-                "console.log('entry: ' + String(isProcessEntryPoint(import.meta.url)));\n",
+                `import { Process } from ${encodeJson(processModule)};\n` +
+                "console.log('entry: ' + String(Process.isEntryPoint(import.meta.url)));\n",
         ),
     );
     Assert.succeeded(File.write(importer, "import './Answer.ts';\n"));
@@ -106,7 +95,7 @@ function runNode(nodeArguments: readonly string[]): string {
     return result.standardOutput;
 }
 
-Test.group('isProcessEntryPoint', function() {
+Test.group('Process.isEntryPoint', function() {
     Test.case('answers true in the script node was started to run', function(testContext) {
         const scripts = entryPointScripts(testContext.temporaryDirectory());
         Assert.equal(runNode([scripts.answer]), 'entry: true\n');
@@ -119,7 +108,7 @@ Test.group('isProcessEntryPoint', function() {
 
     Test.case('answers true when the script was given by a relative path', function(testContext) {
         const scripts = entryPointScripts(testContext.temporaryDirectory());
-        Assert.equal(runNode([Path.relative(scripts.answer, processWorkingDirectory())]), 'entry: true\n');
+        Assert.equal(runNode([Path.relative(scripts.answer, Process.workingDirectory())]), 'entry: true\n');
     });
 
     Test.case('answers true when the script was given through a symbolic link to it', function(testContext) {
@@ -141,28 +130,28 @@ Test.group('isProcessEntryPoint', function() {
 
 Test.group('isProcessRunning', function() {
     Test.case('answers true for this process', function() {
-        Assert.true(isProcessRunning(process.pid));
+        Assert.true(Process.isRunning(process.pid));
     });
 
     Test.case("answers true for a process that is running but isn't this user's", function() {
         // Process 1 is the system's own, so asking about it answers `EPERM` unless this runs as root, and true either way.
-        Assert.true(isProcessRunning(1));
+        Assert.true(Process.isRunning(1));
     });
 
     Test.case('answers false for a process that has exited', function() {
         const child = Program.run(process.execPath, ['--eval', '0']);
         Assert.succeeded(child);
-        Assert.false(isProcessRunning(child.processIdentifier));
+        Assert.false(Process.isRunning(child.processIdentifier));
     });
 
     Test.case(
         'answers false without asking for zero, a negative number, or a number that is no process id',
         function() {
-            Assert.false(isProcessRunning(0));
-            Assert.false(isProcessRunning(-1));
-            Assert.false(isProcessRunning(1.5));
-            Assert.false(isProcessRunning(Number.NaN));
-            Assert.false(isProcessRunning(Number.MAX_SAFE_INTEGER + 1));
+            Assert.false(Process.isRunning(0));
+            Assert.false(Process.isRunning(-1));
+            Assert.false(Process.isRunning(1.5));
+            Assert.false(Process.isRunning(Number.NaN));
+            Assert.false(Process.isRunning(Number.MAX_SAFE_INTEGER + 1));
         },
     );
 });
@@ -209,9 +198,9 @@ Test.group('runWithProcess', function() {
         const answered = await runWithProcess(standIn, async function() {
             await Promise.resolve();
             return {
-                entry: isProcessEntryPoint('file:///stand-in/Entry.ts'),
-                imported: isProcessEntryPoint(import.meta.url),
-                running: [41, 42, 43].map(isProcessRunning),
+                entry: Process.isEntryPoint('file:///stand-in/Entry.ts'),
+                imported: Process.isEntryPoint(import.meta.url),
+                running: [41, 42, 43].map(Process.isRunning),
                 home: currentProcess().environmentVariables().HOME,
             };
         });
@@ -223,41 +212,41 @@ Test.group('runWithProcess', function() {
             home: '/home/stand-in',
         });
         Assert.equal(currentProcess(), NativeProcess);
-        Assert.true(isProcessRunning(process.pid));
+        Assert.true(Process.isRunning(process.pid));
     });
 
     Test.case('reads and sets the environment variables of the process in effect, and only that one', function() {
         const standIn = standInProcess();
-        const before = processEnvironmentVariable('HOME');
+        const before = Process.environmentVariable('HOME');
 
         const answered = runWithProcess(standIn, function() {
-            const home = processEnvironmentVariable('HOME');
-            setProcessEnvironmentVariable('STAND_IN_ONLY', 'set');
-            setProcessEnvironmentVariable('HOME', undefined);
-            return { home, after: { ...processEnvironmentVariables() } };
+            const home = Process.environmentVariable('HOME');
+            Process.setEnvironmentVariable('STAND_IN_ONLY', 'set');
+            Process.setEnvironmentVariable('HOME', undefined);
+            return { home, after: { ...Process.environmentVariables() } };
         });
 
         Assert.equal(answered, { home: '/home/stand-in', after: { STAND_IN_ONLY: 'set' } });
-        Assert.equal(processEnvironmentVariable('HOME'), before);
+        Assert.equal(Process.environmentVariable('HOME'), before);
     });
 
     Test.case('reads and moves the working directory of the process in effect, and only that one', function() {
         const standIn = standInProcess();
-        const before = processWorkingDirectory();
+        const before = Process.workingDirectory();
 
         const answered = runWithProcess(standIn, function() {
-            const first = processWorkingDirectory();
-            changeProcessWorkingDirectory('/stand-in/elsewhere');
-            return { first, moved: processWorkingDirectory() };
+            const first = Process.workingDirectory();
+            Process.changeWorkingDirectory('/stand-in/elsewhere');
+            return { first, moved: Process.workingDirectory() };
         });
 
         Assert.equal(answered, { first: '/stand-in', moved: '/stand-in/elsewhere' });
-        Assert.equal(processWorkingDirectory(), before);
+        Assert.equal(Process.workingDirectory(), before);
     });
 
     Test.case('a case sets a variable on the process in effect, and puts it back there', function(testContext) {
         const standIn = standInProcess();
-        const before = processEnvironmentVariable('HOME');
+        const before = Process.environmentVariable('HOME');
         // Registered before the changes, so it runs after they are put back, the latest undone first.
         testContext.afterTest(function() {
             Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/stand-in' });
@@ -269,11 +258,11 @@ Test.group('runWithProcess', function() {
         });
 
         Assert.equal(Object.fromEntries(standIn.variables), { HOME: '/home/elsewhere', STAND_IN_ONLY: 'set' });
-        Assert.equal(processEnvironmentVariable('HOME'), before);
+        Assert.equal(Process.environmentVariable('HOME'), before);
     });
 });
 
-Test.group('exitProcessWithError', function() {
+Test.group('Process.exitWithError', function() {
     Test.case('prints the refusal once where stdout and stderr reach the same file', function(testContext) {
         const run = runJoined(testContext);
         Assert.equal(run.exitCode, 1);

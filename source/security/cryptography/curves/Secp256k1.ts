@@ -21,7 +21,7 @@
 
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { inverseModuloPrime, modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 
@@ -274,7 +274,7 @@ export function secp256k1PrivateKeyScalar(privateKey: Uint8Array): bigint {
 
 // Length bytes from the platform's cryptographic source, the one a key draws from whatever random is in effect.
 function cryptographicRandomBytes(length: number): Uint8Array {
-    return randomBytes(length, NativeRandom.fillBytes);
+    return Random.bytes(length, NativeRandom.fillBytes);
 }
 
 /*

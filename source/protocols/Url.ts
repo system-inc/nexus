@@ -27,7 +27,7 @@ export type UrlComponentDecodeResultType =
  *
  * @example
  * const parsed = parseUrl(argument);
- * if(parsed.outcome === 'Failure') return exitProcessWithError(`--url ${parsed.message}`);
+ * if(parsed.outcome === 'Failure') return Process.exitWithError(`--url ${parsed.message}`);
  * parsed.url.hostname;
  */
 export function parseUrl(text: string, base?: string | URL): UrlParseResultType {

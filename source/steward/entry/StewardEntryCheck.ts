@@ -17,10 +17,10 @@ import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
-import { processEnvironmentVariables } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildExitInterface } from '@nexus/source/system/ProgramTypes';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // Which of the entry's promises a problem says it broke.
 export type StewardEntryCheckType =
@@ -104,7 +104,7 @@ function exitSaid(exit: ProgramChildExitInterface): string {
 // entry as a person asking by hand, and `TMPDIR` naming the check's scratch.
 function entryEnvironment(scratch: string): Record<string, string> {
     const environment: Record<string, string> = {};
-    for(const [variable, value] of Object.entries(processEnvironmentVariables())) {
+    for(const [variable, value] of Object.entries(Process.environmentVariables())) {
         if(value !== undefined && !variable.startsWith('STEWARD_')) {
             environment[variable] = value;
         }
@@ -123,7 +123,7 @@ async function runEntry(
 ): Promise<EntryRunType> {
     const stop = new AbortController();
     let boundPassed = false;
-    const timer = currentClock().schedule(function() {
+    const timer = Clock.schedule(function() {
         boundPassed = true;
         stop.abort();
     }, runBoundMilliseconds);

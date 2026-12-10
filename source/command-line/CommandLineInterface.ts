@@ -11,7 +11,7 @@ import {
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import { exitProcessWithError, isProcessEntryPoint, processEnvironmentVariable } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
 import { endProgram } from '@nexus/source/system/ProgramEnding';
 import { armProgramStopSignalsForHeldChildren, programStopping } from '@nexus/source/system/ProgramStopSignals';
@@ -170,7 +170,7 @@ export abstract class CommandLineInterface {
      * that does not exist.
      */
     get identifier(): string {
-        return processEnvironmentVariable('COMMAND_LINE_INTERFACE_IDENTIFIER') ?? this.title.toLowerCase();
+        return Process.environmentVariable('COMMAND_LINE_INTERFACE_IDENTIFIER') ?? this.title.toLowerCase();
     }
 
     /*
@@ -543,7 +543,7 @@ export interface DeclaredCommandInterface<Declaration extends CommandArgumentsDe
 export function declaredCommand<const Declaration extends CommandArgumentsDeclarationInterface>(
     command: DeclaredCommandInterface<Declaration>,
     // How a refusal ends the process, printing it and exiting 1 unless a test passes its own to read it.
-    exitWithError: (message: string) => never = exitProcessWithError,
+    exitWithError: (message: string) => never = Process.exitWithError,
 ): CommandLineInterfaceCommandInterface & {
     usage: string;
     arguments: Declaration;
@@ -579,7 +579,7 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
  * a verb; imported, it runs nothing.
  */
 export function runCommandLineInterface(commandLineInterface: CommandLineInterface, moduleUrl: string): void {
-    if(!isProcessEntryPoint(moduleUrl)) {
+    if(!Process.isEntryPoint(moduleUrl)) {
         return;
     }
     // A command prints and then often exits; blocking stdout and stderr is what lets process.exit

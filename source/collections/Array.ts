@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { randomFraction } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 
 /**
  * Reads the element at the closest valid index, sliding the given one into range first. Below zero
@@ -87,7 +87,7 @@ function getRandom<T>(array: readonly T[], strict = true): T | undefined {
         return array[0];
     }
     // From the random in effect (see Random.ts), so a test's seed picks the same element again.
-    const randomIndex = Math.floor(randomFraction() * array.length);
+    const randomIndex = Math.floor(Random.fraction() * array.length);
     return array[randomIndex];
 }
 

@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { currentDate } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // ================================================================================================
 // Time Zone Utilities
@@ -18,7 +18,7 @@ export function timeZoneOffset(timeZone: string): string {
         timeZone,
         timeZoneName: 'shortOffset',
     });
-    const parts = formatter.formatToParts(currentDate());
+    const parts = formatter.formatToParts(Clock.nowAsDate());
     const offset =
         parts.find(function(part) {
             return part.type === 'timeZoneName';
@@ -84,7 +84,7 @@ export function timeZoneAbbreviation(timeZone: string): string {
         timeZone,
         timeZoneName: 'short',
     });
-    const parts = formatter.formatToParts(currentDate());
+    const parts = formatter.formatToParts(Clock.nowAsDate());
     const timeZoneNamePart = parts.find(function(part) {
         return part.type === 'timeZoneName';
     });
@@ -106,7 +106,7 @@ export function localizedTimeZoneName(timeZone: string, localeCode = 'en'): stri
         timeZone,
         timeZoneName: 'long',
     });
-    const parts = formatter.formatToParts(currentDate());
+    const parts = formatter.formatToParts(Clock.nowAsDate());
     const timeZoneNamePart = parts.find(function(part) {
         return part.type === 'timeZoneName';
     });

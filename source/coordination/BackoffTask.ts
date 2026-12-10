@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
-import { randomUuid } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock } from '@nexus/source/time/Clock';
@@ -52,7 +52,7 @@ export class BackoffTask<T = unknown> {
 
     constructor(task: BackoffTaskType<T>, options?: BackoffTaskOptions) {
         this.task = task;
-        this.taskId = options?.taskId ?? randomUuid();
+        this.taskId = options?.taskId ?? Random.uuid();
         this.maximumBackoff = options?.maximumBackoff ?? defaultMaximumBackoff;
         this.maximumAttempts = options?.maximumAttempts ?? defaultMaxAttempts;
         this.initialBackoff = options?.initialBackoff ?? defaultInitialBackoff;

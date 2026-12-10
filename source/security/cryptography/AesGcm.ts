@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import {
     EncryptedDataKind,
     type EncryptedDataKindType,
@@ -78,7 +78,7 @@ export async function encrypt(
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
     // From the platform's cryptographic source whatever random is in effect: a repeated vector under one key undoes GCM.
-    const initializationVector = randomBytes(InitializationVectorByteLength, NativeRandom.fillBytes);
+    const initializationVector = Random.bytes(InitializationVectorByteLength, NativeRandom.fillBytes);
     const additionalData = authenticatedDataBytes(authenticatedData);
     const ciphertext = await crypto.subtle.encrypt(
         {

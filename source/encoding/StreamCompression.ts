@@ -43,7 +43,7 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { FileStream, type FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
-import { randomUuid } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { Machine } from '@nexus/source/system/Machine';
 
 /*
@@ -255,7 +255,7 @@ function openDestination(
             },
         };
     }
-    const writingPath = `${destination.path}.${String(process.pid)}.${randomUuid()}.writing`;
+    const writingPath = `${destination.path}.${String(process.pid)}.${Random.uuid()}.writing`;
     const opened = files.fileStream.openAppender(writingPath, { onlyIfMissing: true });
     if(opened.outcome === 'Failure') {
         return opened;

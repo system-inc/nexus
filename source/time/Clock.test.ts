@@ -3,7 +3,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
-import { currentClock, currentDate, runWithClock, scheduleRepeating } from '@nexus/source/time/Clock';
+import { Clock, currentClock, runWithClock } from '@nexus/source/time/Clock';
 import { startOfToday } from '@nexus/source/time/TimeMath';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
@@ -25,7 +25,7 @@ Test.group('currentClock', function() {
 
         const seen = await runWithClock(clock, async function() {
             await realDelay(1);
-            return { clock: currentClock(), date: currentDate().toISOString(), today: startOfToday() };
+            return { clock: currentClock(), date: Clock.nowAsDate().toISOString(), today: startOfToday() };
         });
 
         Assert.same(seen.clock, clock);
@@ -36,13 +36,13 @@ Test.group('currentClock', function() {
     });
 });
 
-Test.group('scheduleRepeating', function() {
+Test.group('Clock.scheduleRepeating', function() {
     Test.case('runs work every interval on the clock in effect until cancelled', function(testContext) {
         const clock = testContext.clock;
         const ranAtInMilliseconds: number[] = [];
 
         const timer = runWithClock(clock, function() {
-            return scheduleRepeating(function() {
+            return Clock.scheduleRepeating(function() {
                 ranAtInMilliseconds.push(clock.elapsedInMilliseconds());
             }, 100);
         });
@@ -57,7 +57,7 @@ Test.group('scheduleRepeating', function() {
         const clock = testContext.clock;
         let runs = 0;
 
-        const timer = scheduleRepeating(
+        const timer = Clock.scheduleRepeating(
             function() {
                 runs++;
                 if(runs === 2) {
@@ -78,7 +78,7 @@ Test.group('scheduleRepeating', function() {
             const clock = testContext.clock;
             let runs = 0;
 
-            const timer = scheduleRepeating(
+            const timer = Clock.scheduleRepeating(
                 function() {
                     runs++;
                 },

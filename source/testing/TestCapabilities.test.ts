@@ -9,11 +9,11 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
 import type { RandomInterface } from '@nexus/source/security/Random';
-import { currentRandom, randomHex, randomIntegerBelow, randomUuid } from '@nexus/source/security/Random';
+import { currentRandom, Random } from '@nexus/source/security/Random';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { currentClock, currentDate } from '@nexus/source/time/Clock';
+import { Clock, currentClock } from '@nexus/source/time/Clock';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // What the hooks of the sequential groups saw last, read by the case after.
@@ -42,7 +42,7 @@ Test.group('a case asking for its manual clock', function() {
     Test.case('runs its body and its hooks on it', { manualClock: true }, function(testContext) {
         Assert.same(currentClock(), testContext.clock);
         Assert.same(seenBeforeEach.clock, testContext.clock);
-        Assert.equal(currentDate().getTime(), 0);
+        Assert.equal(Clock.nowAsDate().getTime(), 0);
         testContext.afterTest(function() {
             seenAfterTest.clock = currentClock();
         });
@@ -68,7 +68,7 @@ Test.group('a case asking for its manual clock', function() {
         await waiting;
 
         Assert.true(settled);
-        Assert.equal(currentClock().nowInMilliseconds(), 60_000);
+        Assert.equal(Clock.nowInMilliseconds(), 60_000);
     });
 });
 
@@ -80,13 +80,13 @@ Test.group('a case asking for its seeded random', function() {
     Test.case('draws through every door from its seed, its hooks too', { seededRandom: true }, function(testContext) {
         Assert.same(currentRandom(), testContext.random);
         Assert.same(seenBeforeEach.random, testContext.random);
-        const drawn = [randomHex(8), randomUuid(), randomIntegerBelow(1_000)];
+        const drawn = [Random.hex(8), Random.uuid(), Random.integerBelow(1_000)];
         const again = new SeededRandom(testContext.random.seed);
 
         Assert.equal(drawn, [
-            randomHex(8, again.fillBytes),
-            randomUuid(again.fillBytes),
-            randomIntegerBelow(1_000, again.fillWords),
+            Random.hex(8, again.fillBytes),
+            Random.uuid(again.fillBytes),
+            Random.integerBelow(1_000, again.fillWords),
         ]);
         Assert.true(testContext.drewRandom());
     });
@@ -94,7 +94,7 @@ Test.group('a case asking for its seeded random', function() {
     Test.case("draws from the platform's source when it asks for nothing", function(testContext) {
         Assert.same(currentRandom(), NativeRandom);
         Assert.same(seenBeforeEach.random, NativeRandom);
-        randomHex(8);
+        Random.hex(8);
         Assert.false(testContext.drewRandom());
     });
 });

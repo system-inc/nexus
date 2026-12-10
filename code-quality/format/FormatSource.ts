@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { processEnvironmentVariable, processWorkingDirectory } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { Program, type ProgramInterface } from '@nexus/source/system/Program';
 
 /*
@@ -66,7 +66,7 @@ export class FormatSourceError extends Error {
  * directory, where a generator is run from, as it was for Prettier.
  */
 function installedCoherePath(): string {
-    return Path.join(processWorkingDirectory(), 'node_modules', '.bin', cohereBinaryFileName);
+    return Path.join(Process.workingDirectory(), 'node_modules', '.bin', cohereBinaryFileName);
 }
 
 /*
@@ -81,7 +81,7 @@ function resolveCohereBinary(
     file: Pick<FileInterface, 'exists'>,
     program: Pick<ProgramInterface, 'findOnPath'>,
 ): string {
-    const overridePath = processEnvironmentVariable(cohereBinaryOverrideVariable);
+    const overridePath = Process.environmentVariable(cohereBinaryOverrideVariable);
     if(overridePath !== undefined && overridePath !== '') {
         if(file.exists(overridePath)) return overridePath;
         throw new FormatSourceError(
@@ -93,13 +93,13 @@ function resolveCohereBinary(
     // The project's own install first, then the first cohere on PATH, as a shell finds it.
     const installed = installedCoherePath();
     if(file.exists(installed)) return installed;
-    const onPath = program.findOnPath(cohereBinaryFileName, processEnvironmentVariable('PATH'));
+    const onPath = program.findOnPath(cohereBinaryFileName, Process.environmentVariable('PATH'));
     if(onPath !== undefined) return onPath;
     throw new FormatSourceError(
         'CohereNotFound',
         `no cohere binary found, so nothing was formatted. Looked, in order: ` +
             `$${cohereBinaryOverrideVariable} (unset), ${installed}, then each directory on PATH ` +
-            `(${processEnvironmentVariable('PATH') ?? 'unset'}). ` +
+            `(${Process.environmentVariable('PATH') ?? 'unset'}). ` +
             `Install it in the project with: pnpm add -D @system-inc/cohere, or put a cohere on PATH.`,
     );
 }

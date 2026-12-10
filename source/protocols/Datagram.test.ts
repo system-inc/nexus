@@ -16,7 +16,7 @@ import {
 import { socketFailure } from '@nexus/source/protocols/SocketFailure';
 import { NativeDatagram } from '@nexus/source/protocols/socket/NativeDatagram';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // A socket bound on loopback at a free port, closed when the case ends.
 async function boundOnLoopback(testContext: TestContext): Promise<DatagramSocketInterface> {
@@ -98,7 +98,7 @@ Test.group('send and receive', function() {
             const receiver = await boundOnLoopback(testContext);
             const sender = await boundOnLoopback(testContext);
             const stop = new AbortController();
-            currentClock().schedule(function() {
+            Clock.schedule(function() {
                 stop.abort();
             }, 20);
             Assert.has(await receiver.receive({ stop: stop.signal }), { outcome: 'Failure', failure: 'Stopped' });

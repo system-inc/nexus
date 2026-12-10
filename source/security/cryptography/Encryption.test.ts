@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
 import { decryptArray, decryptData, decryptDictionary } from '@nexus/source/security/cryptography/Decryption';
 import { encryptArray, encryptData, encryptDictionary } from '@nexus/source/security/cryptography/Encryption';
@@ -12,7 +12,7 @@ import { Test } from '@nexus/source/testing/Test';
 
 // An exported key of fresh random material, for an EncryptionKey and an EncryptionKeyProvider to share.
 function testExportedKey(): ExportedEncryptionKeyInterface {
-    const keyMaterial = randomBytes(16);
+    const keyMaterial = Random.bytes(16);
     return {
         id: 'test-key-1',
         key: new Secret(bytesToBase64(keyMaterial)),

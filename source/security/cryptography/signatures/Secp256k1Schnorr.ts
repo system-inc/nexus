@@ -24,7 +24,7 @@
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { sha256Tagged } from '@nexus/source/encoding/hashing/Hash';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import {
     Secp256k1CurveOrder,
     Secp256k1FieldPrime,
@@ -49,7 +49,7 @@ function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> 
 
 // The signature's auxiliary randomness, from the platform's cryptographic source whatever random is in effect.
 function defaultAuxiliaryRandom(): Uint8Array<ArrayBuffer> {
-    return randomBytes(32, NativeRandom.fillBytes);
+    return Random.bytes(32, NativeRandom.fillBytes);
 }
 
 // The x-only public key for a private key: the 32-byte x coordinate of d G. Throws for an invalid key.

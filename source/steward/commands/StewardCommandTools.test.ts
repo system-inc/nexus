@@ -32,7 +32,7 @@ import {
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 const scratch = new Scratch('steward-tools-');
 
@@ -478,7 +478,7 @@ Test.group('what a tool said', function() {
         let stoppedReading = 0;
         const fakeRun = testContext.fake(function(_: AbortSignal, command: ToolCommandInterface) {
             const outputEnded = new Promise<void>(function(resolve) {
-                currentClock().schedule(function() {
+                Clock.schedule(function() {
                     command.standardError.write(bytesOf('said after it exited\n'));
                     resolve();
                 }, 1);

@@ -1,10 +1,10 @@
 /*
  * This process: ending it, whether a module is the program it was started to run, whether another process is running,
- * its environment variables and its working directory. The process is a capability: exitProcessWithError,
- * isProcessEntryPoint, isProcessRunning, the environment variable doors and the working directory doors are doors, each asking currentProcess(), the Process runWithProcess handed the work, or the entered
- * environment's (see environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node
- * runs it, outside every run, so a test can run work that would
- * end the process, or ask after one, against a process of its own making.
+ * its environment variables and its working directory. The process is a capability, and Process is its door:
+ * Process.workingDirectory(), Process.environmentVariable(name), Process.isRunning(id) and the rest ask
+ * currentProcess(), the process runWithProcess handed the work, or the entered environment's (see
+ * environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node runs it, outside every
+ * run, so a test can run work that would end the process, or ask after one, against a process of its own making.
  */
 
 // Dependencies - Nexus
@@ -83,7 +83,7 @@ function standardStreamsShareDestination(): boolean {
  * Where stderr already reaches the same place, a terminal or one file or pipe both streams are joined
  * to (`2>&1`, an agent's shell), the mirror would print the line twice, so it is left out.
  */
-export function exitProcessWithError(message: string): never {
+function exitProcessWithError(message: string): never {
     StandardError.writeLine(message);
     if(!StandardOutput.isTerminal() && !standardStreamsShareDestination()) {
         StandardOutput.writeValues(message.split('\n')[0]);
@@ -96,7 +96,7 @@ export function exitProcessWithError(message: string): never {
  * run, rather than a module something else imported. A script runs its work only behind this check, so
  * importing it, to test it or to read what it declares, never posts, writes or reads a secret.
  */
-export function isProcessEntryPoint(moduleUrl: string): boolean {
+function isProcessEntryPoint(moduleUrl: string): boolean {
     return currentProcess().isEntryPoint(moduleUrl);
 }
 
@@ -105,7 +105,7 @@ export function isProcessEntryPoint(moduleUrl: string): boolean {
  * only checks that the process is there to receive one. Only a positive whole number names one process; any other
  * answers false without asking (see NativeProcess.ts).
  */
-export function isProcessRunning(processIdentifier: number): boolean {
+function isProcessRunning(processIdentifier: number): boolean {
     return currentProcess().isRunning(processIdentifier);
 }
 
@@ -115,21 +115,21 @@ export function isProcessRunning(processIdentifier: number): boolean {
  * to start declares it once at its entry instead (environment/EnvironmentVariables.ts).
  *
  * @example
- * const home = processEnvironmentVariable('HOME');
+ * const home = Process.environmentVariable('HOME');
  */
-export function processEnvironmentVariable(name: string): string | undefined {
+function processEnvironmentVariable(name: string): string | undefined {
     return currentProcess().environmentVariables()[name];
 }
 
 // Every environment variable of the process in effect, as it is now, where code read `process.env` whole: to hand a
 // program it starts, or to look through. Read-only; copy it to change it.
-export function processEnvironmentVariables(): Readonly<DictionaryType<string | undefined>> {
+function processEnvironmentVariables(): Readonly<DictionaryType<string | undefined>> {
     return currentProcess().environmentVariables();
 }
 
 // Sets one environment variable of the process in effect, or removes it when value is undefined, where code assigned
 // or deleted `process.env.NAME`. A test case sets one through its context instead, which puts it back when the case ends.
-export function setProcessEnvironmentVariable(name: string, value: string | undefined): void {
+function setProcessEnvironmentVariable(name: string, value: string | undefined): void {
     currentProcess().setEnvironmentVariable(name, value);
 }
 
@@ -138,14 +138,41 @@ export function setProcessEnvironmentVariable(name: string, value: string | unde
  * or a simulation can hand in a process that stands somewhere else.
  *
  * @example
- * Path.absolute(argument, processWorkingDirectory());
+ * Path.absolute(argument, Process.workingDirectory());
  */
-export function processWorkingDirectory(): string {
+function processWorkingDirectory(): string {
     return currentProcess().workingDirectory();
 }
 
 // Moves the process in effect to directory, where code called `process.chdir`. A program's entry does this once as it
 // starts, before anything reads a relative path.
-export function changeProcessWorkingDirectory(directory: string): void {
+function changeProcessWorkingDirectory(directory: string): void {
     currentProcess().changeWorkingDirectory(directory);
 }
+
+// The process as callers reach it: the process in effect's own members, and the doors above built on them.
+export interface ProcessDoorInterface extends ProcessInterface {
+    readonly environmentVariable: typeof processEnvironmentVariable;
+    readonly exitWithError: typeof exitProcessWithError;
+}
+
+/**
+ * The door: Process.workingDirectory(), Process.environmentVariable('HOME'), Process.isRunning(id) and the rest, each
+ * asking the process in effect.
+ *
+ * @example
+ * const home = Process.environmentVariable('HOME');
+ */
+export const Process: ProcessDoorInterface = {
+    exit: function(exitCode) {
+        return currentProcess().exit(exitCode);
+    },
+    isEntryPoint: isProcessEntryPoint,
+    isRunning: isProcessRunning,
+    environmentVariables: processEnvironmentVariables,
+    environmentVariable: processEnvironmentVariable,
+    setEnvironmentVariable: setProcessEnvironmentVariable,
+    workingDirectory: processWorkingDirectory,
+    changeWorkingDirectory: changeProcessWorkingDirectory,
+    exitWithError: exitProcessWithError,
+};

@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 import { BaseSchema } from '@nexus/source/validation/BaseSchema';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/Schema';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
@@ -83,7 +83,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
         return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
-            if(dateValue.getTime() >= currentClock().nowInMilliseconds()) {
+            if(dateValue.getTime() >= Clock.nowInMilliseconds()) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'past', message: overrides.errorMessage, parameters }],
@@ -105,7 +105,7 @@ export class DateSchema extends BaseSchema<Date, Date> {
         return this.withValidator(function(value: unknown, path) {
             const dateValue = value as Date;
             const parameters = { value: dateValue };
-            if(dateValue.getTime() <= currentClock().nowInMilliseconds()) {
+            if(dateValue.getTime() <= Clock.nowInMilliseconds()) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'future', message: overrides.errorMessage, parameters }],

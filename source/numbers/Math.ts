@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { randomFraction } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 
 // Angle Conversion
 
@@ -17,12 +17,12 @@ export function radiansToDegrees(radians: number): number {
 
 // Function to return a random floating-point number in the half-open range [minimum, maximum)
 export function randomRange(minimum: number, maximum: number): number {
-    return minimum + randomFraction() * (maximum - minimum);
+    return minimum + Random.fraction() * (maximum - minimum);
 }
 
 // Function to return a random integer in the inclusive range [minimum, maximum]
 export function randomInteger(minimum: number, maximum: number): number {
-    return Math.floor(minimum + randomFraction() * (maximum - minimum + 1));
+    return Math.floor(minimum + Random.fraction() * (maximum - minimum + 1));
 }
 
 // Clamping and Interpolation

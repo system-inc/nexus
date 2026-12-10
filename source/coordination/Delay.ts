@@ -10,7 +10,7 @@
  */
 
 // Dependencies - Nexus
-import { randomFraction } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { currentClock, currentClockForWait } from '@nexus/source/time/Clock';
 
@@ -111,7 +111,7 @@ export function backoffNext(attempt: number, options: BackoffNextOptionsInterfac
 
     // Apply jitter by randomizing between 50% and 100% of the backoff time
     if(options.jitter ?? true) {
-        const random = options.random ?? randomFraction;
+        const random = options.random ?? Random.fraction;
         backoffInMilliseconds = Math.floor(backoffInMilliseconds * (0.5 + random() * 0.5));
     }
 
@@ -159,7 +159,7 @@ export interface RandomDelayOptionsInterface {
 export function randomDelay(options: RandomDelayOptionsInterface = {}): Promise<void> {
     const minimumInMilliseconds = options.minimumInMilliseconds ?? DefaultRandomDelayMinimumInMilliseconds;
     const maximumInMilliseconds = options.maximumInMilliseconds ?? DefaultRandomDelayMaximumInMilliseconds;
-    const random = options.random ?? randomFraction;
+    const random = options.random ?? Random.fraction;
     const durationInMilliseconds = random() * (maximumInMilliseconds - minimumInMilliseconds) + minimumInMilliseconds;
     return delay(durationInMilliseconds, options.clock ?? currentClock());
 }

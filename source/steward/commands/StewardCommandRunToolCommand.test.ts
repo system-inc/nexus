@@ -8,7 +8,7 @@ import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
-import { processWorkingDirectory, setProcessEnvironmentVariable } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs node with a script as a tool would be run, and waits for its output to end.
@@ -23,7 +23,7 @@ async function runNode(
     const exit = await runToolCommand(signal, {
         path: process.execPath,
         arguments: ['-e', script],
-        directory: processWorkingDirectory(),
+        directory: Process.workingDirectory(),
         variables,
         standardInput,
         standardOutput,
@@ -34,7 +34,7 @@ async function runNode(
 }
 
 Test.case("a tool sees exactly the variables it is handed, and none of the steward's own", async function() {
-    setProcessEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', 'parent');
+    Process.setEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', 'parent');
     try {
         const ran = await runNode(
             'process.stdout.write(String(process.env.GIVEN) + "," + String(process.env.STEWARD_TEST_PARENT_ONLY))',
@@ -44,7 +44,7 @@ Test.case("a tool sees exactly the variables it is handed, and none of the stewa
         Assert.equal(ran, { code: 0, standardOutput: 'a=b,undefined', standardError: '' });
     }
     finally {
-        setProcessEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', undefined);
+        Process.setEnvironmentVariable('STEWARD_TEST_PARENT_ONLY', undefined);
     }
 });
 
@@ -78,7 +78,7 @@ Test.case('a program that is not there rejects', async function() {
         runToolCommand(new AbortController().signal, {
             path: '/no/such/steward/tool',
             arguments: [],
-            directory: processWorkingDirectory(),
+            directory: Process.workingDirectory(),
             variables: [],
             standardInput: new Uint8Array(0),
             standardOutput: new MemoryByteSink(),

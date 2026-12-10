@@ -1,9 +1,10 @@
 /*
  * Random draws: bytes, tokens, identifiers, hexadecimal text, UUIDs, integers, fractions and shuffles. Randomness is a
- * capability, and each function here is a door to the random in effect: it draws from currentRandom(), the random
- * runWithRandom handed the work, or the entered environment's (see environment/Environment.ts), NativeRandom
- * (NativeRandom.ts), the platform's cryptographic source, in each one so far, outside every run. A test case that asks for it runs under its seeded random, so its draws come out the same again from its seed.
- * Every function also takes a source of its own in place of the one in effect, as a test does to choose the bytes.
+ * capability, and Random is its door: Random.uuid(), Random.fraction() and the rest draw from currentRandom(), the
+ * random runWithRandom handed the work, or the entered environment's (see environment/Environment.ts), NativeRandom
+ * (NativeRandom.ts), the platform's cryptographic source, in each one so far, outside every run. A test case that asks
+ * for it runs under its seeded random, so its draws come out the same again from its seed. Every draw also takes a
+ * source of its own in place of the one in effect, as a test does to choose the bytes.
  *
  * The random in effect is for draws that need no secrecy: names, identifiers, jitter, shuffles, test inputs. A key, an
  * initialization vector, a nonce or anything else an attacker must not guess draws from NativeRandom directly, as
@@ -63,12 +64,12 @@ const maximumBytesPerDraw = 65_536;
  * request works on every Web Crypto host. Key material draws from NativeRandom, never the random in effect.
  *
  * @example
- * const keyMaterial = randomBytes(32, NativeRandom.fillBytes);
+ * const keyMaterial = Random.bytes(32, NativeRandom.fillBytes);
  */
-export function randomBytes(length: number, drawBytes: RandomByteSourceType = bytesInEffect): Uint8Array<ArrayBuffer> {
+function randomBytes(length: number, drawBytes: RandomByteSourceType = bytesInEffect): Uint8Array<ArrayBuffer> {
     if(!Number.isSafeInteger(length) || length < 0) {
         throw new RangeError(
-            `randomBytes takes a length that is a whole number of zero or more, not ${String(length)}`,
+            `Random.bytes takes a length that is a whole number of zero or more, not ${String(length)}`,
         );
     }
     const bytes = new Uint8Array(length);
@@ -118,11 +119,11 @@ function randomStringFromCharacterSet(length: number, characterSet: string, draw
  * caller a turn for nothing and tell a reader there was asynchrony to find. A token that must stay
  * secret passes NativeRandom.fillBytes, so the random in effect never reaches it.
  */
-export function generateRandomToken(length: number, drawBytes: RandomByteSourceType = bytesInEffect): string {
+function generateRandomToken(length: number, drawBytes: RandomByteSourceType = bytesInEffect): string {
     return randomStringFromCharacterSet(length, GeneralRandomCharacterSet, drawBytes);
 }
 
-export function generateRandomIdentifier(
+function generateRandomIdentifier(
     length: number,
     customizedCharacterSet?: string,
     drawBytes: RandomByteSourceType = bytesInEffect,
@@ -143,11 +144,11 @@ const hexCharacterSet = '0123456789abcdef';
  * caller's defect, so it throws a RangeError.
  *
  * @example
- * randomHex(6) // Returns "3f9a0c"
+ * Random.hex(6) // Returns "3f9a0c"
  */
-export function randomHex(length: number, drawBytes: RandomByteSourceType = bytesInEffect): string {
+function randomHex(length: number, drawBytes: RandomByteSourceType = bytesInEffect): string {
     if(!Number.isSafeInteger(length) || length < 0) {
-        throw new RangeError(`randomHex takes a length that is a whole number of zero or more, not ${String(length)}`);
+        throw new RangeError(`Random.hex takes a length that is a whole number of zero or more, not ${String(length)}`);
     }
     return randomStringFromCharacterSet(length, hexCharacterSet, drawBytes);
 }
@@ -161,10 +162,10 @@ export function randomHex(length: number, drawBytes: RandomByteSourceType = byte
  * name them the same way twice, and a failure that hung on an identifier could not be replayed from the case's seed.
  *
  * @example
- * randomUuid() // Returns "0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d"
- * randomUuid(testContext.random.fillBytes) // The same identifier on every run with the case's seed
+ * Random.uuid() // Returns "0b76aa3c-5271-441e-a5a1-5cd99b8a4f1d"
+ * Random.uuid(testContext.random.fillBytes) // The same identifier on every run with the case's seed
  */
-export function randomUuid(drawBytes: RandomByteSourceType = bytesInEffect): string {
+function randomUuid(drawBytes: RandomByteSourceType = bytesInEffect): string {
     const bytes = randomBytes(16, drawBytes);
     // Byte 6's high four bits are the version, 0100; byte 8's high two bits are the variant, 10.
     bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
@@ -182,9 +183,9 @@ export function randomUuid(drawBytes: RandomByteSourceType = bytesInEffect): str
  * smaller results. Count is from 1 to 2^32, the most a 32-bit word can choose among.
  *
  * @example
- * const index = randomIntegerBelow(items.length);
+ * const index = Random.integerBelow(items.length);
  */
-export function randomIntegerBelow(count: number, drawWords: RandomWordSourceType = wordsInEffect): number {
+function randomIntegerBelow(count: number, drawWords: RandomWordSourceType = wordsInEffect): number {
     if(!Number.isInteger(count) || count < 1 || count > 0x1_0000_0000) {
         throw new RangeError(`count must be an integer from 1 to 2^32, got ${count}`);
     }
@@ -202,16 +203,16 @@ export function randomIntegerBelow(count: number, drawWords: RandomWordSourceTyp
 
 /**
  * Returns a uniformly random integer from minimum up to, not including, maximumExclusive, as Node's
- * `crypto.randomInt(min, max)` does, drawn from the random in effect through randomIntegerBelow, or from drawWords when
+ * `crypto.randomInt(min, max)` does, drawn from the random in effect through Random.integerBelow, or from drawWords when
  * given.
  *
  * Both ends are safe integers and the range they span holds from 1 to 2^32 integers, the most one 32-bit word can
  * choose among; any other is the caller's defect, so it throws a RangeError.
  *
  * @example
- * const sessionIdentifier = randomIntegerInRange(1_000_000_000, 4_000_000_000);
+ * const sessionIdentifier = Random.integerInRange(1_000_000_000, 4_000_000_000);
  */
-export function randomIntegerInRange(
+function randomIntegerInRange(
     minimum: number,
     maximumExclusive: number,
     drawWords: RandomWordSourceType = wordsInEffect,
@@ -225,7 +226,7 @@ export function randomIntegerInRange(
         count > 0x1_0000_0000
     ) {
         throw new RangeError(
-            `randomIntegerInRange takes safe integers spanning from 1 to 2^32 integers, ` +
+            `Random.integerInRange takes safe integers spanning from 1 to 2^32 integers, ` +
                 `got ${String(minimum)} up to ${String(maximumExclusive)}`,
         );
     }
@@ -238,9 +239,9 @@ export function randomIntegerInRange(
  * a wire format that carries it little-endian spells it.
  *
  * @example
- * const nonce = randomUnsigned64BitInteger(); // A Bitcoin peer's version nonce
+ * const nonce = Random.unsigned64BitInteger(); // A Bitcoin peer's version nonce
  */
-export function randomUnsigned64BitInteger(drawBytes: RandomByteSourceType = bytesInEffect): bigint {
+function randomUnsigned64BitInteger(drawBytes: RandomByteSourceType = bytesInEffect): bigint {
     return byteView(randomBytes(8, drawBytes)).getBigUint64(0, true);
 }
 
@@ -249,9 +250,9 @@ export function randomUnsigned64BitInteger(drawBytes: RandomByteSourceType = byt
  * of drawWords when given, so code that took Math.random draws what a test can draw again from its seed.
  *
  * @example
- * const jitter = 0.5 + randomFraction() * 0.5;
+ * const jitter = 0.5 + Random.fraction() * 0.5;
  */
-export function randomFraction(drawWords: RandomWordSourceType = wordsInEffect): number {
+function randomFraction(drawWords: RandomWordSourceType = wordsInEffect): number {
     const word = new Uint32Array(1);
     drawWords(word);
     return (word[0] ?? 0) / 0x1_0000_0000;
@@ -259,7 +260,7 @@ export function randomFraction(drawWords: RandomWordSourceType = wordsInEffect):
 
 /**
  * Returns a copy of the items in a uniformly random order, every ordering equally likely, drawn from the
- * random in effect through randomIntegerBelow. The input is left as it was.
+ * random in effect through Random.integerBelow. The input is left as it was.
  *
  * The inside-out Fisher-Yates shuffle: each item in turn takes a random position among those filled so
  * far, and whatever held that position moves to the end. `splice` does both in one call: it puts the
@@ -267,12 +268,48 @@ export function randomFraction(drawWords: RandomWordSourceType = wordsInEffect):
  * position is the end itself, nothing was there and the item simply lands at the end.
  *
  * @example
- * const order = randomShuffled(peers);
+ * const order = Random.shuffled(peers);
  */
-export function randomShuffled<Item>(items: readonly Item[]): Item[] {
+function randomShuffled<Item>(items: readonly Item[]): Item[] {
     const result: Item[] = [];
     items.forEach(function(item, index) {
         result.push(...result.splice(randomIntegerBelow(index + 1), 1, item));
     });
     return result;
 }
+
+// Random as callers reach it: the random in effect's own fills, and every draw above, each from the random in effect
+// unless a caller hands its own source.
+export interface RandomDoorInterface extends RandomInterface {
+    readonly bytes: typeof randomBytes;
+    readonly token: typeof generateRandomToken;
+    readonly identifier: typeof generateRandomIdentifier;
+    readonly hex: typeof randomHex;
+    readonly uuid: typeof randomUuid;
+    readonly integerBelow: typeof randomIntegerBelow;
+    readonly integerInRange: typeof randomIntegerInRange;
+    readonly unsigned64BitInteger: typeof randomUnsigned64BitInteger;
+    readonly fraction: typeof randomFraction;
+    readonly shuffled: typeof randomShuffled;
+}
+
+/**
+ * The door: Random.uuid(), Random.fraction(), Random.bytes(16) and the rest, each drawing from the random in effect.
+ *
+ * @example
+ * const jitter = Random.fraction() * spreadInMilliseconds;
+ */
+export const Random: RandomDoorInterface = {
+    fillBytes: bytesInEffect,
+    fillWords: wordsInEffect,
+    bytes: randomBytes,
+    token: generateRandomToken,
+    identifier: generateRandomIdentifier,
+    hex: randomHex,
+    uuid: randomUuid,
+    integerBelow: randomIntegerBelow,
+    integerInRange: randomIntegerInRange,
+    unsigned64BitInteger: randomUnsigned64BitInteger,
+    fraction: randomFraction,
+    shuffled: randomShuffled,
+};

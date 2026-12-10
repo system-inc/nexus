@@ -30,9 +30,9 @@ import {
     WebSocketMessageAssembler,
     type WebSocketMessageType,
 } from '@nexus/source/protocols/websocket/WebSocketFrame';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 /*
  * Why a WebSocket call failed: any of a socket's reasons (SocketFailure.ts), Interrupted too for a peer that closed the
@@ -182,7 +182,7 @@ export function openWebSocketConnection(
     function frameBytes(frame: WebSocketFrameInterface): Uint8Array<ArrayBuffer> {
         return encodeWebSocketFrame(
             frame,
-            options.role === 'Client' ? randomBytes(4, NativeRandom.fillBytes) : undefined,
+            options.role === 'Client' ? Random.bytes(4, NativeRandom.fillBytes) : undefined,
         );
     }
 
@@ -225,10 +225,7 @@ export function openWebSocketConnection(
             deadlineInMilliseconds === undefined
                 ? {}
                 : {
-                      timeoutInMilliseconds: Math.max(
-                          0,
-                          deadlineInMilliseconds - currentClock().elapsedInMilliseconds(),
-                      ),
+                      timeoutInMilliseconds: Math.max(0, deadlineInMilliseconds - Clock.elapsedInMilliseconds()),
                   },
         );
         if(read.outcome === 'Failure') {
@@ -377,7 +374,7 @@ export function openWebSocketConnection(
                 return await receiveMessage(
                     receiveOptions.timeoutInMilliseconds === undefined
                         ? undefined
-                        : currentClock().elapsedInMilliseconds() + receiveOptions.timeoutInMilliseconds,
+                        : Clock.elapsedInMilliseconds() + receiveOptions.timeoutInMilliseconds,
                 );
             }
             finally {
@@ -419,7 +416,7 @@ export function openWebSocketConnection(
                 await Promise.race([
                     whenFinished.promise,
                     new Promise<void>(function(resolve) {
-                        timer = currentClock().schedule(resolve, timeoutInMilliseconds);
+                        timer = Clock.schedule(resolve, timeoutInMilliseconds);
                     }),
                 ]);
                 timer?.cancel();
@@ -427,7 +424,7 @@ export function openWebSocketConnection(
             else {
                 receiving = true;
                 try {
-                    const deadlineInMilliseconds = currentClock().elapsedInMilliseconds() + timeoutInMilliseconds;
+                    const deadlineInMilliseconds = Clock.elapsedInMilliseconds() + timeoutInMilliseconds;
                     while(true) {
                         const received = await receiveMessage(deadlineInMilliseconds);
                         if(received.outcome === 'Failure' || received.ended) {

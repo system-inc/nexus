@@ -19,7 +19,7 @@ import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSys
 import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
 import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
-import { processEnvironmentVariable, processWorkingDirectory } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -62,7 +62,7 @@ function runSealed<Result>(places: SealedPlacesInterface, mode: FileSystemPolicy
 
 // The call site a line names for a call made from this file: the file, relative to the working directory, and a line.
 const thisFileCallSite = new RegExp(
-    `, ${RegExp.escape(Path.relative(import.meta.filename, processWorkingDirectory()))}:\\d+\\)$`,
+    `, ${RegExp.escape(Path.relative(import.meta.filename, Process.workingDirectory()))}:\\d+\\)$`,
     'u',
 );
 
@@ -172,13 +172,13 @@ Test.group('FileSystemPolicy', function() {
             Assert.count(places.lines, 1);
             Assert.startsWith(
                 Assert.exists(places.lines[0]),
-                `would refuse: read outside the project: ${Path.absolute('Absent-from-the-working-directory.txt', processWorkingDirectory())} (File.missing, `,
+                `would refuse: read outside the project: ${Path.absolute('Absent-from-the-working-directory.txt', Process.workingDirectory())} (File.missing, `,
             );
         });
 
         Test.case('writes a path in the home directory with ~', function(testContext) {
             const places = sealedPlaces(testContext);
-            const home = Assert.exists(processEnvironmentVariable('HOME'));
+            const home = Assert.exists(Process.environmentVariable('HOME'));
 
             runSealed(places, 'Report', function() {
                 Assert.true(File.missing(Path.join(home, '.gitconfig')));

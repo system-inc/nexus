@@ -35,10 +35,10 @@ interface BackDoorInterface {
 }
 
 const backDoors = {
-    dateNow: { name: 'Date.now', use: 'the Clock: currentClock().nowInMilliseconds()' },
-    mathRandom: { name: 'Math.random', use: 'Random: randomFraction()' },
-    setTimeout: { name: 'setTimeout', use: 'the Clock: currentClock().schedule(work, delayInMilliseconds)' },
-    setInterval: { name: 'setInterval', use: 'the Clock: currentClock().schedule, scheduled again as each run ends' },
+    dateNow: { name: 'Date.now', use: 'Clock.nowInMilliseconds()' },
+    mathRandom: { name: 'Math.random', use: 'Random.fraction()' },
+    setTimeout: { name: 'setTimeout', use: 'Clock.schedule(work, delayInMilliseconds)' },
+    setInterval: { name: 'setInterval', use: 'Clock.scheduleRepeating(work, intervalInMilliseconds)' },
 } satisfies Record<string, BackDoorInterface>;
 
 // The frames that may reach a back door: Node's own, packages, nexus's Native files, and these tripwires.

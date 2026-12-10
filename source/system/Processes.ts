@@ -14,7 +14,8 @@
  * that stops a server it found by what it holds says why in its own words.
  *
  * The process table is a capability. `Processes` is a door: each call asks currentProcesses(), the table
- * runWithProcesses handed the work, or the entered environment's (see environment/Environment.ts), NativeProcesses in
+ * runWithProcesses handed the work, or the entered environment's (see environment/Environment.ts), NativeProcesses
+ * (processes/NativeProcesses.ts) in
  * Node's, the machine's own as ps and lsof list it through the Program in effect, outside every run, so a test can run
  * its work against a process table of its own making.
  */
@@ -22,8 +23,6 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
-import { File } from '@nexus/source/file-system/File';
-import { Program } from '@nexus/source/system/Program';
 
 // One process, as ps lists it.
 export interface RunningProcessInterface {
@@ -93,12 +92,6 @@ export interface ProcessesInterface {
 export type OpenFileHoldersResultType =
     { readonly outcome: 'Success'; readonly processIdentifiers: readonly number[] } | ProcessesFailureInterface;
 
-/*
- * The columns asked of ps, each named and with an empty header so no header line is written, the command last since
- * it alone holds spaces. `etime` rather than `lstart`, whose date is written in the machine's own words and zone.
- */
-const listingColumns = 'pid=,ppid=,pgid=,rss=,etime=,command=';
-
 // Five numbers or times and then the command, which may be empty.
 const listingLinePattern = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)(?:\s(.*))?$/u;
 
@@ -166,26 +159,6 @@ export function processesFromListing(listing: string): ProcessesListResultType {
     return { outcome: 'Success', processes };
 }
 
-// Asks ps for the columns, of every process or of one, and reads what it wrote.
-function listProcesses(selection: readonly string[]): ProcessesListResultType {
-    const listing = Program.run('ps', [...selection, '-ww', '-o', listingColumns], {
-        // ps writes its numbers and messages in the machine's language unless told otherwise.
-        environmentChanges: { LC_ALL: 'C' },
-        // One line a process, so no bound is needed beyond the machine's own.
-        maximumOutputBytes: Number.POSITIVE_INFINITY,
-        // ps exits 1 when a process asked for by id isn't running, and writes nothing then.
-        acceptedExitCodes: selection.includes('-p') ? [0, 1] : [0],
-    });
-    if(listing.outcome === 'Failure') {
-        return {
-            outcome: 'Failure',
-            failure: 'ListingFailed',
-            message: `cannot list the processes: ${listing.message}`,
-        };
-    }
-    return processesFromListing(listing.standardOutput);
-}
-
 // A process's line in lsof's field output: `p` and its id.
 const processFieldPattern = /^p(\d+)$/u;
 
@@ -237,83 +210,6 @@ export function processIdentifiersHoldingFiles(
 export function namesUnixSocket(name: string, path: string): boolean {
     return name === path || name.startsWith(`${path} `);
 }
-
-// The processes, as ps lists them, with these ids. One that ended since it was named is left out, as it holds nothing.
-function processesWithIdentifiers(processIdentifiers: readonly number[]): ProcessesListResultType {
-    if(processIdentifiers.length === 0) {
-        return { outcome: 'Success', processes: [] };
-    }
-    return listProcesses(['-p', processIdentifiers.join(',')]);
-}
-
-// Asks lsof for the files its selection names, by process and name, and answers the processes holding one holds accepts.
-function openFileHolders(selection: readonly string[], holds: (name: string) => boolean): ProcessesListResultType {
-    // -n and -P keep addresses and ports as numbers, so no name is looked up; -w leaves out warnings about filesystems
-    // it can't read, which say nothing about the files asked for.
-    const listing = Program.run('lsof', ['-n', '-P', '-w', ...selection, '-F', 'pn'], {
-        environmentChanges: { LC_ALL: 'C' },
-        // One line a field, so no bound is needed beyond the machine's own.
-        maximumOutputBytes: Number.POSITIVE_INFINITY,
-        // lsof exits 1 when nothing matches its selection, and writes nothing then.
-        acceptedExitCodes: [0, 1],
-    });
-    if(listing.outcome === 'Failure') {
-        return {
-            outcome: 'Failure',
-            failure: 'ListingFailed',
-            message: `cannot list the processes: ${listing.message}`,
-        };
-    }
-    const held = processIdentifiersHoldingFiles(listing.standardOutput, holds);
-    if(held.outcome === 'Failure') {
-        return held;
-    }
-    return processesWithIdentifiers(held.processIdentifiers);
-}
-
-// The machine's own process table, as ps and lsof list it: the one every door asks outside every run of
-// runWithProcesses.
-export const NativeProcesses: ProcessesInterface = {
-    list: function(): ProcessesListResultType {
-        return listProcesses(['-A']);
-    },
-    find: function(processIdentifier: number): ProcessesFindResultType {
-        if(!Number.isSafeInteger(processIdentifier) || processIdentifier < 1) {
-            throw new RangeError(
-                `a process id is a positive whole number, so ${String(processIdentifier)} names no one process`,
-            );
-        }
-        const listed = listProcesses(['-p', String(processIdentifier)]);
-        if(listed.outcome === 'Failure') {
-            return listed;
-        }
-        return {
-            outcome: 'Success',
-            process: listed.processes.find(function(entry) {
-                return entry.processIdentifier === processIdentifier;
-            }),
-        };
-    },
-    listeningOnTcpPort: function(port: number): ProcessesListResultType {
-        if(!Number.isSafeInteger(port) || port < 1 || port > 65535) {
-            throw new RangeError(`a TCP port is a whole number from 1 to 65535, so ${String(port)} names none`);
-        }
-        // The selection is every listening socket on the port, so each file lsof names is one.
-        return openFileHolders([`-iTCP:${port}`, '-sTCP:LISTEN'], function() {
-            return true;
-        });
-    },
-    holdingUnixSocket: function(path: string): ProcessesListResultType {
-        // A path that resolves nowhere is matched as given: a server can hold a socket whose file was removed.
-        const resolved = File.realPath(path);
-        const paths = resolved.outcome === 'Success' ? [path, resolved.realPath] : [path];
-        return openFileHolders(['-U'], function(name) {
-            return paths.some(function(candidate) {
-                return namesUnixSocket(name, candidate);
-            });
-        });
-    },
-};
 
 const processTables = defineCapability<ProcessesInterface>('Processes', function(environment) {
     return environment.processes;

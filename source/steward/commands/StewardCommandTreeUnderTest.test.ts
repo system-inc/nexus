@@ -33,7 +33,7 @@ import {
     runCommand,
     stepOf,
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
-import { processEnvironmentVariable } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { layFiles, Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
@@ -128,7 +128,7 @@ const programRunner: ToolRunnerInterface = {
         if(name === 'node') {
             return process.execPath;
         }
-        return name === 'git' ? Program.findOnPath('git', processEnvironmentVariable('PATH')) : undefined;
+        return name === 'git' ? Program.findOnPath('git', Process.environmentVariable('PATH')) : undefined;
     },
     run: runToolCommand,
 };

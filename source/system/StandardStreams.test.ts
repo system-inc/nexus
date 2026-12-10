@@ -10,7 +10,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 /*
  * The truncation is real only through a real pipe to a slow reader, so these run a child process.
@@ -56,7 +56,7 @@ function runChild(mode: 'blocking' | 'bare'): Promise<{ bytes: number; markerExi
         child.stdout.on('data', function(chunk: Uint8Array) {
             bytes += chunk.length;
             child.stdout.pause();
-            currentClock().schedule(function() {
+            Clock.schedule(function() {
                 child.stdout.resume();
             }, 5);
         });

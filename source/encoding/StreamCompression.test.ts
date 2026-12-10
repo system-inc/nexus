@@ -19,8 +19,8 @@ import { File } from '@nexus/source/file-system/File';
 import { FileStream } from '@nexus/source/file-system/FileStream';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
-import { randomBytes } from '@nexus/source/security/Random';
-import { processEnvironmentVariable } from '@nexus/source/system/Process';
+import { Random } from '@nexus/source/security/Random';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import type { TestRandom } from '@nexus/source/testing/TestRandom';
@@ -38,7 +38,7 @@ const formats: readonly { readonly name: string; readonly format: CompressionFor
 function mixedContent(random: TestRandom): Uint8Array {
     return concatenateBytes([
         utf8ToBytes(wordyText(random)),
-        randomBytes(300_000, random.fillBytes),
+        Random.bytes(300_000, random.fillBytes),
         utf8ToBytes(RepeatedCompressionText),
         new Uint8Array(200_000),
     ]);
@@ -153,7 +153,7 @@ function unevenThreads(failAt?: number): {
 
 // The zstd command, found on the PATH or in Homebrew's bin, or undefined on a machine without it.
 const zstdCommand =
-    Program.findOnPath('zstd', processEnvironmentVariable('PATH')) ??
+    Program.findOnPath('zstd', Process.environmentVariable('PATH')) ??
     Program.findOnPath('zstd', '/opt/homebrew/bin:/usr/local/bin');
 
 Test.group('StreamCompression', function() {
@@ -410,7 +410,10 @@ Test.group('StreamCompression', function() {
 
     Test.table('answer Invalid for data damaged in the middle', formats, async function(testContext, row) {
         const compressed = compress(
-            concatenateBytes([utf8ToBytes(RepeatedCompressionText), randomBytes(20_000, testContext.random.fillBytes)]),
+            concatenateBytes([
+                utf8ToBytes(RepeatedCompressionText),
+                Random.bytes(20_000, testContext.random.fillBytes),
+            ]),
             { format: row.format },
         );
         const result = await StreamCompression.decompress({ pieces: asOnePiece(damaged(compressed)) }, collector(), {
@@ -837,10 +840,10 @@ Test.group('StreamCompression.compress on many threads', function() {
         async function(testContext, row) {
             // A megabyte that doesn't compress, then four more, then the first again: level 1's window of 512 KiB
             // can't reach back to it, and an 8 MiB long window can.
-            const repeated = randomBytes(1024 * 1024, testContext.random.fillBytes);
+            const repeated = Random.bytes(1024 * 1024, testContext.random.fillBytes);
             const farApart = concatenateBytes([
                 repeated,
-                randomBytes(4 * 1024 * 1024, testContext.random.fillBytes),
+                Random.bytes(4 * 1024 * 1024, testContext.random.fillBytes),
                 repeated,
             ]);
             // The first piece holds the repeat whole, and a short second piece after it starts the threads.

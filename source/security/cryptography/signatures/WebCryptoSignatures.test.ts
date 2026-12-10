@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { importHmacKey } from '@nexus/source/security/cryptography/authentication/WebCryptoHmacKey';
 import { sign, verify } from '@nexus/source/security/cryptography/signatures/WebCryptoSignatures';
 import { Test } from '@nexus/source/testing/Test';
@@ -9,7 +9,7 @@ import { Test } from '@nexus/source/testing/Test';
 Test.group('WebCryptoSignatures', function() {
     Test.group('sign', function() {
         Test.case('signs string data with HMAC key', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -22,7 +22,7 @@ Test.group('WebCryptoSignatures', function() {
         });
 
         Test.case('signs buffer data with HMAC key', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -34,7 +34,7 @@ Test.group('WebCryptoSignatures', function() {
         });
 
         Test.case('produces different signatures for different data', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -45,7 +45,7 @@ Test.group('WebCryptoSignatures', function() {
         });
 
         Test.case('produces consistent signatures for same data and key', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -59,7 +59,7 @@ Test.group('WebCryptoSignatures', function() {
 
     Test.group('verify', function() {
         Test.case('verifies a valid signature', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -71,7 +71,7 @@ Test.group('WebCryptoSignatures', function() {
         });
 
         Test.case('rejects an invalid signature', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -83,7 +83,7 @@ Test.group('WebCryptoSignatures', function() {
         });
 
         Test.case('rejects signature for modified data', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 
@@ -96,7 +96,7 @@ Test.group('WebCryptoSignatures', function() {
         });
 
         Test.case('works with buffer data', async function() {
-            const keyMaterial = randomBytes(32);
+            const keyMaterial = Random.bytes(32);
             const keyBase64 = bytesToBase64(keyMaterial);
             const hmacKey = await importHmacKey(keyBase64);
 

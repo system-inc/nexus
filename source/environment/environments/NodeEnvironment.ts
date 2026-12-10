@@ -14,11 +14,11 @@ import { NativeHttp2Client } from '@nexus/source/protocols/http/http2-client/Nat
 import { NativeDatagram } from '@nexus/source/protocols/socket/NativeDatagram';
 import { NativeSocket } from '@nexus/source/protocols/socket/NativeSocket';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { NativeProcesses } from '@nexus/source/system/Processes';
 import { NativeMachine } from '@nexus/source/system/machine/NativeMachine';
 import { NativeModules } from '@nexus/source/system/modules/NativeModules';
 import { NativePosix } from '@nexus/source/system/posix/NativePosix';
 import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
+import { NativeProcesses } from '@nexus/source/system/processes/NativeProcesses';
 import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
 import { NativeStandardError } from '@nexus/source/system/standard-streams/NativeStandardError';
 import { NativeStandardOutput } from '@nexus/source/system/standard-streams/NativeStandardOutput';

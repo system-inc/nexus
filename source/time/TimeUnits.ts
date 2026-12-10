@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { currentDate } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 export const MillisecondsPerSecond = 1000;
 export const MillisecondsPerMinute = 60 * 1000;
@@ -37,7 +37,7 @@ export const DateIntervalKind = {
 export type DateIntervalKindType = (typeof DateIntervalKind)[keyof typeof DateIntervalKind];
 
 // The date value intervals from date, which is now on the clock in effect unless given.
-export function dateWithInterval(interval: DateIntervalKindType, value: number, date: Date = currentDate()): Date {
+export function dateWithInterval(interval: DateIntervalKindType, value: number, date: Date = Clock.nowAsDate()): Date {
     switch(interval) {
         case DateIntervalKind.Second:
             return new Date(date.getTime() + value * MillisecondsPerSecond);

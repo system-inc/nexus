@@ -26,7 +26,7 @@ import {
 } from '@nexus/source/protocols/SocketFailure';
 import { isIpV4Address } from '@nexus/source/protocols/ip/IpAddress';
 import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 // The order of the bytes of a length: least significant first, as on x86 and ARM, or most significant first, as the
@@ -382,7 +382,7 @@ export function openSocketConnection(
         const readTimer =
             options.timeoutInMilliseconds === undefined
                 ? undefined
-                : currentClock().schedule(function() {
+                : Clock.schedule(function() {
                       readTimedOut = true;
                       wake();
                   }, options.timeoutInMilliseconds);

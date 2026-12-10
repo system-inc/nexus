@@ -8,7 +8,7 @@ import * as NodeZlib from 'node:zlib';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress, type CompressionFormatType, decompress } from '@nexus/source/encoding/Compression';
 import { Assert } from '@nexus/source/errors/Assert';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components
@@ -44,7 +44,7 @@ Test.group('compress and decompress', function() {
     Test.table('gives back the bytes compressed, in each format', formats, function(testContext, row) {
         const content = concatenateBytes([
             utf8ToBytes(RepeatedCompressionText),
-            randomBytes(70_000, testContext.random.fillBytes),
+            Random.bytes(70_000, testContext.random.fillBytes),
         ]);
         const compressed = compress(content, { format: row.format });
         const decompressed = decompress(compressed, { format: row.format, maximumBytes: content.length });
@@ -147,7 +147,10 @@ Test.group('decompress', function() {
 
     Test.table('answers Truncated for data cut off before its end', formats, function(testContext, row) {
         const compressed = compress(
-            concatenateBytes([utf8ToBytes(RepeatedCompressionText), randomBytes(20_000, testContext.random.fillBytes)]),
+            concatenateBytes([
+                utf8ToBytes(RepeatedCompressionText),
+                Random.bytes(20_000, testContext.random.fillBytes),
+            ]),
             { format: row.format },
         );
         for(const length of [0, 3, 10, Math.floor(compressed.length / 2), compressed.length - 1]) {
@@ -171,7 +174,10 @@ Test.group('decompress', function() {
 
     Test.table('answers Invalid for data damaged in the middle', formats, function(testContext, row) {
         const compressed = compress(
-            concatenateBytes([utf8ToBytes(RepeatedCompressionText), randomBytes(20_000, testContext.random.fillBytes)]),
+            concatenateBytes([
+                utf8ToBytes(RepeatedCompressionText),
+                Random.bytes(20_000, testContext.random.fillBytes),
+            ]),
             { format: row.format },
         );
         const result = decompress(damaged(compressed), { format: row.format, maximumBytes: 1024 * 1024 });
@@ -214,7 +220,7 @@ Test.group('decompress', function() {
         async function(testContext) {
             const pieces = [
                 utf8ToBytes(RepeatedCompressionText),
-                randomBytes(300_000, testContext.random.fillBytes),
+                Random.bytes(300_000, testContext.random.fillBytes),
                 new Uint8Array(200_000),
             ];
             const frame = await zstandardFrameInPieces(pieces);

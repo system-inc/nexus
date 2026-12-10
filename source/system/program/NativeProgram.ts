@@ -59,7 +59,7 @@ import {
     withTextOutput,
 } from '@nexus/source/system/program/ProgramResult';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // Whether a file this user may run is at path, a link followed to what it points to.
 function isRunnable(path: string): boolean {
@@ -234,7 +234,7 @@ async function runForBytesAsynchronously(
     const timer =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : currentClock().schedule(function() {
+            : Clock.schedule(function() {
                   if(isRunning(child)) {
                       timedOut = true;
                       stop();

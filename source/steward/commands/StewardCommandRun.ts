@@ -70,7 +70,7 @@ import type { StewardReportObjectType } from '@nexus/source/steward/report/Stewa
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { processWorkingDirectory } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { oneLine } from '@nexus/source/text/String';
 import { commonDirectoryOf, gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';
@@ -558,7 +558,7 @@ class CommandRun implements RunStateInterface {
             ['config', '[core]\n\trepositoryformatversion = 0\n\tbare = false\n'],
             [
                 'objects/info/alternates',
-                `${Path.absolute('objects', Path.absolute(common, processWorkingDirectory()))}\n`,
+                `${Path.absolute('objects', Path.absolute(common, Process.workingDirectory()))}\n`,
             ],
         ]);
         const shallow = File.readText(Path.join(common, 'shallow'));

@@ -12,7 +12,7 @@ import { HttpServer, type HttpServerRequestInterface } from '@nexus/source/proto
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { loopbackOnlySocket } from '@nexus/source/protocols/tests/LoopbackOnlySocket';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // Reads a request's head, to its blank line, as a device's server does before it answers.
 async function readRequestHead(connection: SocketConnectionInterface): Promise<string[]> {
@@ -236,7 +236,7 @@ Test.group('requestDeviceText', function() {
     Test.case("answers Stopped when the caller's stop is aborted", async function(testContext) {
         const port = await silentServer(testContext);
         const stop = new AbortController();
-        currentClock().schedule(function() {
+        Clock.schedule(function() {
             stop.abort();
         }, 50);
         const answer = await requestDeviceText(`http://127.0.0.1:${String(port)}/`, {

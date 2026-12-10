@@ -34,7 +34,7 @@ import {
     refuseInvalidOptions,
     startFailure,
 } from '@nexus/source/system/program/ProgramResult';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // One stage as a pipeline runs it: its child, what it wrote to the streams the pipeline captures, and how it is ending.
 interface PipelineStageRunInterface {
@@ -295,7 +295,7 @@ export async function runPipeline(
     const timer =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : currentClock().schedule(function() {
+            : Clock.schedule(function() {
                   stopRunning('TimedOut');
               }, options.timeoutInMilliseconds);
     const stopByCaller = function(): void {

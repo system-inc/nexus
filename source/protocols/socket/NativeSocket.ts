@@ -41,7 +41,7 @@ import {
     type SocketResultType,
 } from '@nexus/source/protocols/SocketFailure';
 import { socketTlsTrust } from '@nexus/source/protocols/SocketTls';
-import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { Clock, type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
 
 // How long serveAtPath waits on a socket file already there before calling it a crashed server's. A live server's
 // listening socket accepts at once, from the system's backlog, so a second is generous.
@@ -299,7 +299,7 @@ export const NativeSocket: SocketInterface = {
         const timer =
             options.timeoutInMilliseconds === undefined
                 ? undefined
-                : currentClock().schedule(function() {
+                : Clock.schedule(function() {
                       deadline.abort();
                   }, options.timeoutInMilliseconds);
         try {

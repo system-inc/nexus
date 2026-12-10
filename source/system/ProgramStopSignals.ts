@@ -24,7 +24,7 @@ import type { PosixSignalType } from '@nexus/source/system/Posix';
 import { Posix } from '@nexus/source/system/Posix';
 import type { HeldChildrenInterface } from '@nexus/source/system/ProgramEnding';
 import { endProgram, ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // The signals a program stops on.
 export type ProgramStopSignalType = Extract<PosixSignalType, 'SIGINT' | 'SIGTERM'>;
@@ -114,7 +114,7 @@ export function installProgramStopSignals(options: ProgramStopSignalsOptionsInte
             }),
         );
         const deadlinePassed = Promise.withResolvers<void>();
-        const deadline = currentClock().schedule(function() {
+        const deadline = Clock.schedule(function() {
             write(`the stop hooks ran past ${String(deadlineInMilliseconds)} ms, so the program ends without them`);
             deadlinePassed.resolve();
         }, deadlineInMilliseconds);

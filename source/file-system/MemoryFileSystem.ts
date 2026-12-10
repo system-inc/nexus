@@ -49,8 +49,8 @@ import {
     DefaultPieceSizeInBytes,
     refuseBadRange,
 } from '@nexus/source/file-system/PortableFileOperations';
-import { generateRandomToken } from '@nexus/source/security/Random';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Random } from '@nexus/source/security/Random';
+import { Clock } from '@nexus/source/time/Clock';
 
 // The root every path is taken from, and where a bare temporary prefix goes, as a machine's /tmp.
 const memoryRoot = '/';
@@ -183,7 +183,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     let nextInode = 1n;
 
     const newDirectory = function(permissions: number): MemoryDirectoryInterface {
-        const now = currentClock().nowInMilliseconds();
+        const now = Clock.nowInMilliseconds();
         return {
             type: 'Directory',
             inode: nextInode++,
@@ -195,7 +195,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     };
 
     const newFile = function(bytes: Uint8Array<ArrayBuffer>, permissions: number): MemoryFileInterface {
-        const now = currentClock().nowInMilliseconds();
+        const now = Clock.nowInMilliseconds();
         return {
             type: 'File',
             inode: nextInode++,
@@ -212,7 +212,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
     // Marks an entry of this tree changed now.
     const touch = function(entry: MemoryEntryType): void {
         // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the entry is this file system's own tree, which no caller outside it holds
-        entry.modifiedAtInMilliseconds = currentClock().nowInMilliseconds();
+        entry.modifiedAtInMilliseconds = Clock.nowInMilliseconds();
     };
 
     // The path made absolute from the root, with every . and .. resolved.
@@ -336,7 +336,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
         if(found.entry.type === 'Directory') {
             return { outcome: 'Failure', code: 'EISDIR' };
         }
-        found.entry.accessedAtInMilliseconds = currentClock().nowInMilliseconds();
+        found.entry.accessedAtInMilliseconds = Clock.nowInMilliseconds();
         return { outcome: 'Success', file: found.entry };
     };
 
@@ -526,7 +526,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
             }
         };
         walk(found.entry, '');
-        found.entry.accessedAtInMilliseconds = currentClock().nowInMilliseconds();
+        found.entry.accessedAtInMilliseconds = Clock.nowInMilliseconds();
         return { outcome: 'Success', entries: entries.sort(byEntryName) };
     };
 
@@ -641,7 +641,7 @@ export function memoryFileSystem(seed?: Readonly<Record<string, string | Uint8Ar
             }
         }
         while(true) {
-            const path = `${placed.prefix}${generateRandomToken(6)}`;
+            const path = `${placed.prefix}${Random.token(6)}`;
             const found = lookup(path);
             if(found.found === 'NoParent') {
                 return fileSystemFailureOfCode(found.code, 'CreateTemporary', placed.prefix);

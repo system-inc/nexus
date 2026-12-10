@@ -24,7 +24,7 @@ import {
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 const scratch = new Scratch('steward-machine-');
 
@@ -312,7 +312,7 @@ Test.group('reading the machine', function() {
         const stop = new AbortController();
         const began = Date.now();
         const reading = readMachine(stop.signal, fake.reader(), machineProject({ node: '24.14.1' }), testContext.clock);
-        currentClock().schedule(function() {
+        Clock.schedule(function() {
             stop.abort();
         }, 10);
         Assert.equal(await reading, { type: 'Machine', operatingSystem: 'macOS' });

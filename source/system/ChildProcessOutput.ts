@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 /**
  * Waits for a child process's captured output streams to close after the process exits. A descendant may still
@@ -13,7 +13,7 @@ export async function waitForChildProcessOutputToClose(
 ): Promise<boolean> {
     let timer: ClockTimerInterface | undefined;
     const timeoutExpired = new Promise<'TimedOut'>(function(resolve) {
-        timer = currentClock().schedule(function() {
+        timer = Clock.schedule(function() {
             resolve('TimedOut');
         }, timeoutInMilliseconds);
     });

@@ -50,11 +50,11 @@ import { runOutsideFileSystemPolicy } from '@nexus/source/file-system/FileSystem
 import { Path } from '@nexus/source/file-system/Path';
 import { scopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
-import { randomIntegerBelow, runWithRandom } from '@nexus/source/security/Random';
+import { Random, runWithRandom } from '@nexus/source/security/Random';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
-import { currentProcess, processWorkingDirectory } from '@nexus/source/system/Process';
+import { currentProcess, Process } from '@nexus/source/system/Process';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
@@ -338,7 +338,7 @@ function runRandomSeed(): number {
     const given = process.env[randomSeedVariable];
     if(given === undefined) {
         // From the platform's source, never a random in effect, so no run this module loads inside can fix the seed.
-        return randomIntegerBelow(0x1_0000_0000, NativeRandom.fillWords);
+        return Random.integerBelow(0x1_0000_0000, NativeRandom.fillWords);
     }
     const seed = Number(given);
     if(!/^\d+$/u.test(given) || seed > 0xff_ff_ff_ff) {
@@ -641,7 +641,7 @@ const projectRoots = new Map<string, string>();
 // runner's working directory when there is none or the stack named no file.
 function projectRootOf(testFile: string | undefined): string {
     if(testFile === undefined) {
-        return processWorkingDirectory();
+        return Process.workingDirectory();
     }
     const known = projectRoots.get(testFile);
     if(known !== undefined) {
@@ -650,7 +650,7 @@ function projectRootOf(testFile: string | undefined): string {
     const root =
         Directory.findNearestAncestor(Path.directory(testFile), function(directory) {
             return File.exists(Path.join(directory, '.git'));
-        }) ?? processWorkingDirectory();
+        }) ?? Process.workingDirectory();
     projectRoots.set(testFile, root);
     return root;
 }

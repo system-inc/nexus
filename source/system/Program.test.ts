@@ -9,7 +9,7 @@ import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
-import { isProcessRunning, processWorkingDirectory } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { currentProgram, Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
@@ -22,7 +22,7 @@ import {
     WrittenBytes,
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // The process id of a program that ran, which no case can know before its spawn returns it.
@@ -397,7 +397,7 @@ Test.group('Program.runAsynchronously, stopping', function() {
             stop.abort();
             await running;
         });
-        currentClock().schedule(function() {
+        Clock.schedule(function() {
             stop.abort();
         }, 200);
         const result = await running;
@@ -756,7 +756,7 @@ Test.group('Program.findOnPath', function() {
         const laid = layPrograms(testContext.temporaryDirectory());
 
         Assert.equal(
-            Program.findOnPath('tool', Path.relative(laid.first, processWorkingDirectory())),
+            Program.findOnPath('tool', Path.relative(laid.first, Process.workingDirectory())),
             Path.join(laid.first, 'tool'),
         );
     });
@@ -848,7 +848,7 @@ Test.group('Program, timing its deadlines on the clock in effect', function() {
             });
 
             await delay(300, NativeClock);
-            Assert.true(isProcessRunning(started.child.processIdentifier));
+            Assert.true(Process.isRunning(started.child.processIdentifier));
             testContext.clock.advance(50);
             const ended = await started.child.ended;
 

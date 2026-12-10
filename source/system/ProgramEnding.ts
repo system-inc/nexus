@@ -16,7 +16,7 @@
  */
 
 // Dependencies - Nexus
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // What the ending is handed to stop one child: the stop Program made for it.
 export type ProgramChildStopType = () => void;
@@ -127,7 +127,7 @@ export const ProgramHeldChildren = heldChildren();
 // Settles once everything written to stream before it has gone out, or once the deadline passes.
 function flushed(stream: ProgramEndingStreamInterface): Promise<void> {
     return new Promise(function(resolve) {
-        const deadline = currentClock().schedule(resolve, flushDeadlineInMilliseconds);
+        const deadline = Clock.schedule(resolve, flushDeadlineInMilliseconds);
         stream.write('', function() {
             deadline.cancel();
             resolve();

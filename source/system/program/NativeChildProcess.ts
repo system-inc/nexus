@@ -41,7 +41,7 @@ import {
     refuseInvalidOptions,
     startFailure,
 } from '@nexus/source/system/program/ProgramResult';
-import { currentClockForWait } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // The most bytes of a started child's standard error kept for its end.
 const keptErrorBytes = 64 * 1024;
@@ -157,12 +157,16 @@ function startedChild(
     const timer =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : currentClockForWait(holdsProcess).schedule(function() {
-                  if(isRunning(child)) {
-                      timedOut = true;
-                      stop();
-                  }
-              }, options.timeoutInMilliseconds);
+            : Clock.schedule(
+                  function() {
+                      if(isRunning(child)) {
+                          timedOut = true;
+                          stop();
+                      }
+                  },
+                  options.timeoutInMilliseconds,
+                  { holdsProcess },
+              );
     if(!holdsProcess) {
         releaseChild(child);
     }

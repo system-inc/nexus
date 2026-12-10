@@ -21,7 +21,7 @@ import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 export type DnsAddressFamilyType = 'IpV4' | 'IpV6';
 
@@ -191,7 +191,7 @@ function limitOf(
     const timer: ClockTimerInterface | undefined =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : currentClock().schedule(function() {
+            : Clock.schedule(function() {
                   reached.resolve(
                       dnsFailure(
                           'TimedOut',

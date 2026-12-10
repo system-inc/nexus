@@ -37,7 +37,7 @@ import {
     webSocketUpgradeAnswer,
 } from '@nexus/source/protocols/WebSocketHandshake';
 import type { HttpServerRequestInterface, HttpServerUpgradeHandlerType } from '@nexus/source/protocols/http/HttpServer';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 export interface WebSocketConnectOptionsInterface {
     /*
@@ -193,7 +193,7 @@ export const WebSocket: WebSocketInterface = {
         const deadlineInMilliseconds =
             options.timeoutInMilliseconds === undefined
                 ? undefined
-                : currentClock().elapsedInMilliseconds() + options.timeoutInMilliseconds;
+                : Clock.elapsedInMilliseconds() + options.timeoutInMilliseconds;
         // Over a path, the certificate is still checked against the URL's host, which a path doesn't name.
         const tls = secure
             ? { ...(options.socketPath === undefined ? {} : { serverName: host }), ...options.tls }
@@ -260,7 +260,7 @@ export const WebSocket: WebSocketInterface = {
                 const read = await readWebSocketHttpHead(
                     connection,
                     peerWordsOf(connection, path),
-                    currentClock().elapsedInMilliseconds() + handshakeTimeoutInMilliseconds,
+                    Clock.elapsedInMilliseconds() + handshakeTimeoutInMilliseconds,
                 );
                 if(read.outcome === 'Failure') {
                     connection.close();

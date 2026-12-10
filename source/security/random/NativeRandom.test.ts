@@ -11,7 +11,7 @@ import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
 import { webSocketKey } from '@nexus/source/protocols/WebSocketHandshake';
 import { generateNonce } from '@nexus/source/security/NonceGeneration';
 import type { RandomInterface } from '@nexus/source/security/Random';
-import { currentRandom, randomHex, runWithRandom } from '@nexus/source/security/Random';
+import { currentRandom, Random, runWithRandom } from '@nexus/source/security/Random';
 import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
 import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/AesGcm';
 import { rsaOaepEncrypt, rsaPublicKeyFromJsonWebKey } from '@nexus/source/security/cryptography/RsaOaep';
@@ -77,7 +77,7 @@ Test.group('NativeRandom', function() {
         const zeros = zeroRandom(testContext);
 
         const drawn = runWithRandom(zeros, function() {
-            return randomHex(8);
+            return Random.hex(8);
         });
 
         Assert.equal(drawn, '00000000');

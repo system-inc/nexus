@@ -23,7 +23,7 @@ import {
     concatenateBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import { HashAlgorithms, hashBytes } from '@nexus/source/encoding/hashing/Hash';
-import { randomBytes, type RandomByteSourceType } from '@nexus/source/security/Random';
+import { Random, type RandomByteSourceType } from '@nexus/source/security/Random';
 import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 
@@ -155,7 +155,7 @@ export function rsaOaepEncrypt(
         new Uint8Array([0x01]),
         message,
     ]);
-    const seed = randomBytes(hashLength, drawBytes);
+    const seed = Random.bytes(hashLength, drawBytes);
     const maskedDataBlock = maskedWith(dataBlock, maskGeneration(seed, dataBlock.length, options.hashAlgorithm));
     const maskedSeed = maskedWith(seed, maskGeneration(maskedDataBlock, hashLength, options.hashAlgorithm));
     const encodedMessage = concatenateBytes([new Uint8Array([0x00]), maskedSeed, maskedDataBlock]);

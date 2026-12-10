@@ -11,7 +11,7 @@ import { runToolCommand } from '@nexus/source/steward/commands/StewardCommandToo
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
-import { processWorkingDirectory } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 
@@ -81,7 +81,7 @@ Test.case(
             standardOutput: log,
             standardError: log,
             variables: new Map(),
-            workingDirectory: processWorkingDirectory(),
+            workingDirectory: Process.workingDirectory(),
             standardOutputIsTerminal: false,
             clock: new TestManualClock(),
             tools: {

@@ -1,6 +1,7 @@
 /*
- * Where code reads the time and schedules work to run later. The clock is a capability: code that waits or reads the
- * time asks currentClock(), the clock runWithClock handed the work, or the entered environment's (see
+ * Where code reads the time and schedules work to run later. The clock is a capability, and Clock is its door: code
+ * that waits or reads the time calls Clock.nowInMilliseconds(), Clock.schedule(work, delay) and the rest, which ask
+ * currentClock(), the clock runWithClock handed the work, or the entered environment's (see
  * environment/Environment.ts), NativeClock (time/clock/NativeClock.ts) in each one so far, outside every run, rather
  * than calling Date.now and setTimeout itself. So a test case that asks for it runs on its manual clock, which moves
  * only when the case moves it, and a test can still hand a clock to one call, and nothing is patched.
@@ -49,7 +50,7 @@ export function currentClockForWait(holdsProcess: boolean): ClockInterface {
     return clock === NativeClock && !holdsProcess ? UnheldNativeClock : clock;
 }
 
-// How scheduleRepeating runs its work.
+// How Clock.scheduleRepeating runs its work.
 export interface ScheduleRepeatingOptionsInterface {
     // Where the runs are timed. Absent is the clock in effect; a test passes a clock it moves by hand.
     readonly clock?: ClockInterface;
@@ -64,7 +65,7 @@ export interface ScheduleRepeatingOptionsInterface {
  * scheduled as the one before it starts, so the cadence holds however long the work takes, and an interval under one
  * millisecond is one, as setInterval's is, so a clock a test advances never runs the work forever at one instant.
  */
-export function scheduleRepeating(
+function scheduleRepeating(
     work: () => void,
     intervalInMilliseconds: number,
     options: ScheduleRepeatingOptionsInterface = {},
@@ -98,6 +99,45 @@ export function runWithClock<Result>(clock: ClockInterface, work: () => Result):
 }
 
 // The time now on the clock in effect, as a Date, for code that read `new Date()`.
-export function currentDate(): Date {
+function currentDate(): Date {
     return new Date(currentClock().nowInMilliseconds());
 }
+
+// How Clock.schedule runs its work.
+export interface ClockScheduleOptionsInterface {
+    // Whether the wait keeps the process running until the work runs. Absent is true, as setTimeout does; false lets
+    // the process end first when nothing else holds it, for a timeout or a retry's pause.
+    readonly holdsProcess?: boolean;
+}
+
+// The clock as callers reach it: the clock in effect's own readings and schedule, and the vocabulary built on them.
+export interface ClockDoorInterface extends ClockInterface {
+    readonly schedule: (
+        work: () => void,
+        delayInMilliseconds: number,
+        options?: ClockScheduleOptionsInterface,
+    ) => ClockTimerInterface;
+    readonly scheduleRepeating: typeof scheduleRepeating;
+    readonly nowAsDate: typeof currentDate;
+}
+
+/**
+ * The door: Clock.nowInMilliseconds(), Clock.schedule(work, delay), Clock.scheduleRepeating(work, interval) and
+ * Clock.nowAsDate(), each on the clock in effect.
+ *
+ * @example
+ * const timer = Clock.schedule(flush, 25);
+ */
+export const Clock: ClockDoorInterface = {
+    nowInMilliseconds: function() {
+        return currentClock().nowInMilliseconds();
+    },
+    elapsedInMilliseconds: function() {
+        return currentClock().elapsedInMilliseconds();
+    },
+    schedule: function(work, delayInMilliseconds, options = {}) {
+        return currentClockForWait(options.holdsProcess !== false).schedule(work, delayInMilliseconds);
+    },
+    scheduleRepeating,
+    nowAsDate: currentDate,
+};

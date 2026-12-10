@@ -236,7 +236,7 @@ function takeEventHub<Events extends EventMapType, State>(
  * const ReportsHub = processEventHub<{ snapshot: ReportsSnapshotInterface }>({
  *     name: 'ahra.reports',
  *     feed: function(hub, start) {
- *         const timer = scheduleRepeating(() => hub.emit('snapshot', getReportsSnapshot()), 30_000);
+ *         const timer = Clock.scheduleRepeating(() => hub.emit('snapshot', getReportsSnapshot()), 30_000);
  *         if(start === 'Reloaded') hub.emit('snapshot', getReportsSnapshot());
  *         return () => timer.cancel();
  *     },

@@ -1,14 +1,14 @@
 // Dependencies - Nexus
 import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { randomBytes } from '@nexus/source/security/Random';
+import { Random } from '@nexus/source/security/Random';
 import { importHmacKey } from '@nexus/source/security/cryptography/authentication/WebCryptoHmacKey';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('importHmacKey', function() {
     Test.case('imports an HMAC key from base64', async function() {
         // Create a sample key material for HMAC
-        const keyMaterial = randomBytes(32);
+        const keyMaterial = Random.bytes(32);
         const keyBase64 = bytesToBase64(keyMaterial);
 
         const imported = await importHmacKey(keyBase64);
@@ -21,7 +21,7 @@ Test.group('importHmacKey', function() {
     });
 
     Test.case('creates keys that can sign and verify', async function() {
-        const keyMaterial = randomBytes(32);
+        const keyMaterial = Random.bytes(32);
         const keyBase64 = bytesToBase64(keyMaterial);
         const key = await importHmacKey(keyBase64);
 
