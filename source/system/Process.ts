@@ -1,7 +1,7 @@
 /*
  * This process: ending it, whether a module is the program it was started to run, whether another process is running,
  * its environment variables and its working directory. The process is a capability: exitProcessWithError,
- * isProcessEntryPoint, isProcessRunning, processWorkingDirectory and changeProcessWorkingDirectory are doors, each asking currentProcess(), the Process runWithProcess handed the work, or the entered
+ * isProcessEntryPoint, isProcessRunning, the environment variable doors and the working directory doors are doors, each asking currentProcess(), the Process runWithProcess handed the work, or the entered
  * environment's (see environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node
  * runs it, outside every run, so a test can run work that would
  * end the process, or ask after one, against a process of its own making.
@@ -106,6 +106,30 @@ export function isProcessEntryPoint(moduleUrl: string): boolean {
  */
 export function isProcessRunning(processIdentifier: number): boolean {
     return currentProcess().isRunning(processIdentifier);
+}
+
+/**
+ * One environment variable of the process in effect, or undefined when it isn't set, where code read `process.env.NAME`.
+ * It reads the variable as it is now, so a value this program set a moment ago is seen. A program that needs a variable
+ * to start declares it once at its entry instead (environment/EnvironmentVariables.ts).
+ *
+ * @example
+ * const home = processEnvironmentVariable('HOME');
+ */
+export function processEnvironmentVariable(name: string): string | undefined {
+    return currentProcess().environmentVariables()[name];
+}
+
+// Every environment variable of the process in effect, as it is now, where code read `process.env` whole: to hand a
+// program it starts, or to look through. Read-only; copy it to change it.
+export function processEnvironmentVariables(): Readonly<DictionaryType<string | undefined>> {
+    return currentProcess().environmentVariables();
+}
+
+// Sets one environment variable of the process in effect, or removes it when value is undefined, where code assigned
+// or deleted `process.env.NAME`. A test case sets one through its context instead, which puts it back when the case ends.
+export function setProcessEnvironmentVariable(name: string, value: string | undefined): void {
+    currentProcess().setEnvironmentVariable(name, value);
 }
 
 /**

@@ -13,9 +13,12 @@ import {
     currentProcess,
     isProcessEntryPoint,
     isProcessRunning,
+    processEnvironmentVariable,
+    processEnvironmentVariables,
     type ProcessInterface,
     processWorkingDirectory,
     runWithProcess,
+    setProcessEnvironmentVariable,
 } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
@@ -221,6 +224,21 @@ Test.group('runWithProcess', function() {
         });
         Assert.equal(currentProcess(), NativeProcess);
         Assert.true(isProcessRunning(process.pid));
+    });
+
+    Test.case('reads and sets the environment variables of the process in effect, and only that one', function() {
+        const standIn = standInProcess();
+        const before = process.env.HOME;
+
+        const answered = runWithProcess(standIn, function() {
+            const home = processEnvironmentVariable('HOME');
+            setProcessEnvironmentVariable('STAND_IN_ONLY', 'set');
+            setProcessEnvironmentVariable('HOME', undefined);
+            return { home, after: { ...processEnvironmentVariables() } };
+        });
+
+        Assert.equal(answered, { home: '/home/stand-in', after: { STAND_IN_ONLY: 'set' } });
+        Assert.equal(processEnvironmentVariable('HOME'), before);
     });
 
     Test.case('reads and moves the working directory of the process in effect, and only that one', function() {
