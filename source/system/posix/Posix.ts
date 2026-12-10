@@ -15,7 +15,7 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 // The native default, which stays until every entry enters an environment (#4pqzaac).
 import { NativePosix } from '@nexus/source/system/posix/NativePosix';
 
-// The signal names a child process can report, including extensions such as Darwin's SIGINFO.
+// The signal names a child process can report, including extensions such as Darwin's `SIGINFO`.
 export type PosixSignalType = NodeJS.Signals;
 
 export interface PosixInterface {
