@@ -2,6 +2,8 @@
 
 // Dependencies - Nexus
 import { BaseErrorIdentifierKeys } from '@nexus/source/base/BaseErrorIdentifiers';
+import { isBaseArgumentValidationErrorData } from '@nexus/source/base/BaseValidationError';
+import type { BaseValidationErrorDataInterface } from '@nexus/source/base/BaseValidationError';
 import { isErrorData } from '@nexus/source/errors/ErrorData';
 import type { ErrorDataInterface } from '@nexus/source/errors/ErrorData';
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
@@ -9,65 +11,8 @@ import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
 import { decodeJson } from '@nexus/source/serialization/Json';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
-// live in BaseErrorIdentifiers beside this file.
-
-// Interface - Validation Error Constraint
-export interface ValidationErrorConstraintInterface {
-    isUnique?: boolean;
-    [constraintKey: string]: unknown;
-}
-
-// Interface - ValidationErrorData
-// A JSON-serializable representation of a validation error
-export interface ValidationErrorDataInterface {
-    // Object that was validated (optional).
-    target?: string;
-
-    // Object's property that haven't pass validation.
-    property: string;
-
-    // Value that haven't pass a validation (optional).
-    value?: unknown;
-
-    // Constraints that failed validation with error messages.
-    constraints?: ValidationErrorConstraintInterface;
-
-    // Contains all nested validation errors of the property.
-    children?: ValidationErrorDataInterface[];
-}
-
-// Interface - ArgumentValidationErrorData
-// A JSON-serializable representation of an argument validation error
-export interface ArgumentValidationErrorDataInterface extends ErrorDataInterface {
-    readonly identifier: 'ArgumentValidationFailed';
-    readonly extensions: Readonly<Record<string, unknown>> & {
-        readonly validationErrors: readonly Readonly<ValidationErrorDataInterface>[];
-    };
-}
-
-/*
- * There is deliberately no union of every error data shape here, and no guard
- * over it. Such a union has to name every module that narrows the base shape,
- * which points the dependency the wrong way: the framework would import from
- * the modules built on it, and adding a module would mean editing base. A
- * caller that needs a specific shape reaches for that module's own guard.
- */
-
-// Type Guard - isArgumentValidationErrorData
-// Determines if the given error data is an ArgumentValidationErrorData
-export function isArgumentValidationErrorData(error: unknown): error is ArgumentValidationErrorDataInterface {
-    if(!isErrorData(error)) {
-        return false;
-    }
-    const argumentError = error as ArgumentValidationErrorDataInterface;
-    return (
-        argumentError.identifier === BaseErrorIdentifierKeys.ArgumentValidationFailed &&
-        typeof argumentError.extensions === 'object' &&
-        argumentError.extensions !== null &&
-        'validationErrors' in argumentError.extensions &&
-        Array.isArray(argumentError.extensions.validationErrors)
-    );
-}
+// live in BaseErrorIdentifiers beside this file. A validation error's data
+// shapes live in BaseValidationError.
 
 // Class - BaseError
 // Transport-agnostic error class for Base API errors (GraphQL, RPC, REST, etc.)
@@ -149,7 +94,7 @@ export class BaseError extends Error {
         return (
             error instanceof BaseError &&
             error.identifier === BaseErrorIdentifierKeys.ArgumentValidationFailed &&
-            isArgumentValidationErrorData(error)
+            isBaseArgumentValidationErrorData(error)
         );
     }
 
@@ -164,10 +109,10 @@ export class BaseError extends Error {
     }
 
     // Static method: Get validation errors from error
-    static getValidationErrors(error: unknown): ValidationErrorDataInterface[] | undefined {
+    static getValidationErrors(error: unknown): BaseValidationErrorDataInterface[] | undefined {
         if(!(error instanceof BaseError)) return undefined;
-        if(isArgumentValidationErrorData(error)) {
-            return error.extensions.validationErrors as ValidationErrorDataInterface[];
+        if(isBaseArgumentValidationErrorData(error)) {
+            return error.extensions.validationErrors as BaseValidationErrorDataInterface[];
         }
         return undefined;
     }

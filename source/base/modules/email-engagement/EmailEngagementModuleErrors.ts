@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import type { BaseErrorDeclarationsType } from '@nexus/source/base/BaseErrorDeclaration';
 
-// The failures the EmailEngagementClient module can report.
-export const EmailEngagementApiModuleErrors = {
+// The failures the email engagement module can report.
+export const EmailEngagementModuleErrors = {
     // A tracked email link carried no destination to redirect to.
     EmailEngagementLinkUrlMissing: { statusCode: 400 },
 

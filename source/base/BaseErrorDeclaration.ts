@@ -69,7 +69,7 @@ export interface BaseErrorDeclarationInterface {
 export type BaseErrorDeclarationsType = Readonly<Record<string, BaseErrorDeclarationInterface>>;
 
 // The identifiers a declaration set can raise, which is those declaring a status.
-export type ThrowableIdentifierType<Declarations extends BaseErrorDeclarationsType> = {
+export type BaseThrowableIdentifierType<Declarations extends BaseErrorDeclarationsType> = {
     [Identifier in keyof Declarations]: Declarations[Identifier] extends { statusCode: number } ? Identifier : never;
 }[keyof Declarations];
 
@@ -81,7 +81,7 @@ export type ThrowableIdentifierType<Declarations extends BaseErrorDeclarationsTy
  * projects one declaration set into that shape so both channels narrow against
  * the same list rather than against two lists that have to agree.
  */
-export type ErrorLogDeclarationsType<Declarations extends BaseErrorDeclarationsType> = {
+export type BaseErrorLogDeclarationsType<Declarations extends BaseErrorDeclarationsType> = {
     readonly [Identifier in keyof Declarations]: Declarations[Identifier]['data'] extends Readonly<
         Record<string, unknown>
     >
@@ -90,7 +90,7 @@ export type ErrorLogDeclarationsType<Declarations extends BaseErrorDeclarationsT
 };
 
 // The data an identifier carries, or null when it carries none.
-export type ErrorDataType<
+export type BaseErrorDataType<
     Declarations extends BaseErrorDeclarationsType,
     Identifier extends keyof Declarations,
 > = Declarations[Identifier] extends { data: infer Data } ? Data : null;
@@ -112,11 +112,11 @@ export interface BaseErrorsInstanceInterface<Declarations extends BaseErrorDecla
      * channel: identifier, then what varies, then what caused it. One
      * vocabulary should not need two calling conventions.
      */
-    error: <Identifier extends ThrowableIdentifierType<Declarations>>(
+    error: <Identifier extends BaseThrowableIdentifierType<Declarations>>(
         identifier: Identifier,
         ...rest: ArgumentsWhenDataType<
-            ErrorDataType<Declarations, Identifier>,
-            [data: ErrorDataType<Declarations, Identifier>, cause?: unknown],
+            BaseErrorDataType<Declarations, Identifier>,
+            [data: BaseErrorDataType<Declarations, Identifier>, cause?: unknown],
             [data?: null, cause?: unknown]
         >
     ) => RaisedError;

@@ -28,7 +28,7 @@ export interface ErrorDataInterface {
     /*
      * Application-specific error code for programmatic error handling. Text rather than a closed set, since the
      * guard below cannot know every identifier a sender may use; a receiver that expects one narrows it with a
-     * guard of its own, as Base's isArgumentValidationErrorData does.
+     * guard of its own, as Base's isBaseArgumentValidationErrorData does.
      */
     readonly identifier?: string;
 

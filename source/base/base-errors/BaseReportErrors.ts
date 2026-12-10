@@ -9,17 +9,14 @@ import { typeOnly } from '@nexus/source/types/ObjectTypes';
  * Most carry no `statusCode`, so only `Base.log` can write them. The second of the
  * three files `BaseErrors` composes.
  */
-export const BaseReportedErrors = {
+export const BaseReportErrors = {
     // System log issues
 
     /*
-     * Log-only failures below: reported, never raised. No `statusCode`, because
-     * nothing refused and there is no caller to answer, so `Base.error()` will
-     * not accept them.
-     *
-     * These were `BaseLogEventsType` until this merge, a second vocabulary
-     * naming the framework's failures for the board while the list above named
-     * them for the wire. `WebSocketDurableObjectNotFound` was in both.
+     * Most failures below are log-only: reported, never raised. They carry no
+     * `statusCode`, because nothing refused and there is no caller to answer,
+     * so `Base.error()` will not accept them. The few that declare a
+     * `statusCode` can be raised as well.
      */
 
     // Request surfaces

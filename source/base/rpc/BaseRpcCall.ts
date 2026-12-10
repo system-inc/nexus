@@ -1,14 +1,14 @@
 // Dependencies - Nexus
-import type { RpcEnvelopeInterface } from '@nexus/source/base/rpc/RpcEnvelope';
+import type { BaseRpcEnvelopeInterface } from '@nexus/source/base/rpc/BaseRpcEnvelope';
 import type { JsonArrayInterface, JsonObjectInterface } from '@nexus/source/serialization/json/types/JsonTypes';
 
 /**
  * Object that represents a remote procedure call.
  * Used as a transport to send RPC calls to the server.
  */
-export interface RpcCallInterface<
+export interface BaseRpcCallInterface<
     MetadataType extends JsonObjectInterface = JsonObjectInterface,
-> extends RpcEnvelopeInterface<MetadataType> {
+> extends BaseRpcEnvelopeInterface<MetadataType> {
     readonly type: 'request';
 
     // The name of the procedure to call.
@@ -18,7 +18,7 @@ export interface RpcCallInterface<
     readonly arguments: JsonArrayInterface;
 }
 
-export function isRpcCall(object: unknown): object is RpcCallInterface {
+export function isBaseRpcCall(object: unknown): object is BaseRpcCallInterface {
     if(typeof object !== 'object' || object === null) {
         return false;
     }

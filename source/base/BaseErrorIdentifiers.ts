@@ -8,12 +8,11 @@ import { DiscordWebhookModuleErrors } from '@nexus/source/base/modules/discord-w
 import { DurableWorkerModuleErrors } from '@nexus/source/base/modules/durable-worker/DurableWorkerModuleErrors';
 import { EmailCampaignModuleErrors } from '@nexus/source/base/modules/email-campaign/EmailCampaignModuleErrors';
 import { EmailDeliveryModuleErrors } from '@nexus/source/base/modules/email-delivery/EmailDeliveryModuleErrors';
-import { EmailEngagementApiModuleErrors } from '@nexus/source/base/modules/email-engagement/api/EmailEngagementApiModuleErrors';
+import { EmailEngagementModuleErrors } from '@nexus/source/base/modules/email-engagement/EmailEngagementModuleErrors';
 import { EmailInboundModuleErrors } from '@nexus/source/base/modules/email-inbound/EmailInboundModuleErrors';
 import { EmailPreferencesModuleErrors } from '@nexus/source/base/modules/email-preferences/EmailPreferencesModuleErrors';
 import { EmailSendingModuleErrors } from '@nexus/source/base/modules/email-sending/EmailSendingModuleErrors';
 import { FeedbackModuleErrors } from '@nexus/source/base/modules/feedback/FeedbackModuleErrors';
-import { FileStorageApiModuleErrors } from '@nexus/source/base/modules/file-storage-api/FileStorageApiModuleErrors';
 import { FileStorageUploadModuleErrors } from '@nexus/source/base/modules/file-storage-upload/FileStorageUploadModuleErrors';
 import { FileStorageModuleErrors } from '@nexus/source/base/modules/file-storage/FileStorageModuleErrors';
 import { ImageProcessingModuleErrors } from '@nexus/source/base/modules/image-processing/ImageProcessingModuleErrors';
@@ -45,13 +44,12 @@ export const BaseErrorIdentifiers = {
     ...DurableWorkerModuleErrors,
     ...DiscordWebhookModuleErrors,
     ...EmailCampaignModuleErrors,
-    ...EmailEngagementApiModuleErrors,
+    ...EmailEngagementModuleErrors,
     ...EmailInboundModuleErrors,
     ...EmailPreferencesModuleErrors,
     ...EmailSendingModuleErrors,
     ...EmailDeliveryModuleErrors,
     ...FeedbackModuleErrors,
-    ...FileStorageApiModuleErrors,
     ...FileStorageModuleErrors,
     ...FileStorageUploadModuleErrors,
     ...ImageModuleErrors,

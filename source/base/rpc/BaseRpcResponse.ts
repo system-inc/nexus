@@ -1,19 +1,19 @@
 // Dependencies - Nexus
-import type { RpcEnvelopeInterface } from '@nexus/source/base/rpc/RpcEnvelope';
-import type { RpcErrorCodeType } from '@nexus/source/base/rpc/RpcErrorCode';
+import type { BaseRpcEnvelopeInterface } from '@nexus/source/base/rpc/BaseRpcEnvelope';
+import type { BaseRpcErrorCodeType } from '@nexus/source/base/rpc/BaseRpcErrorCode';
 import type { ErrorDataInterface } from '@nexus/source/errors/ErrorData';
 
 /*
  * A reply has two layers of failure. A response that is not HTTP 200 is the transport failing, and a client raises
  * it as an HttpError. A 200 whose status is `failure` is the server answering that the call failed, and the
- * RpcErrorCode and message below say why.
+ * BaseRpcErrorCode and message below say why.
  */
 
 /**
  * Object that represents a remote procedure call response.
  * Used as a transport to send RPC responses from the server.
  */
-export interface RpcResponseInterface extends RpcEnvelopeInterface {
+export interface BaseRpcResponseInterface extends BaseRpcEnvelopeInterface {
     // The message type. For responses, this is always 'response'.
     type: 'response';
 
@@ -32,7 +32,7 @@ export interface RpcResponseInterface extends RpcEnvelopeInterface {
 }
 
 // Represents a successful remote procedure call response.
-export interface RpcSuccessInterface<TResult = unknown> extends RpcResponseInterface {
+export interface BaseRpcSuccessInterface<TResult = unknown> extends BaseRpcResponseInterface {
     /**
      * The status of the RPC call.
      * Indicates that the call has succeeded.
@@ -48,7 +48,7 @@ export interface RpcSuccessInterface<TResult = unknown> extends RpcResponseInter
 }
 
 // Represents a failed remote procedure call response.
-export interface RpcFailureInterface extends RpcResponseInterface {
+export interface BaseRpcFailureInterface extends BaseRpcResponseInterface {
     /**
      * The status of the RPC call.
      * Indicates that the call has failed.
@@ -65,7 +65,7 @@ export interface RpcFailureInterface extends RpcResponseInterface {
          * Use this code to dertermine how to handle the error
          * and how to interpret the error data.
          */
-        code: RpcErrorCodeType;
+        code: BaseRpcErrorCodeType;
 
         /**
          * A human-readable message describing the error.
@@ -79,9 +79,9 @@ export interface RpcFailureInterface extends RpcResponseInterface {
 }
 
 // Represents the result of a remote procedure call.
-export type RpcResultType<TResult = unknown> = RpcSuccessInterface<TResult> | RpcFailureInterface;
+export type BaseRpcResultType<TResult = unknown> = BaseRpcSuccessInterface<TResult> | BaseRpcFailureInterface;
 
-export function isBaseRpcResponse(response: unknown): response is RpcResponseInterface {
+export function isBaseRpcResponse(response: unknown): response is BaseRpcResponseInterface {
     return (
         typeof response === 'object' &&
         response !== null &&
@@ -94,10 +94,10 @@ export function isBaseRpcResponse(response: unknown): response is RpcResponseInt
     );
 }
 
-export function isRpcSuccessResponse(response: unknown): response is RpcSuccessInterface {
+export function isBaseRpcSuccessResponse(response: unknown): response is BaseRpcSuccessInterface {
     return isBaseRpcResponse(response) && 'status' in response && response.status === 'success';
 }
 
-export function isRpcFailureResponse(response: unknown): response is RpcFailureInterface {
+export function isBaseRpcFailureResponse(response: unknown): response is BaseRpcFailureInterface {
     return isBaseRpcResponse(response) && 'status' in response && response.status === 'failure' && 'error' in response;
 }

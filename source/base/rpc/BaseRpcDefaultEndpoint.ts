@@ -1,5 +1,5 @@
 /*
  * The route BaseRPC answers on unless a client or server is told otherwise. A call is one JSON `POST` here: the
- * body is an RpcCall and the reply is an RpcResponse.
+ * body is a BaseRpcCall and the reply is a BaseRpcResponse.
  */
-export const DefaultRpcEndpoint = '/__rpc';
+export const BaseRpcDefaultEndpoint = '/__rpc';
