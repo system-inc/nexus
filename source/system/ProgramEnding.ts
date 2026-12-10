@@ -41,14 +41,23 @@ export interface HeldChildrenInterface {
     readonly count: () => number;
     // Stops every child held, each by its own stop, and answers how many it stopped.
     readonly stopAll: () => number;
+    /*
+     * Calls listener each time a child is entered, and answers a function that takes it back. The stop signals
+     * (ProgramStopSignals.ts) listen here, so a command line answers them once it holds a child it has to stop.
+     */
+    readonly onHold: (listener: () => void) => () => void;
 }
 
 // A set of held children of its own: the program keeps one, ProgramHeldChildren, and a test makes another.
 export function heldChildren(): HeldChildrenInterface {
     const stops = new Set<ProgramChildStopType>();
+    const holdListeners = new Set<() => void>();
     return {
         hold: function(stop) {
             stops.add(stop);
+            for(const listener of [...holdListeners]) {
+                listener();
+            }
             return function() {
                 stops.delete(stop);
             };
@@ -63,6 +72,12 @@ export function heldChildren(): HeldChildrenInterface {
                 stop();
             }
             return stopping.length;
+        },
+        onHold: function(listener) {
+            holdListeners.add(listener);
+            return function() {
+                holdListeners.delete(listener);
+            };
         },
     };
 }

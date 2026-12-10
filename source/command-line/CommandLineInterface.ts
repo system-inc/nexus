@@ -14,6 +14,7 @@ import { encodeJson } from '@nexus/source/serialization/Json';
 import { exitProcessWithError, isProcessEntryPoint } from '@nexus/source/system/Process';
 import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
 import { endProgram } from '@nexus/source/system/ProgramEnding';
+import { armProgramStopSignalsForHeldChildren, programStopping } from '@nexus/source/system/ProgramStopSignals';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { StopWatch } from '@nexus/source/time/StopWatch';
@@ -569,8 +570,12 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
  * prints `Error: ` and its message and exits 1; one that hits a bug prints the bug with its stack and exits
  * BugExitCode, 70, so whoever ran it tells the two apart; and an error or rejection nothing caught anywhere else in the
  * process ends it the same way. Either way the program ends through endProgram, which stops the children it holds
- * and flushes its output first. A command line's file calls this as it loads, so importing that file, to test it or
- * to read its map, would otherwise read the importer's arguments and run a verb; imported, it runs nothing.
+ * and flushes its output first. Once it holds a child, `SIGINT` and `SIGTERM` end it through endProgram too
+ * (system/ProgramStopSignals.ts), so a stopped command never leaves its children running. A command that finishes or
+ * fails while a stop is under way leaves the ending to the stop, so the program ends once, with 130 or 143; its
+ * failure, most often the work answering the stop, prints in plain words. A command line's file calls this as it
+ * loads, so importing that file, to test it or to read its map, would otherwise read the importer's arguments and run
+ * a verb; imported, it runs nothing.
  */
 export function runCommandLineInterface(commandLineInterface: CommandLineInterface, moduleUrl: string): void {
     if(!isProcessEntryPoint(moduleUrl)) {
@@ -580,10 +585,23 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
     // deliver everything printed before it through a pipe. See StandardStreams.
     blockStandardStreams();
     installProgramBugBoundary();
-    commandLineInterface.run().catch(function(error: unknown) {
-        const report = unhandledReport(error);
-        // A failure keeps the line every command line has printed for one, `Error: ` and its message.
-        console.error(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
-        void endProgram(report.exitCode);
-    });
+    // A command that starts a child answers Ctrl-C by stopping it; one that starts none keeps Node's instant ending.
+    armProgramStopSignalsForHeldChildren();
+    void commandLineInterface.run().then(
+        function() {
+            // Finished: the program ends as Node ends it, or as the stop under way ends it.
+            return programStopping();
+        },
+        function(error: unknown) {
+            const report = unhandledReport(error);
+            const stopping = programStopping();
+            if(stopping !== undefined) {
+                console.error(report.text);
+                return stopping;
+            }
+            // A failure keeps the line every command line has printed for one, `Error: ` and its message.
+            console.error(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
+            return endProgram(report.exitCode);
+        },
+    );
 }

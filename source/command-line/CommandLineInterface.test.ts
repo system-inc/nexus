@@ -219,24 +219,41 @@ Test.group('declaredCommand', function() {
 
 /*
  * Writes a command line's file, as every ahra integration is written: a class whose command check prints that it ran,
- * fail fails as the world says no, and break hits a bug, handed to runCommandLineInterface as the file loads. Beside
- * it, a script that only imports it.
+ * fail fails as the world says no, and break hits a bug, handed to runCommandLineInterface as the file loads. Its
+ * stopped commands start a stop first, by a signal of their own handed to the stop signals, whose one hook takes a
+ * tenth of a second: stopped-check then prints that it ran, and stopped-fail fails as the work answering the stop
+ * would. Beside it, a script that only imports it.
  */
 function commandLineScripts(directory: string): { readonly commandLine: string; readonly importer: string } {
     const commandLine = Path.join(directory, 'ProbeCommandLineInterface.ts');
     const importer = Path.join(directory, 'Importer.ts');
     const commandLineInterfaceModule = Path.join(import.meta.dirname, 'CommandLineInterface.ts');
+    const programStopSignalsModule = Path.join(import.meta.dirname, '..', 'system', 'ProgramStopSignals.ts');
     Assert.succeeded(
         File.write(
             commandLine,
             `import ${encodeJson(enterNodeEnvironment)};\n` +
                 `import { CommandLineInterface, runCommandLineInterface } from ${encodeJson(commandLineInterfaceModule)};\n` +
+                `import { installProgramStopSignals, onProgramStop } from ${encodeJson(programStopSignalsModule)};\n` +
+                'function startStop() {\n' +
+                '    let heard;\n' +
+                '    installProgramStopSignals({\n' +
+                "        signals: { on(signal, listener) { if(signal === 'SIGINT') heard = listener; }, off() {} },\n" +
+                '    });\n' +
+                '    onProgramStop(function() { return new Promise(function(resolve) { setTimeout(resolve, 100); }); }, {\n' +
+                '        installOnce() {},\n' +
+                '        installed() { return true; },\n' +
+                '    });\n' +
+                "    heard('SIGINT');\n" +
+                '}\n' +
                 'class ProbeCommandLineInterface extends CommandLineInterface {\n' +
                 "    title = 'Probe';\n" +
                 '    commands = {\n' +
                 "        check: { description: 'prints that it ran', run() { console.log('ran'); } },\n" +
                 "        fail: { description: 'fails', async run() { throw new Error('the server did not answer'); } },\n" +
                 "        break: { description: 'hits a bug', async run() { throw new TypeError('no name on undefined'); } },\n" +
+                "        'stopped-check': { description: 'prints that it ran as it stops', run() { startStop(); console.log('ran'); } },\n" +
+                "        'stopped-fail': { description: 'fails as it stops', async run() { startStop(); throw new Error('interrupted, and every hub let go'); } },\n" +
                 '    };\n' +
                 '}\n' +
                 'runCommandLineInterface(new ProbeCommandLineInterface(), import.meta.url);\n',
@@ -252,9 +269,9 @@ function runNode(nodeArguments: readonly string[]): {
     readonly error: string;
     readonly exitCode: number | null;
 } {
-    // A failure exits 1 and a bug 70, each a way the command line is meant to end.
+    // A failure exits 1, a bug 70 and an interrupt 130, each a way the command line is meant to end.
     const result = Program.run(process.execPath, ['--import', 'tsx', ...nodeArguments], {
-        acceptedExitCodes: [0, 1, 70],
+        acceptedExitCodes: [0, 1, 70, 130],
     });
     Assert.succeeded(result);
     return { output: result.standardOutput, error: result.standardError, exitCode: result.exitCode };
@@ -297,4 +314,23 @@ Test.group('runCommandLineInterface', function() {
         Assert.equal(ran.exitCode, 70);
         Assert.matches(ran.error, /^bug: TypeError: no name on undefined\n {4}at .*ProbeCommandLineInterface\.ts/u);
     });
+
+    Test.case('leaves the ending to a stop under way when the command finishes', function(testContext) {
+        const scripts = commandLineScripts(testContext.temporaryDirectory());
+
+        Assert.equal(runNode([scripts.commandLine, 'stopped-check']), { output: 'ran\n', error: '', exitCode: 130 });
+    });
+
+    Test.case(
+        'leaves the ending to a stop under way when the command fails, its failure in plain words',
+        function(testContext) {
+            const scripts = commandLineScripts(testContext.temporaryDirectory());
+
+            Assert.equal(runNode([scripts.commandLine, 'stopped-fail']), {
+                output: '',
+                error: 'interrupted, and every hub let go\n',
+                exitCode: 130,
+            });
+        },
+    );
 });

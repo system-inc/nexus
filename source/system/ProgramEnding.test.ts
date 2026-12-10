@@ -1,11 +1,12 @@
 /*
- * Checks the ending: held children stopped by their own stops, a released one left alone, the streams flushed before
- * the exit, and Program holding a child it starts until that child exits, while a child started not to hold the
- * process is never held. The endings hand their own children, streams and exit, so none stops another test's child or
- * ends this process.
+ * Checks the ending: held children stopped by their own stops, a released one left alone, a listener told of each
+ * child entered, the streams flushed before the exit, and Program holding a child it starts until that child exits,
+ * while a child started not to hold the process is never held. The endings hand their own children, streams and exit,
+ * so none stops another test's child or ends this process.
  */
 
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Program } from '@nexus/source/system/Program';
 import { endProgram, heldChildren, ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
@@ -29,6 +30,19 @@ Test.group('heldChildren', function() {
         Assert.equal(children.stopAll(), 1);
         Assert.equal(stopped, ['first']);
         Assert.equal(children.count(), 0);
+    });
+
+    Test.case('tells each listener of every child entered, until it is taken back', function() {
+        const children = heldChildren();
+        let heard = 0;
+        const takeBack = children.onHold(function() {
+            heard += 1;
+        });
+        children.hold(noOperation);
+        takeBack();
+        children.hold(noOperation);
+
+        Assert.equal(heard, 1);
     });
 });
 
