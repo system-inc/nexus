@@ -10,7 +10,7 @@ import { TestTimeZone } from '@nexus/source/environment/environments/TestEnviron
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 import { runWithClock } from '@nexus/source/time/Clock';
-import { currentTimeZone, runWithTimeZone, TimeZone } from '@nexus/source/time/TimeZone';
+import { runWithTimeZone, TimeZone } from '@nexus/source/time/TimeZone';
 import { TimeZoneCloudflareWorkerAdapter } from '@nexus/source/time/time-zone/TimeZoneCloudflareWorkerAdapter';
 import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 import { TimeZoneNativeAdapter } from '@nexus/source/time/time-zone/TimeZoneNativeAdapter';
@@ -23,7 +23,6 @@ const summer = new Date('2025-07-15T12:00:00Z');
 Test.group('TimeZone', function() {
     Test.case("answers the test environment's UTC outside every run", function() {
         Assert.equal(TimeZone.current(), TestTimeZone);
-        Assert.equal(currentTimeZone().current(), 'UTC');
     });
 
     Test.case('answers the zone the work was handed, through its awaits, and UTC again after', async function() {

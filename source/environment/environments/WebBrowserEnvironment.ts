@@ -1,9 +1,10 @@
 /*
  * The WebBrowser environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's
  * random, the zone of the person reading (TimeZoneWebBrowserAdapter.ts), the page's own fetch, the console for standard
- * output and error and for the log, and environment variables, of which a page has none
- * (EnvironmentVariablesWebBrowserAdapter.ts). A page's client root enters it as the page starts,
- * `enterEnvironment(WebBrowserEnvironment)`.
+ * output and error and for the log, environment variables, of which a page has none
+ * (EnvironmentVariablesWebBrowserAdapter.ts), and the browser's cookie jar, document.cookie
+ * (CookiesWebBrowserAdapter.ts), which a worker in this world, having no document, refuses. A page's client root enters
+ * it as the page starts, `enterEnvironment(WebBrowserEnvironment)`.
  *
  * Files are a page's to ask for. The environment carries no file system, so the browser's file system's code enters
  * only a bundle that imports it: a page that wants files runs its work under runWithFileSystem with
@@ -21,6 +22,7 @@ import type { EnvironmentInterface } from '@nexus/source/environment/Environment
 import { EnvironmentVariablesWebBrowserAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesWebBrowserAdapter';
 import { LogConsoleAdapter } from '@nexus/source/log/LogConsoleAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
+import { CookiesWebBrowserAdapter } from '@nexus/source/protocols/http/cookies/CookiesWebBrowserAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-error/StandardErrorConsoleAdapter';
 import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-output/StandardOutputConsoleAdapter';
@@ -55,6 +57,9 @@ export const WebBrowserEnvironment: EnvironmentInterface = {
     },
     get environmentVariables() {
         return EnvironmentVariablesWebBrowserAdapter;
+    },
+    get cookies() {
+        return CookiesWebBrowserAdapter;
     },
     capabilitiesAskedFor: {
         FileSystem:

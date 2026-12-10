@@ -73,9 +73,10 @@ export function httpCloudflareWorkerAdapterOver(http: HttpAdapterInterface): Htt
 }
 
 /**
- * A Cloudflare Worker's fetch: the runtime's own, read at each call as HttpNativeAdapter reads it, asked with the
- * options a Worker takes. Hand its fetch to a library that would otherwise call the runtime's fetch with options it
- * refuses, rather than replacing the runtime's: this adapter asks through that one.
+ * A Cloudflare Worker's fetch, the CloudflareWorker environment's http: the runtime's own, read at each call as
+ * HttpNativeAdapter reads it, asked with the options a Worker takes. Hand its fetch to a library that would otherwise
+ * call the runtime's fetch with options it refuses, rather than replacing the runtime's: this adapter asks through that
+ * one.
  *
  * @example
  * const client = new PlanetScaleClient({ url, fetch: HttpCloudflareWorkerAdapter.fetch });

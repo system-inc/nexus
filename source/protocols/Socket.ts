@@ -300,7 +300,7 @@ async function connectWithin(
     const timer =
         options.timeoutInMilliseconds === undefined
             ? undefined
-            : currentClock().schedule(function() {
+            : Clock.schedule(function() {
                   limit.resolve(
                       socketFailure(
                           'TimedOut',

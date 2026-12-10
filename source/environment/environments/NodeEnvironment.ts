@@ -3,6 +3,9 @@
  * program run by Node enters it, `enterEnvironment(NodeEnvironment)`, or by importing EnterNodeEnvironment.ts. It is
  * the one module that imports them all, so a capability loads without them and only a program that runs in Node loads
  * them.
+ *
+ * It carries no cookie jar, which is a browser's: a server reads each request's cookies from its `Cookie` header, and
+ * Cookies asked here refuses, saying so.
  */
 
 // Dependencies - Nexus
@@ -32,15 +35,15 @@ import { TimeZoneNativeAdapter } from '@nexus/source/time/time-zone/TimeZoneNati
 const hostIsPosix = process.platform !== 'win32';
 
 /*
- * Every capability but POSIX's required, so a capability added to the environment and missed here fails to compile
- * rather than refuse in Node. POSIX's is there on macOS and Linux and absent on Windows.
+ * Every capability but POSIX's and the cookie jar required, so a capability added to the environment and missed here
+ * fails to compile rather than refuse in Node. POSIX's is there on macOS and Linux and absent on Windows.
  *
  * Each adapter is read when asked rather than as this loads: a bundle that names Node's environment through
  * BuildNodeEnvironment.ts loads this inside the cycle Environment.ts and the capabilities make, so a capability's
  * module may still be loading when this one does.
  */
 export const NodeEnvironment: EnvironmentInterface &
-    Required<Omit<EnvironmentInterface, 'posix' | 'capabilitiesAskedFor'>> = {
+    Required<Omit<EnvironmentInterface, 'posix' | 'cookies' | 'capabilitiesAskedFor'>> = {
     name: 'Node',
     get clock() {
         return ClockNativeAdapter;
@@ -101,5 +104,10 @@ export const NodeEnvironment: EnvironmentInterface &
     },
     get environmentVariables() {
         return EnvironmentVariablesNativeAdapter;
+    },
+    capabilitiesAskedFor: {
+        Cookies:
+            "a server has no cookie jar; read the request's cookies, CookieHeaders.parse of its Cookie header, or run " +
+            "a page's work under runWithCookies",
     },
 };

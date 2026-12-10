@@ -41,7 +41,7 @@ import {
     requestFailure,
 } from '@nexus/source/protocols/http/HttpRequest';
 import type { ByteStreamFailureInterface, ByteStreamReaderInterface } from '@nexus/source/streams/ByteStream';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 export interface Http2ConnectOptionsInterface {
     // How long connecting may take, the TLS handshake included; the connection is closed when it passes. Absent is the
@@ -262,7 +262,7 @@ function deadlineAndStop(
     const timer =
         timeoutInMilliseconds === undefined
             ? undefined
-            : currentClock().schedule(function() {
+            : Clock.schedule(function() {
                   end();
                   reached.resolve('TimedOut');
               }, timeoutInMilliseconds);

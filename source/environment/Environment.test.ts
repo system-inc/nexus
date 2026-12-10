@@ -24,6 +24,8 @@ import {
     builtinImportText,
     reasonsByPath,
 } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
+import { HttpCloudflareWorkerAdapter } from '@nexus/source/protocols/http/HttpCloudflareWorkerAdapter';
+import { CookiesWebBrowserAdapter } from '@nexus/source/protocols/http/cookies/CookiesWebBrowserAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import { currentProgram } from '@nexus/source/system/Program';
@@ -76,6 +78,9 @@ const webBrowserSafeModules: readonly ImportGraphRowInterface[] = [
     { name: 'the file system', module: 'source/file-system/FileSystem.ts' },
     { name: "a web browser's file system", module: 'source/file-system/FileSystemWebBrowserAdapter.ts' },
     { name: 'HTTP', module: 'source/protocols/Http.ts' },
+    { name: "a Cloudflare Worker's fetch", module: 'source/protocols/http/HttpCloudflareWorkerAdapter.ts' },
+    { name: 'the cookie jar', module: 'source/protocols/http/Cookies.ts' },
+    { name: "a web browser's cookie jar", module: 'source/protocols/http/cookies/CookiesWebBrowserAdapter.ts' },
     { name: 'the log', module: 'source/log/Log.ts' },
     { name: 'Program', module: 'source/system/Program.ts' },
     { name: 'Process', module: 'source/system/Process.ts' },
@@ -240,6 +245,50 @@ Test.group('Environment', function() {
             },
         );
     });
+
+    Test.table(
+        "refuses a server's cookie jar, saying a server reads the request's cookies",
+        [
+            { name: 'Node', environment: NodeEnvironment },
+            { name: 'a Cloudflare Worker', environment: CloudflareWorkerEnvironment },
+        ],
+        function(testContext, row) {
+            const hold = caseHold();
+            hold.enter(row.environment);
+
+            Assert.throws(
+                function() {
+                    hold.answer('Cookies', function(overlay) {
+                        return overlay.cookies;
+                    });
+                },
+                {
+                    message:
+                        `Cookies isn't in the ${row.environment.name} environment until work asks for one: a server ` +
+                        "has no cookie jar; read the request's cookies, CookieHeaders.parse of its Cookie header, or " +
+                        "run a page's work under runWithCookies",
+                },
+            );
+        },
+    );
+
+    Test.case("answers the WebBrowser environment's cookie jar, document.cookie", function() {
+        const hold = caseHold();
+        hold.enter(WebBrowserEnvironment);
+
+        const answered = hold.answer('Cookies', function(overlay) {
+            return overlay.cookies;
+        });
+
+        Assert.same(answered, CookiesWebBrowserAdapter);
+    });
+
+    Test.case(
+        "asks a Cloudflare Worker's requests through the fetch that takes off what the runtime refuses",
+        function() {
+            Assert.same(CloudflareWorkerEnvironment.http, HttpCloudflareWorkerAdapter);
+        },
+    );
 
     Test.case('answers the WebBrowser environment the file system a page asks for', function(testContext) {
         const hold = caseHold();

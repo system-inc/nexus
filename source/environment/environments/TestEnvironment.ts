@@ -1,7 +1,8 @@
 /*
  * The test environment: Node's adapters, every one but the time zone, named Test, so a failure says it happened in a
  * test's world rather than a program's. Its time zone is UTC, whatever the machine's, so a date a test formats reads
- * the same on every machine and in every season; a case writes for another zone with runWithTimeZone.
+ * the same on every machine and in every season; a case writes for another zone with runWithTimeZone. Like Node's, it
+ * carries no cookie jar, and a case that reads or writes a page's cookies is handed one of its own with runWithCookies.
  * EnterTestEnvironment.ts enters it, and pins the host's zone to the same UTC; Test.ts imports that first of all.
  *
  * testWorldStamp says the world a test run happened in, the environment, nexus's commit, the time zone and the run's
@@ -21,10 +22,13 @@ import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixed
 export const TestTimeZone = 'UTC';
 
 export const TestEnvironment: EnvironmentInterface &
-    Required<Omit<EnvironmentInterface, 'posix' | 'capabilitiesAskedFor'>> = {
+    Required<Omit<EnvironmentInterface, 'posix' | 'cookies' | 'capabilitiesAskedFor'>> = {
     ...NodeEnvironment,
     name: 'Test',
     timeZone: timeZoneFixedAdapter(TestTimeZone),
+    capabilitiesAskedFor: {
+        Cookies: 'run the case under runWithCookies with cookiesTestAdapter(), a jar of its own',
+    },
 };
 
 // Nexus's root, the directory above source/.

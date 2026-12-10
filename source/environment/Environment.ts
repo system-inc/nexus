@@ -31,6 +31,7 @@ import type { DatagramAdapterInterface } from '@nexus/source/protocols/Datagram'
 import type { DnsAdapterInterface } from '@nexus/source/protocols/Dns';
 import type { HttpAdapterInterface } from '@nexus/source/protocols/Http';
 import type { SocketAdapterInterface } from '@nexus/source/protocols/Socket';
+import type { CookiesAdapterInterface } from '@nexus/source/protocols/http/Cookies';
 import type { Http2ClientAdapterInterface } from '@nexus/source/protocols/http/Http2Client';
 import type { HttpServerAdapterInterface } from '@nexus/source/protocols/http/HttpServer';
 import type { RandomAdapterInterface } from '@nexus/source/security/Random';
@@ -81,9 +82,12 @@ export interface EnvironmentInterface {
     readonly log?: LogAdapterInterface;
     // The configuration a world hands the code by name: a process's variables, a Worker's bindings, a page's none.
     readonly environmentVariables?: EnvironmentVariablesAdapterInterface;
+    // The browser's cookie jar, which a page has and a server doesn't: a server reads each request's cookies instead.
+    readonly cookies?: CookiesAdapterInterface;
     /*
      * The capabilities this world leaves out until work asks for one, by name, each with how work asks, which the
-     * refusal says in place of the general way: a page's file system, which it asks the browser for.
+     * refusal says in place of the general way: a page's file system, which it asks the browser for, or a server's
+     * cookie jar, which it has none of and reads the request's cookies instead.
      */
     readonly capabilitiesAskedFor?: Readonly<Partial<Record<string, string>>>;
 }

@@ -2,9 +2,11 @@
  * Asking a server over HTTP, http:// and https:// alike. HTTP is a capability, and Http is how code reaches it:
  * Http.requestText(url), Http.requestJson(url, isValue), Http.requestBytes(url), Http.requestStream(url) and
  * Http.requestResponse(input) each ask through currentHttp(), the adapter runWithHttp handed the work, or the entered
- * environment's (see environment/Environment.ts), HttpNativeAdapter (http/HttpNativeAdapter.ts), the platform's own
- * fetch, in each one so far, outside every run. So a test can run its work against an adapter that answers without the
- * network, and a host without a fetch of its own can be handed one; one call can still name its own adapter with http.
+ * environment's (see environment/Environment.ts) outside every run: HttpNativeAdapter (http/HttpNativeAdapter.ts), the
+ * platform's own fetch, in Node and a page, and HttpCloudflareWorkerAdapter (http/HttpCloudflareWorkerAdapter.ts), the
+ * runtime's fetch asked without the options it refuses, in a Cloudflare Worker. So a test can run its work against an
+ * adapter that answers without the network, and a host without a fetch of its own can be handed one; one call can
+ * still name its own adapter with http.
  *
  * An adapter is a fetch, as the Fetch API's, so the platform's own fits it. What each request answers, and the client
  * each member asks through, httpClientOver, are in http/HttpRequest.ts.
