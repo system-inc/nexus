@@ -19,6 +19,7 @@ import {
     runWithMachine,
     shortHostName,
 } from '@nexus/source/system/Machine';
+import { currentProcess, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { MachineNativeAdapter } from '@nexus/source/system/machine/MachineNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
@@ -57,6 +58,71 @@ Test.group('Machine', function() {
                 message: 'cannot find the home directory: HOME is relative/home, which is not an absolute path',
                 code: undefined,
             });
+        });
+
+        Test.case('reads a relative database home against the working directory of the process in effect', function() {
+            const machine: MachineAdapterInterface = {
+                ...currentMachine(),
+                homeDirectory: function() {
+                    return '';
+                },
+                userEntry: function() {
+                    return {
+                        outcome: 'Success',
+                        name: 'stand-in',
+                        userIdentifier: 501,
+                        groupIdentifier: 20,
+                        homeDirectory: 'home/stand-in',
+                    };
+                },
+            };
+            const standInProcess: ProcessAdapterInterface = {
+                ...currentProcess(),
+                workingDirectory: function() {
+                    return '/stand-in';
+                },
+            };
+
+            const home = runWithProcess(standInProcess, function() {
+                return runWithMachine(machine, function() {
+                    return Machine.homeDirectory();
+                });
+            });
+
+            Assert.equal(home, { outcome: 'Success', path: '/stand-in/home/stand-in' });
+        });
+
+        Test.case('fails Unnamed with the code when HOME is empty and the user database has no entry', function() {
+            const machine: MachineAdapterInterface = {
+                ...currentMachine(),
+                homeDirectory: function() {
+                    return '';
+                },
+                userEntry: function() {
+                    return { outcome: 'Failure', code: 'ENOENT' };
+                },
+            };
+
+            Assert.equal(
+                runWithMachine(machine, function() {
+                    return { home: Machine.homeDirectory(), user: Machine.user() };
+                }),
+                {
+                    home: {
+                        outcome: 'Failure',
+                        failure: 'Unnamed',
+                        message:
+                            'cannot find the home directory: HOME is empty and the user database names no home for this user',
+                        code: 'ENOENT',
+                    },
+                    user: {
+                        outcome: 'Failure',
+                        failure: 'Unnamed',
+                        message: 'cannot find the user: the user database names no user this process runs as',
+                        code: 'ENOENT',
+                    },
+                },
+            );
         });
     });
 
@@ -185,7 +251,7 @@ Test.group('Machine', function() {
                 const machine: MachineAdapterInterface = {
                     ...currentMachine(),
                     homeDirectory: function() {
-                        return { outcome: 'Success', path: '/home/stand-in' };
+                        return '/home/stand-in/';
                     },
                     processorCount: function() {
                         return 3;

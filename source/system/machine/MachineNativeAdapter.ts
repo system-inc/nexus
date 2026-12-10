@@ -1,145 +1,93 @@
 /*
- * The machine's own Machine, over the system's answers in MachineNativeBindings (MachineNativeBindings.ts): what Node's
- * environment holds as its machine. It lives apart from the capability, Machine.ts, so it loads where Node's calls
- * don't, as in a browser.
+ * The machine's own answers, through node:os, as Node gives them: what Node's environment holds as its machine, the
+ * one every Machine call asks outside every run of runWithMachine, and the only code that reaches node:os for it. It
+ * lives apart from the capability, Machine.ts, so the capability loads where Node's calls don't, as in a browser.
+ *
+ * processorCount is availableParallelism, the processors this process may run on, rather than cpus().length, which
+ * counts every processor on the machine.
  */
+
+// Dependencies - Node
+import * as NodeOperatingSystem from 'node:os';
 
 // Dependencies - Nexus
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
-import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { File } from '@nexus/source/file-system/File';
-import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
-import { Path } from '@nexus/source/file-system/Path';
-import type {
-    MachineAdapterInterface,
-    MachineFailureInterface,
-    MachineFailureKindType,
-    MachineHostNameInterface,
-    MachineResultType,
-    MachineTemporaryDirectoryInterface,
-    MachineUserInterface,
-} from '@nexus/source/system/Machine';
-import { shortHostName } from '@nexus/source/system/Machine';
-import { Program } from '@nexus/source/system/Program';
-import { MachineNativeBindings } from '@nexus/source/system/machine/MachineNativeBindings';
-
-// A failure with its message, as each call names its own.
-function machineFailure(failure: MachineFailureKindType, message: string, code?: string): MachineFailureInterface {
-    return { outcome: 'Failure', failure, message, code };
-}
+import { type ErrorNumberExceptionInterface, isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import type { MachineAdapterInterface, NetworkInterfaceAddressInterface } from '@nexus/source/system/Machine';
 
 /*
  * The code a system error carries. A failed user database lookup throws Node's `ERR_SYSTEM_ERROR`, whose own code names
  * only that, with the system's code in its info, so the info's is read first.
  */
-function systemErrorCode(error: NodeJS.ErrnoException): string | undefined {
+function systemErrorCode(error: ErrorNumberExceptionInterface): string | undefined {
     if('info' in error && typeof error.info === 'object' && error.info !== null && 'code' in error.info) {
         return typeof error.info.code === 'string' ? error.info.code : undefined;
     }
     return error.code;
 }
 
-// The failure a thrown user database lookup means: Unnamed for a system error, which says the database has no entry.
-function userDatabaseFailure(error: unknown, words: string): MachineFailureInterface {
-    if(!isErrorNumberException(error)) {
-        throw error;
-    }
-    return machineFailure('Unnamed', words, systemErrorCode(error));
-}
-
-// The machine's own, over the system's answers: the Machine every Machine call asks outside every run of
-// runWithMachine.
 export const MachineNativeAdapter: MachineAdapterInterface = {
-    homeDirectory: function(): MachineResultType<{ readonly path: string }> {
-        const home = MachineNativeBindings.homeDirectory();
-        if(home === '') {
-            // An empty `HOME` means none was given, as every shell's `${HOME:-...}` reads it, so the database answers.
-            try {
-                return {
-                    outcome: 'Success',
-                    path: Path.absolute(MachineNativeBindings.userEntry().homeDirectory || '.', process.cwd()),
-                };
-            }
-            catch(error) {
-                rethrowIfBug(error);
-                return userDatabaseFailure(
-                    error,
-                    'cannot find the home directory: HOME is empty and the user database names no home for this user',
-                );
-            }
-        }
-        if(!Path.isAbsolute(home)) {
-            return machineFailure(
-                'NotAbsolute',
-                `cannot find the home directory: HOME is ${home}, which is not an absolute path`,
-            );
-        }
-        // Resolving an absolute path only normalizes it, so '/Users/someone/' answers as '/Users/someone' does.
-        return { outcome: 'Success', path: Path.absolute('.', home) };
+    homeDirectory: function() {
+        return NodeOperatingSystem.homedir();
     },
-    temporaryDirectory: function(): MachineResultType<MachineTemporaryDirectoryInterface> {
-        // Node reads `TMPDIR`, then `TMP` and `TEMP`, or answers /tmp when none is set, without a separator at its end.
-        const temporary = MachineNativeBindings.temporaryDirectory();
-        if(temporary === '' || !Path.isAbsolute(temporary)) {
-            return machineFailure(
-                'NotAbsolute',
-                `cannot find the temporary directory: TMPDIR is ${temporary}, which is not an absolute path`,
-            );
-        }
-        const resolved = File.realPath(temporary);
-        if(resolved.outcome === 'Success') {
-            // Resolving an absolute path only normalizes it, so the named path keeps its links, as homeDirectory's does.
-            return { outcome: 'Success', path: resolved.realPath, namedPath: Path.absolute('.', temporary) };
-        }
-        return machineFailure(
-            resolved.failure === 'NotFound' || resolved.failure === 'Sealed' ? resolved.failure : 'Other',
-            `cannot resolve the temporary directory ${temporary}: ${fileSystemFailureCause(resolved)}`,
-            resolved.code,
-        );
+    temporaryDirectory: function() {
+        return NodeOperatingSystem.tmpdir();
     },
-    hostName: function(): MachineHostNameInterface {
-        const full = MachineNativeBindings.hostName();
-        return { full, short: shortHostName(full) };
+    hostName: function() {
+        return NodeOperatingSystem.hostname();
     },
-    user: function(): MachineResultType<MachineUserInterface> {
+    userEntry: function() {
         try {
-            const entry = MachineNativeBindings.userEntry();
+            const information = NodeOperatingSystem.userInfo();
             return {
                 outcome: 'Success',
-                name: entry.name,
-                userIdentifier: entry.userIdentifier,
-                groupIdentifier: entry.groupIdentifier,
+                name: information.username,
+                userIdentifier: information.uid,
+                groupIdentifier: information.gid,
+                homeDirectory: information.homedir,
             };
         }
         catch(error) {
+            // A system error says the database has no entry; anything else is no answer of the database's.
             rethrowIfBug(error);
-            return userDatabaseFailure(
-                error,
-                'cannot find the user: the user database names no user this process runs as',
-            );
+            if(!isErrorNumberException(error)) {
+                throw error;
+            }
+            return { outcome: 'Failure', code: systemErrorCode(error) };
         }
     },
-    groupName: function(): MachineResultType<{ readonly groupName: string }> {
-        const run = Program.run('id', ['-gn']);
-        if(run.outcome === 'Success') {
-            return { outcome: 'Success', groupName: run.standardOutput.trim() };
-        }
-        // id prints the group's number and exits with 1 when the database has no name for it.
-        if(run.failure === 'ExitedWithCode') {
-            return machineFailure(
-                'Unnamed',
-                "cannot find the group's name: the group database names no group this process runs as",
-            );
-        }
-        return machineFailure('Other', `cannot find the group's name: ${run.message}`, run.code);
-    },
-    processorCount: function(): number {
-        return MachineNativeBindings.processorCount();
+    processorCount: function() {
+        return NodeOperatingSystem.availableParallelism();
     },
     resources: function() {
-        return MachineNativeBindings.resources();
+        const processors = NodeOperatingSystem.cpus();
+        let idleProcessorMilliseconds = 0;
+        let totalProcessorMilliseconds = 0;
+        for(const { times } of processors) {
+            idleProcessorMilliseconds += times.idle;
+            totalProcessorMilliseconds += times.user + times.nice + times.sys + times.idle + times.irq;
+        }
+        const [one = 0, five = 0, fifteen = 0] = NodeOperatingSystem.loadavg();
+        return {
+            processorCount: processors.length,
+            idleProcessorMilliseconds,
+            totalProcessorMilliseconds,
+            loadAverages: [one, five, fifteen],
+            totalMemoryBytes: NodeOperatingSystem.totalmem(),
+            freeMemoryBytes: NodeOperatingSystem.freemem(),
+        };
     },
     networkInterfaceAddresses: function() {
-        return MachineNativeBindings.networkInterfaceAddresses();
+        return Object.entries(NodeOperatingSystem.networkInterfaces()).flatMap(function([interfaceName, addresses]) {
+            return (addresses ?? []).map(function(entry): NetworkInterfaceAddressInterface {
+                return {
+                    interfaceName,
+                    address: entry.address,
+                    netmask: entry.netmask,
+                    family: entry.family === 'IPv6' ? 'IpV6' : 'IpV4',
+                    internal: entry.internal,
+                };
+            });
+        });
     },
 };

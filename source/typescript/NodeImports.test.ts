@@ -1,10 +1,10 @@
 /*
  * Holds nexus to reaching the platform only through its adapters and native implementations: a module that loads one
  * built into Node is an adapter (ProgramNativeAdapter.ts), the implementation of a capability that touches the machine,
- * or a Native file or native bindings it builds on (NativeFile.ts, MachineNativeBindings.ts), behind the interface and
- * the capability every caller imports. The test reads every production module in source/ and code-quality/ with the
- * TypeScript compiler and fails when one that is neither loads a built-in module that isn't on tests/NodeImports.json,
- * which names each that still does with why, and when a listed module no longer does, so the list only ever shrinks.
+ * or a Native file it builds on (NativeFile.ts), behind the interface and the capability every caller imports. The test
+ * reads every production module in source/ and code-quality/ with the TypeScript compiler and fails when one that is
+ * neither loads a built-in module that isn't on tests/NodeImports.json, which names each that still does with why, and
+ * when a listed module no longer does, so the list only ever shrinks.
  *
  * What counts is what loads at run time (see ModulesLoadedAtRuntime.ts): an import or export that isn't only types,
  * `import x = require(...)`, import(), require() and process.getBuiltinModule(), the module named in either spelling,
@@ -47,11 +47,11 @@ function isProductionModule(path: string): boolean {
     return isTypeScript && !isTest;
 }
 
-// Whether a module may reach the platform, which its name says: an adapter, as ProgramNativeAdapter.ts, a native
-// implementation, as NativeFile.ts, or the native bindings an adapter is built over, as MachineNativeBindings.ts.
+// Whether a module may reach the platform, which its name says: an adapter, as ProgramNativeAdapter.ts, or a native
+// implementation, as NativeFile.ts.
 function isNativeModule(path: string): boolean {
     const name = Path.name(path);
-    return name.startsWith('Native') || /(?:Adapter|NativeBindings)\.(?:ts|tsx|mts|cts)$/u.test(name);
+    return name.startsWith('Native') || /Adapter\.(?:ts|tsx|mts|cts)$/u.test(name);
 }
 
 // A production module outside the adapters and Native files that loads a module built into Node.
@@ -149,9 +149,7 @@ Test.group('NodeImports', function() {
             { name: 'a module in code-quality', path: 'code-quality/format/FormatSource.ts', held: true },
             { name: 'an adapter', path: 'source/system/program/ProgramNativeAdapter.ts', held: false },
             { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', held: false },
-            { name: 'native bindings', path: 'source/system/machine/MachineNativeBindings.ts', held: false },
             { name: 'adapter earlier in the name', path: 'source/system/AdapterNames.ts', held: true },
-            { name: 'bindings without native', path: 'source/protocols/DnsBindings.ts', held: true },
             { name: 'a test', path: 'source/system/Program.test.ts', held: false },
             { name: 'a fixture', path: 'source/file-system/tests/FileFixtures.ts', held: false },
             { name: 'a declaration file', path: 'source/types/Ambient.d.ts', held: false },
