@@ -1,18 +1,18 @@
 /*
- * The bug boundary: what a program does with an error nothing caught, thrown or rejected. A bug (errors/Bug.ts), the
- * code being wrong, prints with its stack, since where it went wrong is the whole story, and the program ends with
+ * The bug boundary: what the process does with an error nothing caught, thrown or rejected. A bug (errors/Bug.ts), the
+ * code being wrong, prints with its stack, since where it went wrong is the whole story, and the process ends with
  * BugExitCode. Anything else is a failure, the world saying no, and prints in plain words, its message alone, and the
- * program ends with FailureExitCode. So whoever ran the program, a person, a script or a supervisor, tells the two
+ * process ends with FailureExitCode. So whoever ran the program, a person, a script or a supervisor, tells the two
  * apart by the exit code without reading what was printed.
  *
  * FailureExitCode is 1, what Node exits with for anything uncaught, so a failure ends as it always has. BugExitCode is
- * 70, the code the BSD sysexits list gives an internal software error (EX_SOFTWARE).
+ * 70, the code the BSD sysexits list gives an internal software error (`EX_SOFTWARE`).
  */
 
 // Dependencies - Nexus
 import { isBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
-import { endProgram } from '@nexus/source/system/ProgramEnding';
+import { Process } from '@nexus/source/system/Process';
 
 export const FailureExitCode = 1;
 export const BugExitCode = 70;
@@ -20,7 +20,7 @@ export const BugExitCode = 70;
 // Which kind of thing went uncaught.
 export type UnhandledKindType = 'Bug' | 'Failure';
 
-// What the boundary says of one uncaught value: its kind, the text it prints, and the code the program ends with.
+// What the boundary says of one uncaught value: its kind, the text it prints, and the code the process ends with.
 export interface UnhandledReportInterface {
     readonly kind: UnhandledKindType;
     readonly text: string;
@@ -42,16 +42,16 @@ export function unhandledReport(thrown: unknown): UnhandledReportInterface {
 }
 
 // The events the boundary listens on, this process's own unless a test hands its own.
-export interface ProgramBugBoundaryEventsInterface {
+export interface ProcessBugBoundaryEventsInterface {
     readonly on: (event: 'uncaughtException' | 'unhandledRejection', listener: (thrown: unknown) => void) => unknown;
     readonly off: (event: 'uncaughtException' | 'unhandledRejection', listener: (thrown: unknown) => void) => unknown;
 }
 
-export interface ProgramBugBoundaryOptionsInterface {
-    readonly events?: ProgramBugBoundaryEventsInterface;
+export interface ProcessBugBoundaryOptionsInterface {
+    readonly events?: ProcessBugBoundaryEventsInterface;
     // Where the report is written, standard error unless a test hands its own.
     readonly write?: (text: string) => void;
-    // How the program ends, endProgram unless a test hands its own.
+    // How the process ends, Process.end unless a test hands its own.
     readonly end?: (exitCode: number) => Promise<void>;
 }
 
@@ -61,17 +61,17 @@ function writeToStandardError(text: string): void {
 }
 
 /*
- * Holds this program to the boundary: every uncaught error or rejection is reported and ends the program, through
- * endProgram, with the code its kind says. Only the first ends it; one that comes while the program is ending is
+ * Holds this process to the boundary: every uncaught error or rejection is reported and ends the process, through
+ * Process.end, with the code its kind says. Only the first ends it; one that comes while the process is ending is
  * reported and goes no further. Answers a function that lets the boundary go, for a test.
  */
-export function installProgramBugBoundary(options: ProgramBugBoundaryOptionsInterface = {}): () => void {
+export function installProcessBugBoundary(options: ProcessBugBoundaryOptionsInterface = {}): () => void {
     const events = options.events ?? process;
     const write = options.write ?? writeToStandardError;
     const end =
         options.end ??
         function(exitCode: number): Promise<void> {
-            return endProgram(exitCode);
+            return Process.end(exitCode);
         };
     let ending = false;
     const heard = function(thrown: unknown): void {

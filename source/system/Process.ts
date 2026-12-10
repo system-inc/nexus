@@ -1,10 +1,16 @@
 /*
- * This process: ending it, whether a module is the program it was started to run, whether another process is running,
- * its environment variables and its working directory. The process is a capability, and Process is how code reaches
- * it: Process.workingDirectory(), Process.environmentVariable(name), Process.isRunning(id) and the rest ask
- * currentProcess(), the process runWithProcess handed the work, or the entered environment's (see
- * environment/Environment.ts), ProcessNativeAdapter (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every
- * run, so a test can run work that would end the process, or ask after one, against a process of its own making.
+ * This process, the program running as us: ending it, stopping it when asked, whether a module is the program it was
+ * started to run, whether another process is running, its environment variables and its working directory. The
+ * process is a capability, and Process is how code reaches it: Process.end(exitCode), Process.workingDirectory(),
+ * Process.environmentVariable(name), Process.isRunning(id) and the rest ask currentProcess(), the process
+ * runWithProcess handed the work, or the entered environment's (see environment/Environment.ts), ProcessNativeAdapter
+ * (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every run, so a test can run work that
+ * would end the process, or ask after one, against a process of its own making.
+ *
+ * What is the same in every world lives here: the ending (process/ProcessEnding.ts) stops the children the process
+ * holds and flushes its output before it exits, and the stop signals (process/ProcessStopSignals.ts) run the stop hooks
+ * before it ends. Only the raw exit is the adapter's. Those two files import Process, so its members call into them
+ * only when called, never as this module loads, and either side can load first.
  */
 
 // Dependencies - Nexus
@@ -14,10 +20,20 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Log } from '@nexus/source/log/Log';
+import type { ProcessEndingOptionsInterface } from '@nexus/source/system/process/ProcessEnding';
+import { endProcess } from '@nexus/source/system/process/ProcessEnding';
+import type {
+    ProcessStopHookType,
+    ProcessStopSignalsInstallationInterface,
+} from '@nexus/source/system/process/ProcessStopSignals';
+import { onProcessStop, processStopping } from '@nexus/source/system/process/ProcessStopSignals';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
 export interface ProcessAdapterInterface {
-    // Ends this process with the exit code; it does not return.
+    /*
+     * Ends this process with the exit code at once, nothing stopped or flushed first; it does not return. Code ends the
+     * process through Process.end, which does both and then calls this.
+     */
     readonly exit: (exitCode: number) => never;
     // Whether the module at moduleUrl (its `import.meta.url`) is the program this process was started to run.
     readonly isEntryPoint: (moduleUrl: string) => boolean;
@@ -151,25 +167,44 @@ function changeProcessWorkingDirectory(directory: string): void {
 }
 
 /*
- * The process as callers reach it: the process in effect's own members, and the functions above built on them. Process
- * is declared with this type because TypeScript narrows after a call that never returns, as Process.exitWithError, only
- * through a name whose type is declared.
+ * The process as callers reach it: the process in effect's own members but its raw exit, and the functions above and
+ * the ending and stopping built on them. Process is declared with this type because TypeScript narrows after a call
+ * that never returns, as Process.exitWithError, only through a name whose type is declared.
  */
-export interface ProcessInterface extends ProcessAdapterInterface {
+export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit'> {
     readonly environmentVariable: typeof processEnvironmentVariable;
     readonly exitWithError: typeof exitProcessWithError;
+    /*
+     * Ends the process: stops the children it holds, flushes standard output and standard error, then exits through
+     * the process in effect with exitCode. Settles only when options hand an exit of their own that returns.
+     */
+    readonly end: (exitCode: number, options?: ProcessEndingOptionsInterface) => Promise<void>;
+    /*
+     * Registers hook to run when the process is asked to stop, by `SIGINT` or `SIGTERM`, before it ends, and answers a
+     * function that takes it back. The first registration installs the stop signals, through installation, this
+     * process's own unless a test hands its own.
+     */
+    readonly onStop: (hook: ProcessStopHookType, installation?: ProcessStopSignalsInstallationInterface) => () => void;
+    // The stop under way, settling once its hooks have run and it has ended the process, or undefined while none is.
+    readonly stopping: () => Promise<void> | undefined;
 }
 
 /**
- * The Process capability: Process.workingDirectory(), Process.environmentVariable('HOME'), Process.isRunning(id) and the
- * rest, each asking the process in effect.
+ * The Process capability: Process.end(exitCode), Process.workingDirectory(), Process.environmentVariable('HOME'),
+ * Process.isRunning(id) and the rest, each asking the process in effect.
  *
  * @example
  * const home = Process.environmentVariable('HOME');
  */
 export const Process: ProcessInterface = {
-    exit: function(exitCode) {
-        return currentProcess().exit(exitCode);
+    end: function(exitCode, options) {
+        return endProcess(exitCode, options);
+    },
+    onStop: function(hook, installation) {
+        return onProcessStop(hook, installation);
+    },
+    stopping: function() {
+        return processStopping();
     },
     isEntryPoint: isProcessEntryPoint,
     isRunning: isProcessRunning,

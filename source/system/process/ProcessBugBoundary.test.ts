@@ -1,23 +1,23 @@
 /*
  * Checks the bug boundary: a bug reported with its stack and ended with BugExitCode, a failure in its own words and
- * ended with FailureExitCode, only the first uncaught value ending the program, and the boundary let go leaving
+ * ended with FailureExitCode, only the first uncaught value ending the process, and the boundary let go leaving
  * nothing listening. Every case hands its own events, writer and ending, so none listens on or ends this process.
  */
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { BugError } from '@nexus/source/errors/Bug';
-import type { ProgramBugBoundaryEventsInterface } from '@nexus/source/system/ProgramBugBoundary';
+import type { ProcessBugBoundaryEventsInterface } from '@nexus/source/system/process/ProcessBugBoundary';
 import {
     BugExitCode,
     FailureExitCode,
-    installProgramBugBoundary,
+    installProcessBugBoundary,
     unhandledReport,
-} from '@nexus/source/system/ProgramBugBoundary';
+} from '@nexus/source/system/process/ProcessBugBoundary';
 import { Test } from '@nexus/source/testing/Test';
 
 // Events of a test's own, which it emits by hand.
-function fakeEvents(): ProgramBugBoundaryEventsInterface & {
+function fakeEvents(): ProcessBugBoundaryEventsInterface & {
     readonly emit: (thrown: unknown) => void;
     listening: () => number;
 } {
@@ -73,14 +73,14 @@ Test.group('unhandledReport', function() {
     );
 });
 
-Test.group('installProgramBugBoundary', function() {
+Test.group('installProcessBugBoundary', function() {
     Test.case(
-        'writes what went uncaught and ends with its code, only the first ending the program',
+        'writes what went uncaught and ends with its code, only the first ending the process',
         function(testContext) {
             const events = fakeEvents();
             const written: string[] = [];
             const endings: number[] = [];
-            const release = installProgramBugBoundary({
+            const release = installProcessBugBoundary({
                 events,
                 write: function(text) {
                     written.push(text);
@@ -105,7 +105,7 @@ Test.group('installProgramBugBoundary', function() {
     Test.case('listens on nothing once it is let go', function() {
         const events = fakeEvents();
 
-        const release = installProgramBugBoundary({
+        const release = installProcessBugBoundary({
             events,
             write: function() {
                 // Nothing is emitted, so nothing is written.

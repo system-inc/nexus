@@ -9,9 +9,9 @@
  * Programs are a capability. A world gives two things, through ProgramAdapterInterface: starting a process and hearing
  * it (startProcess), and running one while this thread waits (runBlocking), which no asynchronous start can stand in
  * for. Everything else is built here once, over the adapter in effect, the same in every world: options checked,
- * the environment and the output files, timeouts and stops on the clock in effect, the children the program holds
- * (ProgramEnding.ts), byte bounds, decoding and the answer. Each call asks currentProgram(), the Program runWithProgram
- * handed the work, or the entered environment's (see environment/Environment.ts), ProgramNativeAdapter
+ * the environment and the output files, timeouts and stops on the clock in effect, the children this process holds
+ * (process/ProcessEnding.ts), byte bounds, decoding and the answer. Each call asks currentProgram(), the Program
+ * runWithProgram handed the work, or the entered environment's (see environment/Environment.ts), ProgramNativeAdapter
  * (ProgramNativeAdapter.ts) in Node's, the machine's own, outside every run, so a test can run its work against a
  * Program that records what it would start and answers as the test says, without one call site changing.
  */

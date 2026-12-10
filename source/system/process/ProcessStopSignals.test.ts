@@ -1,7 +1,7 @@
 /*
- * Checks the stop signals: the hooks run when a signal comes and the program ends with the code a shell reports for
+ * Checks the stop signals: the hooks run when a signal comes and the process ends with the code a shell reports for
  * that signal, a hook past the deadline left behind, a failing hook written without keeping the others or the ending
- * from running, and a second signal ending the program at once. Every case hands its own signals, writer and ending,
+ * from running, and a second signal ending the process at once. Every case hands its own signals, writer and ending,
  * on its manual clock, so none listens on or ends this process.
  *
  * Then what installs them: the first stop hook registered, once, never in the test environment, and in an armed
@@ -12,31 +12,30 @@
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
-import { heldChildren } from '@nexus/source/system/ProgramEnding';
+import { Process } from '@nexus/source/system/Process';
+import { heldChildren } from '@nexus/source/system/process/ProcessEnding';
 import type {
-    ProgramStopSignalEventsInterface,
-    ProgramStopSignalsInstallationInterface,
-    ProgramStopSignalType,
-} from '@nexus/source/system/ProgramStopSignals';
+    ProcessStopSignalEventsInterface,
+    ProcessStopSignalsInstallationInterface,
+    ProcessStopSignalType,
+} from '@nexus/source/system/process/ProcessStopSignals';
 import {
-    armProgramStopSignalsForHeldChildren,
-    installProgramStopSignals,
-    onProgramStop,
-    programStopping,
-    programStopSignalExitCode,
-    ProgramStopSignalsInstallation,
-    programStopSignalsInstallation,
-} from '@nexus/source/system/ProgramStopSignals';
+    armProcessStopSignalsForHeldChildren,
+    installProcessStopSignals,
+    processStopSignalExitCode,
+    ProcessStopSignalsInstallation,
+    processStopSignalsInstallation,
+} from '@nexus/source/system/process/ProcessStopSignals';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 
 // Signals of a test's own, which it sends by hand.
-interface FakeSignalsInterface extends ProgramStopSignalEventsInterface {
-    readonly send: (signal: ProgramStopSignalType) => void;
+interface FakeSignalsInterface extends ProcessStopSignalEventsInterface {
+    readonly send: (signal: ProcessStopSignalType) => void;
 }
 
 function fakeSignals(): FakeSignalsInterface {
-    const listeners = new Map<ProgramStopSignalType, Set<(signal: ProgramStopSignalType) => void>>();
+    const listeners = new Map<ProcessStopSignalType, Set<(signal: ProcessStopSignalType) => void>>();
     return {
         on: function(signal, listener) {
             const forSignal = listeners.get(signal) ?? new Set();
@@ -64,7 +63,7 @@ interface StoppingRecordInterface {
 // Installs the stop signals over signals of the case's own, let go when the case ends.
 function installed(testContext: TestContext, deadlineInMilliseconds = 1_000): StoppingRecordInterface {
     const record: StoppingRecordInterface = { signals: fakeSignals(), written: [], endings: [] };
-    const release = installProgramStopSignals({
+    const release = installProcessStopSignals({
         signals: record.signals,
         deadlineInMilliseconds,
         write: function(text) {
@@ -82,7 +81,7 @@ function installed(testContext: TestContext, deadlineInMilliseconds = 1_000): St
 
 // Registers a stop hook for the case alone, taken back when the case ends.
 function hookedUntilTheEnd(testContext: TestContext, hook: () => void | Promise<void>): void {
-    const takeBack = onProgramStop(hook);
+    const takeBack = Process.onStop(hook);
     testContext.afterTest(function() {
         takeBack();
     });
@@ -90,7 +89,7 @@ function hookedUntilTheEnd(testContext: TestContext, hook: () => void | Promise<
 
 // An installation of a case's own and how many times it installed.
 interface CountedInstallationInterface {
-    readonly installation: ProgramStopSignalsInstallationInterface;
+    readonly installation: ProcessStopSignalsInstallationInterface;
     readonly installs: () => number;
 }
 
@@ -99,7 +98,7 @@ interface CountedInstallationInterface {
 function countedInstallation(testRunnerOwnsSignals = false): CountedInstallationInterface {
     let installs = 0;
     return {
-        installation: programStopSignalsInstallation({
+        installation: processStopSignalsInstallation({
             install: function() {
                 installs += 1;
             },
@@ -124,7 +123,7 @@ function hookedStuck(testContext: TestContext): void {
     });
 }
 
-Test.group('installProgramStopSignals', function() {
+Test.group('installProcessStopSignals', function() {
     Test.table(
         'ends with the code a shell reports for the signal',
         { manualClock: true },
@@ -133,7 +132,7 @@ Test.group('installProgramStopSignals', function() {
             { name: 'a termination', signal: 'SIGTERM', exitCode: 143 },
         ] satisfies readonly {
             readonly name: string;
-            readonly signal: ProgramStopSignalType;
+            readonly signal: ProcessStopSignalType;
             readonly exitCode: number;
         }[],
         async function(testContext, row) {
@@ -142,7 +141,7 @@ Test.group('installProgramStopSignals', function() {
             record.signals.send(row.signal);
             await testContext.clock.advanceAsynchronously(0);
 
-            Assert.equal(programStopSignalExitCode(row.signal), row.exitCode);
+            Assert.equal(processStopSignalExitCode(row.signal), row.exitCode);
             Assert.equal(record.endings, [row.exitCode]);
         },
     );
@@ -180,18 +179,18 @@ Test.group('installProgramStopSignals', function() {
         Assert.equal(record.endings, []);
         await testContext.clock.advanceAsynchronously(1);
 
-        Assert.equal(record.written, ['the stop hooks ran past 1000 ms, so the program ends without them']);
+        Assert.equal(record.written, ['the stop hooks ran past 1000 ms, so the process ends without them']);
         Assert.equal(record.endings, [130]);
     });
 
     Test.case(
-        'answers the stop under way until it has ended the program, and forgets it once let go',
+        'answers the stop under way until it has ended the process, and forgets it once let go',
         { manualClock: true },
         async function(testContext) {
             hookedUntilTheEnd(testContext, noOperation);
             const signals = fakeSignals();
             const endings: number[] = [];
-            const release = installProgramStopSignals({
+            const release = installProcessStopSignals({
                 signals,
                 end: async function(exitCode) {
                     endings.push(exitCode);
@@ -200,17 +199,17 @@ Test.group('installProgramStopSignals', function() {
             testContext.afterTest(function() {
                 release();
             });
-            Assert.equal(programStopping(), undefined);
+            Assert.equal(Process.stopping(), undefined);
 
             signals.send('SIGTERM');
-            const stopping = programStopping();
+            const stopping = Process.stopping();
             Assert.notEqual(stopping, undefined);
             await testContext.clock.advanceAsynchronously(0);
             await stopping;
 
             Assert.equal(endings, [143]);
             release();
-            Assert.equal(programStopping(), undefined);
+            Assert.equal(Process.stopping(), undefined);
         },
     );
 
@@ -225,12 +224,12 @@ Test.group('installProgramStopSignals', function() {
     });
 });
 
-Test.group('onProgramStop', function() {
+Test.group('Process.onStop', function() {
     Test.case('installs the stop signals on the first registration, and only then', function(testContext) {
         const counted = countedInstallation();
         const ran: string[] = [];
         for(const name of ['closed the server', 'let the lease go']) {
-            const takeBack = onProgramStop(function() {
+            const takeBack = Process.onStop(function() {
                 ran.push(name);
             }, counted.installation);
             testContext.afterTest(function() {
@@ -249,29 +248,29 @@ Test.group('onProgramStop', function() {
         function(testContext) {
             let installs = 0;
             // The test environment's own answer to whether the test runner owns the signals, since this runs in it.
-            const installation = programStopSignalsInstallation({
+            const installation = processStopSignalsInstallation({
                 install: function() {
                     installs += 1;
                 },
             });
             hookedUntilTheEnd(testContext, noOperation);
-            const takeBack = onProgramStop(noOperation, installation);
+            const takeBack = Process.onStop(noOperation, installation);
             testContext.afterTest(function() {
                 takeBack();
             });
 
             Assert.equal(installs, 0);
             Assert.equal(installation.installed(), false);
-            Assert.equal(ProgramStopSignalsInstallation.installed(), false);
+            Assert.equal(ProcessStopSignalsInstallation.installed(), false);
         },
     );
 });
 
-Test.group('armProgramStopSignalsForHeldChildren', function() {
-    Test.case('installs the stop signals once an armed program holds a child, and only once', function(testContext) {
+Test.group('armProcessStopSignalsForHeldChildren', function() {
+    Test.case('installs the stop signals once an armed process holds a child, and only once', function(testContext) {
         const children = heldChildren();
         const counted = countedInstallation();
-        const disarm = armProgramStopSignalsForHeldChildren({ children, installation: counted.installation });
+        const disarm = armProcessStopSignalsForHeldChildren({ children, installation: counted.installation });
         testContext.afterTest(function() {
             disarm();
         });
@@ -287,7 +286,7 @@ Test.group('armProgramStopSignalsForHeldChildren', function() {
         const children = heldChildren();
         children.hold(noOperation);
         const counted = countedInstallation();
-        const disarm = armProgramStopSignalsForHeldChildren({ children, installation: counted.installation });
+        const disarm = armProcessStopSignalsForHeldChildren({ children, installation: counted.installation });
         testContext.afterTest(function() {
             disarm();
         });
@@ -295,14 +294,14 @@ Test.group('armProgramStopSignalsForHeldChildren', function() {
         Assert.equal(counted.installs(), 1);
     });
 
-    Test.case('installs nothing for a held child when the program is not armed, or was disarmed', function() {
+    Test.case('installs nothing for a held child when the process is not armed, or was disarmed', function() {
         const children = heldChildren();
         const counted = countedInstallation();
         const release = children.hold(noOperation);
         release();
         Assert.equal(counted.installs(), 0);
 
-        const disarm = armProgramStopSignalsForHeldChildren({ children, installation: counted.installation });
+        const disarm = armProcessStopSignalsForHeldChildren({ children, installation: counted.installation });
         disarm();
         children.hold(noOperation);
 
@@ -312,7 +311,7 @@ Test.group('armProgramStopSignalsForHeldChildren', function() {
     Test.case('installs nothing for a held child in the test environment', function(testContext) {
         const children = heldChildren();
         const counted = countedInstallation(true);
-        const disarm = armProgramStopSignalsForHeldChildren({ children, installation: counted.installation });
+        const disarm = armProcessStopSignalsForHeldChildren({ children, installation: counted.installation });
         testContext.afterTest(function() {
             disarm();
         });

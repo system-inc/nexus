@@ -228,19 +228,21 @@ function commandLineScripts(directory: string): { readonly commandLine: string; 
     const commandLine = Path.join(directory, 'ProbeCommandLineInterface.ts');
     const importer = Path.join(directory, 'Importer.ts');
     const commandLineInterfaceModule = Path.join(import.meta.dirname, 'CommandLineInterface.ts');
-    const programStopSignalsModule = Path.join(import.meta.dirname, '..', 'system', 'ProgramStopSignals.ts');
+    const processModule = Path.join(import.meta.dirname, '..', 'system', 'Process.ts');
+    const processStopSignalsModule = Path.join(import.meta.dirname, '..', 'system', 'process', 'ProcessStopSignals.ts');
     Assert.succeeded(
         File.write(
             commandLine,
             `import ${encodeJson(enterNodeEnvironment)};\n` +
                 `import { CommandLineInterface, runCommandLineInterface } from ${encodeJson(commandLineInterfaceModule)};\n` +
-                `import { installProgramStopSignals, onProgramStop } from ${encodeJson(programStopSignalsModule)};\n` +
+                `import { Process } from ${encodeJson(processModule)};\n` +
+                `import { installProcessStopSignals } from ${encodeJson(processStopSignalsModule)};\n` +
                 'function startStop() {\n' +
                 '    let heard;\n' +
-                '    installProgramStopSignals({\n' +
+                '    installProcessStopSignals({\n' +
                 "        signals: { on(signal, listener) { if(signal === 'SIGINT') heard = listener; }, off() {} },\n" +
                 '    });\n' +
-                '    onProgramStop(function() { return new Promise(function(resolve) { setTimeout(resolve, 100); }); }, {\n' +
+                '    Process.onStop(function() { return new Promise(function(resolve) { setTimeout(resolve, 100); }); }, {\n' +
                 '        installOnce() {},\n' +
                 '        installed() { return true; },\n' +
                 '    });\n' +

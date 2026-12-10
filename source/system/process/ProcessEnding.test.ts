@@ -1,17 +1,18 @@
 /*
  * Checks the ending: held children stopped by their own stops, a released one left alone, one that doesn't hold the
- * process stopped as it exits, a listener told of each child entered, the streams flushed before the exit, and Program
- * holding a child it starts until that child exits, while a child started not to hold the process, or a program that
- * never started, is never held. The endings hand their own children, streams and exit,
- * so none stops another test's child or ends this process.
+ * process stopped as it exits, a listener told of each child entered, the streams flushed before the exit, the exit
+ * reaching the process in effect, and Program holding a child it starts until that child exits, while a child started
+ * not to hold the process, or a program that never started, is never held. The endings hand their own children and
+ * streams, and their own exit or a process of their own, so none stops another test's child or ends this process.
  */
 
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
+import { currentProcess, Process, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
-import { endProgram, heldChildren, ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
+import { heldChildren, ProcessHeldChildren } from '@nexus/source/system/process/ProcessEnding';
 import { Test } from '@nexus/source/testing/Test';
 
 // A child that waits until it is stopped.
@@ -78,7 +79,7 @@ Test.group('heldChildren', function() {
     });
 });
 
-Test.group('endProgram', function() {
+Test.group('Process.end', function() {
     Test.case('stops the held children, then flushes every stream, then exits with the code', async function() {
         const children = heldChildren();
         const happened: string[] = [];
@@ -94,7 +95,7 @@ Test.group('endProgram', function() {
             };
         };
 
-        await endProgram(70, {
+        await Process.end(70, {
             children,
             streams: [stream('standard output'), stream('standard error')],
             exit: function(exitCode) {
@@ -104,24 +105,54 @@ Test.group('endProgram', function() {
 
         Assert.equal(happened, ['stopped a child', 'flushed standard output', 'flushed standard error', 'exited 70']);
     });
+
+    Test.case('exits through the process in effect when no exit is handed in', async function() {
+        const happened: string[] = [];
+        const standIn = {
+            ...currentProcess(),
+            exit: function(exitCode: number): never {
+                happened.push(`the stand-in exited ${String(exitCode)}`);
+                throw new Error('the stand-in has exited');
+            },
+        };
+
+        await Assert.rejects(
+            runWithProcess(standIn, function() {
+                return Process.end(143, {
+                    children: heldChildren(),
+                    streams: [
+                        {
+                            write: function(chunk, callback) {
+                                happened.push('flushed standard output');
+                                callback();
+                            },
+                        },
+                    ],
+                });
+            }),
+            { message: 'the stand-in has exited' },
+        );
+
+        Assert.equal(happened, ['flushed standard output', 'the stand-in exited 143']);
+    });
 });
 
-Test.group('ProgramHeldChildren', function() {
+Test.group('ProcessHeldChildren', function() {
     Test.case('holds a child Program starts until it exits', async function() {
-        const before = ProgramHeldChildren.count();
+        const before = ProcessHeldChildren.count();
         const started = await Program.startChild(process.execPath, ['--eval', waitingScript]);
         Assert.succeeded(started);
 
-        Assert.equal(ProgramHeldChildren.count(), before + 1);
+        Assert.equal(ProcessHeldChildren.count(), before + 1);
         started.child.stop();
         await started.child.ended;
 
-        Assert.equal(ProgramHeldChildren.count(), before);
+        Assert.equal(ProcessHeldChildren.count(), before);
     });
 
     Test.case('never holds a program that could not start, run alone or in a pipeline', async function(testContext) {
         const missing = Path.join(testContext.temporaryDirectory(), 'no-such-program');
-        const before = ProgramHeldChildren.count();
+        const before = ProcessHeldChildren.count();
 
         const ran = await Program.runAsynchronously(missing, []);
         Assert.failed(ran);
@@ -130,17 +161,17 @@ Test.group('ProgramHeldChildren', function() {
         Assert.failed(piped);
         Assert.equal(piped.failure, 'NotFound');
 
-        Assert.equal(ProgramHeldChildren.count(), before);
+        Assert.equal(ProcessHeldChildren.count(), before);
     });
 
     Test.case('never holds a child started not to hold this process', async function() {
-        const before = ProgramHeldChildren.count();
+        const before = ProcessHeldChildren.count();
         const started = await Program.startChild(process.execPath, ['--eval', waitingScript], {
             holdsProcess: false,
         });
         Assert.succeeded(started);
 
-        Assert.equal(ProgramHeldChildren.count(), before);
+        Assert.equal(ProcessHeldChildren.count(), before);
         started.child.stop();
         await started.child.ended;
     });

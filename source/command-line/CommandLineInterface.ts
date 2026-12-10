@@ -13,10 +13,9 @@ import {
 import { Log } from '@nexus/source/log/Log';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
-import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
-import { endProgram } from '@nexus/source/system/ProgramEnding';
-import { armProgramStopSignalsForHeldChildren, programStopping } from '@nexus/source/system/ProgramStopSignals';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
+import { installProcessBugBoundary, unhandledReport } from '@nexus/source/system/process/ProcessBugBoundary';
+import { armProcessStopSignalsForHeldChildren } from '@nexus/source/system/process/ProcessStopSignals';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { StopWatch } from '@nexus/source/time/StopWatch';
@@ -568,16 +567,16 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
 
 /*
  * Runs the command line when the module calling this, named by its `import.meta.url`, is the program the process was
- * started to run, inside the bug boundary (system/ProgramBugBoundary.ts). A command that fails, the world saying no,
- * prints `Error: ` and its message and exits 1; one that hits a bug prints the bug with its stack and exits
+ * started to run, inside the bug boundary (system/process/ProcessBugBoundary.ts). A command that fails, the world
+ * saying no, prints `Error: ` and its message and exits 1; one that hits a bug prints the bug with its stack and exits
  * BugExitCode, 70, so whoever ran it tells the two apart; and an error or rejection nothing caught anywhere else in the
- * process ends it the same way. Either way the program ends through endProgram, which stops the children it holds
- * and flushes its output first. Once it holds a child, `SIGINT` and `SIGTERM` end it through endProgram too
- * (system/ProgramStopSignals.ts), so a stopped command never leaves its children running. A command that finishes or
- * fails while a stop is under way leaves the ending to the stop, so the program ends once, with 130 or 143; its
- * failure, most often the work answering the stop, prints in plain words. A command line's file calls this as it
- * loads, so importing that file, to test it or to read its map, would otherwise read the importer's arguments and run
- * a verb; imported, it runs nothing.
+ * process ends it the same way. Either way the process ends through Process.end, which stops the children it holds
+ * and flushes its output first. Once it holds a child, `SIGINT` and `SIGTERM` end it through Process.end too
+ * (system/process/ProcessStopSignals.ts), so a stopped command never leaves its children running. A command that
+ * finishes or fails while a stop is under way leaves the ending to the stop, so the process ends once, with 130 or
+ * 143; its failure, most often the work answering the stop, prints in plain words. A command line's file calls this as
+ * it loads, so importing that file, to test it or to read its map, would otherwise read the importer's arguments and
+ * run a verb; imported, it runs nothing.
  */
 export function runCommandLineInterface(commandLineInterface: CommandLineInterface, moduleUrl: string): void {
     if(!Process.isEntryPoint(moduleUrl)) {
@@ -586,24 +585,24 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
     // A command prints and then often exits; blocking stdout and stderr is what lets process.exit
     // deliver everything printed before it through a pipe. See StandardStreams.
     blockStandardStreams();
-    installProgramBugBoundary();
+    installProcessBugBoundary();
     // A command that starts a child answers Ctrl-C by stopping it; one that starts none keeps Node's instant ending.
-    armProgramStopSignalsForHeldChildren();
+    armProcessStopSignalsForHeldChildren();
     void commandLineInterface.run().then(
         function() {
-            // Finished: the program ends as Node ends it, or as the stop under way ends it.
-            return programStopping();
+            // Finished: the process ends as Node ends it, or as the stop under way ends it.
+            return Process.stopping();
         },
         function(error: unknown) {
             const report = unhandledReport(error);
-            const stopping = programStopping();
+            const stopping = Process.stopping();
             if(stopping !== undefined) {
                 Log.error(report.text);
                 return stopping;
             }
             // A failure keeps the line every command line has printed for one, `Error: ` and its message.
             Log.error(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
-            return endProgram(report.exitCode);
+            return Process.end(report.exitCode);
         },
     );
 }

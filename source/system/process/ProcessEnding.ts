@@ -1,44 +1,47 @@
 /*
- * How a program ends: it stops the children it started through Program that it holds, by the handles Program keeps,
- * flushes its standard output and standard error, and exits with the code given. So a test or a command that dies
- * leaves none of its children running, and a reader piping its output gets every byte it wrote.
+ * How the process ends: it stops the children it started through Program that it holds, by the handles Program keeps,
+ * flushes its standard output and standard error, and exits with the code given, through the process in effect
+ * (Process.ts). So a test or a command that dies leaves none of its children running, and a reader piping its output
+ * gets every byte it wrote. Process.end is how code reaches it; the ending here is the same in every world, and only
+ * the exit itself is the adapter's.
  *
- * Program enters each child here as it starts one that ends with the program (endsWithProgram, which follows
- * holdsProcess unless given), and lets it go once it exits. A child started to outlive this program, through
+ * Program enters each child here as it starts one that ends with the process (endsWithProgram, which follows
+ * holdsProcess unless given), and lets it go once it exits. A child started to outlive the process, through
  * startInBackground or with holdsProcess false alone, is never entered, so the ending never stops it. Nothing is ever
  * signalled but a child's own handle: stopping a child goes through the stop Program made for it, which sends its
  * signal only to the process that child's spawn started.
  *
- * The ending is what the bug boundary (ProgramBugBoundary.ts) and the stop signals (ProgramStopSignals.ts) call once
- * they decide the program is done; a program that returns on its own ends as Node ends it. A child that ends with the
- * program without holding this process open lets it end that way while the child runs, so the held children stop
- * such a child as the process exits, synchronously, by its own stop.
+ * The ending is what the bug boundary (ProcessBugBoundary.ts) and the stop signals (ProcessStopSignals.ts) call once
+ * they decide the process is done; a process that returns on its own ends as Node ends it. A child that ends with the
+ * process without holding it open lets it end that way while the child runs, so the held children stop such a child
+ * as the process exits, synchronously, by its own stop.
  */
 
 // Dependencies - Nexus
+import { currentProcess } from '@nexus/source/system/Process';
 import { Clock } from '@nexus/source/time/Clock';
 
 // What the ending is handed to stop one child: the stop Program made for it.
 export type ProgramChildStopType = () => void;
 
-// What ends this process with an exit code, Node's process.exit unless a test hands its own.
-export type ProgramExitType = (exitCode: number) => void;
+// What ends the process with an exit code, the process in effect's exit unless a test hands its own.
+export type ProcessExitType = (exitCode: number) => void;
 
 // A stream the ending flushes: a write of nothing whose callback runs once every write before it has gone out.
-export interface ProgramEndingStreamInterface {
+export interface ProcessEndingStreamInterface {
     readonly write: (chunk: string, callback: () => void) => unknown;
 }
 
 // The longest the ending waits for standard output and standard error to drain, so a reader that has stopped reading
-// can't hold a dying program open forever.
+// can't hold a dying process open forever.
 const flushDeadlineInMilliseconds = 2_000;
 
-// The running children a program holds, each by the stop Program made for it.
+// The running children the process holds, each by the stop Program made for it.
 export interface HeldChildrenInterface {
     /*
-     * Enters a child Program started, one that ends with the program, to be stopped when the program ends. One that
-     * doesn't hold this process open, holdsProcess false, is also stopped as the process exits, since the process can
-     * end without endProgram while it runs. Answers the release Program calls once the child exits, so a child that
+     * Enters a child Program started, one that ends with the process, to be stopped when the process ends. One that
+     * doesn't hold the process open, holdsProcess false, is also stopped as the process exits, since the process can
+     * end without Process.end while it runs. Answers the release Program calls once the child exits, so a child that
      * ended is never stopped.
      */
     readonly hold: (stop: ProgramChildStopType, holdsProcess?: boolean) => () => void;
@@ -48,21 +51,21 @@ export interface HeldChildrenInterface {
     readonly stopAll: () => number;
     /*
      * Calls listener each time a child is entered, and answers a function that takes it back. The stop signals
-     * (ProgramStopSignals.ts) listen here, so a command line answers them once it holds a child it has to stop.
+     * (ProcessStopSignals.ts) listen here, so a command line answers them once it holds a child it has to stop.
      */
     readonly onHold: (listener: () => void) => () => void;
 }
 
-// The event the held children hear this process exit on, this process's own unless a test hands its own.
-export interface ProgramExitEventsInterface {
+// The event the held children hear the process exit on, this process's own unless a test hands its own.
+export interface ProcessExitEventsInterface {
     readonly once: (event: 'exit', listener: () => void) => unknown;
 }
 
 export interface HeldChildrenOptionsInterface {
-    readonly exitEvents?: ProgramExitEventsInterface;
+    readonly exitEvents?: ProcessExitEventsInterface;
 }
 
-// A set of held children of its own: the program keeps one, ProgramHeldChildren, and a test makes another.
+// A set of held children of its own: the process keeps one, ProcessHeldChildren, and a test makes another.
 export function heldChildren(options: HeldChildrenOptionsInterface = {}): HeldChildrenInterface {
     const stops = new Set<ProgramChildStopType>();
     // The held children that don't hold this process open, which the process can exit with still running.
@@ -121,11 +124,11 @@ export function heldChildren(options: HeldChildrenOptionsInterface = {}): HeldCh
     };
 }
 
-// The children this program holds, which Program enters each one in as it starts it.
-export const ProgramHeldChildren = heldChildren();
+// The children this process holds, which Program enters each one in as it starts it.
+export const ProcessHeldChildren = heldChildren();
 
 // Settles once everything written to stream before it has gone out, or once the deadline passes.
-function flushed(stream: ProgramEndingStreamInterface): Promise<void> {
+function flushed(stream: ProcessEndingStreamInterface): Promise<void> {
     return new Promise(function(resolve) {
         const deadline = Clock.schedule(resolve, flushDeadlineInMilliseconds);
         stream.write('', function() {
@@ -135,20 +138,32 @@ function flushed(stream: ProgramEndingStreamInterface): Promise<void> {
     });
 }
 
-// The children, the streams and the exit the ending uses, this process's own unless a test hands its own.
-export interface ProgramEndingOptionsInterface {
-    readonly children?: HeldChildrenInterface;
-    readonly streams?: readonly ProgramEndingStreamInterface[];
-    readonly exit?: ProgramExitType;
+/*
+ * The streams the ending flushes unless a test hands its own: Node's standard output and standard error. Neither the
+ * StandardOutput and StandardError capabilities nor the Process adapter offers a flush, so the ending reaches these two
+ * streams here, and only for the flush.
+ */
+function standardStreams(): readonly ProcessEndingStreamInterface[] {
+    return [process.stdout, process.stderr];
 }
 
-// Ends this process: stops the children it holds, flushes standard output and standard error, then exits.
-export async function endProgram(exitCode: number, options: ProgramEndingOptionsInterface = {}): Promise<void> {
-    (options.children ?? ProgramHeldChildren).stopAll();
-    await Promise.all((options.streams ?? [process.stdout, process.stderr]).map(flushed));
+// The children, the streams and the exit the ending uses, this process's own unless a test hands its own.
+export interface ProcessEndingOptionsInterface {
+    readonly children?: HeldChildrenInterface;
+    readonly streams?: readonly ProcessEndingStreamInterface[];
+    readonly exit?: ProcessExitType;
+}
+
+/*
+ * Ends the process: stops the children it holds, flushes standard output and standard error, then exits through the
+ * process in effect. Process.end calls this, and code reaches it there.
+ */
+export async function endProcess(exitCode: number, options: ProcessEndingOptionsInterface = {}): Promise<void> {
+    (options.children ?? ProcessHeldChildren).stopAll();
+    await Promise.all((options.streams ?? standardStreams()).map(flushed));
     if(options.exit !== undefined) {
         options.exit(exitCode);
         return;
     }
-    process.exit(exitCode);
+    currentProcess().exit(exitCode);
 }

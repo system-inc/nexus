@@ -267,10 +267,10 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
      */
     readonly holdsProcess?: boolean;
     /*
-     * Whether the child ends with this program. Absent is holdsProcess. One that does is entered into the program's
-     * held children (ProgramEnding.ts): endProgram stops it, holding it arms a command line's stop signals, and one
-     * that doesn't hold this process is stopped as the process exits, so a proxy started with holdsProcess false and
-     * this true never keeps a command lingering and never runs on after it.
+     * Whether the child ends with this process. Absent is holdsProcess. One that does is entered into the process's
+     * held children (process/ProcessEnding.ts): Process.end stops it, holding it arms a command line's stop signals,
+     * and one that doesn't hold this process is stopped as the process exits, so a proxy started with holdsProcess
+     * false and this true never keeps a command lingering and never runs on after it.
      */
     readonly endsWithProgram?: boolean;
 }

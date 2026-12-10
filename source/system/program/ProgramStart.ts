@@ -13,7 +13,6 @@ import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemR
 import { Path } from '@nexus/source/file-system/Path';
 import type { ByteStreamReaderInterface, ByteStreamWriterInterface } from '@nexus/source/streams/ByteStream';
 import { Process } from '@nexus/source/system/Process';
-import { ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
 import type {
     ProgramEnvironmentOptionsInterface,
     ProgramFileOutputInterface,
@@ -26,6 +25,7 @@ import type {
     ProgramProcessOutputType,
     ProgramStoppingInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { ProcessHeldChildren } from '@nexus/source/system/process/ProcessEnding';
 import { type ClockTimerInterface, currentClockForWait } from '@nexus/source/time/Clock';
 
 /*
@@ -237,18 +237,18 @@ export function processStopper(
 }
 
 /*
- * Holds a process that started and ends with the program in the program's ending until it exits (ProgramEnding.ts),
- * so a program that ends through endProgram stops it by stop, and one that doesn't hold this process, holdsProcess
- * false, is stopped by it too as the process exits. Called only once the start is known to have succeeded, since a
- * process that never started never exits, and would be held forever. A process started to outlive this program is
- * never held.
+ * Holds a process that started and ends with this process in this process's ending until it exits (ProcessEnding.ts),
+ * so a process that ends through Process.end stops it by stop, and one that doesn't hold this process, holdsProcess
+ * false, is stopped by it too as this process exits. Called only once the start is known to have succeeded, since a
+ * process that never started never exits, and would be held forever. A process started to outlive this one is never
+ * held.
  */
 export function holdUntilExit(
     child: ProgramProcessInterface,
     stop: (signal?: NodeJS.Signals) => void,
     holdsProcess: boolean,
 ): void {
-    const release = ProgramHeldChildren.hold(function() {
+    const release = ProcessHeldChildren.hold(function() {
         stop();
     }, holdsProcess);
     void child.exited.then(function() {
