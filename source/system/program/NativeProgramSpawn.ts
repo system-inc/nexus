@@ -304,15 +304,17 @@ function signalChild(child: NodeChildProcess.ChildProcess, signal: NodeJS.Signal
  * the stopper is made, as the child starts, since a stop may come from an abort heard anywhere. It ends when the child
  * exits, so it holds nothing open after, and holds this process open while it waits only when holdsProcess is true.
  *
- * A child that holds this process is held by the program's ending until it exits (ProgramEnding.ts), so a program that
- * ends through endProgram stops it by this stopper; one that doesn't hold this process was started to outlive it, and
- * is never held.
+ * A child that ends with the program, endsWithProgram, which follows holdsProcess unless given, is held by the
+ * program's ending until it exits (ProgramEnding.ts), so a program that ends through endProgram stops it by this
+ * stopper, and one that doesn't hold this process is stopped by it too as the process exits. Any other child was
+ * started to outlive this program, and is never held.
  */
 export function childStopper(
     child: NodeChildProcess.ChildProcess,
     stopping: ProgramStoppingInterface | undefined,
     exit: Promise<unknown>,
     holdsProcess: boolean,
+    endsWithProgram: boolean = holdsProcess,
 ): (signal?: NodeJS.Signals) => void {
     const clock = currentClockForWait(holdsProcess);
     let insisting: ClockTimerInterface | undefined;
@@ -327,10 +329,10 @@ export function childStopper(
             }, stopping.insistAfterMilliseconds);
         }
     };
-    const releaseFromEnding = holdsProcess
+    const releaseFromEnding = endsWithProgram
         ? ProgramHeldChildren.hold(function() {
               stop();
-          })
+          }, holdsProcess)
         : undefined;
     void exit.then(function() {
         insisting?.cancel();

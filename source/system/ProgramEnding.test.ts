@@ -1,6 +1,6 @@
 /*
- * Checks the ending: held children stopped by their own stops, a released one left alone, a listener told of each
- * child entered, the streams flushed before the exit, and Program holding a child it starts until that child exits,
+ * Checks the ending: held children stopped by their own stops, a released one left alone, one that doesn't hold the
+ * process stopped as it exits, a listener told of each child entered, the streams flushed before the exit, and Program holding a child it starts until that child exits,
  * while a child started not to hold the process is never held. The endings hand their own children, streams and exit,
  * so none stops another test's child or ends this process.
  */
@@ -30,6 +30,36 @@ Test.group('heldChildren', function() {
         Assert.equal(children.stopAll(), 1);
         Assert.equal(stopped, ['first']);
         Assert.equal(children.count(), 0);
+    });
+
+    Test.case('stops each child that does not hold the process as the process exits, and no other', function() {
+        const exitListeners: (() => void)[] = [];
+        const children = heldChildren({
+            exitEvents: {
+                once: function(event, listener) {
+                    exitListeners.push(listener);
+                },
+            },
+        });
+        const stopped: string[] = [];
+        children.hold(function() {
+            stopped.push('holds the process');
+        });
+        children.hold(function() {
+            stopped.push('a proxy');
+        }, false);
+        const releaseEnded = children.hold(function() {
+            stopped.push('a proxy that ended');
+        }, false);
+        releaseEnded();
+
+        Assert.equal(exitListeners.length, 1);
+        for(const listener of exitListeners) {
+            listener();
+        }
+
+        Assert.equal(stopped, ['a proxy']);
+        Assert.equal(children.count(), 1);
     });
 
     Test.case('tells each listener of every child entered, until it is taken back', function() {

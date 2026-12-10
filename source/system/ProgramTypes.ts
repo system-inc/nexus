@@ -255,6 +255,13 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
      * stops it, from a cleanup at this process's exit too; a child nobody stops runs on after this process ends.
      */
     readonly holdsProcess?: boolean;
+    /*
+     * Whether the child ends with this program. Absent is holdsProcess. One that does is entered into the program's
+     * held children (ProgramEnding.ts): endProgram stops it, holding it arms a command line's stop signals, and one
+     * that doesn't hold this process is stopped as the process exits, so a proxy started with holdsProcess false and
+     * this true never keeps a command lingering and never runs on after it.
+     */
+    readonly endsWithProgram?: boolean;
 }
 
 // Why a write to a started child failed: its input is closed, because it closed it or has exited.

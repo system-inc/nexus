@@ -151,7 +151,7 @@ function startedChild(
         return ending;
     });
     const holdsProcess = options.holdsProcess !== false;
-    const stop = childStopper(child, options.stopping, exit, holdsProcess);
+    const stop = childStopper(child, options.stopping, exit, holdsProcess, options.endsWithProgram ?? holdsProcess);
     // A child that has exited is stopped by nothing, so its end stays its own. Its deadline is timed on the clock in
     // effect, and holds this process open only as the child does.
     const timer =
