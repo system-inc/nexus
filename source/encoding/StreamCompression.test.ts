@@ -4,6 +4,7 @@
 import * as NodeZlib from 'node:zlib';
 
 // Dependencies - Nexus
+import { runSequentially } from '@nexus/source/coordination/Concurrency';
 import { delay } from '@nexus/source/coordination/Delay';
 import { bytesAreEqual, bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress, type CompressionFormatType, decompress } from '@nexus/source/encoding/Compression';
@@ -388,16 +389,20 @@ Test.group('StreamCompression', function() {
         formats,
         async function(testContext, row) {
             const compressed = compress(mixedContent(testContext.random), { format: row.format });
-            // cohere-disable-next-line nexus/performance-no-independent-await-in-loop -- each cut draws its pieces from the case's seeded randomness in turn, so a rerun with the seed draws the same ones
-            for(const length of [0, 3, 10, Math.floor(compressed.length / 2), compressed.length - 1]) {
-                const result = await StreamCompression.decompress(
-                    { pieces: inRandomPieces(compressed.subarray(0, length), testContext.random) },
-                    collector(),
-                    { format: row.format, maximumBytes: 4 * 1024 * 1024 },
-                );
-                Assert.failed(result, { message: `the ${row.format} data is cut off before its end` });
-                Assert.equal(result.failure, 'Truncated', `cut to ${String(length)} bytes`);
-            }
+            // One cut at a time, each drawing its pieces from the case's seeded randomness in turn, so a rerun with the
+            // seed draws the same ones.
+            await runSequentially(
+                [0, 3, 10, Math.floor(compressed.length / 2), compressed.length - 1],
+                async function(length) {
+                    const result = await StreamCompression.decompress(
+                        { pieces: inRandomPieces(compressed.subarray(0, length), testContext.random) },
+                        collector(),
+                        { format: row.format, maximumBytes: 4 * 1024 * 1024 },
+                    );
+                    Assert.failed(result, { message: `the ${row.format} data is cut off before its end` });
+                    Assert.equal(result.failure, 'Truncated', `cut to ${String(length)} bytes`);
+                },
+            );
         },
     );
 

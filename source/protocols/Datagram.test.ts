@@ -2,6 +2,7 @@
 // and closes after.
 
 // Dependencies - Nexus
+import { runSequentially } from '@nexus/source/coordination/Concurrency';
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -42,10 +43,10 @@ Test.group('send and receive', function() {
     Test.case('holds what arrives while no receive waits, in the order it came', async function(testContext) {
         const receiver = await boundOnLoopback(testContext);
         const sender = await boundOnLoopback(testContext);
-        // cohere-disable-next-line nexus/performance-no-independent-await-in-loop -- the order sent is the order held
-        for(const word of ['one', 'two', 'three']) {
+        // Sent one at a time, so the order sent is the order held.
+        await runSequentially(['one', 'two', 'three'], async function(word) {
             requireSuccessOutcome(await sender.send(utf8ToBytes(word), { host: '127.0.0.1', port: receiver.port }));
-        }
+        });
         const words: string[] = [];
         for(let index = 0; index < 3; index++) {
             const received = requireSuccessOutcome(await receiver.receive({ timeoutInMilliseconds: 2_000 }));

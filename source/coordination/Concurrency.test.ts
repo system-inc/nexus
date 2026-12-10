@@ -192,6 +192,15 @@ Test.group('Concurrency', function() {
             Assert.equal(await outcome, 'second failed');
             Assert.equal(controlled.started, [1, 2]);
         });
+
+        Test.case('resolves to an empty array for no items', async function() {
+            Assert.equal(
+                await runSequentially([], async function() {
+                    return 1;
+                }),
+                [],
+            );
+        });
     });
 
     Test.group('runSequentiallyWhile', function() {
