@@ -21,7 +21,7 @@ import type {
     HttpServerAdapterRequestInterface,
 } from '@nexus/source/protocols/http/HttpServer';
 import { nativeSocketFailure, nativeSocketStream } from '@nexus/source/protocols/socket/NativeSocket';
-import { nodeByteStreamReader, nodeByteStreamWriter } from '@nexus/source/streams/native/NativeByteStream';
+import { nativeByteStreamReader, nativeByteStreamWriter } from '@nexus/source/streams/byte-stream/NativeByteStream';
 
 // A request's head as Node read it, its headers paired from Node's raw list, in the order they came.
 function requestOf(request: NodeHttp.IncomingMessage): HttpServerAdapterRequestInterface {
@@ -43,14 +43,14 @@ function exchangeOf(
 ): HttpServerAdapterExchangeInterface {
     return {
         request: requestOf(request),
-        body: nodeByteStreamReader(request),
+        body: nativeByteStreamReader(request),
         respond: function(status, headers) {
             const nodeHeaders: NodeHttp.OutgoingHttpHeaders = {};
             for(const [name, value] of Object.entries(headers)) {
                 nodeHeaders[name] = typeof value === 'string' ? value : [...value];
             }
             response.writeHead(status, nodeHeaders);
-            return nodeByteStreamWriter(response);
+            return nativeByteStreamWriter(response);
         },
         destroy: function() {
             response.destroy();

@@ -17,9 +17,9 @@ import type * as NodeStream from 'node:stream';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import {
     capturedBytes,
-    nodeByteStreamReader,
-    nodeByteStreamWriter,
-} from '@nexus/source/streams/native/NativeByteStream';
+    nativeByteStreamReader,
+    nativeByteStreamWriter,
+} from '@nexus/source/streams/byte-stream/NativeByteStream';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import type {
     ProgramProcessBlockingResultType,
@@ -85,9 +85,9 @@ function processHandle(child: NodeChildProcess.ChildProcess): ProgramProcessInte
         signal: function(signal) {
             signalChild(child, signal);
         },
-        input: child.stdin === null ? undefined : nodeByteStreamWriter(child.stdin),
-        standardOutput: child.stdout === null ? undefined : nodeByteStreamReader(child.stdout),
-        standardError: child.stderr === null ? undefined : nodeByteStreamReader(child.stderr),
+        input: child.stdin === null ? undefined : nativeByteStreamWriter(child.stdin),
+        standardOutput: child.stdout === null ? undefined : nativeByteStreamReader(child.stdout),
+        standardError: child.stderr === null ? undefined : nativeByteStreamReader(child.stderr),
         release: function() {
             releaseChild(child);
         },

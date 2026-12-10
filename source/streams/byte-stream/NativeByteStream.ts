@@ -56,7 +56,7 @@ const stoppedFailure: ByteStreamFailureInterface = {
 };
 
 // A Readable as a reader, by one reader.
-export function nodeByteStreamReader(stream: NodeStream.Readable): ByteStreamReaderInterface {
+export function nativeByteStreamReader(stream: NodeStream.Readable): ByteStreamReaderInterface {
     let stopped = false;
     let failure: ByteStreamFailureInterface | undefined;
     stream.on('error', function(error) {
@@ -116,7 +116,7 @@ export function nodeByteStreamReader(stream: NodeStream.Readable): ByteStreamRea
 }
 
 // A Writable as a writer.
-export function nodeByteStreamWriter(stream: NodeStream.Writable): ByteStreamWriterInterface {
+export function nativeByteStreamWriter(stream: NodeStream.Writable): ByteStreamWriterInterface {
     let ended = false;
     let failure: ByteStreamFailureInterface | undefined;
     // A write whose reader has gone fails as an error event too, heard here so it never ends this process; the write

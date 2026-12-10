@@ -7,7 +7,7 @@ import * as NodeStream from 'node:stream';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { ByteStreamReaderInterface } from '@nexus/source/streams/ByteStream';
-import { nodeByteStreamReader, nodeByteStreamWriter } from '@nexus/source/streams/native/NativeByteStream';
+import { nativeByteStreamReader, nativeByteStreamWriter } from '@nexus/source/streams/byte-stream/NativeByteStream';
 import { Test } from '@nexus/source/testing/Test';
 
 // Everything the reader's pieces hand over, as text.
@@ -19,10 +19,10 @@ async function readText(reader: ByteStreamReaderInterface): Promise<string> {
     return bytesToUtf8(concatenateBytes(pieces));
 }
 
-Test.group('nodeByteStreamReader', function() {
+Test.group('nativeByteStreamReader', function() {
     Test.case('hands over every piece as plain bytes, and closes with Success at the end', async function() {
         const stream = new NodeStream.PassThrough();
-        const reader = nodeByteStreamReader(stream);
+        const reader = nativeByteStreamReader(stream);
         stream.end('first\nsecond\n');
 
         Assert.equal(await readText(reader), 'first\nsecond\n');
@@ -31,7 +31,7 @@ Test.group('nodeByteStreamReader', function() {
 
     Test.case('ends its pieces at a failure without throwing, and closes with its kind', async function() {
         const stream = new NodeStream.PassThrough();
-        const reader = nodeByteStreamReader(stream);
+        const reader = nativeByteStreamReader(stream);
         stream.write('kept');
         const read = readText(reader);
         stream.destroy(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }));
@@ -47,7 +47,7 @@ Test.group('nodeByteStreamReader', function() {
 
     Test.case('answers Stopped once its reading is stopped before the end', async function() {
         const stream = new NodeStream.PassThrough();
-        const reader = nodeByteStreamReader(stream);
+        const reader = nativeByteStreamReader(stream);
         stream.write('never read');
         reader.stopReading();
 
@@ -61,11 +61,11 @@ Test.group('nodeByteStreamReader', function() {
     });
 });
 
-Test.group('nodeByteStreamWriter', function() {
+Test.group('nativeByteStreamWriter', function() {
     Test.case('answers Success for a write and for the end, in order', async function() {
         const stream = new NodeStream.PassThrough();
-        const writer = nodeByteStreamWriter(stream);
-        const reader = nodeByteStreamReader(stream);
+        const writer = nativeByteStreamWriter(stream);
+        const reader = nativeByteStreamReader(stream);
         const read = readText(reader);
 
         Assert.equal(await writer.write(utf8ToBytes('one ')), { outcome: 'Success' });
@@ -76,7 +76,7 @@ Test.group('nodeByteStreamWriter', function() {
 
     Test.case('answers Closed for a write to a stream already closed', async function() {
         const stream = new NodeStream.PassThrough();
-        const writer = nodeByteStreamWriter(stream);
+        const writer = nativeByteStreamWriter(stream);
         stream.destroy();
 
         const written = await writer.write(utf8ToBytes('late'));
@@ -85,7 +85,7 @@ Test.group('nodeByteStreamWriter', function() {
     });
 
     Test.case('throws a TypeError for a write after its own end', async function() {
-        const writer = nodeByteStreamWriter(new NodeStream.PassThrough());
+        const writer = nativeByteStreamWriter(new NodeStream.PassThrough());
         const ended = writer.end();
 
         Assert.throws(

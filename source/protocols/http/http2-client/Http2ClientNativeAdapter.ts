@@ -30,7 +30,7 @@ import type {
     Http2ClientAdapterStreamInterface,
 } from '@nexus/source/protocols/http/Http2Client';
 import { nativeTlsConnectionOptions } from '@nexus/source/protocols/socket/NativeSocket';
-import { nodeByteStreamReader } from '@nexus/source/streams/native/NativeByteStream';
+import { nativeByteStreamReader } from '@nexus/source/streams/byte-stream/NativeByteStream';
 
 // The names RFC 9113 gives its error codes, by number, as a `GOAWAY` or a stream's reset carries one.
 const errorCodeNames: readonly string[] = [
@@ -112,7 +112,7 @@ function socketTo(url: URL, handshake: SocketTlsHandshakeInterface | undefined):
 // A stream Node started, which from here owns every listener it needs.
 function streamOver(stream: NodeHttp2.ClientHttp2Stream): Http2ClientAdapterStreamInterface {
     // Made first, so the stream is heard for its errors from the start and for as long as it lives.
-    const body = nodeByteStreamReader(stream);
+    const body = nativeByteStreamReader(stream);
     let streamError: unknown;
     stream.on('error', function(error: unknown) {
         streamError ??= error;

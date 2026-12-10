@@ -15,7 +15,7 @@ import type { SocketAdapterFailureInterface, SocketAdapterStreamInterface } from
 import type { SocketNetworkAddressInterface } from '@nexus/source/protocols/SocketConnection';
 import type { SocketTlsHandshakeInterface } from '@nexus/source/protocols/SocketTls';
 import type { ByteStreamResultType } from '@nexus/source/streams/ByteStream';
-import { nodeByteStreamReader, nodeByteStreamWriter } from '@nexus/source/streams/native/NativeByteStream';
+import { nativeByteStreamReader, nativeByteStreamWriter } from '@nexus/source/streams/byte-stream/NativeByteStream';
 
 // What an error Node told about a socket says: its code, and its message, which Socket says when there is no code.
 export function nativeSocketFailure(error: unknown): SocketAdapterFailureInterface {
@@ -59,8 +59,8 @@ function peerCertificateSha256Of(socket: NodeNet.Socket): string | undefined {
  * closed is heard at the peer's end as well as at the socket's close, as a reader of a socket half open needs.
  */
 export function nativeSocketStream(socket: NodeNet.Socket): SocketAdapterStreamInterface {
-    const reader = nodeByteStreamReader(socket);
-    const writer = nodeByteStreamWriter(socket);
+    const reader = nativeByteStreamReader(socket);
+    const writer = nativeByteStreamWriter(socket);
     const readingEnded = new Promise<ByteStreamResultType>(function(resolve) {
         socket.once('end', function() {
             resolve({ outcome: 'Success' });
