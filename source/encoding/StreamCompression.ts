@@ -40,6 +40,7 @@ import {
 } from '@nexus/source/encoding/compression/CompressionWorkers';
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { bestEffort } from '@nexus/source/errors/Outcome';
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { FileStream, type FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
@@ -226,8 +227,10 @@ interface PiecesWriterInterface {
  * named as writing, which no reader takes for a whole file, so the call's own failure is the one it answers.
  */
 function removeWritingFile(file: Pick<FileInterface, 'remove'>, writingPath: string): void {
-    // cohere-disable-next-line nexus/correctness-require-used-outcome -- a writing file left behind is named as one, and the call answers its own failure
-    file.remove(writingPath);
+    bestEffort(
+        file.remove(writingPath),
+        'a writing file left behind is named as one, and the call answers its own failure',
+    );
 }
 
 /*
@@ -277,8 +280,10 @@ function openDestination(
                 return undefined;
             },
             abandon: function() {
-                // cohere-disable-next-line nexus/correctness-require-used-outcome -- the failure that ended the call is the one to answer, and the remove after says the rest
-                opened.appender.close();
+                bestEffort(
+                    opened.appender.close(),
+                    'the failure that ended the call is the one to answer, and the remove after says the rest',
+                );
                 removeWritingFile(files.file, writingPath);
             },
         },

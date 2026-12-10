@@ -7,6 +7,7 @@
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { recordIfBug } from '@nexus/source/errors/Bug';
+import { bestEffort } from '@nexus/source/errors/Outcome';
 import type { ByteStreamReaderInterface } from '@nexus/source/streams/ByteStream';
 import { readLines } from '@nexus/source/streams/StreamLines';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
@@ -134,8 +135,12 @@ function startedChild(
     const exit = child.exited.then(function(ending) {
         exited = true;
         // A child that exited never reads its input again, so the pipe to it is ended and let go.
-        // cohere-disable-next-line nexus/correctness-require-used-outcome -- the child has exited, so an end that fails has no reader to tell, and the child's own end is the answer
-        void child.input?.end();
+        if(child.input !== undefined) {
+            bestEffort(
+                child.input.end(),
+                "the child has exited, so no reader is left to hear the end fail, and the child's own end is the answer",
+            );
+        }
         return ending;
     });
     const holdsProcess = options.holdsProcess !== false;
@@ -280,8 +285,10 @@ function startedChild(
                 throw new TypeError(`${command} was started without input: 'Written', so it has no input to end`);
             }
             inputEnded = true;
-            // cohere-disable-next-line nexus/correctness-require-used-outcome -- endInput answers nothing, as a child that closed its input or exited says so in its own end
-            void child.input.end();
+            bestEffort(
+                child.input.end(),
+                'a child that closed its input or exited says so in its own end, which is the answer',
+            );
         },
         standardOutput: standardOutputStream,
         standardError: childStream(

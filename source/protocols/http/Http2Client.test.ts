@@ -156,9 +156,8 @@ async function serve(testContext: TestContext, cleartext = false): Promise<Serve
 // A server on loopback that takes each connection and never speaks, so a TLS handshake with it never finishes.
 async function serveSilence(testContext: TestContext): Promise<{ readonly server: SocketPortServerInterface }> {
     const served = requireSuccessOutcome(
-        await Socket.serveOnLoopback(async function(connection) {
-            // cohere-disable-next-line nexus/correctness-require-used-outcome -- the read only waits for the client to leave, whichever way it does
-            await connection.read();
+        await Socket.serveOnLoopback(function() {
+            // Held open, unread and unanswered, for the server's close to close.
         }),
     );
     testContext.afterTest(served.server.close);

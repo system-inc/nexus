@@ -7,6 +7,7 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bestEffort } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
@@ -188,10 +189,11 @@ export async function readEach(
  */
 export function writeInputAndEnd(input: ByteStreamWriterInterface | undefined, bytes: Uint8Array): void {
     if(input === undefined) return;
-    // cohere-disable-next-line nexus/correctness-require-used-outcome -- a write a program never read fails as ReaderGone, and how the program ended is its answer
-    void input.write(bytes);
-    // cohere-disable-next-line nexus/correctness-require-used-outcome -- the end follows the write, and fails only as it did
-    void input.end();
+    bestEffort(
+        input.write(bytes),
+        'a write a program never read fails as ReaderGone, and how the program ended is its answer',
+    );
+    bestEffort(input.end(), 'the end follows the write, and fails only as it did');
 }
 
 // Settles once every stream given has closed. An undefined stream was never piped to this process, so there is no wait.

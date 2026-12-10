@@ -10,6 +10,7 @@
  */
 
 // Dependencies - Nexus
+import { bestEffort } from '@nexus/source/errors/Outcome';
 import {
     Socket,
     type SocketServeAtPathOptionsInterface,
@@ -153,8 +154,10 @@ async function acceptUpgrade(
     const written = await connection.write(answer.answer);
     if(answer.outcome === 'Failure' || written.outcome === 'Failure') {
         if(written.outcome === 'Success') {
-            // cohere-disable-next-line nexus/correctness-require-used-outcome -- the connection closes next whether or not the refusal reached the client
-            await connection.endWriting();
+            // Waited on, so the refusal has gone before the close, and let go however it went.
+            const ending = connection.endWriting();
+            bestEffort(ending, 'the connection closes next whether or not the refusal reached the client');
+            await ending;
         }
         connection.close();
         return;

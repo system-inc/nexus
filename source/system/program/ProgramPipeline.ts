@@ -180,8 +180,8 @@ function pipelineResult(endings: readonly PipelineStageEndingInterface[]): Progr
     const stages = endings.map(function(ending) {
         return ending.result;
     });
-    // cohere-disable-next-line nexus/correctness-require-used-outcome -- the last stage's output is the pipeline's whether that stage succeeded or not, and its outcome is read below with every other stage's
-    const standardOutput = stages.at(-1)?.standardOutput ?? '';
+    // The last stage's output is the pipeline's whether that stage succeeded or not; its outcome is read below.
+    const standardOutput = endings.at(-1)?.result.standardOutput ?? '';
     const failures = endings.flatMap(function(ending) {
         return ending.result.outcome === 'Failure' ? [{ failure: ending.result, followed: ending.followed }] : [];
     });

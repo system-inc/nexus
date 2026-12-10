@@ -191,10 +191,18 @@ export function openWebSocketConnection(
         return written.outcome === 'Failure' ? failWith(written) : { outcome: 'Success' };
     }
 
-    // Sends this side's close frame, once.
-    function sendClose(code: number | undefined, reason: string): Promise<WebSocketResultType> {
+    /*
+     * Sends this side's close frame, once. A write that fails is kept as the connection's failure, as every write here
+     * is, so a caller that must answer it reads that failure.
+     */
+    async function sendClose(code: number | undefined, reason: string): Promise<void> {
         closeSent = true;
-        return write({ final: true, opcode: 'Close', payload: encodeWebSocketClosePayload(code, reason) });
+        const written = await socketConnection.write(
+            frameBytes({ final: true, opcode: 'Close', payload: encodeWebSocketClosePayload(code, reason) }),
+        );
+        if(written.outcome === 'Failure') {
+            failWith(written);
+        }
     }
 
     // Answers a peer that broke the protocol: tells it why with a close frame, unless this side's has gone, and closes.
@@ -203,8 +211,8 @@ export function openWebSocketConnection(
             frameFailure.failure,
             `the WebSocket from ${options.addressWords} failed: ${frameFailure.message}`,
         );
+        // The connection fails with the protocol's failure, kept above, whether or not the peer heard why.
         if(!closeSent && !finished) {
-            // cohere-disable-next-line nexus/correctness-require-used-outcome -- the connection fails with the protocol's failure whether or not the peer heard why
             await sendClose(frameFailure.closeCode, '');
         }
         return failWith(failure);
@@ -338,9 +346,11 @@ export function openWebSocketConnection(
                     return failProtocol(decoded);
                 }
                 peerClose = { closeCode: decoded.code, closeReason: decoded.reason };
-                // A close is answered with the code it carried, section 5.5.1, unless this side's has gone already.
+                /*
+                 * A close is answered with the code it carried, section 5.5.1, unless this side's has gone already. The
+                 * peer has closed, so the end is answered whether or not the answer reached it.
+                 */
                 if(!closeSent) {
-                    // cohere-disable-next-line nexus/correctness-require-used-outcome -- the peer has closed, so the end is answered whether or not its close's answer reached it
                     await sendClose(decoded.code, '');
                 }
                 finish();
@@ -405,9 +415,9 @@ export function openWebSocketConnection(
                 return { outcome: 'Success' };
             }
             if(!closeSent) {
-                const sent = await sendClose(code, reason);
-                if(sent.outcome === 'Failure') {
-                    return sent;
+                await sendClose(code, reason);
+                if(failure !== undefined) {
+                    return failure;
                 }
             }
             if(receiving) {
