@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
+import type { JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
 
 /*
  * The contract for marshaling a typed value in and out of a json column. The date, object, and

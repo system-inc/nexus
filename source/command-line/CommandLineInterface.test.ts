@@ -10,7 +10,7 @@ import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';

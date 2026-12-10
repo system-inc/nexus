@@ -3,6 +3,8 @@
 // check, and a field the shape would have refused reads as its type's emptiest value, never as anything else.
 
 // Dependencies - Nexus
+import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/json/StrictJson';
+import { memberOf, numberValue } from '@nexus/source/serialization/json/StrictJson';
 import type {
     BetterType,
     CommandType,
@@ -24,8 +26,6 @@ import type {
 import { PhaseOrder, StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import { countValue } from '@nexus/source/steward/report/StewardReportShape';
 import { outcomeOf, stepOutcomeOf, textOf } from '@nexus/source/steward/report/StewardReportState';
-import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
-import { memberOf, numberValue } from '@nexus/source/structured-text/json/StrictJson';
 import { enumMemberOrDefault } from '@nexus/source/validation/ParseOrDefault';
 
 const commands: readonly CommandType[] = ['Verify', 'Measure', 'Release', 'Generate', 'Explain'];

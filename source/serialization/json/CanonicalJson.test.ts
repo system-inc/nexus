@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeAuthenticatedObject, encodeCanonicalJson } from '@nexus/source/structured-text/json/CanonicalJson';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeAuthenticatedObject, encodeCanonicalJson } from '@nexus/source/serialization/json/CanonicalJson';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('encodeCanonicalJson', function() {

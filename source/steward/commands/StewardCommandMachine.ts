@@ -2,9 +2,9 @@
 // can't be read left out rather than guessed.
 
 // Dependencies - Nexus
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { MachineInterface } from '@nexus/source/steward/report/StewardReportObjects';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { compareCodePoints } from '@nexus/source/text/String';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 

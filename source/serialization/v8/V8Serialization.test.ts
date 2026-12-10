@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { hexToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { deserializeV8, serializeV8 } from '@nexus/source/encoding/serialization/V8Serialization';
 import { Assert } from '@nexus/source/errors/Assert';
+import { deserializeV8, serializeV8 } from '@nexus/source/serialization/v8/V8Serialization';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.case('reads a Map and Date recorded by Node 24.14.1', function() {

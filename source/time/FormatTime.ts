@@ -10,7 +10,7 @@
 // Dependencies - Nexus
 import { LanguageCodeUs } from '@nexus/source/localization/LocaleOptions';
 import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { currentClock, currentDate } from '@nexus/source/time/Clock';
 import { parseUtcTimestamp } from '@nexus/source/time/ParseTime';
 import type { TimeFormatType } from '@nexus/source/time/types/TimeFormatType';

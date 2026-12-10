@@ -6,6 +6,7 @@ import type {
     CommandArgumentPositionalDeclarationInterface,
 } from '@nexus/source/command-line/CommandArguments';
 import { readCommandArguments } from '@nexus/source/command-line/CommandArguments';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { declarationOf, describeSteps } from '@nexus/source/steward/commands/StewardCommandExplain';
 import { FirstParentStepName } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { checkToolchainVersions } from '@nexus/source/steward/commands/StewardCommandMachine';
@@ -18,7 +19,6 @@ import type {
 import type { CommandType as ReportCommand } from '@nexus/source/steward/report/StewardReportObjects';
 import { PhaseOrder } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 
 // The flags Run itself reads. A project's flag may not take one of their names.
 export const FlagReport = 'report';

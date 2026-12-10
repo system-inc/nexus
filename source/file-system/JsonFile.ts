@@ -2,7 +2,7 @@
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/serialization/json/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /**

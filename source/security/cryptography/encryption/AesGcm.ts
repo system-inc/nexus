@@ -9,7 +9,7 @@ import type { BufferSourceType } from '@nexus/source/security/cryptography/types
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomBytes } from '@nexus/source/security/random/Random';
 import { Secret } from '@nexus/source/security/secrets/Secret';
-import { encodeAuthenticatedObject } from '@nexus/source/structured-text/json/CanonicalJson';
+import { encodeAuthenticatedObject } from '@nexus/source/serialization/json/CanonicalJson';
 
 // Creates a new AES key.
 export function newAesKey(): Promise<CryptoKey> {

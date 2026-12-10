@@ -8,7 +8,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 
 // Type - QueryDate
 export type QueryDateType = `${number}-${number}-${number}`;

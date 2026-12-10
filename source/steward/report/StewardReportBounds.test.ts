@@ -5,6 +5,7 @@
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type {
     EndInterface,
@@ -39,7 +40,6 @@ import {
 } from '@nexus/source/steward/report/tests/StewardTestReportTexts';
 import { FileForm, LogForm, readReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 const testsEnded = '{"type":"StepEnded","name":"Tests","phase":"Test","outcome":"Passed","seconds":1}';

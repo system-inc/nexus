@@ -6,8 +6,8 @@ import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encodi
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import type { StreamLineResultType } from '@nexus/source/streams/StreamLines';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildInterface, ProgramStartOptionsInterface } from '@nexus/source/system/ProgramTypes';

@@ -4,8 +4,8 @@
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
-import type { JsonNodeType } from '@nexus/source/structured-text/json/StrictJson';
+import { decodeJson, encodeJson } from '@nexus/source/serialization/json/Json';
+import type { JsonNodeType } from '@nexus/source/serialization/json/StrictJson';
 import {
     compactJson,
     decodeStrictJson,
@@ -16,7 +16,7 @@ import {
     isIntegerLiteral,
     memberOf,
     numberValue,
-} from '@nexus/source/structured-text/json/StrictJson';
+} from '@nexus/source/serialization/json/StrictJson';
 import { Test } from '@nexus/source/testing/Test';
 
 // The node parsed from text, failing the test when the text is refused.

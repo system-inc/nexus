@@ -9,6 +9,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import type { StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
 import type {
     CommandType,
     OutcomeType,
@@ -19,7 +20,6 @@ import type { ReadResultType } from '@nexus/source/steward/report/StewardReportR
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { RanInterface } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { decodeJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
-import type { StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
 
 // One object of a report as a JSON value: its members by key.
 export type ReportJsonType = Readonly<Record<string, StrictJsonValueType | undefined>>;

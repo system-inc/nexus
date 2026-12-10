@@ -7,7 +7,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { NativeProgram } from '@nexus/source/system/NativeProgram';
 import { isProcessRunning } from '@nexus/source/system/Process';

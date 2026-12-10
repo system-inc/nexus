@@ -22,6 +22,8 @@
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
+import type { StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { FieldType, StewardDeclaredEventInterface } from '@nexus/source/steward/report/StewardReportObjects';
 import type {
@@ -31,8 +33,6 @@ import type {
 } from '@nexus/source/steward/report/StewardReportReader';
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { answerAsJson, decodeJsonValue, readJsonValue } from '@nexus/source/steward/tests/StewardTestJson';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
-import type { StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
 import { Test } from '@nexus/source/testing/Test';
 
 // A JSON object, its members by key.

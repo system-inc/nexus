@@ -35,7 +35,8 @@ const pureFolders = [
     'source/text',
     'source/collections',
     'source/numbers',
-    'source/structured-text',
+    'source/serialization',
+    'source/markup',
     'source/validation',
     'source/types',
 ];

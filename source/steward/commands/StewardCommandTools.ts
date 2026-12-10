@@ -4,9 +4,9 @@
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import { Program } from '@nexus/source/system/Program';
 import { compareCodePoints } from '@nexus/source/text/String';

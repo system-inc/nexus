@@ -7,7 +7,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { NativeProcess } from '@nexus/source/system/NativeProcess';
 import {
     currentProcess,

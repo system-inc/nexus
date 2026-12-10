@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 
 // Why a reader refused a report, one of Report.md's closed set, so every implementation names the same one for
 // the same report. Listed in the order Report.md's reasons table lists them.

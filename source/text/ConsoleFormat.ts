@@ -18,7 +18,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { describeValue } from '@nexus/source/text/ValueDescription';
 
 /*

@@ -1,7 +1,7 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
-import type { JsonValueTransformerInterface } from '@nexus/source/structured-text/json/JsonValueTransformers';
-import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
+import type { JsonValueTransformerInterface } from '@nexus/source/serialization/json/JsonValueTransformers';
+import type { JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
 
 /**
  * A transformer for converting between Date objects and their JSON representation.

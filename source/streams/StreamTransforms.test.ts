@@ -3,12 +3,12 @@ import { arrayFromLength } from '@nexus/source/collections/Array';
 import { noOperation } from '@nexus/source/coordination/Function';
 import { bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import {
     readableStreamToBase64,
     transformBytesToJson,
     transformJsonToBytes,
 } from '@nexus/source/streams/StreamTransforms';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('StreamTransforms', function() {

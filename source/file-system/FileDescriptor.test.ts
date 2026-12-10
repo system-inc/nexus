@@ -14,7 +14,7 @@ import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs a child Node that writes text to its standard output, the descriptor it is handed, and waits for it to end.

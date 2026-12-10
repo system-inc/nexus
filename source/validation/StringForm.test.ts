@@ -3,7 +3,7 @@
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import {
     breaksLine,

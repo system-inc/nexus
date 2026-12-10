@@ -11,6 +11,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
@@ -52,7 +53,6 @@ import type { StewardReportWriter } from '@nexus/source/steward/report/StewardRe
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
 import { GuardedByteSink } from '@nexus/source/streams/GuardedByteSink';
 import { TailBuffer } from '@nexus/source/streams/TailBuffer';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { isFileName, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 import { readHead } from '@nexus/source/version-control/GitDirectory';
 

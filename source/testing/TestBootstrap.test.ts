@@ -17,7 +17,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/serialization/json/Json';
 import { Program } from '@nexus/source/system/Program';
 
 const reporterPath = Path.join(import.meta.dirname, 'TestReporter.ts');

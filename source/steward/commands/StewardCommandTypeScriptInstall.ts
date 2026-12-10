@@ -10,6 +10,7 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
@@ -19,7 +20,6 @@ import {
     isInstallPath,
     TextBound,
 } from '@nexus/source/steward/report/StewardReportShape';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { codePointCount, compareCodePoints } from '@nexus/source/text/String';
 import type { TreeEntryInterface } from '@nexus/source/version-control/GitObjects';
 import { GitlinkMode, readBlob, readPathEntry } from '@nexus/source/version-control/GitObjects';

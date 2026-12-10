@@ -2,6 +2,8 @@
 // table's order and every text is held to its bound on the way, shortened and saying so.
 
 // Dependencies - Nexus
+import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { compactJson, encodeStrictJsonString } from '@nexus/source/serialization/json/StrictJson';
 import { StewardReportEncoder } from '@nexus/source/steward/report/StewardReportEncoder';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
@@ -18,8 +20,6 @@ import {
     WhyBound,
 } from '@nexus/source/steward/report/StewardReportShape';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
-import { compactJson, encodeStrictJsonString } from '@nexus/source/structured-text/json/StrictJson';
 import { compareCodePoints } from '@nexus/source/text/String';
 
 // Builds one object's JSON text a field at a time, at its path in the object, handing the encoder every free text.

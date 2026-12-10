@@ -1,7 +1,7 @@
 // Canonical JSON and the object text used as AES-GCM additional authenticated data share one structural writer.
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 
 type KeyOrderType = 'Text' | 'ArrayIndicesFirst';
 type FormatType = 'Json' | 'AuthenticatedObject';

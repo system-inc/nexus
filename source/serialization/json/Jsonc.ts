@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { decodeJson, encodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson, encodeJson } from '@nexus/source/serialization/json/Json';
 
 /**
  * How an attempt to parse JSONC text turned out.

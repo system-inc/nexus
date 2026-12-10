@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { ArraySchema } from '@nexus/source/validation/schema/ArraySchema';
 import type { SchemaOutputType } from '@nexus/source/validation/schema/BaseSchema';

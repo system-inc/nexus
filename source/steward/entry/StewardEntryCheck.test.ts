@@ -8,10 +8,10 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import type { StewardEntryCheckType } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { checkStewardEntry } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { explainReport, LogForm, writeReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 

@@ -6,9 +6,9 @@ import * as NodeStream from 'node:stream';
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 import { readLines } from '@nexus/source/streams/StreamLines';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // A source that hands over the chunks given, in order, then ends.

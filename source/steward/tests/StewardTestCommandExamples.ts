@@ -3,6 +3,7 @@
 
 // Dependencies - Nexus
 import { bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import type { StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
 import { FirstParentDescription } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -16,7 +17,6 @@ import {
 } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import type { ReportJsonType } from '@nexus/source/steward/tests/StewardTestReportJson';
 import { beginJson, endedJson, endJson, startedJson } from '@nexus/source/steward/tests/StewardTestReportJson';
-import type { StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
 
 // What a step does when it runs, as a test writes it.
 export type StepRunType = StepInterface['run'];

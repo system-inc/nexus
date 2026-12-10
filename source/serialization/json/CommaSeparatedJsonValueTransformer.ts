@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import type { JsonValueTransformerInterface } from '@nexus/source/structured-text/json/JsonValueTransformers';
-import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
+import type { JsonValueTransformerInterface } from '@nexus/source/serialization/json/JsonValueTransformers';
+import type { JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
 
 /**
  * A transformer for converting between comma-separated strings and string arrays.

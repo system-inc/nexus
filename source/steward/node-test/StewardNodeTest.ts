@@ -15,13 +15,13 @@
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Path } from '@nexus/source/file-system/Path';
+import { decodeJson } from '@nexus/source/serialization/json/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ToolResult } from '@nexus/source/steward/commands/StewardCommandTools';
 import type { StewardNodeTestLineInterface } from '@nexus/source/steward/node-test/StewardNodeTestReporter';
 import { StewardNodeTestLinePrefix } from '@nexus/source/steward/node-test/StewardNodeTestReporter';
 import type { StepOutcomeType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardTestCountNames } from '@nexus/source/steward/report/StewardReportObjects';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
 

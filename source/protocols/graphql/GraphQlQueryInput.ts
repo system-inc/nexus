@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { JsonType } from '@nexus/source/structured-text/json/types/JsonTypes';
+import type { JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
 
 /*
  * The shapes a client sends to ask for a page of rows: how many, in what order, filtered how.

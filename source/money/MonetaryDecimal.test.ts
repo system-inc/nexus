@@ -3,7 +3,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { MonetaryDecimal } from '@nexus/source/money/MonetaryDecimal';
 import { MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimalTransformer';
 import { Decimal } from '@nexus/source/numbers/Decimal';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 

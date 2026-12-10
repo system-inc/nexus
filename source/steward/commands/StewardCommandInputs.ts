@@ -5,10 +5,10 @@
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
+import { decodeStrictJsonBytes } from '@nexus/source/serialization/json/StrictJson';
 import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
-import { decodeStrictJsonBytes } from '@nexus/source/structured-text/json/StrictJson';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 
 // Whether a step may replay a verdict that was kept, as a runner says it in STEWARD_REPLAY. Kept lets a step replay

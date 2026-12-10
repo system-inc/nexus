@@ -44,7 +44,7 @@ export function xmlTagContentLines(tag: string, document: string): string[] | nu
 
 // Extract every occurrence of an XML tag. Useful for repeated-child formats
 // like S3 ListObjectsV2 (`<Contents>...</Contents>` per object).
-// Case-sensitive by design — repeated-block formats are typically machine-
+// Case-sensitive by design, since repeated-block formats are typically machine-
 // generated so we don't need the fuzzier matching that `xmlTagContent` does.
 export function xmlTagContentAll(tag: string, document: string): string[] {
     const regex = new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'g');
@@ -69,8 +69,8 @@ export function decodeXmlEntities(input: string): string {
 }
 
 /*
- * Escape the five standard XML entities. The inverse of `decodeXmlEntities` —
- * use when interpolating arbitrary text into an XML document we generate
+ * Escape the five standard XML entities, the inverse of `decodeXmlEntities`,
+ * for use when interpolating arbitrary text into an XML document we generate
  * (e.g. a podcast RSS feed) so titles/descriptions containing `&`, `<`, `>`,
  * `'`, or `"` produce well-formed output. `&` must be replaced first so the
  * ampersands introduced by the other replacements are not double-escaped.

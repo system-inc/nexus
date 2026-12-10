@@ -1,8 +1,6 @@
 /**
- * YAML Utilities
- *
- * Narrow YAML support, scoped to parsing markdown frontmatter and the
- * shallow shapes it carries, such as journal entries and content metadata.
+ * Narrow YAML, read and written: the shallow shapes a markdown file's
+ * frontmatter carries, such as journal entries and content metadata.
  * Handles:
  *   - scalars: strings (quoted and unquoted), numbers, booleans, null
  *   - block sequences (lines like `- item`)
@@ -13,25 +11,18 @@
  *   - anchors (&) or aliases (*)
  *   - tagged values (!!str, etc.)
  *   - multi-document streams (---  inside the body)
- *   - block scalars (`|`, `>`) — multi-line strings should be quoted
+ *   - block scalars (`|`, `>`), so multi-line strings should be quoted
  *
- * The output is `Record<string, unknown>`. Validation of field shapes lives
- * in the caller, which is the layer that knows what a valid document's
- * frontmatter looks like.
+ * A document decodes to `Record<string, unknown>`. Validation of field shapes
+ * lives in the caller, which is the layer that knows what a valid document
+ * looks like.
  *
  * If you need a richer parser, reach for `gray-matter` or `js-yaml`. This
  * one exists to avoid the dependency for the shallow common case.
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
-
-// --- Types ---
-
-export interface MarkdownFrontmatterParseResultInterface<TFrontmatter = Record<string, unknown>> {
-    frontmatter: TFrontmatter;
-    body: string;
-}
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 
 // --- Internal: serializer ---
 
@@ -142,7 +133,7 @@ function splitFlowItems(input: string): string[] {
 function parseScalar(rawValue: string): unknown {
     const value = rawValue.trim();
 
-    // Quoted strings — strip the quotes literally. We don't unescape \n
+    // Quoted strings: strip the quotes literally. We don't unescape \n
     // etc. because the shallow shapes we use here don't need that.
     if(value.length >= 2) {
         if(value.startsWith('"') && value.endsWith('"')) return value.slice(1, -1);
@@ -179,7 +170,7 @@ function parseScalar(rawValue: string): unknown {
     // Null / empty
     if(value === '' || value === 'null' || value === '~') return null;
 
-    // Numbers — integer or finite float.
+    // Numbers: integer or finite float.
     if(/^-?\d+$/.test(value)) {
         const asInteger = parseInt(value, 10);
         if(Number.isFinite(asInteger)) return asInteger;
@@ -230,8 +221,7 @@ function parseNestedMapping(
     return parseBlock(dedented);
 }
 
-// A frontmatter "block" is a list of lines without the surrounding `---`.
-// We parse it line-by-line, tracking the current indentation level so that
+// A YAML block is a list of lines. We parse it line-by-line, tracking the current indentation level so that
 // nested mappings and block sequences attach to the right parent.
 function parseYamlBlock(lines: string[]): Record<string, unknown> {
     const root: Record<string, unknown> = {};
@@ -250,7 +240,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
         // Top-level entry: must be `key:` or `key: value`.
         const [, key, inlineValue] = /^([A-Za-z0-9_.-]+):\s*(.*)$/.exec(trimmed) ?? [];
         if(key === undefined || inlineValue === undefined) {
-            // Malformed line — skip it rather than crash.
+            // Malformed line: skip it rather than crash.
             lineIndex++;
             continue;
         }
@@ -262,7 +252,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
             continue;
         }
 
-        // Empty inline value — peek at the next lines to figure out whether
+        // Empty inline value: peek at the next lines to figure out whether
         // we are entering a block sequence (- item) or a nested mapping.
         const childLines: string[] = [];
         let peekIndex = lineIndex + 1;
@@ -281,7 +271,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
 
         const [firstChildLine] = childLines;
         if(firstChildLine === undefined) {
-            // Key with empty value — store as null.
+            // Key with empty value: store as null.
             root[key] = null;
             lineIndex++;
             continue;
@@ -302,53 +292,21 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
     return root;
 }
 
-// --- Public: markdown frontmatter ---
-
-const frontmatterDelimiter = /^---\s*$/;
+// --- Public ---
 
 /**
- * Parse a markdown file with optional `---` YAML frontmatter at the top.
- * Returns the parsed frontmatter object and the prose body (everything
- * after the closing `---`). If no frontmatter is present, frontmatter is
- * an empty object and the full file is returned as body.
+ * Decode a YAML document into its top-level mapping. Blank lines, comments
+ * and malformed lines are skipped rather than thrown on, and a document with
+ * no entries decodes to an empty object.
  */
-export function parseMarkdownFrontmatter<TFrontmatter = Record<string, unknown>>(
-    fileContents: string,
-): MarkdownFrontmatterParseResultInterface<TFrontmatter> {
-    const lines = fileContents.split('\n');
-    // Must start with `---` on line 1 (no leading whitespace, no leading blanks).
-    if(lines.length === 0 || !frontmatterDelimiter.test(lines[0] ?? '')) {
-        return { frontmatter: {} as TFrontmatter, body: fileContents };
-    }
-
-    // Find the closing `---`.
-    let closingIndex = -1;
-    for(let index = 1; index < lines.length; index++) {
-        if(frontmatterDelimiter.test(lines[index] ?? '')) {
-            closingIndex = index;
-            break;
-        }
-    }
-    if(closingIndex === -1) {
-        // No closing delimiter — treat as no frontmatter.
-        return { frontmatter: {} as TFrontmatter, body: fileContents };
-    }
-
-    const frontmatterLines = lines.slice(1, closingIndex);
-    const bodyLines = lines.slice(closingIndex + 1);
-    // Strip a single leading blank line so the body starts cleanly.
-    if(bodyLines[0] === '') bodyLines.shift();
-
-    const frontmatter = parseYamlBlock(frontmatterLines) as TFrontmatter;
-    return { frontmatter, body: bodyLines.join('\n') };
+export function decodeYaml(text: string): Record<string, unknown> {
+    return parseYamlBlock(text.split('\n'));
 }
 
 /**
- * Serialize a frontmatter object + body into the `---\n...\n---\n\nbody`
- * shape, for tools that write markdown files (e.g. the universe scaffold
- * command). The serializer handles the same shallow shapes the parser does.
+ * Encode a mapping as a YAML document, with no trailing newline. The
+ * encoder handles the same shallow shapes the decoder does.
  */
-export function serializeMarkdownFrontmatter(frontmatter: Record<string, unknown>, body: string): string {
-    const yamlLines = serializeYamlBlock(frontmatter);
-    return `---\n${yamlLines.join('\n')}\n---\n\n${body}`;
+export function encodeYaml(value: Record<string, unknown>): string {
+    return serializeYamlBlock(value).join('\n');
 }

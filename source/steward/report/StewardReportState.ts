@@ -4,6 +4,8 @@
 
 // Dependencies - Nexus
 import { startHash } from '@nexus/source/encoding/hashing/Hash';
+import type { JsonObjectNodeInterface } from '@nexus/source/serialization/json/StrictJson';
+import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/serialization/json/StrictJson';
 import type {
     FieldType,
     ObjectType,
@@ -19,8 +21,6 @@ import {
     ObjectCountBounds,
     plainProblem,
 } from '@nexus/source/steward/report/StewardReportShape';
-import type { JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
-import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/structured-text/json/StrictJson';
 
 // The project's events, as a runner took them from a source it trusts, never from the Declaration the candidate's
 // own steward prints.

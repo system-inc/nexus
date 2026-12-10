@@ -3,11 +3,11 @@
 // implementation names the same one.
 
 // Dependencies - Nexus
+import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/json/StrictJson';
+import { isFiniteNumber, isIntegerLiteral, memberOf, numberValue } from '@nexus/source/serialization/json/StrictJson';
 import type { ObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReasonType } from '@nexus/source/steward/report/StewardReportReasons';
-import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/structured-text/json/StrictJson';
-import { isFiniteNumber, isIntegerLiteral, memberOf, numberValue } from '@nexus/source/structured-text/json/StrictJson';
 import { codePointCount, compareCodePoints } from '@nexus/source/text/String';
 import { isFileName, isLine, isLowercaseHex, isRelativePath } from '@nexus/source/validation/StringForm';
 

@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { nestMarkdownHeadings } from '@nexus/source/structured-text/markdown/Markdown';
+import { nestMarkdownHeadings } from '@nexus/source/markup/markdown/Markdown';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('nestMarkdownHeadings', function() {

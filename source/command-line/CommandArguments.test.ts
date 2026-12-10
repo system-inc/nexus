@@ -7,7 +7,7 @@ import {
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // A command that posts, declaring one flag of each shape the reader reads.

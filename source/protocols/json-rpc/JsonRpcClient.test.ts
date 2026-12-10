@@ -7,7 +7,7 @@ import { httpClientOver } from '@nexus/source/protocols/http/HttpRequest';
 import { createJsonRpcClient, type JsonRpcClientInterface } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/schema/Schema';

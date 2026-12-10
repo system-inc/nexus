@@ -7,7 +7,7 @@ import * as NodeStream from 'node:stream';
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Program } from '@nexus/source/system/Program';
 import type { PromptInterface } from '@nexus/source/system/standard-streams/StandardInputPrompt';
 import { createPrompt } from '@nexus/source/system/standard-streams/StandardInputPrompt';

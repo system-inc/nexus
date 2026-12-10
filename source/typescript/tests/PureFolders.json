@@ -3,7 +3,6 @@
     "source/encoding/compression/StreamCompression.ts": "it compresses one file into another, reading and writing through FileStream and naming its partial file with Random's door, randomUuid",
     "source/encoding/hashing/FileHash.ts": "it hashes a file as it reads it through FileStream, which opens the file through the file system's door",
     "source/numbers/Math.ts": "its random number in a range draws from Random's door, randomFraction, beside arithmetic that reaches nothing",
-    "source/structured-text/json/JsonFile.ts": "it reads and writes JSON files, through Directory and the file system's door",
     "source/validation/schema/DateSchema.ts": "its past and future checks compare a date with the clock in effect, currentClock",
     "source/validation/schema/Schema.ts": "it gathers every schema, DateSchema among them, whose past and future checks read the clock in effect"
 }

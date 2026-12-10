@@ -6,12 +6,12 @@ import {
     hexToBytes,
     latin1ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
-import type { RecursiveLengthPrefixItemType } from '@nexus/source/encoding/serialization/RecursiveLengthPrefix';
+import { Assert } from '@nexus/source/errors/Assert';
+import type { RecursiveLengthPrefixItemType } from '@nexus/source/serialization/recursive-length-prefix/RecursiveLengthPrefix';
 import {
     recursiveLengthPrefixDecode,
     recursiveLengthPrefixEncode,
-} from '@nexus/source/encoding/serialization/RecursiveLengthPrefix';
-import { Assert } from '@nexus/source/errors/Assert';
+} from '@nexus/source/serialization/recursive-length-prefix/RecursiveLengthPrefix';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components

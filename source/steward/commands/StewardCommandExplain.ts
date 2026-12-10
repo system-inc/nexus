@@ -5,6 +5,7 @@ import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardVariables } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { plain } from '@nexus/source/steward/commands/StewardCommandOutput';
@@ -28,7 +29,6 @@ import type { ReadResultType } from '@nexus/source/steward/report/StewardReportR
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { NoteKindType, ReasonType, Refusal } from '@nexus/source/steward/report/StewardReportReasons';
 import { EndLinePrefix, FramePrefix } from '@nexus/source/steward/report/StewardReportWriter';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { compareCodePoints } from '@nexus/source/text/String';
 
 // The commands a declaration may hold, in the order the contract lists them.

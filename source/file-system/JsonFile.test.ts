@@ -1,8 +1,8 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
+import { readJsonFile } from '@nexus/source/file-system/JsonFile';
 import { Path } from '@nexus/source/file-system/Path';
-import { readJsonFile } from '@nexus/source/structured-text/json/JsonFile';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/schema/Schema';
 

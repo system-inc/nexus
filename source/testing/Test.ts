@@ -52,7 +52,7 @@ import { scopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
 import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { randomIntegerBelow, runWithRandom } from '@nexus/source/security/random/Random';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { currentProcess } from '@nexus/source/system/Process';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';

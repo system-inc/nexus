@@ -5,9 +5,9 @@
 // Dependencies - Nexus
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
+import type { JsonNodeType, StrictJsonValueType } from '@nexus/source/serialization/json/StrictJson';
+import { decodeStrictJson, numberValue } from '@nexus/source/serialization/json/StrictJson';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
-import type { JsonNodeType, StrictJsonValueType } from '@nexus/source/structured-text/json/StrictJson';
-import { decodeStrictJson, numberValue } from '@nexus/source/structured-text/json/StrictJson';
 
 // A parsed JSON value as a plain one: an object's members its own properties, defined rather than assigned so a key
 // such as `__proto__` stays a member, and a number its 64-bit value.

@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { File } from '@nexus/source/file-system/File';
-import { decodeJson } from '@nexus/source/structured-text/json/Json';
+import { decodeJson } from '@nexus/source/serialization/json/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /*

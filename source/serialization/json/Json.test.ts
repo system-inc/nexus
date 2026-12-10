@@ -7,7 +7,7 @@ import {
     isJsonObject,
     isJsonValue,
     jsonObjectFromValue,
-} from '@nexus/source/structured-text/json/Json';
+} from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/schema/Schema';

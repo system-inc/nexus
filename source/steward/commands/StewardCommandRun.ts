@@ -10,6 +10,7 @@ import { File } from '@nexus/source/file-system/File';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import {
     FlagDryRun,
@@ -69,7 +70,6 @@ import type { StewardReportObjectType } from '@nexus/source/steward/report/Stewa
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
 import { StewardReportWriter } from '@nexus/source/steward/report/StewardReportWriter';
 import type { ByteSinkInterface } from '@nexus/source/streams/ByteSink';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
 import { oneLine } from '@nexus/source/text/String';
 import { commonDirectoryOf, gitDirectoryOf, readHead } from '@nexus/source/version-control/GitDirectory';
 import type { TreeCopyBoundsInterface } from '@nexus/source/version-control/GitObjects';

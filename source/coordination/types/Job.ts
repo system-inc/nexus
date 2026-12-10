@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { JsonObjectInterface } from '@nexus/source/structured-text/json/types/JsonTypes';
+import type { JsonObjectInterface } from '@nexus/source/serialization/json/types/JsonTypes';
 
 /**
  * The states a piece of deferred work moves through.

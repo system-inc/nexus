@@ -4,7 +4,7 @@ import * as NodeUtil from 'node:util';
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Secret } from '@nexus/source/security/secrets/Secret';
-import { encodeJson } from '@nexus/source/structured-text/json/Json';
+import { encodeJson } from '@nexus/source/serialization/json/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('Secret', function() {
