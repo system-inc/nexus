@@ -14,7 +14,7 @@ import { PosixNativeAdapter } from '@nexus/source/system/posix/PosixNativeAdapte
 import { Test } from '@nexus/source/testing/Test';
 
 // Linux's numbering for the signals where it differs from macOS's, as a simulation would hand it in.
-const linuxPosix: PosixAdapterInterface = {
+const posixLinuxAdapter: PosixAdapterInterface = {
     signalNumber: function(signal) {
         return signal === 'SIGUSR1' ? 10 : signal === 'SIGUSR2' ? 12 : PosixNativeAdapter.signalNumber(signal);
     },
@@ -53,7 +53,7 @@ Test.group('Posix', function() {
     });
 
     Test.case('answers the numbering a run hands in, and the one around it again after', function() {
-        const inside = runWithPosix(linuxPosix, function() {
+        const inside = runWithPosix(posixLinuxAdapter, function() {
             return Posix.signalNumber('SIGUSR1');
         });
         Assert.equal(inside, 10);
