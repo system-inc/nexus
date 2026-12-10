@@ -1,7 +1,12 @@
 /*
  * The machine's own HTTP/2 client, through node:http2, node:net and node:tls: the Http2Client the calls in
- * Http2Client.ts ask outside every run of runWithHttp2Client, and the only code that opens an HTTP/2 session. Each
- * session runs over a socket made here, so close can end it (see socketTo). Its deadlines are the machine's timers.
+ * Http2Client.ts ask outside every run of runWithHttp2Client, and the only code that opens an HTTP/2 session. It opens
+ * Node's session, starts its streams and passes on what Node says, each in Node's own names; Http2Client times every
+ * wait, bounds the answer and says each failure in its words. Each session runs over a socket made here, so destroy can
+ * end it (see socketTo).
+ *
+ * Node says a session's and a stream's failure with an 'error' event that crashes the process when nothing listens.
+ * Here each session and each stream is heard from the moment it is made until it closes.
  */
 
 // Dependencies - Node
@@ -10,25 +15,21 @@ import * as NodeNet from 'node:net';
 import * as NodeTls from 'node:tls';
 
 // Dependencies - Nexus
-import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
-import { socketCodeWords } from '@nexus/source/protocols/SocketFailure';
+import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { socketTlsTrust, type SocketTlsTrustInterface } from '@nexus/source/protocols/SocketTls';
-import { parseUrl } from '@nexus/source/protocols/Url';
 import type {
+    Http2ClientAdapterFailureInterface,
+    Http2ClientAdapterGoneInterface,
+    Http2ClientAdapterHeadResultType,
     Http2ClientAdapterInterface,
-    Http2ConnectionGoneInterface,
-    Http2ConnectionInterface,
-    Http2ConnectOptionsInterface,
-    Http2ConnectResultType,
-    Http2RequestOptionsInterface,
+    Http2ClientAdapterOpenOptionsInterface,
+    Http2ClientAdapterResultType,
+    Http2ClientAdapterSessionInterface,
+    Http2ClientAdapterStreamInterface,
 } from '@nexus/source/protocols/http/Http2Client';
-import {
-    type HttpRequestBytesResultType,
-    type HttpRequestFailureInterface,
-    requestFailure,
-} from '@nexus/source/protocols/http/HttpRequest';
+import { nodeByteStreamReader } from '@nexus/source/streams/native/NativeByteStream';
 
 // The names RFC 9113 gives its error codes, by number, as a `GOAWAY` or a stream's reset carries one.
 const errorCodeNames: readonly string[] = [
@@ -65,32 +66,9 @@ function codeOf(error: unknown): string | undefined {
     return isErrorNumberException(error) ? error.code : undefined;
 }
 
-// Refuses a deadline that can't mean anything, the caller's defect.
-function refuseUnlessTimeout(timeoutInMilliseconds: number | undefined): void {
-    if(timeoutInMilliseconds !== undefined && (!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0)) {
-        throw new RangeError(
-            `timeoutInMilliseconds must be a finite number no less than zero, not ${String(timeoutInMilliseconds)}`,
-        );
-    }
-}
-
-// Refuses a request that can't mean anything, the caller's defect.
-function refuseUnlessUsableRequest(path: string, options: Http2RequestOptionsInterface): void {
-    if(!path.startsWith('/') && path !== '*') {
-        throw new TypeError(`a request's path starts with '/', and '${path}' does not`);
-    }
-    refuseUnlessTimeout(options.timeoutInMilliseconds);
-    if(
-        options.maximumBytes !== undefined &&
-        (!Number.isSafeInteger(options.maximumBytes) || options.maximumBytes < 1)
-    ) {
-        throw new RangeError(`maximumBytes must be a positive whole number, not ${String(options.maximumBytes)}`);
-    }
-    for(const name of Object.keys(options.headers ?? {})) {
-        if(name.startsWith(':')) {
-            throw new TypeError(`the request writes its pseudo-headers itself, so '${name}' can't be given`);
-        }
-    }
+// What an error Node told says: its code, and its message, which Http2Client says when there is no code.
+function failureOfError(error: unknown): Http2ClientAdapterFailureInterface {
+    return { outcome: 'Failure', code: codeOf(error), message: errorMessage(error) };
 }
 
 // An answer's headers as Headers, its pseudo-headers left out and a header sent more than once appended each time.
@@ -109,7 +87,7 @@ function headersOf(answered: NodeHttp2.IncomingHttpHeaders): Headers {
 
 /*
  * The socket a session runs over, made here as Node's own connect makes it, offering only HTTP/2 over TLS. It is made
- * here so close can end it: a session that has gone away gracefully, as after a `GOAWAY`, only ends its side of the
+ * here so destroy can end it: a session that has gone away gracefully, as after a `GOAWAY`, only ends its side of the
  * socket and waits for the server to end the other, which a server that never does leaves open.
  */
 function socketTo(url: URL, tlsTrust: SocketTlsTrustInterface | undefined): NodeNet.Socket {
@@ -130,247 +108,108 @@ function socketTo(url: URL, tlsTrust: SocketTlsTrustInterface | undefined): Node
     });
 }
 
-// The connection open over a session that has connected, which it owns from here, with the socket beneath it.
-function connectionOver(
+// A stream Node started, which from here owns every listener it needs.
+function streamOver(stream: NodeHttp2.ClientHttp2Stream): Http2ClientAdapterStreamInterface {
+    // Made first, so the stream is heard for its errors from the start and for as long as it lives.
+    const body = nodeByteStreamReader(stream);
+    let streamError: unknown;
+    stream.on('error', function(error: unknown) {
+        streamError ??= error;
+    });
+    const head = new Promise<Http2ClientAdapterHeadResultType>(function(resolve) {
+        stream.once('response', function(answered) {
+            resolve({ outcome: 'Success', status: Number(answered[':status']), headers: headersOf(answered) });
+        });
+        // A stream that closes before its head has come says why: its error, or the reset that ended it.
+        stream.once('close', function() {
+            resolve(
+                streamError === undefined
+                    ? {
+                          outcome: 'Failure',
+                          code: undefined,
+                          message: `the stream was reset (${errorCodeName(stream.rstCode ?? 0)})`,
+                      }
+                    : failureOfError(streamError),
+            );
+        });
+    });
+    return {
+        head,
+        body,
+        cancel: function() {
+            if(!stream.closed) {
+                stream.close(NodeHttp2.constants.NGHTTP2_CANCEL);
+            }
+        },
+    };
+}
+
+// The session over one Node has opened, which from here owns it and the socket beneath it.
+function sessionOver(
     session: NodeHttp2.ClientHttp2Session,
     socket: NodeNet.Socket,
-    origin: string,
-    connectOptions: Http2ConnectOptionsInterface,
-): Http2ConnectionInterface {
-    const goneSettled = Promise.withResolvers<Http2ConnectionGoneInterface>();
-    const closed = Promise.withResolvers<undefined>();
-    let goneWith: Http2ConnectionGoneInterface | undefined;
-
-    function goneAs(gone: Http2ConnectionGoneInterface): void {
-        if(goneWith !== undefined) {
-            return;
-        }
-        goneWith = gone;
-        connectOptions.stop?.removeEventListener('abort', closeHere);
-        goneSettled.resolve(gone);
-    }
-    function closeHere(): void {
-        goneAs({ gone: 'Stopped', message: `the connection to ${origin} was closed on this side`, code: undefined });
-        session.destroy();
-        socket.destroy();
-    }
-
+    onGone: (gone: Http2ClientAdapterGoneInterface) => void,
+): Http2ClientAdapterSessionInterface {
+    const closed = Promise.withResolvers<void>();
     session.on('goaway', function(errorCode: number) {
-        const name = errorCodeName(errorCode);
-        goneAs({ gone: 'GoAway', message: `${origin} went away: the server is going away (${name})`, code: name });
+        onGone({ gone: 'GoAway', code: errorCodeName(errorCode) });
     });
     session.on('error', function(error: unknown) {
-        const code = codeOf(error);
-        goneAs({ gone: 'Failed', message: `the connection to ${origin} failed: ${socketCodeWords(code)}`, code });
+        onGone({ gone: 'Failed', code: codeOf(error) });
     });
     session.once('close', function() {
-        goneAs({ gone: 'Closed', message: `the connection to ${origin} closed`, code: undefined });
-        closed.resolve(undefined);
+        onGone({ gone: 'Closed', code: undefined });
+        closed.resolve();
     });
-    connectOptions.stop?.addEventListener('abort', closeHere, { once: true });
-    if(connectOptions.stop?.aborted === true) {
-        closeHere();
-    }
-
-    function isGone(): boolean {
-        return goneWith !== undefined || session.closed || session.destroyed;
-    }
-
-    // Why a request that has no answer yet can't have one over this connection, as a server not reached.
-    function goneFailure(): HttpRequestFailureInterface {
-        if(goneWith?.gone === 'Stopped') {
-            return requestFailure('Stopped', origin, {});
-        }
-        return requestFailure('Unreachable', origin, {
-            ...(goneWith?.code === undefined ? {} : { code: goneWith.code }),
-            words: 'the connection has gone away',
-        });
-    }
-
-    // The answer to a request sent on the stream, its body read whole, or why it can't be had.
-    function answerOf(
-        stream: NodeHttp2.ClientHttp2Stream,
-        body: Uint8Array | undefined,
-        options: Http2RequestOptionsInterface,
-    ): Promise<HttpRequestBytesResultType> {
-        return new Promise(function(resolve) {
-            let status: number | undefined;
-            let headers = new Headers();
-            const pieces: Uint8Array[] = [];
-            let byteCount = 0;
-            let streamError: unknown;
-            let settled = false;
-            let timer: ReturnType<typeof setTimeout> | undefined;
-
-            function settle(result: HttpRequestBytesResultType): void {
-                if(settled) {
-                    return;
-                }
-                settled = true;
-                clearTimeout(timer);
-                options.stop?.removeEventListener('abort', stopped);
-                // A stream given up on is reset, so the server stops sending it and the connection carries on.
-                if(result.outcome === 'Failure' && !stream.closed) {
-                    stream.close(NodeHttp2.constants.NGHTTP2_CANCEL);
-                }
-                resolve(result);
+    return {
+        request: function(headers, body) {
+            let stream: NodeHttp2.ClientHttp2Stream;
+            try {
+                stream = session.request({ ...headers }, { endStream: body === undefined });
             }
-            function stopped(): void {
-                settle(requestFailure('Stopped', origin, { status }));
+            catch(error) {
+                // A session closing or gone refuses the stream; anything else Node throws here is a request it can't
+                // send, as a header it refuses, the caller's defect.
+                rethrowIfBug(error);
+                if(!sessionGoneCodes.has(codeOf(error) ?? '')) {
+                    throw error;
+                }
+                return failureOfError(error);
             }
-            // What the stream's end without its body's end means: this side's close, a connection gone, or a reset.
-            function interrupted(): HttpRequestFailureInterface {
-                if(goneWith?.gone === 'Stopped') {
-                    return requestFailure('Stopped', origin, { status });
-                }
-                const code = codeOf(streamError);
-                const resetWords = `the stream was reset (${errorCodeName(stream.rstCode ?? 0)})`;
-                if(status === undefined) {
-                    if(goneWith !== undefined) {
-                        return goneFailure();
-                    }
-                    return requestFailure('Unreachable', origin, {
-                        ...(code === undefined ? {} : { code }),
-                        words: streamError === undefined ? resetWords : socketCodeWords(code),
-                    });
-                }
-                return requestFailure('BodyInterrupted', origin, { status, ...(code === undefined ? {} : { code }) });
-            }
-
-            stream.on('response', function(answered) {
-                status = Number(answered[':status']);
-                headers = headersOf(answered);
-                // A declared length past the bound refuses the body before any of it is read; a body that declares
-                // less, or nothing, is still counted below, since a declared length is the server's word, not the body.
-                const declaredLength = Number(headers.get('content-length') ?? Number.NaN);
-                if(options.maximumBytes !== undefined && declaredLength > options.maximumBytes) {
-                    settle(requestFailure('TooLarge', origin, { status, maximumBytes: options.maximumBytes }));
-                }
-            });
-            stream.on('data', function(piece: Uint8Array) {
-                byteCount += piece.length;
-                if(options.maximumBytes !== undefined && byteCount > options.maximumBytes) {
-                    settle(requestFailure('TooLarge', origin, { status, maximumBytes: options.maximumBytes }));
-                    return;
-                }
-                pieces.push(piece);
-            });
-            stream.on('end', function() {
-                if(status === undefined) {
-                    settle(interrupted());
-                    return;
-                }
-                settle({
-                    outcome: 'Success',
-                    bytes: concatenateBytes(pieces),
-                    status,
-                    ok: status >= 200 && status <= 299,
-                    headers,
-                });
-            });
-            // Heard for as long as the stream lives, so an error after the request is settled doesn't crash the process.
-            stream.on('error', function(error: unknown) {
-                streamError = error;
-                settle(interrupted());
-            });
-            stream.on('close', function() {
-                settle(interrupted());
-            });
-            options.stop?.addEventListener('abort', stopped, { once: true });
-            if(options.timeoutInMilliseconds !== undefined) {
-                timer = setTimeout(function() {
-                    settle(requestFailure('TimedOut', origin, { status }));
-                }, options.timeoutInMilliseconds);
-            }
+            const started = streamOver(stream);
             if(body !== undefined) {
                 stream.end(body);
             }
-        });
-    }
-
-    // Asks, and reads the whole body as bytes, refusing it past maximumBytes when one is given.
-    async function requestBytes(
-        path: string,
-        options: Http2RequestOptionsInterface = {},
-    ): Promise<HttpRequestBytesResultType> {
-        refuseUnlessUsableRequest(path, options);
-        const body = typeof options.body === 'string' ? utf8ToBytes(options.body) : options.body;
-        if(options.stop?.aborted === true) {
-            return requestFailure('Stopped', origin, {});
-        }
-        if(isGone()) {
-            return goneFailure();
-        }
-        let stream: NodeHttp2.ClientHttp2Stream;
-        try {
-            stream = session.request(
-                { ...options.headers, ':method': options.method ?? 'GET', ':path': path },
-                { endStream: body === undefined },
-            );
-        }
-        catch(error) {
-            // A session closing between the check above and the request refuses the stream; anything else Node
-            // throws here is a request it can't send, as a header it refuses, the caller's defect.
-            rethrowIfBug(error);
-            if(!sessionGoneCodes.has(codeOf(error) ?? '')) {
-                throw error;
-            }
-            return goneFailure();
-        }
-        // Awaited here so a refusal above rejects, as a caller awaiting the request expects, rather than throws.
-        const answered = await answerOf(stream, body, options);
-        return answered;
-    }
-
-    return {
-        origin,
-        requestText: async function(path, options = {}) {
-            const answered = await requestBytes(path, options);
-            if(answered.outcome === 'Failure') {
-                return answered;
-            }
-            // Decoded as Http.requestText decodes: UTF-8, a leading byte order mark dropped, a bad sequence replaced.
-            return {
-                outcome: 'Success',
-                text: bytesToUtf8(answered.bytes),
-                status: answered.status,
-                ok: answered.ok,
-                headers: answered.headers,
-            };
+            return { outcome: 'Success', stream: started };
         },
-        requestBytes,
-        isGone,
-        gone: goneSettled.promise,
-        close: async function() {
-            // Closed even once gone, so a socket a graceful close left waiting on the server ends now.
-            closeHere();
-            await closed.promise;
+        destroy: function() {
+            session.destroy();
+            socket.destroy();
+            return closed.promise;
         },
     };
 }
 
 /*
- * Opens a session to the URL's origin, over TLS trusting as tlsTrust says when it is given, answering the connection
- * once it is open, or why it isn't.
+ * Opens a session to the URL's origin, over TLS trusting as options.trust says when it is given, answering it once it
+ * is open, or why it isn't, until options.signal is aborted.
  */
 function openSession(
     url: URL,
-    tlsTrust: SocketTlsTrustInterface | undefined,
-    options: Http2ConnectOptionsInterface,
-): Promise<Http2ConnectResultType> {
-    const target = url.origin;
+    options: Http2ClientAdapterOpenOptionsInterface,
+): Promise<Http2ClientAdapterResultType<{ readonly session: Http2ClientAdapterSessionInterface }>> {
+    const tlsTrust = options.trust === undefined ? undefined : socketTlsTrust(options.trust);
     const socket = socketTo(url, tlsTrust);
-    const session = NodeHttp2.connect(target, {
+    const session = NodeHttp2.connect(url.origin, {
         createConnection: function() {
             return socket;
         },
     });
     return new Promise(function(resolve) {
-        let timer: ReturnType<typeof setTimeout> | undefined;
-
-        function settle(result: Http2ConnectResultType): void {
-            clearTimeout(timer);
-            options.stop?.removeEventListener('abort', stopped);
+        function settle(
+            result: Http2ClientAdapterResultType<{ readonly session: Http2ClientAdapterSessionInterface }>,
+        ): void {
+            options.signal.removeEventListener('abort', givenUp);
             session.off('connect', connected);
             session.off('error', failed);
             if(result.outcome === 'Failure') {
@@ -392,59 +231,28 @@ function openSession(
             if(tlsTrust !== undefined && socket instanceof NodeTls.TLSSocket) {
                 const untrustedWords = tlsTrust.untrustedWords(socket);
                 if(untrustedWords !== undefined) {
-                    settle(requestFailure('Unreachable', target, { words: untrustedWords }));
+                    settle({ outcome: 'Failure', code: undefined, message: untrustedWords });
                     return;
                 }
             }
-            settle({ outcome: 'Success', connection: connectionOver(session, socket, target, options) });
+            settle({ outcome: 'Success', session: sessionOver(session, socket, options.onGone) });
         }
         function failed(error: unknown): void {
-            const code = codeOf(error);
-            settle(
-                requestFailure('Unreachable', target, {
-                    ...(code === undefined ? {} : { code }),
-                    words: socketCodeWords(code),
-                }),
-            );
+            settle(failureOfError(error));
         }
-        function stopped(): void {
-            settle(requestFailure('Stopped', target, {}));
+        function givenUp(): void {
+            settle({ outcome: 'Failure', code: undefined, message: 'connecting was given up' });
         }
 
         session.once('connect', connected);
         session.once('error', failed);
-        options.stop?.addEventListener('abort', stopped, { once: true });
-        if(options.timeoutInMilliseconds !== undefined) {
-            timer = setTimeout(function() {
-                settle(requestFailure('TimedOut', target, {}));
-            }, options.timeoutInMilliseconds);
+        options.signal.addEventListener('abort', givenUp, { once: true });
+        if(options.signal.aborted) {
+            givenUp();
         }
     });
 }
 
-async function connect(
-    origin: string | URL,
-    options: Http2ConnectOptionsInterface = {},
-): Promise<Http2ConnectResultType> {
-    const parsed = parseUrl(typeof origin === 'string' ? origin : origin.href);
-    if(parsed.outcome === 'Failure' || (parsed.url.protocol !== 'http:' && parsed.url.protocol !== 'https:')) {
-        return requestFailure('InvalidUrl', origin, {});
-    }
-    const target = parsed.url.origin;
-    refuseUnlessTimeout(options.timeoutInMilliseconds);
-    if(options.tls !== undefined && parsed.url.protocol !== 'https:') {
-        throw new TypeError(`tls is for an https origin, and ${target} is not one`);
-    }
-    // Built before connecting, so trust that can't mean anything throws with nothing open.
-    const tlsTrust = parsed.url.protocol === 'https:' ? socketTlsTrust(options.tls ?? {}) : undefined;
-    if(options.stop?.aborted === true) {
-        return requestFailure('Stopped', target, {});
-    }
-    // Awaited here so a refusal above rejects, as a caller awaiting the connect expects, rather than throws.
-    const connected = await openSession(parsed.url, tlsTrust, options);
-    return connected;
-}
-
 export const Http2ClientNativeAdapter: Http2ClientAdapterInterface = {
-    connect,
+    openSession,
 };

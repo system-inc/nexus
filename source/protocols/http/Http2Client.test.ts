@@ -5,6 +5,7 @@
 import * as NodeHttp2 from 'node:http2';
 
 // Dependencies - Nexus
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -12,11 +13,14 @@ import { Socket, type SocketPortServerInterface } from '@nexus/source/protocols/
 import {
     currentHttp2Client,
     Http2Client,
+    type Http2ClientAdapterHeadResultType,
     type Http2ClientAdapterInterface,
+    type Http2ClientAdapterOpenOptionsInterface,
     type Http2ConnectionInterface,
+    type Http2ConnectResultType,
     runWithHttp2Client,
 } from '@nexus/source/protocols/http/Http2Client';
-import { requestFailure } from '@nexus/source/protocols/http/HttpRequest';
+import type { HttpRequestTextResultType } from '@nexus/source/protocols/http/HttpRequest';
 import { Http2ClientNativeAdapter } from '@nexus/source/protocols/http/http2-client/Http2ClientNativeAdapter';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
@@ -492,19 +496,228 @@ Test.group('gone', function() {
 
 Test.group('runWithHttp2Client', function() {
     Test.case('hands the work, and everything it awaits, the client given, and the native one after', async function() {
+        const asked: string[] = [];
         const client: Http2ClientAdapterInterface = {
-            connect: function(origin) {
-                return Promise.resolve(requestFailure('Unreachable', origin, { words: 'a stand-in connects nowhere' }));
+            openSession: async function(origin, options) {
+                asked.push(`${origin.href} ${options.trust === undefined ? 'cleartext' : 'tls'}`);
+                return { outcome: 'Failure', code: undefined, message: 'a stand-in connects nowhere' };
             },
         };
 
         const connected = await runWithHttp2Client(client, async function() {
             await Promise.resolve();
-            return Http2Client.connect('https://push.example.com');
+            return Http2Client.connect('https://push.example.com/a/path');
         });
 
-        Assert.has(connected, { outcome: 'Failure', failure: 'Unreachable' });
-        Assert.contains(connected.outcome === 'Failure' ? connected.message : '', 'a stand-in connects nowhere');
+        Assert.failed(connected, { message: 'cannot reach https://push.example.com: a stand-in connects nowhere' });
+        Assert.equal(connected.failure, 'Unreachable');
+        Assert.equal(asked, ['https://push.example.com/ tls']);
         Assert.equal(currentHttp2Client(), Http2ClientNativeAdapter);
+    });
+});
+
+// A request a pretend session was asked, with what the case answers it.
+interface PretendRequestInterface {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly body: string | undefined;
+    readonly head: PromiseWithResolvers<Http2ClientAdapterHeadResultType>;
+    readonly cancels: () => number;
+}
+
+/*
+ * A world of the test's own, opening one session that sends nothing out: it keeps each request it is asked, which a
+ * case answers by resolving its head, how often the session is destroyed, and the hearing it was handed, so a case says
+ * when the session goes away.
+ */
+function pretendWorld(bodyPieces: readonly string[] = []): {
+    readonly client: Http2ClientAdapterInterface;
+    readonly requests: PretendRequestInterface[];
+    readonly destroys: () => number;
+    readonly onGone: () => Http2ClientAdapterOpenOptionsInterface['onGone'];
+} {
+    const requests: PretendRequestInterface[] = [];
+    const heard: Http2ClientAdapterOpenOptionsInterface['onGone'][] = [];
+    let destroys = 0;
+    return {
+        client: {
+            openSession: async function(_, options) {
+                heard.push(options.onGone);
+                return {
+                    outcome: 'Success',
+                    session: {
+                        request: function(headers, body) {
+                            const head = Promise.withResolvers<Http2ClientAdapterHeadResultType>();
+                            let cancels = 0;
+                            requests.push({
+                                headers,
+                                body: body === undefined ? undefined : bytesToUtf8(body),
+                                head,
+                                cancels: function() {
+                                    return cancels;
+                                },
+                            });
+                            return {
+                                outcome: 'Success',
+                                stream: {
+                                    head: head.promise,
+                                    body: {
+                                        pieces: async function*() {
+                                            for(const piece of bodyPieces) {
+                                                yield utf8ToBytes(piece);
+                                            }
+                                        },
+                                        closed: Promise.resolve({ outcome: 'Success' }),
+                                        stopReading: function() {
+                                            // Every piece is already in hand, so there is nothing to stop.
+                                        },
+                                    },
+                                    cancel: function() {
+                                        cancels++;
+                                    },
+                                },
+                            };
+                        },
+                        destroy: async function() {
+                            destroys++;
+                        },
+                    },
+                };
+            },
+        },
+        requests,
+        destroys: function() {
+            return destroys;
+        },
+        onGone: function() {
+            const onGone = heard[0];
+            if(onGone === undefined) throw new Error('the world has opened no session to hear');
+            return onGone;
+        },
+    };
+}
+
+// The one request a pretend world was asked.
+function onlyRequest(requests: readonly PretendRequestInterface[]): PretendRequestInterface {
+    Assert.equal(requests.length, 1);
+    const request = requests[0];
+    if(request === undefined) throw new Error('the world was asked no request');
+    return request;
+}
+
+Test.group('the HTTP/2 client in effect', function() {
+    Test.case('asks its world with the pseudo-headers and answers the body it reads', async function() {
+        const world = pretendWorld(['hello ', '✓']);
+        await runWithHttp2Client(world.client, async function() {
+            const connection = requireSuccessOutcome(await Http2Client.connect('https://push.example.com')).connection;
+            const asking = connection.requestText('/3/device/a', {
+                method: 'POST',
+                headers: { 'apns-topic': 'example' },
+                body: 'a body',
+            });
+            await Promise.resolve();
+            const request = onlyRequest(world.requests);
+            Assert.equal(request.headers, { 'apns-topic': 'example', ':method': 'POST', ':path': '/3/device/a' });
+            Assert.equal(request.body, 'a body');
+            request.head.resolve({ outcome: 'Success', status: 200, headers: new Headers({ 'x-answer': 'yes' }) });
+            const answer = await asking;
+            Assert.has(answer, { outcome: 'Success', status: 200, ok: true, text: 'hello ✓' });
+            Assert.equal(request.cancels(), 0);
+        });
+    });
+
+    Test.case(
+        'times a request on the clock in effect, and resets the stream it gave up on',
+        { manualClock: true },
+        async function(testContext) {
+            const world = pretendWorld();
+            await runWithHttp2Client(world.client, async function() {
+                const connection = requireSuccessOutcome(
+                    await Http2Client.connect('https://push.example.com'),
+                ).connection;
+                let answered: HttpRequestTextResultType | undefined;
+                const asking = connection
+                    .requestText('/silent', { timeoutInMilliseconds: 30_000 })
+                    .then(function(answer) {
+                        answered = answer;
+                    });
+                await testContext.clock.advanceAsynchronously(29_999);
+                Assert.equal(answered, undefined, 'the deadline has not passed on the manual clock');
+                await testContext.clock.advanceAsynchronously(1);
+                await asking;
+                Assert.has(answered, { outcome: 'Failure', failure: 'TimedOut' });
+                Assert.equal(onlyRequest(world.requests).cancels(), 1);
+                Assert.false(connection.isGone());
+            });
+        },
+    );
+
+    Test.case('times connecting on the clock in effect', { manualClock: true }, async function(testContext) {
+        let destroys = 0;
+        const opened = Promise.withResolvers<Awaited<ReturnType<Http2ClientAdapterInterface['openSession']>>>();
+        const signals: AbortSignal[] = [];
+        const client: Http2ClientAdapterInterface = {
+            openSession: function(_, options) {
+                signals.push(options.signal);
+                return opened.promise;
+            },
+        };
+        await runWithHttp2Client(client, async function() {
+            let connected: Http2ConnectResultType | undefined;
+            const connecting = Http2Client.connect('https://push.example.com', {
+                timeoutInMilliseconds: 10_000,
+            }).then(function(result) {
+                connected = result;
+            });
+            await testContext.clock.advanceAsynchronously(9_999);
+            Assert.equal(connected, undefined, 'the deadline has not passed on the manual clock');
+            await testContext.clock.advanceAsynchronously(1);
+            await connecting;
+            Assert.has(connected, {
+                outcome: 'Failure',
+                failure: 'TimedOut',
+                message: "https://push.example.com didn't answer in full in time",
+            });
+            Assert.true(signals[0]?.aborted === true, 'the world was told connecting was given up');
+            // A session the world opens after all is destroyed, since no one holds it.
+            opened.resolve({
+                outcome: 'Success',
+                session: {
+                    request: function() {
+                        throw new Error('nothing asks over a session given up on');
+                    },
+                    destroy: async function() {
+                        destroys++;
+                    },
+                },
+            });
+            await opened.promise;
+            await Promise.resolve();
+            Assert.equal(destroys, 1);
+        });
+    });
+
+    Test.case('says how its world says the session went, and asks nothing over it after', async function() {
+        const world = pretendWorld();
+        await runWithHttp2Client(world.client, async function() {
+            const connection = requireSuccessOutcome(await Http2Client.connect('https://push.example.com')).connection;
+            const asking = connection.requestText('/waiting');
+            world.onGone()({ gone: 'GoAway', code: 'ENHANCE_YOUR_CALM' });
+            Assert.true(connection.isGone());
+            Assert.equal(await connection.gone, {
+                gone: 'GoAway',
+                message: 'https://push.example.com went away: the server is going away (ENHANCE_YOUR_CALM)',
+                code: 'ENHANCE_YOUR_CALM',
+            });
+            Assert.failed(await connection.requestText('/text'), {
+                message: 'cannot reach https://push.example.com: the connection has gone away',
+            });
+            Assert.equal(world.requests.length, 1, 'only the request asked before the session went');
+            // A request begun before the session went may still be answered.
+            onlyRequest(world.requests).head.resolve({ outcome: 'Success', status: 200, headers: new Headers() });
+            Assert.has(await asking, { outcome: 'Success', status: 200, text: '' });
+            await connection.close();
+            await connection.close();
+            Assert.equal(world.destroys(), 1);
+        });
     });
 });
