@@ -353,8 +353,9 @@ Test.group('requestDeviceText through the Socket in effect', function() {
         const answer = await runWithSocket(loopbackOnly.socket, function() {
             return requestDeviceText('http://192.0.2.1/status', { timeoutInMilliseconds: 2_000 });
         });
-        Assert.failed(answer, { message: 'cannot reach http://192.0.2.1: failed' });
+        Assert.failed(answer, { message: 'cannot reach http://192.0.2.1: permission denied (EPERM)' });
         Assert.equal(answer.failure, 'Unreachable');
+        Assert.equal(answer.code, 'EPERM');
         Assert.equal(loopbackOnly.refused, ['192.0.2.1']);
     });
 });

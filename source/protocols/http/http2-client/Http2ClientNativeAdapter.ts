@@ -18,7 +18,11 @@ import * as NodeTls from 'node:tls';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
-import { socketTlsTrust, type SocketTlsTrustInterface } from '@nexus/source/protocols/SocketTls';
+import {
+    socketTlsTrust,
+    type SocketTlsTrustInterface,
+    socketTlsUntrustedWords,
+} from '@nexus/source/protocols/SocketTls';
 import type {
     Http2ClientAdapterFailureInterface,
     Http2ClientAdapterGoneInterface,
@@ -29,6 +33,7 @@ import type {
     Http2ClientAdapterSessionInterface,
     Http2ClientAdapterStreamInterface,
 } from '@nexus/source/protocols/http/Http2Client';
+import { nativeTlsConnectionOptions } from '@nexus/source/protocols/socket/NativeSocket';
 import { nodeByteStreamReader } from '@nexus/source/streams/native/NativeByteStream';
 
 // The names RFC 9113 gives its error codes, by number, as a `GOAWAY` or a stream's reset carries one.
@@ -104,7 +109,7 @@ function socketTo(url: URL, tlsTrust: SocketTlsTrustInterface | undefined): Node
         port,
         ALPNProtocols: ['h2'],
         ...(NodeNet.isIP(host) === 0 ? { servername: host } : {}),
-        ...tlsTrust.connectionOptions,
+        ...nativeTlsConnectionOptions(tlsTrust),
     });
 }
 
@@ -229,7 +234,7 @@ function openSession(
              * the caller's.
              */
             if(tlsTrust !== undefined && socket instanceof NodeTls.TLSSocket) {
-                const untrustedWords = tlsTrust.untrustedWords(socket);
+                const untrustedWords = socketTlsUntrustedWords(tlsTrust, socket.getPeerCertificate().fingerprint256);
                 if(untrustedWords !== undefined) {
                     settle({ outcome: 'Failure', code: undefined, message: untrustedWords });
                     return;

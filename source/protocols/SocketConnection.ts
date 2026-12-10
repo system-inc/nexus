@@ -1,9 +1,10 @@
 /*
- * A connection open over a socket, read a frame at a time and written whole, each call answering a value. Node hands a
- * socket's bytes over as 'data' events cut wherever the network cut them, so one event is not one frame: every caller
- * that spoke a protocol wrote its own buffer and drain loop, its own listeners for 'error' and 'end', and decoded text
- * a piece at a time, which splits a character whose bytes arrive in two pieces. Here the bytes are held until a read
- * asks for them, and each read takes exactly one frame: some bytes, a length-prefixed frame, a line, a line of JSON.
+ * A connection open over a socket, read a frame at a time and written whole, each call answering a value. A socket's
+ * bytes arrive in pieces cut wherever the network cut them, so one piece is not one frame: every caller that spoke a
+ * protocol wrote its own buffer and drain loop, its own listeners for 'error' and 'end', and decoded text a piece at a
+ * time, which splits a character whose bytes arrive in two pieces. Here the bytes are held until a read asks for them,
+ * and each read takes exactly one frame: some bytes, a length-prefixed frame, a line, a line of JSON. A connection is
+ * built over the stream a world's Socket adapter opened or accepted (Socket.ts), the same in every world.
  *
  * A read answers the frame, the end, when the peer closed cleanly between frames, or a failure (SocketFailure.ts).
  * A failure of the connection is kept: once a read or a write meets one, the connection is closed and every later call
@@ -12,20 +13,20 @@
  * the JSON asked for.
  */
 
-// Dependencies - Node
-import type * as NodeNet from 'node:net';
-
 // Dependencies - Nexus
-import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
+import type { SocketAdapterStreamInterface } from '@nexus/source/protocols/Socket';
 import {
     socketFailure,
     type SocketFailureInterface,
-    socketFailureOfError,
+    type SocketFailureKindType,
+    socketFailureOfCode,
     type SocketResultType,
 } from '@nexus/source/protocols/SocketFailure';
 import { isIpV4Address } from '@nexus/source/protocols/ip/IpAddress';
 import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import type { ByteStreamFailureInterface, ByteStreamFailureKindType } from '@nexus/source/streams/ByteStream';
 import { Clock } from '@nexus/source/time/Clock';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
@@ -155,16 +156,21 @@ export interface SocketConnectionLimitsInterface {
     readonly deadline?: AbortSignal | undefined;
 }
 
-// A connection, and a promise that settles with the failure the first limit to end it made, for a caller that waits
-// on something other than the connection to stop waiting when it ends.
+/*
+ * A connection, a promise that settles with the failure the first limit to end it made, for a caller that waits on
+ * something other than the connection to stop waiting when it ends, and a promise that settles once the connection is
+ * done both ways, closed, failed, or read to the peer's end and ended by this side, for a server that keeps the
+ * connections still open.
+ */
 export interface SocketConnectionOpenedInterface {
     readonly connection: SocketConnectionInterface;
     readonly limitReached: Promise<SocketFailureInterface>;
+    readonly finished: Promise<void>;
 }
 
 /*
- * How many bytes a connection holds unread before it stops taking more from the system, so a peer that writes faster
- * than its reader reads waits in the system's buffers rather than in this process's memory. A read that waits for more
+ * How many bytes a connection holds unread before it stops taking more from its stream, so a peer that writes faster
+ * than its reader reads waits in the world's buffers rather than in this process's memory. A read that waits for more
  * takes more whatever is held, so a frame larger than this still arrives whole.
  */
 const heldBytesMost = 1_048_576;
@@ -191,17 +197,36 @@ export function refuseUnlessSocketTimeout(timeoutInMilliseconds: number | undefi
     }
 }
 
-// One end of a socket as Node says it, an IPv4-mapped IPv6 address as the IPv4 address it stands for, or undefined
-// when Node says none, as over a Unix socket.
+// One end of a stream as its world says it, an IPv4-mapped IPv6 address as the IPv4 address it stands for, or
+// undefined when the world says none, as over a Unix socket.
 function networkAddressOf(
-    address: string | undefined,
-    port: number | undefined,
+    address: SocketNetworkAddressInterface | undefined,
 ): SocketNetworkAddressInterface | undefined {
-    if(address === undefined || port === undefined) {
+    if(address === undefined) {
         return undefined;
     }
-    const mappedIpV4 = /^::ffff:(?<ipV4>[0-9.]+)$/iu.exec(address)?.groups?.ipV4;
-    return { host: mappedIpV4 !== undefined && isIpV4Address(mappedIpV4) ? mappedIpV4 : address, port };
+    const mappedIpV4 = /^::ffff:(?<ipV4>[0-9.]+)$/iu.exec(address.host)?.groups?.ipV4;
+    return {
+        host: mappedIpV4 !== undefined && isIpV4Address(mappedIpV4) ? mappedIpV4 : address.host,
+        port: address.port,
+    };
+}
+
+// The socket kind each kind of a stream's failure is, for a failure its world gave no name.
+const socketKindOfStreamKind: Readonly<Record<ByteStreamFailureKindType, SocketFailureKindType>> = {
+    Reset: 'Reset',
+    ReaderGone: 'ReaderGone',
+    Stopped: 'Stopped',
+    Closed: 'ClosedEarly',
+    Other: 'Other',
+};
+
+// The failure a stream's failure means for a socket, read by the world's own name for it when it gave one.
+function socketFailureOfStream(failure: ByteStreamFailureInterface, doing: string): SocketFailureInterface {
+    if(failure.code !== undefined) {
+        return socketFailureOfCode(failure.code, doing, failure.message);
+    }
+    return socketFailure(socketKindOfStreamKind[failure.failure], `${doing}: ${failure.message}`);
 }
 
 // The four bytes that say a length, in the byte order given.
@@ -212,12 +237,12 @@ function lengthPrefix(length: number, byteOrder: SocketByteOrderType): Uint8Arra
 }
 
 /*
- * Opens a connection over a socket Node has connected or accepted, its 'connect' already heard. addressWords names the
- * other end in every failure's message. From here the connection owns the socket: every listener a socket needs is
- * added here, and the socket is destroyed when the connection fails or is closed.
+ * Opens a connection over a stream a world has opened or accepted. addressWords names the other end in every
+ * failure's message. From here the connection owns the stream: it reads the stream's pieces as there is room to hold
+ * them, and destroys the stream when the connection fails or is closed.
  */
 export function openSocketConnection(
-    socket: NodeNet.Socket,
+    stream: SocketAdapterStreamInterface,
     addressWords: string,
     limits: SocketConnectionLimitsInterface,
 ): SocketConnectionOpenedInterface {
@@ -227,12 +252,16 @@ export function openSocketConnection(
     // How many of the held bytes, from the first, a line's read has already looked through for a line feed.
     let searchedByteCount = 0;
     let peerEnded = false;
+    let writingEnded = false;
     // The failure that ended the connection, kept for every call after it.
     let failure: SocketFailureInterface | undefined;
     // Wakes the one read waiting for more, when anything changes.
     let wakeReader: (() => void) | undefined;
+    // Wakes the stream's reading, waiting for room among the held bytes.
+    let wakeTaking: (() => void) | undefined;
     let reading = false;
     const limitReached = Promise.withResolvers<SocketFailureInterface>();
+    const finished = Promise.withResolvers<void>();
 
     function wake(): void {
         const waking = wakeReader;
@@ -240,11 +269,26 @@ export function openSocketConnection(
         waking?.();
     }
 
-    // Takes more from the system when what is held has room, or a read waits for more.
+    // Whether the stream's reading may take another piece: what is held has room, a read waits for more, or the
+    // connection has ended and the reading only lets the rest go.
+    function hasRoom(): boolean {
+        return heldByteCount < heldBytesMost || wakeReader !== undefined || failure !== undefined;
+    }
+
+    // Takes more from the stream when what is held has room, or a read waits for more.
     function takeMoreWhenRoom(): void {
-        if(socket.isPaused() && (heldByteCount < heldBytesMost || wakeReader !== undefined)) {
-            socket.resume();
+        if(hasRoom()) {
+            const waking = wakeTaking;
+            wakeTaking = undefined;
+            waking?.();
         }
+    }
+
+    // Done both ways: the limits are let go, and a server stops keeping the connection.
+    function finish(): void {
+        limits.stop?.removeEventListener('abort', stopped);
+        limits.deadline?.removeEventListener('abort', timedOut);
+        finished.resolve();
     }
 
     // Ends the connection with a failure of this side's, which every call answers from then on: the held bytes are let
@@ -254,41 +298,50 @@ export function openSocketConnection(
         held.length = 0;
         heldByteCount = 0;
         searchedByteCount = 0;
-        socket.destroy();
+        stream.destroy();
         wake();
+        takeMoreWhenRoom();
+        finish();
         return failure;
     }
 
-    const stopped = function(): void {
+    function stopped(): void {
         limitReached.resolve(failWith(socketFailure('Stopped', `the connection to ${addressWords} was stopped`)));
-    };
-    const timedOut = function(): void {
+    }
+    function timedOut(): void {
         limitReached.resolve(failWith(socketFailure('TimedOut', `${addressWords} didn't finish in time`)));
-    };
+    }
 
-    socket.on('data', function(piece: Uint8Array) {
-        held.push(piece);
-        heldByteCount += piece.length;
-        if(heldByteCount >= heldBytesMost && wakeReader === undefined) {
-            socket.pause();
+    /*
+     * Reads the stream's pieces into what is held, waiting while it is full and no read asks for more, so the rest
+     * waits in the world's buffers. The stream's end is the peer's; a failure of the peer's or the network's keeps
+     * what is held, so complete frames that came before it are read.
+     */
+    async function takeEachPiece(): Promise<void> {
+        for await(const piece of stream.pieces()) {
+            if(failure !== undefined) {
+                return;
+            }
+            held.push(piece);
+            heldByteCount += piece.length;
+            wake();
+            while(!hasRoom()) {
+                await new Promise<void>(function(resolve) {
+                    wakeTaking = resolve;
+                });
+            }
         }
-        wake();
-    });
-    socket.on('end', function() {
+        const readingEnded = await stream.closed;
+        if(readingEnded.outcome === 'Failure') {
+            failure ??= socketFailureOfStream(readingEnded, `the connection to ${addressWords} failed`);
+        }
         peerEnded = true;
         wake();
-    });
-    socket.on('error', function(error: unknown) {
-        // A failure of the peer's or the network's keeps what is held, so complete frames that came before it are read.
-        failure ??= socketFailureOfError(error, `the connection to ${addressWords} failed`);
-        wake();
-    });
-    socket.on('close', function() {
-        peerEnded = true;
-        limits.stop?.removeEventListener('abort', stopped);
-        limits.deadline?.removeEventListener('abort', timedOut);
-        wake();
-    });
+        if(writingEnded || failure !== undefined) {
+            finish();
+        }
+    }
+
     if(limits.stop?.aborted === true) {
         stopped();
     }
@@ -299,6 +352,7 @@ export function openSocketConnection(
         limits.stop?.addEventListener('abort', stopped, { once: true });
         limits.deadline?.addEventListener('abort', timedOut, { once: true });
     }
+    void takeEachPiece();
 
     // The first count held bytes, copied whole, without taking them.
     function peekHeld(count: number): Uint8Array<ArrayBuffer> {
@@ -477,28 +531,26 @@ export function openSocketConnection(
         return { outcome: 'Success', ended: false, line: bytesToUtf8(waited, 0, end) };
     }
 
-    // Writes bytes or text, answering once the system has taken them, or the failure the write met.
-    function writeContent(content: string | Uint8Array): Promise<SocketResultType> {
+    // Writes bytes or text, answering once the stream has taken them, or the failure the write met.
+    async function writeContent(content: string | Uint8Array): Promise<SocketResultType> {
         if(failure !== undefined) {
-            return Promise.resolve(failure);
+            return failure;
         }
-        return new Promise(function(resolve) {
-            socket.write(content, function(error) {
-                if(error === null || error === undefined) {
-                    resolve({ outcome: 'Success' });
-                    return;
-                }
-                // A connection already failed says why with its own failure, as a stop or a reset, rather than the
-                // write's "destroyed".
-                resolve(failure ?? failWith(socketFailureOfError(error, `cannot write to ${addressWords}`)));
-            });
-        });
+        if(writingEnded) {
+            return failWith(socketFailure('ClosedEarly', `cannot write to ${addressWords}: its writing was ended`));
+        }
+        const written = await stream.write(typeof content === 'string' ? utf8ToBytes(content) : content);
+        if(written.outcome === 'Success') {
+            return written;
+        }
+        // A connection already failed says why with its own failure, as a stop or a reset, rather than the write's
+        // "closed".
+        return failure ?? failWith(socketFailureOfStream(written, `cannot write to ${addressWords}`));
     }
 
     const connection: SocketConnectionInterface = {
-        // Read once here, while the socket is open, since Node says neither end once it has closed.
-        localAddress: networkAddressOf(socket.localAddress, socket.localPort),
-        remoteAddress: networkAddressOf(socket.remoteAddress, socket.remotePort),
+        localAddress: networkAddressOf(stream.localAddress),
+        remoteAddress: networkAddressOf(stream.remoteAddress),
         read: async function(options = {}) {
             return bytesResult(
                 await waitFor(function() {
@@ -575,19 +627,26 @@ export function openSocketConnection(
             }
             return writeContent(`${text}\n`);
         },
-        endWriting: function() {
+        endWriting: async function() {
             if(failure !== undefined) {
-                return Promise.resolve(failure);
+                return failure;
             }
-            return new Promise(function(resolve) {
-                socket.end(function() {
-                    resolve(failure ?? { outcome: 'Success' });
-                });
-            });
+            if(writingEnded) {
+                return { outcome: 'Success' };
+            }
+            writingEnded = true;
+            const ended = await stream.end();
+            if(ended.outcome === 'Failure') {
+                return failure ?? failWith(socketFailureOfStream(ended, `cannot end writing to ${addressWords}`));
+            }
+            if(peerEnded) {
+                finish();
+            }
+            return failure ?? ended;
         },
         close: function() {
             failWith(socketFailure('Stopped', `the connection to ${addressWords} was closed`));
         },
     };
-    return { connection, limitReached: limitReached.promise };
+    return { connection, limitReached: limitReached.promise, finished: finished.promise };
 }

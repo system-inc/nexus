@@ -28,6 +28,7 @@ import type {
     HttpServerServeResultType,
     HttpServerUpgradeHandlerType,
 } from '@nexus/source/protocols/http/HttpServer';
+import { nativeSocketStream } from '@nexus/source/protocols/socket/NativeSocket';
 
 const defaultMaximumRequestBytes = 16_777_216;
 
@@ -233,7 +234,7 @@ function listen(
             socket.remoteAddress === undefined
                 ? `a client of ${addressWords}`
                 : socketAddressWords({ host: socket.remoteAddress, port: socket.remotePort ?? 0 });
-        const connection = openSocketConnection(socket, peerWords, {}).connection;
+        const connection = openSocketConnection(nativeSocketStream(socket), peerWords, {}).connection;
         upgradedConnections.add(connection);
         socket.once('close', function() {
             upgradedConnections.delete(connection);

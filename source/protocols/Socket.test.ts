@@ -8,11 +8,20 @@ import * as NodeTls from 'node:tls';
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentSocket, runWithSocket, Socket } from '@nexus/source/protocols/Socket';
+import {
+    currentSocket,
+    runWithSocket,
+    Socket,
+    type SocketAdapterHearingInterface,
+    type SocketAdapterInterface,
+    type SocketAdapterOpenOptionsInterface,
+    type SocketAdapterStreamInterface,
+} from '@nexus/source/protocols/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
 import { SocketNativeAdapter } from '@nexus/source/protocols/socket/SocketNativeAdapter';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
@@ -92,6 +101,66 @@ async function tlsServer(
         throw new Error('the TLS server is not listening on a port');
     }
     return { port: address.port, certificate: made.certificate, fingerprint: made.fingerprint };
+}
+
+// A stream of a pretend world's, which hands over the pieces given and ends, and keeps what is written to it.
+function pretendStream(
+    incoming: readonly string[],
+    peerCertificateSha256: string | undefined,
+): { readonly stream: SocketAdapterStreamInterface; readonly written: string[]; readonly isDestroyed: () => boolean } {
+    const written: string[] = [];
+    let destroyed = false;
+    const stream: SocketAdapterStreamInterface = {
+        localAddress: { host: '10.0.0.2', port: 50_000 },
+        remoteAddress: { host: '::ffff:10.0.0.1', port: 7_000 },
+        peerCertificateSha256,
+        pieces: async function*() {
+            for(const piece of incoming) {
+                yield utf8ToBytes(piece);
+            }
+        },
+        closed: Promise.resolve({ outcome: 'Success' }),
+        stopReading: function() {
+            destroyed = true;
+        },
+        write: async function(bytes) {
+            written.push(bytesToUtf8(bytes));
+            return { outcome: 'Success' };
+        },
+        end: async function() {
+            return { outcome: 'Success' };
+        },
+        destroy: function() {
+            destroyed = true;
+        },
+    };
+    return {
+        stream,
+        written,
+        isDestroyed: function() {
+            return destroyed;
+        },
+    };
+}
+
+// A pretend world's Socket whose open answers what open says, keeping what each open was told.
+function pretendSocket(open: SocketAdapterInterface['open']): {
+    readonly socket: SocketAdapterInterface;
+    readonly told: SocketAdapterOpenOptionsInterface[];
+} {
+    const told: SocketAdapterOpenOptionsInterface[] = [];
+    return {
+        socket: {
+            open: function(address, options) {
+                told.push(options);
+                return open(address, options);
+            },
+            listen: function() {
+                throw new Error('this pretend world only opens');
+            },
+        },
+        told,
+    };
 }
 
 Test.group('connect', function() {
@@ -478,6 +547,107 @@ Test.group('the Socket in effect', function() {
         Assert.equal(loopbackOnly.refused, ['192.0.2.1', '192.0.2.1']);
         Assert.same(currentSocket(), SocketNativeAdapter);
     });
+});
+
+Test.group('Socket over a world of its own', function() {
+    Test.case(
+        "frames a pretend world's stream, and checks its pin against the certificate the world saw",
+        async function() {
+            const fingerprint = 'ab'.repeat(32);
+            const opened: ReturnType<typeof pretendStream>[] = [];
+            const world = pretendSocket(async function() {
+                const each = pretendStream(['first li', 'ne\r\nsecond\n'], fingerprint);
+                opened.push(each);
+                return { outcome: 'Success', stream: each.stream };
+            });
+            await runWithSocket(world.socket, async function() {
+                const address = { host: 'device.local', port: 7_000 };
+                const connected = requireSuccessOutcome(
+                    await Socket.connect(address, { tls: { pinnedCertificateSha256: fingerprint.toUpperCase() } }),
+                );
+                Assert.equal(connected.connection.remoteAddress, { host: '10.0.0.1', port: 7_000 });
+                Assert.has(await connected.connection.readLine(), { line: 'first line' });
+                Assert.has(await connected.connection.readLine(), { line: 'second' });
+                Assert.has(await connected.connection.readLine(), { outcome: 'Success', ended: true });
+                requireSuccessOutcome(await connected.connection.writeJsonLine({ asked: true }));
+                Assert.equal(opened[0]?.written, ['{"asked":true}\n']);
+                connected.connection.close();
+                Assert.true(opened[0]?.isDestroyed() ?? false);
+
+                const other = await Socket.connect(address, { tls: { pinnedCertificateSha256: '00'.repeat(32) } });
+                Assert.failed(other, {
+                    message: `cannot connect to device.local:7000: its certificate is not the one pinned (${'AB:'.repeat(31)}AB)`,
+                });
+                Assert.equal(other.untrustedBecause, 'Other');
+                Assert.true(opened[1]?.isDestroyed() ?? false);
+            });
+            Assert.has(world.told[0], { noDelay: false, tls: { checksCertificate: false, serverName: undefined } });
+        },
+    );
+
+    Test.case(
+        'answers TimedOut on the clock in effect, and tells a world still opening to stop',
+        { manualClock: true },
+        async function(testContext) {
+            const world = pretendSocket(function(_, options) {
+                return new Promise(function(resolve) {
+                    options.signal.addEventListener('abort', function() {
+                        resolve({ outcome: 'Failure', code: undefined, message: 'stopped' });
+                    });
+                });
+            });
+            await runWithSocket(world.socket, async function() {
+                const connecting = Socket.connect({ host: '192.0.2.1', port: 80 }, { timeoutInMilliseconds: 5_000 });
+                await testContext.clock.advanceAsynchronously(5_000);
+                Assert.failed(await connecting, { message: 'cannot connect to 192.0.2.1:80 in 5000 ms' });
+            });
+            Assert.true(world.told[0]?.signal.aborted ?? false);
+            Assert.equal(testContext.clock.pendingCount(), 0, 'connect lets its timer go');
+        },
+    );
+
+    Test.case(
+        'serves each stream its world hands over, and closes those still open when the server closes',
+        async function() {
+            const hearings: SocketAdapterHearingInterface[] = [];
+            let listenerClosed = false;
+            const world: SocketAdapterInterface = {
+                open: function() {
+                    throw new Error('this pretend world only listens');
+                },
+                listen: async function(_, __, hearing) {
+                    hearings.push(hearing);
+                    return {
+                        outcome: 'Success',
+                        listener: {
+                            address: { host: '127.0.0.1', port: 4_000 },
+                            close: async function() {
+                                listenerClosed = true;
+                            },
+                        },
+                    };
+                },
+            };
+            await runWithSocket(world, async function() {
+                const heard = Promise.withResolvers<string>();
+                const served = requireSuccessOutcome(
+                    await Socket.serveOnLoopback(async function(connection) {
+                        const line = await connection.readLine();
+                        heard.resolve(line.outcome === 'Success' && !line.ended ? line.line : 'nothing');
+                        // Held open, for the server's close to close.
+                    }),
+                );
+                Assert.equal(served.server.port, 4_000);
+                const accepted = pretendStream(['hello\n'], undefined);
+                Assert.exists(hearings[0]).eachStream(accepted.stream);
+                Assert.equal(await heard.promise, 'hello');
+                Assert.false(accepted.isDestroyed());
+                await served.server.close();
+                Assert.true(listenerClosed);
+                Assert.true(accepted.isDestroyed());
+            });
+        },
+    );
 });
 
 Test.group('serveAtPath', function() {
