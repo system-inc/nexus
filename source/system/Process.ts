@@ -1,7 +1,7 @@
 /*
  * This process: ending it, whether a module is the program it was started to run, whether another process is running,
- * and its environment variables. The process is a capability: exitProcessWithError, isProcessEntryPoint and
- * isProcessRunning are doors, each asking currentProcess(), the Process runWithProcess handed the work, or the entered
+ * its environment variables and its working directory. The process is a capability: exitProcessWithError,
+ * isProcessEntryPoint, isProcessRunning, processWorkingDirectory and changeProcessWorkingDirectory are doors, each asking currentProcess(), the Process runWithProcess handed the work, or the entered
  * environment's (see environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node
  * runs it, outside every run, so a test can run work that would
  * end the process, or ask after one, against a process of its own making.
@@ -29,6 +29,10 @@ export interface ProcessInterface {
     readonly environmentVariables: () => Readonly<DictionaryType<string | undefined>>;
     // Sets one of this process's environment variables, or removes it when value is undefined.
     readonly setEnvironmentVariable: (name: string, value: string | undefined) => void;
+    // The absolute directory this process reads a relative path from, which a program it starts begins in.
+    readonly workingDirectory: () => string;
+    // Moves this process to directory, which every later relative path is read from.
+    readonly changeWorkingDirectory: (directory: string) => void;
 }
 
 const processes = defineCapability<ProcessInterface>('Process', function(environment) {
@@ -102,4 +106,21 @@ export function isProcessEntryPoint(moduleUrl: string): boolean {
  */
 export function isProcessRunning(processIdentifier: number): boolean {
     return currentProcess().isRunning(processIdentifier);
+}
+
+/**
+ * The absolute directory the process in effect reads a relative path from, where code read `process.cwd()`, so a test
+ * or a simulation can hand in a process that stands somewhere else.
+ *
+ * @example
+ * Path.absolute(argument, processWorkingDirectory());
+ */
+export function processWorkingDirectory(): string {
+    return currentProcess().workingDirectory();
+}
+
+// Moves the process in effect to directory, where code called `process.chdir`. A program's entry does this once as it
+// starts, before anything reads a relative path.
+export function changeProcessWorkingDirectory(directory: string): void {
+    currentProcess().changeWorkingDirectory(directory);
 }

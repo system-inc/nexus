@@ -9,10 +9,12 @@ import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import {
+    changeProcessWorkingDirectory,
     currentProcess,
     isProcessEntryPoint,
     isProcessRunning,
     type ProcessInterface,
+    processWorkingDirectory,
     runWithProcess,
 } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
@@ -166,8 +168,15 @@ Test.group('runWithProcess', function() {
     // A process of the case's own making: one module its entry, two processes running, and variables of its own.
     function standInProcess(): ProcessInterface & { readonly variables: Map<string, string> } {
         const variables = new Map([['HOME', '/home/stand-in']]);
+        let workingDirectory = '/stand-in';
         return {
             variables,
+            workingDirectory: function() {
+                return workingDirectory;
+            },
+            changeWorkingDirectory: function(directory) {
+                workingDirectory = directory;
+            },
             exit: function(exitCode) {
                 throw new Error(`the stand-in would exit with ${String(exitCode)}`);
             },
@@ -212,6 +221,20 @@ Test.group('runWithProcess', function() {
         });
         Assert.equal(currentProcess(), NativeProcess);
         Assert.true(isProcessRunning(process.pid));
+    });
+
+    Test.case('reads and moves the working directory of the process in effect, and only that one', function() {
+        const standIn = standInProcess();
+        const before = process.cwd();
+
+        const answered = runWithProcess(standIn, function() {
+            const first = processWorkingDirectory();
+            changeProcessWorkingDirectory('/stand-in/elsewhere');
+            return { first, moved: processWorkingDirectory() };
+        });
+
+        Assert.equal(answered, { first: '/stand-in', moved: '/stand-in/elsewhere' });
+        Assert.equal(processWorkingDirectory(), before);
     });
 
     Test.case('a case sets a variable on the process in effect, and puts it back there', function(testContext) {
