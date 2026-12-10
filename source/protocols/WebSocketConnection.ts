@@ -99,11 +99,12 @@ export interface WebSocketConnectionInterface {
     readonly send: (message: string | Uint8Array) => Promise<WebSocketResultType>;
     /*
      * The closing handshake from this side: sends a close frame and waits for the peer's, hearing a receive already
-     * waiting take it or reading for it, messages that come first let go, then closes the connection. Answers Success
-     * when the peer answered, or why it didn't, the connection closed either way. Closing a connection already closed
-     * answers Success.
+     * waiting take it or reading for it, messages that come first let go, then closes the connection. Settles once the
+     * connection is closed, which it is however the handshake went, so it answers nothing: how it went is what every
+     * receive after answers, the end with the peer's close code, or why the peer's close didn't come. Closing a
+     * connection already closed does nothing more.
      */
-    readonly close: (options?: WebSocketCloseOptionsInterface) => Promise<WebSocketResultType>;
+    readonly close: (options?: WebSocketCloseOptionsInterface) => Promise<void>;
     // Closes the connection at once, with no closing handshake; a receive waiting answers Stopped.
     readonly terminate: () => void;
     // Whether messages may still be sent: no close frame has gone either way, and the connection hasn't failed.
@@ -412,12 +413,13 @@ export function openWebSocketConnection(
             // Encoded first, so a code or a reason that can't be sent is refused even on a connection already closed.
             encodeWebSocketClosePayload(code, reason);
             if(finished) {
-                return { outcome: 'Success' };
+                return;
             }
             if(!closeSent) {
                 await sendClose(code, reason);
+                // A close frame that couldn't be written is kept as the connection's failure, which closed it.
                 if(failure !== undefined) {
-                    return failure;
+                    return;
                 }
             }
             if(receiving) {
@@ -446,15 +448,15 @@ export function openWebSocketConnection(
                     receiving = false;
                 }
             }
-            if(peerClose !== undefined) {
-                return { outcome: 'Success' };
+            // A peer that never answered leaves its silence as the connection's failure, for a receive to answer.
+            if(peerClose === undefined) {
+                failWith(
+                    socketFailure(
+                        'TimedOut',
+                        `${options.addressWords} didn't answer the close in ${String(timeoutInMilliseconds)} ms`,
+                    ),
+                );
             }
-            return failWith(
-                socketFailure(
-                    'TimedOut',
-                    `${options.addressWords} didn't answer the close in ${String(timeoutInMilliseconds)} ms`,
-                ),
-            );
         },
         terminate: function() {
             if(!finished) {

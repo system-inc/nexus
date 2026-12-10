@@ -19,7 +19,6 @@ import {
 import type {
     WebSocketConnectionInterface,
     WebSocketReceiveResultType,
-    WebSocketResultType,
 } from '@nexus/source/protocols/WebSocketConnection';
 import {
     webSocketClientRequest,
@@ -297,7 +296,7 @@ Test.group('close', function() {
             const server = firstReceive();
             const served = await servedOnLoopback(testContext, server.eachConnection);
             const connection = await opened(testContext, urlOf(served));
-            Assert.equal(await connection.close({ code: 4000, reason: 'done' }), { outcome: 'Success' });
+            await connection.close({ code: 4000, reason: 'done' });
             Assert.equal(await server.received, {
                 outcome: 'Success',
                 ended: true,
@@ -307,15 +306,17 @@ Test.group('close', function() {
             Assert.false(connection.isOpen());
             Assert.has(await connection.receive(), { outcome: 'Success', ended: true, closeCode: 4000 });
             Assert.has(await connection.send('late'), { outcome: 'Failure', failure: 'Stopped' });
-            // Closing again answers the same.
-            Assert.equal(await connection.close(), { outcome: 'Success' });
+            // Closing again does nothing more, and the end the server's close carried stays the answer.
+            await connection.close();
+            Assert.has(await connection.receive(), { outcome: 'Success', ended: true, closeCode: 4000 });
         },
     );
 
     Test.case('hears the server close while a receive waits', async function(testContext) {
-        const serverClosed = Promise.withResolvers<WebSocketResultType>();
+        const serverClosed = Promise.withResolvers<WebSocketReceiveResultType>();
         const served = await servedOnLoopback(testContext, async function(connection) {
-            serverClosed.resolve(await connection.close({ code: 1001, reason: 'going away' }));
+            await connection.close({ code: 1001, reason: 'going away' });
+            serverClosed.resolve(await connection.receive());
         });
         const connection = await opened(testContext, urlOf(served));
         Assert.equal(await connection.receive(), {
@@ -324,19 +325,20 @@ Test.group('close', function() {
             closeCode: 1001,
             closeReason: 'going away',
         });
-        Assert.equal(await serverClosed.promise, { outcome: 'Success' });
+        // The client answered the close with its code, which the server's receive answers after the close.
+        Assert.has(await serverClosed.promise, { outcome: 'Success', ended: true, closeCode: 1001 });
     });
 
     Test.case('lets a receive already waiting take the peer close', async function(testContext) {
         const served = await servedOnLoopback(testContext, echo);
         const connection = await opened(testContext, urlOf(served));
         const waiting = connection.receive();
-        Assert.equal(await connection.close(), { outcome: 'Success' });
+        await connection.close();
         Assert.has(await waiting, { outcome: 'Success', ended: true, closeCode: 1000 });
     });
 
     Test.case(
-        'answers TimedOut when the peer never answers the close, and closes all the same',
+        'closes when the peer never answers the close, a receive after answering TimedOut',
         async function(testContext) {
             const release = Promise.withResolvers<void>();
             testContext.afterTest(function() {
@@ -347,11 +349,9 @@ Test.group('close', function() {
                 return release.promise;
             });
             const connection = await opened(testContext, urlOf(served));
-            Assert.has(await connection.close({ timeoutInMilliseconds: 100 }), {
-                outcome: 'Failure',
-                failure: 'TimedOut',
-            });
+            await connection.close({ timeoutInMilliseconds: 100 });
             Assert.false(connection.isOpen());
+            Assert.has(await connection.receive(), { outcome: 'Failure', failure: 'TimedOut' });
         },
     );
 });
@@ -585,7 +585,8 @@ Test.group('interoperability', function() {
             Assert.has(await connection.receive(), { message: { kind: 'Text', text: 'to ws ✓' } });
             Assert.succeeded(await connection.send(new Uint8Array([1, 2, 3])));
             Assert.has(await connection.receive(), { message: { kind: 'Binary', bytes: new Uint8Array([1, 2, 3]) } });
-            Assert.equal(await connection.close({ code: 4002 }), { outcome: 'Success' });
+            await connection.close({ code: 4002 });
+            Assert.has(await connection.receive(), { outcome: 'Success', ended: true, closeCode: 4002 });
             // ws's server chooses the first subprotocol offered.
             const chosen = requireSuccessOutcome(
                 await WebSocket.connect(`ws://127.0.0.1:${String(address.port)}/`, {
