@@ -15,7 +15,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess, Process } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
@@ -124,7 +124,7 @@ function programOptions(options: GitRunAsynchronousOptionsInterface): ProgramRun
         ...(options.ignoringInheritedRepository === true
             ? {
                   environment: Object.fromEntries(
-                      Object.entries(currentProcess().environmentVariables()).filter(function([name]) {
+                      Object.entries(Process.environmentVariables()).filter(function([name]) {
                           return !repositoryVariables.has(name);
                       }),
                   ),
@@ -260,7 +260,7 @@ export function runGitCommand(commandArguments: string[], directory?: string): G
  * Callers stamping a deploy should treat undefined as "cannot attribute this build".
  */
 export function getCurrentGitCommitSha(directory: string): string | undefined {
-    const environmentSha = currentProcess().environmentVariables().GITHUB_SHA;
+    const environmentSha = Process.environmentVariables().GITHUB_SHA;
     if(environmentSha && environmentSha.length > 0) {
         return environmentSha;
     }

@@ -14,7 +14,7 @@
 
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
-import { currentProcess } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import type { TestContext } from '@nexus/source/testing/Test';
 
 // Who a commit or a tag says wrote it.
@@ -62,7 +62,7 @@ export function gitSealedEnvironmentChanges(
     options: GitSealedEnvironmentOptionsInterface = {},
 ): DictionaryType<string | undefined> {
     const changes: DictionaryType<string | undefined> = {};
-    for(const name of Object.keys(options.inherited ?? currentProcess().environmentVariables())) {
+    for(const name of Object.keys(options.inherited ?? Process.environmentVariables())) {
         if(name.startsWith('GIT_')) {
             changes[name] = undefined;
         }

@@ -16,7 +16,7 @@ import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemR
 import { Path } from '@nexus/source/file-system/Path';
 import { NativeFile } from '@nexus/source/file-system/native/NativeFile';
 import { NativeFileDescriptor } from '@nexus/source/file-system/native/NativeFileDescriptor';
-import { currentProcess } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 import { ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
 import type {
     ProgramEnvironmentOptionsInterface,
@@ -33,7 +33,7 @@ import { type ClockTimerInterface, currentClockForWait } from '@nexus/source/tim
  * outside every run, with `environmentChanges` made over it.
  */
 export function programEnvironment(options: ProgramEnvironmentOptionsInterface): DictionaryType<string | undefined> {
-    const inherited = options.environment ?? currentProcess().environmentVariables();
+    const inherited = options.environment ?? Process.environmentVariables();
     if(options.environmentChanges === undefined) {
         return inherited;
     }

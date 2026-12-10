@@ -201,7 +201,7 @@ Test.group('runWithProcess', function() {
                 entry: Process.isEntryPoint('file:///stand-in/Entry.ts'),
                 imported: Process.isEntryPoint(import.meta.url),
                 running: [41, 42, 43].map(Process.isRunning),
-                home: currentProcess().environmentVariables().HOME,
+                home: Process.environmentVariables().HOME,
             };
         });
 

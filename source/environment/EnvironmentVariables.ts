@@ -15,7 +15,7 @@
  */
 
 // Dependencies - Nexus
-import { currentProcess } from '@nexus/source/system/Process';
+import { Process } from '@nexus/source/system/Process';
 
 // The variables a program runs with, by name.
 export type EnvironmentVariablesType = Readonly<Record<string, string | undefined>>;
@@ -127,7 +127,7 @@ let variablesAtEntry: EnvironmentVariablesType | undefined;
 
 // The variables the program had as it entered its environment, read the first time they are asked for.
 export function environmentVariablesAtEntry(): EnvironmentVariablesType {
-    variablesAtEntry ??= Object.freeze({ ...currentProcess().environmentVariables() });
+    variablesAtEntry ??= Object.freeze({ ...Process.environmentVariables() });
     return variablesAtEntry;
 }
 
