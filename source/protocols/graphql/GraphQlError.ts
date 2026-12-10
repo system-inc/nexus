@@ -18,7 +18,7 @@ export interface GraphQlErrorInterface {
      * `message`.
      *
      * Typed `unknown` rather than as the error data shape, and narrowed by
-     * `isBaseErrorData` at the point of use. That keeps this file free of any
+     * `isErrorData` at the point of use. That keeps this file free of any
      * dependency on the error vocabulary, and it is honest: a GraphQL response
      * can arrive from something that is not ours, in which case there is no
      * structured error in there at all.

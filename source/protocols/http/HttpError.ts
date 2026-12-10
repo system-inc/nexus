@@ -1,6 +1,6 @@
 // Dependencies - Nexus
-import { BaseErrorSerializer } from '@nexus/source/errors/BaseErrorSerializer';
-import type { BaseErrorDataInterface } from '@nexus/source/errors/types/BaseErrorData';
+import type { ErrorDataInterface } from '@nexus/source/errors/ErrorData';
+import { ErrorSerializer } from '@nexus/source/errors/ErrorSerializer';
 import { HttpHeaderContentType } from '@nexus/source/protocols/http/HttpHeaders';
 import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
 import { isMediaTypeJson, isMediaTypeText } from '@nexus/source/protocols/http/MediaType';
@@ -17,7 +17,7 @@ export class HttpError extends Error {
     readonly statusText: string;
 
     // The cause of this error.
-    override readonly cause?: BaseErrorDataInterface;
+    override readonly cause?: ErrorDataInterface;
 
     /*
      * The message is the server's own description of the failure when its body carried one, and the status text
@@ -28,7 +28,7 @@ export class HttpError extends Error {
         statusCode: number,
         statusText: string,
         headers: Record<string, string> = {},
-        cause?: BaseErrorDataInterface,
+        cause?: ErrorDataInterface,
         message?: string,
     ) {
         super(message ?? statusText);
@@ -82,7 +82,7 @@ export function httpErrorFromJson(response: Response, body: unknown): HttpError 
         response.status,
         response.statusText,
         headers,
-        new BaseErrorSerializer(body).toClientErrorData(),
+        new ErrorSerializer(body).toClientErrorData(),
         messageFromHttpErrorBody(body),
     );
 }
@@ -102,14 +102,14 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
         const responseText = await responseBodyText(response);
         const parsed = responseText === undefined ? undefined : decodeJson(responseText, 'the error response body');
         if(parsed?.outcome === 'Decoded') {
-            cause = new BaseErrorSerializer(parsed.value).error;
+            cause = new ErrorSerializer(parsed.value).error;
             message = messageFromHttpErrorBody(parsed.value);
         }
     }
     else if(isMediaTypeText(mediaType)) {
         const responseText = await responseBodyText(response);
         if(responseText !== undefined) {
-            cause = new BaseErrorSerializer(responseText).error;
+            cause = new ErrorSerializer(responseText).error;
         }
     }
 
