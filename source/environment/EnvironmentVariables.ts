@@ -9,7 +9,7 @@
  * - A Cloudflare Worker's, EnvironmentVariablesCloudflareWorkerAdapter.ts: the Worker's variables and secrets, as
  *   OpenNext copies them in on the isolate's first request. They are the same for every request it serves, so setting
  *   one is refused.
- * - A page's, EnvironmentVariablesBrowserAdapter.ts: none. A build writes a page's variables into the code where it
+ * - A page's, EnvironmentVariablesWebBrowserAdapter.ts: none. A build writes a page's variables into the code where it
  *   reads them by literal name, which a name asked at run time can't reach, so every name answers undefined and setting
  *   one is refused.
  * - A test's own, EnvironmentVariablesTestAdapter.ts: a dictionary the test hands in with runWithEnvironmentVariables.

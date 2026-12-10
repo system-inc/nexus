@@ -18,7 +18,7 @@ import type {
 // The page's variables: none.
 const pageVariables: EnvironmentVariablesType = Object.freeze({});
 
-export const EnvironmentVariablesBrowserAdapter: EnvironmentVariablesAdapterInterface = {
+export const EnvironmentVariablesWebBrowserAdapter: EnvironmentVariablesAdapterInterface = {
     get: function() {
         return undefined;
     },
@@ -27,7 +27,7 @@ export const EnvironmentVariablesBrowserAdapter: EnvironmentVariablesAdapterInte
     },
     set: function(name) {
         throw new Error(
-            `EnvironmentVariables.set('${name}') isn't in the Browser environment, where a page has no variables; ` +
+            `EnvironmentVariables.set('${name}') isn't in the WebBrowser environment, where a page has no variables; ` +
                 'hand work variables of its own with runWithEnvironmentVariables',
         );
     },

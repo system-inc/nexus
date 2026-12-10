@@ -4,7 +4,7 @@
  * zone runWithTimeZone handed the work, or the entered environment's (see environment/Environment.ts) outside every
  * run. Each world provides its own, in time-zone/:
  * - Node's, TimeZoneNativeAdapter.ts: the host's zone, right for a command line, whose reader owns the machine.
- * - A page's, TimeZoneBrowserAdapter.ts: the zone of the person reading it.
+ * - A page's, TimeZoneWebBrowserAdapter.ts: the zone of the person reading it.
  * - A Cloudflare Worker's, TimeZoneCloudflareWorkerAdapter.ts: UTC, until a request's work is run under its reader's.
  * - A fixed one, timeZoneFixedAdapter('America/Denver') in TimeZoneFixedAdapter.ts: the test environment's UTC, a
  *   server request's reader, or a test case's chosen zone.

@@ -4,8 +4,8 @@
  * none and the program's entry enters its environment as it starts.
  *
  * A bundler names a world by aliasing this module: Structure's Next configuration points a page's bundle at
- * BuildBrowserEnvironment.ts, a server bundle a Cloudflare Worker runs at BuildCloudflareWorkerEnvironment.ts, and any
- * other server bundle at BuildNodeEnvironment.ts. A bundle needs the build to name it, since the framework starts
+ * BuildWebBrowserEnvironment.ts, a server bundle a Cloudflare Worker runs at BuildCloudflareWorkerEnvironment.ts, and
+ * any other server bundle at BuildNodeEnvironment.ts. A bundle needs the build to name it, since the framework starts
  * isolates of its own, a worker process or thread or a Worker's isolate, that evaluate the bundle without running any
  * entry of the program's first.
  */

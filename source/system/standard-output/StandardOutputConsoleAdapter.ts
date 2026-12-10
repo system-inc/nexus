@@ -1,8 +1,8 @@
 /*
  * Standard output where the only way out is the console, a page's devtools or a Worker's log: the StandardOutput the
- * browser's and the Worker's environments hand in, beside StandardErrorConsoleAdapter.ts. Values go to console.log as
- * they are, so devtools keeps its expandable objects. Text has no stream to join, so a write without a line ends one of
- * its own; it is no terminal, and it has no window.
+ * WebBrowser and CloudflareWorker environments hand in, beside StandardErrorConsoleAdapter.ts. Values go to console.log
+ * as they are, so devtools keeps its expandable objects. Text has no stream to join, so a write without a line ends one
+ * of its own; it is no terminal, and it has no window.
  */
 
 // Dependencies - Nexus

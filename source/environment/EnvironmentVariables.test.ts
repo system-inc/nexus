@@ -17,10 +17,10 @@ import {
     environmentVariablesAtEntry,
     runWithEnvironmentVariables,
 } from '@nexus/source/environment/EnvironmentVariables';
-import { EnvironmentVariablesBrowserAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesBrowserAdapter';
 import { EnvironmentVariablesCloudflareWorkerAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesCloudflareWorkerAdapter';
 import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
 import { environmentVariablesTestAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesTestAdapter';
+import { EnvironmentVariablesWebBrowserAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesWebBrowserAdapter';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -87,8 +87,8 @@ Test.group('EnvironmentVariables', function() {
     );
 
     Test.case("a page's variables are none, whatever the process holds", function() {
-        Assert.equal(EnvironmentVariablesBrowserAdapter.get('PATH'), undefined);
-        Assert.equal(EnvironmentVariablesBrowserAdapter.all(), {});
+        Assert.equal(EnvironmentVariablesWebBrowserAdapter.get('PATH'), undefined);
+        Assert.equal(EnvironmentVariablesWebBrowserAdapter.all(), {});
     });
 
     Test.table(
@@ -101,8 +101,8 @@ Test.group('EnvironmentVariables', function() {
             },
             {
                 name: 'a page',
-                variables: EnvironmentVariablesBrowserAdapter,
-                refusal: /^EnvironmentVariables\.set\('NEXUS_FIXED_PROBE'\) isn't in the Browser environment/u,
+                variables: EnvironmentVariablesWebBrowserAdapter,
+                refusal: /^EnvironmentVariables\.set\('NEXUS_FIXED_PROBE'\) isn't in the WebBrowser environment/u,
             },
         ],
         function(testContext, row) {

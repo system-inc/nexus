@@ -11,10 +11,10 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 import { runWithClock } from '@nexus/source/time/Clock';
 import { currentTimeZone, runWithTimeZone, TimeZone } from '@nexus/source/time/TimeZone';
-import { TimeZoneBrowserAdapter } from '@nexus/source/time/time-zone/TimeZoneBrowserAdapter';
 import { TimeZoneCloudflareWorkerAdapter } from '@nexus/source/time/time-zone/TimeZoneCloudflareWorkerAdapter';
 import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 import { TimeZoneNativeAdapter } from '@nexus/source/time/time-zone/TimeZoneNativeAdapter';
+import { TimeZoneWebBrowserAdapter } from '@nexus/source/time/time-zone/TimeZoneWebBrowserAdapter';
 
 // A winter moment and a summer one, so daylight saving's two answers are each checked.
 const winter = new Date('2025-01-15T12:00:00Z');
@@ -41,9 +41,9 @@ Test.group('TimeZone', function() {
     });
 
     Test.group('adapters', function() {
-        Test.case("the native and browser adapters answer the host's zone, which a test pins to UTC", function() {
+        Test.case("the native and WebBrowser adapters answer the host's zone, which a test pins to UTC", function() {
             Assert.equal(TimeZoneNativeAdapter.current(), 'UTC');
-            Assert.equal(TimeZoneBrowserAdapter.current(), 'UTC');
+            Assert.equal(TimeZoneWebBrowserAdapter.current(), 'UTC');
         });
 
         Test.case("a Cloudflare Worker's answers UTC", function() {

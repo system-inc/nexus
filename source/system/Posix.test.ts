@@ -1,12 +1,13 @@
 /*
  * Holds the POSIX capability to asking the system it runs on: Node's binding answers this host's numbers, Posix answers
  * whatever POSIX numbering the work was handed, so a simulation can hold code to another system's numbers, and an
- * environment without POSIX, as a browser's, refuses by name rather than answer a number it doesn't have.
+ * environment without POSIX, the WebBrowser environment among them, refuses by name rather than answer a number it
+ * doesn't have.
  */
 
 // Dependencies - Nexus
 import { environmentHold } from '@nexus/source/environment/Environment';
-import { BrowserEnvironment } from '@nexus/source/environment/environments/BrowserEnvironment';
+import { WebBrowserEnvironment } from '@nexus/source/environment/environments/WebBrowserEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { PosixAdapterInterface } from '@nexus/source/system/Posix';
 import { Posix, runWithPosix } from '@nexus/source/system/Posix';
@@ -60,16 +61,16 @@ Test.group('Posix', function() {
         Assert.equal(Posix.signalNumber('SIGUSR1'), PosixNativeAdapter.signalNumber('SIGUSR1'));
     });
 
-    Test.case('refuses by name in an environment without POSIX, as a browser is', function() {
+    Test.case('refuses by name in an environment without POSIX, as the WebBrowser environment is', function() {
         const hold = environmentHold();
-        hold.enter(BrowserEnvironment);
+        hold.enter(WebBrowserEnvironment);
         Assert.throws(
             function() {
                 hold.answer('Posix', function(environment) {
                     return environment.posix;
                 });
             },
-            { message: /^Posix isn't in the Browser environment/u },
+            { message: /^Posix isn't in the WebBrowser environment/u },
         );
     });
 });

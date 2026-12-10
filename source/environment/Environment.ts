@@ -8,7 +8,7 @@
  * and each capability (capabilities/Capability.ts) answers from it from then on. A capability never chooses its own
  * adapter, since only a program's entry knows which world it runs in, Node, a browser or a Cloudflare Worker, and so a
  * capability loads wherever the code runs. The environments live in environments/: NodeEnvironment.ts,
- * BrowserEnvironment.ts, CloudflareWorkerEnvironment.ts and TestEnvironment.ts; importing EnterNodeEnvironment.ts
+ * WebBrowserEnvironment.ts, CloudflareWorkerEnvironment.ts and TestEnvironment.ts; importing EnterNodeEnvironment.ts
  * enters Node's, as a launcher's `--import` does. A bundle is entered by its build instead, which names its world
  * through BuildEnvironment.ts. Asked with nothing entered, a capability refuses, naming the program and the fix.
  *
@@ -46,7 +46,7 @@ import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import type { TimeZoneAdapterInterface } from '@nexus/source/time/TimeZone';
 
 // Which world an environment is, said in a refusal so a reader knows where the code ran.
-export type EnvironmentNameType = 'Node' | 'Browser' | 'CloudflareWorker' | 'Test';
+export type EnvironmentNameType = 'Node' | 'WebBrowser' | 'CloudflareWorker' | 'Test';
 
 /*
  * Every capability's adapter, one field per capability named for it. Every world has a clock, a random and a time zone,

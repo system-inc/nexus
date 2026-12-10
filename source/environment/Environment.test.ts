@@ -2,7 +2,7 @@
  * Checks the environment: entered once, the same one again doing nothing and a different one refused; overlays over
  * it, the innermost first, adding a capability it lacks; a capability it lacks refused by name; the native default
  * answered, and said once, while nothing is entered; the runWith functions working through the program's own; and that
- * the environment, the browser's and the Worker's load nothing built into Node.
+ * the environment, the WebBrowser environment and the CloudflareWorker environment load nothing built into Node.
  *
  * The cases enter environments into holds of their own, never the program's, which a test file has already entered
  * and which many test files share in one process.
@@ -12,10 +12,10 @@
 import { delay } from '@nexus/source/coordination/Delay';
 import type { EnvironmentHoldInterface, EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { enteredEnvironment, environmentHold, runWithEnvironment } from '@nexus/source/environment/Environment';
-import { BrowserEnvironment } from '@nexus/source/environment/environments/BrowserEnvironment';
 import { CloudflareWorkerEnvironment } from '@nexus/source/environment/environments/CloudflareWorkerEnvironment';
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { TestEnvironment, TestTimeZone } from '@nexus/source/environment/environments/TestEnvironment';
+import { WebBrowserEnvironment } from '@nexus/source/environment/environments/WebBrowserEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import {
@@ -55,14 +55,14 @@ interface ImportGraphRowInterface {
 }
 
 // The modules that load wherever the code runs, so nothing they load may load a module built into Node.
-const browserSafeModules: readonly ImportGraphRowInterface[] = [
+const webBrowserSafeModules: readonly ImportGraphRowInterface[] = [
     { name: 'the environment', module: 'source/environment/Environment.ts' },
-    { name: "the browser's environment", module: 'source/environment/environments/BrowserEnvironment.ts' },
+    { name: 'the WebBrowser environment', module: 'source/environment/environments/WebBrowserEnvironment.ts' },
     {
         name: "a Cloudflare Worker's environment",
         module: 'source/environment/environments/CloudflareWorkerEnvironment.ts',
     },
-    { name: "the world a page's build names", module: 'source/environment/BuildBrowserEnvironment.ts' },
+    { name: "the world a page's build names", module: 'source/environment/BuildWebBrowserEnvironment.ts' },
     {
         name: "the world a Cloudflare Worker's build names",
         module: 'source/environment/BuildCloudflareWorkerEnvironment.ts',
@@ -135,7 +135,7 @@ Test.group('Environment', function() {
 
         Assert.throws(
             function() {
-                hold.enter(BrowserEnvironment);
+                hold.enter(WebBrowserEnvironment);
             },
             {
                 message:
@@ -185,7 +185,7 @@ Test.group('Environment', function() {
 
     Test.case('adds a capability the entered environment lacks through an overlay', function(testContext) {
         const hold = caseHold();
-        hold.enter(BrowserEnvironment);
+        hold.enter(WebBrowserEnvironment);
         const program = testContext.fakeOf<ProgramAdapterInterface>('Program', {});
 
         const answered = hold.runWith({ program }, function() {
@@ -200,7 +200,7 @@ Test.group('Environment', function() {
     Test.table(
         'refuses a capability the entered environment lacks, naming the capability and the environment',
         [
-            { name: 'the browser', environment: BrowserEnvironment },
+            { name: 'the WebBrowser environment', environment: WebBrowserEnvironment },
             { name: 'a Cloudflare Worker', environment: CloudflareWorkerEnvironment },
         ],
         function(testContext, row) {
@@ -220,9 +220,9 @@ Test.group('Environment', function() {
         },
     );
 
-    Test.case("makes the browser's files when first asked, and answers the same ones after", function() {
+    Test.case("makes the WebBrowser environment's files when first asked, and answers the same ones after", function() {
         const hold = caseHold();
-        hold.enter(BrowserEnvironment);
+        hold.enter(WebBrowserEnvironment);
         const answerFileSystem = function(): unknown {
             return hold.answer('FileSystem', function(overlay) {
                 return overlay.fileSystem;
@@ -282,22 +282,26 @@ Test.group('Environment', function() {
         Assert.same(currentProgram(), NodeEnvironment.program);
     });
 
-    Test.table('reaches no module built into Node but the listed ones', browserSafeModules, function(testContext, row) {
-        const allowed = reasonsByPath(
-            testContext.readTestFile('EnvironmentNodeImports.json'),
-            'tests/EnvironmentNodeImports.json',
-        );
-        const unlisted = builtinImportsReachedFrom(nexusRoot, row.module).filter(function(builtinImport) {
-            return !allowed.has(builtinImport.module);
-        });
+    Test.table(
+        'reaches no module built into Node but the listed ones',
+        webBrowserSafeModules,
+        function(testContext, row) {
+            const allowed = reasonsByPath(
+                testContext.readTestFile('EnvironmentNodeImports.json'),
+                'tests/EnvironmentNodeImports.json',
+            );
+            const unlisted = builtinImportsReachedFrom(nexusRoot, row.module).filter(function(builtinImport) {
+                return !allowed.has(builtinImport.module);
+            });
 
-        Assert.empty(
-            unlisted.map(builtinImportText),
-            `${row.module} loads in a browser, so nothing it loads may load a module built into Node: a capability ` +
-                "imports only its implementation's interface, or the module goes on " +
-                'tests/EnvironmentNodeImports.json with the reason',
-        );
-    });
+            Assert.empty(
+                unlisted.map(builtinImportText),
+                `${row.module} loads in a browser, so nothing it loads may load a module built into Node: a capability ` +
+                    "imports only its implementation's interface, or the module goes on " +
+                    'tests/EnvironmentNodeImports.json with the reason',
+            );
+        },
+    );
 
     Test.case('lists only modules that still load one built into Node', function(testContext) {
         const allowed = reasonsByPath(
@@ -305,7 +309,7 @@ Test.group('Environment', function() {
             'tests/EnvironmentNodeImports.json',
         );
         const bound = new Set(
-            browserSafeModules.flatMap(function(row) {
+            webBrowserSafeModules.flatMap(function(row) {
                 return builtinImportsReachedFrom(nexusRoot, row.module).map(function(builtinImport) {
                     return builtinImport.module;
                 });
