@@ -106,12 +106,12 @@ export interface SocketConnectionInterface {
     readonly read: (options?: SocketReadOptionsInterface) => Promise<SocketBytesReadResultType>;
     /*
      * Exactly count bytes, a whole number no less than zero, waiting until all have arrived. The peer closing before the
-     * first answers the end; closing after some of them answers Interrupted.
+     * first answers the end; closing after some of them answers ClosedEarly.
      */
     readonly readBytes: (count: number, options?: SocketReadOptionsInterface) => Promise<SocketBytesReadResultType>;
     /*
      * One frame whose length the four bytes before it say, unsigned, in the byte order given: the frame's bytes, without
-     * the four. The end and Interrupted are as readBytes's.
+     * the four. The end and ClosedEarly are as readBytes's.
      */
     readonly readLengthPrefixed: (
         options: SocketLengthPrefixedReadOptionsInterface,
@@ -365,7 +365,7 @@ export function openSocketConnection(
      * Waits until take finds a frame among the held bytes, and answers it, or the end, or the failure. take is asked
      * again each time something arrives, told whether the peer has ended; it answers the frame's bytes, a failure of
      * the frame's own (TooLarge), or undefined to wait for more. The peer ending with bytes held that make no frame
-     * answers Interrupted. The read's own timeout passing answers TimedOut with the held bytes kept.
+     * answers ClosedEarly. The read's own timeout passing answers TimedOut with the held bytes kept.
      */
     async function waitFor(
         take: (peerHasEnded: boolean) => Uint8Array<ArrayBuffer> | SocketFailureInterface | undefined,
@@ -404,7 +404,7 @@ export function openSocketConnection(
                     }
                     return failWith(
                         socketFailure(
-                            'Interrupted',
+                            'ClosedEarly',
                             `the connection to ${addressWords} ended in the middle of a frame, ` +
                                 `${String(heldByteCount)} bytes into it`,
                         ),

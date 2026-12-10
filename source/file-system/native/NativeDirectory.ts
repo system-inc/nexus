@@ -96,7 +96,7 @@ export const NativeDirectory: FileSystemDirectoryInterface = {
             return { outcome: 'Success', prefix: Path.join(temporary.path, prefix) };
         }
         return fileSystemFailureOf({
-            failure: temporary.failure === 'Missing' || temporary.failure === 'Refused' ? temporary.failure : 'Other',
+            failure: temporary.failure === 'NotFound' || temporary.failure === 'Sealed' ? temporary.failure : 'Other',
             code: temporary.code,
             operation: 'CreateTemporary',
             path: prefix,
@@ -173,12 +173,17 @@ export const NativeDirectory: FileSystemDirectoryInterface = {
                     entries: listSkipping(path, new Set(options.skipDirectoriesNamed)).sort(byEntryName),
                 };
             }
+            // cohere-disable-next-line nexus/correctness-require-working-directory -- node:fs resolves a relative path against the machine's own working directory, so the root it lists from is read from the same place
             const root = recursive && path !== '' ? Path.absolute(path, process.cwd()) : path;
             const entries = NodeFileSystem.readdirSync(path, { withFileTypes: true, recursive }).map(
                 function(entry): DirectoryEntryInterface {
                     return {
                         name: recursive
-                            ? Path.relative(Path.absolute(Path.join(entry.parentPath, entry.name), process.cwd()), root)
+                            ? Path.relative(
+                                  // cohere-disable-next-line nexus/correctness-require-working-directory -- node:fs answered this entry's parent against the machine's own working directory
+                                  Path.absolute(Path.join(entry.parentPath, entry.name), process.cwd()),
+                                  root,
+                              )
                             : entry.name,
                         type: kindOfEntry(entry),
                     };

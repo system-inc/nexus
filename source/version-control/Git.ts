@@ -345,7 +345,7 @@ export function getChangedFiles(root: string): string[] {
         // than only at the root is the whole fix: each submodule declares its own children, and
         // nothing but recursion finds a submodule two levels down.
         const gitModules = File.readText(Path.join(directory || '.', '.gitmodules'));
-        if(gitModules.outcome === 'Failure' && gitModules.failure === 'Missing') {
+        if(gitModules.outcome === 'Failure' && gitModules.failure === 'NotFound') {
             return;
         }
         Assert.succeeded(gitModules, 'a .gitmodules git keeps in a checkout this process reads is readable to it');

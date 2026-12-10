@@ -2,7 +2,7 @@
  * The test's seal on the file system, as a file system: fileSystemScopedAdapter(inner, policy) answers every call from inner,
  * after holding each path the call names to the directories the policy allows. A path inside goes ahead. A path outside
  * is told to the policy's record as a line, "would refuse: read outside the project: ~/.gitconfig (File.readText,
- * modules/x/Y.ts:12)"; in report mode the call then goes ahead, and in refusal mode it answers a Refused failure without
+ * modules/x/Y.ts:12)"; in report mode the call then goes ahead, and in refusal mode it answers a Sealed failure without
  * reaching inner at all.
  *
  * Paths are compared by their real paths, which inner resolves, against the real paths of the roots, read again at each
@@ -123,7 +123,7 @@ const outsideWords: Readonly<Record<FileSystemAccessType, string>> = {
  * The check a scoped file system makes before it hands a call on. A Read compares the path's real path against the read
  * roots, and a Write the real path of the deepest directory of it that exists, with the rest joined on, against the
  * write roots. A path inside answers undefined. A path outside is told to the policy; in report mode the call goes ahead
- * (undefined), and in refusal mode it answers the Refused failure the call returns. functionName names the capability's
+ * (undefined), and in refusal mode it answers the Sealed failure the call returns. functionName names the capability's
  * function for the line, as 'File.readText'; operation is what the call does, as Read, which the failure's message says
  * as 'read'.
  */
@@ -151,7 +151,7 @@ function scopeRefusal(
     }
     policy.record(`refused: ${accessWord} ${outsideWords[access]}: ${where}`);
     return fileSystemFailureOf({
-        failure: 'Refused',
+        failure: 'Sealed',
         code: undefined,
         operation,
         path,

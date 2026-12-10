@@ -11,12 +11,23 @@ import type {
     ProgramResultType,
     ProgramRunOptionsInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { failureKindFromSystemNameAmong } from '@nexus/source/system/SystemFailure';
 
 // `execFileSync`'s own bound on each captured stream.
 export const DefaultMaximumOutputBytes = 1024 * 1024;
 
 // The most characters of the program's last line of standard error a failure's message carries.
 const messageDetailLength = 300;
+
+// The kinds of the shared dictionary a start's code may say; any other reads as Other.
+const programKindsFromSystem = [
+    'NotFound',
+    'AccessDenied',
+    'NotPermitted',
+    'ArgumentsTooLong',
+    'NotExecutable',
+    'TooManyOpen',
+] as const satisfies readonly ProgramFailureKindType[];
 
 // The options every call checks and a run's answer reads: where it ran, its bounds, its stops and its exit codes.
 type ProgramAnswerOptionsType = Pick<
@@ -109,15 +120,7 @@ function startFailureKind(code: string, directory: string | undefined): ProgramF
     if((code === 'ENOENT' || code === 'ENOTDIR') && directory !== undefined && !isDirectory(directory)) {
         return 'DirectoryNotFound';
     }
-    switch(code) {
-        case 'ENOENT':
-            return 'NotFound';
-        case 'EACCES':
-        case 'EPERM':
-            return 'NotPermitted';
-        default:
-            return 'Other';
-    }
+    return failureKindFromSystemNameAmong(code, programKindsFromSystem);
 }
 
 // The program's last line of standard error that holds anything, cut to a length a message can carry.
@@ -147,8 +150,15 @@ function failureMessage(
             return `cannot run ${command}: no such program`;
         case 'DirectoryNotFound':
             return `cannot run ${command} in ${String(options.directory)}: no such directory`;
+        case 'AccessDenied':
         case 'NotPermitted':
             return `cannot run ${command}: permission denied`;
+        case 'ArgumentsTooLong':
+            return `cannot run ${command}: its arguments are longer than the system allows`;
+        case 'NotExecutable':
+            return `cannot run ${command}: it is not a program the system can run`;
+        case 'TooManyOpen':
+            return `cannot run ${command}: this process has too many files open`;
         case 'FileNotOpened':
             return `cannot run ${command}: ${details.fileMessage ?? `a file its streams go through could not be opened (${String(details.code)})`}`;
         case 'ExitedWithCode': {

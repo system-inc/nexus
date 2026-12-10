@@ -4,7 +4,7 @@
  * browser's file system follows.
  *
  * Each operation it supports answers as the machine's own disk does for the same call: the same success, and the same
- * failure kind, code and message, as Missing with `ENOENT` for a path not there, NotDirectory with `ENOTDIR` for a
+ * failure kind, code and message, as NotFound with `ENOENT` for a path not there, NotDirectory with `ENOTDIR` for a
  * directory's operation given a file. Paths are absolute from its root, /; a relative path is taken from the root.
  * Created files and directories take the mode a process with the usual umask, 022, would give them.
  *

@@ -23,16 +23,26 @@ Test.group('FileSystemResult', function() {
     Test.table(
         'reads the kind from the code, never the message',
         [
-            { name: 'ENOENT', failure: 'Missing', words: 'no such file' },
-            { name: 'ENOTDIR', failure: 'Missing', words: 'no such file' },
-            { name: 'EACCES', failure: 'NotPermitted', words: 'permission denied' },
+            { name: 'ENOENT', failure: 'NotFound', words: 'no such file' },
+            { name: 'ENOTDIR', failure: 'NotFound', words: 'no such file' },
+            { name: 'EACCES', failure: 'AccessDenied', words: 'permission denied' },
             { name: 'EPERM', failure: 'NotPermitted', words: 'permission denied' },
             { name: 'EISDIR', failure: 'IsDirectory', words: 'is a directory' },
             { name: 'ERR_FS_EISDIR', failure: 'IsDirectory', words: 'is a directory' },
             { name: 'EEXIST', failure: 'AlreadyExists', words: 'already exists' },
             { name: 'ENOTEMPTY', failure: 'NotEmpty', words: 'not empty' },
-            { name: 'ELOOP', failure: 'Other', words: 'failed (ELOOP)' },
-            { name: 'EXDEV', failure: 'Other', words: 'failed (EXDEV)' },
+            { name: 'ENOSPC', failure: 'DiskFull', words: 'no space left on the volume' },
+            { name: 'EDQUOT', failure: 'QuotaExceeded', words: 'the disk quota is spent' },
+            { name: 'EROFS', failure: 'ReadOnly', words: 'the volume is read-only' },
+            { name: 'ENAMETOOLONG', failure: 'NameTooLong', words: 'the name is too long' },
+            { name: 'ELOOP', failure: 'LinkLoop', words: 'its symbolic links go around in a loop' },
+            { name: 'EXDEV', failure: 'CrossesDevices', words: 'it would cross from one volume to another' },
+            { name: 'EMFILE', failure: 'TooManyOpen', words: 'this process has too many files open' },
+            { name: 'ENFILE', failure: 'TooManyOpenInSystem', words: 'the system has too many files open' },
+            { name: 'EIO', failure: 'DeviceFailed', words: 'the disk failed to read or write' },
+            { name: 'EBUSY', failure: 'Busy', words: 'it is busy' },
+            { name: 'EINVAL', failure: 'Other', words: 'failed (EINVAL)' },
+            { name: 'ECONNREFUSED', failure: 'Other', words: 'failed (ECONNREFUSED)' },
         ] satisfies readonly CodeRowInterface[],
         function(testContext, row) {
             Assert.equal(fileSystemFailure(systemError(row.name), 'Read', '/a/b'), {
@@ -96,7 +106,7 @@ Test.group('FileSystemResult', function() {
         );
         Assert.has(
             fileSystemFailureOf({
-                failure: 'Refused',
+                failure: 'Sealed',
                 code: undefined,
                 operation: 'Read',
                 path: '/a',
@@ -111,6 +121,6 @@ Test.group('FileSystemResult', function() {
             fileSystemFailureCause(fileSystemFailure(systemError('ENOENT'), 'Read', '/home/someone/a')),
             'no such file',
         );
-        Assert.equal(fileSystemFailureCause(fileSystemFailure(systemError('ELOOP'), 'Read', '/a')), 'failed (ELOOP)');
+        Assert.equal(fileSystemFailureCause(fileSystemFailure(systemError('EINVAL'), 'Read', '/a')), 'failed (EINVAL)');
     });
 });

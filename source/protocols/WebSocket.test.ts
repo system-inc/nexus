@@ -391,24 +391,24 @@ Test.group('control frames', function() {
 });
 
 Test.group('failures', function() {
-    Test.case('answers Interrupted for a peer that drops in the middle of a frame', async function(testContext) {
+    Test.case('answers ClosedEarly for a peer that drops in the middle of a frame', async function(testContext) {
         const server = firstReceive();
         const served = await servedOnLoopback(testContext, server.eachConnection);
         const client = await handWrittenClient(testContext, served.port);
         const frame = handFrame({ final: true, opcode: 'Text', payload: utf8ToBytes('cut short') });
         requireSuccessOutcome(await client.write(frame.subarray(0, 5)));
         client.close();
-        Assert.has(await server.received, { outcome: 'Failure', failure: 'Interrupted' });
+        Assert.has(await server.received, { outcome: 'Failure', failure: 'ClosedEarly' });
     });
 
     Test.case(
-        'answers Interrupted for a peer that closes the connection without a close frame',
+        'answers ClosedEarly for a peer that closes the connection without a close frame',
         async function(testContext) {
             const server = firstReceive();
             const served = await servedOnLoopback(testContext, server.eachConnection);
             const client = await handWrittenClient(testContext, served.port);
             client.close();
-            Assert.has(await server.received, { outcome: 'Failure', failure: 'Interrupted' });
+            Assert.has(await server.received, { outcome: 'Failure', failure: 'ClosedEarly' });
         },
     );
 

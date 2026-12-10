@@ -64,12 +64,12 @@ Test.group('Directory', function() {
             });
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.equal(Directory.list(path), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot list ${path}: no such file`,
                 path,
                 code: 'ENOENT',
@@ -276,7 +276,7 @@ Test.group('Directory', function() {
             });
         });
 
-        Test.case('fails Missing for a directory that is not there', function(testContext) {
+        Test.case('fails NotFound for a directory that is not there', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(Directory.list(path, { recursive: true, skipDirectoriesNamed: ['node_modules'] }), {
@@ -310,14 +310,14 @@ Test.group('Directory', function() {
             Assert.equal(File.readText(Path.join(from, 'README.md')), { outcome: 'Success', text: 'fixture\n' });
         });
 
-        Test.case('fails Missing for no source, and NotDirectory for a file as the source', function(testContext) {
+        Test.case('fails NotFound for no source, and NotDirectory for a file as the source', function(testContext) {
             const root = testContext.temporaryDirectory();
             const file = Path.join(root, 'Plain.txt');
             writeText(file, 'text');
             const absent = Path.join(root, 'Absent');
             const to = Path.join(root, 'To');
 
-            Assert.has(Directory.copy(absent, to), { outcome: 'Failure', failure: 'Missing' });
+            Assert.has(Directory.copy(absent, to), { outcome: 'Failure', failure: 'NotFound' });
             Assert.equal(Directory.copy(file, to), {
                 outcome: 'Failure',
                 failure: 'NotDirectory',
@@ -343,12 +343,12 @@ Test.group('Directory', function() {
             Assert.equal(Directory.list(first.path), { outcome: 'Success', entries: [] });
         });
 
-        Test.case('fails Missing when the directory the prefix names is not there', function(testContext) {
+        Test.case('fails NotFound when the directory the prefix names is not there', function(testContext) {
             const prefix = Path.join(testContext.temporaryDirectory(), 'Absent', 'work-');
 
             Assert.equal(Directory.createTemporary(prefix), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot create a temporary directory at ${prefix}: no such file`,
                 path: prefix,
                 code: 'ENOENT',
@@ -379,7 +379,7 @@ Test.group('Directory', function() {
 
             Assert.equal(Directory.createTemporary('work-'), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot create a temporary directory at work-: cannot resolve the temporary directory ${absent}: no such file`,
                 path: 'work-',
                 code: 'ENOENT',

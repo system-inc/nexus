@@ -1004,6 +1004,7 @@ interface WindowsEnvironmentInterface {
 }
 
 // The answer to a call made while the process stands in the environment's directories, put back after.
+/* cohere-disable nexus/correctness-require-environment-variable -- Node's own path.win32 reads the real process's environment, so the stand-in has to replace that object itself */
 function answerInWindowsEnvironment(environment: WindowsEnvironmentInterface, work: () => unknown): string {
     const processDirectory = Object.getOwnPropertyDescriptor(process, 'cwd');
     const processEnvironment = process.env;
@@ -1033,6 +1034,7 @@ function answerInWindowsEnvironment(environment: WindowsEnvironmentInterface, wo
         }
     }
 }
+/* cohere-enable nexus/correctness-require-environment-variable -- the stand-in above ends here */
 
 /*
  * Node's answer to a win32 call made in several environments, or undefined when it moves between them, which means

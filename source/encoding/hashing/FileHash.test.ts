@@ -34,7 +34,7 @@ Test.case("a file that can't be read answers the file system's failure", async f
     const directory = testContext.temporaryDirectory();
     const missing = await FileHash.hash(Path.join(directory, 'absent'));
     Assert.failed(missing, { message: /no such file/ });
-    Assert.equal(missing.failure, 'Missing');
+    Assert.equal(missing.failure, 'NotFound');
 
     const isDirectory = await FileHash.hash(directory);
     Assert.failed(isDirectory);
@@ -42,7 +42,7 @@ Test.case("a file that can't be read answers the file system's failure", async f
 });
 
 Test.case('a file hash refuses a length it cannot give before it reads anything', async function(testContext) {
-    // The path is missing, so a refusal that waited for the read would answer Missing instead of throwing.
+    // The path is missing, so a refusal that waited for the read would answer NotFound instead of throwing.
     const missingPath = Path.join(testContext.temporaryDirectory(), 'absent');
     await Assert.rejects(FileHash.hash(missingPath, { lengthInCharacters: 65 }), { name: 'RangeError' });
 });

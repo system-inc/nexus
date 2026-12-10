@@ -8,6 +8,7 @@ import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { Clock } from '@nexus/source/time/Clock';
 
 // The verb understood by the release-pinned peer credential executable.
 const peerUidHelperWords: readonly string[] = ['peer-uid'];
@@ -76,7 +77,7 @@ export function readUnixPeerIdentity(helper: string, connection: NodeNet.Socket)
                 helperProcess.kill('SIGKILL');
             }
         };
-        const deadline = setTimeout(function() {
+        const deadline = Clock.schedule(function() {
             late = true;
             kill();
             helperProcess.stdout?.destroy();
@@ -95,11 +96,11 @@ export function readUnixPeerIdentity(helper: string, connection: NodeNet.Socket)
             said = `${said}${bytesToUtf8(chunk)}`.slice(-saidCharacters);
         });
         helperProcess.once('error', function(error) {
-            clearTimeout(deadline);
+            deadline.cancel();
             resolve({ outcome: 'Failure', message: `the peer's uid helper doesn't start: ${errorMessage(error)}` });
         });
         helperProcess.once('close', function(code) {
-            clearTimeout(deadline);
+            deadline.cancel();
             const words = said.trim() === '' ? '' : `: ${encodeJson(said.trim())}`;
             if(late) {
                 resolve({

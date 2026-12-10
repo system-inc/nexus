@@ -14,7 +14,7 @@ import type { CheckableType } from '@nexus/source/validation/Guard';
  */
 export type JsonFileReadOutcomeType<ValueType = unknown> =
     | { outcome: 'Decoded'; value: ValueType }
-    // Missing, a directory, or permission denied.
+    // NotFound, a directory, or permission denied.
     | { outcome: 'Unreadable'; message: string }
     // Read, but not valid JSON.
     | { outcome: 'Invalid'; message: string };

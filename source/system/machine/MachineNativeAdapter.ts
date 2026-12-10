@@ -91,9 +91,8 @@ export const MachineNativeAdapter: MachineAdapterInterface = {
             // Resolving an absolute path only normalizes it, so the named path keeps its links, as homeDirectory's does.
             return { outcome: 'Success', path: resolved.realPath, namedPath: Path.absolute('.', temporary) };
         }
-        const failure = resolved.failure === 'Missing' || resolved.failure === 'Refused' ? resolved.failure : 'Other';
         return machineFailure(
-            failure,
+            resolved.failure === 'NotFound' || resolved.failure === 'Sealed' ? resolved.failure : 'Other',
             `cannot resolve the temporary directory ${temporary}: ${fileSystemFailureCause(resolved)}`,
             resolved.code,
         );

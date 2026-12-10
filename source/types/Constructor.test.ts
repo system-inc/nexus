@@ -338,7 +338,7 @@ Test.group('Constructor', function() {
             Test.case('objects', function() {
                 Assert.equal(isConstructor({}), false);
                 Assert.equal(isConstructor([]), false);
-                Assert.equal(isConstructor(new Date()), false);
+                Assert.equal(isConstructor(new Date(0)), false);
                 Assert.equal(isConstructor(/test/), false);
                 Assert.equal(isConstructor(new Map()), false);
                 Assert.equal(isConstructor(new Set()), false);

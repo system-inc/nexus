@@ -86,7 +86,7 @@ Test.group('openWriter', function() {
 
         Assert.equal(FileStream.openWriter(path, { append: true }), {
             outcome: 'Failure',
-            failure: 'Missing',
+            failure: 'NotFound',
             message: `cannot append to ${path}: no such file`,
             path,
             code: 'ENOENT',
@@ -123,8 +123,8 @@ Test.group('openWriter', function() {
 
             Assert.equal(await opened.writer.close(), {
                 outcome: 'Failure',
-                failure: 'Other',
-                message: `cannot write ${path}: failed (EIO)`,
+                failure: 'DeviceFailed',
+                message: `cannot write ${path}: the disk failed to read or write`,
                 path,
                 code: 'EIO',
             });
@@ -209,7 +209,7 @@ Test.group('readInPieces', function() {
         Assert.empty(pieces);
     });
 
-    Test.case('fails Missing for a path with nothing at it, handing over nothing', async function(testContext) {
+    Test.case('fails NotFound for a path with nothing at it, handing over nothing', async function(testContext) {
         const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
         const eachPiece = testContext.fake(function(): undefined {
             // Nothing is read, so nothing is handed over, and the fake answers as a piece's handler that waits on nothing.
@@ -218,7 +218,7 @@ Test.group('readInPieces', function() {
 
         Assert.equal(await FileStream.readInPieces(path, eachPiece), {
             outcome: 'Failure',
-            failure: 'Missing',
+            failure: 'NotFound',
             message: `cannot read ${path}: no such file`,
             path,
             code: 'ENOENT',
@@ -308,7 +308,7 @@ Test.group('readLines', function() {
         Assert.equal(lines, ['grüße', 'welt']);
     });
 
-    Test.case('fails Missing for a path with nothing at it', async function(testContext) {
+    Test.case('fails NotFound for a path with nothing at it', async function(testContext) {
         const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
 
         Assert.failed(
@@ -450,7 +450,7 @@ Test.group('openReader', function() {
         );
     });
 
-    Test.case('fails Missing for a path with nothing at it', function(testContext) {
+    Test.case('fails NotFound for a path with nothing at it', function(testContext) {
         const path = Path.join(testContext.temporaryDirectory(), 'Absent.bin');
 
         Assert.failed(FileStream.openReader(path), { message: `cannot read ${path}: no such file` });

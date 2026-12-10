@@ -276,7 +276,7 @@ Test.group('EnumLike', function() {
             });
 
             Test.case('built-in objects with prototypes', function() {
-                Assert.equal(isEnumLike(new Date()), false);
+                Assert.equal(isEnumLike(new Date(0)), false);
                 Assert.equal(isEnumLike(/test/), false);
                 Assert.equal(isEnumLike(new Error('test')), false);
                 Assert.equal(isEnumLike(new Map()), false);

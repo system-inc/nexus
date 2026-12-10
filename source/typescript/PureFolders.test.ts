@@ -46,8 +46,7 @@ const pureFolders = [
 /*
  * The pure modules in folders that also hold capability modules: the file system's path arithmetic, and the files of
  * time that reach no capability. The rest of time reads the clock in effect, for "3 hours ago" or a default of now, or
- * loads a module that does, and StopWatch reads performance.now itself, which reaches outside the program though no
- * import shows it.
+ * loads a module that does.
  */
 const pureFiles = [
     'source/file-system/Path.ts',

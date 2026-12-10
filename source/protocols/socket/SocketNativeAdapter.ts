@@ -14,7 +14,8 @@ import * as NodeTls from 'node:tls';
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
-import { BugError, reportIfBug } from '@nexus/source/errors/Bug';
+import { BugError } from '@nexus/source/errors/Bug';
+import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
@@ -174,11 +175,11 @@ function connectWithin(
 // The failure a file system failure met while serving at a path means, in the file system's own words.
 function serveFailureOfFile(fileFailure: FileSystemFailureInterface): SocketFailureInterface {
     const failure =
-        fileFailure.failure === 'NotPermitted'
-            ? 'NotPermitted'
-            : fileFailure.failure === 'Missing'
-              ? 'NotFound'
-              : 'Other';
+        fileFailure.failure === 'AccessDenied' ||
+        fileFailure.failure === 'NotPermitted' ||
+        fileFailure.failure === 'NotFound'
+            ? fileFailure.failure
+            : 'Other';
     return socketFailure(failure, fileFailure.message, { code: fileFailure.code });
 }
 
@@ -394,7 +395,7 @@ export const SocketNativeAdapter: SocketAdapterInterface = {
                 return serveFailureOfFile(removed);
             }
         }
-        else if(there.failure !== 'Missing') {
+        else if(there.failure !== 'NotFound') {
             return serveFailureOfFile(there);
         }
         // Another server that clears the same stale file and listens first makes this listen fail InUse.

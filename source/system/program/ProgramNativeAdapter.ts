@@ -14,7 +14,7 @@ import * as NodeChildProcess from 'node:child_process';
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { reportIfBug } from '@nexus/source/errors/Bug';
+import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';

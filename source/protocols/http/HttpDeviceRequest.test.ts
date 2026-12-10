@@ -209,11 +209,11 @@ Test.group('requestDeviceText', function() {
 
     Test.case('answers TimedOut for a server that never answers, within the deadline', async function(testContext) {
         const port = await silentServer(testContext);
-        const startedAt = Date.now();
+        const startedAt = Clock.elapsedInMilliseconds();
         const answer = await requestDeviceText(`http://127.0.0.1:${String(port)}/`, { timeoutInMilliseconds: 100 });
         Assert.failed(answer, { message: `http://127.0.0.1:${String(port)} didn't answer in full in time` });
         Assert.equal(answer.failure, 'TimedOut');
-        Assert.true(Date.now() - startedAt < 1_500);
+        Assert.true(Clock.elapsedInMilliseconds() - startedAt < 1_500);
     });
 
     Test.case('answers TimedOut when the TLS handshake takes the whole deadline', async function(testContext) {

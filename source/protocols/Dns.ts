@@ -21,6 +21,7 @@ import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { failureKindFromSystemNameAmong } from '@nexus/source/system/SystemFailure';
 import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 export type DnsAddressFamilyType = 'IpV4' | 'IpV6';
@@ -51,14 +52,19 @@ export interface DnsResolveOptionsInterface {
 
 /*
  * Why a lookup or a resolve failed, as a closed set:
- * - NotFound: no address has the name (`ENOTFOUND`, `EAI_NONAME`, `ENODATA`).
- * - Unreachable: the name couldn't be looked up just now, as with no network or a resolver that didn't answer
- *   (`EAI_AGAIN`, `ESERVFAIL`, `ECONNREFUSED`, `EREFUSED`, `ETIMEOUT`).
- * - TimedOut: timeoutInMilliseconds passed first.
+ * - NotFound: no host has the name (`ENOTFOUND`, `EAI_NONAME`).
+ * - NoAddress: the name exists, but has no address of the family asked for, or none at all (`ENODATA`, `EAI_NODATA`,
+ *   or an answer that holds no address).
+ * - TryAgain: the name couldn't be looked up just now, for a reason the resolver didn't say, as with no network
+ *   (`EAI_AGAIN`).
+ * - Unreachable: the DNS server failed or refused the query (`ESERVFAIL`, `ECONNREFUSED`, `EREFUSED`).
+ * - TimedOut: timeoutInMilliseconds passed first, or the DNS servers didn't answer within the resolver's own limit
+ *   (`ETIMEOUT`).
  * - Stopped: the caller's stop was aborted first, or the queries were cancelled (`ECANCELLED`).
  * - Other: any other code, named in the message and in code.
  */
-export type DnsFailureKindType = 'NotFound' | 'Unreachable' | 'TimedOut' | 'Stopped' | 'Other';
+export type DnsFailureKindType =
+    'NotFound' | 'NoAddress' | 'TryAgain' | 'Unreachable' | 'TimedOut' | 'Stopped' | 'Other';
 
 export interface DnsFailureInterface {
     readonly outcome: 'Failure';
@@ -85,7 +91,7 @@ export interface DnsAdapterInterface {
     /**
      * The addresses the DNS servers give a name, at least one, asked for its IPv4 (`A`) and IPv6 (`AAAA`) records at once
      * unless a family is given. Both asked, either answering any address is a success; with neither, the failure is
-     * the more telling of the two, a name both say has no address being NotFound, and the message says each.
+     * the more telling of the two, a name both say has no address being NoAddress, and the message says each.
      *
      * @example
      * const resolved = await Dns.resolve('seed.example.org.', { timeoutInMilliseconds: 5_000 });
@@ -117,27 +123,51 @@ export interface DnsBindingsInterface {
     readonly openResolver: () => DnsSystemResolverInterface;
 }
 
-// The codes each kind other than Other is said in, with their words.
-const kindOfCode: Readonly<Partial<Record<string, { readonly failure: DnsFailureKindType; readonly words: string }>>> =
-    {
-        ENOTFOUND: { failure: 'NotFound', words: 'no such host' },
-        EAI_NONAME: { failure: 'NotFound', words: 'no such host' },
-        ENODATA: { failure: 'NotFound', words: 'no address of the family asked for' },
-        EAI_AGAIN: { failure: 'Unreachable', words: 'the name could not be looked up just now' },
-        ESERVFAIL: { failure: 'Unreachable', words: 'the resolver failed' },
-        ECONNREFUSED: { failure: 'Unreachable', words: 'the resolver refused' },
-        EREFUSED: { failure: 'Unreachable', words: 'the DNS server refused' },
-        ETIMEOUT: { failure: 'Unreachable', words: 'the DNS servers did not answer' },
-        ECANCELLED: { failure: 'Stopped', words: 'the query was cancelled' },
-    };
+// The kinds of the shared dictionary a lookup's code may say, as `ENOTFOUND` says NotFound; any other reads as Other.
+const dnsKindsFromSystem = [
+    'NotFound',
+    'NoAddress',
+    'TryAgain',
+    'Unreachable',
+    'TimedOut',
+] as const satisfies readonly DnsFailureKindType[];
 
-// How sure a failure is that the name has no address, least first, so the more telling of two is the less sure.
+/*
+ * The codes a lookup reads its own way, before the shared dictionary: the resolver spells its refusal `ECONNREFUSED`,
+ * as a socket spells nothing listening, but here it means the resolver turned the query away, and `ECANCELLED` is this
+ * call cancelling its own queries. A map rather than an object, so a code such as `constructor` reads nothing from a
+ * prototype.
+ */
+const dnsKindOfCode: ReadonlyMap<string, DnsFailureKindType> = new Map<string, DnsFailureKindType>([
+    ['ECONNREFUSED', 'Unreachable'],
+    ['ECANCELLED', 'Stopped'],
+]);
+
+// The words each code a lookup knows is said in; any other code is named as it is.
+const codeWords: ReadonlyMap<string, string> = new Map([
+    ['ENOTFOUND', 'no such host'],
+    ['EAI_NONAME', 'no such host'],
+    ['ENODATA', 'no address of the family asked for'],
+    ['EAI_AGAIN', 'the name could not be looked up just now'],
+    ['ESERVFAIL', 'the resolver failed'],
+    ['ECONNREFUSED', 'the resolver refused'],
+    ['EREFUSED', 'the DNS server refused'],
+    ['ETIMEOUT', 'the DNS servers did not answer'],
+    ['ECANCELLED', 'the query was cancelled'],
+]);
+
+/*
+ * How sure a failure is that the name has no address, least first, so the more telling of two is the less sure. No
+ * such name and no address of a family are equally sure, so of the two the first family asked's is said.
+ */
 const failureTelling: Readonly<Record<DnsFailureKindType, number>> = {
     NotFound: 0,
+    NoAddress: 0,
     Other: 1,
-    Unreachable: 2,
-    Stopped: 3,
-    TimedOut: 4,
+    TryAgain: 2,
+    Unreachable: 3,
+    Stopped: 4,
+    TimedOut: 5,
 };
 
 const familyNumbers: Readonly<Record<DnsAddressFamilyType, 4 | 6>> = { IpV4: 4, IpV6: 6 };
@@ -156,11 +186,14 @@ function reasonOfError(error: unknown): {
     readonly code: string | undefined;
 } {
     const code = isErrorNumberException(error) ? error.code : undefined;
-    const known = code === undefined ? undefined : kindOfCode[code];
-    if(known !== undefined) {
-        return { failure: known.failure, words: `${known.words} (${String(code)})`, code };
+    if(code === undefined) {
+        return { failure: 'Other', words: 'failed', code };
     }
-    return { failure: 'Other', words: `failed${code === undefined ? '' : ` (${code})`}`, code };
+    return {
+        failure: dnsKindOfCode.get(code) ?? failureKindFromSystemNameAmong(code, dnsKindsFromSystem),
+        words: `${codeWords.get(code) ?? 'failed'} (${code})`,
+        code,
+    };
 }
 
 // Refuses a name or a timeout no call can use, the caller's defect.
@@ -229,7 +262,7 @@ async function resolveFamily(
     try {
         const found = await (family === 'IpV4' ? resolver.resolve4(hostName) : resolver.resolve6(hostName));
         if(found.length === 0) {
-            return { outcome: 'Failure', family, failure: 'NotFound', words: 'no address', code: undefined };
+            return { outcome: 'Failure', family, failure: 'NoAddress', words: 'no address', code: undefined };
         }
         return {
             outcome: 'Success',
@@ -257,7 +290,7 @@ export function dnsBindingsAdapter(bindings: DnsBindingsInterface): DnsAdapterIn
                 return { address: entry.address, family: entry.family === 6 ? 'IpV6' : 'IpV4' };
             });
             if(addresses.length === 0) {
-                return dnsFailure('NotFound', `cannot look up ${hostName}: no address`, undefined);
+                return dnsFailure('NoAddress', `cannot look up ${hostName}: no address`, undefined);
             }
             return { outcome: 'Success', addresses };
         }

@@ -11,12 +11,13 @@ import { File } from '@nexus/source/file-system/File';
 import { FileWatch } from '@nexus/source/file-system/FileWatch';
 import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
+import { Clock } from '@nexus/source/time/Clock';
 
 // Waits until check answers true, looking every few milliseconds, or fails once the bound has passed.
 async function eventually(check: () => boolean, what: string): Promise<void> {
-    const deadline = Date.now() + 5_000;
+    const deadline = Clock.elapsedInMilliseconds() + 5_000;
     while(!check()) {
-        if(Date.now() > deadline) {
+        if(Clock.elapsedInMilliseconds() > deadline) {
             throw new Error(`waited 5 seconds and ${what} never happened`);
         }
         await delay(10);
@@ -96,7 +97,7 @@ Test.group('FileWatch.watch', function() {
         },
     );
 
-    Test.case('fails Missing for a path with nothing at it', function(testContext) {
+    Test.case('fails NotFound for a path with nothing at it', function(testContext) {
         const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
 
         const watch = FileWatch.watch(path, {
@@ -105,7 +106,7 @@ Test.group('FileWatch.watch', function() {
             },
         });
         Assert.failed(watch, { message: `cannot watch ${path}: no such file` });
-        Assert.equal(watch.failure, 'Missing');
+        Assert.equal(watch.failure, 'NotFound');
     });
 
     Test.case(

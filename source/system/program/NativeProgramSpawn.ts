@@ -84,6 +84,7 @@ function isSameFile(standardOutput: OutputDestinationType, standardError: Output
     if(typeof standardOutput !== 'object' || typeof standardError !== 'object') {
         return false;
     }
+    // cohere-disable-next-line nexus/correctness-require-working-directory -- a native spawn opens its output files on the machine's own disk, which reads a relative path from the machine's own working directory, as ProgramNativeAdapter's search does
     if(Path.absolute(standardOutput.file, process.cwd()) !== Path.absolute(standardError.file, process.cwd())) {
         return false;
     }

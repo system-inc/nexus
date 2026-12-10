@@ -44,7 +44,7 @@ Test.group('primitive guards', function() {
 
     Test.case('treats only non-null, non-array objects as object records', function() {
         Assert.equal(isObjectRecord({}), true);
-        Assert.equal(isObjectRecord(new Date()), true);
+        Assert.equal(isObjectRecord(new Date(0)), true);
         Assert.equal(isObjectRecord([]), false);
         Assert.equal(isObjectRecord(null), false);
         Assert.equal(isObjectRecord('text'), false);
@@ -53,7 +53,7 @@ Test.group('primitive guards', function() {
     Test.case('treats only object literals as plain objects, where a class instance is an object record', function() {
         Assert.equal(isPlainObject({ a: 1 }), true);
         Assert.equal(isPlainObject(Object.create(null)), true);
-        Assert.equal(isPlainObject(new Date()), false);
+        Assert.equal(isPlainObject(new Date(0)), false);
         Assert.equal(isPlainObject([]), false);
         Assert.equal(isPlainObject(null), false);
     });

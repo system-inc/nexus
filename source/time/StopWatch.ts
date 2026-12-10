@@ -1,8 +1,12 @@
 /*
- * A class to measure different time intervals. It reads the machine's monotonic time, performance.now, never the clock
- * in effect (see Clock.ts): what it measures is how long work took to run, which no clock a test moves by hand can say,
- * and a wall clock can step backward under it.
+ * A class to measure different time intervals. It reads elapsed time on the clock in effect,
+ * Clock.elapsedInMilliseconds (see Clock.ts), never the wall clock, which can step backward under it: outside every run
+ * that is the machine's monotonic time, and work handed a clock of its own is measured on that clock.
  */
+
+// Dependencies - Nexus
+import { Clock } from '@nexus/source/time/Clock';
+
 export class StopWatch {
     private startTime = 0;
     private stopTime = 0;
@@ -25,7 +29,7 @@ export class StopWatch {
      * You can optionally pass in a start time to override the current start time.
      */
     start(startTimeInMilliseconds?: number) {
-        this.startTime = startTimeInMilliseconds ?? performance.now();
+        this.startTime = startTimeInMilliseconds ?? Clock.elapsedInMilliseconds();
     }
 
     /**
@@ -34,7 +38,7 @@ export class StopWatch {
      */
     stop(name: string, stopTimeInMilliseconds?: number) {
         this.lastSplit = name;
-        this.stopTime = stopTimeInMilliseconds ?? performance.now();
+        this.stopTime = stopTimeInMilliseconds ?? Clock.elapsedInMilliseconds();
     }
 
     /**
@@ -42,7 +46,7 @@ export class StopWatch {
      * @param name The name of the split.
      * @param timeInMilliseconds An optional time to override the current time.
      */
-    split(name: string, timeInMilliseconds: number = performance.now()): void {
+    split(name: string, timeInMilliseconds: number = Clock.elapsedInMilliseconds()): void {
         this.splits.push({ name, time: timeInMilliseconds });
     }
 
@@ -95,9 +99,9 @@ export class StopWatch {
         return split ? split.time - this.startTime : 0;
     }
 
-    // Milliseconds from the most recent start to the current instant on the monotonic clock.
+    // Milliseconds from the most recent start to the current instant, read as elapsed time on the clock in effect.
     elapsedSinceStartInMilliseconds(): number {
-        return performance.now() - this.startTime;
+        return Clock.elapsedInMilliseconds() - this.startTime;
     }
 
     // Milliseconds from the most recent start to the recorded stop.
@@ -132,7 +136,7 @@ export class StopWatch {
  * const [elapsedMilliseconds, files] = measureElapsedMilliseconds(() => getChangedFiles(root));
  */
 export function measureElapsedMilliseconds<ReturnValue>(callbackFunction: () => ReturnValue): [number, ReturnValue] {
-    const startInMilliseconds = performance.now();
+    const startInMilliseconds = Clock.elapsedInMilliseconds();
     const result = callbackFunction();
-    return [Math.round(performance.now() - startInMilliseconds), result];
+    return [Math.round(Clock.elapsedInMilliseconds() - startInMilliseconds), result];
 }

@@ -244,13 +244,13 @@ Test.group('readBytes', function() {
         Assert.has(await connection.readBytes(1), { outcome: 'Success', ended: true });
     });
 
-    Test.case('answers Interrupted when the peer closes partway through', async function(testContext) {
+    Test.case('answers ClosedEarly when the peer closes partway through', async function(testContext) {
         const connection = await connectedTo(testContext, writesInPieces(['abc']));
         const result = await connection.readBytes(10);
         Assert.failed(result, {
             message: /^the connection to 127\.0\.0\.1:\d+ ended in the middle of a frame, 3 bytes into it$/u,
         });
-        Assert.equal(result.failure, 'Interrupted');
+        Assert.equal(result.failure, 'ClosedEarly');
         Assert.equal(result.code, undefined);
     });
 

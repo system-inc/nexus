@@ -91,7 +91,7 @@ Test.group('fileSystemScopedAdapter', function() {
     });
 
     Test.group('in refusal mode', function() {
-        Test.case('answers Refused, and leaves the file system it wraps as it was', function() {
+        Test.case('answers Sealed, and leaves the file system it wraps as it was', function() {
             const scope = sealed('Refuse');
 
             const written = runWithFileSystem(scope.sealed, function() {
@@ -100,7 +100,7 @@ Test.group('fileSystemScopedAdapter', function() {
 
             Assert.equal(written, {
                 outcome: 'Failure',
-                failure: 'Refused',
+                failure: 'Sealed',
                 message:
                     "cannot write /outside/Theirs.txt: outside the case's temporary directories, refused by the test's seal in 'the case'",
                 path: '/outside/Theirs.txt',
@@ -134,12 +134,12 @@ Test.group('fileSystemScopedAdapter', function() {
                     return answer.outcome === 'Failure' ? `${answer.failure} ${answer.path}` : answer.outcome;
                 }),
                 [
-                    'Refused /outside/Moved.txt',
-                    'Refused /outside/Theirs.txt',
-                    'Refused /outside/Theirs.txt',
-                    'Refused /outside/Copy.txt',
-                    'Refused /outside/Theirs.txt',
-                    'Refused /outside',
+                    'Sealed /outside/Moved.txt',
+                    'Sealed /outside/Theirs.txt',
+                    'Sealed /outside/Theirs.txt',
+                    'Sealed /outside/Copy.txt',
+                    'Sealed /outside/Theirs.txt',
+                    'Sealed /outside',
                     'Success',
                 ],
             );
@@ -162,7 +162,7 @@ Test.group('fileSystemScopedAdapter', function() {
                     outcome: 'Success',
                     bytes: utf8ToBytes('mine'),
                 });
-                Assert.has(FileStream.openReader('/inside/Mine.txt'), { outcome: 'Failure', failure: 'Refused' });
+                Assert.has(FileStream.openReader('/inside/Mine.txt'), { outcome: 'Failure', failure: 'Sealed' });
                 opened.reader.close();
             });
 
@@ -189,7 +189,7 @@ Test.group('fileSystemScopedAdapter', function() {
                 return [Directory.createTemporary('run-'), Directory.createTemporary('/inside/run-')];
             });
 
-            Assert.has(Assert.exists(answers[0]), { outcome: 'Failure', failure: 'Refused', path: '/tmp/run-' });
+            Assert.has(Assert.exists(answers[0]), { outcome: 'Failure', failure: 'Sealed', path: '/tmp/run-' });
             Assert.succeeded(Assert.exists(answers[1]));
             Assert.count(scope.lines, 1);
         });

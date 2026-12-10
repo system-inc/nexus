@@ -23,6 +23,7 @@ const missingPath = Path.join(
 
 // Changes the working directory to one that isn't there, which Node refuses with its own system error.
 function changeToMissingDirectory(): void {
+    // cohere-disable-next-line nexus/correctness-require-working-directory -- Node's own system error for a missing directory is what these cases judge, and only the real process throws it
     process.chdir(missingPath);
 }
 

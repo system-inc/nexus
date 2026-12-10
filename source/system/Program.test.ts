@@ -196,12 +196,12 @@ Test.group('Program.run and Program.runAsynchronously', function() {
         'answers TimedOut when the program runs past its time, and stops it',
         runners,
         async function(testContext, runner) {
-            const started = Date.now();
+            const started = Clock.elapsedInMilliseconds();
             const result = await runner.runScript(WaitingScript, { timeoutInMilliseconds: 200 });
             Assert.failed(result, { message: `${process.execPath} ran past 200 ms and was stopped` });
             Assert.equal(result.failure, 'TimedOut');
             Assert.equal(result.signal, 'SIGTERM');
-            Assert.atMost(Date.now() - started, 5_000);
+            Assert.atMost(Clock.elapsedInMilliseconds() - started, 5_000);
         },
     );
 
@@ -327,12 +327,12 @@ Test.group('Program, starting', function() {
         Assert.equal(await Program.runAsynchronously(missing, []), expected);
     });
 
-    Test.case('answers NotPermitted for a file that is not executable, from both calls', async function(testContext) {
+    Test.case('answers AccessDenied for a file that is not executable, from both calls', async function(testContext) {
         const script = Path.join(testContext.temporaryDirectory(), 'not-executable');
         Assert.succeeded(File.write(script, '#!/bin/sh\necho no\n', { permissions: 0o644 }));
         const result = Program.run(script, []);
         Assert.failed(result, { message: `cannot run ${script}: permission denied` });
-        Assert.equal(result.failure, 'NotPermitted');
+        Assert.equal(result.failure, 'AccessDenied');
         Assert.equal(result.code, 'EACCES');
         Assert.equal(await Program.runAsynchronously(script, []), result);
     });

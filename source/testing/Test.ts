@@ -149,6 +149,7 @@ export class TestContext {
         }
         const path = this.testFilePath(`${name}.golden`, 'golden');
         const text = typeof value === 'string' ? value : `${encodeJson(value, undefined, 4)}\n`;
+        // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
         if(process.env[updateGoldenVariable] === '1') {
             requireSuccessOutcome(File.write(path, text, { createDirectories: true }));
             goldenWrites.add(requireSuccessOutcome(File.realPath(path)).realPath);
@@ -335,6 +336,7 @@ const concurrentCaseLimit = Machine.processorCount();
 
 // The run's seed: the runner's when it gives one, else drawn once for the process and said with any failure it led to.
 function runRandomSeed(): number {
+    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
     const given = process.env[randomSeedVariable];
     if(given === undefined) {
         // From the platform's source, never a random in effect, so no run this module loads inside can fix the seed.
@@ -375,6 +377,7 @@ const runningTest = new AsynchronousContext<RunningTestInterface>();
  * touched.
  */
 installTestTripwires({
+    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
     mode: testTripwiresMode(process.env[TestTripwiresVariable]),
     runningCase: function() {
         return runningTest.get()?.name;
@@ -667,6 +670,7 @@ function caseFileSystemPolicy(
 ): FileSystemPolicyInterface {
     const projectRoot = projectRootOf(testFile);
     const goldenFolders =
+        // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
         process.env[updateGoldenVariable] === '1' && testFile !== undefined
             ? [Path.join(Path.directory(testFile), 'tests')]
             : [];
@@ -909,6 +913,7 @@ function caughtAssertionFailure(failure: AssertionError): AssertionError {
 
 // Puts the environment back as it was when a case began, and answers what the case changed, in words. A change made
 // through setEnvironmentVariable is already undone by now, so whatever is left the case changed some other way.
+/* cohere-disable nexus/correctness-require-environment-variable -- the seal judges and restores the real process's environment, which a case's stand-in process can't talk it out of */
 function putEnvironmentBack(before: ReadonlyMap<string, string | undefined>): string[] {
     const changes: string[] = [];
     for(const name of new Set([...Object.keys(process.env), ...before.keys()])) {
@@ -928,6 +933,7 @@ function putEnvironmentBack(before: ReadonlyMap<string, string | undefined>): st
     }
     return changes;
 }
+/* cohere-enable nexus/correctness-require-environment-variable -- the restore above ends here */
 
 // An error that says one more line after its message, its stack kept, or the error itself when there is no line.
 function withLine(error: Error, line: string | undefined): Error {
@@ -997,6 +1003,7 @@ function registerCase(
                 );
             }
             const { running, testContext } = registered.caseRun(nodeTestContext);
+            // cohere-disable-next-line nexus/correctness-require-environment-variable -- the seal judges the real process's environment, which a case's stand-in process can't talk it out of
             const environmentBefore = new Map(Object.entries(process.env));
             let bodyFailed = false;
             let bodyError: unknown;
@@ -1234,6 +1241,7 @@ function benchmark(name: string, body: TestBenchmarkBodyType): void {
     if(name.trim() === '' || name.endsWith('.')) {
         throw new Error(`Test.benchmark('${name}') is named by what it times, not empty and with no period at its end`);
     }
+    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
     const timing = process.env[benchmarkVariable] === '1';
     testsRegistered++;
     fileSeal().testsRegistered++;

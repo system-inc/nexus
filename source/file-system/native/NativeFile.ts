@@ -29,6 +29,8 @@ import {
     openFlags,
     readRangeFromDescriptor,
 } from '@nexus/source/file-system/native/NativeFileHandleOperations';
+import { Random } from '@nexus/source/security/Random';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 
 // The codes a file system answers when it can't flush a directory, which keeps its names by its own means.
 const directoryFlushRefusals = new Set(['EINVAL', 'ENOTSUP', 'EPERM', 'EISDIR']);
@@ -123,11 +125,12 @@ function writeInPlace(path: string, content: string | Uint8Array, options: FileW
 /*
  * Writes content beside path under a name only this writer holds, the process's id and a random UUID, then renames it
  * over path, or for onlyIfMissing links it there, which fails `EEXIST` when something is already at path. A name shared
- * between writers would let one rename the other's half-written file into place. When durable, the writing file is
+ * between writers would let one rename the other's half-written file into place, so the UUID draws from the platform's
+ * own random: two works handed randoms on the same seed would draw the same name. When durable, the writing file is
  * flushed before it takes path's name and the directory after. The writing file is removed when anything fails.
  */
 function writeAtomically(path: string, content: string | Uint8Array, options: FileWriteOptionsInterface): void {
-    const writingPath = `${path}.${String(process.pid)}.${crypto.randomUUID()}.writing`;
+    const writingPath = `${path}.${String(process.pid)}.${Random.uuid(RandomNativeAdapter.fillBytes)}.writing`;
     try {
         writeNewFile(writingPath, content, options);
         if(options.onlyIfMissing === true) {

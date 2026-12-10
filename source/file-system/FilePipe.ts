@@ -46,12 +46,12 @@ export interface FilePipeReaderInterface {
 export interface FilePipeInterface {
     /*
      * Creates a named pipe at the path, through the system's mkfifo, since Node makes none. Fails AlreadyExists when
-     * something is already there, and Missing when the directory above isn't.
+     * something is already there, and NotFound when the directory above isn't.
      */
     readonly create: (path: string, options?: FileNamedPipeCreateOptionsInterface) => FileSystemResultType;
     /*
      * Opens the named pipe at the path for writing without waiting. Fails NoReader when nothing holds it open to read,
-     * unless evenWithoutReader; Missing when nothing is there; NotNamedPipe when something else is.
+     * unless evenWithoutReader; NotFound when nothing is there; NotNamedPipe when something else is.
      */
     readonly openForWriting: (
         path: string,

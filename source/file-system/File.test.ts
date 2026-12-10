@@ -15,6 +15,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, systemError, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
 import { standInBuiltinExport } from '@nexus/source/testing/ModuleHooks';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
+import { Clock } from '@nexus/source/time/Clock';
 
 // The names in directory, asserting the list succeeded.
 function namesIn(directory: string): string[] {
@@ -34,24 +35,24 @@ Test.group('File', function() {
             Assert.equal(File.readText(path), { outcome: 'Success', text: 'grüße\n' });
         });
 
-        Test.case('fails Missing in Adamic words for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound in Adamic words for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
 
             Assert.equal(File.readText(path), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot read ${path}: no such file`,
                 path,
                 code: 'ENOENT',
             });
         });
 
-        Test.case('fails Missing for a path that runs through a file', function(testContext) {
+        Test.case('fails NotFound for a path that runs through a file', function(testContext) {
             const file = Path.join(testContext.temporaryDirectory(), 'Plain.txt');
             writeText(file, 'text');
             const path = Path.join(file, 'Inside.txt');
 
-            Assert.has(File.readText(path), { outcome: 'Failure', failure: 'Missing', code: 'ENOTDIR' });
+            Assert.has(File.readText(path), { outcome: 'Failure', failure: 'NotFound', code: 'ENOTDIR' });
         });
 
         Test.case('fails IsDirectory for a directory', function(testContext) {
@@ -66,28 +67,28 @@ Test.group('File', function() {
             });
         });
 
-        Test.case('fails NotPermitted for a file the process may not read', function(testContext) {
+        Test.case('fails AccessDenied for a file the process may not read', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Closed.txt');
             writeText(path, 'secret');
             Assert.succeeded(File.setPermissions(path, 0o000));
 
             Assert.equal(File.readText(path), {
                 outcome: 'Failure',
-                failure: 'NotPermitted',
+                failure: 'AccessDenied',
                 message: `cannot read ${path}: permission denied`,
                 path,
                 code: 'EACCES',
             });
         });
 
-        Test.case('fails Other naming the code for a symbolic link that points at itself', function(testContext) {
+        Test.case('fails LinkLoop for a symbolic link that points at itself', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Loop');
             Assert.succeeded(File.createSymbolicLink(path, path));
 
             Assert.equal(File.readText(path), {
                 outcome: 'Failure',
-                failure: 'Other',
-                message: `cannot read ${path}: failed (ELOOP)`,
+                failure: 'LinkLoop',
+                message: `cannot read ${path}: its symbolic links go around in a loop`,
                 path,
                 code: 'ELOOP',
             });
@@ -119,7 +120,7 @@ Test.group('File', function() {
             Assert.equal([...read.bytes], [0, 1, 254, 255]);
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent.bin');
 
             Assert.failed(File.readBytes(path), { message: `cannot read ${path}: no such file` });
@@ -136,12 +137,12 @@ Test.group('File', function() {
             Assert.equal(textAt(path), 'second');
         });
 
-        Test.case('fails Missing when the directory above the file is not there', function(testContext) {
+        Test.case('fails NotFound when the directory above the file is not there', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent', 'Sample.txt');
 
             Assert.equal(File.write(path, 'text'), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot write ${path}: no such file`,
                 path,
                 code: 'ENOENT',
@@ -289,7 +290,7 @@ Test.group('File', function() {
         Test.case('describes a file', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Sample.txt');
             Assert.succeeded(File.write(path, 'five!', { permissions: 0o640 }));
-            const before = Date.now();
+            const before = Clock.nowInMilliseconds();
 
             const status = File.status(path);
 
@@ -356,7 +357,7 @@ Test.group('File', function() {
             Assert.has(File.status(link, { followSymbolicLinks: false }), { outcome: 'Success', type: 'SymbolicLink' });
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.status(path), { message: `cannot read the status of ${path}: no such file` });
@@ -377,7 +378,7 @@ Test.group('File', function() {
             Assert.equal(real.realPath, NodeFileSystem.realpathSync(target));
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.realPath(path), { message: `cannot resolve ${path}: no such file` });
@@ -446,14 +447,14 @@ Test.group('File', function() {
             Assert.equal(textAt(to), 'moving');
         });
 
-        Test.case('fails Missing naming both paths when nothing is at the source', function(testContext) {
+        Test.case('fails NotFound naming both paths when nothing is at the source', function(testContext) {
             const directory = testContext.temporaryDirectory();
             const from = Path.join(directory, 'Absent');
             const to = Path.join(directory, 'To');
 
             Assert.equal(File.move(from, to), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot move ${from} to ${to}: no such file`,
                 path: from,
                 code: 'ENOENT',
@@ -518,11 +519,11 @@ Test.group('File', function() {
             Assert.equal(textAt(to), 'copied');
         });
 
-        Test.case('fails Missing when nothing is at the source', function(testContext) {
+        Test.case('fails NotFound when nothing is at the source', function(testContext) {
             const directory = testContext.temporaryDirectory();
             const from = Path.join(directory, 'Absent');
 
-            Assert.has(File.copy(from, Path.join(directory, 'To')), { outcome: 'Failure', failure: 'Missing' });
+            Assert.has(File.copy(from, Path.join(directory, 'To')), { outcome: 'Failure', failure: 'NotFound' });
         });
     });
 
@@ -536,7 +537,7 @@ Test.group('File', function() {
             Assert.has(File.status(path), { outcome: 'Success', permissions: 0o751 });
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.setPermissions(path, 0o600), {
@@ -569,7 +570,7 @@ Test.group('File, ranges and links', function() {
             Assert.equal(past.bytes.byteLength, 0);
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent.txt');
 
             Assert.failed(File.readByteRange(path, { fromByte: 0, length: 1 }), {
@@ -635,7 +636,7 @@ Test.group('File, ranges and links', function() {
         });
 
         Test.case(
-            'fails Other for a path that is not a link, and Missing for one with nothing at it',
+            'fails Other for a path that is not a link, and NotFound for one with nothing at it',
             function(testContext) {
                 const directory = testContext.temporaryDirectory();
                 const plain = Path.join(directory, 'Plain.txt');
@@ -647,7 +648,7 @@ Test.group('File, ranges and links', function() {
                 Assert.equal(notLink.code, 'EINVAL');
                 const absent = File.readSymbolicLink(Path.join(directory, 'Absent.txt'));
                 Assert.failed(absent);
-                Assert.equal(absent.failure, 'Missing');
+                Assert.equal(absent.failure, 'NotFound');
             },
         );
     });
@@ -801,8 +802,8 @@ Test.group('File, durable writes, links and times', function() {
 
                 Assert.equal(File.write(atomicPath, 'new', { atomic: true, durable: true }), {
                     outcome: 'Failure',
-                    failure: 'Other',
-                    message: `cannot write ${atomicPath}: failed (EIO)`,
+                    failure: 'DeviceFailed',
+                    message: `cannot write ${atomicPath}: the disk failed to read or write`,
                     path: atomicPath,
                     code: 'EIO',
                 });
@@ -848,12 +849,12 @@ Test.group('File, durable writes, links and times', function() {
             },
         );
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.equal(File.flushToDisk(path), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot flush ${path}: no such file`,
                 path,
                 code: 'ENOENT',
@@ -905,7 +906,7 @@ Test.group('File, durable writes, links and times', function() {
             });
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.setTimes(path, { accessedAtInMilliseconds: 0, modifiedAtInMilliseconds: 0 }), {
@@ -948,12 +949,12 @@ Test.group('File, durable writes, links and times', function() {
             Assert.equal(textAt(path), 'taken since');
         });
 
-        Test.case('fails Missing when nothing is at the existing name', function(testContext) {
+        Test.case('fails NotFound when nothing is at the existing name', function(testContext) {
             const directory = testContext.temporaryDirectory();
 
             Assert.has(File.createHardLink(Path.join(directory, 'Absent'), Path.join(directory, 'Link')), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
             });
             Assert.equal(namesIn(directory), []);
         });
@@ -979,7 +980,7 @@ Test.group('File, durable writes, links and times', function() {
             }
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.realPath(path, { spelledAsOnDisk: true }), {
@@ -1001,7 +1002,7 @@ Test.group('File, durable writes, links and times', function() {
             Assert.between(free.freeBytes, expected - 1e9, expected + 1e9);
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.freeBytes(path), {
@@ -1065,7 +1066,7 @@ Test.group('File, identity and asynchronous copies', function() {
             Assert.equal(succeededIdentity(`/dev/fd/${String(descriptor)}`).inode, succeededIdentity(path).inode);
         });
 
-        Test.case('fails Missing for a path with nothing at it', function(testContext) {
+        Test.case('fails NotFound for a path with nothing at it', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'Absent');
 
             Assert.failed(File.identity(path), { message: `cannot read the status of ${path}: no such file` });
@@ -1085,7 +1086,7 @@ Test.group('File, identity and asynchronous copies', function() {
             Assert.equal(textAt(to), 'copied');
         });
 
-        Test.case('fails AlreadyExists with onlyIfMissing and Missing for no source', async function(testContext) {
+        Test.case('fails AlreadyExists with onlyIfMissing and NotFound for no source', async function(testContext) {
             const directory = testContext.temporaryDirectory();
             const from = Path.join(directory, 'From.bin');
             const to = Path.join(directory, 'To.bin');
@@ -1099,7 +1100,7 @@ Test.group('File, identity and asynchronous copies', function() {
             });
             Assert.has(await File.copyAsynchronously(Path.join(directory, 'Absent'), to), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
             });
             Assert.equal(textAt(to), 'kept');
         });

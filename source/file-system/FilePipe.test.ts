@@ -22,7 +22,7 @@ Test.group('FilePipe', function() {
     });
 
     Test.case(
-        'fails AlreadyExists where something is, and Missing where the directory above is not',
+        'fails AlreadyExists where something is, and NotFound where the directory above is not',
         function(testContext) {
             const directory = testContext.temporaryDirectory();
             const taken = Path.join(directory, 'taken.pipe');
@@ -36,7 +36,7 @@ Test.group('FilePipe', function() {
                 path: taken,
                 code: 'EEXIST',
             });
-            Assert.has(FilePipe.create(homeless), { outcome: 'Failure', failure: 'Missing' });
+            Assert.has(FilePipe.create(homeless), { outcome: 'Failure', failure: 'NotFound' });
         },
     );
 
@@ -91,7 +91,7 @@ Test.group('FilePipe', function() {
         Assert.equal(bytesToUtf8(typed.bytes), 'typed ahead');
     });
 
-    Test.case('fails NotNamedPipe for a file, and Missing for nothing, at the path', function(testContext) {
+    Test.case('fails NotNamedPipe for a file, and NotFound for nothing, at the path', function(testContext) {
         const directory = testContext.temporaryDirectory();
         const plain = Path.join(directory, 'plain.txt');
         Assert.succeeded(File.write(plain, 'mail would vanish into this'));
@@ -106,7 +106,7 @@ Test.group('FilePipe', function() {
         Assert.has(FilePipe.openForReading(plain), { outcome: 'Failure', failure: 'NotNamedPipe' });
         Assert.has(FilePipe.openForWriting(Path.join(directory, 'absent.pipe')), {
             outcome: 'Failure',
-            failure: 'Missing',
+            failure: 'NotFound',
         });
         Assert.equal(File.readText(plain), { outcome: 'Success', text: 'mail would vanish into this' });
     });

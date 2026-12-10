@@ -35,12 +35,12 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
  * Why the machine couldn't answer, as a closed set:
  * - NotAbsolute: `HOME` or `TMPDIR` names a relative path, which would put every path built on it under wherever the
  *   process happens to run.
- * - Missing: nothing is at the path `TMPDIR` names, so it has no real path.
+ * - NotFound: nothing is at the path `TMPDIR` names, so it has no real path.
  * - Unnamed: the user database names no user, or no group, for the identifier the process runs as.
- * - Refused: the test's seal refused to read the temporary directory's real path (see FileSystemScopedAdapter.ts).
+ * - Sealed: the test's seal refused to read the temporary directory's real path (see FileSystemScopedAdapter.ts).
  * - Other: every other reason, named in the message and in code.
  */
-export type MachineFailureKindType = 'NotAbsolute' | 'Missing' | 'Unnamed' | 'Refused' | 'Other';
+export type MachineFailureKindType = 'NotAbsolute' | 'NotFound' | 'Unnamed' | 'Sealed' | 'Other';
 
 export interface MachineFailureInterface {
     readonly outcome: 'Failure';

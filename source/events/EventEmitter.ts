@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { reportIfBug } from '@nexus/source/errors/Bug';
+import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { Log } from '@nexus/source/log/Log';
 
 /**

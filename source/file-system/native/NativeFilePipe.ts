@@ -26,7 +26,7 @@ import { bytesOf, DefaultPieceSizeInBytes } from '@nexus/source/file-system/Port
 import { closeQuietly } from '@nexus/source/file-system/native/NativeFileHandleOperations';
 
 /*
- * Opens a named pipe without waiting, with the access flags given, and answers its descriptor, or the failure: Missing
+ * Opens a named pipe without waiting, with the access flags given, and answers its descriptor, or the failure: NotFound
  * when nothing is at the path, NoReader for a write end nothing reads, NotNamedPipe when something else is there.
  */
 function openNamedPipe(

@@ -42,7 +42,7 @@ Test.case(
         Assert.has(File.status(target), { outcome: 'Success', permissions: 0o600, hardLinkCount: 1 });
         const final = Path.join(directory, 'final');
         Assert.succeeded(await File.moveAsynchronously(target, final));
-        Assert.has(await File.readBytesAsynchronously(target), { outcome: 'Failure', failure: 'Missing' });
+        Assert.has(await File.readBytesAsynchronously(target), { outcome: 'Failure', failure: 'NotFound' });
         Assert.has(await File.removeAsynchronously(target), { outcome: 'Success', removed: false });
         const listed = await Directory.listAsynchronously(directory);
         Assert.succeeded(listed);
@@ -105,7 +105,7 @@ Test.case(
         const missing = Path.join(root, 'absent', 'leaf');
         Assert.has(Directory.create(missing, { createParents: false, onlyIfMissing: true }), {
             outcome: 'Failure',
-            failure: 'Missing',
+            failure: 'NotFound',
         });
         Assert.false(File.exists(Path.join(root, 'absent')));
         const occupied = Path.join(root, 'occupied');

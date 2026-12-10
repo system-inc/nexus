@@ -29,7 +29,7 @@ export interface DirectoryListOptionsInterface {
 }
 
 export interface DirectoryCreateOptionsInterface {
-    // Fails Missing if a parent is absent when false. True by default.
+    // Fails NotFound if a parent is absent when false. True by default.
     readonly createParents?: boolean;
     // The mode of each directory the call creates, masked by the process's umask, as the system does.
     readonly permissions?: number;

@@ -1,6 +1,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
+import { Clock } from '@nexus/source/time/Clock';
 import {
     atInSecondsFromDate,
     dateFromAtInSeconds,
@@ -168,9 +169,9 @@ Test.group('Time', function() {
         });
 
         Test.case('uses current date when no date provided', function() {
-            const beforeCall = new Date();
+            const beforeCall = Clock.nowAsDate();
             const result = dateWithInterval(DateIntervalKind.Second, 10);
-            const afterCall = new Date();
+            const afterCall = Clock.nowAsDate();
 
             // The result should be approximately 10 seconds after the current time
             Assert.atLeast(result.getTime(), beforeCall.getTime() + 10 * MillisecondsPerSecond);

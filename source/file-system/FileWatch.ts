@@ -52,7 +52,7 @@ export interface FileWatcherInterface {
 
 export interface FileWatchInterface {
     /*
-     * Watches a file or a directory for changes, telling handlers each one until the watcher is stopped. Fails Missing
+     * Watches a file or a directory for changes, telling handlers each one until the watcher is stopped. Fails NotFound
      * when nothing is at the path to watch.
      */
     readonly watch: (

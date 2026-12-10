@@ -8,12 +8,17 @@
 
 // Dependencies - Nexus
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
+import { failureKindFromSystemNameAmong } from '@nexus/source/system/SystemFailure';
 
 /*
- * Why a file system call failed, as a closed set:
- * - Missing: nothing is at the path (`ENOENT`), or the path runs through something that isn't a directory (`ENOTDIR`)
+ * Why a file system call failed, as a closed set, each kind that a system's code says meaning what it means in the
+ * shared dictionary (system/SystemFailure.ts):
+ * - NotFound: nothing is at the path (`ENOENT`), or the path runs through something that isn't a directory (`ENOTDIR`)
  *   where the path is read or asked about, as Adamic says "no such file" for both.
- * - NotPermitted: the operating system refused the call (`EACCES`, `EPERM`).
+ * - AccessDenied: the permissions of the path, or of a directory on the way to it, don't let this process do it
+ *   (`EACCES`).
+ * - NotPermitted: the call needs privileges this process doesn't hold, or the system's privacy protection refused it
+ *   (`EPERM`).
  * - IsDirectory: a file's operation met a directory (`EISDIR`, `ERR_FS_EISDIR`, and File.remove given a directory).
  * - IsSymbolicLink: a call told to follow no link met one at the path (`ELOOP`, or `EMLINK` on FreeBSD, from
  *   FileStream.openReader with followSymbolicLinks false).
@@ -25,13 +30,24 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
  *   FilePipe.openForWriting).
  * - NotNamedPipe: a named pipe's operation met something else at the path (FilePipe.openForWriting and
  *   FilePipe.openForReading).
- * - Refused: the test's seal refused a path outside the project and the case's temporary directories, without
- *   touching the disk. The operating system never answers this; its own refusal is NotPermitted.
- * - Other: every other code (`ELOOP`, `ENAMETOOLONG`, `ENOSPC`, `EROFS`, `EXDEV`, ...), named in the
- *   message and in code.
+ * - DiskFull: the volume has no space left (`ENOSPC`).
+ * - QuotaExceeded: the user's share of the volume is spent (`EDQUOT`).
+ * - ReadOnly: the volume is mounted read-only (`EROFS`).
+ * - NameTooLong: the path, or a name in it, is longer than the system allows (`ENAMETOOLONG`).
+ * - LinkLoop: following the path's symbolic links goes around in a loop, or too deep (`ELOOP` where links are
+ *   followed).
+ * - CrossesDevices: a move or a link would cross from one volume to another (`EXDEV`).
+ * - TooManyOpen: this process holds as many open files as it may (`EMFILE`).
+ * - TooManyOpenInSystem: the whole system holds as many open files as it may (`ENFILE`).
+ * - DeviceFailed: the disk under the path failed to read or write (`EIO`).
+ * - Busy: something else is using the path, as a volume mounted there (`EBUSY`).
+ * - Sealed: the test's seal refused a path outside the project and the case's temporary directories, without
+ *   touching the disk. The operating system never answers this; its own refusals are AccessDenied and NotPermitted.
+ * - Other: every other code (`EINVAL`, `ENOTSUP`, ...), named in the message and in code.
  */
 export type FileSystemFailureKindType =
-    | 'Missing'
+    | 'NotFound'
+    | 'AccessDenied'
     | 'NotPermitted'
     | 'IsDirectory'
     | 'IsSymbolicLink'
@@ -40,7 +56,17 @@ export type FileSystemFailureKindType =
     | 'NotEmpty'
     | 'NoReader'
     | 'NotNamedPipe'
-    | 'Refused'
+    | 'DiskFull'
+    | 'QuotaExceeded'
+    | 'ReadOnly'
+    | 'NameTooLong'
+    | 'LinkLoop'
+    | 'CrossesDevices'
+    | 'TooManyOpen'
+    | 'TooManyOpenInSystem'
+    | 'DeviceFailed'
+    | 'Busy'
+    | 'Sealed'
     | 'Other';
 
 export interface FileSystemFailureInterface {
@@ -51,7 +77,7 @@ export interface FileSystemFailureInterface {
     // The path as the caller gave it; for move and copy, the source, unless the seal refused the target.
     readonly path: string;
     // The system's name for the error, byte for byte as Node gave it (`ENOENT`, `EPERM`, `ERR_FS_EISDIR`); undefined for
-    // Refused, which the system never saw.
+    // Sealed, which the system never saw.
     readonly code: string | undefined;
 }
 
@@ -59,11 +85,13 @@ export interface FileSystemFailureInterface {
 export type FileSystemResultType<Fields extends object = object> =
     ({ readonly outcome: 'Success' } & Fields) | FileSystemFailureInterface;
 
-// What a failure's message says after its path, for each kind but Refused, whose words the seal gives.
+// What a failure's message says after its path, for each kind but Sealed, whose words the seal gives.
 function failureWords(failure: FileSystemFailureKindType, code: string | undefined): string {
     switch(failure) {
-        case 'Missing':
+        case 'NotFound':
             return 'no such file';
+        // Both refusals say Adamic's words, so a message reads the same whichever the system gave.
+        case 'AccessDenied':
         case 'NotPermitted':
             return 'permission denied';
         case 'IsDirectory':
@@ -80,7 +108,27 @@ function failureWords(failure: FileSystemFailureKindType, code: string | undefin
             return 'no reader';
         case 'NotNamedPipe':
             return 'not a named pipe';
-        case 'Refused':
+        case 'DiskFull':
+            return 'no space left on the volume';
+        case 'QuotaExceeded':
+            return 'the disk quota is spent';
+        case 'ReadOnly':
+            return 'the volume is read-only';
+        case 'NameTooLong':
+            return 'the name is too long';
+        case 'LinkLoop':
+            return 'its symbolic links go around in a loop';
+        case 'CrossesDevices':
+            return 'it would cross from one volume to another';
+        case 'TooManyOpen':
+            return 'this process has too many files open';
+        case 'TooManyOpenInSystem':
+            return 'the system has too many files open';
+        case 'DeviceFailed':
+            return 'the disk failed to read or write';
+        case 'Busy':
+            return 'it is busy';
+        case 'Sealed':
             return "refused by the test's seal";
         case 'Other':
             return code === undefined ? 'failed' : `failed (${code})`;
@@ -181,29 +229,43 @@ export function fileSystemFailureOf(description: FileSystemFailureDescriptionInt
 export interface FileSystemFailureOptionsInterface {
     // The other end of a move or copy, named in the message after the path.
     readonly target?: string;
-    // The kind a code means for this call, as `ENOTDIR` means NotDirectory for Directory.list rather than Missing.
+    // The kind a code means for this call, as `ENOTDIR` means NotDirectory for Directory.list rather than NotFound.
     readonly codeMeanings?: Readonly<Partial<Record<string, FileSystemFailureKindType>>>;
 }
 
-// The kind a system error's code usually means.
+// The kinds of the shared dictionary a file system call's code may say; any other reads as Other.
+const fileSystemKindsFromSystem = [
+    'NotFound',
+    'AccessDenied',
+    'NotPermitted',
+    'IsDirectory',
+    'AlreadyExists',
+    'NotEmpty',
+    'DiskFull',
+    'QuotaExceeded',
+    'ReadOnly',
+    'NameTooLong',
+    'LinkLoop',
+    'CrossesDevices',
+    'TooManyOpen',
+    'TooManyOpenInSystem',
+    'DeviceFailed',
+    'Busy',
+] as const satisfies readonly FileSystemFailureKindType[];
+
+/*
+ * The codes File reads its own way, before the shared dictionary: `ENOTDIR` where a path is read or asked about says
+ * nothing is there, as Adamic says "no such file" for both, unless a call's codeMeanings read it as NotDirectory; and
+ * Node's own `ERR_FS_EISDIR`, which no system gives.
+ */
+const fileSystemKindOfCode: ReadonlyMap<string, FileSystemFailureKindType> = new Map([
+    ['ENOTDIR', 'NotFound'],
+    ['ERR_FS_EISDIR', 'IsDirectory'],
+]);
+
+// The kind a system error's code usually means: File's own reading first, then the shared dictionary's.
 function failureKindOfCode(code: string): FileSystemFailureKindType {
-    switch(code) {
-        case 'ENOENT':
-        case 'ENOTDIR':
-            return 'Missing';
-        case 'EACCES':
-        case 'EPERM':
-            return 'NotPermitted';
-        case 'EISDIR':
-        case 'ERR_FS_EISDIR':
-            return 'IsDirectory';
-        case 'EEXIST':
-            return 'AlreadyExists';
-        case 'ENOTEMPTY':
-            return 'NotEmpty';
-        default:
-            return 'Other';
-    }
+    return fileSystemKindOfCode.get(code) ?? failureKindFromSystemNameAmong(code, fileSystemKindsFromSystem);
 }
 
 /*

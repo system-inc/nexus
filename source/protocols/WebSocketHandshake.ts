@@ -253,7 +253,7 @@ export function webSocketRejectionStatus(failure: {
 /*
  * Reads the head of an HTTP message from the connection, its first line and its headers up to the blank line, leaving
  * whatever follows held for the next read, as the frames a server may send at once after its 101. A head with a line
- * too long or too many lines answers TooLarge; one that ends with the connection answers Interrupted; one that isn't
+ * too long or too many lines answers TooLarge; one that ends with the connection answers ClosedEarly; one that isn't
  * HTTP answers Invalid. The deadline, a time on the clock's elapsed reading, bounds the whole read, so the machine
  * setting its clock neither cuts the read short nor lets it run on.
  */
@@ -277,7 +277,7 @@ export async function readWebSocketHttpHead(
             return read;
         }
         if(read.ended) {
-            return socketFailure('Interrupted', `${addressWords} closed the connection during the WebSocket handshake`);
+            return socketFailure('ClosedEarly', `${addressWords} closed the connection during the WebSocket handshake`);
         }
         if(startLine === undefined) {
             startLine = read.line;

@@ -200,13 +200,13 @@ Test.group('StreamCompression', function() {
             },
             async function() {
                 const read = await StreamCompression.compress({ path: outside }, collector(), { format: 'Gzip' });
-                Assert.has(read, { outcome: 'Failure', failure: 'Refused' });
+                Assert.has(read, { outcome: 'Failure', failure: 'Sealed' });
                 const written = await StreamCompression.decompress(
                     { pieces: asOnePiece(compress('new', { format: 'Gzip' })) },
                     { path: outside },
                     { format: 'Gzip', maximumBytes: 3 },
                 );
-                Assert.has(written, { outcome: 'Failure', failure: 'Refused' });
+                Assert.has(written, { outcome: 'Failure', failure: 'Sealed' });
             },
         );
         Assert.count(refused, 2);
@@ -548,7 +548,7 @@ Test.group('StreamCompression', function() {
         },
     );
 
-    Test.case('answers Missing for a source file that is not there', async function(testContext) {
+    Test.case('answers NotFound for a source file that is not there', async function(testContext) {
         const directory = testContext.temporaryDirectory();
         const result = await StreamCompression.decompress(
             { path: Path.join(directory, 'absent.zst') },
@@ -556,7 +556,7 @@ Test.group('StreamCompression', function() {
             { format: 'Zstandard', maximumBytes: 100 },
         );
         Assert.failed(result);
-        Assert.equal(result.failure, 'Missing');
+        Assert.equal(result.failure, 'NotFound');
         Assert.empty(namesIn(directory));
     });
 

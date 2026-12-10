@@ -18,7 +18,7 @@
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { enteredEnvironment } from '@nexus/source/environment/Environment';
-import { reportIfBug } from '@nexus/source/errors/Bug';
+import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import type { PosixSignalType } from '@nexus/source/system/Posix';
 import { Posix } from '@nexus/source/system/Posix';

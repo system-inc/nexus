@@ -310,13 +310,13 @@ Test.group('reading the machine', function() {
     Test.case('an aborted signal stops every read', async function(testContext) {
         const fake = new FakeMachine({ system: 'darwin', hang: Object.keys(macCommands) });
         const stop = new AbortController();
-        const began = Date.now();
+        const began = Clock.elapsedInMilliseconds();
         const reading = readMachine(stop.signal, fake.reader(), machineProject({ node: '24.14.1' }), testContext.clock);
         Clock.schedule(function() {
             stop.abort();
         }, 10);
         Assert.equal(await reading, { type: 'Machine', operatingSystem: 'macOS' });
-        const took = Date.now() - began;
+        const took = Clock.elapsedInMilliseconds() - began;
         Assert.true(took < 1000, `the read took ${String(took)}ms`);
     });
 

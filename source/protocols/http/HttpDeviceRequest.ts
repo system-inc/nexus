@@ -171,7 +171,7 @@ function failureBeforeAnswer(url: URL, failure: SocketFailureInterface): HttpReq
     if(failure.failure === 'Untrusted') {
         return requestFailure('Unreachable', url, { words: 'its certificate is not the one pinned' });
     }
-    if(failure.failure === 'Interrupted') {
+    if(failure.failure === 'ClosedEarly') {
         return closedBeforeAnswer(url);
     }
     return requestFailure('Unreachable', url, {});

@@ -41,6 +41,7 @@ function stringField(value: unknown, name: string): string | undefined {
 
 // A path relative to where the run started, with forward slashes.
 function relativePath(path: string): string {
+    // cohere-disable-next-line nexus/correctness-require-working-directory -- the reporter runs inside node:test's own reporter, where no environment may have been entered
     return NodePath.relative(process.cwd(), path).split(NodePath.sep).join('/');
 }
 

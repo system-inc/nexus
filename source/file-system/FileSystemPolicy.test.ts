@@ -268,7 +268,7 @@ Test.group('FileSystemPolicy', function() {
     });
 
     Test.group('in refusal mode', function() {
-        Test.case('answers Refused without touching the disk and tells the case', function(testContext) {
+        Test.case('answers Sealed without touching the disk and tells the case', function(testContext) {
             const places = sealedPlaces(testContext);
             const path = Path.join(places.outside, 'Sample.txt');
 
@@ -278,7 +278,7 @@ Test.group('FileSystemPolicy', function() {
 
             Assert.equal(written, {
                 outcome: 'Failure',
-                failure: 'Refused',
+                failure: 'Sealed',
                 message: `cannot write ${path}: outside the case's temporary directories, refused by the test's seal in 'the case'`,
                 path,
                 code: undefined,
@@ -384,7 +384,7 @@ Test.group('FileSystemPolicy', function() {
                     answers.map(function(answer) {
                         return answer.outcome === 'Failure' ? answer.failure : answer.outcome;
                     }),
-                    ['Refused', 'Refused', 'Refused', 'Refused', 'Refused', 'Refused', 'Refused', 'Refused'],
+                    ['Sealed', 'Sealed', 'Sealed', 'Sealed', 'Sealed', 'Sealed', 'Sealed', 'Sealed'],
                 );
                 Assert.empty(eachPiece.calls);
                 Assert.true(File.missing(inside));

@@ -35,7 +35,7 @@ import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeA
 import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 /*
- * Why a WebSocket call failed: any of a socket's reasons (SocketFailure.ts), Interrupted too for a peer that closed the
+ * Why a WebSocket call failed: any of a socket's reasons (SocketFailure.ts), ClosedEarly too for a peer that closed the
  * connection without a close frame, and two of its own:
  * - Rejected: the server answered the opening handshake with a status other than 101, as 404 or 426.
  * - ProtocolError: the peer broke RFC 6455: a frame no WebSocket sends, text that isn't UTF-8, a 101 that isn't a
@@ -236,7 +236,7 @@ export function openWebSocketConnection(
 
     function interruptedMidFrame(): WebSocketFailureInterface {
         return failWith(
-            socketFailure('Interrupted', `${options.addressWords} closed the connection in the middle of a frame`),
+            socketFailure('ClosedEarly', `${options.addressWords} closed the connection in the middle of a frame`),
         );
     }
 
@@ -313,7 +313,7 @@ export function openWebSocketConnection(
                     continue;
                 }
                 return failWith(
-                    socketFailure('Interrupted', `${options.addressWords} closed the connection without a close frame`),
+                    socketFailure('ClosedEarly', `${options.addressWords} closed the connection without a close frame`),
                 );
             }
             if('outcome' in frame) {

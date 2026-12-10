@@ -49,6 +49,7 @@ Test.group('AsynchronousContext', function() {
             await nextTimer();
             seen.push(context.get());
             await new Promise<void>(function(resolve) {
+                // cohere-disable-next-line nexus/correctness-require-clock -- the platform's own timer is what this case proves the context survives, which no clock's schedule stands in for
                 setTimeout(function() {
                     seen.push(context.get());
                     resolve();

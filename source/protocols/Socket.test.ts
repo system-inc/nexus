@@ -236,6 +236,7 @@ Test.group('connect over TLS', function() {
                 message: `cannot connect to 127.0.0.1:${String(server.port)}: its certificate is self-signed (DEPTH_ZERO_SELF_SIGNED_CERT)`,
             });
             Assert.equal(result.failure, 'Untrusted');
+            Assert.equal(result.untrustedBecause, 'SelfSigned');
         },
     );
 
@@ -248,6 +249,7 @@ Test.group('connect over TLS', function() {
         Assert.failed(result);
         Assert.equal(result.failure, 'Untrusted');
         Assert.equal(result.code, 'ERR_TLS_CERT_ALTNAME_INVALID');
+        Assert.equal(result.untrustedBecause, 'NameMismatch');
     });
 
     Test.case('trusts the certificate pinned, and no other', async function(testContext) {
@@ -266,6 +268,7 @@ Test.group('connect over TLS', function() {
             message: `cannot connect to 127.0.0.1:${String(server.port)}: its certificate is not the one pinned (${server.fingerprint})`,
         });
         Assert.equal(other.failure, 'Untrusted');
+        Assert.equal(other.untrustedBecause, 'Other');
     });
 
     Test.case('trusts any certificate when told why', async function(testContext) {

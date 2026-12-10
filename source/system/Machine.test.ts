@@ -95,13 +95,13 @@ Test.group('Machine', function() {
             });
         });
 
-        Test.case('fails Missing when nothing is at the path TMPDIR names', function(testContext) {
+        Test.case('fails NotFound when nothing is at the path TMPDIR names', function(testContext) {
             const absent = Path.join(testContext.temporaryDirectory(), 'Absent');
             testContext.setEnvironmentVariable('TMPDIR', absent);
 
             Assert.equal(Machine.temporaryDirectory(), {
                 outcome: 'Failure',
-                failure: 'Missing',
+                failure: 'NotFound',
                 message: `cannot resolve the temporary directory ${absent}: no such file`,
                 code: 'ENOENT',
             });

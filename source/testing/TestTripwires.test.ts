@@ -55,6 +55,7 @@ Test.group('installTestTripwires', function() {
         try {
             // The same caller twice, which is written once.
             for(let count = 0; count < 2; count++) {
+                // cohere-disable-next-line nexus/correctness-require-clock -- the platform's own call is the tripwire this case trips on purpose
                 reads.push(Date.now());
             }
         }
@@ -86,6 +87,7 @@ Test.group('installTestTripwires', function() {
             try {
                 Assert.throws(
                     function() {
+                        // cohere-disable-next-line nexus/correctness-require-random -- the platform's own call is the tripwire this case trips on purpose
                         Math.random();
                     },
                     {
@@ -109,6 +111,7 @@ Test.group('installTestTripwires', function() {
             },
         });
         try {
+            // cohere-disable-next-line nexus/correctness-require-clock -- the platform's own call is the tripwire this case proves stays quiet outside a case
             Assert.true(Date.now() > 0);
         }
         finally {

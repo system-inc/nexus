@@ -38,6 +38,7 @@ function resourceCounts(): Map<string, number> {
 }
 
 function environmentEntries(): Map<string, string | undefined> {
+    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the seal judges the real process's environment, which a test's stand-in process can't talk it out of
     return new Map(Object.entries(process.env));
 }
 

@@ -10,6 +10,7 @@ import {
     transformJsonToBytes,
 } from '@nexus/source/streams/StreamTransforms';
 import { Test } from '@nexus/source/testing/Test';
+import { Clock } from '@nexus/source/time/Clock';
 
 Test.group('StreamTransforms', function() {
     Test.group('readableStreamToBase64', function() {
@@ -494,7 +495,7 @@ Test.group('StreamTransforms', function() {
                     },
                 },
                 metadata: {
-                    created: new Date().toISOString(),
+                    created: Clock.nowAsDate().toISOString(),
                     tags: ['important', 'user-data'],
                 },
                 data: [1, 2, 3, { nested: 'value', array: [4, 5, 6] }],
@@ -527,8 +528,8 @@ Test.group('StreamTransforms', function() {
                     description: `This is item number ${itemIndex} with some additional text to make it larger`,
                     tags: [`tag${itemIndex}`, `category${itemIndex % 10}`, 'common'],
                     metadata: {
-                        created: new Date().toISOString(),
-                        updated: new Date().toISOString(),
+                        created: Clock.nowAsDate().toISOString(),
+                        updated: Clock.nowAsDate().toISOString(),
                         version: itemIndex % 5,
                     },
                 })),

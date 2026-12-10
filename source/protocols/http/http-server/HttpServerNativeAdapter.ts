@@ -13,7 +13,8 @@ import * as NodeStreamPromises from 'node:stream/promises';
 
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { BugError, reportIfBug } from '@nexus/source/errors/Bug';
+import { BugError } from '@nexus/source/errors/Bug';
+import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { openSocketConnection, type SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
 import { socketAddressWords, socketFailureOfError } from '@nexus/source/protocols/SocketFailure';

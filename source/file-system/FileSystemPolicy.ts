@@ -5,7 +5,7 @@
  *
  * With no policy, as in production and in scripts, nothing is checked. Under one, real paths are compared against the
  * roots. In report mode a path outside them goes ahead and the case is told "would refuse: read outside the project:
- * ~/.gitconfig (File.readText, modules/x/Y.ts:12)"; in refusal mode the call answers a Refused failure without touching
+ * ~/.gitconfig (File.readText, modules/x/Y.ts:12)"; in refusal mode the call answers a Sealed failure without touching
  * the disk, and the case is told as well, so code that handles the failure still fails the case.
  */
 

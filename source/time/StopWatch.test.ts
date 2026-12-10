@@ -1,6 +1,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
+import { Clock } from '@nexus/source/time/Clock';
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
 Test.group('StopWatch', function() {
@@ -19,10 +20,10 @@ Test.group('StopWatch', function() {
     });
 
     Test.group('start', function() {
-        Test.case('sets start time using performance.now() when no time provided', function() {
+        Test.case("sets start time from the clock's elapsed reading when no time provided", function() {
             const stopWatch = new StopWatch();
             stopWatch.start();
-            const afterStart = performance.now();
+            const afterStart = Clock.elapsedInMilliseconds();
 
             stopWatch.stop('test', afterStart + 100);
             const totalTime = stopWatch.elapsedAtStopInMilliseconds();
@@ -50,13 +51,13 @@ Test.group('StopWatch', function() {
     });
 
     Test.group('stop', function() {
-        Test.case('sets stop time using performance.now() when no time provided', function() {
+        Test.case("sets stop time from the clock's elapsed reading when no time provided", function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
 
-            const beforeStop = performance.now();
+            const beforeStop = Clock.elapsedInMilliseconds();
             stopWatch.stop('end');
-            const afterStop = performance.now();
+            const afterStop = Clock.elapsedInMilliseconds();
 
             const totalTime = stopWatch.elapsedAtStopInMilliseconds();
             Assert.true(totalTime > beforeStop - 1100);
@@ -83,13 +84,13 @@ Test.group('StopWatch', function() {
     });
 
     Test.group('split', function() {
-        Test.case('adds split with current performance.now() time', function() {
+        Test.case("adds split at the clock's current elapsed reading", function() {
             const stopWatch = new StopWatch();
             stopWatch.start(1000);
 
-            const beforeSplit = performance.now();
+            const beforeSplit = Clock.elapsedInMilliseconds();
             stopWatch.split('checkpoint');
-            const afterSplit = performance.now();
+            const afterSplit = Clock.elapsedInMilliseconds();
 
             const elapsedTime = stopWatch.elapsedToSplitInMilliseconds('checkpoint');
             Assert.true(elapsedTime > beforeSplit - 1100);
@@ -210,17 +211,17 @@ Test.group('StopWatch', function() {
     Test.case('reads a running watch from its latest start and keeps explicit zero times', function() {
         const stopWatch = new StopWatch();
         stopWatch.start(0);
-        const before = performance.now();
+        const before = Clock.elapsedInMilliseconds();
         const elapsed = stopWatch.elapsedSinceStartInMilliseconds();
-        Assert.true(elapsed >= before && elapsed <= performance.now());
+        Assert.true(elapsed >= before && elapsed <= Clock.elapsedInMilliseconds());
         stopWatch.stop('zero', 0);
         Assert.equal(stopWatch.elapsedAtStopInMilliseconds(), 0);
         stopWatch.start();
-        Assert.true(stopWatch.elapsedSinceStartInMilliseconds() <= performance.now() - before);
+        Assert.true(stopWatch.elapsedSinceStartInMilliseconds() <= Clock.elapsedInMilliseconds() - before);
     });
 
     Test.case('keeps the recorded duration while the live reading continues after stop', function() {
-        const startTimeInMilliseconds = performance.now() - 1000;
+        const startTimeInMilliseconds = Clock.elapsedInMilliseconds() - 1000;
         const stopWatch = new StopWatch(startTimeInMilliseconds);
         stopWatch.stop('done', startTimeInMilliseconds + 250.5);
         Assert.equal(stopWatch.elapsedAtStopInMilliseconds(), 250.5);

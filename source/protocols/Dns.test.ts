@@ -127,10 +127,22 @@ Test.group('lookup', function() {
         [
             { name: 'no such host', code: 'ENOTFOUND', failure: 'NotFound', words: 'no such host (ENOTFOUND)' },
             {
-                name: 'a resolver out of reach',
+                name: 'a name with no address of the family',
+                code: 'ENODATA',
+                failure: 'NoAddress',
+                words: 'no address of the family asked for (ENODATA)',
+            },
+            {
+                name: 'a name not looked up just now',
                 code: 'EAI_AGAIN',
-                failure: 'Unreachable',
+                failure: 'TryAgain',
                 words: 'the name could not be looked up just now (EAI_AGAIN)',
+            },
+            {
+                name: 'a resolver that failed',
+                code: 'ESERVFAIL',
+                failure: 'Unreachable',
+                words: 'the resolver failed (ESERVFAIL)',
             },
             { name: 'a code with no words', code: 'EBADNAME', failure: 'Other', words: 'failed (EBADNAME)' },
         ] as const,
@@ -248,9 +260,16 @@ Test.group('resolve', function() {
                 words: 'IPv4 no such host (ENOTFOUND); IPv6 no address of the family asked for (ENODATA)',
             },
             {
+                name: 'the name with no address of either family',
+                answer: { ipV4: { code: 'ENODATA' }, ipV6: [] },
+                failure: 'NoAddress',
+                code: 'ENODATA',
+                words: 'IPv4 no address of the family asked for (ENODATA); IPv6 no address',
+            },
+            {
                 name: 'a server that did not answer',
                 answer: { ipV4: [], ipV6: { code: 'ETIMEOUT' } },
-                failure: 'Unreachable',
+                failure: 'TimedOut',
                 code: 'ETIMEOUT',
                 words: 'IPv4 no address; IPv6 the DNS servers did not answer (ETIMEOUT)',
             },

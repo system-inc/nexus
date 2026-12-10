@@ -289,6 +289,7 @@ Test.group('runWithHttpServer', function() {
                     failure: 'InUse',
                     message: 'a stand-in serves',
                     code: undefined,
+                    untrustedBecause: undefined,
                     text: '',
                 });
             },

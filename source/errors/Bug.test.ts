@@ -1,12 +1,12 @@
-// Holds isBug, rethrowIfBug, recordIfBug and reportIfBug to which thrown values are bugs, each kind shown as one
-// and each failure shown coming back for the catch to handle, and BugError to the name and marker its subclasses carry.
+// Holds isBug, rethrowIfBug and recordIfBug to which thrown values are bugs, each kind shown as one and each failure
+// shown coming back for the catch to handle, and BugError to the name and marker its subclasses carry.
 
 // Dependencies - Node
 import * as NodeVirtualMachine from 'node:vm';
 
 // Dependencies - Nexus
 import { Assert, AssertionError, collectAssertionFailures } from '@nexus/source/errors/Assert';
-import { BugError, isBug, recordIfBug, reportIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
+import { BugError, isBug, recordIfBug, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Test } from '@nexus/source/testing/Test';
 
 // A kind of bug with its own class, as a project's own bug-class errors are.
@@ -93,47 +93,6 @@ Test.group('rethrowIfBug', function() {
         );
         Assert.same(thrown, error);
         Assert.empty(told);
-    });
-});
-
-Test.group('reportIfBug', function() {
-    Test.table('writes a bug, naming where, with its stack, and answers true', bugRows, function(testContext, row) {
-        const written: string[] = [];
-        Assert.true(
-            reportIfBug(row.value, 'the claim sweep', function(text) {
-                written.push(text);
-            }),
-        );
-        Assert.equal(written.length, 1);
-        Assert.matches(written[0] ?? '', /^bug in the claim sweep: /);
-    });
-
-    Test.case("writes a bug's stack, which says where the code went wrong", function() {
-        const error = new TypeError('not a function');
-        const written: string[] = [];
-        reportIfBug(error, 'the claim sweep', function(text) {
-            written.push(text);
-        });
-        Assert.equal(written, [`bug in the claim sweep: ${error.stack ?? ''}`]);
-    });
-
-    Test.case("writes the stack of a bug made in another realm, which instanceof wouldn't know", function() {
-        const error: unknown = NodeVirtualMachine.runInNewContext('new TypeError("elsewhere")');
-        const written: string[] = [];
-        reportIfBug(error, 'the claim sweep', function(text) {
-            written.push(text);
-        });
-        Assert.matches(written[0] ?? '', /^bug in the claim sweep: TypeError: elsewhere\n\s+at /);
-    });
-
-    Test.table('writes nothing for a failure and answers false', failureRows, function(testContext, row) {
-        const written: string[] = [];
-        Assert.false(
-            reportIfBug(row.value, 'the claim sweep', function(text) {
-                written.push(text);
-            }),
-        );
-        Assert.empty(written);
     });
 });
 

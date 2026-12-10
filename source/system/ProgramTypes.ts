@@ -9,7 +9,12 @@ import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/s
  * - NotFound: no program by that name is on the path, or at that path (`ENOENT`).
  * - DirectoryNotFound: the directory it was to run in isn't there, or isn't a directory. The system says this with the
  *   same `ENOENT` it gives for a missing program, so the directory is looked at to tell the two apart.
- * - NotPermitted: the system refused to start it (`EACCES`, `EPERM`), as for a file that isn't executable.
+ * - AccessDenied: the file's permissions don't let this process run it (`EACCES`), as for a file that isn't executable.
+ * - NotPermitted: starting it needs privileges this process doesn't hold, or the system's privacy protection refused it
+ *   (`EPERM`).
+ * - ArgumentsTooLong: its arguments and environment together are larger than the system allows (`E2BIG`).
+ * - NotExecutable: the file is not a program the system can run, as a script with no `#!` line (`ENOEXEC`).
+ * - TooManyOpen: this process holds as many open files as it may, so the pipes to start it couldn't be made (`EMFILE`).
  * - FileNotOpened: a file one of its streams goes through couldn't be opened or written, so it was never started: a
  *   file its output was to be written to, or the temporary file run hands a large input through; the message says why
  *   in File's words, and code in the system's.
@@ -23,7 +28,11 @@ import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/s
 export type ProgramFailureKindType =
     | 'NotFound'
     | 'DirectoryNotFound'
+    | 'AccessDenied'
     | 'NotPermitted'
+    | 'ArgumentsTooLong'
+    | 'NotExecutable'
+    | 'TooManyOpen'
     | 'FileNotOpened'
     | 'ExitedWithCode'
     | 'EndedBySignal'
@@ -331,8 +340,8 @@ export interface ProgramChildInterface {
 }
 
 /*
- * A start's answer: the child, or why it couldn't start (NotFound, DirectoryNotFound, NotPermitted, FileNotOpened or
- * Other).
+ * A start's answer: the child, or why it couldn't start (NotFound, DirectoryNotFound, AccessDenied, NotPermitted,
+ * ArgumentsTooLong, NotExecutable, TooManyOpen, FileNotOpened or Other).
  */
 export type ProgramStartResultType =
     { readonly outcome: 'Success'; readonly child: ProgramChildInterface } | ProgramFailureInterface;
