@@ -7,7 +7,7 @@ import {
     type EncryptedDataKindType,
 } from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
 import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { Secret } from '@nexus/source/security/secrets/Secret';
 import { encodeAuthenticatedObject } from '@nexus/source/serialization/CanonicalJson';
 
@@ -78,7 +78,7 @@ export async function encrypt(
     authenticatedData?: AuthenticatedDataType,
 ): Promise<ArrayBuffer> {
     // From the platform's cryptographic source whatever random is in effect: a repeated vector under one key undoes GCM.
-    const initializationVector = Random.bytes(InitializationVectorByteLength, NativeRandom.fillBytes);
+    const initializationVector = Random.bytes(InitializationVectorByteLength, RandomNativeAdapter.fillBytes);
     const additionalData = authenticatedDataBytes(authenticatedData);
     const ciphertext = await crypto.subtle.encrypt(
         {

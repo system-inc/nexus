@@ -14,9 +14,9 @@ import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { currentSocket, runWithSocket, Socket } from '@nexus/source/protocols/Socket';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
-import { NativeSocket } from '@nexus/source/protocols/socket/NativeSocket';
+import { SocketNativeAdapter } from '@nexus/source/protocols/socket/SocketNativeAdapter';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
-import { loopbackOnlySocket } from '@nexus/source/protocols/tests/LoopbackOnlySocket';
+import { socketLoopbackOnlyAdapter } from '@nexus/source/protocols/tests/SocketLoopbackOnlyAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 
@@ -448,8 +448,8 @@ Test.group('waitUntilAnswers', function() {
 
 Test.group('the Socket in effect', function() {
     Test.case('is the one runWithSocket handed the work, which every Socket call asks', async function() {
-        const loopbackOnly = loopbackOnlySocket();
-        Assert.same(currentSocket(), NativeSocket);
+        const loopbackOnly = socketLoopbackOnlyAdapter();
+        Assert.same(currentSocket(), SocketNativeAdapter);
         await runWithSocket(loopbackOnly.socket, async function() {
             Assert.has(await Socket.connect({ host: '192.0.2.1', port: 80 }, { timeoutInMilliseconds: 1_000 }), {
                 outcome: 'Failure',
@@ -473,7 +473,7 @@ Test.group('the Socket in effect', function() {
             }
         });
         Assert.equal(loopbackOnly.refused, ['192.0.2.1', '192.0.2.1']);
-        Assert.same(currentSocket(), NativeSocket);
+        Assert.same(currentSocket(), SocketNativeAdapter);
     });
 });
 

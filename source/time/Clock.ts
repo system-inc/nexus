@@ -2,7 +2,7 @@
  * Where code reads the time and schedules work to run later. The clock is a capability, and Clock is how code reaches
  * it: code that waits or reads the time calls Clock.nowInMilliseconds(), Clock.schedule(work, delay) and the rest,
  * which ask currentClock(), the clock runWithClock handed the work, or the entered environment's (see
- * environment/Environment.ts), NativeClock (time/clock/NativeClock.ts) in each one so far, outside every run, rather
+ * environment/Environment.ts), ClockNativeAdapter (time/clock/ClockNativeAdapter.ts) in each one so far, outside every run, rather
  * than calling Date.now and setTimeout itself. So a test case that asks for it runs on its manual clock, which moves
  * only when the case moves it, and a test can still hand a clock to one call, and nothing is patched.
  */
@@ -10,7 +10,7 @@
 // Dependencies - Nexus
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
-import { NativeClock, UnheldNativeClock } from '@nexus/source/time/clock/NativeClock';
+import { ClockNativeAdapter, ClockNativeUnheldAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // A piece of work a clock will run later, which the caller may still cancel.
 export interface ClockTimerInterface {
@@ -43,11 +43,11 @@ export function currentClock(): ClockInterface {
 
 /*
  * The clock a wait is timed on that holds the process open only as holdsProcess says: the clock in effect, or, when
- * that is the machine's own and the wait holds no process, UnheldNativeClock, whose timers let the process end first.
+ * that is the machine's own and the wait holds no process, ClockNativeUnheldAdapter, whose timers let the process end first.
  */
 export function currentClockForWait(holdsProcess: boolean): ClockInterface {
     const clock = currentClock();
-    return clock === NativeClock && !holdsProcess ? UnheldNativeClock : clock;
+    return clock === ClockNativeAdapter && !holdsProcess ? ClockNativeUnheldAdapter : clock;
 }
 
 // How Clock.scheduleRepeating runs its work.

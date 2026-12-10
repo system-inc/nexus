@@ -5,8 +5,8 @@
  * Adamic's `adamic:system/Modules`, a const value typed by an interface, as Machine and Program are.
  *
  * The module system is a capability. `Modules` is what code calls: each call asks currentModules(), the module system
- * runWithModules handed the work, or the entered environment's (see environment/Environment.ts), NativeModules
- * (NativeModules.ts) in Node's, this process's own, outside every run, so code
+ * runWithModules handed the work, or the entered environment's (see environment/Environment.ts), ModulesNativeAdapter
+ * (ModulesNativeAdapter.ts) in Node's, this process's own, outside every run, so code
  * that finds or loads a package runs against a module system of a test's making without one call site changing.
  *
  * Where Node's own calls answer badly, this answers better:

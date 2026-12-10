@@ -7,10 +7,11 @@
  * nexus, and the test fails naming the module and the way it reaches a capability, unless tests/PureFolders.json names
  * it with why. A listed module that no longer reaches a capability fails too, so the list only ever shrinks.
  *
- * A capability module is one that calls defineCapability, a native implementation (named Native, as NativeFile.ts),
- * which touches the machine behind a capability, or a module of source/environment/. The host's AsyncLocalStorage is
- * named Native too and is no capability module, since it holds values through a program's awaits and reaches nothing
- * outside it. A reach
+ * A capability module is one that calls defineCapability, an adapter (named for its kind, as ClockNativeAdapter.ts) or
+ * a native implementation (named Native, as NativeFile.ts), which touches the machine behind a capability, or a module
+ * of source/environment/. The host's AsyncLocalStorage is named Native too and is no capability module, since it holds
+ * values through a program's awaits and reaches nothing outside it, and the seeded random is an adapter that only
+ * computes. A reach
  * no import shows, as a read of performance.now or Date.now, is not seen. The call is found by its name in the
  * syntax, never by its arguments, so the test holds however defineCapability comes to be called. What counts as loaded
  * is what ModulesLoadedAtRuntime.ts reads: a type-only import vanishes when the code runs, so it reaches nothing.
@@ -59,15 +60,16 @@ const pureFiles = [
 ];
 
 /*
- * The native modules that are no capability module: the host's AsyncLocalStorage, which AsynchronousContext.ts holds a
- * value in through a program's awaits, reaches nothing outside the program, and every capability chooses its
- * implementation through it, so Assert and everything else that records on the running work loads it. And the host's
- * console formatting, which renders values into a string as console.log would and reaches nothing outside the program
- * either.
+ * The native modules and adapters that are no capability module: the host's AsyncLocalStorage, which
+ * AsynchronousContext.ts holds a value in through a program's awaits, reaches nothing outside the program, and every
+ * capability chooses its implementation through it, so Assert and everything else that records on the running work
+ * loads it. The host's console formatting, which renders values into a string as console.log would and reaches nothing
+ * outside the program either. And the seeded random, whose every draw is computed from its seed.
  */
-const nativeModulesThatAreNoCapability = [
+const modulesNamedNativeOrAdapterThatAreNoCapability = [
     'source/coordination/asynchronous-context/NativeAsynchronousLocalStorage.ts',
     'source/text/console-format/NativeConsoleFormat.ts',
+    'source/numbers/RandomSeededAdapter.ts',
 ];
 
 // The prefix every import within nexus is written with, standing for nexus's root.
@@ -99,12 +101,14 @@ function callsDefineCapability(fileName: string, source: string): boolean {
     return visit(sourceFile);
 }
 
-// Whether a module is a capability module by where it is: a native implementation, which its name says, other than
-// the few that reach nothing outside the program, or a module of the environment, every one of which reaches outside
-// it.
+// Whether a module is a capability module by where it is: an adapter or a native implementation, which its name says,
+// other than the few that reach nothing outside the program, or a module of the environment, every one of which
+// reaches outside it.
 function isCapabilityModuleByPath(path: string): boolean {
-    const isNative = PortablePath.name(path).startsWith('Native') && !nativeModulesThatAreNoCapability.includes(path);
-    return isNative || path.startsWith('source/environment/');
+    const name = PortablePath.name(path);
+    const isNamedNativeOrAdapter = name.startsWith('Native') || /Adapter\.(?:ts|tsx|mts|cts)$/u.test(name);
+    const reachesOutside = isNamedNativeOrAdapter && !modulesNamedNativeOrAdapterThatAreNoCapability.includes(path);
+    return reachesOutside || path.startsWith('source/environment/');
 }
 
 // Each module's text as it was first read, or undefined for a path with no file, so a walk reads each file once.
@@ -279,9 +283,12 @@ Test.group('PureFolders', function() {
     );
 
     Test.table(
-        'names a capability module by where it is: a native implementation, or a module of the environment',
+        'names a capability module by where it is: an adapter, a native implementation, or a module of the environment',
         [
+            { name: 'an adapter', path: 'source/time/clock/ClockNativeAdapter.ts', capability: true },
             { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', capability: true },
+            { name: 'the seeded random', path: 'source/numbers/RandomSeededAdapter.ts', capability: false },
+            { name: 'adapter earlier in the name', path: 'source/text/AdapterNames.ts', capability: false },
             {
                 name: "the host's asynchronous context",
                 path: 'source/coordination/asynchronous-context/NativeAsynchronousLocalStorage.ts',
@@ -344,7 +351,7 @@ Test.group('PureFolders', function() {
 
     Test.case('names only files that are there', function() {
         Assert.empty(
-            [...pureFiles, ...nativeModulesThatAreNoCapability].filter(function(path) {
+            [...pureFiles, ...modulesNamedNativeOrAdapterThatAreNoCapability].filter(function(path) {
                 return moduleText(path) === undefined;
             }),
             'a file this test names is gone: its new name goes here, or it comes off',

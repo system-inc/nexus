@@ -23,11 +23,11 @@ import {
     builtinImportText,
     reasonsByPath,
 } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import type { ProgramInterface } from '@nexus/source/system/Program';
 import { currentProgram } from '@nexus/source/system/Program';
+import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import { currentClock, runWithClock } from '@nexus/source/time/Clock';
 
 // Nexus's root, the directory above source/, which `@nexus/*` names.
@@ -35,7 +35,7 @@ const nexusRoot = Path.besideModule(import.meta, '..', '..');
 
 // An environment of a test's own, with a clock told apart from every other by being its own.
 function testEnvironment(): EnvironmentInterface {
-    return { name: 'Test', clock: new TestManualClock(), random: NativeRandom };
+    return { name: 'Test', clock: new ClockManualAdapter(), random: RandomNativeAdapter };
 }
 
 // A hold of the case's own, so entering it leaves the program's alone.
@@ -140,8 +140,8 @@ Test.group('Environment', function() {
             const hold = caseHold();
             const environment = testEnvironment();
             hold.enter(environment);
-            const outerClock = new TestManualClock();
-            const innerClock = new TestManualClock();
+            const outerClock = new ClockManualAdapter();
+            const innerClock = new ClockManualAdapter();
             const answerClock = function(): unknown {
                 return hold.answer('Clock', function(overlay) {
                     return overlay.clock;
@@ -249,7 +249,7 @@ Test.group('Environment', function() {
     );
 
     Test.case('runs work on the clock runWithClock hands it, over the entered environment', async function() {
-        const clock = new TestManualClock();
+        const clock = new ClockManualAdapter();
 
         await runWithClock(clock, async function() {
             await Promise.resolve();

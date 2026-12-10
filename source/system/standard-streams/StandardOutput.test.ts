@@ -6,18 +6,18 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Program } from '@nexus/source/system/Program';
-import { NativeStandardError } from '@nexus/source/system/standard-streams/NativeStandardError';
-import { NativeStandardOutput } from '@nexus/source/system/standard-streams/NativeStandardOutput';
 import {
     currentStandardError,
     runWithStandardError,
     StandardError,
 } from '@nexus/source/system/standard-streams/StandardError';
+import { StandardErrorNativeAdapter } from '@nexus/source/system/standard-streams/StandardErrorNativeAdapter';
 import {
     currentStandardOutput,
     runWithStandardOutput,
     StandardOutput,
 } from '@nexus/source/system/standard-streams/StandardOutput';
+import { StandardOutputNativeAdapter } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // The module each child preloads to enter Node's environment as it starts, as every program does.
@@ -134,8 +134,8 @@ Test.group('runWithStandardOutput and runWithStandardError', function() {
 
         Assert.equal(lines, ['answer\n', 'warned 2\n']);
         Assert.true(terminal);
-        Assert.same(currentStandardOutput(), NativeStandardOutput);
-        Assert.same(currentStandardError(), NativeStandardError);
+        Assert.same(currentStandardOutput(), StandardOutputNativeAdapter);
+        Assert.same(currentStandardError(), StandardErrorNativeAdapter);
     });
 });
 

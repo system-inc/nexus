@@ -11,8 +11,8 @@ import type {
 import { parseStandardInput } from '@nexus/source/system/standard-streams/StandardInputEvents';
 import type { StandardInputGestureType } from '@nexus/source/system/standard-streams/StandardInputGestures';
 import { createStandardInputGestures } from '@nexus/source/system/standard-streams/StandardInputGestures';
+import type { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import type { TestManualClock } from '@nexus/source/testing/TestManualClock';
 
 const noModifierKeys: StandardInputModifierKeysInterface = { alt: false, control: false, shift: false, meta: false };
 
@@ -35,7 +35,7 @@ function pressGesture(
 
 // Feeds each report, moving the clock by its wait first, and answers every gesture fed back, in order.
 function feedAll(
-    clock: TestManualClock,
+    clock: ClockManualAdapter,
     steps: readonly { readonly waitInMilliseconds: number; readonly report: string }[],
 ): StandardInputGestureType[] {
     const gestures = createStandardInputGestures({ clock });

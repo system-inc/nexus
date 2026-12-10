@@ -12,8 +12,8 @@ import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Process } from '@nexus/source/system/Process';
+import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 
 // A guard over one joined log, as a runner that reads both streams as one sees it.
 function joinedGuard(): { readonly log: MemoryByteSink; readonly guard: LineGuard } {
@@ -83,7 +83,7 @@ Test.case(
             variables: new Map(),
             workingDirectory: Process.workingDirectory(),
             standardOutputIsTerminal: false,
-            clock: new TestManualClock(),
+            clock: new ClockManualAdapter(),
             tools: {
                 find: function(name: string): string | undefined {
                     return name === 'node' ? process.execPath : undefined;

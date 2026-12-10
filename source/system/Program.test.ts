@@ -12,7 +12,7 @@ import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
 import { currentProgram, Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
-import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
+import { ProgramNativeAdapter } from '@nexus/source/system/program/ProgramNativeAdapter';
 import {
     BytesScript,
     fileText,
@@ -23,7 +23,7 @@ import {
 } from '@nexus/source/system/tests/ProgramTestFixtures';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // The process id of a program that ran, which no case can know before its spawn returns it.
 const anyProcessIdentifier = Shape.any(Number);
@@ -768,7 +768,7 @@ async function waitOnMachineClockUntil(condition: () => boolean, what: string): 
         if(condition()) {
             return;
         }
-        await delay(10, NativeClock);
+        await delay(10, ClockNativeAdapter);
     }
     Assert.fail(`${what} never came within ten seconds`);
 }
@@ -802,7 +802,7 @@ Test.group('runWithProgram', function() {
                 standardError: '',
             });
             Assert.equal(program.calls.run, [['git', ['status'], { directory: '/stand-in' }]]);
-            Assert.equal(currentProgram(), NativeProgram);
+            Assert.equal(currentProgram(), ProgramNativeAdapter);
         },
     );
 });
@@ -823,7 +823,7 @@ Test.group('Program, timing its deadlines on the clock in effect', function() {
             await waitOnMachineClockUntil(function() {
                 return testContext.clock.pendingCount() > 0;
             }, 'the deadline');
-            await delay(300, NativeClock);
+            await delay(300, ClockNativeAdapter);
             Assert.false(settled);
             testContext.clock.advance(50);
             const result = await running;
@@ -847,7 +847,7 @@ Test.group('Program, timing its deadlines on the clock in effect', function() {
                 started.child.stop('SIGKILL');
             });
 
-            await delay(300, NativeClock);
+            await delay(300, ClockNativeAdapter);
             Assert.true(Process.isRunning(started.child.processIdentifier));
             testContext.clock.advance(50);
             const ended = await started.child.ended;

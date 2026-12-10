@@ -20,18 +20,16 @@
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import {
-    NativeConsoleStandardError,
-    NativeConsoleStandardOutput,
-} from '@nexus/source/system/standard-streams/NativeConsoleStandardStreams';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
+import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-streams/StandardErrorConsoleAdapter';
+import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     name: 'CloudflareWorker',
-    clock: NativeClock,
-    random: NativeRandom,
+    clock: ClockNativeAdapter,
+    random: RandomNativeAdapter,
     fetchable: NativeFetchable,
-    standardOutput: NativeConsoleStandardOutput,
-    standardError: NativeConsoleStandardError,
+    standardOutput: StandardOutputConsoleAdapter,
+    standardError: StandardErrorConsoleAdapter,
 };

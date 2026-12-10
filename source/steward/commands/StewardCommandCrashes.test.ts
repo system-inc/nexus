@@ -28,10 +28,10 @@ import {
 } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
+import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import { Clock } from '@nexus/source/time/Clock';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 const scratch = new Scratch('steward-crashes-');
 
@@ -84,7 +84,7 @@ async function runWithCrashes(
         variables: new Map(),
         workingDirectory: scratch.directory(),
         standardOutputIsTerminal: false,
-        clock: new TestManualClock(),
+        clock: new ClockManualAdapter(),
         crashes: crashes.watch,
         ...(machine === undefined ? {} : { machine }),
     });
@@ -215,7 +215,7 @@ Test.group('a deadline', function() {
         const ran = await runCommand(project, {
             arguments: ['verify'],
             directory: scratch.directory(),
-            clock: NativeClock,
+            clock: ClockNativeAdapter,
         });
         Assert.equal(ran.exit, 0);
     });

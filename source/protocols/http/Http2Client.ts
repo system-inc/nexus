@@ -13,7 +13,7 @@
  *
  * The HTTP/2 client is a capability. `Http2Client` is what code calls: each connect asks currentHttp2Client(), the
  * client runWithHttp2Client handed the work, or the entered environment's (see environment/Environment.ts),
- * NativeHttp2Client (NativeHttp2Client.ts) in Node's, over node:http2, outside every run,
+ * Http2ClientNativeAdapter (Http2ClientNativeAdapter.ts) in Node's, over node:http2, outside every run,
  * so code that pushes runs against a client of a test's making without one call site changing.
  */
 

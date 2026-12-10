@@ -17,7 +17,7 @@ import {
     runWithHttp2Client,
 } from '@nexus/source/protocols/http/Http2Client';
 import { requestFailure } from '@nexus/source/protocols/http/HttpRequest';
-import { NativeHttp2Client } from '@nexus/source/protocols/http/http2-client/NativeHttp2Client';
+import { Http2ClientNativeAdapter } from '@nexus/source/protocols/http/http2-client/Http2ClientNativeAdapter';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
@@ -505,6 +505,6 @@ Test.group('runWithHttp2Client', function() {
 
         Assert.has(connected, { outcome: 'Failure', failure: 'Unreachable' });
         Assert.contains(connected.outcome === 'Failure' ? connected.message : '', 'a stand-in connects nowhere');
-        Assert.equal(currentHttp2Client(), NativeHttp2Client);
+        Assert.equal(currentHttp2Client(), Http2ClientNativeAdapter);
     });
 });

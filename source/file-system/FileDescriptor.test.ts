@@ -11,7 +11,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
-import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
+import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
 import { encodeJson } from '@nexus/source/serialization/Json';
@@ -190,7 +190,7 @@ Test.group('descriptors', function() {
 
         Assert.false(FileDescriptor.isTerminal(descriptor));
         Assert.false(
-            runWithFileSystem(memoryFileSystem(), function() {
+            runWithFileSystem(fileSystemMemoryAdapter(), function() {
                 return FileDescriptor.isTerminal(0);
             }),
         );

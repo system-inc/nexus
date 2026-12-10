@@ -1,13 +1,13 @@
 // Shared reference inputs for the whole-buffer and streaming codecs.
 // Dependencies - Nexus
-import type { TestRandom } from '@nexus/source/testing/TestRandom';
+import type { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 
 // Text that compresses well, long enough to span more than one of zlib's pieces of output.
 export const RepeatedCompressionText = 'the quick brown fox jumps over the lazy dog. '.repeat(2_000);
 
 // Words drawn from the case's randomness out of a few dozen, text whose repeats lie far apart and vary, where a higher
 // level finds more of them than a lower one; a text that only repeats one sentence is as small at every level.
-export function wordyText(random: TestRandom): string {
+export function wordyText(random: RandomTestAdapter): string {
     const words = 'amber birch cedar delta ember fable grove harbor island jasper kettle lantern meadow north orchard'
         .split(' ')
         .flatMap(function(word) {

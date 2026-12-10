@@ -23,7 +23,7 @@
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Random } from '@nexus/source/security/Random';
 import { inverseModuloPrime, modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 
 // The field prime, `SEC 2` section 2.4.1.
 export const Secp256k1FieldPrime = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2fn;
@@ -274,13 +274,13 @@ export function secp256k1PrivateKeyScalar(privateKey: Uint8Array): bigint {
 
 // Length bytes from the platform's cryptographic source, the one a key draws from whatever random is in effect.
 function cryptographicRandomBytes(length: number): Uint8Array {
-    return Random.bytes(length, NativeRandom.fillBytes);
+    return Random.bytes(length, RandomNativeAdapter.fillBytes);
 }
 
 /*
  * A fresh private key: 32 bytes from a cryptographically secure source, drawn again whenever they fall
  * outside [1, n). Redrawing rather than reducing modulo n keeps every key equally likely; the redraw
- * happens about once in 2^128 draws. The default source is Web Crypto, NativeRandom, never the random
+ * happens about once in 2^128 draws. The default source is Web Crypto, RandomNativeAdapter, never the random
  * in effect; a caller may pass its runtime's own, such as `node:crypto`'s randomBytes, and must never
  * pass anything weaker.
  */

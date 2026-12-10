@@ -4,7 +4,7 @@
  * standard output carries only the answer.
  *
  * Standard error is a capability, as standard output is (see StandardOutput.ts): StandardError is what code calls, each
- * call asking currentStandardError(), the process's descriptor in Node's environment (NativeStandardError.ts), the
+ * call asking currentStandardError(), the process's descriptor in Node's environment (StandardErrorNativeAdapter.ts), the
  * console in a page's or a Worker's.
  */
 

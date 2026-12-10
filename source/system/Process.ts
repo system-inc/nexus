@@ -3,7 +3,7 @@
  * its environment variables and its working directory. The process is a capability, and Process is how code reaches
  * it: Process.workingDirectory(), Process.environmentVariable(name), Process.isRunning(id) and the rest ask
  * currentProcess(), the process runWithProcess handed the work, or the entered environment's (see
- * environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node runs it, outside every
+ * environment/Environment.ts), ProcessNativeAdapter (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every
  * run, so a test can run work that would end the process, or ask after one, against a process of its own making.
  */
 
@@ -103,7 +103,7 @@ function isProcessEntryPoint(moduleUrl: string): boolean {
 /**
  * Whether a process with this id is running on this machine, asked by sending it signal 0, which delivers nothing and
  * only checks that the process is there to receive one. Only a positive whole number names one process; any other
- * answers false without asking (see NativeProcess.ts).
+ * answers false without asking (see ProcessNativeAdapter.ts).
  */
 function isProcessRunning(processIdentifier: number): boolean {
     return currentProcess().isRunning(processIdentifier);

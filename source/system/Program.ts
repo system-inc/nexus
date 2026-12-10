@@ -7,7 +7,7 @@
  * process id. Program.pipeline connects commands with pipes and returns a result for each stage.
  *
  * Programs are a capability. `Program` is what code calls: each call asks currentProgram(), the Program runWithProgram
- * handed the work, or the entered environment's (see environment/Environment.ts), NativeProgram (NativeProgram.ts) in
+ * handed the work, or the entered environment's (see environment/Environment.ts), ProgramNativeAdapter (ProgramNativeAdapter.ts) in
  * Node's, the machine's own, outside every run, so a test can run its work
  * against a Program that records what it would run and answers as the test says, without one call site changing.
  */

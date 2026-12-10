@@ -1,10 +1,10 @@
 /*
- * Holds nexus to reaching the platform only through its native implementations: a module that loads one built into
- * Node is a Native file (NativeFile.ts, NativeProgram.ts), the one implementation of a capability that touches the
- * machine, behind the interface and the capability every caller imports. The test reads every production module in
- * source/ and code-quality/ with the TypeScript compiler and fails when one outside the Native files loads a built-in
- * module that isn't on tests/NodeImports.json, which names each that still does with why, and when a listed module no
- * longer does, so the list only ever shrinks.
+ * Holds nexus to reaching the platform only through its adapters and native implementations: a module that loads one
+ * built into Node is an adapter (ProgramNativeAdapter.ts), the implementation of a capability that touches the machine,
+ * or a Native file it builds on (NativeFile.ts), behind the interface and the capability every caller imports. The test
+ * reads every production module in source/ and code-quality/ with the TypeScript compiler and fails when one that is
+ * neither loads a built-in module that isn't on tests/NodeImports.json, which names each that still does with why, and
+ * when a listed module no longer does, so the list only ever shrinks.
  *
  * What counts is what loads at run time (see ModulesLoadedAtRuntime.ts): an import or export that isn't only types,
  * `import x = require(...)`, import(), require() and process.getBuiltinModule(), the module named in either spelling,
@@ -47,12 +47,14 @@ function isProductionModule(path: string): boolean {
     return isTypeScript && !isTest;
 }
 
-// Whether a module is a native implementation, which its name says: NativeFile.ts, NativeProgram.ts.
+// Whether a module may reach the platform, which its name says: an adapter, as ProgramNativeAdapter.ts, or a native
+// implementation, as NativeFile.ts.
 function isNativeModule(path: string): boolean {
-    return Path.name(path).startsWith('Native');
+    const name = Path.name(path);
+    return name.startsWith('Native') || /Adapter\.(?:ts|tsx|mts|cts)$/u.test(name);
 }
 
-// A production module outside the Native files that loads a module built into Node.
+// A production module outside the adapters and Native files that loads a module built into Node.
 interface NodeBoundModuleInterface {
     // The module, relative to nexus's root, as 'source/file-system/Path.ts'.
     readonly path: string;
@@ -60,7 +62,7 @@ interface NodeBoundModuleInterface {
     readonly builtins: readonly string[];
 }
 
-// Every production module in nexus that loads a module built into Node and isn't a Native file.
+// Every production module in nexus that loads a module built into Node and is neither an adapter nor a Native file.
 function nodeBoundModules(): NodeBoundModuleInterface[] {
     const modules: NodeBoundModuleInterface[] = [];
     for(const directory of productionDirectories) {
@@ -82,7 +84,8 @@ function nodeBoundModules(): NodeBoundModuleInterface[] {
     return modules;
 }
 
-// The list, each module with the one line saying why it loads a module built into Node outside a Native file.
+// The list, each module with the one line saying why it loads a module built into Node outside the adapters and Native
+// files.
 function allowedModules(text: string): ReadonlyMap<string, string> {
     return reasonsByPath(text, 'tests/NodeImports.json');
 }
@@ -140,11 +143,13 @@ Test.group('NodeImports', function() {
     );
 
     Test.table(
-        'holds production modules outside the Native files, and no test or native implementation',
+        'holds production modules outside the adapters and Native files, and no test, adapter or native implementation',
         [
             { name: 'a module in source', path: 'source/system/Program.ts', held: true },
             { name: 'a module in code-quality', path: 'code-quality/format/FormatSource.ts', held: true },
-            { name: 'a native implementation', path: 'source/system/program/NativeProgram.ts', held: false },
+            { name: 'an adapter', path: 'source/system/program/ProgramNativeAdapter.ts', held: false },
+            { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', held: false },
+            { name: 'adapter earlier in the name', path: 'source/system/AdapterNames.ts', held: true },
             { name: 'a test', path: 'source/system/Program.test.ts', held: false },
             { name: 'a fixture', path: 'source/file-system/tests/FileFixtures.ts', held: false },
             { name: 'a declaration file', path: 'source/types/Ambient.d.ts', held: false },
@@ -155,32 +160,43 @@ Test.group('NodeImports', function() {
         },
     );
 
-    Test.case('lists every module outside the Native files that loads one built into Node', function(testContext) {
-        const allowed = allowedModules(testContext.readTestFile('NodeImports.json'));
-        const unlisted = nodeBoundModules().filter(function(module) {
-            return !allowed.has(module.path);
-        });
+    Test.case(
+        'lists every module outside the adapters and Native files that loads one built into Node',
+        function(testContext) {
+            const allowed = allowedModules(testContext.readTestFile('NodeImports.json'));
+            const unlisted = nodeBoundModules().filter(function(module) {
+                return !allowed.has(module.path);
+            });
 
-        Assert.empty(
-            unlisted.map(function(module) {
-                return `${module.path} loads ${module.builtins.join(', ')}`;
-            }),
-            'a module reaches the platform through a Native file, the one implementation of a capability that may: ' +
-                'the reach moves into one (or the module, when it is a native implementation, is named Native), ' +
-                'or the module goes on tests/NodeImports.json with the reason',
-        );
-    });
+            Assert.empty(
+                unlisted.map(function(module) {
+                    return `${module.path} loads ${module.builtins.join(', ')}`;
+                }),
+                'a module reaches the platform through an adapter, the implementation of a capability that may: ' +
+                    'the reach moves into one (or the module, when it is an adapter, is named <Capability><Variant>Adapter), ' +
+                    'or the module goes on tests/NodeImports.json with the reason',
+            );
+        },
+    );
 
-    Test.case('lists only modules that still load one built into Node outside a Native file', function(testContext) {
-        const bound = new Set(
-            nodeBoundModules().map(function(module) {
-                return module.path;
-            }),
-        );
-        const stale = [...allowedModules(testContext.readTestFile('NodeImports.json')).keys()].filter(function(path) {
-            return !bound.has(path);
-        });
+    Test.case(
+        'lists only modules that still load one built into Node outside an adapter or Native file',
+        function(testContext) {
+            const bound = new Set(
+                nodeBoundModules().map(function(module) {
+                    return module.path;
+                }),
+            );
+            const stale = [...allowedModules(testContext.readTestFile('NodeImports.json')).keys()].filter(
+                function(path) {
+                    return !bound.has(path);
+                },
+            );
 
-        Assert.empty(stale, 'a module that no longer loads one built into Node comes off the list, so it only shrinks');
-    });
+            Assert.empty(
+                stale,
+                'a module that no longer loads one built into Node comes off the list, so it only shrinks',
+            );
+        },
+    );
 });

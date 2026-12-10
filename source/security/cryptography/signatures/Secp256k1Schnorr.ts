@@ -37,7 +37,7 @@ import {
     secp256k1PrivateKeyIsValid,
     secp256k1ScalarModulo,
 } from '@nexus/source/security/cryptography/curves/Secp256k1';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 
 function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> {
     const result = new Uint8Array(left.length);
@@ -49,7 +49,7 @@ function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> 
 
 // The signature's auxiliary randomness, from the platform's cryptographic source whatever random is in effect.
 function defaultAuxiliaryRandom(): Uint8Array<ArrayBuffer> {
-    return Random.bytes(32, NativeRandom.fillBytes);
+    return Random.bytes(32, RandomNativeAdapter.fillBytes);
 }
 
 // The x-only public key for a private key: the 32-byte x coordinate of d G. Throws for an invalid key.

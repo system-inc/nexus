@@ -14,7 +14,7 @@ import {
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
 import { socketFailure } from '@nexus/source/protocols/SocketFailure';
-import { NativeDatagram } from '@nexus/source/protocols/socket/NativeDatagram';
+import { DatagramNativeAdapter } from '@nexus/source/protocols/socket/DatagramNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 
@@ -153,12 +153,12 @@ Test.group('the Datagram in effect', function() {
                 return socketFailure('NotPermitted', 'the test binds no socket');
             },
         };
-        Assert.same(currentDatagram(), NativeDatagram);
+        Assert.same(currentDatagram(), DatagramNativeAdapter);
         const bound = await runWithDatagram(refusing, function() {
             return Datagram.bind({ broadcast: true, sendOnly: true });
         });
         Assert.has(bound, { outcome: 'Failure', failure: 'NotPermitted' });
         Assert.equal(asked, [{ broadcast: true, sendOnly: true }]);
-        Assert.same(currentDatagram(), NativeDatagram);
+        Assert.same(currentDatagram(), DatagramNativeAdapter);
     });
 });

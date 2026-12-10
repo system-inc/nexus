@@ -10,7 +10,7 @@
  * answers can't be asked without a deadline. Each deadline is timed on the clock in effect (Clock.ts).
  *
  * Sockets are a capability. `Socket` is what code calls: each call asks currentSocket(), the Socket runWithSocket
- * handed the work, or the entered environment's (see environment/Environment.ts), NativeSocket (NativeSocket.ts) in
+ * handed the work, or the entered environment's (see environment/Environment.ts), SocketNativeAdapter (SocketNativeAdapter.ts) in
  * Node's, the machine's own, outside every run, so a test can run its work against
  * sockets of its own, as one that reaches loopback alone, without one call site changing.
  */

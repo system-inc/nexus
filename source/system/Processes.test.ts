@@ -14,7 +14,7 @@ import {
     runWithProcesses,
 } from '@nexus/source/system/Processes';
 import { Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
-import { NativeProcesses } from '@nexus/source/system/processes/NativeProcesses';
+import { ProcessesNativeAdapter } from '@nexus/source/system/processes/ProcessesNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('processesFromListing', function() {
@@ -281,7 +281,7 @@ Test.group('runWithProcesses', function() {
                 found: { outcome: 'Success', process: server },
                 listening: { outcome: 'Success', processes: [server] },
             });
-            Assert.equal(currentProcesses(), NativeProcesses);
+            Assert.equal(currentProcesses(), ProcessesNativeAdapter);
         },
     );
 

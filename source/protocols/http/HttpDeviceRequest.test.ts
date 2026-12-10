@@ -10,7 +10,7 @@ import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketCo
 import { requestDeviceText } from '@nexus/source/protocols/http/HttpDeviceRequest';
 import { HttpServer, type HttpServerRequestInterface } from '@nexus/source/protocols/http/HttpServer';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
-import { loopbackOnlySocket } from '@nexus/source/protocols/tests/LoopbackOnlySocket';
+import { socketLoopbackOnlyAdapter } from '@nexus/source/protocols/tests/SocketLoopbackOnlyAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 
@@ -349,7 +349,7 @@ Test.group('requestDeviceText over TLS', function() {
 
 Test.group('requestDeviceText through the Socket in effect', function() {
     Test.case('asks through the Socket runWithSocket handed the work', async function() {
-        const loopbackOnly = loopbackOnlySocket();
+        const loopbackOnly = socketLoopbackOnlyAdapter();
         const answer = await runWithSocket(loopbackOnly.socket, function() {
             return requestDeviceText('http://192.0.2.1/status', { timeoutInMilliseconds: 2_000 });
         });

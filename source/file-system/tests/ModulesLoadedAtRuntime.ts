@@ -1,6 +1,6 @@
 /*
  * The modules a TypeScript source loads when it runs, read with the TypeScript compiler, for the tests that hold nexus
- * to what its files reach: DirectFileSystemUsers.test.ts, for node:fs, MemoryFileSystemImports.test.ts, for every
+ * to what its files reach: DirectFileSystemUsers.test.ts, for node:fs, FileSystemMemoryAdapterImports.test.ts, for every
  * module built into Node the memory file system loads, environment/Environment.test.ts, for every one the environment
  * and the browser's and the Worker's load, and typescript/NodeImports.test.ts, for every one loaded outside a Native
  * file. Each keeps a list of the files still allowed to, read here too.

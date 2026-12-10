@@ -5,8 +5,8 @@
  *
  * Standard output is a capability: StandardOutput is what code calls, each call asking currentStandardOutput(), the one
  * runWithStandardOutput handed the work or the entered environment's (see environment/Environment.ts): the process's
- * descriptor in Node's (NativeStandardOutput.ts), the console in a page's or a Worker's
- * (NativeConsoleStandardStreams.ts). So a test can hold what its work printed, and code that prints says so in its
+ * descriptor in Node's (StandardOutputNativeAdapter.ts), the console in a page's or a Worker's
+ * (StandardOutputConsoleAdapter.ts). So a test can hold what its work printed, and code that prints says so in its
  * imports, where console.log reaches out unseen.
  */
 

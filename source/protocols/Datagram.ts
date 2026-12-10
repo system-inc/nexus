@@ -3,8 +3,8 @@
  * value, within a deadline when one is given, each call answering a value in Socket's kinds (SocketFailure.ts).
  *
  * Datagrams are a capability. `Datagram` is what code calls: each call asks currentDatagram(), the Datagram
- * runWithDatagram handed the work, or the entered environment's (see environment/Environment.ts), NativeDatagram
- * (NativeDatagram.ts) in Node's, the machine's own, outside every run, so a test can run its
+ * runWithDatagram handed the work, or the entered environment's (see environment/Environment.ts), DatagramNativeAdapter
+ * (DatagramNativeAdapter.ts) in Node's, the machine's own, outside every run, so a test can run its
  * work against datagram sockets of its own without one call site changing.
  */
 

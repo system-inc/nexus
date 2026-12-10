@@ -2,13 +2,13 @@
  * Random draws: bytes, tokens, identifiers, hexadecimal text, UUIDs, integers, fractions and shuffles. Randomness is a
  * capability, and Random is how code reaches it: Random.uuid(), Random.fraction() and the rest draw from
  * currentRandom(), the random runWithRandom handed the work, or the entered environment's (see
- * environment/Environment.ts), NativeRandom (NativeRandom.ts), the platform's cryptographic source, in each one so far,
+ * environment/Environment.ts), RandomNativeAdapter (RandomNativeAdapter.ts), the platform's cryptographic source, in each one so far,
  * outside every run. A test case that asks for it runs under its seeded random, so its draws come out the same again
  * from its seed. Every draw also takes a source of its own in place of the one in effect, as a test does to choose the
  * bytes.
  *
  * The random in effect is for draws that need no secrecy: names, identifiers, jitter, shuffles, test inputs. A key, an
- * initialization vector, a nonce or anything else an attacker must not guess draws from NativeRandom directly, as
+ * initialization vector, a nonce or anything else an attacker must not guess draws from RandomNativeAdapter directly, as
  * security/cryptography and NonceGeneration do, so no random a piece of work is handed ever reaches it.
  */
 
@@ -27,7 +27,7 @@ export type RandomByteSourceType = (bytes: Uint8Array<ArrayBuffer>) => void;
 // Fills words with random 32-bit words in place.
 export type RandomWordSourceType = (words: Uint32Array<ArrayBuffer>) => void;
 
-// A source of randomness: NativeRandom, or a seeded one, as SeededRandom and a test case's TestRandom are.
+// A source of randomness: RandomNativeAdapter, or a seeded one, as RandomSeededAdapter and a test case's RandomTestAdapter are.
 export interface RandomInterface {
     readonly fillBytes: RandomByteSourceType;
     readonly fillWords: RandomWordSourceType;
@@ -62,10 +62,10 @@ const maximumBytesPerDraw = 65_536;
 
 /**
  * Returns length random bytes from the random in effect, or from drawBytes when given. Draws are bounded so a larger
- * request works on every Web Crypto host. Key material draws from NativeRandom, never the random in effect.
+ * request works on every Web Crypto host. Key material draws from RandomNativeAdapter, never the random in effect.
  *
  * @example
- * const keyMaterial = Random.bytes(32, NativeRandom.fillBytes);
+ * const keyMaterial = Random.bytes(32, RandomNativeAdapter.fillBytes);
  */
 function randomBytes(length: number, drawBytes: RandomByteSourceType = bytesInEffect): Uint8Array<ArrayBuffer> {
     if(!Number.isSafeInteger(length) || length < 0) {
@@ -118,7 +118,7 @@ function randomStringFromCharacterSet(length: number, characterSet: string, draw
  * Synchronous, because every source behind them is: `crypto.getRandomValues` fills a buffer in
  * place and returns it, and only `crypto.subtle` is promise-based. An await here would cost every
  * caller a turn for nothing and tell a reader there was asynchrony to find. A token that must stay
- * secret passes NativeRandom.fillBytes, so the random in effect never reaches it.
+ * secret passes RandomNativeAdapter.fillBytes, so the random in effect never reaches it.
  */
 function generateRandomToken(length: number, drawBytes: RandomByteSourceType = bytesInEffect): string {
     return randomStringFromCharacterSet(length, GeneralRandomCharacterSet, drawBytes);

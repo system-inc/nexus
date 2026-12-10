@@ -10,7 +10,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, type ProcessInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
-import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
+import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 /*
@@ -211,7 +211,7 @@ Test.group('runWithProcess', function() {
             running: [true, true, false],
             home: '/home/stand-in',
         });
-        Assert.equal(currentProcess(), NativeProcess);
+        Assert.equal(currentProcess(), ProcessNativeAdapter);
         Assert.true(Process.isRunning(process.pid));
     });
 

@@ -11,9 +11,9 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { currentFileSystem, runWithFileSystem } from '@nexus/source/file-system/FileSystem';
-import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
+import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { Path } from '@nexus/source/file-system/Path';
-import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
+import { FileSystemNativeAdapter } from '@nexus/source/file-system/native/FileSystemNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs work in the context the file loaded in, outside every case, so outside the seal the runner runs each case in.
@@ -22,12 +22,12 @@ const outsideEveryCase = NodeAsyncHooks.AsyncLocalStorage.snapshot();
 Test.group('FileSystem', function() {
     Test.case("answers the machine's own outside every run", function() {
         outsideEveryCase(function() {
-            Assert.same(currentFileSystem(), NativeFileSystem);
+            Assert.same(currentFileSystem(), FileSystemNativeAdapter);
         });
     });
 
     Test.case('holds the file system it was handed through every await', async function() {
-        const files = memoryFileSystem();
+        const files = fileSystemMemoryAdapter();
 
         await runWithFileSystem(files, async function() {
             Assert.same(currentFileSystem(), files);
@@ -41,8 +41,8 @@ Test.group('FileSystem', function() {
     });
 
     Test.case('answers the innermost run when runs nest, and the outer one after', async function() {
-        const outer = memoryFileSystem();
-        const inner = memoryFileSystem();
+        const outer = fileSystemMemoryAdapter();
+        const inner = fileSystemMemoryAdapter();
 
         await runWithFileSystem(outer, async function() {
             await runWithFileSystem(inner, async function() {
@@ -54,8 +54,8 @@ Test.group('FileSystem', function() {
     });
 
     Test.case('keeps each of two runs going on at once to its own', async function() {
-        const first = memoryFileSystem({ '/name.txt': 'first' });
-        const second = memoryFileSystem({ '/name.txt': 'second' });
+        const first = fileSystemMemoryAdapter({ '/name.txt': 'first' });
+        const second = fileSystemMemoryAdapter({ '/name.txt': 'second' });
         // Each reads after a turn of the event loop, so the two interleave.
         const nameAfterATurn = async function(): Promise<unknown> {
             await delay(1);
@@ -77,7 +77,7 @@ Test.group('FileSystem', function() {
         const directory = testContext.temporaryDirectory();
         const path = Path.join(directory, 'Made in memory.txt');
 
-        const read = runWithFileSystem(memoryFileSystem(), function() {
+        const read = runWithFileSystem(fileSystemMemoryAdapter(), function() {
             Assert.succeeded(File.write(path, 'text', { createDirectories: true }));
             return File.readText(path);
         });

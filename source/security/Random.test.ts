@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
+import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
 import {
     GeneralRandomCharacterSet,
     LowercaseRandomCharacterSet,
@@ -196,11 +196,11 @@ Test.case("a test's seeded randomness draws the same UUID and hex again from the
     // A case passes testContext.random.fillBytes, so a failure replays from the seed the run names.
     const drawn = Random.uuid(testContext.random.fillBytes);
     Assert.true(isUuid(drawn), drawn);
-    const again = new SeededRandom(testContext.random.seed);
+    const again = new RandomSeededAdapter(testContext.random.seed);
     Assert.equal(Random.uuid(again.fillBytes), drawn);
     Assert.equal(
-        Random.hex(12, new SeededRandom('fixed').fillBytes),
-        Random.hex(12, new SeededRandom('fixed').fillBytes),
+        Random.hex(12, new RandomSeededAdapter('fixed').fillBytes),
+        Random.hex(12, new RandomSeededAdapter('fixed').fillBytes),
     );
 });
 
@@ -395,19 +395,19 @@ function everyMembersDraws(): unknown[] {
 
 Test.group('the random in effect', function() {
     Test.case('draws through every Random member the same again under the same seed', function() {
-        const first = runWithRandom(new SeededRandom('a seed'), everyMembersDraws);
-        const second = runWithRandom(new SeededRandom('a seed'), everyMembersDraws);
-        const other = runWithRandom(new SeededRandom('another seed'), everyMembersDraws);
+        const first = runWithRandom(new RandomSeededAdapter('a seed'), everyMembersDraws);
+        const second = runWithRandom(new RandomSeededAdapter('a seed'), everyMembersDraws);
+        const other = runWithRandom(new RandomSeededAdapter('another seed'), everyMembersDraws);
 
         Assert.equal(first, second);
         Assert.notEqual(first, other);
     });
 
     Test.case('draws what a source passed to each member would draw', function() {
-        const inEffect = runWithRandom(new SeededRandom(7), function() {
+        const inEffect = runWithRandom(new RandomSeededAdapter(7), function() {
             return [Random.uuid(), Random.integerBelow(97), Random.fraction()];
         });
-        const passed = new SeededRandom(7);
+        const passed = new RandomSeededAdapter(7);
 
         Assert.equal(inEffect, [
             Random.uuid(passed.fillBytes),

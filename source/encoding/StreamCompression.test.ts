@@ -22,8 +22,8 @@ import { Path } from '@nexus/source/file-system/Path';
 import { Random } from '@nexus/source/security/Random';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
+import type { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import type { TestRandom } from '@nexus/source/testing/TestRandom';
 
 // Dependencies - Local Components
 import { damaged, RepeatedCompressionText, wordyText } from './tests/CompressionSamples';
@@ -35,7 +35,7 @@ const formats: readonly { readonly name: string; readonly format: CompressionFor
 ];
 
 // Content of several file pieces, text that compresses and bytes that don't, so a zstd frame holds raw blocks too.
-function mixedContent(random: TestRandom): Uint8Array {
+function mixedContent(random: RandomTestAdapter): Uint8Array {
     return concatenateBytes([
         utf8ToBytes(wordyText(random)),
         Random.bytes(300_000, random.fillBytes),
@@ -45,7 +45,10 @@ function mixedContent(random: TestRandom): Uint8Array {
 }
 
 // The bytes as a stream of pieces of sizes drawn from the case's randomness, some of one byte, so headers are split.
-async function* inRandomPieces(bytes: Uint8Array, random: TestRandom): AsyncGenerator<Uint8Array, void, undefined> {
+async function* inRandomPieces(
+    bytes: Uint8Array,
+    random: RandomTestAdapter,
+): AsyncGenerator<Uint8Array, void, undefined> {
     let offset = 0;
     while(offset < bytes.length) {
         const length = random.pick([1, 2, 3, 7, 1_000, 65_536]);

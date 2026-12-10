@@ -17,7 +17,7 @@ import {
     type ModulesLoadingInterface,
     runWithModules,
 } from '@nexus/source/system/Modules';
-import { NativeModules } from '@nexus/source/system/modules/NativeModules';
+import { ModulesNativeAdapter } from '@nexus/source/system/modules/ModulesNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 // The case's directory as Node resolves into it, every link followed, as /private/var on macOS.
@@ -267,7 +267,7 @@ Test.group('Modules', function() {
             'hands the work, and everything it awaits, the module system given, and the native one after',
             async function() {
                 const modules: ModulesInterface = {
-                    ...NativeModules,
+                    ...ModulesNativeAdapter,
                     resolve: function(specifier) {
                         return { outcome: 'Success', path: `/stand-in/${specifier}.js` };
                     },
@@ -279,7 +279,7 @@ Test.group('Modules', function() {
                 });
 
                 Assert.equal(resolved, { outcome: 'Success', path: '/stand-in/fixture-package.js' });
-                Assert.equal(currentModules(), NativeModules);
+                Assert.equal(currentModules(), ModulesNativeAdapter);
                 Assert.has(Modules.resolve('fixture-package', '/project/Importer.ts'), { failure: 'NotFound' });
             },
         );

@@ -20,9 +20,9 @@ import type { ReadObjectInterface } from '@nexus/source/steward/report/StewardRe
 import { readFile, readLog } from '@nexus/source/steward/report/StewardReportReader';
 import type { ReadReportType } from '@nexus/source/steward/tests/StewardTestReportExamples';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
-import { TestManualClock } from '@nexus/source/testing/TestManualClock';
+import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import type { ClockInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // How long a test waits on something the skeleton should end on its own, so a skeleton that never ends it fails the
 // test rather than hanging the suite.
@@ -64,7 +64,7 @@ export async function runCommand(project: ProjectInterface, given: SetupInterfac
         ...(given.executionArguments !== undefined ? { executionArguments: given.executionArguments } : {}),
         workingDirectory: given.directory,
         standardOutputIsTerminal: given.terminal ?? false,
-        clock: given.clock ?? new TestManualClock(),
+        clock: given.clock ?? new ClockManualAdapter(),
         ...(given.tools !== undefined ? { tools: given.tools } : {}),
         ...(given.machine !== undefined ? { machine: given.machine } : {}),
         ...(given.temporaryDirectory !== undefined ? { temporaryDirectory: given.temporaryDirectory } : {}),
@@ -183,7 +183,7 @@ export async function within<Value>(promise: Promise<Value>, saying: string): Pr
     let timer: ClockTimerInterface | undefined;
     const guard = new Promise<never>(function(_, reject) {
         // Real time on purpose: the guard ends a hung test even when the run under it waits on a manual clock.
-        timer = NativeClock.schedule(function() {
+        timer = ClockNativeAdapter.schedule(function() {
             reject(new Error(`${saying} within ${String(GuardMilliseconds)}ms`));
         }, GuardMilliseconds);
     });
@@ -204,7 +204,7 @@ export function untilAborted(signal: AbortSignal): Promise<void> {
             return;
         }
         // Real time on purpose: the guard ends a hung test even when the run under it waits on a manual clock.
-        const timer = NativeClock.schedule(function() {
+        const timer = ClockNativeAdapter.schedule(function() {
             reject(new Error('the signal was never aborted'));
         }, GuardMilliseconds);
         signal.addEventListener(

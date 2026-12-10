@@ -10,45 +10,45 @@ import { BrowserEnvironment } from '@nexus/source/environment/environments/Brows
 import { Assert } from '@nexus/source/errors/Assert';
 import type { PosixInterface } from '@nexus/source/system/Posix';
 import { Posix, runWithPosix } from '@nexus/source/system/Posix';
-import { NativePosix } from '@nexus/source/system/posix/NativePosix';
+import { PosixNativeAdapter } from '@nexus/source/system/posix/PosixNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // Linux's numbering for the signals where it differs from macOS's, as a simulation would hand it in.
 const linuxPosix: PosixInterface = {
     signalNumber: function(signal) {
-        return signal === 'SIGUSR1' ? 10 : signal === 'SIGUSR2' ? 12 : NativePosix.signalNumber(signal);
+        return signal === 'SIGUSR1' ? 10 : signal === 'SIGUSR2' ? 12 : PosixNativeAdapter.signalNumber(signal);
     },
-    errorName: NativePosix.errorName,
+    errorName: PosixNativeAdapter.errorName,
 };
 
-Test.group('NativePosix', function() {
+Test.group('PosixNativeAdapter', function() {
     Test.case('answers the numbers POSIX fixes for the signals every system shares', function() {
-        Assert.equal(NativePosix.signalNumber('SIGHUP'), 1);
-        Assert.equal(NativePosix.signalNumber('SIGINT'), 2);
-        Assert.equal(NativePosix.signalNumber('SIGKILL'), 9);
-        Assert.equal(NativePosix.signalNumber('SIGTERM'), 15);
+        Assert.equal(PosixNativeAdapter.signalNumber('SIGHUP'), 1);
+        Assert.equal(PosixNativeAdapter.signalNumber('SIGINT'), 2);
+        Assert.equal(PosixNativeAdapter.signalNumber('SIGKILL'), 9);
+        Assert.equal(PosixNativeAdapter.signalNumber('SIGTERM'), 15);
     });
 
     Test.case('uses the host table for signals outside the portable set', function() {
         if(process.platform === 'darwin') {
-            Assert.equal(NativePosix.signalNumber('SIGINFO'), 29);
-            Assert.throws(() => NativePosix.signalNumber('SIGPWR'), { message: /SIGPWR/u });
+            Assert.equal(PosixNativeAdapter.signalNumber('SIGINFO'), 29);
+            Assert.throws(() => PosixNativeAdapter.signalNumber('SIGPWR'), { message: /SIGPWR/u });
         }
         else if(process.platform === 'linux') {
-            Assert.true(NativePosix.signalNumber('SIGPWR') > 0);
-            Assert.throws(() => NativePosix.signalNumber('SIGINFO'), { message: /SIGINFO/u });
+            Assert.true(PosixNativeAdapter.signalNumber('SIGPWR') > 0);
+            Assert.throws(() => PosixNativeAdapter.signalNumber('SIGINFO'), { message: /SIGINFO/u });
         }
     });
 
     Test.case('names a positive errno as the system reported it', function() {
-        Assert.equal(NativePosix.errorName(2), 'ENOENT');
-        Assert.equal(NativePosix.errorName(13), 'EACCES');
+        Assert.equal(PosixNativeAdapter.errorName(2), 'ENOENT');
+        Assert.equal(PosixNativeAdapter.errorName(13), 'EACCES');
     });
 });
 
 Test.group('Posix', function() {
     Test.case("answers the entered environment's numbering outside every run", function() {
-        Assert.equal(Posix.signalNumber('SIGUSR1'), NativePosix.signalNumber('SIGUSR1'));
+        Assert.equal(Posix.signalNumber('SIGUSR1'), PosixNativeAdapter.signalNumber('SIGUSR1'));
         Assert.equal(Posix.errorName(2), 'ENOENT');
     });
 
@@ -57,7 +57,7 @@ Test.group('Posix', function() {
             return Posix.signalNumber('SIGUSR1');
         });
         Assert.equal(inside, 10);
-        Assert.equal(Posix.signalNumber('SIGUSR1'), NativePosix.signalNumber('SIGUSR1'));
+        Assert.equal(Posix.signalNumber('SIGUSR1'), PosixNativeAdapter.signalNumber('SIGUSR1'));
     });
 
     Test.case('refuses by name in an environment without POSIX, as a browser is', function() {

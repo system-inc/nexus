@@ -65,8 +65,8 @@ import {
     startedJson,
 } from '@nexus/source/steward/tests/StewardTestReportJson';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
+import type { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { Test } from '@nexus/source/testing/Test';
-import type { TestManualClock } from '@nexus/source/testing/TestManualClock';
 import type { TreeEntryFixtureInterface } from '@nexus/source/version-control/tests/GitFixtures';
 import {
     commitTextOfTree,
@@ -90,7 +90,7 @@ function entryNames(directory: string): string[] {
 // A project holding verify and measure that declares a toolchain, an input, a metric and an event; its Reader step
 // records a Failure with every field a person reads, then throws. Given a clock, Tests and Compile each move it half a
 // second, so a report of the run has seconds to say.
-function explainedProject(clock?: TestManualClock): ProjectInterface {
+function explainedProject(clock?: ClockManualAdapter): ProjectInterface {
     const halfASecond = function(): Promise<undefined> {
         clock?.advance(500);
         return Promise.resolve(undefined);

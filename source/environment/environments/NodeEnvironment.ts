@@ -7,23 +7,23 @@
 
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
-import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
-import { NativeDns } from '@nexus/source/protocols/dns/NativeDns';
+import { FileSystemNativeAdapter } from '@nexus/source/file-system/native/FileSystemNativeAdapter';
+import { DnsNativeAdapter } from '@nexus/source/protocols/dns/DnsNativeAdapter';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
-import { NativeHttpServer } from '@nexus/source/protocols/http/http-server/NativeHttpServer';
-import { NativeHttp2Client } from '@nexus/source/protocols/http/http2-client/NativeHttp2Client';
-import { NativeDatagram } from '@nexus/source/protocols/socket/NativeDatagram';
-import { NativeSocket } from '@nexus/source/protocols/socket/NativeSocket';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import { NativeMachine } from '@nexus/source/system/machine/NativeMachine';
-import { NativeModules } from '@nexus/source/system/modules/NativeModules';
-import { NativePosix } from '@nexus/source/system/posix/NativePosix';
-import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
-import { NativeProcesses } from '@nexus/source/system/processes/NativeProcesses';
-import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
-import { NativeStandardError } from '@nexus/source/system/standard-streams/NativeStandardError';
-import { NativeStandardOutput } from '@nexus/source/system/standard-streams/NativeStandardOutput';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
+import { Http2ClientNativeAdapter } from '@nexus/source/protocols/http/http2-client/Http2ClientNativeAdapter';
+import { DatagramNativeAdapter } from '@nexus/source/protocols/socket/DatagramNativeAdapter';
+import { SocketNativeAdapter } from '@nexus/source/protocols/socket/SocketNativeAdapter';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
+import { MachineNativeAdapter } from '@nexus/source/system/machine/MachineNativeAdapter';
+import { ModulesNativeAdapter } from '@nexus/source/system/modules/ModulesNativeAdapter';
+import { PosixNativeAdapter } from '@nexus/source/system/posix/PosixNativeAdapter';
+import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
+import { ProcessesNativeAdapter } from '@nexus/source/system/processes/ProcessesNativeAdapter';
+import { ProgramNativeAdapter } from '@nexus/source/system/program/ProgramNativeAdapter';
+import { StandardErrorNativeAdapter } from '@nexus/source/system/standard-streams/StandardErrorNativeAdapter';
+import { StandardOutputNativeAdapter } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // Whether Node runs on a POSIX system, macOS or Linux, rather than Windows, which numbers no POSIX signals of its own.
 const hostIsPosix = process.platform !== 'win32';
@@ -39,54 +39,54 @@ const hostIsPosix = process.platform !== 'win32';
 export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
     name: 'Node',
     get clock() {
-        return NativeClock;
+        return ClockNativeAdapter;
     },
     get random() {
-        return NativeRandom;
+        return RandomNativeAdapter;
     },
     get fileSystem() {
-        return NativeFileSystem;
+        return FileSystemNativeAdapter;
     },
     get machine() {
-        return NativeMachine;
+        return MachineNativeAdapter;
     },
     get process() {
-        return NativeProcess;
+        return ProcessNativeAdapter;
     },
     get processes() {
-        return NativeProcesses;
+        return ProcessesNativeAdapter;
     },
     get program() {
-        return NativeProgram;
+        return ProgramNativeAdapter;
     },
     get modules() {
-        return NativeModules;
+        return ModulesNativeAdapter;
     },
     get dns() {
-        return NativeDns;
+        return DnsNativeAdapter;
     },
     get socket() {
-        return NativeSocket;
+        return SocketNativeAdapter;
     },
     get datagram() {
-        return NativeDatagram;
+        return DatagramNativeAdapter;
     },
     get fetchable() {
         return NativeFetchable;
     },
     get http2Client() {
-        return NativeHttp2Client;
+        return Http2ClientNativeAdapter;
     },
     get httpServer() {
-        return NativeHttpServer;
+        return HttpServerNativeAdapter;
     },
     get posix() {
-        return hostIsPosix ? NativePosix : undefined;
+        return hostIsPosix ? PosixNativeAdapter : undefined;
     },
     get standardOutput() {
-        return NativeStandardOutput;
+        return StandardOutputNativeAdapter;
     },
     get standardError() {
-        return NativeStandardError;
+        return StandardErrorNativeAdapter;
     },
 };

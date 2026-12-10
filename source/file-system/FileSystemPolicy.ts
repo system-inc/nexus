@@ -1,7 +1,7 @@
 /*
  * The test's seal on the file system, as a policy: the directories a running case may read and write, and whether a
  * path outside them is reported or refused. A policy seals work by scoping the file system the work is in (see
- * ScopedFileSystem.ts), held through everything the work awaits, so concurrent cases each see their own.
+ * FileSystemScopedAdapter.ts), held through everything the work awaits, so concurrent cases each see their own.
  *
  * With no policy, as in production and in scripts, nothing is checked. Under one, real paths are compared against the
  * roots. In report mode a path outside them goes ahead and the case is told "would refuse: read outside the project:
@@ -11,7 +11,7 @@
 
 // Dependencies - Nexus
 import { currentFileSystem, runWithFileSystem } from '@nexus/source/file-system/FileSystem';
-import { scopedFileSystem, unscopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
+import { fileSystemScopedAdapter, unscopedFileSystem } from '@nexus/source/file-system/FileSystemScopedAdapter';
 
 // What a call does to a path: reads it or asks about it, or changes what is there.
 export type FileSystemAccessType = 'Read' | 'Write';
@@ -39,7 +39,7 @@ export interface FileSystemPolicyInterface {
  * its work tighter hears only that piece's lines.
  */
 export function runWithFileSystemPolicy<Result>(policy: FileSystemPolicyInterface, work: () => Result): Result {
-    return runWithFileSystem(scopedFileSystem(unscopedFileSystem(currentFileSystem()), policy), work);
+    return runWithFileSystem(fileSystemScopedAdapter(unscopedFileSystem(currentFileSystem()), policy), work);
 }
 
 /*

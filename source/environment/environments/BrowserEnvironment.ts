@@ -13,14 +13,12 @@
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
-import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
+import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
-import {
-    NativeConsoleStandardError,
-    NativeConsoleStandardOutput,
-} from '@nexus/source/system/standard-streams/NativeConsoleStandardStreams';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
+import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-streams/StandardErrorConsoleAdapter';
+import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // The page's files, made the first time a capability asks for them.
 let pageFileSystem: FileSystemInterface | undefined;
@@ -31,24 +29,24 @@ let pageFileSystem: FileSystemInterface | undefined;
 export const BrowserEnvironment: EnvironmentInterface = {
     name: 'Browser',
     get clock() {
-        return NativeClock;
+        return ClockNativeAdapter;
     },
     get random() {
-        return NativeRandom;
+        return RandomNativeAdapter;
     },
     get fetchable() {
         return NativeFetchable;
     },
     get standardOutput() {
-        return NativeConsoleStandardOutput;
+        return StandardOutputConsoleAdapter;
     },
     get standardError() {
-        return NativeConsoleStandardError;
+        return StandardErrorConsoleAdapter;
     },
     // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
     // clock in effect as it makes its root, and before the page enters an environment there is none to read.
     get fileSystem(): FileSystemInterface {
-        pageFileSystem ??= memoryFileSystem();
+        pageFileSystem ??= fileSystemMemoryAdapter();
         return pageFileSystem;
     },
 };

@@ -8,12 +8,12 @@ import {
     currentDns,
     Dns,
     type DnsInterface,
-    dnsOver,
+    dnsOverAdapter,
     type DnsSystemLookupType,
     type DnsSystemResolverInterface,
     runWithDns,
 } from '@nexus/source/protocols/Dns';
-import { NativeDns } from '@nexus/source/protocols/dns/NativeDns';
+import { DnsNativeAdapter } from '@nexus/source/protocols/dns/DnsNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // A system error with the code given, as Node's lookup and resolver reject with.
@@ -23,7 +23,7 @@ function systemError(code: string): Error {
 
 // A Dns over the lookup given, whose resolve is never asked here.
 function dnsOverLookup(lookup: DnsSystemLookupType): DnsInterface {
-    return dnsOver({
+    return dnsOverAdapter({
         lookup,
         openResolver: function() {
             throw new Error('a lookup case opened a resolver');
@@ -91,7 +91,7 @@ function fakeResolverSystem(answers: Readonly<Record<string, { ipV4?: FakeAnswer
     }
 
     return {
-        dns: dnsOver({
+        dns: dnsOverAdapter({
             lookup: function() {
                 throw new Error('a resolve case looked a name up');
             },
@@ -178,7 +178,7 @@ Test.group('lookup', function() {
     });
 
     Test.case("answers an address given as the name through the system's lookup", async function() {
-        Assert.same(currentDns(), NativeDns, "outside every run the Dns in effect is the system's own");
+        Assert.same(currentDns(), DnsNativeAdapter, "outside every run the Dns in effect is the system's own");
         Assert.has(await Dns.lookup('127.0.0.1', { timeoutInMilliseconds: 2_000 }), {
             outcome: 'Success',
             addresses: [{ address: '127.0.0.1', family: 'IpV4' }],
@@ -205,7 +205,7 @@ Test.group('the Dns in effect', function() {
         });
         Assert.has(resolved, { outcome: 'Success', addresses: [{ address: '198.51.100.9', family: 'IpV4' }] });
         Assert.equal(resolver.asked, ['A seed.example.org.']);
-        Assert.same(currentDns(), NativeDns);
+        Assert.same(currentDns(), DnsNativeAdapter);
     });
 });
 
@@ -306,7 +306,7 @@ Test.group('resolve', function() {
             name: 'RangeError',
         });
         await Assert.rejects(
-            dnsOver({
+            dnsOverAdapter({
                 lookup: function() {
                     throw new Error('a resolve case looked a name up');
                 },

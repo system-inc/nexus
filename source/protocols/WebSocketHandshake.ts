@@ -14,7 +14,7 @@ import { hash } from '@nexus/source/encoding/hashing/Hash';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
 import { socketFailure, type SocketFailureInterface } from '@nexus/source/protocols/SocketFailure';
 import { Random, type RandomByteSourceType } from '@nexus/source/security/Random';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { Clock } from '@nexus/source/time/Clock';
 
 // The GUID section 1.3 joins to the key before hashing it, the same for every WebSocket.
@@ -47,7 +47,7 @@ export type WebSocketUpgradeAnswerType =
 
 // The Sec-WebSocket-Key of a client's request: sixteen random bytes in base64, a nonce, drawn from the source given or
 // the platform's cryptographic source, never the random in effect.
-export function webSocketKey(drawBytes: RandomByteSourceType = NativeRandom.fillBytes): string {
+export function webSocketKey(drawBytes: RandomByteSourceType = RandomNativeAdapter.fillBytes): string {
     return bytesToBase64(Random.bytes(16, drawBytes));
 }
 

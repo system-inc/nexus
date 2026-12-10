@@ -3,11 +3,11 @@
  * `FileWatch` are what code calls: each call asks currentFileSystem() and goes to the owner of the same name there, so
  * a test can run its work against a scoped or in-memory file system, and the web against a browser one, without one
  * call site changing. Work runs against one with runWithFileSystem, which holds it through everything the work awaits;
- * outside every run the file system is the entered environment's (see environment/Environment.ts), NativeFileSystem in
+ * outside every run the file system is the entered environment's (see environment/Environment.ts), FileSystemNativeAdapter in
  * Node's.
  *
- * The implementations: NativeFileSystem (NativeFileSystem.ts), the machine's disk through node:fs; memoryFileSystem
- * (MemoryFileSystem.ts), files and directories held in memory; scopedFileSystem (ScopedFileSystem.ts), another file
+ * The implementations: FileSystemNativeAdapter (FileSystemNativeAdapter.ts), the machine's disk through node:fs; fileSystemMemoryAdapter
+ * (FileSystemMemoryAdapter.ts), files and directories held in memory; fileSystemScopedAdapter (FileSystemScopedAdapter.ts), another file
  * system held to the directories a policy allows, the test's seal.
  */
 

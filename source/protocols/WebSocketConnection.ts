@@ -31,7 +31,7 @@ import {
     type WebSocketMessageType,
 } from '@nexus/source/protocols/websocket/WebSocketFrame';
 import { Random } from '@nexus/source/security/Random';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 /*
@@ -182,7 +182,7 @@ export function openWebSocketConnection(
     function frameBytes(frame: WebSocketFrameInterface): Uint8Array<ArrayBuffer> {
         return encodeWebSocketFrame(
             frame,
-            options.role === 'Client' ? Random.bytes(4, NativeRandom.fillBytes) : undefined,
+            options.role === 'Client' ? Random.bytes(4, RandomNativeAdapter.fillBytes) : undefined,
         );
     }
 

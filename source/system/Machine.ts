@@ -5,8 +5,8 @@
  * as File is.
  *
  * The machine is a capability. `Machine` is what code calls: each call asks currentMachine(), the Machine
- * runWithMachine handed the work, or the entered environment's (see environment/Environment.ts), NativeMachine
- * (NativeMachine.ts) in Node's, the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every
+ * runWithMachine handed the work, or the entered environment's (see environment/Environment.ts), MachineNativeAdapter
+ * (MachineNativeAdapter.ts) in Node's, the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every
  * run, so code that must stand in another home, user or network runs against a machine of a test's making without one
  * call site changing.
  *
@@ -37,7 +37,7 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
  *   process happens to run.
  * - Missing: nothing is at the path `TMPDIR` names, so it has no real path.
  * - Unnamed: the user database names no user, or no group, for the identifier the process runs as.
- * - Refused: the test's seal refused to read the temporary directory's real path (see ScopedFileSystem.ts).
+ * - Refused: the test's seal refused to read the temporary directory's real path (see FileSystemScopedAdapter.ts).
  * - Other: every other reason, named in the message and in code.
  */
 export type MachineFailureKindType = 'NotAbsolute' | 'Missing' | 'Unnamed' | 'Refused' | 'Other';
@@ -132,7 +132,7 @@ export interface MachineInterface {
 }
 
 /*
- * What the system answers for the machine, as Node gives it, before NativeMachine reads it: a home or temporary
+ * What the system answers for the machine, as Node gives it, before MachineNativeAdapter reads it: a home or temporary
  * directory as the environment names it, empty or relative as it may be, and the user database's entry, which throws
  * for a user it doesn't know. NativeMachineBindings (NativeMachineBindings.ts) is the machine's own.
  */

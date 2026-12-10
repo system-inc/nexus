@@ -13,7 +13,7 @@ import {
     type HttpServerRequestInterface,
     runWithHttpServer,
 } from '@nexus/source/protocols/http/HttpServer';
-import { NativeHttpServer } from '@nexus/source/protocols/http/http-server/NativeHttpServer';
+import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -282,7 +282,7 @@ Test.group('serveOnPort', function() {
 Test.group('runWithHttpServer', function() {
     Test.case('hands the work, and everything it awaits, the server given, and the native one after', async function() {
         const server: HttpServerInterface = {
-            ...NativeHttpServer,
+            ...HttpServerNativeAdapter,
             serveOnLoopback: function() {
                 return Promise.resolve({
                     outcome: 'Failure',
@@ -302,6 +302,6 @@ Test.group('runWithHttpServer', function() {
         });
 
         Assert.has(served, { outcome: 'Failure', message: 'a stand-in serves' });
-        Assert.equal(currentHttpServer(), NativeHttpServer);
+        Assert.equal(currentHttpServer(), HttpServerNativeAdapter);
     });
 });

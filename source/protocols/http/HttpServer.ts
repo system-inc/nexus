@@ -8,8 +8,8 @@
  * a socket's.
  *
  * Serving is a capability. `HttpServer` is what code calls: each serve asks currentHttpServer(), the server
- * runWithHttpServer handed the work, or the entered environment's (see environment/Environment.ts), NativeHttpServer
- * (NativeHttpServer.ts) in Node's, over node:http and node:https, outside every run, so code
+ * runWithHttpServer handed the work, or the entered environment's (see environment/Environment.ts), HttpServerNativeAdapter
+ * (HttpServerNativeAdapter.ts) in Node's, over node:http and node:https, outside every run, so code
  * that serves runs against a server of a test's making without one call site changing.
  */
 

@@ -18,7 +18,7 @@ import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSystemPolicy';
 import { runOutsideFileSystemPolicy, runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
-import { NativeFileSystem } from '@nexus/source/file-system/native/NativeFileSystem';
+import { FileSystemNativeAdapter } from '@nexus/source/file-system/native/FileSystemNativeAdapter';
 import { Process } from '@nexus/source/system/Process';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
@@ -72,14 +72,14 @@ const outsideEveryCase = NodeAsyncHooks.AsyncLocalStorage.snapshot();
 Test.group('FileSystemPolicy', function() {
     Test.case("answers from the machine's own file system, unsealed, outside any policy", function() {
         outsideEveryCase(function() {
-            Assert.same(currentFileSystem(), NativeFileSystem);
+            Assert.same(currentFileSystem(), FileSystemNativeAdapter);
         });
     });
 
     Test.case('scopes the file system a case is in, and runs the seal itself outside it', function() {
-        Assert.notSame(currentFileSystem(), NativeFileSystem);
+        Assert.notSame(currentFileSystem(), FileSystemNativeAdapter);
         runOutsideFileSystemPolicy(function() {
-            Assert.same(currentFileSystem(), NativeFileSystem);
+            Assert.same(currentFileSystem(), FileSystemNativeAdapter);
         });
     });
 
@@ -435,7 +435,7 @@ Test.group('FileSystemPolicy', function() {
         let native = 0;
         outsideEveryCase(function() {
             while(benchmark.loop()) {
-                if(currentFileSystem() === NativeFileSystem) {
+                if(currentFileSystem() === FileSystemNativeAdapter) {
                     native++;
                 }
             }

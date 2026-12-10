@@ -5,18 +5,18 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock, currentClock, runWithClock } from '@nexus/source/time/Clock';
 import { startOfToday } from '@nexus/source/time/TimeMath';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // Waits on the machine's own clock, so the awaits a handed clock must carry through are real ones.
 function realDelay(milliseconds: number): Promise<void> {
     return new Promise(function(resolve) {
-        NativeClock.schedule(resolve, milliseconds);
+        ClockNativeAdapter.schedule(resolve, milliseconds);
     });
 }
 
 Test.group('currentClock', function() {
     Test.case("answers the machine's own outside every run", function() {
-        Assert.same(currentClock(), NativeClock);
+        Assert.same(currentClock(), ClockNativeAdapter);
     });
 
     Test.case('answers the clock the work was handed, through its awaits', async function(testContext) {

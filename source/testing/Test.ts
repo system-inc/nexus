@@ -5,7 +5,7 @@
  *
  * Its file system seal covers only file access through nexus's file-system module (source/file-system/), and only in
  * report mode. Each case and its per-case hooks run against the file system in effect, scoped (see
- * ScopedFileSystem.ts) to a policy that reads in the project (the nearest .git above the test file) and the case's
+ * FileSystemScopedAdapter.ts) to a policy that reads in the project (the nearest .git above the test file) and the case's
  * temporary directories, and writes in its temporary directories; a path outside is logged on the case as
  * "would refuse: ...", never failed. A case may run its own work against another file system, as one in memory, with
  * runWithFileSystem. A direct node:fs call, a child process and a native addon are not seen; the nexus files that call
@@ -47,19 +47,19 @@ import { File } from '@nexus/source/file-system/File';
 import { currentFileSystem, runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSystemPolicy';
 import { runOutsideFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
+import { fileSystemScopedAdapter } from '@nexus/source/file-system/FileSystemScopedAdapter';
 import { Path } from '@nexus/source/file-system/Path';
-import { scopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
-import { hashSeedText } from '@nexus/source/numbers/SeededRandom';
+import { hashSeedText } from '@nexus/source/numbers/RandomSeededAdapter';
 import { Random, runWithRandom } from '@nexus/source/security/Random';
-import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { currentProcess, Process } from '@nexus/source/system/Process';
+import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
+import { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
-import { TestManualClock } from '@nexus/source/testing/TestManualClock';
-import { TestRandom } from '@nexus/source/testing/TestRandom';
 import { TestConcurrentCasesName } from '@nexus/source/testing/TestReporter';
 import { takeTestSealSnapshot, testSealLeaks } from '@nexus/source/testing/TestSeal';
 import { installTestTripwires, testTripwiresMode, TestTripwiresVariable } from '@nexus/source/testing/TestTripwires';
@@ -106,8 +106,8 @@ export class TestContext {
     private readonly messages: string[] = [];
     // The temporary directories the case made, which its file system seal lets it read and write.
     private readonly madeDirectories: string[] = [];
-    private clockHeld: TestManualClock | undefined;
-    private randomHeld: TestRandom | undefined;
+    private clockHeld: ClockManualAdapter | undefined;
+    private randomHeld: RandomTestAdapter | undefined;
 
     constructor(
         randomSeed: number,
@@ -186,15 +186,15 @@ export class TestContext {
      * in a case registered with manualClock, as the clock in effect; startAt sets the day a case needs before the clock
      * moves.
      */
-    get clock(): TestManualClock {
-        this.clockHeld ??= new TestManualClock();
+    get clock(): ClockManualAdapter {
+        this.clockHeld ??= new ClockManualAdapter();
         return this.clockHeld;
     }
 
     // The case's own randomness, seeded, so a failure it led to happens again from the seed the failure names. Code under
     // test draws from it because the case hands it in, or, in a case registered with seededRandom, as the random in effect.
-    get random(): TestRandom {
-        this.randomHeld ??= new TestRandom(this.randomSeed);
+    get random(): RandomTestAdapter {
+        this.randomHeld ??= new RandomTestAdapter(this.randomSeed);
         return this.randomHeld;
     }
 
@@ -338,7 +338,7 @@ function runRandomSeed(): number {
     const given = process.env[randomSeedVariable];
     if(given === undefined) {
         // From the platform's source, never a random in effect, so no run this module loads inside can fix the seed.
-        return Random.integerBelow(0x1_0000_0000, NativeRandom.fillWords);
+        return Random.integerBelow(0x1_0000_0000, RandomNativeAdapter.fillWords);
     }
     const seed = Number(given);
     if(!/^\d+$/u.test(given) || seed > 0xff_ff_ff_ff) {
@@ -1009,7 +1009,7 @@ function registerCase(
                         return runningTest.run(running, function() {
                             return runUnderAskedCapabilities(options, testContext, function() {
                                 return runWithFileSystem(
-                                    scopedFileSystem(
+                                    fileSystemScopedAdapter(
                                         currentFileSystem(),
                                         caseFileSystemPolicy(name, testFile, testContext),
                                     ),
@@ -1308,7 +1308,7 @@ function beforeEach(hook: TestHookType): void {
     NodeTest.beforeEach(async function(nodeTestContext) {
         await runUnderCaseCapabilities(nodeTestContext, function() {
             return runWithFileSystem(
-                scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, hookFile)),
+                fileSystemScopedAdapter(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, hookFile)),
                 hook,
             );
         });
@@ -1331,7 +1331,10 @@ function afterEach(hook: TestHookType): void {
                     return () =>
                         runUnderCaseCapabilities(nodeTestContext, function() {
                             return runWithFileSystem(
-                                scopedFileSystem(currentFileSystem(), hookFileSystemPolicy(nodeTestContext, each.file)),
+                                fileSystemScopedAdapter(
+                                    currentFileSystem(),
+                                    hookFileSystemPolicy(nodeTestContext, each.file),
+                                ),
                                 each.hook,
                             );
                         });

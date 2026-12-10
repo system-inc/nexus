@@ -14,11 +14,11 @@ import { delay } from '@nexus/source/coordination/Delay';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
-import { SeededRandom } from '@nexus/source/numbers/SeededRandom';
+import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
 import type { RandomInterface } from '@nexus/source/security/Random';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
-import { NativeClock } from '@nexus/source/time/clock/NativeClock';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // The random capability, read from the environment alone.
 const randoms = defineCapability<RandomInterface>('Random', function(environment) {
@@ -44,7 +44,7 @@ Test.group('defineCapability', function() {
     });
 
     Test.case('holds the implementation it was handed through every await and timer', async function() {
-        const random = new SeededRandom(1);
+        const random = new RandomSeededAdapter(1);
 
         await runWithEnvironment({ random }, async function() {
             Assert.same(randoms.current(), random);
@@ -62,7 +62,7 @@ Test.group('defineCapability', function() {
     });
 
     Test.case('answers what the work answers', function() {
-        const random = new SeededRandom(1);
+        const random = new RandomSeededAdapter(1);
 
         const answered = runWithEnvironment({ random }, function() {
             return randoms.current();
@@ -72,8 +72,8 @@ Test.group('defineCapability', function() {
     });
 
     Test.case('answers the innermost run when runs nest, and the outer one after', async function() {
-        const outer = new SeededRandom(1);
-        const inner = new SeededRandom(2);
+        const outer = new RandomSeededAdapter(1);
+        const inner = new RandomSeededAdapter(2);
 
         await runWithEnvironment({ random: outer }, async function() {
             await runWithEnvironment({ random: inner }, async function() {
@@ -85,8 +85,8 @@ Test.group('defineCapability', function() {
     });
 
     Test.case('keeps each of two runs going on at once to its own', async function() {
-        const first = new SeededRandom(1);
-        const second = new SeededRandom(2);
+        const first = new RandomSeededAdapter(1);
+        const second = new RandomSeededAdapter(2);
         // Each reads after a turn of the timers, so the two interleave.
         const randomAfterATurn = async function(): Promise<RandomInterface> {
             await delay(1);
@@ -108,8 +108,8 @@ Test.group('defineCapability', function() {
             const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
                 return environment.clock;
             });
-            const clock: ClockInterface = { ...NativeClock };
-            const random = new SeededRandom(1);
+            const clock: ClockInterface = { ...ClockNativeAdapter };
+            const random = new RandomSeededAdapter(1);
 
             runWithEnvironment({ clock }, function() {
                 runWithEnvironment({ random }, function() {
