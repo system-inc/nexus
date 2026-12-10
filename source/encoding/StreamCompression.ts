@@ -32,12 +32,12 @@ import {
     ZstandardMagic,
     zstandardParameters,
     zstandardWindowExceeds,
-} from '@nexus/source/encoding/compression/CompressionFormat';
+} from '@nexus/source/encoding/CompressionFormat';
 import {
     type CompressedPieceType,
     startCompressionWorkers,
     type StartCompressionWorkersType,
-} from '@nexus/source/encoding/compression/CompressionWorkers';
+} from '@nexus/source/encoding/stream-compression/CompressionWorkers';
 import { BugError, rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { bestEffort } from '@nexus/source/errors/Outcome';

@@ -31,7 +31,7 @@ import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
 import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
-import type { JsonArrayInterface } from '@nexus/source/serialization/json/types/JsonTypes';
+import type { JsonArrayInterface } from '@nexus/source/serialization/JsonTypes';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/Schema';
 

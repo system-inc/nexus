@@ -27,8 +27,8 @@ import { EnvironmentVariablesCloudflareWorkerAdapter } from '@nexus/source/envir
 import { LogCloudflareWorkerAdapter } from '@nexus/source/log/LogCloudflareWorkerAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
-import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-streams/StandardErrorConsoleAdapter';
-import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-streams/StandardOutputConsoleAdapter';
+import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-error/StandardErrorConsoleAdapter';
+import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-output/StandardOutputConsoleAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 import { TimeZoneCloudflareWorkerAdapter } from '@nexus/source/time/time-zone/TimeZoneCloudflareWorkerAdapter';
 

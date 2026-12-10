@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { BaseSchema } from '@nexus/source/validation/BaseSchema';
 import type { GuardType } from '@nexus/source/validation/Guard';
-import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
+import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 
 /*
  * Class - CustomSchema

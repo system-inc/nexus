@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
+import type { BufferSourceType } from '@nexus/source/security/cryptography/WebCryptographyTypes';
 
 /**
  * Imports an HMAC-SHA-256 key. Accepts either a base64-encoded string

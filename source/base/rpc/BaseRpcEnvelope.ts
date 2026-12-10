@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { JsonObjectInterface } from '@nexus/source/serialization/json/types/JsonTypes';
+import type { JsonObjectInterface } from '@nexus/source/serialization/JsonTypes';
 
 /*
  * BaseRPC, the wire format Base's workers call each other with. Both sides read these types so neither defines its

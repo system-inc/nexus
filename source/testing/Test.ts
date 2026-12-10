@@ -51,14 +51,14 @@ import type { FileSystemPolicyInterface } from '@nexus/source/file-system/FileSy
 import { runOutsideFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { fileSystemScopedAdapter } from '@nexus/source/file-system/FileSystemScopedAdapter';
 import { Path } from '@nexus/source/file-system/Path';
-import { hashSeedText } from '@nexus/source/numbers/RandomSeededAdapter';
 import { Random, runWithRandom } from '@nexus/source/security/Random';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
+import { hashSeedText } from '@nexus/source/security/random/RandomSeededAdapter';
+import { RandomTestAdapter } from '@nexus/source/security/random/RandomTestAdapter';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
-import { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';

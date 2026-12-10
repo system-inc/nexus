@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { BaseSchema, type SchemaOutputType } from '@nexus/source/validation/BaseSchema';
-import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
+import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 
 /*
  * Class - UnionSchema

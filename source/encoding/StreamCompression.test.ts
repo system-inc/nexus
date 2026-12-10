@@ -8,12 +8,12 @@ import { runSequentially } from '@nexus/source/coordination/Concurrency';
 import { delay } from '@nexus/source/coordination/Delay';
 import { bytesAreEqual, bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress, type CompressionFormatType, decompress } from '@nexus/source/encoding/Compression';
+import { zstandardParameters } from '@nexus/source/encoding/CompressionFormat';
 import { StreamCompression, streamCompressionOver } from '@nexus/source/encoding/StreamCompression';
-import { zstandardParameters } from '@nexus/source/encoding/compression/CompressionFormat';
 import {
     startCompressionWorkers,
     type StartCompressionWorkersType,
-} from '@nexus/source/encoding/compression/CompressionWorkers';
+} from '@nexus/source/encoding/stream-compression/CompressionWorkers';
 import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
@@ -22,8 +22,8 @@ import { FileStream } from '@nexus/source/file-system/FileStream';
 import { runWithFileSystemPolicy } from '@nexus/source/file-system/FileSystemPolicy';
 import { Path } from '@nexus/source/file-system/Path';
 import { Random } from '@nexus/source/security/Random';
+import type { RandomTestAdapter } from '@nexus/source/security/random/RandomTestAdapter';
 import { Program } from '@nexus/source/system/Program';
-import type { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components

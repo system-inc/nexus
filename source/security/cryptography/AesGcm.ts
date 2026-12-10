@@ -2,11 +2,8 @@
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { base64ToBytes, bytesToBase64, bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Random } from '@nexus/source/security/Random';
-import {
-    EncryptedDataKind,
-    type EncryptedDataKindType,
-} from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
-import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
+import { EncryptedDataKind, type EncryptedDataKindType } from '@nexus/source/security/cryptography/EncryptionTypes';
+import type { BufferSourceType } from '@nexus/source/security/cryptography/WebCryptographyTypes';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { Secret } from '@nexus/source/security/secrets/Secret';
 import { encodeAuthenticatedObject } from '@nexus/source/serialization/CanonicalJson';

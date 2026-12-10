@@ -14,13 +14,13 @@ import type * as NodeStream from 'node:stream';
 
 // Dependencies - Nexus
 import { BugError } from '@nexus/source/errors/Bug';
+import { nativeSocketFailure, nativeSocketStream } from '@nexus/source/protocols/NativeSocket';
 import type {
     HttpServerAdapterExchangeInterface,
     HttpServerAdapterInterface,
     HttpServerAdapterListenerInterface,
     HttpServerAdapterRequestInterface,
 } from '@nexus/source/protocols/http/HttpServer';
-import { nativeSocketFailure, nativeSocketStream } from '@nexus/source/protocols/socket/NativeSocket';
 import { nativeByteStreamReader, nativeByteStreamWriter } from '@nexus/source/streams/byte-stream/NativeByteStream';
 
 // A request's head as Node read it, its headers paired from Node's raw list, in the order they came.

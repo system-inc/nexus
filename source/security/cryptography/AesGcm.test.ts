@@ -11,8 +11,8 @@ import {
     importAesKey,
     newAesKey,
 } from '@nexus/source/security/cryptography/AesGcm';
+import { EncryptedDataKind } from '@nexus/source/security/cryptography/EncryptionTypes';
 import { exportKey } from '@nexus/source/security/cryptography/WebCryptoKeyEncoding';
-import { EncryptedDataKind } from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('AesGcm', function() {

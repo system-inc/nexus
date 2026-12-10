@@ -9,7 +9,7 @@
  * envelope. So the level survives every world, a test reads what its work said with LogRecordingAdapter.ts, and code
  * that logs says so in its imports, where console reaches out unseen.
  *
- * StandardOutput and StandardError (system/standard-streams/) are for a program deliberately speaking on its streams, a
+ * StandardOutput and StandardError (system/) are for a program deliberately speaking on its streams, a
  * command's answer, a refusal, usage or raw bytes; Log is for everything once written with console.
  */
 

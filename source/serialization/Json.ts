@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { JsonObjectInterface, JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
+import type { JsonObjectInterface, JsonType } from '@nexus/source/serialization/JsonTypes';
 import { isArray, isBoolean, isNumber, isObjectRecord, isString } from '@nexus/source/validation/Guard';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 

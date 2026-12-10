@@ -44,7 +44,7 @@ import {
     ZstandardMagic,
     zstandardParameters,
     zstandardWindowExceeds,
-} from '@nexus/source/encoding/compression/CompressionFormat';
+} from '@nexus/source/encoding/CompressionFormat';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 
 export type CompressionFormatType = 'Zstandard' | 'Gzip' | 'Deflate';

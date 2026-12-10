@@ -22,14 +22,14 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { type FileReaderInterface, FileStream } from '@nexus/source/file-system/FileStream';
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailureSystemWords } from '@nexus/source/file-system/NativeFileSystemFailure';
 import { Path } from '@nexus/source/file-system/Path';
-import { fileSystemFailureSystemWords } from '@nexus/source/file-system/native/NativeFileSystemFailure';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
-import { PackEntryLead } from '@nexus/source/version-control/PackEntryLead';
+import { PackEntryLead } from '@nexus/source/version-control/git-objects/PackEntryLead';
 
 // How many deltas a read follows to reach an object's whole content. Git writes no chain deeper than 4095,
 // pack.depth's ceiling, and a chain that loops, such as a reference delta whose base is itself, would otherwise hold

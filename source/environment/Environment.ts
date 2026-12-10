@@ -40,8 +40,8 @@ import type { PosixAdapterInterface } from '@nexus/source/system/Posix';
 import type { ProcessAdapterInterface } from '@nexus/source/system/Process';
 import type { ProcessesAdapterInterface } from '@nexus/source/system/Processes';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
-import type { StandardErrorAdapterInterface } from '@nexus/source/system/standard-streams/StandardError';
-import type { StandardOutputAdapterInterface } from '@nexus/source/system/standard-streams/StandardOutput';
+import type { StandardErrorAdapterInterface } from '@nexus/source/system/StandardError';
+import type { StandardOutputAdapterInterface } from '@nexus/source/system/StandardOutput';
 import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import type { TimeZoneAdapterInterface } from '@nexus/source/time/TimeZone';
 

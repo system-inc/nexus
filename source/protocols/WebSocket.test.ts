@@ -32,7 +32,7 @@ import {
     decodeWebSocketClosePayload,
     encodeWebSocketFrame,
     type WebSocketFrameInterface,
-} from '@nexus/source/protocols/websocket/WebSocketFrame';
+} from '@nexus/source/protocols/web-socket-connection/WebSocketFrame';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 

@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import type { BaseRpcEnvelopeInterface } from '@nexus/source/base/rpc/BaseRpcEnvelope';
-import type { JsonArrayInterface, JsonObjectInterface } from '@nexus/source/serialization/json/types/JsonTypes';
+import type { JsonArrayInterface, JsonObjectInterface } from '@nexus/source/serialization/JsonTypes';
 
 /**
  * Object that represents a remote procedure call.

@@ -14,11 +14,11 @@ import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVaria
 import { Log } from '@nexus/source/log/Log';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
+import { StandardError } from '@nexus/source/system/StandardError';
+import { StandardOutput } from '@nexus/source/system/StandardOutput';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 import { installProcessBugBoundary, unhandledReport } from '@nexus/source/system/process/ProcessBugBoundary';
 import { armProcessStopSignalsForHeldChildren } from '@nexus/source/system/process/ProcessStopSignals';
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
-import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
 /*

@@ -9,9 +9,9 @@ import * as NodeOperatingSystem from 'node:os';
 import { Assert } from '@nexus/source/errors/Assert';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { NativeFile } from '@nexus/source/file-system/NativeFile';
+import { NativeFileDescriptor } from '@nexus/source/file-system/NativeFileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
-import { NativeFile } from '@nexus/source/file-system/native/NativeFile';
-import { NativeFileDescriptor } from '@nexus/source/file-system/native/NativeFileDescriptor';
 import type {
     ProgramProcessErrorInterface,
     ProgramProcessOutputType,

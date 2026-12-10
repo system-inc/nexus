@@ -75,6 +75,128 @@ export function formatLargeNumber(value: number, decimals = 1): string {
     return Math.round(value).toLocaleString();
 }
 
+// Converts bytes to scaled units with appropriate metric prefixes
+export function bytesToScaledUnits(
+    bytes: number,
+    options?: {
+        decimals?: number; // Number of decimal places (default: 2)
+        system?: 'Binary' | 'Decimal'; // Binary (1024) or Decimal (1000) (default: 'Binary')
+        unitStyle?: 'Short' | 'Long' | 'Narrow'; // Short (KB), Long (kilobytes), Narrow (KB no space) (default: 'Short')
+        maximumUnit?: 'B' | 'KB' | 'MB' | 'GB' | 'TB' | 'PB'; // Maximum unit to use (default: 'TB')
+        minimumUnit?: 'B' | 'KB' | 'MB' | 'GB' | 'TB' | 'PB'; // Minimum unit to use (default: 'B')
+        trimZeros?: boolean; // Remove trailing zeros (default: true)
+        forceUnit?: 'B' | 'KB' | 'MB' | 'GB' | 'TB' | 'PB'; // Force specific unit regardless of size
+        roundingMode?: 'Floor' | 'Ceil' | 'Round'; // How to round decimal values (default: 'Round')
+    },
+): string {
+    // Type definitions
+    type UnitNameType = 'B' | 'KB' | 'MB' | 'GB' | 'TB' | 'PB';
+
+    // Extract options with defaults
+    const decimals = options?.decimals ?? 2;
+    const system = options?.system ?? 'Binary';
+    const unitStyle = options?.unitStyle ?? 'Short';
+    const maximumUnit = options?.maximumUnit ?? 'TB';
+    const minimumUnit = options?.minimumUnit ?? 'B';
+    const trimZeros = options?.trimZeros ?? true;
+    const forceUnit = options?.forceUnit;
+    const roundingMode = options?.roundingMode ?? 'Round';
+
+    // Helper - applyRounding
+    function applyRounding(value: number, decimalPlaces: number, mode: 'Floor' | 'Ceil' | 'Round'): number {
+        const multiplier = 10 ** decimalPlaces;
+
+        switch(mode) {
+            case 'Floor':
+                return Math.floor(value * multiplier) / multiplier;
+            case 'Ceil':
+                return Math.ceil(value * multiplier) / multiplier;
+            case 'Round':
+            default:
+                return Math.round(value * multiplier) / multiplier;
+        }
+    }
+
+    // Helper - formatOutput
+    function formatOutput(
+        value: number,
+        unit: UnitNameType,
+        style: 'Short' | 'Long' | 'Narrow',
+        decimalPlaces: number,
+        trimTrailingZeros: boolean,
+    ): string {
+        // Format the value with specified decimal places
+        let formattedValue = value.toFixed(decimalPlaces);
+
+        // Trim trailing zeros if requested
+        if(trimTrailingZeros) {
+            formattedValue = parseFloat(formattedValue).toString();
+        }
+
+        // Map short units to long form
+        const unitMap: Record<UnitNameType, string> = {
+            B: 'bytes',
+            KB: 'kilobytes',
+            MB: 'megabytes',
+            GB: 'gigabytes',
+            TB: 'terabytes',
+            PB: 'petabytes',
+        };
+
+        // Determine unit string based on style
+        let unitString: string;
+        switch(style) {
+            case 'Long':
+                unitString = unitMap[unit];
+                break;
+            case 'Narrow':
+                return formattedValue + unit;
+            case 'Short':
+            default:
+                unitString = unit;
+                break;
+        }
+
+        // Add space for Short and Long styles
+        return `${formattedValue} ${unitString}`;
+    }
+
+    // Handle zero bytes case
+    if(bytes === 0) {
+        const zeroUnit = forceUnit ?? minimumUnit;
+        return formatOutput(0, zeroUnit, unitStyle, decimals, trimZeros);
+    }
+
+    // Define base (1024 for binary, 1000 for decimal)
+    const base = system === 'Binary' ? 1024 : 1000;
+
+    const units: UnitNameType[] = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+
+    // Get unit boundaries
+    const minimumUnitIndex = units.indexOf(minimumUnit);
+    const maximumUnitIndex = units.indexOf(maximumUnit);
+
+    // If forcing a specific unit
+    if(forceUnit) {
+        const forcedUnitIndex = units.indexOf(forceUnit);
+        const value = bytes / base ** forcedUnitIndex;
+        const roundedValue = applyRounding(value, decimals, roundingMode);
+        return formatOutput(roundedValue, forceUnit, unitStyle, decimals, trimZeros);
+    }
+
+    // How many times the size divides by the base, held inside the caller's chosen bounds
+    const sizeIndex = Math.floor(Math.log(bytes) / Math.log(base));
+    const unitIndex = Math.max(minimumUnitIndex, Math.min(maximumUnitIndex, sizeIndex));
+
+    // The bounds are indices of `units`, so the only miss is a byte count with no logarithm, as a negative one
+    const unit = units[unitIndex] ?? minimumUnit;
+
+    const value = bytes / base ** unitIndex;
+    const roundedValue = applyRounding(value, decimals, roundingMode);
+
+    return formatOutput(roundedValue, unit, unitStyle, decimals, trimZeros);
+}
+
 /**
  * Format a BigInt in scientific notation with Unicode superscript exponents. The mantissa keeps two
  * decimal places, and negative values are not handled.

@@ -51,7 +51,7 @@ import {
     socketTlsUntrustedWords,
 } from '@nexus/source/protocols/SocketTls';
 import type { ByteStreamInterface } from '@nexus/source/streams/ByteStream';
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+import { StandardError } from '@nexus/source/system/StandardError';
 import { Clock, currentClock } from '@nexus/source/time/Clock';
 
 export interface SocketConnectOptionsInterface {

@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import type { JsonType } from '@nexus/source/serialization/json/types/JsonTypes';
+import type { JsonType } from '@nexus/source/serialization/JsonTypes';
 
 /*
  * How a caller asks Base for a page of records: how many, starting where, in what order, filtered how.

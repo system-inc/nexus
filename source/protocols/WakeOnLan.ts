@@ -9,7 +9,7 @@
 import { hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Datagram, type DatagramSocketInterface, isDatagramDestinationPort } from '@nexus/source/protocols/Datagram';
-import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
+import { ipV4BroadcastAddress } from '@nexus/source/protocols/IpAddress';
 import { Machine } from '@nexus/source/system/Machine';
 
 /*

@@ -7,7 +7,6 @@
 import { bytesToHex } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
-import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
 import { webSocketKey } from '@nexus/source/protocols/WebSocketHandshake';
 import { generateNonce } from '@nexus/source/security/NonceGeneration';
 import type { RandomAdapterInterface } from '@nexus/source/security/Random';
@@ -15,13 +14,14 @@ import { currentRandom, Random, runWithRandom } from '@nexus/source/security/Ran
 import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
 import { encrypt, InitializationVectorByteLength } from '@nexus/source/security/cryptography/AesGcm';
 import { rsaOaepEncrypt, rsaPublicKeyFromJsonWebKey } from '@nexus/source/security/cryptography/RsaOaep';
-import { secp256k1GeneratePrivateKey } from '@nexus/source/security/cryptography/curves/Secp256k1';
+import { secp256k1GeneratePrivateKey } from '@nexus/source/security/cryptography/Secp256k1';
 import {
     schnorrPublicKey,
     schnorrSign,
     schnorrVerify,
 } from '@nexus/source/security/cryptography/signatures/Secp256k1Schnorr';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
+import { RandomSeededAdapter } from '@nexus/source/security/random/RandomSeededAdapter';
 import type { TestContext } from '@nexus/source/testing/Test';
 import { Test } from '@nexus/source/testing/Test';
 

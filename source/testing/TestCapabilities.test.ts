@@ -7,10 +7,10 @@
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
-import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
 import type { RandomAdapterInterface } from '@nexus/source/security/Random';
 import { currentRandom, Random } from '@nexus/source/security/Random';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
+import { RandomSeededAdapter } from '@nexus/source/security/random/RandomSeededAdapter';
 import { Test } from '@nexus/source/testing/Test';
 import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
 import { Clock, currentClock } from '@nexus/source/time/Clock';

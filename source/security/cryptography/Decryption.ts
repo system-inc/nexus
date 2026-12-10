@@ -4,7 +4,7 @@ import type {
     EncryptedDictionaryType,
     PlainTextDictionaryType,
     PlainTextObjectType,
-} from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
+} from '@nexus/source/security/cryptography/EncryptionTypes';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Decrypts an encrypted string value.

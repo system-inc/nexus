@@ -2,7 +2,7 @@
 import { BaseSchema, type OptionalSchema, type SchemaOutputType } from '@nexus/source/validation/BaseSchema';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 import type { SchemaValidationResultInterface } from '@nexus/source/validation/Schema';
-import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
+import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 
 // Type - ObjectShape
 // Shape definition for object schemas - a record of field names to their schemas

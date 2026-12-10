@@ -1,6 +1,6 @@
 // Shared reference inputs for the whole-buffer and streaming codecs.
 // Dependencies - Nexus
-import type { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
+import type { RandomTestAdapter } from '@nexus/source/security/random/RandomTestAdapter';
 
 // Text that compresses well, long enough to span more than one of zlib's pieces of output.
 export const RepeatedCompressionText = 'the quick brown fox jumps over the lazy dog. '.repeat(2_000);

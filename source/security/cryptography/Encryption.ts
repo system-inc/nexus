@@ -5,8 +5,8 @@ import type {
     EncryptedDictionaryType,
     EncryptedObjectType,
     PlainTextDictionaryType,
-} from '@nexus/source/security/cryptography/encryption/EncryptionTypes';
-import type { BufferSourceType } from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
+} from '@nexus/source/security/cryptography/EncryptionTypes';
+import type { BufferSourceType } from '@nexus/source/security/cryptography/WebCryptographyTypes';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 
 // Encrypts a plain text value.

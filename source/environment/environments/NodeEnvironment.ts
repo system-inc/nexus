@@ -8,7 +8,7 @@
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
-import { FileSystemNativeAdapter } from '@nexus/source/file-system/native/FileSystemNativeAdapter';
+import { FileSystemNativeAdapter } from '@nexus/source/file-system/FileSystemNativeAdapter';
 import { LogNodeAdapter } from '@nexus/source/log/LogNodeAdapter';
 import { DnsNativeAdapter } from '@nexus/source/protocols/dns/DnsNativeAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
@@ -23,8 +23,8 @@ import { PosixNativeAdapter } from '@nexus/source/system/posix/PosixNativeAdapte
 import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 import { ProcessesNativeAdapter } from '@nexus/source/system/processes/ProcessesNativeAdapter';
 import { ProgramNativeAdapter } from '@nexus/source/system/program/ProgramNativeAdapter';
-import { StandardErrorNativeAdapter } from '@nexus/source/system/standard-streams/StandardErrorNativeAdapter';
-import { StandardOutputNativeAdapter } from '@nexus/source/system/standard-streams/StandardOutputNativeAdapter';
+import { StandardErrorNativeAdapter } from '@nexus/source/system/standard-error/StandardErrorNativeAdapter';
+import { StandardOutputNativeAdapter } from '@nexus/source/system/standard-output/StandardOutputNativeAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 import { TimeZoneNativeAdapter } from '@nexus/source/time/time-zone/TimeZoneNativeAdapter';
 

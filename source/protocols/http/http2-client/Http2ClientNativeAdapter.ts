@@ -18,6 +18,7 @@ import * as NodeTls from 'node:tls';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
+import { nativeTlsConnectionOptions } from '@nexus/source/protocols/NativeSocket';
 import type { SocketTlsHandshakeInterface } from '@nexus/source/protocols/SocketTls';
 import type {
     Http2ClientAdapterFailureInterface,
@@ -29,7 +30,6 @@ import type {
     Http2ClientAdapterSessionInterface,
     Http2ClientAdapterStreamInterface,
 } from '@nexus/source/protocols/http/Http2Client';
-import { nativeTlsConnectionOptions } from '@nexus/source/protocols/socket/NativeSocket';
 import { nativeByteStreamReader } from '@nexus/source/streams/byte-stream/NativeByteStream';
 
 // The names RFC 9113 gives its error codes, by number, as a `GOAWAY` or a stream's reset carries one.

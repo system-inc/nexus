@@ -36,7 +36,7 @@ import {
     secp256k1PointToAffine,
     secp256k1PrivateKeyIsValid,
     secp256k1ScalarModulo,
-} from '@nexus/source/security/cryptography/curves/Secp256k1';
+} from '@nexus/source/security/cryptography/Secp256k1';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 
 function xorBytes(left: Uint8Array, right: Uint8Array): Uint8Array<ArrayBuffer> {

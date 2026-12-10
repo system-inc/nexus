@@ -2,12 +2,12 @@
     "source/file-system/File.test.ts": "holds File.realPath to node:fs's own answer for the same path",
     "source/file-system/FileDescriptor.test.ts": "creates and examines native descriptors independently of the descriptor API under test",
     "source/file-system/FileStream.test.ts": "checks held descriptor status and injects native write failures",
-    "source/file-system/native/NativeAsynchronousFileOperations.ts": "NativeFile's asynchronous path operations, the machine's own file system, which the seal wraps",
-    "source/file-system/native/NativeDirectory.ts": "the machine's own directories, which the Directory capability reaches through the file system the work is in",
-    "source/file-system/native/NativeFile.ts": "the machine's own files, which the File capability reaches through the file system the work is in",
-    "source/file-system/native/NativeFileDescriptor.ts": "opens the machine's own descriptors for native and child-process interoperability",
-    "source/file-system/native/NativeFileHandleOperations.ts": "the native file system's shared descriptor reads, closes and status conversion",
-    "source/file-system/native/NativeFilePipe.ts": "creates and opens the machine's own named pipes and transfers bytes through their descriptors",
-    "source/file-system/native/NativeFileStream.ts": "opens the machine's own held readers, writers and appenders, and streams bytes from those handles",
-    "source/file-system/native/NativeFileWatch.ts": "watches the machine's own paths and reports native filesystem events"
+    "source/file-system/NativeFile.ts": "the machine's own files, which the File capability reaches through the file system the work is in",
+    "source/file-system/NativeFileDescriptor.ts": "opens the machine's own descriptors for native and child-process interoperability",
+    "source/file-system/NativeFileHandleOperations.ts": "the native file system's shared descriptor reads, closes and status conversion",
+    "source/file-system/file-system-native-adapter/NativeDirectory.ts": "the machine's own directories, which the Directory capability reaches through the file system the work is in",
+    "source/file-system/file-system-native-adapter/NativeFilePipe.ts": "creates and opens the machine's own named pipes and transfers bytes through their descriptors",
+    "source/file-system/file-system-native-adapter/NativeFileStream.ts": "opens the machine's own held readers, writers and appenders, and streams bytes from those handles",
+    "source/file-system/file-system-native-adapter/NativeFileWatch.ts": "watches the machine's own paths and reports native filesystem events",
+    "source/file-system/native-file/NativeAsynchronousFileOperations.ts": "NativeFile's asynchronous path operations, the machine's own file system, which the seal wraps"
 }

@@ -7,13 +7,13 @@ import {
     type DatagramAdapterInterface,
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
+import { ipV4BroadcastAddress } from '@nexus/source/protocols/IpAddress';
 import {
     macAddressToBytes,
     sendWakeOnLan,
     wakeOnLanMagicPacket,
     WakeOnLanSender,
 } from '@nexus/source/protocols/WakeOnLan';
-import { ipV4BroadcastAddress } from '@nexus/source/protocols/ip/IpAddress';
 import { currentMachine, type MachineAdapterInterface, runWithMachine } from '@nexus/source/system/Machine';
 import { Test } from '@nexus/source/testing/Test';
 

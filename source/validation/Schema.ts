@@ -2,7 +2,7 @@
 import type {
     NonTranslationTemplateObjectType,
     TranslationTemplateType,
-} from '@nexus/source/localization/types/TranslationTemplate';
+} from '@nexus/source/localization/TranslationTemplate';
 import { ArraySchema } from '@nexus/source/validation/ArraySchema';
 import type { BaseSchema } from '@nexus/source/validation/BaseSchema';
 import { FileSchema } from '@nexus/source/validation/FileSchema';

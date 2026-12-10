@@ -16,6 +16,7 @@
 // Dependencies - Nexus
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { BugError } from '@nexus/source/errors/Bug';
+import { isIpV4Address } from '@nexus/source/protocols/IpAddress';
 import type { SocketAdapterStreamInterface } from '@nexus/source/protocols/Socket';
 import {
     socketFailure,
@@ -24,7 +25,6 @@ import {
     socketFailureOfCode,
     type SocketResultType,
 } from '@nexus/source/protocols/SocketFailure';
-import { isIpV4Address } from '@nexus/source/protocols/ip/IpAddress';
 import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
 import type { ByteStreamFailureInterface, ByteStreamFailureKindType } from '@nexus/source/streams/ByteStream';
 import { Clock } from '@nexus/source/time/Clock';

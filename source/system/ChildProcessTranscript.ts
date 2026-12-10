@@ -3,8 +3,8 @@
 // Dependencies - Nexus
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import type { ProgramLiveOutputOptionsInterface, ProgramOutputSinkInterface } from '@nexus/source/system/ProgramTypes';
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
-import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
+import { StandardError } from '@nexus/source/system/StandardError';
+import { StandardOutput } from '@nexus/source/system/StandardOutput';
 
 // Each stream owns its UTF-8 decoder and unfinished line, even when a child writes to both between two pieces.
 function liveOutputSink(

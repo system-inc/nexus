@@ -34,9 +34,6 @@ import type {
     FileSystemDirectoryInterface,
     FileSystemStreamInterface,
 } from '@nexus/source/file-system/FileSystem';
-import type { FileSystemMemoryEntryType } from '@nexus/source/file-system/FileSystemMemoryDirectory';
-import { FileSystemMemoryDirectory } from '@nexus/source/file-system/FileSystemMemoryDirectory';
-import { FileSystemMemoryFile } from '@nexus/source/file-system/FileSystemMemoryFile';
 import type {
     FileSystemFailureInterface,
     FileSystemFailureOptionsInterface,
@@ -52,6 +49,9 @@ import {
     DefaultPieceSizeInBytes,
     refuseBadRange,
 } from '@nexus/source/file-system/PortableFileOperations';
+import type { FileSystemMemoryEntryType } from '@nexus/source/file-system/file-system-memory-adapter/FileSystemMemoryDirectory';
+import { FileSystemMemoryDirectory } from '@nexus/source/file-system/file-system-memory-adapter/FileSystemMemoryDirectory';
+import { FileSystemMemoryFile } from '@nexus/source/file-system/file-system-memory-adapter/FileSystemMemoryFile';
 import { Random } from '@nexus/source/security/Random';
 import { Clock } from '@nexus/source/time/Clock';
 

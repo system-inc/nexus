@@ -6,7 +6,7 @@ import {
     Secp256k1CurveOrder,
     secp256k1GeneratePrivateKey,
     secp256k1PublicKey,
-} from '@nexus/source/security/cryptography/curves/Secp256k1';
+} from '@nexus/source/security/cryptography/Secp256k1';
 import {
     secp256k1DeterministicNonce,
     secp256k1RecoverPublicKey,

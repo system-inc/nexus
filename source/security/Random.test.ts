@@ -1,12 +1,12 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { RandomSeededAdapter } from '@nexus/source/numbers/RandomSeededAdapter';
 import {
     GeneralRandomCharacterSet,
     LowercaseRandomCharacterSet,
     Random,
     runWithRandom,
 } from '@nexus/source/security/Random';
+import { RandomSeededAdapter } from '@nexus/source/security/random/RandomSeededAdapter';
 import { Test } from '@nexus/source/testing/Test';
 import { isUuid } from '@nexus/source/validation/StringForm';
 

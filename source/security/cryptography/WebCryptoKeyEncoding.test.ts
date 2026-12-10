@@ -2,8 +2,8 @@
 import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { newAesKey } from '@nexus/source/security/cryptography/AesGcm';
+import { generateEcdhP256KeyPair } from '@nexus/source/security/cryptography/EcdhP256';
 import { exportKey } from '@nexus/source/security/cryptography/WebCryptoKeyEncoding';
-import { generateEcdhP256KeyPair } from '@nexus/source/security/cryptography/key-agreement/EcdhP256';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('exportKey', function() {

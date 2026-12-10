@@ -31,7 +31,7 @@ import {
     secp256k1PointToBytes,
     secp256k1PrivateKeyScalar,
     secp256k1ScalarModulo,
-} from '@nexus/source/security/cryptography/curves/Secp256k1';
+} from '@nexus/source/security/cryptography/Secp256k1';
 
 /*
  * An ECDSA signature. recovery is the bit Ethereum calls yParity (0 or 1): which of the two points with

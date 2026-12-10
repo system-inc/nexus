@@ -29,7 +29,7 @@ import {
     type WebSocketFrameInterface,
     WebSocketMessageAssembler,
     type WebSocketMessageType,
-} from '@nexus/source/protocols/websocket/WebSocketFrame';
+} from '@nexus/source/protocols/web-socket-connection/WebSocketFrame';
 import { Random } from '@nexus/source/security/Random';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';

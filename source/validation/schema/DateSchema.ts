@@ -1,9 +1,9 @@
 // Dependencies - Nexus
 import { Clock } from '@nexus/source/time/Clock';
 import { BaseSchema } from '@nexus/source/validation/BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/Schema';
-import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
-import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
+import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 
 // Class - DateSchema
 // Schema for validating Date values with date-specific validators

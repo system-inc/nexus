@@ -40,7 +40,7 @@
 
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { pathMatchesGlob } from '@nexus/source/file-system/PathGlob';
+import { pathMatchesGlob } from '@nexus/source/file-system/path/PathGlob';
 import { decodeUrlComponent, parseUrl } from '@nexus/source/protocols/Url';
 
 // The calls both forms answer, each in its own separator.

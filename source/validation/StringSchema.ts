@@ -3,10 +3,10 @@ import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Log } from '@nexus/source/log/Log';
 import { BaseSchema } from '@nexus/source/validation/BaseSchema';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/NormalizeValidatorMessageOverrides';
 import type { ValidatorMessageOverridesArgumentType } from '@nexus/source/validation/Schema';
+import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 import { isEmailAddress, isUsername } from '@nexus/source/validation/StringForm';
-import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
-import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
 
 /*
  * Type - UniquenessOutcome

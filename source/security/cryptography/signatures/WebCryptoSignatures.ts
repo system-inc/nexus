@@ -8,7 +8,7 @@ import { base64ToBytes, bytesToBase64, utf8ToBytes } from '@nexus/source/encodin
 import type {
     BufferSourceType,
     SignatureAlgorithmType,
-} from '@nexus/source/security/cryptography/types/WebCryptographyTypes';
+} from '@nexus/source/security/cryptography/WebCryptographyTypes';
 
 // Signs data and returns the signature as a base64 encoded string.
 export async function sign(

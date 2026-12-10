@@ -20,6 +20,7 @@ import {
     type ProgramRunAsynchronousOptionsInterface,
     type ProgramRunOptionsInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { StandardError } from '@nexus/source/system/StandardError';
 import { startChild } from '@nexus/source/system/program/ProgramChild';
 import {
     DefaultMaximumOutputBytes,
@@ -41,7 +42,6 @@ import {
     withOutputs,
     writeInputAndEnd,
 } from '@nexus/source/system/program/ProgramStart';
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { Clock } from '@nexus/source/time/Clock';
 
 // Runs the program to its end, blocking, with standard output held as bytes.

@@ -22,6 +22,7 @@ import type { EnvironmentVariablesType } from '@nexus/source/environment/Environ
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Log } from '@nexus/source/log/Log';
+import { StandardOutput } from '@nexus/source/system/StandardOutput';
 import type { ProcessEndingOptionsInterface } from '@nexus/source/system/process/ProcessEnding';
 import { endProcess } from '@nexus/source/system/process/ProcessEnding';
 import type {
@@ -29,7 +30,6 @@ import type {
     ProcessStopSignalsInstallationInterface,
 } from '@nexus/source/system/process/ProcessStopSignals';
 import { onProcessStop, processStopping } from '@nexus/source/system/process/ProcessStopSignals';
-import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
 /*
  * Why this process couldn't become another program, which it stays:

@@ -13,17 +13,17 @@ import * as NodeNet from 'node:net';
 import * as NodeTls from 'node:tls';
 
 // Dependencies - Nexus
+import {
+    nativeSocketFailure,
+    nativeSocketStream,
+    nativeTlsConnectionOptions,
+} from '@nexus/source/protocols/NativeSocket';
 import type {
     SocketAdapterInterface,
     SocketAdapterListenerInterface,
     SocketAdapterResultType,
     SocketAdapterStreamInterface,
 } from '@nexus/source/protocols/Socket';
-import {
-    nativeSocketFailure,
-    nativeSocketStream,
-    nativeTlsConnectionOptions,
-} from '@nexus/source/protocols/socket/NativeSocket';
 
 export const SocketNativeAdapter: SocketAdapterInterface = {
     open: function(address, options) {

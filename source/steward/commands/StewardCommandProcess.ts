@@ -16,8 +16,8 @@ import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/sourc
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
-import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
+import { StandardError } from '@nexus/source/system/StandardError';
+import { StandardOutput } from '@nexus/source/system/StandardOutput';
 import { currentClock } from '@nexus/source/time/Clock';
 
 // Hands each exception nothing caught and each rejection nothing handled to onCrash, in place of the process dying

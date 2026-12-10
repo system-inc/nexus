@@ -2,13 +2,13 @@
 // Dependencies - Nexus
 import { encodeJson } from '@nexus/source/serialization/Json';
 import type { GuardType } from '@nexus/source/validation/Guard';
+import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/NormalizeValidatorMessageOverrides';
 import type {
     SchemaValidationResultInterface,
     ValidatorMessageOverridesArgumentType,
     ValidatorType,
 } from '@nexus/source/validation/Schema';
-import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/schema/NormalizeValidatorMessageOverrides';
-import { SchemaParseError } from '@nexus/source/validation/schema/SchemaParseError';
+import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 
 /*
  * A schema is one declaration read two ways.
