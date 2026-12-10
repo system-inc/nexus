@@ -1,5 +1,6 @@
 /*
- * The environments a deployment can be running in.
+ * The environments a deployment can be running in: Test, Development, Staging or Production. Named for the deployment,
+ * since environment/ is the world a program runs in (Node, a browser, a Cloudflare Worker), a different question.
  *
  * Shared rather than framework-owned: a browser asking whether it is talking to staging wants the
  * same four words a worker does, and a second spelling of them is how the two drift apart.
@@ -7,39 +8,40 @@
  * An unrecognized string is kept verbatim rather than rejected, so a consumer running under a name
  * this vocabulary has not learned yet still reports something true about itself.
  */
-export const EnvironmentKind = {
+export const DeploymentEnvironmentKind = {
     Test: 'Test',
     Development: 'Development',
     Staging: 'Staging',
     Production: 'Production',
 } as const;
-export type EnvironmentKindType = (typeof EnvironmentKind)[keyof typeof EnvironmentKind];
+export type DeploymentEnvironmentKindType = (typeof DeploymentEnvironmentKind)[keyof typeof DeploymentEnvironmentKind];
 
-export class Environment {
+// A deployment's environment, read from its name in any case: a known name in its own spelling, and Development when none is given.
+export class DeploymentEnvironment {
     readonly type: string;
 
     constructor(environment?: string) {
         let environmentType;
         if(environment) {
             switch(environment.toLowerCase()) {
-                case EnvironmentKind.Test.toLowerCase():
-                    environmentType = EnvironmentKind.Test;
+                case DeploymentEnvironmentKind.Test.toLowerCase():
+                    environmentType = DeploymentEnvironmentKind.Test;
                     break;
-                case EnvironmentKind.Development.toLowerCase():
-                    environmentType = EnvironmentKind.Development;
+                case DeploymentEnvironmentKind.Development.toLowerCase():
+                    environmentType = DeploymentEnvironmentKind.Development;
                     break;
-                case EnvironmentKind.Staging.toLowerCase():
-                    environmentType = EnvironmentKind.Staging;
+                case DeploymentEnvironmentKind.Staging.toLowerCase():
+                    environmentType = DeploymentEnvironmentKind.Staging;
                     break;
-                case EnvironmentKind.Production.toLowerCase():
-                    environmentType = EnvironmentKind.Production;
+                case DeploymentEnvironmentKind.Production.toLowerCase():
+                    environmentType = DeploymentEnvironmentKind.Production;
                     break;
                 default:
                     environmentType = environment;
                     break;
             }
         }
-        this.type = environmentType ?? EnvironmentKind.Development;
+        this.type = environmentType ?? DeploymentEnvironmentKind.Development;
     }
 
     /**
@@ -48,7 +50,7 @@ export class Environment {
      * @returns true when running in test, false otherwise.
      */
     get isTest(): boolean {
-        return this.type === EnvironmentKind.Test;
+        return this.type === DeploymentEnvironmentKind.Test;
     }
 
     /**
@@ -57,7 +59,7 @@ export class Environment {
      * @returns true when running in development, false otherwise.
      */
     get isDevelopment(): boolean {
-        return this.type === EnvironmentKind.Development;
+        return this.type === DeploymentEnvironmentKind.Development;
     }
 
     /**
@@ -66,7 +68,7 @@ export class Environment {
      * @returns true when running in staging, false otherwise.
      */
     get isStaging(): boolean {
-        return this.type === EnvironmentKind.Staging;
+        return this.type === DeploymentEnvironmentKind.Staging;
     }
 
     /**
@@ -75,6 +77,6 @@ export class Environment {
      * @returns true when running in production, false otherwise.
      */
     get isProduction(): boolean {
-        return this.type === EnvironmentKind.Production;
+        return this.type === DeploymentEnvironmentKind.Production;
     }
 }

@@ -1,142 +1,142 @@
+/*
+ * OAuth 1.0a request signing (RFC 5849): the `Authorization` header that proves a request comes from a consumer holding
+ * its secret, and from the user whose token it carries, by an HMAC-SHA1 signature over the method, the URL and every
+ * parameter the request sends. X's API and its Ads API still take it, as does any provider left on 1.0a.
+ *
+ * The signature is computed with Web Crypto, so a request signs the same in Node, a browser and a Cloudflare Worker.
+ */
+
 // Dependencies - Nexus
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToBase64, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { generateNonce } from '@nexus/source/security/NonceGeneration';
 import type { Secret } from '@nexus/source/security/secrets/Secret';
-import type { ClockAdapterInterface } from '@nexus/source/time/Clock';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
-/**
- * Percent-encode per RFC 3986 (which OAuth 1.0a / RFC 5849 §3.6 requires):
- * everything except `ALPHA` / `DIGIT` / `-._~` is encoded. encodeURIComponent
- * leaves `!'()*` literal, which would produce a base string (and signing
- * key) that a conformant provider can't reproduce.
- */
-function rfc3986Encode(value: string): string {
-    return encodeURIComponent(value).replace(
-        /[!'()*]/g,
-        (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-    );
-}
-
-/**
- * Options for generating the OAuth 1.0a header.
- *
- * `consumerSecret` and `tokenSecret` are wrapped in {@link Secret} so
- * they can't leak through logs or serialization of this options object;
- * they are revealed only at the HMAC signing-key construction site.
+/*
+ * A request to sign. The secrets are wrapped in Secret so this object can be logged or serialized without leaking
+ * them; they are revealed only to build the signing key.
  */
 export interface OAuth1aOptionsInterface {
+    // The HTTP method, in any case, signed in uppercase.
     method: string;
+    // The URL the request goes to. Its query's parameters are signed with the rest, and the URL is signed without them.
     url: string;
     consumerKey: string;
     consumerSecret: Secret<string>;
-    token: string;
-    tokenSecret: Secret<string>;
-    parameters?: Record<string, string>;
-    // Where the nonce comes from, a fresh random one unless a test passes its own to know the header it gets.
-    generateNonce?: () => string;
-    // Where the timestamp comes from, the clock in effect unless a test passes its own.
-    clock?: ClockAdapterInterface;
+    /*
+     * The token and its secret: the user's access token, or the temporary token while trading a verifier for one.
+     * Absent while asking for a temporary token, a request the consumer's credentials alone sign.
+     */
+    token?: string;
+    tokenSecret?: Secret<string>;
+    /*
+     * OAuth's own parameters beyond the ones every request carries, as `oauth_callback` when asking for a temporary
+     * token and `oauth_verifier` when trading it, signed and sent in the header. They can't replace the ones every
+     * request carries.
+     */
+    protocolParameters?: Record<string, string>;
+    // A form-encoded body's parameters, signed with the rest. A body of any other type, JSON among them, is not signed.
+    bodyParameters?: Record<string, string>;
+    /*
+     * The nonce the request carries, a fresh one from the platform's cryptographic source unless one is given, as a
+     * test reproducing a published example gives its own.
+     */
+    nonce?: string;
 }
 
-/**
- * Generates the OAuth signature according to OAuth 1.0a spec
- *
- * @param options Parameters for signature generation
- * @returns Promise that resolves to Base64-encoded HMAC-SHA1 signature
+/*
+ * Percent-encodes text the way OAuth requires (RFC 5849 section 3.6, after RFC 3986): every byte but letters, digits
+ * and `-._~` is encoded, its hexadecimal in uppercase. encodeURIComponent leaves `!'()*` as they are, which would sign
+ * a base string, and build a signing key, a provider can't reproduce.
  */
-export async function generateOAuth1aSignature(options: {
-    method: string;
-    url: string;
-    parameters: Record<string, string>;
-    consumerSecret: Secret<string>;
-    tokenSecret: Secret<string>;
-}): Promise<string> {
-    // 1. Encode keys/values (RFC 3986), then sort by encoded key using a
-    //    byte-ordinal comparison (RFC 5849 §3.4.1.3.2), not localeCompare,
-    //    which is locale-dependent and not byte order.
-    const encodedPairs = Object.entries(options.parameters)
-        .map(([key, value]): [string, string] => [rfc3986Encode(key), rfc3986Encode(value)])
-        .sort(([keyA], [keyB]) => (keyA < keyB ? -1 : keyA > keyB ? 1 : 0));
+function percentEncode(text: string): string {
+    return encodeURIComponent(text).replace(/[!'()*]/gu, function(character) {
+        return `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
+    });
+}
 
-    // 2. Create parameter string
-    const encodedParameters = encodedPairs.map(([key, value]) => `${key}=${value}`).join('&');
+/*
+ * Orders two texts by their code units. RFC 5849 section 3.4.1.3.2 sorts parameters by their bytes, and every text
+ * compared here is already percent-encoded ASCII, where code units and bytes agree; a locale's collation would not.
+ */
+function compareByCodeUnits(left: string, right: string): number {
+    if(left < right) {
+        return -1;
+    }
+    return left > right ? 1 : 0;
+}
 
-    // 3. Create signature base string
-    const baseString = [
-        options.method.toUpperCase(),
-        rfc3986Encode(options.url),
-        rfc3986Encode(encodedParameters),
-    ].join('&');
-
-    // 4. Create signing key. Secrets revealed only here, at the HMAC
-    //    boundary; the rest of the function never touches plaintext.
-    const signingKey = `${rfc3986Encode(options.consumerSecret.reveal())}&${rfc3986Encode(options.tokenSecret.reveal())}`;
-
-    // 5. Calculate HMAC-SHA1 signature using Web crypto.subtle API
-    const keyData = utf8ToBytes(signingKey);
-    const messageData = utf8ToBytes(baseString);
-
-    // Import the key
+// The HMAC-SHA1 of text under a key, both as their UTF-8 bytes, in Base64.
+async function hmacSha1InBase64(key: string, text: string): Promise<string> {
     const cryptoKey = await crypto.subtle.importKey(
         'raw',
-        keyData,
-        {
-            name: 'HMAC',
-            hash: { name: 'SHA-1' },
-        },
+        utf8ToBytes(key),
+        { name: 'HMAC', hash: { name: 'SHA-1' } },
         false,
         ['sign'],
     );
-
-    // Sign the message
-    const signature = await crypto.subtle.sign('HMAC', cryptoKey, messageData);
-
-    // Convert the signature (ArrayBuffer) to base64
-    const base64Signature = btoa(String.fromCharCode(...new Uint8Array(signature)));
-    return base64Signature;
+    return bytesToBase64(await crypto.subtle.sign('HMAC', cryptoKey, utf8ToBytes(text)));
 }
 
 /**
- * Generates an OAuth 1.0a header string
+ * The value of the `Authorization` header that signs a request with OAuth 1.0a and HMAC-SHA1, at the time on the clock
+ * in effect.
  *
- * @param options OAuth configuration options
- * @returns A formatted OAuth header string starting with "OAuth"
+ * The signature covers OAuth's parameters, the URL's query and a form-encoded body's parameters, each name and value
+ * percent-encoded and the pairs sorted by name and then by value; the URL, signed without its query or fragment; and
+ * the method (RFC 5849 section 3.4.1). Its key is the consumer's secret and the token's, percent-encoded and joined by
+ * `&`, the second empty when no token is held.
+ *
+ * @example
+ * await generateOAuth1aHeader({ method: 'POST', url, consumerKey, consumerSecret, token, tokenSecret })
+ * // 'OAuth oauth_consumer_key="...",oauth_nonce="...",oauth_signature="...",...'
  */
 export async function generateOAuth1aHeader(options: OAuth1aOptionsInterface): Promise<string> {
-    // Generate timestamp (seconds since epoch)
-    const timestamp = Math.floor((options.clock ?? currentClock()).nowInMilliseconds() / 1000).toString();
+    const url = new URL(options.url);
 
-    // Collect OAuth parameters
-    const nonce = (options.generateNonce ?? generateNonce)();
-    const oauthParameters: Record<string, string> = {
+    const protocolParameters: Record<string, string> = {
+        ...options.protocolParameters,
         oauth_consumer_key: options.consumerKey,
-        oauth_nonce: nonce,
+        oauth_nonce: options.nonce ?? generateNonce(),
         oauth_signature_method: 'HMAC-SHA1',
-        oauth_timestamp: timestamp,
-        oauth_token: options.token,
+        oauth_timestamp: String(Math.floor(Clock.nowInMilliseconds() / 1000)),
         oauth_version: '1.0',
+        ...(options.token !== undefined ? { oauth_token: options.token } : {}),
     };
 
-    // Combine all parameters for signature generation
-    const allParameters = { ...oauthParameters, ...(options.parameters ?? {}) };
+    // Every parameter the request sends, encoded, then sorted by name and, for a name sent twice, by value.
+    const signedParameters = [
+        ...Object.entries(protocolParameters),
+        ...url.searchParams.entries(),
+        ...Object.entries(options.bodyParameters ?? {}),
+    ]
+        .map(function([name, value]): [string, string] {
+            return [percentEncode(name), percentEncode(value)];
+        })
+        .sort(function(left, right) {
+            const byName = compareByCodeUnits(left[0], right[0]);
+            return byName !== 0 ? byName : compareByCodeUnits(left[1], right[1]);
+        });
+    const parameterText = signedParameters
+        .map(function([name, value]) {
+            return `${name}=${value}`;
+        })
+        .join('&');
 
-    // Generate signature
-    const signature = await generateOAuth1aSignature({
-        method: options.method,
-        url: options.url,
-        parameters: allParameters,
-        consumerSecret: options.consumerSecret,
-        tokenSecret: options.tokenSecret,
-    });
+    // The URL as signed: its scheme and host in lowercase and a default port left out, as URL writes them, and no query.
+    const signedUrl = `${url.protocol}//${url.host}${url.pathname}`;
+    const baseText = [options.method.toUpperCase(), percentEncode(signedUrl), percentEncode(parameterText)].join('&');
 
-    // Add signature to OAuth parameters
-    oauthParameters.oauth_signature = signature;
-    const sortedParameters = Object.entries(oauthParameters).sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
+    // The secrets are revealed here, at the signing key, and nowhere else.
+    const signingKey = `${percentEncode(options.consumerSecret.reveal())}&${percentEncode(options.tokenSecret?.reveal() ?? '')}`;
+    const signature = await hmacSha1InBase64(signingKey, baseText);
 
-    // Format OAuth header
-    const headerParameters = sortedParameters.map(([key, value]) => `${key}="${rfc3986Encode(value)}"`).join(',');
-    const header = `OAuth ${headerParameters}`;
-
-    return header;
+    const headerParameters = Object.entries({ ...protocolParameters, oauth_signature: signature })
+        .sort(function(left, right) {
+            return compareByCodeUnits(left[0], right[0]);
+        })
+        .map(function([name, value]) {
+            return `${percentEncode(name)}="${percentEncode(value)}"`;
+        });
+    return `OAuth ${headerParameters.join(',')}`;
 }

@@ -1,6 +1,6 @@
 /*
  * What a file is, worked out from its name alone, with no file system access: the MIME type an extension names, and
- * whether a path is an image a browser draws. Sniffing a file's real type from its leading bytes lives beside this in
+ * whether a file is an image the house draws. Sniffing a file's real type from its leading bytes lives beside this in
  * `MagicBytes.ts` and the validators.
  */
 
@@ -96,7 +96,27 @@ const fileExtensionToMimeType: Record<string, string> = {
 };
 
 /*
- * Infer a MIME type from a filename, full path, or extension. Returns null when
+ * The extension a filename, path, URL or bare extension names, lowercased, or empty when it names none. A URL's query
+ * and fragment are no part of its name, so `image.png?v=2` is a png. Only the last segment of a path counts, on either
+ * separator, so a directory named with a dot (`v1.2.3/file`) is passed over. A name with no dot is itself the extension
+ * when it is all that was given (`png`), and names none when it ends a path (`/files/png`).
+ */
+function extensionOf(nameOrExtension: string): string {
+    const withoutQuery = nameOrExtension.split(/[?#]/u)[0] ?? '';
+    const segments = withoutQuery.split(/[\\/]/u);
+    const name = segments[segments.length - 1] ?? '';
+    const lastDot = name.lastIndexOf('.');
+    if(lastDot === -1) {
+        return segments.length === 1 ? name.trim().toLowerCase() : '';
+    }
+    return name
+        .slice(lastDot + 1)
+        .trim()
+        .toLowerCase();
+}
+
+/*
+ * Infer a MIME type from a filename, full path, URL or extension. Returns null when
  * the extension is unknown so callers can decide their own fallback (the browser
  * File API uses `application/octet-stream`; sniffers may want to bail).
  *
@@ -112,28 +132,23 @@ const fileExtensionToMimeType: Record<string, string> = {
  * sniffing, layer a separate helper on top (sharp.metadata, file-type, etc.).
  */
 export function inferMimeTypeFromFilename(filenameOrExtension: string): string | null {
-    if(!filenameOrExtension) return null;
-    // Strip query/hash for URL-like inputs so `image.png?v=2` still resolves.
-    const cleaned = filenameOrExtension.split(/[?#]/)[0] ?? '';
-    // Find the segment after the last dot, which works for both `file.ext` and `ext`.
-    const lastDot = cleaned.lastIndexOf('.');
-    const tail = lastDot === -1 ? cleaned : cleaned.slice(lastDot + 1);
-    // Take everything after the last path separator (Windows-safe) so directory
-    // names with dots (`v1.2.3/file`) don't confuse us when the input is a path.
-    const afterSlash = tail.split(/[\\/]/).pop() ?? tail;
-    const extension = afterSlash.toLowerCase().trim();
-    if(!extension) return null;
-    return fileExtensionToMimeType[extension] ?? null;
+    const extension = extensionOf(filenameOrExtension);
+    // The table's own entries only, so an extension spelled like an inherited name (`constructor`) names nothing.
+    return Object.hasOwn(fileExtensionToMimeType, extension) ? (fileExtensionToMimeType[extension] ?? null) : null;
 }
 
+// The image types the house draws inline, the formats pictures on the web come in.
+const drawnImageMimeTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+
 /*
- * Determines whether a path looks like an image the browser can render in an
- * <img> tag without a polyfill. The set is intentionally narrow: adding
- * svg/heic/avif/tiff/bmp here would change rendering behavior in FileCarousel
- * and similar components (heic/tiff/bmp don't render in Chrome; svg has its
- * own security considerations). If you need "is this an image *format*?" use
- * `inferMimeTypeFromFilename(path)?.startsWith('image/')` and decide per call.
+ * Whether a filename, path, URL or bare extension is an image the house draws: JPEG, PNG, GIF or WebP, in an `img`
+ * tag with no polyfill. It is the house's one answer to whether a file is an image, asked by a server labelling an
+ * attachment as an image and by the page drawing that attachment, so the two never disagree. Anything else is shown
+ * as a file to open: SVG because it can carry script, HEIC and TIFF because browsers don't all draw them. Whether an
+ * extension names an image format of any kind is a question of its MIME type:
+ * `inferMimeTypeFromFilename(name)?.startsWith('image/')`.
  */
-export function isImageFile(path: string): boolean {
-    return /\.(jpg|jpeg|png|gif|webp)$/i.test(path);
+export function isImageFile(nameOrExtension: string): boolean {
+    const mimeType = inferMimeTypeFromFilename(nameOrExtension);
+    return mimeType !== null && drawnImageMimeTypes.has(mimeType);
 }
