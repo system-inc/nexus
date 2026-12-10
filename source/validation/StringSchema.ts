@@ -9,15 +9,18 @@ import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 import { isEmailAddress, isUsername } from '@nexus/source/validation/StringForm';
 
 /*
- * Type - UniquenessOutcome
- * The four answers a remote uniqueness authority can give about a value.
- * Deliberately its own vocabulary rather than a re-export of any API's enum,
- * so a caller adapts their transport's response into these four words at the
- * boundary and the schema core never learns what that transport was.
- * `Invalid` means the authority rejected the value's shape; `Forbidden` means
- * the shape was fine but the value is reserved.
+ * The four answers a uniqueness authority gives about a value, a username or a handle, said once for both sides: the
+ * server that answers, which returns these words over its API, and the schema that asks, through uniqueness() below.
+ * `Invalid` means the authority refused the value's shape; `Forbidden` means the shape was fine but the value is
+ * reserved. A server stores and sends these words, so they are values as well as a type.
  */
-export type UniquenessOutcomeType = 'Available' | 'Taken' | 'Forbidden' | 'Invalid';
+export const UniquenessOutcomeKind = {
+    Available: 'Available',
+    Taken: 'Taken',
+    Forbidden: 'Forbidden',
+    Invalid: 'Invalid',
+} as const;
+export type UniquenessOutcomeType = (typeof UniquenessOutcomeKind)[keyof typeof UniquenessOutcomeKind];
 
 /*
  * Class - StringSchema
@@ -253,28 +256,28 @@ export class StringSchema extends BaseSchema<string, string> {
                 };
             }
 
-            if(outcome === 'Available') {
+            if(outcome === UniquenessOutcomeKind.Available) {
                 return {
                     valid: true,
                     errors: [],
                     successes: [{ path, identifier: 'available', parameters }],
                 };
             }
-            else if(outcome === 'Taken') {
+            else if(outcome === UniquenessOutcomeKind.Taken) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'taken', parameters }],
                     successes: [],
                 };
             }
-            else if(outcome === 'Forbidden') {
+            else if(outcome === UniquenessOutcomeKind.Forbidden) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'forbidden', parameters }],
                     successes: [],
                 };
             }
-            else if(outcome === 'Invalid') {
+            else if(outcome === UniquenessOutcomeKind.Invalid) {
                 return {
                     valid: false,
                     errors: [{ path, identifier: 'invalid', parameters }],
