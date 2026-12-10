@@ -27,6 +27,7 @@ import {
     startFailure,
 } from '@nexus/source/system/program/ProgramResult';
 import {
+    holdUntilExit,
     inputBytes,
     outputDestination,
     processInput,
@@ -134,6 +135,7 @@ async function stageEnding(
     if(started.outcome === 'Failure') {
         return { result: startFailure(run.stage.command, started, options.directory), followed: false };
     }
+    holdUntilExit(run.child, run.stop, true);
     const ending = await run.child.exited;
     const capturedStreams = run.capturedStreams.map(function(name) {
         return run.child[name];

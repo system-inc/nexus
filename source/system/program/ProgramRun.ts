@@ -30,6 +30,7 @@ import {
 } from '@nexus/source/system/program/ProgramResult';
 import {
     blockingInput,
+    holdUntilExit,
     inputBytes,
     outputDestination,
     processInput,
@@ -180,6 +181,7 @@ export async function runForBytesAsynchronously(
     if(opened.outcome === 'Failure') {
         return { ...startFailure(command, opened, options.directory), standardOutput: new Uint8Array() };
     }
+    holdUntilExit(child, stop, true);
     // A program that has exited is stopped by nothing, so its answer stays its own.
     const timer =
         options.timeoutInMilliseconds === undefined

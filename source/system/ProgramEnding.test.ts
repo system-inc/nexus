@@ -1,13 +1,15 @@
 /*
  * Checks the ending: held children stopped by their own stops, a released one left alone, one that doesn't hold the
- * process stopped as it exits, a listener told of each child entered, the streams flushed before the exit, and Program holding a child it starts until that child exits,
- * while a child started not to hold the process is never held. The endings hand their own children, streams and exit,
+ * process stopped as it exits, a listener told of each child entered, the streams flushed before the exit, and Program
+ * holding a child it starts until that child exits, while a child started not to hold the process, or a program that
+ * never started, is never held. The endings hand their own children, streams and exit,
  * so none stops another test's child or ends this process.
  */
 
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
+import { Path } from '@nexus/source/file-system/Path';
 import { Program } from '@nexus/source/system/Program';
 import { endProgram, heldChildren, ProgramHeldChildren } from '@nexus/source/system/ProgramEnding';
 import { Test } from '@nexus/source/testing/Test';
@@ -113,6 +115,20 @@ Test.group('ProgramHeldChildren', function() {
         Assert.equal(ProgramHeldChildren.count(), before + 1);
         started.child.stop();
         await started.child.ended;
+
+        Assert.equal(ProgramHeldChildren.count(), before);
+    });
+
+    Test.case('never holds a program that could not start, run alone or in a pipeline', async function(testContext) {
+        const missing = Path.join(testContext.temporaryDirectory(), 'no-such-program');
+        const before = ProgramHeldChildren.count();
+
+        const ran = await Program.runAsynchronously(missing, []);
+        Assert.failed(ran);
+        Assert.equal(ran.failure, 'NotFound');
+        const piped = await Program.pipeline([{ command: missing, commandArguments: [] }]);
+        Assert.failed(piped);
+        Assert.equal(piped.failure, 'NotFound');
 
         Assert.equal(ProgramHeldChildren.count(), before);
     });

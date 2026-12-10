@@ -209,17 +209,11 @@ export async function streamsClosed(streams: readonly (ByteStreamReaderInterface
  * the process its start returned, and only while it runs. The wait to insist is timed on the clock in effect when the
  * stopper is made, as the process starts, since a stop may come from an abort heard anywhere. It ends when the process
  * exits, so it holds nothing open after, and holds this process open while it waits only when holdsProcess is true.
- *
- * A process that ends with the program, endsWithProgram, which follows holdsProcess unless given, is held by the
- * program's ending until it exits (ProgramEnding.ts), so a program that ends through endProgram stops it by this
- * stopper, and one that doesn't hold this process is stopped by it too as the process exits. Any other process was
- * started to outlive this program, and is never held.
  */
 export function processStopper(
     child: ProgramProcessInterface,
     stopping: ProgramStoppingInterface | undefined,
     holdsProcess: boolean,
-    endsWithProgram: boolean = holdsProcess,
 ): (signal?: NodeJS.Signals) => void {
     const clock = currentClockForWait(holdsProcess);
     let insisting: ClockTimerInterface | undefined;
@@ -234,14 +228,28 @@ export function processStopper(
             }, stopping.insistAfterMilliseconds);
         }
     };
-    const releaseFromEnding = endsWithProgram
-        ? ProgramHeldChildren.hold(function() {
-              stop();
-          }, holdsProcess)
-        : undefined;
     void child.exited.then(function() {
         insisting?.cancel();
-        releaseFromEnding?.();
     });
     return stop;
+}
+
+/*
+ * Holds a process that started and ends with the program in the program's ending until it exits (ProgramEnding.ts),
+ * so a program that ends through endProgram stops it by stop, and one that doesn't hold this process, holdsProcess
+ * false, is stopped by it too as the process exits. Called only once the start is known to have succeeded, since a
+ * process that never started never exits, and would be held forever. A process started to outlive this program is
+ * never held.
+ */
+export function holdUntilExit(
+    child: ProgramProcessInterface,
+    stop: (signal?: NodeJS.Signals) => void,
+    holdsProcess: boolean,
+): void {
+    const release = ProgramHeldChildren.hold(function() {
+        stop();
+    }, holdsProcess);
+    void child.exited.then(function() {
+        release();
+    });
 }

@@ -31,6 +31,7 @@ import {
     startFailure,
 } from '@nexus/source/system/program/ProgramResult';
 import {
+    holdUntilExit,
     inputBytes,
     outputDestination,
     processInput,
@@ -138,7 +139,10 @@ function startedChild(
         return ending;
     });
     const holdsProcess = options.holdsProcess !== false;
-    const stop = processStopper(child, options.stopping, holdsProcess, options.endsWithProgram ?? holdsProcess);
+    const stop = processStopper(child, options.stopping, holdsProcess);
+    if(options.endsWithProgram ?? holdsProcess) {
+        holdUntilExit(child, stop, holdsProcess);
+    }
     // A child that has exited is stopped by nothing, so its end stays its own. Its deadline is timed on the clock in
     // effect, and holds this process open only as the child does.
     const timer =
