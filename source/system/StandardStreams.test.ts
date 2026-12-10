@@ -8,7 +8,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
-import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
+import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
 import { currentClock } from '@nexus/source/time/Clock';
 
@@ -28,8 +28,8 @@ requireSuccessOutcome(
     File.write(
         childPath,
         [
-            `import { requireSuccessOutcome } from ${encodeJson(Path.join(import.meta.dirname, '../../errors/Outcome.ts'))};`,
-            `import { File } from ${encodeJson(Path.join(import.meta.dirname, '../../file-system/File.ts'))};`,
+            `import { requireSuccessOutcome } from ${encodeJson(Path.join(import.meta.dirname, '../errors/Outcome.ts'))};`,
+            `import { File } from ${encodeJson(Path.join(import.meta.dirname, '../file-system/File.ts'))};`,
             `import { blockStandardStreams } from ${encodeJson(helperPath)};`,
             `const [mode, markerPath] = process.argv.slice(2);`,
             `if(mode === 'blocking') blockStandardStreams();`,

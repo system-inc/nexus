@@ -1,3 +1,1 @@
-{
-    "source/system/standard-streams/StandardStreams.ts": "cohere's nexus/correctness-require-blocking-standard-streams finds blockStandardStreams by this declaring file, so the family moves up to system/ once cohere reads it from there"
-}
+{}

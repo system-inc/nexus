@@ -15,9 +15,9 @@ import { exitProcessWithError, isProcessEntryPoint, processEnvironmentVariable }
 import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
 import { endProgram } from '@nexus/source/system/ProgramEnding';
 import { armProgramStopSignalsForHeldChildren, programStopping } from '@nexus/source/system/ProgramStopSignals';
+import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
-import { blockStandardStreams } from '@nexus/source/system/standard-streams/StandardStreams';
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
 /*
