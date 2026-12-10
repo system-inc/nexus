@@ -20,6 +20,8 @@ import { NativeModules } from '@nexus/source/system/modules/NativeModules';
 import { NativePosix } from '@nexus/source/system/posix/NativePosix';
 import { NativeProcess } from '@nexus/source/system/process/NativeProcess';
 import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
+import { NativeStandardError } from '@nexus/source/system/standard-streams/NativeStandardError';
+import { NativeStandardOutput } from '@nexus/source/system/standard-streams/NativeStandardOutput';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // Whether Node runs on a POSIX system, macOS or Linux, rather than Windows, which numbers no POSIX signals of its own.
@@ -79,5 +81,11 @@ export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentIn
     },
     get posix() {
         return hostIsPosix ? NativePosix : undefined;
+    },
+    get standardOutput() {
+        return NativeStandardOutput;
+    },
+    get standardError() {
+        return NativeStandardError;
     },
 };

@@ -1,0 +1,33 @@
+/*
+ * Standard error as Node runs it: its descriptor, 2, written through process.stderr, the StandardError Node's and the
+ * test environment hand in. Values are made into text as console.error makes them, so a line moved from console.error
+ * onto writeValues prints the same bytes.
+ */
+
+// Dependencies - Node
+import * as NodeUtil from 'node:util';
+
+// Dependencies - Nexus
+import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
+import { streamShowsColors } from '@nexus/source/system/standard-streams/NativeStandardOutput';
+import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
+
+// Standard error's descriptor.
+const standardErrorDescriptor = 2;
+
+export const NativeStandardError: StandardErrorInterface = {
+    write: function(content) {
+        process.stderr.write(content);
+    },
+    writeLine: function(text = '') {
+        process.stderr.write(`${text}\n`);
+    },
+    writeValues: function(...values) {
+        process.stderr.write(
+            `${NodeUtil.formatWithOptions({ colors: streamShowsColors(process.stderr) }, ...values)}\n`,
+        );
+    },
+    isTerminal: function() {
+        return FileDescriptor.isTerminal(standardErrorDescriptor);
+    },
+};

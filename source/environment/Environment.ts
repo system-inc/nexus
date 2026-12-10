@@ -38,6 +38,8 @@ import type { PosixInterface } from '@nexus/source/system/Posix';
 import type { ProcessInterface } from '@nexus/source/system/Process';
 import type { ProcessesInterface } from '@nexus/source/system/Processes';
 import type { ProgramInterface } from '@nexus/source/system/Program';
+import type { StandardErrorInterface } from '@nexus/source/system/standard-streams/StandardError';
+import type { StandardOutputInterface } from '@nexus/source/system/standard-streams/StandardOutput';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 
 // Which world an environment is, said in a refusal so a reader knows where the code ran.
@@ -66,6 +68,9 @@ export interface EnvironmentInterface {
     readonly httpServer?: HttpServerInterface;
     // A POSIX host's signal and errno numbering: macOS and Linux have one, and Windows, a browser and a Worker none.
     readonly posix?: PosixInterface;
+    // Where a program answers, and where it says what went wrong: a process's descriptors, or a page's console.
+    readonly standardOutput?: StandardOutputInterface;
+    readonly standardError?: StandardErrorInterface;
 }
 
 // What runWithEnvironment lays over the entered environment: any of its doors, and never its name, which stays the

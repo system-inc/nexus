@@ -1,6 +1,7 @@
 /*
  * A browser's environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's random,
- * the page's own fetch, and files held in memory for as long as the page is open. A page's client root enters it as
+ * the page's own fetch, the console for standard output and error, and files held in memory for as long as the page is
+ * open. A page's client root enters it as
  * the page starts, `enterEnvironment(BrowserEnvironment)`.
  *
  * Every other door is absent, since a page has none of them: no machine, process, process table, programs to run or
@@ -15,6 +16,10 @@ import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import {
+    NativeConsoleStandardError,
+    NativeConsoleStandardOutput,
+} from '@nexus/source/system/standard-streams/NativeConsoleStandardStreams';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 // The page's files, made the first time a door asks for them.
@@ -32,6 +37,12 @@ export const BrowserEnvironment: EnvironmentInterface = {
     },
     get fetchable() {
         return NativeFetchable;
+    },
+    get standardOutput() {
+        return NativeConsoleStandardOutput;
+    },
+    get standardError() {
+        return NativeConsoleStandardError;
     },
     // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
     // clock in effect as it makes its root, and before the page enters an environment there is none to read.

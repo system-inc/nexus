@@ -2,31 +2,54 @@
  * Writing to standard error, the stream a command says what went wrong on: StandardError, one of the three standard
  * streams beside StandardInput and StandardOutput. A refusal, a warning or progress goes here, so a pipe reading
  * standard output carries only the answer.
+ *
+ * Standard error is a capability, as standard output is (see StandardOutput.ts): StandardError is a door, each call
+ * asking currentStandardError(), the process's descriptor in Node's environment (NativeStandardError.ts), the console
+ * in a page's or a Worker's.
  */
 
 // Dependencies - Nexus
-import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
-
-// Standard error's descriptor.
-const standardErrorDescriptor = 2;
+import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 
 export interface StandardErrorInterface {
     // Writes text as UTF-8, or bytes as they are, with nothing added.
     readonly write: (content: string | Uint8Array) => void;
     // Writes text and a line feed after it; with no text, an empty line.
     readonly writeLine: (text?: string) => void;
+    // Writes values as console.error does, each after a space and a line feed after them all.
+    readonly writeValues: (...values: unknown[]) => void;
     // Whether standard error is a terminal a person reads, rather than a pipe or a file.
     readonly isTerminal: () => boolean;
 }
 
+const standardErrors = defineCapability<StandardErrorInterface>('StandardError', function(environment) {
+    return environment.standardError;
+});
+
+// The standard error this work was handed, the innermost when runs nest, or the entered environment's outside every
+// run.
+export function currentStandardError(): StandardErrorInterface {
+    return standardErrors.current();
+}
+
+// Runs work, and everything it awaits or schedules, writing errors to standardError, answering what work answers.
+export function runWithStandardError<Result>(standardError: StandardErrorInterface, work: () => Result): Result {
+    return runWithEnvironment({ standardError }, work);
+}
+
+// The door: each call writes to, or asks after, the standard error in effect.
 export const StandardError: StandardErrorInterface = {
-    write: function(content: string | Uint8Array): void {
-        process.stderr.write(content);
+    write: function(content) {
+        currentStandardError().write(content);
     },
-    writeLine: function(text = ''): void {
-        process.stderr.write(`${text}\n`);
+    writeLine: function(text) {
+        currentStandardError().writeLine(text);
     },
-    isTerminal: function(): boolean {
-        return FileDescriptor.isTerminal(standardErrorDescriptor);
+    writeValues: function(...values) {
+        currentStandardError().writeValues(...values);
+    },
+    isTerminal: function() {
+        return currentStandardError().isTerminal();
     },
 };

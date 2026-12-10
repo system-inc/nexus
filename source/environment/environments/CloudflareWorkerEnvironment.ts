@@ -1,7 +1,7 @@
 /*
  * A Cloudflare Worker's environment: what its runtime gives every isolate, the clock (Date.now, performance.now and
- * setTimeout, which the runtime moves only as the Worker waits on its input and output), Web Crypto's random and the
- * runtime's fetch. A Worker's entry enters it as the Worker starts,
+ * setTimeout, which the runtime moves only as the Worker waits on its input and output), Web Crypto's random, the
+ * runtime's fetch, and its log, the console, for standard output and error. A Worker's entry enters it as the Worker starts,
  * `enterEnvironment(CloudflareWorkerEnvironment)`.
  *
  * Every other door is absent, and a door asked for one refuses by name, "Program isn't in the CloudflareWorker environment":
@@ -20,6 +20,10 @@
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { NativeFetchable } from '@nexus/source/protocols/http/fetchable/NativeFetchable';
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
+import {
+    NativeConsoleStandardError,
+    NativeConsoleStandardOutput,
+} from '@nexus/source/system/standard-streams/NativeConsoleStandardStreams';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
 export const CloudflareWorkerEnvironment: EnvironmentInterface = {
@@ -27,4 +31,6 @@ export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     clock: NativeClock,
     random: NativeRandom,
     fetchable: NativeFetchable,
+    standardOutput: NativeConsoleStandardOutput,
+    standardError: NativeConsoleStandardError,
 };

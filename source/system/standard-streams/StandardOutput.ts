@@ -2,15 +2,18 @@
  * Writing to standard output, the stream a command answers on: StandardOutput, one of the three standard streams beside
  * StandardInput and StandardError. What a person reads goes here, and what a program reads from a pipe; a refusal or a
  * warning goes to StandardError, so a pipe carries only the answer.
+ *
+ * Standard output is a capability: StandardOutput is a door, each call asking currentStandardOutput(), the one
+ * runWithStandardOutput handed the work or the entered environment's (see environment/Environment.ts): the process's
+ * descriptor in Node's (NativeStandardOutput.ts), the console in a page's or a Worker's
+ * (NativeConsoleStandardStreams.ts). So a test can hold what its work printed, and code that prints says so in its
+ * imports, where console.log reaches out unseen.
  */
 
 // Dependencies - Nexus
-import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
+import { defineCapability } from '@nexus/source/capabilities/Capability';
+import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
-import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult';
-
-// Standard output's descriptor.
-const standardOutputDescriptor = 1;
 
 // The size of the terminal standard output draws on, in character cells.
 export interface StandardOutputWindowInterface {
@@ -23,6 +26,8 @@ export interface StandardOutputInterface {
     readonly write: (content: string | Uint8Array) => void;
     // Writes text and a line feed after it; with no text, an empty line.
     readonly writeLine: (text?: string) => void;
+    // Writes values as console.log does, each after a space and a line feed after them all: where code logged an object.
+    readonly writeValues: (...values: unknown[]) => void;
     /*
      * Writes content before it answers, text as UTF-8 and bytes as they are, rather than queueing it as write does on a
      * pipe, and answers how many bytes went: fewer than the content's when the reader's pipe had room for only part. A
@@ -35,33 +40,39 @@ export interface StandardOutputInterface {
     readonly window: () => StandardOutputWindowInterface | undefined;
 }
 
+const standardOutputs = defineCapability<StandardOutputInterface>('StandardOutput', function(environment) {
+    return environment.standardOutput;
+});
+
+// The standard output this work was handed, the innermost when runs nest, or the entered environment's outside every
+// run.
+export function currentStandardOutput(): StandardOutputInterface {
+    return standardOutputs.current();
+}
+
+// Runs work, and everything it awaits or schedules, writing to standardOutput, answering what work answers.
+export function runWithStandardOutput<Result>(standardOutput: StandardOutputInterface, work: () => Result): Result {
+    return runWithEnvironment({ standardOutput }, work);
+}
+
+// The door: each call writes to, or asks after, the standard output in effect.
 export const StandardOutput: StandardOutputInterface = {
-    write: function(content: string | Uint8Array): void {
-        process.stdout.write(content);
+    write: function(content) {
+        currentStandardOutput().write(content);
     },
-    writeLine: function(text = ''): void {
-        process.stdout.write(`${text}\n`);
+    writeLine: function(text) {
+        currentStandardOutput().writeLine(text);
     },
-    writeNow: function(content: string | Uint8Array): FileSystemResultType<{ readonly writtenBytes: number }> {
-        const written = FileDescriptor.write(standardOutputDescriptor, content);
-        if(written.outcome === 'Success') {
-            return written;
-        }
-        // Named as standard output, where File names a descriptor by its number.
-        return fileSystemFailureOf({
-            failure: written.failure,
-            code: written.code,
-            operation: 'Write',
-            path: 'standard output',
-        });
+    writeValues: function(...values) {
+        currentStandardOutput().writeValues(...values);
     },
-    isTerminal: function(): boolean {
-        return FileDescriptor.isTerminal(standardOutputDescriptor);
+    writeNow: function(content) {
+        return currentStandardOutput().writeNow(content);
     },
-    window: function(): StandardOutputWindowInterface | undefined {
-        if(!FileDescriptor.isTerminal(standardOutputDescriptor)) {
-            return undefined;
-        }
-        return { columns: process.stdout.columns, rows: process.stdout.rows };
+    isTerminal: function() {
+        return currentStandardOutput().isTerminal();
+    },
+    window: function() {
+        return currentStandardOutput().window();
     },
 };

@@ -6,6 +6,18 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Program } from '@nexus/source/system/Program';
+import { NativeStandardError } from '@nexus/source/system/standard-streams/NativeStandardError';
+import { NativeStandardOutput } from '@nexus/source/system/standard-streams/NativeStandardOutput';
+import {
+    currentStandardError,
+    runWithStandardError,
+    StandardError,
+} from '@nexus/source/system/standard-streams/StandardError';
+import {
+    currentStandardOutput,
+    runWithStandardOutput,
+    StandardOutput,
+} from '@nexus/source/system/standard-streams/StandardOutput';
 import { Test } from '@nexus/source/testing/Test';
 
 // The module each child preloads to enter Node's environment as it starts, as every program does.
@@ -68,5 +80,61 @@ Test.group('StandardError', function() {
     Test.case('answers that a pipe is no terminal', function() {
         const written = writtenInChild('StandardOutput.write(JSON.stringify(StandardError.isTerminal()));');
         Assert.equal(written.output, 'false');
+    });
+});
+
+Test.group('writeValues', function() {
+    Test.case('writes values as console.log and console.error make them, byte for byte', function() {
+        const values = "'%s has %d', 'nexus', 3, { door: ['Clock', 'Random'] }, new Map([[1, 'one']])";
+        const written = writtenInChild(`StandardOutput.writeValues(${values}); StandardError.writeValues(${values});`);
+        const logged = writtenInChild(`console.log(${values}); console.error(${values});`);
+
+        Assert.equal(written, logged);
+    });
+});
+
+Test.group('runWithStandardOutput and runWithStandardError', function() {
+    Test.case('hand the work streams of its own, and leave the process in effect outside it', async function() {
+        const lines: string[] = [];
+        const standIn = {
+            write: function(content: string | Uint8Array) {
+                lines.push(String(content));
+            },
+            writeLine: function(text = '') {
+                lines.push(`${text}\n`);
+            },
+            writeValues: function(...values: unknown[]) {
+                lines.push(`${values.map(String).join(' ')}\n`);
+            },
+            isTerminal: function() {
+                return true;
+            },
+        };
+
+        const terminal = await runWithStandardError(standIn, function() {
+            return runWithStandardOutput(
+                {
+                    ...standIn,
+                    writeNow: function(content: string | Uint8Array) {
+                        standIn.write(content);
+                        return { outcome: 'Success', writtenBytes: content.length } as const;
+                    },
+                    window: function() {
+                        return { columns: 80, rows: 24 };
+                    },
+                },
+                async function() {
+                    await Promise.resolve();
+                    StandardOutput.writeLine('answer');
+                    StandardError.writeValues('warned', 2);
+                    return StandardOutput.isTerminal() && StandardError.isTerminal();
+                },
+            );
+        });
+
+        Assert.equal(lines, ['answer\n', 'warned 2\n']);
+        Assert.true(terminal);
+        Assert.same(currentStandardOutput(), NativeStandardOutput);
+        Assert.same(currentStandardError(), NativeStandardError);
     });
 });
