@@ -54,7 +54,7 @@ import { randomIntegerBelow, runWithRandom } from '@nexus/source/security/Random
 import { NativeRandom } from '@nexus/source/security/random/NativeRandom';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
-import { currentProcess } from '@nexus/source/system/Process';
+import { currentProcess, processWorkingDirectory } from '@nexus/source/system/Process';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
@@ -641,7 +641,7 @@ const projectRoots = new Map<string, string>();
 // runner's working directory when there is none or the stack named no file.
 function projectRootOf(testFile: string | undefined): string {
     if(testFile === undefined) {
-        return process.cwd();
+        return processWorkingDirectory();
     }
     const known = projectRoots.get(testFile);
     if(known !== undefined) {
@@ -650,7 +650,7 @@ function projectRootOf(testFile: string | undefined): string {
     const root =
         Directory.findNearestAncestor(Path.directory(testFile), function(directory) {
             return File.exists(Path.join(directory, '.git'));
-        }) ?? process.cwd();
+        }) ?? processWorkingDirectory();
     projectRoots.set(testFile, root);
     return root;
 }

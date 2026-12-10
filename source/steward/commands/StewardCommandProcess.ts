@@ -13,6 +13,7 @@ import type {
 import { stewardCommandRun } from '@nexus/source/steward/commands/StewardCommandRun';
 import { DefaultHeldOutputBoundMilliseconds, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { Machine } from '@nexus/source/system/Machine';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
@@ -74,7 +75,7 @@ export function fromProcess(): StewardEnvironmentInterface {
     }
     let workingDirectory = '';
     try {
-        workingDirectory = process.cwd();
+        workingDirectory = processWorkingDirectory();
     }
     catch(error) {
         // A working directory that can't be read, as one removed under the process, is a system error, and stays empty,

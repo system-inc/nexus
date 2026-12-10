@@ -25,6 +25,7 @@ import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/so
 import { Path } from '@nexus/source/file-system/Path';
 import { fileSystemFailureSystemWords } from '@nexus/source/file-system/native/NativeFileSystemFailure';
 import { encodeJson } from '@nexus/source/serialization/Json';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
 import { GitTreeCopyWriteFailed } from '@nexus/source/version-control/GitTreeCopyWriteFailed';
@@ -564,7 +565,7 @@ function readAlternatesFile(path: string): string[] {
 
 // The path made absolute with every link resolved, as git compares alternates.
 function resolvedPath(path: string): FileSystemResultType<{ readonly realPath: string }> {
-    return File.realPath(Path.absolute(path, process.cwd()));
+    return File.realPath(Path.absolute(path, processWorkingDirectory()));
 }
 
 // The directory at path, resolved as resolvedPath says, throwing its cause without its path when it is missing, isn't
@@ -1096,7 +1097,7 @@ function submoduleGitDirectories(gitDirectory: string): string[] {
             }
         }
     };
-    const ownDirectory = Path.absolute(gitDirectory || '.', process.cwd());
+    const ownDirectory = Path.absolute(gitDirectory || '.', processWorkingDirectory());
     visit(Path.join(ownDirectory, 'modules'), 0);
     // For a repository's own git directory the common directory is the same one, walked once.
     const commonDirectory = Path.absolute(commonDirectoryOf(ownDirectory), ownDirectory);

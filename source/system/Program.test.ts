@@ -9,7 +9,7 @@ import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
-import { isProcessRunning } from '@nexus/source/system/Process';
+import { isProcessRunning, processWorkingDirectory } from '@nexus/source/system/Process';
 import { currentProgram, Program, type ProgramInterface, runWithProgram } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import { NativeProgram } from '@nexus/source/system/program/NativeProgram';
@@ -756,7 +756,7 @@ Test.group('Program.findOnPath', function() {
         const laid = layPrograms(testContext.temporaryDirectory());
 
         Assert.equal(
-            Program.findOnPath('tool', Path.relative(laid.first, process.cwd())),
+            Program.findOnPath('tool', Path.relative(laid.first, processWorkingDirectory())),
             Path.join(laid.first, 'tool'),
         );
     });

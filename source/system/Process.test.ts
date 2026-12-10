@@ -116,7 +116,7 @@ Test.group('isProcessEntryPoint', function() {
 
     Test.case('answers true when the script was given by a relative path', function(testContext) {
         const scripts = entryPointScripts(testContext.temporaryDirectory());
-        Assert.equal(runNode([Path.relative(scripts.answer, process.cwd())]), 'entry: true\n');
+        Assert.equal(runNode([Path.relative(scripts.answer, processWorkingDirectory())]), 'entry: true\n');
     });
 
     Test.case('answers true when the script was given through a symbolic link to it', function(testContext) {
@@ -225,7 +225,7 @@ Test.group('runWithProcess', function() {
 
     Test.case('reads and moves the working directory of the process in effect, and only that one', function() {
         const standIn = standInProcess();
-        const before = process.cwd();
+        const before = processWorkingDirectory();
 
         const answered = runWithProcess(standIn, function() {
             const first = processWorkingDirectory();

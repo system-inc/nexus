@@ -28,6 +28,7 @@ import { fileSystemFailureOf } from '@nexus/source/file-system/FileSystemResult'
 import type { FileWatchInterface } from '@nexus/source/file-system/FileWatch';
 import { Path } from '@nexus/source/file-system/Path';
 import { Machine } from '@nexus/source/system/Machine';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 
 // Each scoped file system this module made, with the one it wraps, so the runner's own work can step outside the scope.
 const innerFileSystems = new WeakMap<FileSystemInterface, FileSystemInterface>();
@@ -53,7 +54,7 @@ function realPathAsFarAsExists(fileSystem: FileSystemInterface, path: string): s
     }
     const parent = Path.directory(path);
     if(parent === path) {
-        return Path.absolute(path, process.cwd());
+        return Path.absolute(path, processWorkingDirectory());
     }
     return Path.join(realPathAsFarAsExists(fileSystem, parent), Path.name(path));
 }
@@ -69,7 +70,7 @@ function isUnderRoots(fileSystem: FileSystemInterface, realPath: string, roots: 
 
 // A path as a line says it: absolute, with the home directory written as ~, so a log names no one's home.
 function displayPath(path: string): string {
-    const absolute = Path.absolute(path, process.cwd());
+    const absolute = Path.absolute(path, processWorkingDirectory());
     const home = Machine.homeDirectory();
     if(home.outcome === 'Failure') {
         return absolute;
@@ -106,7 +107,7 @@ function callSiteText(): string {
         if(Path.directory(path) === moduleDirectory && !path.endsWith('.test.ts')) {
             continue;
         }
-        const relative = Path.relative(path, process.cwd());
+        const relative = Path.relative(path, processWorkingDirectory());
         return `${relative.startsWith('..') ? path : relative}:${line}`;
     }
     return 'an unknown call site';

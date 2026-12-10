@@ -1,6 +1,7 @@
 // Dependencies - Nexus
 import { File, type FileInterface } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import { Program, type ProgramInterface } from '@nexus/source/system/Program';
 
 /*
@@ -65,7 +66,7 @@ export class FormatSourceError extends Error {
  * directory, where a generator is run from, as it was for Prettier.
  */
 function installedCoherePath(): string {
-    return Path.join(process.cwd(), 'node_modules', '.bin', cohereBinaryFileName);
+    return Path.join(processWorkingDirectory(), 'node_modules', '.bin', cohereBinaryFileName);
 }
 
 /*

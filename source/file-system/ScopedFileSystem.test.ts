@@ -16,6 +16,7 @@ import type { FileSystemPolicyModeType } from '@nexus/source/file-system/FileSys
 import { memoryFileSystem } from '@nexus/source/file-system/MemoryFileSystem';
 import { Path } from '@nexus/source/file-system/Path';
 import { scopedFileSystem, unscopedFileSystem } from '@nexus/source/file-system/ScopedFileSystem';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
 // A sealed memory file system, the one it wraps, the lines its policy was told, and its roots, which a case may change.
@@ -53,7 +54,7 @@ function sealed(mode: FileSystemPolicyModeType): SealedInterface {
 
 // The call site a line names for a call made from this file: the file, relative to the working directory, and a line.
 const thisFileCallSite = new RegExp(
-    `, ${RegExp.escape(Path.relative(import.meta.filename, process.cwd()))}:\\d+\\)$`,
+    `, ${RegExp.escape(Path.relative(import.meta.filename, processWorkingDirectory()))}:\\d+\\)$`,
     'u',
 );
 

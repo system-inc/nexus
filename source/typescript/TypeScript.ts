@@ -3,6 +3,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { decodeJsonc } from '@nexus/source/serialization/Jsonc';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 
 /**
  * Resolves the project's `tsconfig.json` for an esbuild invocation, or
@@ -21,7 +22,7 @@ import { decodeJsonc } from '@nexus/source/serialization/Jsonc';
  * (`--tsconfig=<path>` for esbuild, `--tsconfig <path>` for wrangler).
  */
 export function resolveProjectTypeScriptConfiguration(): string | undefined {
-    const projectTypeScriptConfiguration = Path.absolute('tsconfig.json', process.cwd());
+    const projectTypeScriptConfiguration = Path.absolute('tsconfig.json', processWorkingDirectory());
     return File.exists(projectTypeScriptConfiguration) ? projectTypeScriptConfiguration : undefined;
 }
 

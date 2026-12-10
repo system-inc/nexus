@@ -15,7 +15,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { currentProcess } from '@nexus/source/system/Process';
+import { currentProcess, processWorkingDirectory } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 
@@ -487,7 +487,7 @@ export function getFileAtHead(filePath: string, directory: string): string | und
         return undefined;
     }
 
-    const relativePath = Path.relative(Path.absolute(filePath || '.', process.cwd()), repositoryRoot);
+    const relativePath = Path.relative(Path.absolute(filePath || '.', processWorkingDirectory()), repositoryRoot);
     // Outside this repository: `git show` would resolve it against the wrong tree.
     if(relativePath.startsWith('..')) {
         return undefined;
@@ -619,7 +619,7 @@ export function listWorkingTreeHazards(repositoryDirectory: string, excludedPath
         hazards.push('the git directory could not be read');
     }
     else {
-        const root = Path.absolute(repositoryDirectory || '.', process.cwd());
+        const root = Path.absolute(repositoryDirectory || '.', processWorkingDirectory());
         const markerPaths = markers.stdout.split('\n');
         const descriptions = new Set<string>();
         operationInProgressMarkers.forEach(function(marker, markerIndex) {

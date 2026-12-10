@@ -8,6 +8,7 @@ import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { awaitOutput, runToolCommand } from '@nexus/source/steward/commands/StewardCommandTools';
 import { MemoryByteSink } from '@nexus/source/streams/MemoryByteSink';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
 // Runs node with a script as a tool would be run, and waits for its output to end.
@@ -22,7 +23,7 @@ async function runNode(
     const exit = await runToolCommand(signal, {
         path: process.execPath,
         arguments: ['-e', script],
-        directory: process.cwd(),
+        directory: processWorkingDirectory(),
         variables,
         standardInput,
         standardOutput,
@@ -77,7 +78,7 @@ Test.case('a program that is not there rejects', async function() {
         runToolCommand(new AbortController().signal, {
             path: '/no/such/steward/tool',
             arguments: [],
-            directory: process.cwd(),
+            directory: processWorkingDirectory(),
             variables: [],
             standardInput: new Uint8Array(0),
             standardOutput: new MemoryByteSink(),

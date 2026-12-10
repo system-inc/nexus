@@ -10,6 +10,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { FilePipe } from '@nexus/source/file-system/FilePipe';
 import { Path } from '@nexus/source/file-system/Path';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
 // Writes text at path, and the directories above it, asserting the write succeeded, for a case's setup.
@@ -451,7 +452,7 @@ Test.group('Directory ancestors', function() {
         Test.case('makes a relative start absolute against the working directory', function() {
             Assert.equal(
                 Directory.findNearestAncestor('.', () => true),
-                process.cwd(),
+                processWorkingDirectory(),
             );
         });
     });

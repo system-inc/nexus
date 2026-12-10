@@ -16,6 +16,7 @@ import { File } from '@nexus/source/file-system/File';
 import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 
 export interface DirectoryListOptionsInterface {
     // Lists every entry below the directory, each named relative to it, as 'a/b.ts'.
@@ -135,7 +136,7 @@ function preferredAncestor(
     start: string,
     select: (directory: string) => DirectoryAncestorSelectionType,
 ): string | undefined {
-    let directory = Path.absolute(start, process.cwd());
+    let directory = Path.absolute(start, processWorkingDirectory());
     let remembered: string | undefined;
     while(true) {
         const selection = select(directory);

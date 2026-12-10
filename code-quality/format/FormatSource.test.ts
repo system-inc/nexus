@@ -2,11 +2,12 @@
 import { formatSource, FormatSourceError } from '@nexus/code-quality/format/FormatSource';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
+import { processWorkingDirectory } from '@nexus/source/system/Process';
 import type { ProgramResultType, ProgramRunAsynchronousOptionsInterface } from '@nexus/source/system/ProgramTypes';
 import { Test } from '@nexus/source/testing/Test';
 
 // Where the project's own cohere would be linked, as formatSource looks for it first.
-const installedDirectory = Path.join(process.cwd(), 'node_modules', '.bin');
+const installedDirectory = Path.join(processWorkingDirectory(), 'node_modules', '.bin');
 
 function succeeded(standardOutput: string): ProgramResultType {
     return { outcome: 'Success', exitCode: 0, processIdentifier: 7, standardOutput, standardError: '' };
