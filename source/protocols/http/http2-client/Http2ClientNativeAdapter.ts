@@ -18,11 +18,7 @@ import * as NodeTls from 'node:tls';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
-import {
-    socketTlsTrust,
-    type SocketTlsTrustInterface,
-    socketTlsUntrustedWords,
-} from '@nexus/source/protocols/SocketTls';
+import type { SocketTlsHandshakeInterface } from '@nexus/source/protocols/SocketTls';
 import type {
     Http2ClientAdapterFailureInterface,
     Http2ClientAdapterGoneInterface,
@@ -95,21 +91,21 @@ function headersOf(answered: NodeHttp2.IncomingHttpHeaders): Headers {
  * here so destroy can end it: a session that has gone away gracefully, as after a `GOAWAY`, only ends its side of the
  * socket and waits for the server to end the other, which a server that never does leaves open.
  */
-function socketTo(url: URL, tlsTrust: SocketTlsTrustInterface | undefined): NodeNet.Socket {
+function socketTo(url: URL, handshake: SocketTlsHandshakeInterface | undefined): NodeNet.Socket {
     // An IPv6 host is written in brackets in a URL, and connected to without them.
     const host = url.hostname.replace(/^\[(.*)\]$/u, '$1');
     const port = Number(url.port === '' ? (url.protocol === 'https:' ? 443 : 80) : url.port);
-    if(tlsTrust === undefined) {
+    if(handshake === undefined) {
         return NodeNet.connect({ host, port });
     }
-    // A name is sent in the handshake, never an address, which TLS's server name can't hold; the trust's own
+    // A name is sent in the handshake, never an address, which TLS's server name can't hold; the handshake's own
     // serverName, when given, takes its place.
     return NodeTls.connect({
         host,
         port,
         ALPNProtocols: ['h2'],
         ...(NodeNet.isIP(host) === 0 ? { servername: host } : {}),
-        ...nativeTlsConnectionOptions(tlsTrust),
+        ...nativeTlsConnectionOptions(handshake),
     });
 }
 
@@ -156,6 +152,9 @@ function sessionOver(
     onGone: (gone: Http2ClientAdapterGoneInterface) => void,
 ): Http2ClientAdapterSessionInterface {
     const closed = Promise.withResolvers<void>();
+    // Node answers an empty object for a peer that showed no certificate, so the fingerprint is read as unknown.
+    const fingerprint: unknown =
+        socket instanceof NodeTls.TLSSocket ? socket.getPeerCertificate().fingerprint256 : undefined;
     session.on('goaway', function(errorCode: number) {
         onGone({ gone: 'GoAway', code: errorCodeName(errorCode) });
     });
@@ -167,6 +166,7 @@ function sessionOver(
         closed.resolve();
     });
     return {
+        peerCertificateSha256: typeof fingerprint === 'string' && fingerprint !== '' ? fingerprint : undefined,
         request: function(headers, body) {
             let stream: NodeHttp2.ClientHttp2Stream;
             try {
@@ -196,15 +196,14 @@ function sessionOver(
 }
 
 /*
- * Opens a session to the URL's origin, over TLS trusting as options.trust says when it is given, answering it once it
- * is open, or why it isn't, until options.signal is aborted.
+ * Opens a session to the URL's origin, over TLS checking the certificate as options.trust says when it is given,
+ * answering it once it is open, or why it isn't, until options.signal is aborted.
  */
 function openSession(
     url: URL,
     options: Http2ClientAdapterOpenOptionsInterface,
 ): Promise<Http2ClientAdapterResultType<{ readonly session: Http2ClientAdapterSessionInterface }>> {
-    const tlsTrust = options.trust === undefined ? undefined : socketTlsTrust(options.trust);
-    const socket = socketTo(url, tlsTrust);
+    const socket = socketTo(url, options.trust);
     const session = NodeHttp2.connect(url.origin, {
         createConnection: function() {
             return socket;
@@ -228,18 +227,6 @@ function openSession(
             resolve(result);
         }
         function connected(): void {
-            /*
-             * A pin is checked once the handshake is done, before any request can be asked over the session; the
-             * session's own opening, its preface and settings, has gone to the server by then and carries nothing of
-             * the caller's.
-             */
-            if(tlsTrust !== undefined && socket instanceof NodeTls.TLSSocket) {
-                const untrustedWords = socketTlsUntrustedWords(tlsTrust, socket.getPeerCertificate().fingerprint256);
-                if(untrustedWords !== undefined) {
-                    settle({ outcome: 'Failure', code: undefined, message: untrustedWords });
-                    return;
-                }
-            }
             settle({ outcome: 'Success', session: sessionOver(session, socket, options.onGone) });
         }
         function failed(error: unknown): void {

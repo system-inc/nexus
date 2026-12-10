@@ -524,27 +524,40 @@ interface PretendRequestInterface {
     readonly cancels: () => number;
 }
 
+// What a pretend world's server shows, unless a case says otherwise.
+interface PretendServerInterface {
+    // The pieces of every answer's body. Absent is none.
+    readonly bodyPieces?: readonly string[];
+    // The fingerprint of the certificate it shows. Absent is none, as in cleartext.
+    readonly peerCertificateSha256?: string;
+}
+
 /*
- * A world of the test's own, opening one session that sends nothing out: it keeps each request it is asked, which a
- * case answers by resolving its head, how often the session is destroyed, and the hearing it was handed, so a case says
- * when the session goes away.
+ * A world of the test's own, opening one session that sends nothing out: it keeps what each opening's handshake was
+ * told, each request it is asked, which a case answers by resolving its head, how often the session is destroyed, and
+ * the hearing it was handed, so a case says when the session goes away.
  */
-function pretendWorld(bodyPieces: readonly string[] = []): {
+function pretendWorld(server: PretendServerInterface = {}): {
     readonly client: Http2ClientAdapterInterface;
+    readonly handshakes: Http2ClientAdapterOpenOptionsInterface['trust'][];
     readonly requests: PretendRequestInterface[];
     readonly destroys: () => number;
     readonly onGone: () => Http2ClientAdapterOpenOptionsInterface['onGone'];
 } {
+    const bodyPieces = server.bodyPieces ?? [];
+    const handshakes: Http2ClientAdapterOpenOptionsInterface['trust'][] = [];
     const requests: PretendRequestInterface[] = [];
     const heard: Http2ClientAdapterOpenOptionsInterface['onGone'][] = [];
     let destroys = 0;
     return {
         client: {
             openSession: async function(_, options) {
+                handshakes.push(options.trust);
                 heard.push(options.onGone);
                 return {
                     outcome: 'Success',
                     session: {
+                        peerCertificateSha256: server.peerCertificateSha256,
                         request: function(headers, body) {
                             const head = Promise.withResolvers<Http2ClientAdapterHeadResultType>();
                             let cancels = 0;
@@ -584,6 +597,7 @@ function pretendWorld(bodyPieces: readonly string[] = []): {
                 };
             },
         },
+        handshakes,
         requests,
         destroys: function() {
             return destroys;
@@ -606,7 +620,7 @@ function onlyRequest(requests: readonly PretendRequestInterface[]): PretendReque
 
 Test.group('the HTTP/2 client in effect', function() {
     Test.case('asks its world with the pseudo-headers and answers the body it reads', async function() {
-        const world = pretendWorld(['hello ', '✓']);
+        const world = pretendWorld({ bodyPieces: ['hello ', '✓'] });
         await runWithHttp2Client(world.client, async function() {
             const connection = requireSuccessOutcome(await Http2Client.connect('https://push.example.com')).connection;
             const asking = connection.requestText('/3/device/a', {
@@ -682,6 +696,7 @@ Test.group('the HTTP/2 client in effect', function() {
             opened.resolve({
                 outcome: 'Success',
                 session: {
+                    peerCertificateSha256: undefined,
                     request: function() {
                         throw new Error('nothing asks over a session given up on');
                     },
@@ -720,4 +735,32 @@ Test.group('the HTTP/2 client in effect', function() {
             Assert.equal(world.destroys(), 1);
         });
     });
+    Test.case(
+        'checks the certificate pinned against the one its world says the server showed, and closes a session it refuses',
+        async function() {
+            const shown = 'ab'.repeat(32);
+            const pinned = await runWithHttp2Client(pretendWorld({ peerCertificateSha256: shown }).client, function() {
+                return Http2Client.connect('https://push.example.com', {
+                    tls: { pinnedCertificateSha256: shown.toUpperCase() },
+                });
+            });
+            Assert.succeeded(pinned);
+            const world = pretendWorld({ peerCertificateSha256: shown });
+            const other = await runWithHttp2Client(world.client, function() {
+                return Http2Client.connect('https://push.example.com', {
+                    tls: { pinnedCertificateSha256: '00'.repeat(32) },
+                });
+            });
+            Assert.failed(other, {
+                message: `cannot reach https://push.example.com: its certificate is not the one pinned (${'AB:'.repeat(31)}AB)`,
+            });
+            Assert.equal(other.failure, 'Unreachable');
+            Assert.equal(world.destroys(), 1);
+            Assert.equal(
+                world.handshakes,
+                [{ serverName: undefined, certificateAuthorities: undefined, checksCertificate: false }],
+                'the handshake lets the chain through to the pin, and is never told the pin',
+            );
+        },
+    );
 });

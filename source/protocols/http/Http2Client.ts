@@ -16,7 +16,7 @@
  * Http2ClientNativeAdapter (Http2ClientNativeAdapter.ts) in Node's, over node:http2, outside every run, so code that
  * pushes runs against a client of a test's making without one call site changing. An Http2Client adapter only opens
  * the world's session, starts a stream on it and hands over the answer's head and body, saying a failure in the world's
- * own names. What is the same in every world is built here once: the URL and every refusal, each deadline, timed on
+ * own names. What is the same in every world is built here once: the URL, every refusal and the pin's check, each deadline, timed on
  * the clock in effect (Clock.ts), and each stop, the answer's bound by its declared length and by counting, the gone
  * bookkeeping and close, and the kinds and words a failure is said in.
  */
@@ -26,7 +26,12 @@ import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { socketCodeWords } from '@nexus/source/protocols/SocketFailure';
-import { type SocketTlsOptionsInterface, socketTlsTrust } from '@nexus/source/protocols/SocketTls';
+import {
+    type SocketTlsHandshakeInterface,
+    type SocketTlsOptionsInterface,
+    socketTlsTrust,
+    socketTlsUntrustedWords,
+} from '@nexus/source/protocols/SocketTls';
 import { parseUrl } from '@nexus/source/protocols/Url';
 import type { HttpMethodKindType } from '@nexus/source/protocols/http/HttpMethod';
 import {
@@ -123,7 +128,7 @@ export type Http2ConnectResultType =
 /*
  * What a world says when a session can't be opened or a stream ends before its answer: its own name for why, as Node
  * spells it (`ECONNREFUSED`, `DEPTH_ZERO_SELF_SIGNED_CERT`), which Http2Client says in its words, or undefined when it
- * gave none, and its own words for it, said only then: "its certificate is not the one pinned (...)".
+ * gave none, and its own words for it, said only then.
  */
 export interface Http2ClientAdapterFailureInterface {
     readonly outcome: 'Failure';
@@ -144,8 +149,12 @@ export interface Http2ClientAdapterGoneInterface {
 
 // How a world opens a session, every refusal already passed by Http2Client.
 export interface Http2ClientAdapterOpenOptionsInterface {
-    // How an https origin's server is trusted; undefined for an http origin, spoken to over HTTP/2 from its first byte.
-    readonly trust: SocketTlsOptionsInterface | undefined;
+    /*
+     * What an https origin's TLS handshake is told, so it checks the server's certificate as the caller asked; undefined
+     * for an http origin, spoken to over HTTP/2 from its first byte. A pin is no part of it: Http2Client checks one
+     * against the session's peerCertificateSha256 once it is open.
+     */
+    readonly trust: SocketTlsHandshakeInterface | undefined;
     // Aborted when Http2Client gives up connecting, by its deadline or its stop; the world then closes what it opened.
     readonly signal: AbortSignal;
     // Told each way the session goes away once it is open, as it comes; Http2Client keeps the first.
@@ -170,6 +179,9 @@ export interface Http2ClientAdapterStreamInterface {
 
 // A session a world has opened, which Http2Client owns from then until it destroys it.
 export interface Http2ClientAdapterSessionInterface {
+    // The SHA-256 fingerprint of the certificate the server showed, in hexadecimal; undefined in cleartext, or when it
+    // showed none.
+    readonly peerCertificateSha256: string | undefined;
     /*
      * Starts a request: its headers, the pseudo-headers among them, and its body, sent whole, or none. Answers the
      * stream, or why the session takes no new one, as a session closing or gone. A request the world can't send, as a
@@ -187,7 +199,7 @@ export interface Http2ClientAdapterSessionInterface {
 /*
  * What a world provides for HTTP/2: a session open to the origin, trusting its server as trust says, or the world's
  * own name for why it couldn't be. HTTP/2 itself, its framing, header compression and flow control, and the connection
- * it runs over are the world's; the refusals, every deadline and stop, the answer's bound, the gone bookkeeping and
+ * it runs over are the world's; the refusals, the pin's check, every deadline and stop, the answer's bound, the gone bookkeeping and
  * the words a failure is said in are Http2Client's own, the same in every world.
  */
 export interface Http2ClientAdapterInterface {
@@ -517,18 +529,22 @@ async function http2Connect(
     if(options.tls !== undefined && parsed.url.protocol !== 'https:') {
         throw new TypeError(`tls is for an https origin, and ${target} is not one`);
     }
-    const trust = parsed.url.protocol === 'https:' ? (options.tls ?? {}) : undefined;
-    // Built before connecting, so trust that can't mean anything throws with nothing open, in every world.
-    if(trust !== undefined) {
-        socketTlsTrust(trust);
-    }
+    // Built before connecting, so trust that can't mean anything throws with nothing open.
+    const trust = parsed.url.protocol === 'https:' ? socketTlsTrust(options.tls ?? {}) : undefined;
     if(options.stop?.aborted === true) {
         return requestFailure('Stopped', target, {});
     }
     const sides = http2ConnectionSides(target);
     const givingUp = new AbortController();
     const opening = currentHttp2Client().openSession(new URL(target), {
-        trust,
+        trust:
+            trust === undefined
+                ? undefined
+                : {
+                      serverName: trust.serverName,
+                      certificateAuthorities: trust.certificateAuthorities,
+                      checksCertificate: trust.checksCertificate,
+                  },
         signal: givingUp.signal,
         onGone: sides.onGone,
     });
@@ -550,6 +566,16 @@ async function http2Connect(
             ...(first.code === undefined ? {} : { code: first.code }),
             words: failureWords(first),
         });
+    }
+    /*
+     * A pin is checked once the handshake is done, before any request can be asked over the session; the session's own
+     * opening, its preface and settings, has gone to the server by then and carries nothing of the caller's.
+     */
+    const untrustedWords =
+        trust === undefined ? undefined : socketTlsUntrustedWords(trust, first.session.peerCertificateSha256);
+    if(untrustedWords !== undefined) {
+        await first.session.destroy();
+        return requestFailure('Unreachable', target, { words: untrustedWords });
     }
     return { outcome: 'Success', connection: sides.connectionOver(first.session, options.stop) };
 }
