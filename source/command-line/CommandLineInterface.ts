@@ -10,6 +10,7 @@ import {
     readCommandArguments,
     refuseCommandArguments,
 } from '@nexus/source/command-line/CommandArguments';
+import { Log } from '@nexus/source/log/Log';
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { installProgramBugBoundary, unhandledReport } from '@nexus/source/system/ProgramBugBoundary';
@@ -97,7 +98,7 @@ export const ProcessCommandLineInterfaceSystem: CommandLineInterfaceSystemInterf
         StandardOutput.writeLine(text);
     },
     writeError: function(text) {
-        StandardError.writeLine(text);
+        Log.error(text);
     },
     exit: function(code) {
         process.exit(code);
@@ -597,11 +598,11 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
             const report = unhandledReport(error);
             const stopping = programStopping();
             if(stopping !== undefined) {
-                StandardError.writeLine(report.text);
+                Log.error(report.text);
                 return stopping;
             }
             // A failure keeps the line every command line has printed for one, `Error: ` and its message.
-            StandardError.writeLine(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
+            Log.error(report.kind === 'Bug' ? report.text : `Error: ${report.text}`);
             return endProgram(report.exitCode);
         },
     );

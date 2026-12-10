@@ -8,6 +8,7 @@
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { FileSystemNativeAdapter } from '@nexus/source/file-system/native/FileSystemNativeAdapter';
+import { LogNodeAdapter } from '@nexus/source/log/LogNodeAdapter';
 import { DnsNativeAdapter } from '@nexus/source/protocols/dns/DnsNativeAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
@@ -88,5 +89,8 @@ export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentIn
     },
     get standardError() {
         return StandardErrorNativeAdapter;
+    },
+    get log() {
+        return LogNodeAdapter;
     },
 };

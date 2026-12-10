@@ -25,6 +25,7 @@
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
 import type { FileSystemInterface } from '@nexus/source/file-system/FileSystem';
+import type { LogInterface } from '@nexus/source/log/Log';
 import type { DatagramInterface } from '@nexus/source/protocols/Datagram';
 import type { DnsInterface } from '@nexus/source/protocols/Dns';
 import type { HttpInterface } from '@nexus/source/protocols/Http';
@@ -71,6 +72,9 @@ export interface EnvironmentInterface {
     // Where a program answers, and where it says what went wrong: a process's descriptors, or a page's console.
     readonly standardOutput?: StandardOutputInterface;
     readonly standardError?: StandardErrorInterface;
+    // Where a program says what it is doing, at its level: the streams console writes to, a page's console, or a
+    // Worker's log.
+    readonly log?: LogInterface;
 }
 
 // What runWithEnvironment lays over the entered environment: any of its adapters, and never its name, which stays the

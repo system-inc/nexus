@@ -13,7 +13,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+import { Log } from '@nexus/source/log/Log';
 import { StandardOutput } from '@nexus/source/system/standard-streams/StandardOutput';
 
 export interface ProcessInterface {
@@ -84,7 +84,7 @@ function standardStreamsShareDestination(): boolean {
  * to (`2>&1`, an agent's shell), the mirror would print the line twice, so it is left out.
  */
 function exitProcessWithError(message: string): never {
-    StandardError.writeLine(message);
+    Log.error(message);
     if(!StandardOutput.isTerminal() && !standardStreamsShareDestination()) {
         StandardOutput.writeValues(message.split('\n')[0]);
     }

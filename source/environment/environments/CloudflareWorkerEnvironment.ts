@@ -1,7 +1,8 @@
 /*
  * A Cloudflare Worker's environment: what its runtime gives every isolate, the clock (Date.now, performance.now and
  * setTimeout, which the runtime moves only as the Worker waits on its input and output), Web Crypto's random, the
- * runtime's fetch, and its log, the console, for standard output and error. A Worker's entry enters it as the Worker starts,
+ * runtime's fetch, and its log, the console, for standard output and error, and for the log in Base's envelope
+ * (LogCloudflareWorkerAdapter.ts). A Worker's entry enters it as the Worker starts,
  * `enterEnvironment(CloudflareWorkerEnvironment)`.
  *
  * Every other capability is absent, and one asked for refuses by name, "Program isn't in the CloudflareWorker
@@ -19,6 +20,7 @@
 
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
+import { LogCloudflareWorkerAdapter } from '@nexus/source/log/LogCloudflareWorkerAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-streams/StandardErrorConsoleAdapter';
@@ -32,4 +34,5 @@ export const CloudflareWorkerEnvironment: EnvironmentInterface = {
     http: HttpNativeAdapter,
     standardOutput: StandardOutputConsoleAdapter,
     standardError: StandardErrorConsoleAdapter,
+    log: LogCloudflareWorkerAdapter,
 };

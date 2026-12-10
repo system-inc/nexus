@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { StandardError } from '@nexus/source/system/standard-streams/StandardError';
+import { Log } from '@nexus/source/log/Log';
 
 /**
  * A group of promises that when awaited returns when the first
@@ -15,7 +15,7 @@ export class PromiseGroup<T> {
     constructor(
         // Where a member's rejection is reported. Default console.error; a test passes one that keeps what it is told.
         private readonly errorOutput: (message: string, error: unknown) => void = function(message, error) {
-            StandardError.writeValues(message, error);
+            Log.error(message, error);
         },
     ) {}
 
