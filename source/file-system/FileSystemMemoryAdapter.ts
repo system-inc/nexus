@@ -34,6 +34,9 @@ import type {
     FileSystemDirectoryInterface,
     FileSystemStreamInterface,
 } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemMemoryEntryType } from '@nexus/source/file-system/FileSystemMemoryDirectory';
+import { FileSystemMemoryDirectory } from '@nexus/source/file-system/FileSystemMemoryDirectory';
+import { FileSystemMemoryFile } from '@nexus/source/file-system/FileSystemMemoryFile';
 import type {
     FileSystemFailureInterface,
     FileSystemFailureOptionsInterface,
@@ -61,29 +64,6 @@ const memoryUmask = 0o022;
 const defaultFileMode = 0o666;
 const defaultDirectoryMode = 0o777;
 
-// A file's content and status, shared by every name a hard link gives it.
-interface MemoryFileInterface {
-    readonly type: 'File';
-    readonly inode: bigint;
-    bytes: Uint8Array<ArrayBuffer>;
-    permissions: number;
-    accessedAtInMilliseconds: number;
-    modifiedAtInMilliseconds: number;
-    // How many directory entries name the file.
-    linkCount: number;
-}
-
-interface MemoryDirectoryInterface {
-    readonly type: 'Directory';
-    readonly inode: bigint;
-    readonly children: Map<string, MemoryEntryType>;
-    permissions: number;
-    accessedAtInMilliseconds: number;
-    modifiedAtInMilliseconds: number;
-}
-
-type MemoryEntryType = MemoryFileInterface | MemoryDirectoryInterface;
-
 /*
  * What is at a path: an entry, with the directory that holds it (none for the root); nothing, in a directory that is
  * there; or no directory to hold it, with the code the system gives, `ENOENT` when a directory above is missing and
@@ -92,17 +72,17 @@ type MemoryEntryType = MemoryFileInterface | MemoryDirectoryInterface;
 type MemoryLookupType =
     | {
           readonly found: 'Entry';
-          readonly entry: MemoryEntryType;
-          readonly parent: MemoryDirectoryInterface | undefined;
+          readonly entry: FileSystemMemoryEntryType;
+          readonly parent: FileSystemMemoryDirectory | undefined;
           readonly name: string;
           readonly path: string;
       }
-    | { readonly found: 'Nothing'; readonly parent: MemoryDirectoryInterface; readonly name: string }
+    | { readonly found: 'Nothing'; readonly parent: FileSystemMemoryDirectory; readonly name: string }
     | { readonly found: 'NoParent'; readonly code: 'ENOENT' | 'ENOTDIR' };
 
 // What an open for writing found: the file, or the code the system gives for the open.
 type MemoryOpenType =
-    | { readonly outcome: 'Success'; readonly file: MemoryFileInterface }
+    | { readonly outcome: 'Success'; readonly file: FileSystemMemoryFile }
     | { readonly outcome: 'Failure'; readonly code: string };
 
 // How an open for writing treats the file: emptied, refused when something is there, made with a mode, set exactly.
@@ -157,7 +137,9 @@ function textOf(bytes: Uint8Array): string {
 }
 
 // The status of an entry, with its identity, as a stat answers it.
-function identifiedStatusOf(entry: MemoryEntryType): { readonly outcome: 'Success' } & IdentifiedFileStatusInterface {
+function identifiedStatusOf(
+    entry: FileSystemMemoryEntryType,
+): { readonly outcome: 'Success' } & IdentifiedFileStatusInterface {
     return {
         outcome: 'Success',
         type: entry.type,
@@ -184,38 +166,15 @@ export function fileSystemMemoryAdapter(
 ): FileSystemAdapterInterface {
     let nextInode = 1n;
 
-    const newDirectory = function(permissions: number): MemoryDirectoryInterface {
-        const now = Clock.nowInMilliseconds();
-        return {
-            type: 'Directory',
-            inode: nextInode++,
-            children: new Map(),
-            permissions,
-            accessedAtInMilliseconds: now,
-            modifiedAtInMilliseconds: now,
-        };
+    const newDirectory = function(permissions: number): FileSystemMemoryDirectory {
+        return new FileSystemMemoryDirectory(nextInode++, permissions);
     };
 
-    const newFile = function(bytes: Uint8Array<ArrayBuffer>, permissions: number): MemoryFileInterface {
-        const now = Clock.nowInMilliseconds();
-        return {
-            type: 'File',
-            inode: nextInode++,
-            bytes,
-            permissions,
-            accessedAtInMilliseconds: now,
-            modifiedAtInMilliseconds: now,
-            linkCount: 1,
-        };
+    const newFile = function(bytes: Uint8Array<ArrayBuffer>, permissions: number): FileSystemMemoryFile {
+        return new FileSystemMemoryFile(nextInode++, bytes, permissions);
     };
 
     const root = newDirectory(0o755);
-
-    // Marks an entry of this tree changed now.
-    const touch = function(entry: MemoryEntryType): void {
-        // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the entry is this file system's own tree, which no caller outside it holds
-        entry.modifiedAtInMilliseconds = Clock.nowInMilliseconds();
-    };
 
     // The path made absolute from the root, with every . and .. resolved.
     const absolutePath = function(path: string): string {
@@ -273,8 +232,7 @@ export function fileSystemMemoryAdapter(
             const entry = directory.children.get(name);
             if(entry === undefined) {
                 const made = newDirectory(permissions);
-                directory.children.set(name, made);
-                touch(directory);
+                directory.place(name, made);
                 firstCreated ??= walked;
                 directory = made;
             }
@@ -287,17 +245,6 @@ export function fileSystemMemoryAdapter(
             }
         }
         return { outcome: 'Success', firstCreated };
-    };
-
-    // Takes one name off a file, as unlink does, and off the directory that held it.
-    const unlinkEntry = function(parent: MemoryDirectoryInterface, name: string): void {
-        const entry = parent.children.get(name);
-        if(entry?.type === 'File') {
-            entry.linkCount--;
-        }
-        // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the directory is this file system's own tree, which no caller outside it holds
-        parent.children.delete(name);
-        touch(parent);
     };
 
     // Opens the file at path for writing, made when missing, as an open with `O_CREAT` does.
@@ -315,7 +262,7 @@ export function fileSystemMemoryAdapter(
             }
             if(options.truncate) {
                 found.entry.bytes = new Uint8Array(0);
-                touch(found.entry);
+                found.entry.touch();
             }
             if(options.exactPermissions && options.permissions !== undefined) {
                 found.entry.permissions = options.permissions;
@@ -324,8 +271,7 @@ export function fileSystemMemoryAdapter(
         }
         const mode = options.permissions ?? defaultFileMode;
         const file = newFile(new Uint8Array(0), options.exactPermissions ? mode : mode & ~memoryUmask);
-        found.parent.children.set(found.name, file);
-        touch(found.parent);
+        found.parent.place(found.name, file);
         return { outcome: 'Success', file };
     };
 
@@ -363,8 +309,7 @@ export function fileSystemMemoryAdapter(
         }
         const mode = options.permissions ?? defaultFileMode;
         const file = newFile(copiedBytes(content), options.exactPermissions === true ? mode : mode & ~memoryUmask);
-        unlinkEntry(found.parent, found.name);
-        found.parent.children.set(found.name, file);
+        found.parent.replace(found.name, file);
         return { outcome: 'Success' };
     };
 
@@ -380,7 +325,7 @@ export function fileSystemMemoryAdapter(
             return fileSystemFailureOfCode(opened.code, operation, path);
         }
         opened.file.bytes = bytesWrittenAt(opened.file.bytes, bytesOf(content), opened.file.bytes.length);
-        touch(opened.file);
+        opened.file.touch();
         return { outcome: 'Success' };
     };
 
@@ -390,7 +335,7 @@ export function fileSystemMemoryAdapter(
         operation: FileSystemOperationType,
         options?: FileSystemFailureOptionsInterface,
     ):
-        | { readonly outcome: 'Success'; readonly entry: MemoryEntryType; readonly path: string }
+        | { readonly outcome: 'Success'; readonly entry: FileSystemMemoryEntryType; readonly path: string }
         | FileSystemFailureInterface {
         const found = lookup(path);
         if(found.found !== 'Entry') {
@@ -432,12 +377,10 @@ export function fileSystemMemoryAdapter(
         }
         const targetParent = target.parent ?? root;
         if(target.found === 'Entry') {
-            unlinkEntry(targetParent, target.name);
+            targetParent.unlink(target.name);
         }
-        source.parent.children.delete(source.name);
-        touch(source.parent);
-        targetParent.children.set(target.name, source.entry);
-        touch(targetParent);
+        source.parent.remove(source.name);
+        targetParent.place(target.name, source.entry);
         return { outcome: 'Success' };
     };
 
@@ -459,11 +402,10 @@ export function fileSystemMemoryAdapter(
             }
             // Copied over an existing file, the file keeps its own name and mode, as copyfile writes into it.
             target.entry.bytes = new Uint8Array(source.file.bytes);
-            touch(target.entry);
+            target.entry.touch();
             return { outcome: 'Success' };
         }
-        target.parent.children.set(target.name, newFile(new Uint8Array(source.file.bytes), source.file.permissions));
-        touch(target.parent);
+        target.parent.place(target.name, newFile(new Uint8Array(source.file.bytes), source.file.permissions));
         return { outcome: 'Success' };
     };
 
@@ -484,8 +426,7 @@ export function fileSystemMemoryAdapter(
             return fileSystemFailureOfCode('EEXIST', 'Link', path, { target: existing });
         }
         source.entry.linkCount++;
-        target.parent.children.set(target.name, source.entry);
-        touch(target.parent);
+        target.parent.place(target.name, source.entry);
         return { outcome: 'Success' };
     };
 
@@ -497,7 +438,7 @@ export function fileSystemMemoryAdapter(
         if(found.entry.type === 'Directory' || found.parent === undefined) {
             return fileSystemFailureOfCode('EISDIR', 'Remove', path);
         }
-        unlinkEntry(found.parent, found.name);
+        found.parent.unlink(found.name);
         return { outcome: 'Success', removed: true };
     };
 
@@ -514,7 +455,7 @@ export function fileSystemMemoryAdapter(
             return fileSystemFailureOfCode('ENOTDIR', 'List', path, { codeMeanings: { ENOTDIR: 'NotDirectory' } });
         }
         const entries: DirectoryEntryInterface[] = [];
-        const walk = function(directory: MemoryDirectoryInterface, relative: string): void {
+        const walk = function(directory: FileSystemMemoryDirectory, relative: string): void {
             for(const [name, entry] of directory.children) {
                 if(entry.type === 'Directory' && skipped.has(name)) {
                     continue;
@@ -530,37 +471,6 @@ export function fileSystemMemoryAdapter(
         walk(found.entry, '');
         found.entry.accessedAtInMilliseconds = Clock.nowInMilliseconds();
         return { outcome: 'Success', entries: entries.sort(byEntryName) };
-    };
-
-    // Copies every entry of source into target, replacing a file and merging a directory, as a recursive cp does.
-    const copyInto = function(source: MemoryDirectoryInterface, target: MemoryDirectoryInterface): string | undefined {
-        for(const [name, entry] of source.children) {
-            const there = target.children.get(name);
-            if(entry.type === 'Directory') {
-                if(there?.type === 'File') {
-                    return 'ERR_FS_CP_DIR_TO_NON_DIR';
-                }
-                const into = there ?? newDirectory(entry.permissions);
-                // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the target is this file system's own tree, which no caller outside it holds
-                target.children.set(name, into);
-                const code = copyInto(entry, into);
-                if(code !== undefined) {
-                    return code;
-                }
-            }
-            else {
-                if(there?.type === 'Directory') {
-                    return 'ERR_FS_CP_NON_DIR_TO_DIR';
-                }
-                if(there !== undefined) {
-                    unlinkEntry(target, name);
-                }
-                // cohere-disable-next-line nexus/correctness-no-caller-data-mutation -- the target is this file system's own tree, which no caller outside it holds
-                target.children.set(name, newFile(new Uint8Array(entry.bytes), entry.permissions));
-            }
-        }
-        touch(target);
-        return undefined;
     };
 
     const copyDirectory = function(from: string, to: string): FileSystemResultType {
@@ -590,7 +500,7 @@ export function fileSystemMemoryAdapter(
         if(into.found !== 'Entry' || into.entry.type !== 'Directory') {
             throw new BugError(`the memory file system made ${to} as a directory and then found none there`);
         }
-        const code = copyInto(source.entry, into.entry);
+        const code = into.entry.copyFrom(source.entry, { newDirectory, newFile });
         return code === undefined
             ? { outcome: 'Success' }
             : fileSystemFailureOfCode(code, 'Copy', from, { target: to });
@@ -618,8 +528,7 @@ export function fileSystemMemoryAdapter(
         if(found.parent === undefined) {
             return fileSystemFailureOfCode('EBUSY', 'Remove', path);
         }
-        found.parent.children.delete(found.name);
-        touch(found.parent);
+        found.parent.remove(found.name);
         return { outcome: 'Success', removed: true };
     };
 
@@ -649,8 +558,7 @@ export function fileSystemMemoryAdapter(
                 return fileSystemFailureOfCode(found.code, 'CreateTemporary', placed.prefix);
             }
             if(found.found === 'Nothing') {
-                found.parent.children.set(found.name, newDirectory(0o700));
-                touch(found.parent);
+                found.parent.place(found.name, newDirectory(0o700));
                 return { outcome: 'Success', path: absolutePath(path) };
             }
         }
@@ -688,8 +596,7 @@ export function fileSystemMemoryAdapter(
             }
             return { outcome: 'Success', created: false };
         }
-        found.parent.children.set(found.name, newDirectory(mode));
-        touch(found.parent);
+        found.parent.place(found.name, newDirectory(mode));
         return { outcome: 'Success', created: true };
     };
 
@@ -839,7 +746,7 @@ export function fileSystemMemoryAdapter(
             const resized = new Uint8Array(lengthInBytes);
             resized.set(found.entry.bytes.subarray(0, lengthInBytes));
             found.entry.bytes = resized;
-            touch(found.entry);
+            found.entry.touch();
             return { outcome: 'Success' };
         },
         freeBytes: function(path) {
@@ -953,7 +860,7 @@ export function fileSystemMemoryAdapter(
                             bytesOf(content),
                             opened.file.bytes.length,
                         );
-                        touch(opened.file);
+                        opened.file.touch();
                     },
                     close: async function() {
                         closing = true;
@@ -1005,7 +912,7 @@ export function fileSystemMemoryAdapter(
                         const bytes = bytesOf(content);
                         opened.file.bytes = bytesWrittenAt(opened.file.bytes, bytes, length);
                         length += bytes.length;
-                        touch(opened.file);
+                        opened.file.touch();
                         return { outcome: 'Success' };
                     },
                     cutBackTo: function(lengthInBytes) {
@@ -1017,7 +924,7 @@ export function fileSystemMemoryAdapter(
                         }
                         opened.file.bytes = opened.file.bytes.slice(0, lengthInBytes);
                         length = lengthInBytes;
-                        touch(opened.file);
+                        opened.file.touch();
                         return { outcome: 'Success' };
                     },
                     lengthInBytes: function() {
@@ -1059,7 +966,7 @@ export function fileSystemMemoryAdapter(
                         }
                         opened.file.bytes = bytesWrittenAt(opened.file.bytes, bytes, position);
                         position += bytes.length;
-                        touch(opened.file);
+                        opened.file.touch();
                         return { outcome: 'Success', bytesWritten: bytes.length };
                     },
                     sizeInBytes: async function() {
