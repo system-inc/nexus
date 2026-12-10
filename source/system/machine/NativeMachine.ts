@@ -1,6 +1,6 @@
 /*
  * The machine's own Machine, over the system's answers in NativeMachineBindings (NativeMachineBindings.ts): what Node's
- * environment holds as its machine. It lives apart from the door, Machine.ts, so the door loads where Node's calls
+ * environment holds as its machine. It lives apart from the capability, Machine.ts, so it loads where Node's calls
  * don't, as in a browser.
  */
 
@@ -47,7 +47,8 @@ function userDatabaseFailure(error: unknown, words: string): MachineFailureInter
     return machineFailure('Unnamed', words, systemErrorCode(error));
 }
 
-// The machine's own, over the system's answers: the Machine every door asks outside every run of runWithMachine.
+// The machine's own, over the system's answers: the Machine every Machine call asks outside every run of
+// runWithMachine.
 export const NativeMachine: MachineInterface = {
     homeDirectory: function(): MachineResultType<{ readonly path: string }> {
         const home = NativeMachineBindings.homeDirectory();

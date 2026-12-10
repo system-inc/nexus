@@ -1,8 +1,8 @@
 /*
  * How the house starts a TypeScript program: node, with tsx's loader registered in that process so it reads
- * TypeScript, and Node's environment entered before any module of the program evaluates, so the program's doors answer
- * from the moment it starts. A program started this way needs no line of its own to enter an environment, since its
- * starter entered it: the environment is entered once, at the top of each process, by whoever started it.
+ * TypeScript, and Node's environment entered before any module of the program evaluates, so the program's capabilities
+ * answer from the moment it starts. A program started this way needs no line of its own to enter an environment, since
+ * its starter entered it: the environment is entered once, at the top of each process, by whoever started it.
  *
  *     Program.run(process.execPath, typeScriptProgramArguments(script, ['refresh']));
  *

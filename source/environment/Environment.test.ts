@@ -1,8 +1,8 @@
 /*
  * Checks the environment: entered once, the same one again doing nothing and a different one refused; overlays over
- * it, the innermost first, adding a door it lacks; a door it lacks refused by name; the native default answered, and
- * said once, while nothing is entered; the runWith doors working through the program's own; and that the environment,
- * the browser's and the Worker's load nothing built into Node.
+ * it, the innermost first, adding a capability it lacks; a capability it lacks refused by name; the native default
+ * answered, and said once, while nothing is entered; the runWith functions working through the program's own; and that
+ * the environment, the browser's and the Worker's load nothing built into Node.
  *
  * The cases enter environments into holds of their own, never the program's, which a test file has already entered
  * and which many test files share in one process.
@@ -135,7 +135,7 @@ Test.group('Environment', function() {
     });
 
     Test.case(
-        'answers the innermost overlay holding the door, through awaits, and the environment after',
+        'answers the innermost overlay holding the capability, through awaits, and the environment after',
         async function(testContext) {
             const hold = caseHold();
             const environment = testEnvironment();
@@ -171,7 +171,7 @@ Test.group('Environment', function() {
         },
     );
 
-    Test.case('adds a door the entered environment lacks through an overlay', function(testContext) {
+    Test.case('adds a capability the entered environment lacks through an overlay', function(testContext) {
         const hold = caseHold();
         hold.enter(BrowserEnvironment);
         const program = testContext.fakeOf<ProgramInterface>('Program', {});
@@ -186,7 +186,7 @@ Test.group('Environment', function() {
     });
 
     Test.table(
-        'refuses a door the entered environment lacks, naming the door and the environment',
+        'refuses a capability the entered environment lacks, naming the capability and the environment',
         [
             { name: 'the browser', environment: BrowserEnvironment },
             { name: 'a Cloudflare Worker', environment: CloudflareWorkerEnvironment },
@@ -220,7 +220,7 @@ Test.group('Environment', function() {
         Assert.same(answerFileSystem(), answerFileSystem());
     });
 
-    Test.case('refuses a door when no environment is entered, naming the program and the fix', function() {
+    Test.case('refuses a capability when no environment is entered, naming the program and the fix', function() {
         const hold = caseHold();
 
         Assert.throws(
@@ -259,7 +259,7 @@ Test.group('Environment', function() {
         Assert.same(currentClock(), NodeEnvironment.clock);
     });
 
-    Test.case("adds a door over the program's environment with runWithEnvironment", function(testContext) {
+    Test.case("adds a capability over the program's environment with runWithEnvironment", function(testContext) {
         const program = testContext.fakeOf<ProgramInterface>('Program', {});
 
         const answered = runWithEnvironment({ program }, function() {
@@ -281,7 +281,7 @@ Test.group('Environment', function() {
 
         Assert.empty(
             unlisted.map(builtinImportText),
-            `${row.module} loads in a browser, so nothing it loads may load a module built into Node: a door ` +
+            `${row.module} loads in a browser, so nothing it loads may load a module built into Node: a capability ` +
                 "imports only its implementation's interface, or the module goes on " +
                 'tests/EnvironmentNodeImports.json with the reason',
         );

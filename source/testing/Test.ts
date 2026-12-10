@@ -76,7 +76,7 @@ export interface TestCaseOptionsInterface {
     // others. Refused setEnvironmentVariable, as every case that runs at once is.
     readonly concurrent?: boolean;
     // Runs the case, its per-case hooks and its afterTest work under its seeded random, testContext.random, as the random
-    // in effect (see Random.ts), so every draw through Random's doors comes out the same again from the case's seed.
+    // in effect (see Random.ts), so every draw through Random comes out the same again from the case's seed.
     readonly seededRandom?: boolean;
     // Runs the case, its per-case hooks and its afterTest work on its manual clock, testContext.clock, as the clock in
     // effect (see Clock.ts), so every wait and every read of the time through it moves only when the case advances it.

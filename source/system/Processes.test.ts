@@ -244,7 +244,7 @@ Test.group('Processes', function() {
 
 Test.group('runWithProcesses', function() {
     Test.case(
-        "the door asks the process table the work was handed, and the machine's outside the run",
+        "`Processes` asks the process table the work was handed, and the machine's outside the run",
         async function() {
             const server: RunningProcessInterface = {
                 processIdentifier: 4242,

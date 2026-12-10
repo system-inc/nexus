@@ -1,6 +1,6 @@
 /*
  * Watch changes to a file or directory until the caller stops the watcher or the operating system ends it. FileWatch is
- * a door: each watch goes to the file system this work is in (see FileSystem.ts).
+ * what code calls: each watch goes to the file system this work is in (see FileSystem.ts).
  */
 
 // Dependencies - Nexus

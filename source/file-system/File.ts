@@ -1,6 +1,6 @@
 /*
- * Whole-file and path operations, each answering its result. File is a door: each call goes to the file system this
- * work is in (see FileSystem.ts), the machine's own unless the work was handed another, as a test's seal or a file
+ * Whole-file and path operations, each answering its result. File is what code calls: each call goes to the file system
+ * this work is in (see FileSystem.ts), the machine's own unless the work was handed another, as a test's seal or a file
  * system in memory. Asynchronous variants let the event loop serve other work during file I/O.
  */
 

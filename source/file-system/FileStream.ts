@@ -1,7 +1,7 @@
 /*
  * File readers, writers and appenders that hold the opened file until close, and reads that deliver one piece at a time.
- * FileStream is a door: each open goes to the file system this work is in (see FileSystem.ts), and what it opened
- * answers from there until it is closed.
+ * FileStream is what code calls: each open goes to the file system this work is in (see FileSystem.ts), and what it
+ * opened answers from there until it is closed.
  */
 
 // Dependencies - Nexus

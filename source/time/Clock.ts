@@ -1,7 +1,7 @@
 /*
- * Where code reads the time and schedules work to run later. The clock is a capability, and Clock is its door: code
- * that waits or reads the time calls Clock.nowInMilliseconds(), Clock.schedule(work, delay) and the rest, which ask
- * currentClock(), the clock runWithClock handed the work, or the entered environment's (see
+ * Where code reads the time and schedules work to run later. The clock is a capability, and Clock is how code reaches
+ * it: code that waits or reads the time calls Clock.nowInMilliseconds(), Clock.schedule(work, delay) and the rest,
+ * which ask currentClock(), the clock runWithClock handed the work, or the entered environment's (see
  * environment/Environment.ts), NativeClock (time/clock/NativeClock.ts) in each one so far, outside every run, rather
  * than calling Date.now and setTimeout itself. So a test case that asks for it runs on its manual clock, which moves
  * only when the case moves it, and a test can still hand a clock to one call, and nothing is patched.
@@ -111,7 +111,7 @@ export interface ClockScheduleOptionsInterface {
 }
 
 // The clock as callers reach it: the clock in effect's own readings and schedule, and the vocabulary built on them.
-export interface ClockDoorInterface extends ClockInterface {
+export interface ClockCapabilityInterface extends ClockInterface {
     readonly schedule: (
         work: () => void,
         delayInMilliseconds: number,
@@ -122,13 +122,13 @@ export interface ClockDoorInterface extends ClockInterface {
 }
 
 /**
- * The door: Clock.nowInMilliseconds(), Clock.schedule(work, delay), Clock.scheduleRepeating(work, interval) and
- * Clock.nowAsDate(), each on the clock in effect.
+ * The Clock capability: Clock.nowInMilliseconds(), Clock.schedule(work, delay), Clock.scheduleRepeating(work, interval)
+ * and Clock.nowAsDate(), each on the clock in effect.
  *
  * @example
  * const timer = Clock.schedule(flush, 25);
  */
-export const Clock: ClockDoorInterface = {
+export const Clock: ClockCapabilityInterface = {
     nowInMilliseconds: function() {
         return currentClock().nowInMilliseconds();
     },

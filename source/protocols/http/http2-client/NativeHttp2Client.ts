@@ -1,6 +1,6 @@
 /*
- * The machine's own HTTP/2 client, through node:http2, node:net and node:tls: the Http2Client the door in
- * Http2Client.ts asks outside every run of runWithHttp2Client, and the only code that opens an HTTP/2 session. Each
+ * The machine's own HTTP/2 client, through node:http2, node:net and node:tls: the Http2Client the calls in
+ * Http2Client.ts ask outside every run of runWithHttp2Client, and the only code that opens an HTTP/2 session. Each
  * session runs over a socket made here, so close can end it (see socketTo). Its deadlines are the machine's timers.
  */
 

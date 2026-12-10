@@ -4,10 +4,10 @@
  * open. A page's client root enters it as
  * the page starts, `enterEnvironment(BrowserEnvironment)`.
  *
- * Every other door is absent, since a page has none of them: no machine, process, process table, programs to run or
- * module system to hook, and no DNS, sockets, datagrams, HTTP/2 connection of its own or server. Asked for one, a door
- * refuses by name, "Program isn't in the Browser environment". Nothing this imports loads a module built into Node,
- * which Environment.test.ts holds it to.
+ * Every other capability is absent, since a page has none of them: no machine, process, process table, programs to run
+ * or module system to hook, and no DNS, sockets, datagrams, HTTP/2 connection of its own or server. Asked for one, a
+ * capability refuses by name, "Program isn't in the Browser environment". Nothing this imports loads a module built
+ * into Node, which Environment.test.ts holds it to.
  */
 
 // Dependencies - Nexus
@@ -22,11 +22,12 @@ import {
 } from '@nexus/source/system/standard-streams/NativeConsoleStandardStreams';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
-// The page's files, made the first time a door asks for them.
+// The page's files, made the first time a capability asks for them.
 let pageFileSystem: FileSystemInterface | undefined;
 
-// Each door is read when asked rather than as this loads: a page bundle names this through BuildBrowserEnvironment.ts,
-// which loads it inside the cycle Environment.ts and the doors make, so a door's module may still be loading.
+// Each adapter is read when asked rather than as this loads: a page bundle names this through
+// BuildBrowserEnvironment.ts, which loads it inside the cycle Environment.ts and the capabilities make, so a
+// capability's module may still be loading.
 export const BrowserEnvironment: EnvironmentInterface = {
     name: 'Browser',
     get clock() {

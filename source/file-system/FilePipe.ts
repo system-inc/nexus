@@ -1,6 +1,6 @@
 /*
- * Create named pipes and open their read and write ends without blocking the process. FilePipe is a door: each call
- * goes to the file system this work is in (see FileSystem.ts).
+ * Create named pipes and open their read and write ends without blocking the process. FilePipe is what code calls: each
+ * call goes to the file system this work is in (see FileSystem.ts).
  */
 
 // Dependencies - Nexus

@@ -3,9 +3,9 @@
  * streams beside StandardInput and StandardOutput. A refusal, a warning or progress goes here, so a pipe reading
  * standard output carries only the answer.
  *
- * Standard error is a capability, as standard output is (see StandardOutput.ts): StandardError is a door, each call
- * asking currentStandardError(), the process's descriptor in Node's environment (NativeStandardError.ts), the console
- * in a page's or a Worker's.
+ * Standard error is a capability, as standard output is (see StandardOutput.ts): StandardError is what code calls, each
+ * call asking currentStandardError(), the process's descriptor in Node's environment (NativeStandardError.ts), the
+ * console in a page's or a Worker's.
  */
 
 // Dependencies - Nexus
@@ -38,7 +38,7 @@ export function runWithStandardError<Result>(standardError: StandardErrorInterfa
     return runWithEnvironment({ standardError }, work);
 }
 
-// The door: each call writes to, or asks after, the standard error in effect.
+// StandardError as callers reach it: each call writes to, or asks after, the standard error in effect.
 export const StandardError: StandardErrorInterface = {
     write: function(content) {
         currentStandardError().write(content);

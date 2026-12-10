@@ -1,9 +1,10 @@
 /*
  * Which file system a piece of work is in. `File`, `Directory`, `FileStream`, `FilePipe`, `FileDescriptor` and
- * `FileWatch` are doors: each call asks currentFileSystem() and goes to the owner of the same name there, so a test can
- * run its work against a scoped or in-memory file system, and the web against a browser one, without one call site
- * changing. Work runs against one with runWithFileSystem, which holds it through everything the work awaits; outside
- * every run the file system is the entered environment's (see environment/Environment.ts), NativeFileSystem in Node's.
+ * `FileWatch` are what code calls: each call asks currentFileSystem() and goes to the owner of the same name there, so
+ * a test can run its work against a scoped or in-memory file system, and the web against a browser one, without one
+ * call site changing. Work runs against one with runWithFileSystem, which holds it through everything the work awaits;
+ * outside every run the file system is the entered environment's (see environment/Environment.ts), NativeFileSystem in
+ * Node's.
  *
  * The implementations: NativeFileSystem (NativeFileSystem.ts), the machine's disk through node:fs; memoryFileSystem
  * (MemoryFileSystem.ts), files and directories held in memory; scopedFileSystem (ScopedFileSystem.ts), another file
@@ -40,8 +41,8 @@ export interface FileSystemDirectoryInterface extends Omit<DirectoryInterface, D
 export type FileSystemStreamInterface = Omit<FileStreamInterface, 'readLines'>;
 
 /*
- * A file system, as its owners: each member answers the operations of the door of the same name. One that has no named
- * pipes, descriptors or watches, as the memory file system, still has those owners, and each of their operations
+ * A file system, as its owners: each member answers the operations of the capability of the same name. One that has no
+ * named pipes, descriptors or watches, as the memory file system, still has those owners, and each of their operations
  * answers a failure naming the operation it doesn't support.
  */
 export interface FileSystemInterface {

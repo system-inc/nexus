@@ -1,8 +1,8 @@
 /*
  * What only directories do, through the house's file system: `Directory`, to list, create, copy and remove with contents,
  * and make a temporary one, each call answering a result in Adamic's host shape (see FileSystemResult.ts) rather than
- * throwing. Directory is a door: each call goes to the file system this work is in (see FileSystem.ts), which a test's
- * seal holds to its roots. A question about any path, a directory's included, is File's. Both synchronous and
+ * throwing. Directory is what code calls: each call goes to the file system this work is in (see FileSystem.ts), which
+ * a test's seal holds to its roots. A question about any path, a directory's included, is File's. Both synchronous and
  * asynchronous operations answer the same failure values.
  *
  * It also climbs: findNearestAncestor and the members beside it walk up from a directory to the nearest one that answers the

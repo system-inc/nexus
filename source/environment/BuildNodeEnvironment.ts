@@ -7,7 +7,8 @@
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 
-// Node's environment, read when first asked, since this loads inside the cycle Environment.ts and the doors make.
+// Node's environment, read when first asked, since this loads inside the cycle Environment.ts and the capabilities
+// make.
 export function buildEnvironment(): EnvironmentInterface {
     return NodeEnvironment;
 }

@@ -1,15 +1,15 @@
 /*
  * What every capability shares: which implementation a piece of work is in. A capability is what reaches outside the
- * program, the file system, the clock, randomness, each an interface with a native implementation and a door callers
+ * program, the file system, the clock, randomness, each an interface with a native adapter and an object callers
  * import. `defineCapability(name, select)` makes the choosing for one: `current()` answers what select reads from the
  * environment (environment/Environment.ts), the overlay runWithEnvironment handed the work first, the innermost when
  * runs nest, then the environment the program entered as it started. So a test runs its work against a stand-in
- * without one call site changing, and a door never chooses its own implementation, since only a program's entry knows
- * which world it runs in. With nothing entered, a door refuses, naming the fix.
+ * without one call site changing, and a capability never chooses its own adapter, since only a program's entry knows
+ * which world it runs in. With nothing entered, a capability refuses, naming the fix.
  */
 
 // Dependencies - Nexus
-import type { EnvironmentDoorSelectType } from '@nexus/source/environment/Environment';
+import type { EnvironmentCapabilitySelectType } from '@nexus/source/environment/Environment';
 import { environmentAnswer } from '@nexus/source/environment/Environment';
 
 export interface CapabilityInterface<Interface> {
@@ -21,7 +21,7 @@ export interface CapabilityInterface<Interface> {
 // The choosing for one capability, named name in what it says, read from the environment each time it is answered.
 export function defineCapability<Interface>(
     name: string,
-    select: EnvironmentDoorSelectType<Interface>,
+    select: EnvironmentCapabilitySelectType<Interface>,
 ): CapabilityInterface<Interface> {
     return {
         current: function() {

@@ -1,7 +1,7 @@
 /*
- * The machine's own HTTP server, through node:http and node:https: the HttpServer the door in HttpServer.ts asks outside
- * every run of runWithHttpServer, and the only code that listens for HTTP. It reads each request's body whole before
- * the handler is called, writes the handler's answer, and closes every connection when the server closes.
+ * The machine's own HTTP server, through node:http and node:https: the HttpServer the calls in HttpServer.ts ask
+ * outside every run of runWithHttpServer, and the only code that listens for HTTP. It reads each request's body whole
+ * before the handler is called, writes the handler's answer, and closes every connection when the server closes.
  */
 
 // Dependencies - Node

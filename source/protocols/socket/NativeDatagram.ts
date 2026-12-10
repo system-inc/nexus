@@ -1,5 +1,5 @@
 /*
- * The machine's own datagram sockets, through node:dgram: the Datagram every door in Datagram.ts asks outside every run
+ * The machine's own datagram sockets, through node:dgram: the Datagram every call in Datagram.ts asks outside every run
  * of runWithDatagram, and the only code that opens one.
  *
  * Node hands datagrams over as 'message' events and says a failure with an 'error' event that crashes the process when

@@ -77,19 +77,23 @@ Test.group('a case asking for its seeded random', function() {
         seenBeforeEach.random = currentRandom();
     });
 
-    Test.case('draws through every door from its seed, its hooks too', { seededRandom: true }, function(testContext) {
-        Assert.same(currentRandom(), testContext.random);
-        Assert.same(seenBeforeEach.random, testContext.random);
-        const drawn = [Random.hex(8), Random.uuid(), Random.integerBelow(1_000)];
-        const again = new SeededRandom(testContext.random.seed);
+    Test.case(
+        'draws through every capability from its seed, its hooks too',
+        { seededRandom: true },
+        function(testContext) {
+            Assert.same(currentRandom(), testContext.random);
+            Assert.same(seenBeforeEach.random, testContext.random);
+            const drawn = [Random.hex(8), Random.uuid(), Random.integerBelow(1_000)];
+            const again = new SeededRandom(testContext.random.seed);
 
-        Assert.equal(drawn, [
-            Random.hex(8, again.fillBytes),
-            Random.uuid(again.fillBytes),
-            Random.integerBelow(1_000, again.fillWords),
-        ]);
-        Assert.true(testContext.drewRandom());
-    });
+            Assert.equal(drawn, [
+                Random.hex(8, again.fillBytes),
+                Random.uuid(again.fillBytes),
+                Random.integerBelow(1_000, again.fillWords),
+            ]);
+            Assert.true(testContext.drewRandom());
+        },
+    );
 
     Test.case("draws from the platform's source when it asks for nothing", function(testContext) {
         Assert.same(currentRandom(), NativeRandom);

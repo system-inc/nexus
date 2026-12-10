@@ -1,6 +1,6 @@
 /*
  * Importing this enters Node's environment as the program's (see Environment.ts). A launcher preloads it with Node's
- * `--import`, before any module of the program evaluates, so no door is asked before an environment is entered:
+ * `--import`, before any module of the program evaluates, so no capability is asked before an environment is entered:
  *
  *     node --import tsx/esm --import @nexus/source/environment/EnterNodeEnvironment program.ts
  *

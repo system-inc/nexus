@@ -1,8 +1,8 @@
 /*
  * Checks the tripwires: off unless asked; in Record mode a call from the house's code inside a case written once with
- * its caller and the call going through; in Throw mode the same call refused, naming the caller and the door to use;
- * a call outside every case going through untouched; and the globals put back once the tripwires are let go. Each case
- * lays them and puts the globals back before it ends, so no other case or file sees them.
+ * its caller and the call going through; in Throw mode the same call refused, naming the caller and the capability call
+ * to use; a call outside every case going through untouched; and the globals put back once the tripwires are let go.
+ * Each case lays them and puts the globals back before it ends, so no other case or file sees them.
  */
 
 // Dependencies - Nexus
@@ -74,29 +74,32 @@ Test.group('installTestTripwires', function() {
         );
     });
 
-    Test.case('throws at a call from house code inside a case, naming the caller and the door to use', function() {
-        const release = installTestTripwires({
-            mode: 'Throw',
-            runningCase: function() {
-                return 'draws a number';
-            },
-        });
-        try {
-            Assert.throws(
-                function() {
-                    Math.random();
+    Test.case(
+        'throws at a call from house code inside a case, naming the caller and the capability call to use',
+        function() {
+            const release = installTestTripwires({
+                mode: 'Throw',
+                runningCase: function() {
+                    return 'draws a number';
                 },
-                {
-                    name: 'BugError',
-                    message:
-                        /^Math\.random was called from \/.*\/TestTripwires\.test\.ts:\d+:\d+ in a test case; use Random/u,
-                },
-            );
-        }
-        finally {
-            release();
-        }
-    });
+            });
+            try {
+                Assert.throws(
+                    function() {
+                        Math.random();
+                    },
+                    {
+                        name: 'BugError',
+                        message:
+                            /^Math\.random was called from \/.*\/TestTripwires\.test\.ts:\d+:\d+ in a test case; use Random/u,
+                    },
+                );
+            }
+            finally {
+                release();
+            }
+        },
+    );
 
     Test.case('lets a call outside every case through untouched', function() {
         const release = installTestTripwires({

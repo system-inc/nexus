@@ -4,14 +4,15 @@
  * runtime's fetch, and its log, the console, for standard output and error. A Worker's entry enters it as the Worker starts,
  * `enterEnvironment(CloudflareWorkerEnvironment)`.
  *
- * Every other door is absent, and a door asked for one refuses by name, "Program isn't in the CloudflareWorker environment":
+ * Every other capability is absent, and one asked for refuses by name, "Program isn't in the CloudflareWorker
+ * environment":
  * - fileSystem: a Worker has no disk, and files held in an isolate's memory would pass from one request to the next,
  *   whoever made them, and be lost whenever the runtime recycles the isolate.
  * - machine, process, processes, program and modules: a Worker runs no other program, owns no process it can end, and
  *   loads no module but the ones bundled into it.
  * - dns, datagram, http2Client and httpServer: the runtime looks names up and holds connections inside its own fetch,
  *   sends no datagram, and serves through the Worker's fetch handler rather than a server it listens with.
- * - socket: the runtime's TCP sockets, cloudflare:sockets' connect, have no implementation of the Socket door yet.
+ * - socket: the runtime's TCP sockets, cloudflare:sockets' connect, have no adapter for the Socket capability yet.
  *
  * Nothing this imports loads a module built into Node, which Environment.test.ts holds it to.
  */

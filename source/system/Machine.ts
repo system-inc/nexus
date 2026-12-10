@@ -4,11 +4,11 @@
  * interfaces hold. It is the proving ground for Adamic's `adamic:system/Machine`, a const value typed by an interface,
  * as File is.
  *
- * The machine is a capability. `Machine` is a door: each call asks currentMachine(), the Machine runWithMachine handed
- * the work, or the entered environment's (see environment/Environment.ts), NativeMachine (NativeMachine.ts) in Node's,
- * the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every run, so code
- * that must stand in another home, user or network runs against a machine of a test's making without one call site
- * changing.
+ * The machine is a capability. `Machine` is what code calls: each call asks currentMachine(), the Machine
+ * runWithMachine handed the work, or the entered environment's (see environment/Environment.ts), NativeMachine
+ * (NativeMachine.ts) in Node's, the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every
+ * run, so code that must stand in another home, user or network runs against a machine of a test's making without one
+ * call site changing.
  *
  * Each call asks the system when it is called, never once at load, so a case that points `HOME` or `TMPDIR` at its own
  * temporary directory is answered from there. A question the system can't answer is a failure in Adamic's host shape,
@@ -170,7 +170,7 @@ export function runWithMachine<Result>(machine: MachineInterface, work: () => Re
     return runWithEnvironment({ machine }, work);
 }
 
-// The door: each call goes to the machine in effect.
+// Machine as callers reach it: each call goes to the machine in effect.
 export const Machine: MachineInterface = {
     homeDirectory: function() {
         return currentMachine().homeDirectory();

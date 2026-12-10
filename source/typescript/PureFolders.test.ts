@@ -1,15 +1,16 @@
 /*
- * Holds nexus's pure folders to reaching no door. Nexus splits its code in two: pure computation, the same answer for
- * the same input on every run, and doors, which reach outside the program through a capability (Capability.ts): the
- * clock, randomness, the file system, the network. Adamic will infer which functions reach which doors; until it does,
- * this test approximates that per module. Every production module in a pure folder, and each pure file named in a
- * folder that also holds doors, is walked through the modules it loads at run time, transitively within nexus, and the
- * test fails naming the module and the way it reaches a door, unless tests/PureFolders.json names it with why. A listed
- * module that no longer reaches a door fails too, so the list only ever shrinks.
+ * Holds nexus's pure folders to reaching no capability. Nexus splits its code in two: pure computation, the same
+ * answer for the same input on every run, and capability modules, which reach outside the program (Capability.ts): the
+ * clock, randomness, the file system, the network. Adamic will infer which functions reach which capabilities; until it
+ * does, this test approximates that per module. Every production module in a pure folder, and each pure file named in a
+ * folder that also holds capability modules, is walked through the modules it loads at run time, transitively within
+ * nexus, and the test fails naming the module and the way it reaches a capability, unless tests/PureFolders.json names
+ * it with why. A listed module that no longer reaches a capability fails too, so the list only ever shrinks.
  *
- * A door is a module that calls defineCapability, a native implementation (named Native, as NativeFile.ts), which
- * touches the machine behind a capability, or a module of source/environment/. The host's AsyncLocalStorage is named
- * Native too and is no door, since it holds values through a program's awaits and reaches nothing outside it. A reach
+ * A capability module is one that calls defineCapability, a native implementation (named Native, as NativeFile.ts),
+ * which touches the machine behind a capability, or a module of source/environment/. The host's AsyncLocalStorage is
+ * named Native too and is no capability module, since it holds values through a program's awaits and reaches nothing
+ * outside it. A reach
  * no import shows, as a read of performance.now or Date.now, is not seen. The call is found by its name in the
  * syntax, never by its arguments, so the test holds however defineCapability comes to be called. What counts as loaded
  * is what ModulesLoadedAtRuntime.ts reads: a type-only import vanishes when the code runs, so it reaches nothing.
@@ -42,9 +43,10 @@ const pureFolders = [
 ];
 
 /*
- * The pure modules in folders that also hold doors: the file system's path arithmetic, and the files of time that reach
- * no door. The rest of time reads the clock in effect, for "3 hours ago" or a default of now, or loads a module that
- * does, and StopWatch reads performance.now itself, which reaches outside the program though no import shows it.
+ * The pure modules in folders that also hold capability modules: the file system's path arithmetic, and the files of
+ * time that reach no capability. The rest of time reads the clock in effect, for "3 hours ago" or a default of now, or
+ * loads a module that does, and StopWatch reads performance.now itself, which reaches outside the program though no
+ * import shows it.
  */
 const pureFiles = [
     'source/file-system/Path.ts',
@@ -57,12 +59,13 @@ const pureFiles = [
 ];
 
 /*
- * The native modules that are no door: the host's AsyncLocalStorage, which AsynchronousContext.ts holds a value in
- * through a program's awaits, reaches nothing outside the program, and every capability chooses its implementation
- * through it, so Assert and everything else that records on the running work loads it. And the host's console
- * formatting, which renders values into a string as console.log would and reaches nothing outside the program either.
+ * The native modules that are no capability module: the host's AsyncLocalStorage, which AsynchronousContext.ts holds a
+ * value in through a program's awaits, reaches nothing outside the program, and every capability chooses its
+ * implementation through it, so Assert and everything else that records on the running work loads it. And the host's
+ * console formatting, which renders values into a string as console.log would and reaches nothing outside the program
+ * either.
  */
-const nativeModulesThatAreNoDoor = [
+const nativeModulesThatAreNoCapability = [
     'source/coordination/asynchronous-context/NativeAsynchronousLocalStorage.ts',
     'source/text/console-format/NativeConsoleFormat.ts',
 ];
@@ -77,8 +80,8 @@ function isProductionModule(path: string): boolean {
     return isTypeScript && !isTest;
 }
 
-// Whether source calls defineCapability, by its own name or through a namespace, which only a door does. Its
-// declaration, a mention in text or a comment, and an import of its types are not calls.
+// Whether source calls defineCapability, by its own name or through a namespace, which only a capability module does.
+// Its declaration, a mention in text or a comment, and an import of its types are not calls.
 function callsDefineCapability(fileName: string, source: string): boolean {
     const sourceFile = TypeScript.createSourceFile(fileName, source, TypeScript.ScriptTarget.Latest, true);
     const visit = function(node: TypeScript.Node): boolean {
@@ -96,10 +99,11 @@ function callsDefineCapability(fileName: string, source: string): boolean {
     return visit(sourceFile);
 }
 
-// Whether a module is a door by where it is: a native implementation, which its name says, other than the few that
-// reach nothing outside the program, or a module of the environment, every one of which reaches outside it.
-function isDoorByPath(path: string): boolean {
-    const isNative = PortablePath.name(path).startsWith('Native') && !nativeModulesThatAreNoDoor.includes(path);
+// Whether a module is a capability module by where it is: a native implementation, which its name says, other than
+// the few that reach nothing outside the program, or a module of the environment, every one of which reaches outside
+// it.
+function isCapabilityModuleByPath(path: string): boolean {
+    const isNative = PortablePath.name(path).startsWith('Native') && !nativeModulesThatAreNoCapability.includes(path);
     return isNative || path.startsWith('source/environment/');
 }
 
@@ -137,23 +141,24 @@ function resolveImport(importer: string, specifier: string): string | undefined 
     });
 }
 
-// Whether a module is a door: by where it is, or by calling defineCapability.
-function isDoor(path: string): boolean {
+// Whether a module is a capability module: by where it is, or by calling defineCapability.
+function isCapabilityModule(path: string): boolean {
     const text = moduleText(path);
-    return isDoorByPath(path) || (text !== undefined && callsDefineCapability(path, text));
+    return isCapabilityModuleByPath(path) || (text !== undefined && callsDefineCapability(path, text));
 }
 
 /*
- * The shortest way from a module to a door through what each module loads at run time, the module first and the door
- * last, or undefined when no door is reached. A door is not walked past, since reaching it is already the answer.
+ * The shortest way from a module to a capability module through what each module loads at run time, the module first
+ * and the capability module last, or undefined when none is reached. A capability module is not walked past, since
+ * reaching it is already the answer.
  */
-function wayToDoor(start: string): readonly string[] | undefined {
-    // Each module reached, with the module that first loaded it, so the way back is read from the door.
+function wayToCapability(start: string): readonly string[] | undefined {
+    // Each module reached, with the module that first loaded it, so the way back is read from the capability module.
     const loadedBy = new Map<string, string | undefined>([[start, undefined]]);
     const waiting = [start];
     // An array's iterator reads its length at every step, so each module pushed below is visited in turn, nearest first.
     for(const path of waiting) {
-        if(isDoor(path)) {
+        if(isCapabilityModule(path)) {
             const way = [path];
             for(let previous = loadedBy.get(path); previous !== undefined; previous = loadedBy.get(previous)) {
                 way.unshift(previous);
@@ -191,19 +196,19 @@ function pureModules(): string[] {
     return [...modules, ...pureFiles];
 }
 
-// A module held pure that reaches a door, with the way it does.
-interface DoorReachingModuleInterface {
+// A module held pure that reaches a capability, with the way it does.
+interface CapabilityReachingModuleInterface {
     // The module, relative to nexus's root, as 'source/time/FormatTime.ts'.
     readonly path: string;
-    // The modules from it to the door, each loading the next, the module first and the door last.
+    // The modules from it to the capability module, each loading the next, the module first and that one last.
     readonly way: readonly string[];
 }
 
-// Every module held pure that reaches a door, in the order the folders and files are named.
-function doorReachingModules(): DoorReachingModuleInterface[] {
-    const modules: DoorReachingModuleInterface[] = [];
+// Every module held pure that reaches a capability, in the order the folders and files are named.
+function capabilityReachingModules(): CapabilityReachingModuleInterface[] {
+    const modules: CapabilityReachingModuleInterface[] = [];
     for(const path of pureModules()) {
-        const way = wayToDoor(path);
+        const way = wayToCapability(path);
         if(way !== undefined) {
             modules.push({ path, way });
         }
@@ -211,7 +216,7 @@ function doorReachingModules(): DoorReachingModuleInterface[] {
     return modules;
 }
 
-// The list, each module with the one line saying why it reaches a door though its folder is pure.
+// The list, each module with the one line saying why it reaches a capability though its folder is pure.
 function allowedModules(text: string): ReadonlyMap<string, string> {
     return reasonsByPath(text, 'tests/PureFolders.json');
 }
@@ -225,7 +230,7 @@ interface DetectionRowInterface {
 interface PathRowInterface {
     readonly name: string;
     readonly path: string;
-    readonly door: boolean;
+    readonly capability: boolean;
 }
 
 interface ResolutionRowInterface {
@@ -237,7 +242,7 @@ interface ResolutionRowInterface {
 
 Test.group('PureFolders', function() {
     Test.table(
-        'finds a door by its call to defineCapability, and nothing that only names it',
+        'finds a capability module by its call to defineCapability, and nothing that only names it',
         [
             { name: 'a call', source: "const Clock = defineCapability('Clock', nativeClock);", calls: true },
             {
@@ -274,21 +279,21 @@ Test.group('PureFolders', function() {
     );
 
     Test.table(
-        'names a door by where it is: a native implementation, or a module of the environment',
+        'names a capability module by where it is: a native implementation, or a module of the environment',
         [
-            { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', door: true },
+            { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', capability: true },
             {
                 name: "the host's asynchronous context",
                 path: 'source/coordination/asynchronous-context/NativeAsynchronousLocalStorage.ts',
-                door: false,
+                capability: false,
             },
-            { name: 'a module of the environment', path: 'source/environment/Environment.ts', door: true },
-            { name: 'a pure module', path: 'source/file-system/Path.ts', door: false },
-            { name: 'a folder that only starts alike', path: 'source/environmental/Sample.ts', door: false },
-            { name: 'native later in the name', path: 'source/text/ToNative.ts', door: false },
+            { name: 'a module of the environment', path: 'source/environment/Environment.ts', capability: true },
+            { name: 'a pure module', path: 'source/file-system/Path.ts', capability: false },
+            { name: 'a folder that only starts alike', path: 'source/environmental/Sample.ts', capability: false },
+            { name: 'native later in the name', path: 'source/text/ToNative.ts', capability: false },
         ] satisfies readonly PathRowInterface[],
         function(testContext, row) {
-            Assert.equal(isDoorByPath(row.path), row.door);
+            Assert.equal(isCapabilityModuleByPath(row.path), row.capability);
         },
     );
 
@@ -339,31 +344,31 @@ Test.group('PureFolders', function() {
 
     Test.case('names only files that are there', function() {
         Assert.empty(
-            [...pureFiles, ...nativeModulesThatAreNoDoor].filter(function(path) {
+            [...pureFiles, ...nativeModulesThatAreNoCapability].filter(function(path) {
                 return moduleText(path) === undefined;
             }),
             'a file this test names is gone: its new name goes here, or it comes off',
         );
     });
 
-    Test.case('lists every module in the pure folders that reaches a door', function(testContext) {
+    Test.case('lists every module in the pure folders that reaches a capability', function(testContext) {
         const allowed = allowedModules(testContext.readTestFile('PureFolders.json'));
-        const unlisted = doorReachingModules().filter(function(module) {
+        const unlisted = capabilityReachingModules().filter(function(module) {
             return !allowed.has(module.path);
         });
 
         Assert.empty(
             unlisted.map(function(module) {
-                return `${module.path} reaches a door: ${module.way.join(' imports ')}`;
+                return `${module.path} reaches a capability: ${module.way.join(' imports ')}`;
             }),
             'a module held pure reaches outside the program: the reach moves out to a caller, which hands in what it ' +
                 'read, or the module moves out of the pure folder, or it goes on tests/PureFolders.json with the reason',
         );
     });
 
-    Test.case('lists only modules that still reach a door', function(testContext) {
+    Test.case('lists only modules that still reach a capability', function(testContext) {
         const reaching = new Set(
-            doorReachingModules().map(function(module) {
+            capabilityReachingModules().map(function(module) {
                 return module.path;
             }),
         );
@@ -371,6 +376,6 @@ Test.group('PureFolders', function() {
             return !reaching.has(path);
         });
 
-        Assert.empty(stale, 'a module that no longer reaches a door comes off the list, so it only shrinks');
+        Assert.empty(stale, 'a module that no longer reaches a capability comes off the list, so it only shrinks');
     });
 });

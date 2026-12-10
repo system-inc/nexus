@@ -1,5 +1,5 @@
 /*
- * Holds the POSIX door to asking the system it runs on: Node's binding answers this host's numbers, the door answers
+ * Holds the POSIX capability to asking the system it runs on: Node's binding answers this host's numbers, Posix answers
  * whatever POSIX numbering the work was handed, so a simulation can hold code to another system's numbers, and an
  * environment without POSIX, as a browser's, refuses by name rather than answer a number it doesn't have.
  */

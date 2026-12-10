@@ -775,7 +775,7 @@ async function waitOnMachineClockUntil(condition: () => boolean, what: string): 
 
 Test.group('runWithProgram', function() {
     Test.case(
-        'the door goes to the Program the work was handed, which records what it would run',
+        '`Program` goes to the Program the work was handed, which records what it would run',
         async function(testContext) {
             const program = testContext.fakeOf<ProgramInterface>('Program', {
                 run: function(command, commandArguments) {

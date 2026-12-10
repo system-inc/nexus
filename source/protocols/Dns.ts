@@ -9,8 +9,8 @@
  * Its queries can be cancelled, so a deadline or a stop ends them rather than only the wait. A deadline is timed on the
  * clock in effect (Clock.ts).
  *
- * Names are a capability. `Dns` is a door: each call asks currentDns(), the Dns runWithDns handed the work, or the
- * entered environment's (see environment/Environment.ts), NativeDns (NativeDns.ts) in Node's, the system's own over
+ * Names are a capability. `Dns` is what code calls: each call asks currentDns(), the Dns runWithDns handed the work, or
+ * the entered environment's (see environment/Environment.ts), NativeDns (NativeDns.ts) in Node's, the system's own over
  * NativeDnsBindings (NativeDnsBindings.ts), outside every run, so a test can run its work
  * against a resolver of its own without one call site changing. dnsOver makes a Dns over another lookup and resolver,
  * as a test's own.
@@ -356,7 +356,7 @@ export function runWithDns<Result>(dns: DnsInterface, work: () => Result): Resul
     return runWithEnvironment({ dns }, work);
 }
 
-// The door: each call goes to the Dns in effect.
+// Dns as callers reach it: each call goes to the Dns in effect.
 export const Dns: DnsInterface = {
     lookup: function(hostName, options) {
         return currentDns().lookup(hostName, options);

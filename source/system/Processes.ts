@@ -13,7 +13,7 @@
  * house's rule is that only a process its own spawn started is signalled, through that spawn's handle, and a caller
  * that stops a server it found by what it holds says why in its own words.
  *
- * The process table is a capability. `Processes` is a door: each call asks currentProcesses(), the table
+ * The process table is a capability. `Processes` is what code calls: each call asks currentProcesses(), the table
  * runWithProcesses handed the work, or the entered environment's (see environment/Environment.ts), NativeProcesses
  * (processes/NativeProcesses.ts) in
  * Node's, the machine's own as ps and lsof list it through the Program in effect, outside every run, so a test can run
@@ -226,7 +226,7 @@ export function runWithProcesses<Result>(processes: ProcessesInterface, work: ()
     return runWithEnvironment({ processes }, work);
 }
 
-// The door: each call goes to the process table in effect.
+// Processes as callers reach it: each call goes to the process table in effect.
 export const Processes: ProcessesInterface = {
     list: function() {
         return currentProcesses().list();

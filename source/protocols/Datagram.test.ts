@@ -145,7 +145,7 @@ Test.group('bind', function() {
 });
 
 Test.group('the Datagram in effect', function() {
-    Test.case('is the one runWithDatagram handed the work, which the door asks', async function() {
+    Test.case('is the one runWithDatagram handed the work, which Datagram asks', async function() {
         const asked: DatagramBindOptionsInterface[] = [];
         const refusing: DatagramInterface = {
             bind: async function(options = {}) {

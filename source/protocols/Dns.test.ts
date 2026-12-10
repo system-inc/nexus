@@ -187,7 +187,7 @@ Test.group('lookup', function() {
 });
 
 Test.group('the Dns in effect', function() {
-    Test.case('is the one runWithDns handed the work, which every door asks', async function() {
+    Test.case('is the one runWithDns handed the work, which every Dns call asks', async function() {
         const resolver = fakeResolverSystem({ 'seed.example.org.': { ipV4: ['198.51.100.9'] } });
         const looked = await runWithDns(
             dnsOverLookup(async function() {

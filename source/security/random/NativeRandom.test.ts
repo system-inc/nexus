@@ -1,6 +1,6 @@
 /*
  * Checks the platform's cryptographic source, and that every key, initialization vector and nonce nexus draws comes
- * from it whatever random is in effect, while the doors in Random.ts draw from the random in effect.
+ * from it whatever random is in effect, while the draws in Random.ts take from the random in effect.
  */
 
 // Dependencies - Nexus
@@ -72,17 +72,20 @@ Test.group('NativeRandom', function() {
         Assert.true(words.subarray(16_384).some((word) => word !== 0));
     });
 
-    Test.case("is the random in effect outside every run, and a door draws from the run's", function(testContext) {
-        Assert.same(currentRandom(), NativeRandom);
-        const zeros = zeroRandom(testContext);
+    Test.case(
+        "is the random in effect outside every run, and a Random draw takes from the run's",
+        function(testContext) {
+            Assert.same(currentRandom(), NativeRandom);
+            const zeros = zeroRandom(testContext);
 
-        const drawn = runWithRandom(zeros, function() {
-            return Random.hex(8);
-        });
+            const drawn = runWithRandom(zeros, function() {
+                return Random.hex(8);
+            });
 
-        Assert.equal(drawn, '00000000');
-        Assert.equal(zeros.draws(), 1);
-    });
+            Assert.equal(drawn, '00000000');
+            Assert.equal(zeros.draws(), 1);
+        },
+    );
 
     Test.case('is what every nonce draws from, whatever random is in effect', function(testContext) {
         const zeros = zeroRandom(testContext);

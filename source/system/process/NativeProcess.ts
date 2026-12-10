@@ -1,5 +1,5 @@
 /*
- * This process as Node runs it, through its `process` object: the Process every door in Process.ts asks outside every
+ * This process as Node runs it, through its `process` object: the Process every call in Process.ts asks outside every
  * run of runWithProcess, and the only code there that ends this process, reads how it was started, asks after another
  * by signal 0, changes its environment variables, or reads or moves its working directory.
  */

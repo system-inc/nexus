@@ -447,7 +447,7 @@ Test.group('waitUntilAnswers', function() {
 });
 
 Test.group('the Socket in effect', function() {
-    Test.case('is the one runWithSocket handed the work, which every door asks', async function() {
+    Test.case('is the one runWithSocket handed the work, which every Socket call asks', async function() {
         const loopbackOnly = loopbackOnlySocket();
         Assert.same(currentSocket(), NativeSocket);
         await runWithSocket(loopbackOnly.socket, async function() {

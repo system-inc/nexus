@@ -1,6 +1,6 @@
 /*
  * The platform's cryptographic source, Web Crypto's getRandomValues, which Node, browsers and Workers all provide: the
- * random every door in Random.ts draws from outside every run of runWithRandom, and the one a key, an initialization
+ * random every draw in Random.ts takes from outside every run of runWithRandom, and the one a key, an initialization
  * vector or a nonce always draws from, whatever random is in effect.
  */
 

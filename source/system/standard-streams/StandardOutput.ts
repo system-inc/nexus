@@ -3,7 +3,7 @@
  * StandardInput and StandardError. What a person reads goes here, and what a program reads from a pipe; a refusal or a
  * warning goes to StandardError, so a pipe carries only the answer.
  *
- * Standard output is a capability: StandardOutput is a door, each call asking currentStandardOutput(), the one
+ * Standard output is a capability: StandardOutput is what code calls, each call asking currentStandardOutput(), the one
  * runWithStandardOutput handed the work or the entered environment's (see environment/Environment.ts): the process's
  * descriptor in Node's (NativeStandardOutput.ts), the console in a page's or a Worker's
  * (NativeConsoleStandardStreams.ts). So a test can hold what its work printed, and code that prints says so in its
@@ -55,7 +55,7 @@ export function runWithStandardOutput<Result>(standardOutput: StandardOutputInte
     return runWithEnvironment({ standardOutput }, work);
 }
 
-// The door: each call writes to, or asks after, the standard output in effect.
+// StandardOutput as callers reach it: each call writes to, or asks after, the standard output in effect.
 export const StandardOutput: StandardOutputInterface = {
     write: function(content) {
         currentStandardOutput().write(content);

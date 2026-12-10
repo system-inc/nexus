@@ -118,7 +118,7 @@ type MemoryMakeDirectoriesType =
     | { readonly outcome: 'Success'; readonly firstCreated: string | undefined }
     | { readonly outcome: 'Failure'; readonly code: string };
 
-// The failure of an operation this file system doesn't have, naming the door's function.
+// The failure of an operation this file system doesn't have, naming the capability's function.
 function unsupported(
     operation: FileSystemOperationType,
     path: string,

@@ -85,7 +85,7 @@ Test.group('StandardError', function() {
 
 Test.group('writeValues', function() {
     Test.case('writes values as console.log and console.error make them, byte for byte', function() {
-        const values = "'%s has %d', 'nexus', 3, { door: ['Clock', 'Random'] }, new Map([[1, 'one']])";
+        const values = "'%s has %d', 'nexus', 3, { capability: ['Clock', 'Random'] }, new Map([[1, 'one']])";
         const written = writtenInChild(`StandardOutput.writeValues(${values}); StandardError.writeValues(${values});`);
         const logged = writtenInChild(`console.log(${values}); console.error(${values});`);
 

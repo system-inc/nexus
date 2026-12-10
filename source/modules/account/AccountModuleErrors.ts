@@ -158,7 +158,7 @@ export const AccountModuleErrors = {
      * 501 rather than 500: nothing broke, the feature flag is simply on and the
      * code behind it was never written. Raised by both the verify and the create
      * path, because they are one gap seen twice and the remedy is the same;
-     * `operation` says which door was tried so a run of these reads as
+     * `operation` says which path was tried so a run of these reads as
      * sign-in-is-down rather than password-changes-are-down.
      *
      * On the authentication path, so an account with the flag set cannot sign in

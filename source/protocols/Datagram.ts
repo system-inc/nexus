@@ -2,9 +2,9 @@
  * Datagram sockets: a socket bound to a port, sending a datagram to an address and receiving the next one as a
  * value, within a deadline when one is given, each call answering a value in Socket's kinds (SocketFailure.ts).
  *
- * Datagrams are a capability. `Datagram` is a door: each call asks currentDatagram(), the Datagram runWithDatagram
- * handed the work, or the entered environment's (see environment/Environment.ts), NativeDatagram (NativeDatagram.ts) in
- * Node's, the machine's own, outside every run, so a test can run its
+ * Datagrams are a capability. `Datagram` is what code calls: each call asks currentDatagram(), the Datagram
+ * runWithDatagram handed the work, or the entered environment's (see environment/Environment.ts), NativeDatagram
+ * (NativeDatagram.ts) in Node's, the machine's own, outside every run, so a test can run its
  * work against datagram sockets of its own without one call site changing.
  */
 
@@ -104,7 +104,7 @@ export function runWithDatagram<Result>(datagram: DatagramInterface, work: () =>
     return runWithEnvironment({ datagram }, work);
 }
 
-// The door: each call goes to the Datagram in effect.
+// Datagram as callers reach it: each call goes to the Datagram in effect.
 export const Datagram: DatagramInterface = {
     bind: function(options) {
         return currentDatagram().bind(options);

@@ -1,10 +1,10 @@
 /*
  * Holds nexus to reaching the platform only through its native implementations: a module that loads one built into
  * Node is a Native file (NativeFile.ts, NativeProgram.ts), the one implementation of a capability that touches the
- * machine, behind the interface and the door every caller imports. The test reads every production module in source/
- * and code-quality/ with the TypeScript compiler and fails when one outside the Native files loads a built-in module
- * that isn't on tests/NodeImports.json, which names each that still does with why, and when a listed module no longer
- * does, so the list only ever shrinks.
+ * machine, behind the interface and the capability every caller imports. The test reads every production module in
+ * source/ and code-quality/ with the TypeScript compiler and fails when one outside the Native files loads a built-in
+ * module that isn't on tests/NodeImports.json, which names each that still does with why, and when a listed module no
+ * longer does, so the list only ever shrinks.
  *
  * What counts is what loads at run time (see ModulesLoadedAtRuntime.ts): an import or export that isn't only types,
  * `import x = require(...)`, import(), require() and process.getBuiltinModule(), the module named in either spelling,

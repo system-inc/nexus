@@ -9,8 +9,8 @@
  * check, so a directory the runner adds while a case runs counts from then on. A call naming two paths, a move or a
  * copy, holds both. A reader, writer, appender or descriptor is held once, at its open; what it does after is its own.
  *
- * It sees only calls made through the doors (File, Directory, FileStream, FilePipe, FileDescriptor, FileWatch). A
- * direct node:fs call, a child process and a native addon read what they like.
+ * It sees only calls made through the capabilities (File, Directory, FileStream, FilePipe, FileDescriptor, FileWatch).
+ * A direct node:fs call, a child process and a native addon read what they like.
  */
 
 // Dependencies - Nexus
@@ -81,7 +81,7 @@ function displayPath(path: string): string {
     return absolute.startsWith(`${home.path}${Path.separator}`) ? `~${absolute.slice(home.path.length)}` : absolute;
 }
 
-// The most frames a call site is looked for in: a call that reaches a door through a climb or a helper of its own
+// The most frames a call site is looked for in: a call that reaches a capability through a climb or a helper of its own
 // stands several frames below the scope, past the ten a stack holds by default.
 const callSiteFrameLimit = 40;
 
@@ -123,7 +123,7 @@ const outsideWords: Readonly<Record<FileSystemAccessType, string>> = {
  * The check a scoped file system makes before it hands a call on. A Read compares the path's real path against the read
  * roots, and a Write the real path of the deepest directory of it that exists, with the rest joined on, against the
  * write roots. A path inside answers undefined. A path outside is told to the policy; in report mode the call goes ahead
- * (undefined), and in refusal mode it answers the Refused failure the call returns. functionName names the door's
+ * (undefined), and in refusal mode it answers the Refused failure the call returns. functionName names the capability's
  * function for the line, as 'File.readText'; operation is what the call does, as Read, which the failure's message says
  * as 'read'.
  */

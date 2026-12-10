@@ -7,8 +7,8 @@
  * is left listening once it answers. A server's failures to listen are Socket's (SocketFailure.ts), since listening is
  * a socket's.
  *
- * Serving is a capability. `HttpServer` is a door: each serve asks currentHttpServer(), the server runWithHttpServer
- * handed the work, or the entered environment's (see environment/Environment.ts), NativeHttpServer
+ * Serving is a capability. `HttpServer` is what code calls: each serve asks currentHttpServer(), the server
+ * runWithHttpServer handed the work, or the entered environment's (see environment/Environment.ts), NativeHttpServer
  * (NativeHttpServer.ts) in Node's, over node:http and node:https, outside every run, so code
  * that serves runs against a server of a test's making without one call site changing.
  */
@@ -133,7 +133,7 @@ export function runWithHttpServer<Result>(server: HttpServerInterface, work: () 
     return runWithEnvironment({ httpServer: server }, work);
 }
 
-// The door: each serve goes to the server in effect.
+// HttpServer as callers reach it: each serve goes to the server in effect.
 export const HttpServer: HttpServerInterface = {
     serveOnPort: function(address, handler, options) {
         return currentHttpServer().serveOnPort(address, handler, options);

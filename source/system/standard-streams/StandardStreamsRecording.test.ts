@@ -23,9 +23,9 @@ Test.group('recordingStandardOutput', function() {
             standardOutput.write(new TextEncoder().encode('grüße'));
             standardOutput.writeLine('a line');
             standardOutput.writeLine();
-            standardOutput.writeValues('%s has %d', 'nexus', 3, { door: 'Clock' });
+            standardOutput.writeValues('%s has %d', 'nexus', 3, { capability: 'Clock' });
 
-            Assert.equal(lines, ['written', 'grüße', 'a line', '', "nexus has 3 { door: 'Clock' }"]);
+            Assert.equal(lines, ['written', 'grüße', 'a line', '', "nexus has 3 { capability: 'Clock' }"]);
         },
     );
 
@@ -59,7 +59,7 @@ Test.group('recordingStandardOutput', function() {
             },
         );
 
-        standardOutput.writeValues('%s', { door: 'Clock' });
+        standardOutput.writeValues('%s', { capability: 'Clock' });
 
         Assert.equal(lines, ['%s [object Object]']);
     });
@@ -81,29 +81,32 @@ Test.group('recordingStandardError', function() {
     });
 });
 
-Test.case('handed to runs, they record what the work prints through the doors, after it awaits too', async function() {
-    const output: string[] = [];
-    const errors: string[] = [];
+Test.case(
+    'handed to runs, they record what the work prints through the capabilities, after it awaits too',
+    async function() {
+        const output: string[] = [];
+        const errors: string[] = [];
 
-    await runWithStandardOutput(
-        recordingStandardOutput(function(line) {
-            output.push(line);
-        }),
-        function() {
-            return runWithStandardError(
-                recordingStandardError(function(line) {
-                    errors.push(line);
-                }),
-                async function() {
-                    StandardOutput.writeLine('answer');
-                    await Promise.resolve();
-                    StandardError.writeValues('warned', 2);
-                    StandardOutput.writeValues({ count: 1 });
-                },
-            );
-        },
-    );
+        await runWithStandardOutput(
+            recordingStandardOutput(function(line) {
+                output.push(line);
+            }),
+            function() {
+                return runWithStandardError(
+                    recordingStandardError(function(line) {
+                        errors.push(line);
+                    }),
+                    async function() {
+                        StandardOutput.writeLine('answer');
+                        await Promise.resolve();
+                        StandardError.writeValues('warned', 2);
+                        StandardOutput.writeValues({ count: 1 });
+                    },
+                );
+            },
+        );
 
-    Assert.equal(output, ['answer', '{ count: 1 }']);
-    Assert.equal(errors, ['warned 2']);
-});
+        Assert.equal(output, ['answer', '{ count: 1 }']);
+        Assert.equal(errors, ['warned 2']);
+    },
+);

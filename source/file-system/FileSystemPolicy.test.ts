@@ -429,7 +429,7 @@ Test.group('FileSystemPolicy', function() {
         );
     });
 
-    // Outside any policy a door's one cost is finding its file system, one getStore(); a run with the runner's
+    // Outside any policy a capability's one cost is finding its file system, one getStore(); a run with the runner's
     // --benchmark says what that costs.
     Test.benchmark('finding the file system outside any policy', function(benchmark) {
         let native = 0;

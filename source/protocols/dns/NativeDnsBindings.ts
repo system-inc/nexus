@@ -1,7 +1,7 @@
 /*
  * The system's own names, through Node: its getaddrinfo lookup, the hosts file and `.local` names included, and a c-ares
- * resolver of each resolve's own, asking the DNS servers. NativeDns (NativeDns.ts) is the Dns over it, the one every door
- * asks outside every run of runWithDns, and this is the only code that reaches node:dns.
+ * resolver of each resolve's own, asking the DNS servers. NativeDns (NativeDns.ts) is the Dns over it, the one every
+ * Dns call asks outside every run of runWithDns, and this is the only code that reaches node:dns.
  */
 
 // Dependencies - Node

@@ -1,5 +1,5 @@
 /*
- * The test environment: Node's doors, every one, named Test, so a failure says it happened in a test's world rather
+ * The test environment: Node's adapters, every one, named Test, so a failure says it happened in a test's world rather
  * than a program's. EnterTestEnvironment.ts enters it, and pins the time zone; Test.ts imports that first of all.
  *
  * testWorldStamp says the world a test run happened in, the environment, nexus's commit, the time zone and the run's

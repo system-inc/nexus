@@ -3,7 +3,7 @@
  *
  * SQL through pscale shell, GAQL and the QuickBooks query language all write a date between single
  * quotes in the statement text. QueryDateType cannot hold a quote, and queryDateFromString is the one
- * door a string comes through to get it, so a quote typed into a date flag cannot end the string it
+ * path a string comes through to get it, so a quote typed into a date flag cannot end the string it
  * lands in.
  */
 

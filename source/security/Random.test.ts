@@ -377,8 +377,8 @@ Test.group('Random.bytes', function() {
     });
 });
 
-// Every door's draws, in one order, so two runs under one seed can be compared whole.
-function everyDoor(): unknown[] {
+// Every Random member's draws, in one order, so two runs under one seed can be compared whole.
+function everyMembersDraws(): unknown[] {
     return [
         Array.from(Random.bytes(4)),
         Random.token(6),
@@ -394,16 +394,16 @@ function everyDoor(): unknown[] {
 }
 
 Test.group('the random in effect', function() {
-    Test.case('draws every door the same again under the same seed', function() {
-        const first = runWithRandom(new SeededRandom('a seed'), everyDoor);
-        const second = runWithRandom(new SeededRandom('a seed'), everyDoor);
-        const other = runWithRandom(new SeededRandom('another seed'), everyDoor);
+    Test.case('draws through every Random member the same again under the same seed', function() {
+        const first = runWithRandom(new SeededRandom('a seed'), everyMembersDraws);
+        const second = runWithRandom(new SeededRandom('a seed'), everyMembersDraws);
+        const other = runWithRandom(new SeededRandom('another seed'), everyMembersDraws);
 
         Assert.equal(first, second);
         Assert.notEqual(first, other);
     });
 
-    Test.case('draws what a source passed to the door would draw', function() {
+    Test.case('draws what a source passed to each member would draw', function() {
         const inEffect = runWithRandom(new SeededRandom(7), function() {
             return [Random.uuid(), Random.integerBelow(97), Random.fraction()];
         });

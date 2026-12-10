@@ -1,7 +1,7 @@
 /*
  * The machine's own answers, through node:os, as Node gives them: what NativeMachine (NativeMachine.ts) reads and answers
- * better, the Machine every door asks outside every run of runWithMachine, and the only code that reaches node:os for
- * it.
+ * better, the Machine every Machine call asks outside every run of runWithMachine, and the only code that reaches
+ * node:os for it.
  */
 
 // Dependencies - Node

@@ -1,6 +1,6 @@
 /*
- * The machine's own sockets, through node:net and node:tls: the Socket every door in Socket.ts asks outside every run of
- * runWithSocket, and the only code that opens a socket or a server.
+ * The machine's own sockets, through node:net and node:tls: the Socket every call in Socket.ts asks outside every run
+ * of runWithSocket, and the only code that opens a socket or a server.
  *
  * connect's timeout covers the connect and the TLS handshake and destroys the socket when it passes, converse's covers
  * the whole conversation and closes the connection however it ends, and answers can't be asked without a deadline. Each

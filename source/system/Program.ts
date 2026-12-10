@@ -6,9 +6,9 @@
  * the caller a running child to read, write, stop or wait for. Program.startInBackground returns a detached child's
  * process id. Program.pipeline connects commands with pipes and returns a result for each stage.
  *
- * Programs are a capability. `Program` is a door: each call asks currentProgram(), the Program runWithProgram handed
- * the work, or the entered environment's (see environment/Environment.ts), NativeProgram (NativeProgram.ts) in Node's,
- * the machine's own, outside every run, so a test can run its work
+ * Programs are a capability. `Program` is what code calls: each call asks currentProgram(), the Program runWithProgram
+ * handed the work, or the entered environment's (see environment/Environment.ts), NativeProgram (NativeProgram.ts) in
+ * Node's, the machine's own, outside every run, so a test can run its work
  * against a Program that records what it would run and answers as the test says, without one call site changing.
  */
 
@@ -144,7 +144,7 @@ export function runWithProgram<Result>(program: ProgramInterface, work: () => Re
     return runWithEnvironment({ program }, work);
 }
 
-// The door: each call goes to the Program in effect.
+// Program as callers reach it: each call goes to the Program in effect.
 export const Program: ProgramInterface = {
     runWithLiveOutput: function(command, commandArguments, options) {
         return currentProgram().runWithLiveOutput(command, commandArguments, options);

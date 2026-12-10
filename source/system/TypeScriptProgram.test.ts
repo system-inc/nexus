@@ -9,11 +9,11 @@ import { Program } from '@nexus/source/system/Program';
 import { typeScriptProgramArguments } from '@nexus/source/system/TypeScriptProgram';
 import { Test } from '@nexus/source/testing/Test';
 
-// The clock's door, by its path, for a child's script to ask.
+// The Clock capability, by its path, for a child's script to ask.
 const clockModule = Path.join(import.meta.dirname, '..', 'time', 'Clock.ts');
 
 Test.group('TypeScriptProgram', function() {
-    Test.case('starts a program whose doors answer from its first line', function(testContext) {
+    Test.case('starts a program whose capabilities answer from its first line', function(testContext) {
         const script = Path.join(testContext.temporaryDirectory(), 'AsksTheClock.ts');
         Assert.succeeded(
             File.write(

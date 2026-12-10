@@ -2,7 +2,7 @@
  * POSIX, the operating system interface macOS and Linux speak: its signals, the named messages one process sends
  * another, and errno, the named reasons a system call failed. POSIX fixes the names and what each one means but leaves
  * many of the numbers to each system (`SIGUSR1` is 30 on macOS and 10 on Linux), so a number is asked of the system the
- * program runs on, through this door.
+ * program runs on, through this capability.
  *
  * POSIX is a capability. A POSIX host's environment holds it (NodeEnvironment on macOS and Linux); a browser, a
  * Cloudflare Worker or Windows holds none, and asking there refuses by name. A test or a simulation hands in another
@@ -37,7 +37,7 @@ export function runWithPosix<Result>(posix: PosixInterface, work: () => Result):
     return runWithEnvironment({ posix }, work);
 }
 
-// The door: each call asks the POSIX numbering in effect.
+// Posix as callers reach it: each call asks the POSIX numbering in effect.
 export const Posix: PosixInterface = {
     signalNumber: function(signal) {
         return currentPosix().signalNumber(signal);

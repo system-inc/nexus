@@ -1,4 +1,4 @@
-// Holds the Clock door to answering the clock the work was handed, and the machine's own outside every run.
+// Holds the Clock capability to answering the clock the work was handed, and the machine's own outside every run.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';

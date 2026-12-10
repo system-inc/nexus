@@ -1,6 +1,6 @@
 /*
  * File descriptors passed to native calls or inherited by a child. The caller owns a successful open and closes it.
- * FileDescriptor is a door: each call goes to the file system this work is in (see FileSystem.ts).
+ * FileDescriptor is what code calls: each call goes to the file system this work is in (see FileSystem.ts).
  */
 
 // Dependencies - Nexus

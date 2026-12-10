@@ -1,7 +1,7 @@
 /*
- * The machine's own programs, through node:child_process: the Program every door in Program.ts asks outside every run of
- * runWithProgram. This, with the parts it starts children through (NativeChildProcess.ts, NativeProgramPipeline.ts and
- * NativeProgramSpawn.ts), is the only code that starts a program.
+ * The machine's own programs, through node:child_process: the Program every call in Program.ts asks outside every run
+ * of runWithProgram. This, with the parts it starts children through (NativeChildProcess.ts, NativeProgramPipeline.ts
+ * and NativeProgramSpawn.ts), is the only code that starts a program.
  *
  * Each deadline nexus times itself, runAsynchronously's, a started child's, a pipeline's, the wait for output a
  * program's own children hold open and the wait before a stop insists, is timed on the clock in effect (Clock.ts),

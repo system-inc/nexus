@@ -2,15 +2,15 @@
  * Tripwires for a test run: Date.now, Math.random, setTimeout and setInterval replaced with versions that say who
  * called them when a test case reaches one, so a test's manual clock or seeded random that never reached the code
  * under test is caught. They only catch the leak, never stand in for anything: a call that doesn't trip goes on to the
- * platform's own, and the code is moved onto the Clock or Random door (#5py0sev).
+ * platform's own, and the code is moved onto the Clock or Random capability (#5py0sev).
  *
  * They are off unless NEXUS_TEST_TRIPWIRES asks for them, and then patch the globals for the whole process:
- * - Throw: a call trips by throwing a BugError naming the caller and the door to use.
+ * - Throw: a call trips by throwing a BugError naming the caller and the capability call to use.
  * - Record: a call trips by writing one line to standard error, once for each caller in each case, and goes on to the
  *   platform's own, so a whole suite runs and every leak is listed.
  *
  * Only a call from inside a running test case, made by the house's own code, trips. A call from Node itself or from a
- * package in node_modules, or from a Native file (nexus's one implementation of a door, which reaches the platform by
+ * package in node_modules, or from a Native file (nexus's one adapter of a capability, which reaches the platform by
  * design, as time/clock/NativeClock.ts) goes through, as does any call outside a test case, the runner's own.
  */
 
@@ -28,20 +28,20 @@ export function testTripwiresMode(value: string | undefined): TestTripwiresModeT
     return value === 'Throw' || value === 'Record' ? value : 'Off';
 }
 
-// A back door a tripwire watches, and the door to use instead, as a trip says them.
-interface BackDoorInterface {
+// A platform call a tripwire watches, and the capability call to use instead, as a trip says them.
+interface PlatformCallInterface {
     readonly name: string;
     readonly use: string;
 }
 
-const backDoors = {
+const platformCalls = {
     dateNow: { name: 'Date.now', use: 'Clock.nowInMilliseconds()' },
     mathRandom: { name: 'Math.random', use: 'Random.fraction()' },
     setTimeout: { name: 'setTimeout', use: 'Clock.schedule(work, delayInMilliseconds)' },
     setInterval: { name: 'setInterval', use: 'Clock.scheduleRepeating(work, intervalInMilliseconds)' },
-} satisfies Record<string, BackDoorInterface>;
+} satisfies Record<string, PlatformCallInterface>;
 
-// The frames that may reach a back door: Node's own, packages, nexus's Native files, and these tripwires.
+// The frames that may make a platform call: Node's own, packages, nexus's Native files, and these tripwires.
 const passingCallerPatterns: readonly RegExp[] = [
     /^node:/u,
     /\/node_modules\//u,
@@ -100,7 +100,7 @@ export function installTestTripwires(options: TestTripwiresOptionsInterface): ()
     const write = options.write ?? writeToStandardError;
     const recorded = new Set<string>();
     // Trips when the caller is the house's own code inside a test case, by mode.
-    const trip = function(backDoor: BackDoorInterface, wrapper: (...values: never[]) => unknown): void {
+    const trip = function(platformCall: PlatformCallInterface, wrapper: (...values: never[]) => unknown): void {
         const caseName = options.runningCase();
         if(caseName === undefined) {
             return;
@@ -110,13 +110,15 @@ export function installTestTripwires(options: TestTripwiresOptionsInterface): ()
             return;
         }
         if(options.mode === 'Throw') {
-            throw new BugError(`${backDoor.name} was called from ${caller} in a test case; use ${backDoor.use}`);
+            throw new BugError(
+                `${platformCall.name} was called from ${caller} in a test case; use ${platformCall.use}`,
+            );
         }
-        const key = `${backDoor.name} ${caller} ${caseName}`;
+        const key = `${platformCall.name} ${caller} ${caseName}`;
         if(!recorded.has(key)) {
             recorded.add(key);
             write(
-                `nexus tripwire: ${backDoor.name} from ${caller} in '${caseName}' of ${process.argv[1] ?? 'no file'}`,
+                `nexus tripwire: ${platformCall.name} from ${caller} in '${caseName}' of ${process.argv[1] ?? 'no file'}`,
             );
         }
     };
@@ -127,19 +129,19 @@ export function installTestTripwires(options: TestTripwiresOptionsInterface): ()
     const originalSetInterval = globalThis.setInterval;
 
     const dateNow = function(): number {
-        trip(backDoors.dateNow, dateNow);
+        trip(platformCalls.dateNow, dateNow);
         return originalDateNow.call(Date);
     };
     const mathRandom = function(): number {
-        trip(backDoors.mathRandom, mathRandom);
+        trip(platformCalls.mathRandom, mathRandom);
         return originalMathRandom.call(Math);
     };
     const setTimeoutTripped = function(...values: Parameters<typeof setTimeout>): ReturnType<typeof setTimeout> {
-        trip(backDoors.setTimeout, setTimeoutTripped);
+        trip(platformCalls.setTimeout, setTimeoutTripped);
         return originalSetTimeout(...values);
     };
     const setIntervalTripped = function(...values: Parameters<typeof setInterval>): ReturnType<typeof setInterval> {
-        trip(backDoors.setInterval, setIntervalTripped);
+        trip(platformCalls.setInterval, setIntervalTripped);
         return originalSetInterval(...values);
     };
     // The originals' own properties, as the promisified form util.promisify finds on setTimeout, stay on the wrappers.

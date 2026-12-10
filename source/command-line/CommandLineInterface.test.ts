@@ -39,7 +39,7 @@ const exitedMessage = 'exit 1';
 /*
  * The module each child's command line imports first, to enter Node's environment as every program does as it starts.
  * It is imported by the script, not preloaded with --import, since a script in a temporary directory loads as
- * CommonJS, and a preload would enter the ES module instance of nexus while the script's doors answer from the
+ * CommonJS, and a preload would enter the ES module instance of nexus while the script's capabilities answer from the
  * CommonJS one.
  */
 const enterNodeEnvironment = Path.join(import.meta.dirname, '..', 'environment', 'EnterNodeEnvironment.ts');

@@ -1,7 +1,7 @@
 /*
  * This process: ending it, whether a module is the program it was started to run, whether another process is running,
- * its environment variables and its working directory. The process is a capability, and Process is its door:
- * Process.workingDirectory(), Process.environmentVariable(name), Process.isRunning(id) and the rest ask
+ * its environment variables and its working directory. The process is a capability, and Process is how code reaches
+ * it: Process.workingDirectory(), Process.environmentVariable(name), Process.isRunning(id) and the rest ask
  * currentProcess(), the process runWithProcess handed the work, or the entered environment's (see
  * environment/Environment.ts), NativeProcess (NativeProcess.ts) in Node's, this process as Node runs it, outside every
  * run, so a test can run work that would end the process, or ask after one, against a process of its own making.
@@ -150,20 +150,24 @@ function changeProcessWorkingDirectory(directory: string): void {
     currentProcess().changeWorkingDirectory(directory);
 }
 
-// The process as callers reach it: the process in effect's own members, and the doors above built on them.
-export interface ProcessDoorInterface extends ProcessInterface {
+/*
+ * The process as callers reach it: the process in effect's own members, and the functions above built on them. Process
+ * is declared with this type because TypeScript narrows after a call that never returns, as Process.exitWithError, only
+ * through a name whose type is declared.
+ */
+export interface ProcessCapabilityInterface extends ProcessInterface {
     readonly environmentVariable: typeof processEnvironmentVariable;
     readonly exitWithError: typeof exitProcessWithError;
 }
 
 /**
- * The door: Process.workingDirectory(), Process.environmentVariable('HOME'), Process.isRunning(id) and the rest, each
- * asking the process in effect.
+ * The Process capability: Process.workingDirectory(), Process.environmentVariable('HOME'), Process.isRunning(id) and the
+ * rest, each asking the process in effect.
  *
  * @example
  * const home = Process.environmentVariable('HOME');
  */
-export const Process: ProcessDoorInterface = {
+export const Process: ProcessCapabilityInterface = {
     exit: function(exitCode) {
         return currentProcess().exit(exitCode);
     },

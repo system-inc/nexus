@@ -1,24 +1,24 @@
 /*
- * The environment: everything outside the code that the code depends on, as one value holding every door's real
- * answer, the clock the program reads, the random it draws from, its file system, the programs it runs, and so on. A
- * program enters one as it starts, before anything reaches through a door:
+ * The environment: everything outside the code that the code depends on, as one value holding every capability's
+ * adapter, the clock the program reads, the random it draws from, its file system, the programs it runs, and so on. A
+ * program enters one as it starts, before anything reaches a capability:
  *
  *     enterEnvironment(NodeEnvironment);
  *
- * and each door (capabilities/Capability.ts) answers from it from then on. A door never chooses its own
- * implementation, since only a program's entry knows which world it runs in, Node, a browser or a Cloudflare Worker,
- * and so a door loads wherever the code runs. The environments live in environments/: NodeEnvironment.ts,
+ * and each capability (capabilities/Capability.ts) answers from it from then on. A capability never chooses its own
+ * adapter, since only a program's entry knows which world it runs in, Node, a browser or a Cloudflare Worker, and so a
+ * capability loads wherever the code runs. The environments live in environments/: NodeEnvironment.ts,
  * BrowserEnvironment.ts, CloudflareWorkerEnvironment.ts and TestEnvironment.ts; importing EnterNodeEnvironment.ts
  * enters Node's, as a launcher's `--import` does. A bundle is entered by its build instead, which names its world
- * through BuildEnvironment.ts. Asked with nothing entered, a door refuses, naming the program and the fix.
+ * through BuildEnvironment.ts. Asked with nothing entered, a capability refuses, naming the program and the fix.
  *
- * Work runs against other answers for some doors with runWithEnvironment: an overlay over the entered environment,
- * held through everything the work awaits or schedules, the innermost first when runs nest. A test hands its manual
- * clock this way, or a fake Program, which an overlay may add to an environment that lacks one; every runWithClock and
- * its kin is runWithEnvironment underneath. The environment itself is entered once: a second one would change every
- * door under code already running, so a test nests its own instead.
+ * Work runs against other adapters for some capabilities with runWithEnvironment: an overlay over the entered
+ * environment, held through everything the work awaits or schedules, the innermost first when runs nest. A test hands
+ * its manual clock this way, or a fake Program, which an overlay may add to an environment that lacks one; every
+ * runWithClock and its kin is runWithEnvironment underneath. The environment itself is entered once: a second one would
+ * change every capability under code already running, so a test nests its own instead.
  *
- * This module imports only the doors' types, never an implementation, so it loads in a browser as it does in Node.
+ * This module imports only the capabilities' types, never an adapter, so it loads in a browser as it does in Node.
  */
 
 // Dependencies - Nexus
@@ -46,9 +46,9 @@ import type { ClockInterface } from '@nexus/source/time/Clock';
 export type EnvironmentNameType = 'Node' | 'Browser' | 'CloudflareWorker' | 'Test';
 
 /*
- * Every door's real answer, one field per door named for it. Every world has a clock and a random, so those two are
- * always there; any other door a world lacks, as a browser lacks a process table, is left out, and the door refuses by
- * name when asked.
+ * Every capability's adapter, one field per capability named for it. Every world has a clock and a random, so those
+ * two are always there; any other capability a world lacks, as a browser lacks a process table, is left out, and the
+ * capability refuses by name when asked.
  */
 export interface EnvironmentInterface {
     readonly name: EnvironmentNameType;
@@ -73,12 +73,12 @@ export interface EnvironmentInterface {
     readonly standardError?: StandardErrorInterface;
 }
 
-// What runWithEnvironment lays over the entered environment: any of its doors, and never its name, which stays the
+// What runWithEnvironment lays over the entered environment: any of its adapters, and never its name, which stays the
 // entered environment's.
 export type EnvironmentOverlayType = Partial<Omit<EnvironmentInterface, 'name'>>;
 
-// How a door reads its own answer from an environment or an overlay, undefined when that one doesn't hold it.
-export type EnvironmentDoorSelectType<Interface> = (environment: EnvironmentOverlayType) => Interface | undefined;
+// How a capability reads its own adapter from an environment or an overlay, undefined when that one doesn't hold it.
+export type EnvironmentCapabilitySelectType<Interface> = (environment: EnvironmentOverlayType) => Interface | undefined;
 
 // The overlays a piece of work runs under, the innermost first, each linked to the one it nests in.
 interface EnvironmentOverlayLinkInterface {
@@ -96,9 +96,9 @@ export interface EnvironmentHoldInterface {
     readonly entered: () => EnvironmentInterface | undefined;
     // Runs work, and everything it awaits or schedules, with overlay over what it was in, answering what work answers.
     readonly runWith: <Result>(overlay: EnvironmentOverlayType, work: () => Result) => Result;
-    // The door's answer: the innermost overlay's that holds one, else the entered environment's. Throws, naming the
-    // door and the fix, when neither answers.
-    readonly answer: <Interface>(door: string, select: EnvironmentDoorSelectType<Interface>) => Interface;
+    // The capability's adapter: the innermost overlay's that holds one, else the entered environment's. Throws, naming
+    // the capability and the fix, when neither answers.
+    readonly answer: <Interface>(capability: string, select: EnvironmentCapabilitySelectType<Interface>) => Interface;
 }
 
 // The script this process was started to run, as a refusal names it, or a phrase saying there is none.
@@ -139,7 +139,7 @@ export function environmentHold(): EnvironmentHoldInterface {
             }
             return overlays.run({ overlay, outer: overlays.get() }, work);
         },
-        answer: function(door, select) {
+        answer: function(capability, select) {
             for(let link = overlays?.get(); link !== undefined; link = link.outer) {
                 const fromOverlay = select(link.overlay);
                 if(fromOverlay !== undefined) {
@@ -150,14 +150,14 @@ export function environmentHold(): EnvironmentHoldInterface {
                 const fromEntered = select(entered);
                 if(fromEntered === undefined) {
                     throw new Error(
-                        `${door} isn't in the ${entered.name} environment; work that needs one is handed it with ` +
-                            `runWith${door}`,
+                        `${capability} isn't in the ${entered.name} environment; work that needs one is handed it with ` +
+                            `runWith${capability}`,
                     );
                 }
                 return fromEntered;
             }
             throw new Error(
-                `${door} has no answer: ${programEntry()} entered no environment. A program enters one as it starts, ` +
+                `${capability} has no answer: ${programEntry()} entered no environment. A program enters one as it starts, ` +
                     "Node's by importing @nexus/source/environment/EnterNodeEnvironment first or preloading it with " +
                     "--import, and a bundle's build names one by aliasing @nexus/source/environment/BuildEnvironment",
             );
@@ -166,10 +166,10 @@ export function environmentHold(): EnvironmentHoldInterface {
 }
 
 /*
- * The program's own, which every door answers from: one per realm, kept on globalThis, since a realm can load nexus
- * more than once. A bundler gives each of its layers its own copy of this module, as Next's server does for its route
- * handlers, its server components and its instrumentation, and a CommonJS script loads a copy beside the ESM one, and
- * an environment entered through any copy is the program's for all of them.
+ * The program's own, which every capability answers from: one per realm, kept on globalThis, since a realm can load
+ * nexus more than once. A bundler gives each of its layers its own copy of this module, as Next's server does for its
+ * route handlers, its server components and its instrumentation, and a CommonJS script loads a copy beside the ESM one,
+ * and an environment entered through any copy is the program's for all of them.
  */
 const programHoldKey = Symbol.for('nexus.environment.programHold');
 const realm = globalThis as typeof globalThis & { [programHoldKey]?: EnvironmentHoldInterface };
@@ -195,14 +195,17 @@ export function enteredEnvironment(): EnvironmentInterface | undefined {
     return programHold.entered();
 }
 
-// Runs work, and everything it awaits or schedules, with overlay's doors over the ones it was in, answering what work
-// answers.
+// Runs work, and everything it awaits or schedules, with overlay's adapters over the ones it was in, answering what
+// work answers.
 export function runWithEnvironment<Result>(overlay: EnvironmentOverlayType, work: () => Result): Result {
     return programHold.runWith(overlay, work);
 }
 
-// A door's answer in the program's environment, as EnvironmentHoldInterface's answer says.
-export function environmentAnswer<Interface>(door: string, select: EnvironmentDoorSelectType<Interface>): Interface {
+// A capability's adapter in the program's environment, as EnvironmentHoldInterface's answer says.
+export function environmentAnswer<Interface>(
+    capability: string,
+    select: EnvironmentCapabilitySelectType<Interface>,
+): Interface {
     enterBuildEnvironmentIfNoneEntered();
-    return programHold.answer(door, select);
+    return programHold.answer(capability, select);
 }

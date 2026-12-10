@@ -1,6 +1,6 @@
 /*
- * Holds the Process doors to this process's own answers, and to a stand-in's under runWithProcess. Process.exitWithError
- * is held to what it prints and where, run in a child so its exit ends the child alone.
+ * Holds the Process capability to this process's own answers, and to a stand-in's under runWithProcess.
+ * Process.exitWithError is held to what it prints and where, run in a child so its exit ends the child alone.
  */
 
 // Dependencies - Nexus
@@ -16,7 +16,7 @@ import { Test, type TestContext } from '@nexus/source/testing/Test';
 /*
  * The module each child's script imports first, to enter Node's environment as every program does as it starts. It is
  * imported by the script, not preloaded with --import, since a script in a temporary directory loads as CommonJS, and
- * a preload would enter the ES module instance of nexus while the script's doors answer from the CommonJS one.
+ * a preload would enter the ES module instance of nexus while the script's capabilities answer from the CommonJS one.
  */
 const enterNodeEnvironment = Path.join(import.meta.dirname, '..', 'environment', 'EnterNodeEnvironment.ts');
 
@@ -192,7 +192,7 @@ Test.group('runWithProcess', function() {
         };
     }
 
-    Test.case('the doors ask the process the work was handed, and this one outside the run', async function() {
+    Test.case('the Process calls ask the process the work was handed, and this one outside the run', async function() {
         const standIn = standInProcess();
 
         const answered = await runWithProcess(standIn, async function() {

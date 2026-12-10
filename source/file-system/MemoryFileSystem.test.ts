@@ -1,8 +1,8 @@
 /*
  * Holds the memory file system to the machine's own: each row sets up the same files under the same path in both, makes
- * the same calls through the doors, and the two answers must be equal, success for success and failure for failure, kind,
- * code and message alike. The machine's own runs in a case's temporary directory; the memory one at that same path, so
- * the messages that name it read the same.
+ * the same calls through the capabilities, and the two answers must be equal, success for success and failure for
+ * failure, kind, code and message alike. The machine's own runs in a case's temporary directory; the memory one at that
+ * same path, so the messages that name it read the same.
  */
 
 // Dependencies - Nexus

@@ -11,9 +11,9 @@
  * away, by the server's `GOAWAY`, a close, a failure or this side's own close, so its caller knows to connect again;
  * a request asked of a connection gone answers Unreachable at once.
  *
- * The HTTP/2 client is a capability. `Http2Client` is a door: each connect asks currentHttp2Client(), the client
- * runWithHttp2Client handed the work, or the entered environment's (see environment/Environment.ts), NativeHttp2Client
- * (NativeHttp2Client.ts) in Node's, over node:http2, outside every run,
+ * The HTTP/2 client is a capability. `Http2Client` is what code calls: each connect asks currentHttp2Client(), the
+ * client runWithHttp2Client handed the work, or the entered environment's (see environment/Environment.ts),
+ * NativeHttp2Client (NativeHttp2Client.ts) in Node's, over node:http2, outside every run,
  * so code that pushes runs against a client of a test's making without one call site changing.
  */
 
@@ -140,7 +140,7 @@ export function runWithHttp2Client<Result>(client: Http2ClientInterface, work: (
     return runWithEnvironment({ http2Client: client }, work);
 }
 
-// The door: each connect goes to the HTTP/2 client in effect.
+// Http2Client as callers reach it: each connect goes to the HTTP/2 client in effect.
 export const Http2Client: Http2ClientInterface = {
     connect: function(origin, options) {
         return currentHttp2Client().connect(origin, options);

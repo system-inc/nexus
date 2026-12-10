@@ -1,7 +1,7 @@
 /*
  * Checks which implementation of a capability work is in: the one an overlay of runWithEnvironment handed it, through
  * everything it awaits, the innermost when runs nest, each run's own when runs go on at once, and the entered
- * environment's outside every run, which a test file has entered as Node's. A door answers from this, so a test's
+ * environment's outside every run, which a test file has entered as Node's. A capability answers from this, so a test's
  * stand-in reaches the code under test only if each of these holds.
  *
  * The capability here names no native default, so it answers from the environment alone and never from the fallback
@@ -20,7 +20,7 @@ import { Test } from '@nexus/source/testing/Test';
 import type { ClockInterface } from '@nexus/source/time/Clock';
 import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 
-// The random door, read from the environment alone.
+// The random capability, read from the environment alone.
 const randoms = defineCapability<RandomInterface>('Random', function(environment) {
     return environment.random;
 });
@@ -102,18 +102,21 @@ Test.group('defineCapability', function() {
         Assert.same(answered[1], second);
     });
 
-    Test.case('answers each door from the innermost run that holds it, an outer run holding the rest', function() {
-        const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
-            return environment.clock;
-        });
-        const clock: ClockInterface = { ...NativeClock };
-        const random = new SeededRandom(1);
-
-        runWithEnvironment({ clock }, function() {
-            runWithEnvironment({ random }, function() {
-                Assert.same(randoms.current(), random);
-                Assert.same(clocks.current(), clock);
+    Test.case(
+        'answers each capability from the innermost run that holds it, an outer run holding the rest',
+        function() {
+            const clocks = defineCapability<ClockInterface>('Clock', function(environment) {
+                return environment.clock;
             });
-        });
-    });
+            const clock: ClockInterface = { ...NativeClock };
+            const random = new SeededRandom(1);
+
+            runWithEnvironment({ clock }, function() {
+                runWithEnvironment({ random }, function() {
+                    Assert.same(randoms.current(), random);
+                    Assert.same(clocks.current(), clock);
+                });
+            });
+        },
+    );
 });

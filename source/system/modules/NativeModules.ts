@@ -1,5 +1,5 @@
 /*
- * This process's own module system, through node:module: the Modules every door in Modules.ts asks outside every run of
+ * This process's own module system, through node:module: the Modules every call in Modules.ts asks outside every run of
  * runWithModules, and the only code that resolves, loads or hooks a module for it.
  */
 

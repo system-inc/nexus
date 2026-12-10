@@ -1,7 +1,8 @@
 /*
- * Node's environment: every door's native implementation, the machine's own disk, clock, processes and network, as a
+ * Node's environment: every capability's native adapter, the machine's own disk, clock, processes and network, as a
  * program run by Node enters it, `enterEnvironment(NodeEnvironment)`, or by importing EnterNodeEnvironment.ts. It is
- * the one module that imports them all, so a door loads without them and only a program that runs in Node loads them.
+ * the one module that imports them all, so a capability loads without them and only a program that runs in Node loads
+ * them.
  */
 
 // Dependencies - Nexus
@@ -28,12 +29,12 @@ import { NativeClock } from '@nexus/source/time/clock/NativeClock';
 const hostIsPosix = process.platform !== 'win32';
 
 /*
- * Every door but POSIX's required, so a door added to the environment and missed here fails to compile rather than
- * refuse in Node. POSIX's is there on macOS and Linux and absent on Windows.
+ * Every capability but POSIX's required, so a capability added to the environment and missed here fails to compile
+ * rather than refuse in Node. POSIX's is there on macOS and Linux and absent on Windows.
  *
- * Each door is read when asked rather than as this loads: a bundle that names Node's environment through
- * BuildNodeEnvironment.ts loads this inside the cycle Environment.ts and the doors make, so a door's module may still be
- * loading when this one does.
+ * Each adapter is read when asked rather than as this loads: a bundle that names Node's environment through
+ * BuildNodeEnvironment.ts loads this inside the cycle Environment.ts and the capabilities make, so a capability's
+ * module may still be loading when this one does.
  */
 export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
     name: 'Node',

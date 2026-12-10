@@ -1,10 +1,11 @@
 /*
  * Random draws: bytes, tokens, identifiers, hexadecimal text, UUIDs, integers, fractions and shuffles. Randomness is a
- * capability, and Random is its door: Random.uuid(), Random.fraction() and the rest draw from currentRandom(), the
- * random runWithRandom handed the work, or the entered environment's (see environment/Environment.ts), NativeRandom
- * (NativeRandom.ts), the platform's cryptographic source, in each one so far, outside every run. A test case that asks
- * for it runs under its seeded random, so its draws come out the same again from its seed. Every draw also takes a
- * source of its own in place of the one in effect, as a test does to choose the bytes.
+ * capability, and Random is how code reaches it: Random.uuid(), Random.fraction() and the rest draw from
+ * currentRandom(), the random runWithRandom handed the work, or the entered environment's (see
+ * environment/Environment.ts), NativeRandom (NativeRandom.ts), the platform's cryptographic source, in each one so far,
+ * outside every run. A test case that asks for it runs under its seeded random, so its draws come out the same again
+ * from its seed. Every draw also takes a source of its own in place of the one in effect, as a test does to choose the
+ * bytes.
  *
  * The random in effect is for draws that need no secrecy: names, identifiers, jitter, shuffles, test inputs. A key, an
  * initialization vector, a nonce or anything else an attacker must not guess draws from NativeRandom directly, as
@@ -280,7 +281,7 @@ function randomShuffled<Item>(items: readonly Item[]): Item[] {
 
 // Random as callers reach it: the random in effect's own fills, and every draw above, each from the random in effect
 // unless a caller hands its own source.
-export interface RandomDoorInterface extends RandomInterface {
+export interface RandomCapabilityInterface extends RandomInterface {
     readonly bytes: typeof randomBytes;
     readonly token: typeof generateRandomToken;
     readonly identifier: typeof generateRandomIdentifier;
@@ -294,12 +295,13 @@ export interface RandomDoorInterface extends RandomInterface {
 }
 
 /**
- * The door: Random.uuid(), Random.fraction(), Random.bytes(16) and the rest, each drawing from the random in effect.
+ * The Random capability: Random.uuid(), Random.fraction(), Random.bytes(16) and the rest, each drawing from the random
+ * in effect.
  *
  * @example
  * const jitter = Random.fraction() * spreadInMilliseconds;
  */
-export const Random: RandomDoorInterface = {
+export const Random: RandomCapabilityInterface = {
     fillBytes: bytesInEffect,
     fillWords: wordsInEffect,
     bytes: randomBytes,

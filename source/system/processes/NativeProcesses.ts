@@ -1,6 +1,6 @@
 /*
  * The machine's own process table, as `ps` and `lsof` list it, asked through the Program in effect and read by
- * Processes.ts's parsers: the Processes every door asks in Node's environment.
+ * Processes.ts's parsers: the Processes every Processes call asks in Node's environment.
  */
 
 // Dependencies - Nexus
@@ -72,7 +72,7 @@ function openFileHolders(selection: readonly string[], holds: (name: string) => 
     return processesWithIdentifiers(held.processIdentifiers);
 }
 
-// The machine's own process table, as ps and lsof list it: the one every door asks outside every run of
+// The machine's own process table, as ps and lsof list it: the one every Processes call asks outside every run of
 // runWithProcesses.
 export const NativeProcesses: ProcessesInterface = {
     list: function(): ProcessesListResultType {

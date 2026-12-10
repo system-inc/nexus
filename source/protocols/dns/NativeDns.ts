@@ -1,6 +1,6 @@
 /*
- * The system's own Dns, through Node: what Node's environment holds as its Dns. It lives apart from the door, Dns.ts,
- * so the door loads where Node's resolver doesn't, as in a browser.
+ * The system's own Dns, through Node: what Node's environment holds as its Dns. It lives apart from the capability,
+ * Dns.ts, so the capability loads where Node's resolver doesn't, as in a browser.
  */
 
 // Dependencies - Nexus

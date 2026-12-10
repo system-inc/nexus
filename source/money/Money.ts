@@ -48,7 +48,7 @@ export const MicrosPerMoney = 1_000_000;
 /**
  * Convert an amount in any wire unit to canonical money (major units).
  *
- * The single door every external amount comes through, so a wire scale is named exactly once per
+ * The single function every external amount comes through, so a wire scale is named exactly once per
  * integration rather than divided inline at each call site.
  */
 export function moneyFromUnit(amount: number, unit: MoneyUnitType): number {

@@ -1,7 +1,7 @@
 /*
  * The machine's own clock: Date.now, performance.now and the platform's setTimeout, which every environment so far
- * hands the Clock door (see environment/environments/). Code reads the time through currentClock() in time/Clock.ts,
- * never through these, so a test's manual clock or a simulation reaches it.
+ * hands the Clock capability (see environment/environments/). Code reads the time through currentClock() in
+ * time/Clock.ts, never through these, so a test's manual clock or a simulation reaches it.
  */
 
 // Dependencies - Nexus
