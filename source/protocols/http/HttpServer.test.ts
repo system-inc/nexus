@@ -2,6 +2,7 @@
 // servers on loopback each case starts itself, asked through Socket and requestDeviceText.
 
 // Dependencies - Nexus
+import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Socket } from '@nexus/source/protocols/Socket';
@@ -10,12 +11,35 @@ import {
     currentHttpServer,
     HttpServer,
     type HttpServerAdapterInterface,
+    type HttpServerHeadersType,
     type HttpServerRequestInterface,
     runWithHttpServer,
 } from '@nexus/source/protocols/http/HttpServer';
 import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
 import { loopbackCertificate } from '@nexus/source/protocols/tests/LoopbackCertificate';
 import { Test } from '@nexus/source/testing/Test';
+
+// Writes a request on a connection of its own to the server on loopback at port, and reads the whole answer as text,
+// for an answer the request reader would take apart.
+async function askRaw(port: number, requestText: string): Promise<string> {
+    const connected = requireSuccessOutcome(
+        await Socket.connect({ host: '127.0.0.1', port }, { timeoutInMilliseconds: 2_000 }),
+    );
+    try {
+        requireSuccessOutcome(await connected.connection.write(requestText));
+        const pieces: Uint8Array[] = [];
+        while(true) {
+            const read = requireSuccessOutcome(await connected.connection.read({ timeoutInMilliseconds: 2_000 }));
+            if(read.ended) {
+                return bytesToUtf8(concatenateBytes(pieces));
+            }
+            pieces.push(read.bytes);
+        }
+    }
+    finally {
+        connected.connection.close();
+    }
+}
 
 Test.group('serveOnLoopback', function() {
     Test.case('hands the handler the request whole and sends what it answers', async function(testContext) {
@@ -109,6 +133,117 @@ Test.group('serveOnLoopback', function() {
         });
         Assert.has(answer, { outcome: 'Success', status: 413 });
         Assert.false(called);
+    });
+
+    Test.case('streams a body a piece at a time', async function(testContext) {
+        const served = requireSuccessOutcome(
+            await HttpServer.serveOnLoopback(function() {
+                return {
+                    status: 200,
+                    body: new ReadableStream<Uint8Array>({
+                        start: function(controller) {
+                            controller.enqueue(utf8ToBytes('first, '));
+                            controller.enqueue(utf8ToBytes('second'));
+                            controller.close();
+                        },
+                    }),
+                };
+            }),
+        );
+        testContext.afterTest(served.server.close);
+        const answer = await askRaw(
+            served.server.port,
+            'GET / HTTP/1.1\r\nHost: loopback\r\nConnection: close\r\n\r\n',
+        );
+        Assert.matches(answer, /^HTTP\/1\.1 200 OK\r\n/u);
+        Assert.matches(answer, /\r\nTransfer-Encoding: chunked\r\n/iu);
+        Assert.has(await requestDeviceText(served.server.origin, { timeoutInMilliseconds: 2_000 }), {
+            outcome: 'Success',
+            text: 'first, second',
+        });
+    });
+
+    Test.case('answers `HEAD` with the length a body would have, and no body', async function(testContext) {
+        const served = requireSuccessOutcome(
+            await HttpServer.serveOnLoopback(function(request) {
+                if(request.path === '/streamed') {
+                    return {
+                        status: 200,
+                        body: new ReadableStream<Uint8Array>({
+                            start: function(controller) {
+                                controller.enqueue(utf8ToBytes('never sent'));
+                                controller.close();
+                            },
+                        }),
+                    };
+                }
+                return { status: 200, body: 'eleven long' };
+            }),
+        );
+        testContext.afterTest(served.server.close);
+        const answer = await askRaw(
+            served.server.port,
+            'HEAD / HTTP/1.1\r\nHost: loopback\r\nConnection: close\r\n\r\n',
+        );
+        Assert.matches(answer, /^HTTP\/1\.1 200 OK\r\n/u);
+        Assert.matches(answer, /\r\ncontent-length: 11\r\n/iu);
+        Assert.true(answer.endsWith('\r\n\r\n'));
+        const streamed = await askRaw(
+            served.server.port,
+            'HEAD /streamed HTTP/1.1\r\nHost: loopback\r\nConnection: close\r\n\r\n',
+        );
+        Assert.matches(streamed, /^HTTP\/1\.1 200 OK\r\n/u);
+        Assert.false(streamed.includes('never sent'));
+    });
+
+    Test.case('cancels a streamed body when its client goes', async function(testContext) {
+        const cancelled = Promise.withResolvers<void>();
+        const served = requireSuccessOutcome(
+            await HttpServer.serveOnLoopback(function() {
+                return {
+                    status: 200,
+                    body: new ReadableStream<Uint8Array>({
+                        start: function(controller) {
+                            controller.enqueue(utf8ToBytes('event: one\n\n'));
+                        },
+                        // The stream waits for an event that never comes, until it is cancelled.
+                        cancel: function() {
+                            cancelled.resolve();
+                        },
+                    }),
+                };
+            }),
+        );
+        testContext.afterTest(served.server.close);
+        const connected = requireSuccessOutcome(
+            await Socket.connect({ host: '127.0.0.1', port: served.server.port }, { timeoutInMilliseconds: 2_000 }),
+        );
+        requireSuccessOutcome(await connected.connection.write('GET /events HTTP/1.1\r\nHost: loopback\r\n\r\n'));
+        Assert.has(await connected.connection.readLine({ timeoutInMilliseconds: 2_000 }), {
+            line: 'HTTP/1.1 200 OK',
+        });
+        connected.connection.close();
+        await cancelled.promise;
+    });
+
+    Test.case('answers 500 for a status no status line carries, and writes the bug', async function(testContext) {
+        const written = Promise.withResolvers<string>();
+        const served = requireSuccessOutcome(
+            await HttpServer.serveOnLoopback(
+                function() {
+                    return { status: 42 };
+                },
+                { writeFailure: written.resolve },
+            ),
+        );
+        testContext.afterTest(served.server.close);
+        Assert.has(await requestDeviceText(`${served.server.origin}/odd`, { timeoutInMilliseconds: 2_000 }), {
+            status: 500,
+        });
+        Assert.matches(
+            await written.promise,
+            /^bug in answering GET \/odd at 127\.0\.0\.1:\d+: RangeError: an answer's status must be a whole number/u,
+        );
     });
 
     Test.case('serves HTTPS with the certificate given', async function(testContext) {
@@ -282,16 +417,8 @@ Test.group('serveOnPort', function() {
 Test.group('runWithHttpServer', function() {
     Test.case('hands the work, and everything it awaits, the server given, and the native one after', async function() {
         const server: HttpServerAdapterInterface = {
-            ...HttpServerNativeAdapter,
-            serveOnLoopback: function() {
-                return Promise.resolve({
-                    outcome: 'Failure',
-                    failure: 'InUse',
-                    message: 'a stand-in serves',
-                    code: undefined,
-                    untrustedBecause: undefined,
-                    text: '',
-                });
+            listen: function() {
+                return Promise.resolve({ outcome: 'Failure', code: undefined, message: 'a stand-in serves' });
             },
         };
 
@@ -302,7 +429,158 @@ Test.group('runWithHttpServer', function() {
             });
         });
 
-        Assert.has(served, { outcome: 'Failure', message: 'a stand-in serves' });
+        Assert.has(served, {
+            outcome: 'Failure',
+            failure: 'Other',
+            message: 'cannot serve 127.0.0.1:0: a stand-in serves',
+        });
         Assert.equal(currentHttpServer(), HttpServerNativeAdapter);
+    });
+
+    Test.case('answers an exchange a world hands over, its length said, from the handler', async function() {
+        const sent = Promise.withResolvers<{
+            readonly status: number;
+            readonly headers: HttpServerHeadersType;
+            readonly body: string;
+        }>();
+        const handed = Promise.withResolvers<HttpServerRequestInterface>();
+        // A world in memory: one exchange, its body two pieces, its answer gathered as it is written.
+        const server: HttpServerAdapterInterface = {
+            listen: function(address, options, hearing) {
+                const closed = Promise.withResolvers<void>();
+                async function* bodyPieces(): AsyncGenerator<Uint8Array> {
+                    yield utf8ToBytes('hello, ');
+                    yield utf8ToBytes('world');
+                }
+                hearing.eachExchange({
+                    request: { method: 'PUT', target: '/greeting?loud=yes', headers: [['X-Asked', 'yes']] },
+                    body: {
+                        pieces: bodyPieces,
+                        closed: Promise.resolve({ outcome: 'Success' }),
+                        stopReading: function() {
+                            // Both pieces are read whole, so there is nothing to stop.
+                        },
+                    },
+                    respond: function(status, headers) {
+                        const written: Uint8Array[] = [];
+                        return {
+                            write: function(bytes) {
+                                written.push(bytes);
+                                return Promise.resolve({ outcome: 'Success' });
+                            },
+                            end: function() {
+                                sent.resolve({ status, headers, body: bytesToUtf8(concatenateBytes(written)) });
+                                closed.resolve();
+                                return Promise.resolve({ outcome: 'Success' });
+                            },
+                        };
+                    },
+                    destroy: function() {
+                        closed.resolve();
+                    },
+                    closed: closed.promise,
+                });
+                return Promise.resolve({
+                    outcome: 'Success',
+                    listener: {
+                        address: { host: address.host, port: 8_080 },
+                        close: function() {
+                            return Promise.resolve();
+                        },
+                    },
+                });
+            },
+        };
+
+        const served = requireSuccessOutcome(
+            await runWithHttpServer(server, function() {
+                return HttpServer.serveOnLoopback(function(request) {
+                    handed.resolve(request);
+                    return { status: 202, headers: { 'content-type': 'text/plain' }, body: request.text.toUpperCase() };
+                });
+            }),
+        );
+
+        Assert.equal(served.server.origin, 'http://127.0.0.1:8080');
+        Assert.has(await handed.promise, {
+            method: 'PUT',
+            path: '/greeting',
+            text: 'hello, world',
+        });
+        Assert.equal((await handed.promise).query.get('loud'), 'yes');
+        Assert.equal((await handed.promise).headers.get('x-asked'), 'yes');
+        Assert.equal(await sent.promise, {
+            status: 202,
+            headers: { 'content-type': 'text/plain', 'content-length': '12' },
+            body: 'HELLO, WORLD',
+        });
+        await served.server.close();
+    });
+
+    Test.case('cuts the connection of an answer whose write failed, rather than ending it', async function() {
+        const destroyed = Promise.withResolvers<void>();
+        let ended = false;
+        // A world in memory whose one exchange takes the answer's head, then fails the body's write as a reset would,
+        // its connection still open until HttpServer cuts it.
+        const server: HttpServerAdapterInterface = {
+            listen: function(address, options, hearing) {
+                const closed = Promise.withResolvers<void>();
+                async function* noPieces(): AsyncGenerator<Uint8Array> {
+                    // The request has no body.
+                }
+                hearing.eachExchange({
+                    request: { method: 'GET', target: '/', headers: [] },
+                    body: {
+                        pieces: noPieces,
+                        closed: Promise.resolve({ outcome: 'Success' }),
+                        stopReading: function() {
+                            // There is no body to stop.
+                        },
+                    },
+                    respond: function() {
+                        return {
+                            write: function() {
+                                return Promise.resolve({
+                                    outcome: 'Failure',
+                                    failure: 'Reset',
+                                    message: 'the stream was reset by its other side',
+                                    code: 'ECONNRESET',
+                                });
+                            },
+                            end: function() {
+                                ended = true;
+                                return Promise.resolve({ outcome: 'Success' });
+                            },
+                        };
+                    },
+                    destroy: function() {
+                        destroyed.resolve();
+                        closed.resolve();
+                    },
+                    closed: closed.promise,
+                });
+                return Promise.resolve({
+                    outcome: 'Success',
+                    listener: {
+                        address: { host: address.host, port: 8_080 },
+                        close: function() {
+                            return Promise.resolve();
+                        },
+                    },
+                });
+            },
+        };
+
+        const served = requireSuccessOutcome(
+            await runWithHttpServer(server, function() {
+                return HttpServer.serveOnLoopback(function() {
+                    return { status: 200, body: 'cut short' };
+                });
+            }),
+        );
+
+        await destroyed.promise;
+        Assert.false(ended);
+        await served.server.close();
     });
 });
