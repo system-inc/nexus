@@ -1,13 +1,18 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
-import { findShoutedPassages, isShoutedToken, maskCodeAndCommands } from '@nexus/source/text/Shouting';
+import {
+    findDefinedAcronyms,
+    findShoutedPassages,
+    isShoutedToken,
+    maskCodeAndCommands,
+} from '@nexus/source/text/Shouting';
 
 Test.group('isShoutedToken', function() {
-    // The five acronyms cohere's Go port learned on 2026-10-01 (a4c636e). The two engines read one
-    // list, so a name missing here is a finding ESLint makes and cohere does not.
+    // The acronyms cohere's Go port learned on 2026-10-01 (a4c636e) that the list still keeps. The two
+    // engines read one list, so a name missing here is a finding ESLint makes and cohere does not.
     Test.case('reads the acronyms cohere learned as names', function() {
-        for(const acronym of ['ARP', 'CAF', 'CDATA', 'FHIR', 'TUI']) {
+        for(const acronym of ['FHIR', 'TUI']) {
             Assert.equal(isShoutedToken(acronym), false);
         }
     });
@@ -134,5 +139,104 @@ Test.group('maskCodeAndCommands', function() {
     // An apostrophe in prose must not pair with a later quote and hide the shouting between them.
     Test.case('does not pair prose apostrophes across words', function() {
         Assert.contains(maskCodeAndCommands("the caller's job and you must NOT do it'"), 'NOT');
+    });
+});
+
+Test.group('masking parentheses and quotes', function() {
+    // An aside in parentheses is never a raised voice, whatever it holds.
+    Test.case('passes capitals inside parentheses', function() {
+        Assert.equal(findShoutedPassages('The bill came from the gas company (PACIFIC GAS AND ELECTRIC) today.'), []);
+    });
+
+    // Every pair blanks, so a nested pair inside an outer one that never closes still blanks.
+    Test.case('passes capitals in nested parentheses, and in a closed pair inside an unclosed one', function() {
+        Assert.equal(findShoutedPassages('Done (see the (FINAL) draft) here.'), []);
+        Assert.equal(findShoutedPassages('Done (see the (FINAL) draft here.'), []);
+    });
+
+    // A parenthesis with no partner on its line blanks nothing.
+    Test.case('still reads capitals after an unmatched parenthesis', function() {
+        Assert.equal(findShoutedPassages('1) We NEVER skip this.')[0]?.tokens, ['NEVER']);
+        Assert.equal(findShoutedPassages('We (NEVER skip\nthis) one.')[0]?.tokens, ['NEVER']);
+    });
+
+    // A quoted span of any length is a literal on one line, for each quote mark.
+    Test.case('passes capitals inside double, single and typographic quotes of any length', function() {
+        for(const quoted of [
+            '"DO NOT DISTURB THE SLEEPING WORKERS"',
+            "'DO NOT DISTURB the sleeping WORKERS'",
+            '\u201cDO NOT DISTURB THE SLEEPING WORKERS\u201d',
+            '\u2018DO NOT DISTURB the sleeping WORKERS\u2019',
+        ]) {
+            Assert.equal(findShoutedPassages(`The sign read ${quoted} all week.`), []);
+        }
+    });
+
+    // Backticks are the oldest mask, the control beside the new ones.
+    Test.case('passes capitals inside backticks', function() {
+        Assert.equal(findShoutedPassages('Run `NEVER_SKIP=1 DO IT` first.'), []);
+    });
+
+    // An apostrophe inside a word opens nothing, so a contraction cannot hide a later shout.
+    Test.case('still reads a shout after an apostrophe in a word', function() {
+        Assert.equal(findShoutedPassages("It's the caller's job and you must NEVER skip it'")[0]?.tokens, ['NEVER']);
+    });
+});
+
+Test.group('findDefinedAcronyms', function() {
+    // The definition counts for the whole text, so a use before it passes as well as one after.
+    Test.case('passes a defined acronym before and after its definition', function() {
+        const text = 'RAG answers from notes.\nRetrieval Augmented Generation (RAG) is the method.\nRAG cites them.';
+        Assert.equal([...findDefinedAcronyms(text)], ['RAG']);
+        Assert.equal(findShoutedPassages(text), []);
+    });
+
+    // Small words may be skipped, and each part of a hyphenated word gives its own letter.
+    Test.case('reads a definition with skipped small words and a hyphenated word', function() {
+        const text = 'The Bureau of Labor Statistics (BLS) and a ground-fault circuit interrupter (GFCI).';
+        Assert.equal([...findDefinedAcronyms(text)], ['BLS', 'GFCI']);
+        Assert.equal(findShoutedPassages(`${text} The BLS said a GFCI trips.`), []);
+    });
+
+    // A small word may give a letter too, and the comparison ignores case.
+    Test.case('reads a small word that gives a letter, and lowercase words', function() {
+        Assert.equal([...findDefinedAcronyms('the department of energy (DOE)')], ['DOE']);
+    });
+
+    // A definition wrapped across a comment's lines still counts.
+    Test.case('reads a definition wrapped across a comment gutter', function() {
+        Assert.equal([...findDefinedAcronyms(' * Retrieval Augmented\n * Generation (RAG) here')], ['RAG']);
+    });
+
+    // The letters must be the initials, so a near miss defines nothing and the bare use still shouts.
+    Test.case('refuses an acronym whose letters do not match the words', function() {
+        const text = 'Retrieval Augmented Search (RAG) is the method, and RAG cites them.';
+        Assert.equal([...findDefinedAcronyms(text)], []);
+        Assert.equal(findShoutedPassages(text)[0]?.tokens, ['RAG']);
+    });
+
+    // A plural already passes by its lowercase `s`, defined or not.
+    Test.case('passes a plural without a definition', function() {
+        Assert.equal(findShoutedPassages('Two RAGs answered.'), []);
+    });
+
+    // A possessive reads as the acronym itself, so it passes once defined and shouts before.
+    Test.case('passes a possessive once the acronym is defined', function() {
+        Assert.equal(findShoutedPassages("The RAG's answer was wrong.")[0]?.tokens, ['RAG']);
+        Assert.equal(findShoutedPassages("Retrieval Augmented Generation (RAG). The RAG's answer was wrong."), []);
+    });
+
+    // Code is not the writer's prose, so a definition inside backticks defines nothing.
+    Test.case('ignores a definition inside backticks', function() {
+        const text = 'See `Retrieval Augmented Generation (RAG)`, then RAG cites them.';
+        Assert.equal([...findDefinedAcronyms(text)], []);
+        Assert.equal(findShoutedPassages(text)[0]?.tokens, ['RAG']);
+    });
+
+    // A companion text's definitions count, the way a task's body defines for its title.
+    Test.case('passes an acronym a companion text defines', function() {
+        const companionDefinitions = findDefinedAcronyms('Retrieval Augmented Generation (RAG) does it.');
+        Assert.equal(findShoutedPassages('Ship the RAG index', companionDefinitions), []);
+        Assert.equal(findShoutedPassages('Ship the RAG index')[0]?.tokens, ['RAG']);
     });
 });
