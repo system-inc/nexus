@@ -17,6 +17,7 @@ import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvi
 import { TestEnvironment, TestTimeZone } from '@nexus/source/environment/environments/TestEnvironment';
 import { WebBrowserEnvironment } from '@nexus/source/environment/environments/WebBrowserEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
+import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
 import { Path } from '@nexus/source/file-system/Path';
 import {
     builtinImportsReachedFrom,
@@ -73,6 +74,7 @@ const webBrowserSafeModules: readonly ImportGraphRowInterface[] = [
     { name: 'File', module: 'source/file-system/File.ts' },
     { name: 'Directory', module: 'source/file-system/Directory.ts' },
     { name: 'the file system', module: 'source/file-system/FileSystem.ts' },
+    { name: "a web browser's file system", module: 'source/file-system/FileSystemWebBrowserAdapter.ts' },
     { name: 'HTTP', module: 'source/protocols/Http.ts' },
     { name: 'the log', module: 'source/log/Log.ts' },
     { name: 'Program', module: 'source/system/Program.ts' },
@@ -220,16 +222,37 @@ Test.group('Environment', function() {
         },
     );
 
-    Test.case("makes the WebBrowser environment's files when first asked, and answers the same ones after", function() {
+    Test.case("refuses the WebBrowser environment's file system until a page asks for one, saying how", function() {
         const hold = caseHold();
         hold.enter(WebBrowserEnvironment);
-        const answerFileSystem = function(): unknown {
+
+        Assert.throws(
+            function() {
+                hold.answer('FileSystem', function(overlay) {
+                    return overlay.fileSystem;
+                });
+            },
+            {
+                message:
+                    "FileSystem isn't in the WebBrowser environment until work asks for one: run it under " +
+                    "runWithFileSystem with FileSystemWebBrowserRoots.privateStorage(), the site's own files, or " +
+                    'FileSystemWebBrowserRoots.pickFolder(), a folder the person picks',
+            },
+        );
+    });
+
+    Test.case('answers the WebBrowser environment the file system a page asks for', function(testContext) {
+        const hold = caseHold();
+        hold.enter(WebBrowserEnvironment);
+        const fileSystem = testContext.fakeOf<FileSystemAdapterInterface>('FileSystem', {});
+
+        const answered = hold.runWith({ fileSystem }, function() {
             return hold.answer('FileSystem', function(overlay) {
                 return overlay.fileSystem;
             });
-        };
+        });
 
-        Assert.same(answerFileSystem(), answerFileSystem());
+        Assert.same(answered, fileSystem);
     });
 
     Test.case('refuses a capability when no environment is entered, naming the program and the fix', function() {

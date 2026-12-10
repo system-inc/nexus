@@ -1,7 +1,6 @@
 /*
  * A file system held in memory: fileSystemMemoryAdapter(seed) makes one, with the files seed names already written, for work
- * run against it with runWithFileSystem (see FileSystem.ts), as a test that must touch no disk does, and the shape a
- * browser's file system follows.
+ * run against it with runWithFileSystem (see FileSystem.ts), as a test that must touch no disk does.
  *
  * Each operation it supports answers as the machine's own disk does for the same call: the same success, and the same
  * failure kind, code and message, as NotFound with `ENOENT` for a path not there, NotDirectory with `ENOTDIR` for a

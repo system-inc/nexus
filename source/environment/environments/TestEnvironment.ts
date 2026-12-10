@@ -20,7 +20,8 @@ import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixed
 // every machine and in every season.
 export const TestTimeZone = 'UTC';
 
-export const TestEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
+export const TestEnvironment: EnvironmentInterface &
+    Required<Omit<EnvironmentInterface, 'posix' | 'capabilitiesAskedFor'>> = {
     ...NodeEnvironment,
     name: 'Test',
     timeZone: timeZoneFixedAdapter(TestTimeZone),

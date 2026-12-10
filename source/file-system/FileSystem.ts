@@ -4,11 +4,12 @@
  * a test can run its work against a scoped or in-memory file system, and the web against a browser one, without one
  * call site changing. Work runs against one with runWithFileSystem, which holds it through everything the work awaits;
  * outside every run the file system is the entered environment's (see environment/Environment.ts), FileSystemNativeAdapter in
- * Node's.
+ * Node's. A page's has none until it asks the browser for one and runs its work under it (FileSystemWebBrowserAdapter.ts).
  *
  * The implementations: FileSystemNativeAdapter (FileSystemNativeAdapter.ts), the machine's disk through node:fs; fileSystemMemoryAdapter
  * (FileSystemMemoryAdapter.ts), files and directories held in memory; fileSystemScopedAdapter (FileSystemScopedAdapter.ts), another file
- * system held to the directories a policy allows, the test's seal.
+ * system held to the directories a policy allows, the test's seal; fileSystemWebBrowserAdapter
+ * (FileSystemWebBrowserAdapter.ts), a web browser's own, the site's private storage or a folder the person picks.
  */
 
 // Dependencies - Nexus

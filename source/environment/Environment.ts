@@ -81,11 +81,16 @@ export interface EnvironmentInterface {
     readonly log?: LogAdapterInterface;
     // The configuration a world hands the code by name: a process's variables, a Worker's bindings, a page's none.
     readonly environmentVariables?: EnvironmentVariablesAdapterInterface;
+    /*
+     * The capabilities this world leaves out until work asks for one, by name, each with how work asks, which the
+     * refusal says in place of the general way: a page's file system, which it asks the browser for.
+     */
+    readonly capabilitiesAskedFor?: Readonly<Partial<Record<string, string>>>;
 }
 
-// What runWithEnvironment lays over the entered environment: any of its adapters, and never its name, which stays the
-// entered environment's.
-export type EnvironmentOverlayType = Partial<Omit<EnvironmentInterface, 'name'>>;
+// What runWithEnvironment lays over the entered environment: any of its adapters, and never its name or what it says
+// of the capabilities it leaves out, which stay the entered environment's.
+export type EnvironmentOverlayType = Partial<Omit<EnvironmentInterface, 'name' | 'capabilitiesAskedFor'>>;
 
 // How a capability reads its own adapter from an environment or an overlay, undefined when that one doesn't hold it.
 export type EnvironmentCapabilitySelectType<Interface> = (environment: EnvironmentOverlayType) => Interface | undefined;
@@ -162,9 +167,12 @@ export function environmentHold(): EnvironmentHoldInterface {
             if(entered !== undefined) {
                 const fromEntered = select(entered);
                 if(fromEntered === undefined) {
+                    const askedFor = entered.capabilitiesAskedFor?.[capability];
                     throw new Error(
-                        `${capability} isn't in the ${entered.name} environment; work that needs one is handed it with ` +
-                            `runWith${capability}`,
+                        askedFor === undefined
+                            ? `${capability} isn't in the ${entered.name} environment; work that needs one is handed ` +
+                                  `it with runWith${capability}`
+                            : `${capability} isn't in the ${entered.name} environment until work asks for one: ${askedFor}`,
                     );
                 }
                 return fromEntered;

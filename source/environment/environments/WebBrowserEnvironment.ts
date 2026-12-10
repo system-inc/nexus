@@ -1,9 +1,14 @@
 /*
  * The WebBrowser environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's
  * random, the zone of the person reading (TimeZoneWebBrowserAdapter.ts), the page's own fetch, the console for standard
- * output and error and for the log, files held in memory for as long as the page is open, and environment variables, of
- * which a page has none (EnvironmentVariablesWebBrowserAdapter.ts). A page's client root enters it as the page starts,
+ * output and error and for the log, and environment variables, of which a page has none
+ * (EnvironmentVariablesWebBrowserAdapter.ts). A page's client root enters it as the page starts,
  * `enterEnvironment(WebBrowserEnvironment)`.
+ *
+ * Files are a page's to ask for. The environment carries no file system, so the browser's file system's code enters
+ * only a bundle that imports it: a page that wants files runs its work under runWithFileSystem with
+ * FileSystemWebBrowserRoots.privateStorage() or pickFolder() (FileSystemWebBrowserAdapter.ts), and FileSystem asked
+ * outside such a run refuses, saying so.
  *
  * Every other capability is absent, since a page has none of them: no machine, process, process table, programs to run
  * or module system to hook, and no DNS, sockets, datagrams, HTTP/2 connection of its own or server. Asked for one, a
@@ -14,8 +19,6 @@
 // Dependencies - Nexus
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { EnvironmentVariablesWebBrowserAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesWebBrowserAdapter';
-import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
-import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { LogConsoleAdapter } from '@nexus/source/log/LogConsoleAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
@@ -23,9 +26,6 @@ import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-error
 import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-output/StandardOutputConsoleAdapter';
 import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 import { TimeZoneWebBrowserAdapter } from '@nexus/source/time/time-zone/TimeZoneWebBrowserAdapter';
-
-// The page's files, made the first time a capability asks for them.
-let pageFileSystem: FileSystemAdapterInterface | undefined;
 
 // Each adapter is read when asked rather than as this loads: a page bundle names this through
 // BuildWebBrowserEnvironment.ts, which loads it inside the cycle Environment.ts and the capabilities make, so a
@@ -56,10 +56,9 @@ export const WebBrowserEnvironment: EnvironmentInterface = {
     get environmentVariables() {
         return EnvironmentVariablesWebBrowserAdapter;
     },
-    // Made when first asked, once the page has entered this, rather than as this loads: a memory file system reads the
-    // clock in effect as it makes its root, and before the page enters an environment there is none to read.
-    get fileSystem(): FileSystemAdapterInterface {
-        pageFileSystem ??= fileSystemMemoryAdapter();
-        return pageFileSystem;
+    capabilitiesAskedFor: {
+        FileSystem:
+            "run it under runWithFileSystem with FileSystemWebBrowserRoots.privateStorage(), the site's own files, or " +
+            'FileSystemWebBrowserRoots.pickFolder(), a folder the person picks',
     },
 };

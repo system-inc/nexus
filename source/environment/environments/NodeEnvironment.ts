@@ -39,7 +39,8 @@ const hostIsPosix = process.platform !== 'win32';
  * BuildNodeEnvironment.ts loads this inside the cycle Environment.ts and the capabilities make, so a capability's
  * module may still be loading when this one does.
  */
-export const NodeEnvironment: EnvironmentInterface & Required<Omit<EnvironmentInterface, 'posix'>> = {
+export const NodeEnvironment: EnvironmentInterface &
+    Required<Omit<EnvironmentInterface, 'posix' | 'capabilitiesAskedFor'>> = {
     name: 'Node',
     get clock() {
         return ClockNativeAdapter;
