@@ -1,18 +1,25 @@
 /*
  * Holds the Process capability to this process's own answers, and to a stand-in's under runWithProcess.
  * Process.arguments and Process.scriptPath are held to what a child was started with, Process.exitWithError to what it
- * prints and where, and Process.replaceWith to the program the process becomes, each run in a child, so an exit or a
- * replacement ends the child alone.
+ * prints, where, and how the process ends, and Process.replaceWith to the program the process becomes, each run in a
+ * child, so an exit or a replacement ends the child alone; a refusal under test is thrown to the test.
  */
 
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
 import type { EnvironmentVariablesType } from '@nexus/source/environment/EnvironmentVariables';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { runWithLog } from '@nexus/source/log/Log';
+import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
 import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
+import { runWithStandardOutput } from '@nexus/source/system/StandardOutput';
+import { ProcessBugBoundaryInstallation } from '@nexus/source/system/process/ProcessBugBoundary';
+import { isProcessRefusal } from '@nexus/source/system/process/ProcessRefusal';
+import { standardOutputRecordingAdapter } from '@nexus/source/system/standard-output/StandardOutputRecordingAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 
 /*
@@ -448,5 +455,63 @@ Test.group('Process.exitWithError', function() {
         Assert.equal(run.exitCode, 1);
         Assert.equal(run.error, 'the command was refused\nUsage: refuse <name>\n');
         Assert.equal(run.output, 'the command was refused\n');
+    });
+
+    Test.case(
+        'ends a script outside a command line with the code given, after everything it wrote reaches the pipe',
+        function(testContext) {
+            const script = processScript(
+                testContext.temporaryDirectory(),
+                "for(let line = 0; line < 10_000; line += 1) console.log('line ' + String(line) + ' ' + 'x'.repeat(60));\n" +
+                    "Process.exitWithError('the script was refused', 3);\n" +
+                    "console.log('ran past the refusal');\n",
+            );
+
+            const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script], { acceptedExitCodes: [3] });
+
+            Assert.succeeded(result);
+            Assert.equal(result.exitCode, 3);
+            Assert.equal(result.standardError, 'the script was refused\n');
+            const lines = result.standardOutput.split('\n');
+            Assert.equal(lines.length, 10_002);
+            Assert.equal(lines.at(-3), `line 9999 ${'x'.repeat(60)}`);
+            Assert.equal(lines.at(-2), 'the script was refused');
+        },
+    );
+
+    Test.case('ends a script that refuses in a callback, with nothing written but the refusal', function(testContext) {
+        const script = processScript(
+            testContext.temporaryDirectory(),
+            "setTimeout(function() { Process.exitWithError('refused in a timer', 4); }, 10);\n" +
+                "setTimeout(function() { console.log('a later timer ran'); }, 5_000);\n",
+        );
+
+        const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script], { acceptedExitCodes: [4] });
+
+        Assert.succeeded(result);
+        Assert.equal(result.exitCode, 4);
+        Assert.equal(result.standardError, 'refused in a timer\n');
+        Assert.equal(result.standardOutput, 'refused in a timer\n');
+    });
+
+    Test.case('throws the refusal to a test, which owns what goes uncaught', function() {
+        const logged: unknown[] = [];
+        const log = logRecordingAdapter(function(level, values) {
+            logged.push(level, ...values);
+        });
+        const quiet = standardOutputRecordingAdapter(noOperation);
+
+        const thrown = Assert.throws(function() {
+            runWithLog(log, function() {
+                runWithStandardOutput(quiet, function() {
+                    Process.exitWithError('refused under test', 2);
+                });
+            });
+        });
+
+        Assert.equal(logged, ['Error', 'refused under test']);
+        Assert.true(isProcessRefusal(thrown));
+        Assert.equal(thrown.exitCode, 2);
+        Assert.false(ProcessBugBoundaryInstallation.installed());
     });
 });

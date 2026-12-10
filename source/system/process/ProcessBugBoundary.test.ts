@@ -1,7 +1,8 @@
 /*
  * Checks the bug boundary: a bug reported with its stack and ended with BugExitCode, a failure in its own words and
- * ended with FailureExitCode, only the first uncaught value ending the process, and the boundary let go leaving
- * nothing listening. Every case hands its own events, writer and ending, so none listens on or ends this process.
+ * ended with FailureExitCode, a refusal ended with its own code and printed no more, only the first uncaught value
+ * ending the process, the boundary let go leaving nothing listening, and its installation installing once and never
+ * in the test environment. Every case hands its own events, writer and ending, so none listens on or ends this process.
  */
 
 // Dependencies - Nexus
@@ -12,8 +13,10 @@ import {
     BugExitCode,
     FailureExitCode,
     installProcessBugBoundary,
+    processBugBoundaryInstallation,
     unhandledReport,
 } from '@nexus/source/system/process/ProcessBugBoundary';
+import { ProcessRefusalError } from '@nexus/source/system/process/ProcessRefusal';
 import { Test } from '@nexus/source/testing/Test';
 
 // Events of a test's own, which it emits by hand.
@@ -71,6 +74,14 @@ Test.group('unhandledReport', function() {
             Assert.equal(unhandledReport(row.thrown), { kind: 'Failure', text: row.text, exitCode: FailureExitCode });
         },
     );
+
+    Test.case('reports a refusal with its own message and exit code', function() {
+        Assert.equal(unhandledReport(new ProcessRefusalError('the flag --days takes a number', 2)), {
+            kind: 'Refusal',
+            text: 'the flag --days takes a number',
+            exitCode: 2,
+        });
+    });
 });
 
 Test.group('installProcessBugBoundary', function() {
@@ -102,6 +113,32 @@ Test.group('installProcessBugBoundary', function() {
         },
     );
 
+    Test.case(
+        'ends a refusal with its own code, writing nothing, since its message is already written',
+        function(testContext) {
+            const events = fakeEvents();
+            const written: string[] = [];
+            const endings: number[] = [];
+            const release = installProcessBugBoundary({
+                events,
+                write: function(text) {
+                    written.push(text);
+                },
+                end: async function(exitCode) {
+                    endings.push(exitCode);
+                },
+            });
+            testContext.afterTest(function() {
+                release();
+            });
+
+            events.emit(new ProcessRefusalError('the flag --days takes a number', 2));
+
+            Assert.equal(written, []);
+            Assert.equal(endings, [2]);
+        },
+    );
+
     Test.case('listens on nothing once it is let go', function() {
         const events = fakeEvents();
 
@@ -118,5 +155,39 @@ Test.group('installProcessBugBoundary', function() {
         release();
 
         Assert.equal(events.listening(), 0);
+    });
+});
+
+Test.group('processBugBoundaryInstallation', function() {
+    Test.case('installs once, however many times it is asked', function() {
+        let installs = 0;
+        const installation = processBugBoundaryInstallation({
+            install: function() {
+                installs += 1;
+            },
+            testRunnerOwnsUncaught: function() {
+                return false;
+            },
+        });
+
+        installation.installOnce();
+        installation.installOnce();
+
+        Assert.equal(installs, 1);
+        Assert.true(installation.installed());
+    });
+
+    Test.case('installs nothing where the test runner owns what goes uncaught', function() {
+        let installs = 0;
+        const installation = processBugBoundaryInstallation({
+            install: function() {
+                installs += 1;
+            },
+        });
+
+        installation.installOnce();
+
+        Assert.equal(installs, 0);
+        Assert.false(installation.installed());
     });
 });

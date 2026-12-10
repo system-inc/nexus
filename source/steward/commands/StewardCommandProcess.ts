@@ -110,20 +110,10 @@ export function fromProcess(): StewardEnvironmentInterface {
     };
 }
 
-// Runs the standard command the process's command line names, then exits with its code once everything written has
-// reached the streams, so a runner reads the steward's own exit code and the whole report. A step still running past
-// the command's deadline is left behind: the process exits rather than waiting on it.
+// Runs the standard command the process's command line names, then ends the process with its code through Process.end,
+// which flushes everything written to the streams first, so a runner reads the steward's own exit code and the whole
+// report. A step still running past the command's deadline is left behind: the process ends rather than waiting on it.
 export async function main(project: ProjectInterface): Promise<void> {
     const code = await stewardCommandRun(project, Process.arguments(), fromProcess());
-    await new Promise<void>(function(resolve) {
-        process.stdout.write('', function() {
-            resolve();
-        });
-    });
-    await new Promise<void>(function(resolve) {
-        process.stderr.write('', function() {
-            resolve();
-        });
-    });
-    process.exit(code);
+    return Process.end(code);
 }

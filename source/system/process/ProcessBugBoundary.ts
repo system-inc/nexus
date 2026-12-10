@@ -7,20 +7,29 @@
  *
  * FailureExitCode is 1, what Node exits with for anything uncaught, so a failure ends as it always has. BugExitCode is
  * 70, the code the BSD sysexits list gives an internal software error (`EX_SOFTWARE`).
+ *
+ * A refusal (ProcessRefusal.ts), the program saying no once it has written why, is neither: it prints nothing more,
+ * since its message is already written, and the process ends with the refusal's own code. Process.exitWithError holds
+ * the process to the boundary before it throws one, so a script that refuses outside a command line ends the same.
  */
 
 // Dependencies - Nexus
+import { enteredEnvironment } from '@nexus/source/environment/Environment';
 import { isBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Process } from '@nexus/source/system/Process';
+import { isProcessRefusal } from '@nexus/source/system/process/ProcessRefusal';
 
 export const FailureExitCode = 1;
 export const BugExitCode = 70;
 
 // Which kind of thing went uncaught.
-export type UnhandledKindType = 'Bug' | 'Failure';
+export type UnhandledKindType = 'Bug' | 'Failure' | 'Refusal';
 
-// What the boundary says of one uncaught value: its kind, the text it prints, and the code the process ends with.
+/*
+ * What the boundary says of one uncaught value: its kind, the text it prints, and the code the process ends with. A
+ * refusal's text is its message, which the refusal wrote before it was thrown, so a boundary prints it for no refusal.
+ */
 export interface UnhandledReportInterface {
     readonly kind: UnhandledKindType;
     readonly text: string;
@@ -29,6 +38,9 @@ export interface UnhandledReportInterface {
 
 // What the boundary says of a value nothing caught.
 export function unhandledReport(thrown: unknown): UnhandledReportInterface {
+    if(isProcessRefusal(thrown)) {
+        return { kind: 'Refusal', text: thrown.message, exitCode: thrown.exitCode };
+    }
     if(isBug(thrown) && Error.isError(thrown)) {
         return {
             kind: 'Bug',
@@ -62,8 +74,9 @@ function writeToStandardError(text: string): void {
 
 /*
  * Holds this process to the boundary: every uncaught error or rejection is reported and ends the process, through
- * Process.end, with the code its kind says. Only the first ends it; one that comes while the process is ending is
- * reported and goes no further. Answers a function that lets the boundary go, for a test.
+ * Process.end, with the code its kind says, a refusal ending it with its own code and printing nothing more. Only the
+ * first ends it; one that comes while the process is ending is reported and goes no further. Answers a function that
+ * lets the boundary go, for a test.
  */
 export function installProcessBugBoundary(options: ProcessBugBoundaryOptionsInterface = {}): () => void {
     const events = options.events ?? process;
@@ -76,7 +89,9 @@ export function installProcessBugBoundary(options: ProcessBugBoundaryOptionsInte
     let ending = false;
     const heard = function(thrown: unknown): void {
         const report = unhandledReport(thrown);
-        write(report.text);
+        if(report.kind !== 'Refusal') {
+            write(report.text);
+        }
         if(ending) {
             return;
         }
@@ -90,3 +105,56 @@ export function installProcessBugBoundary(options: ProcessBugBoundaryOptionsInte
         events.off('unhandledRejection', heard);
     };
 }
+
+// Whether a process is held to the boundary: installed once, by whatever first says the process runs as a program.
+export interface ProcessBugBoundaryInstallationInterface {
+    // Installs the boundary, unless it is installed already or the test runner owns what goes uncaught.
+    readonly installOnce: () => void;
+    // Whether this installation has installed it.
+    readonly installed: () => boolean;
+}
+
+export interface ProcessBugBoundaryInstallationOptionsInterface {
+    // What installs it, installProcessBugBoundary with its defaults unless a test hands its own.
+    readonly install?: () => void;
+    // Whether the test runner owns what goes uncaught, true in the test environment unless a test hands its own.
+    readonly testRunnerOwnsUncaught?: () => boolean;
+}
+
+// Whether the process runs in the test environment, where the test runner reports what goes uncaught as a test's
+// failure, and a refusal a test reaches is thrown to the test.
+function inTestEnvironment(): boolean {
+    return enteredEnvironment()?.name === 'Test';
+}
+
+// An installation of its own: the process keeps one, ProcessBugBoundaryInstallation, and a test makes another.
+export function processBugBoundaryInstallation(
+    options: ProcessBugBoundaryInstallationOptionsInterface = {},
+): ProcessBugBoundaryInstallationInterface {
+    const install =
+        options.install ??
+        function(): void {
+            // Installed for the life of the process, so the function that would let the boundary go is never needed.
+            installProcessBugBoundary();
+        };
+    const testRunnerOwnsUncaught = options.testRunnerOwnsUncaught ?? inTestEnvironment;
+    let installed = false;
+    return {
+        installOnce: function() {
+            if(installed || testRunnerOwnsUncaught()) {
+                return;
+            }
+            installed = true;
+            install();
+        },
+        installed: function() {
+            return installed;
+        },
+    };
+}
+
+/*
+ * This process's installation, which runCommandLineInterface (CommandLineInterface.ts) and Process.exitWithError both
+ * install through, so a command line that refuses is held to the boundary once.
+ */
+export const ProcessBugBoundaryInstallation = processBugBoundaryInstallation();

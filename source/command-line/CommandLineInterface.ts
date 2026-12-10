@@ -17,7 +17,8 @@ import { Process } from '@nexus/source/system/Process';
 import { StandardError } from '@nexus/source/system/StandardError';
 import { StandardOutput } from '@nexus/source/system/StandardOutput';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
-import { installProcessBugBoundary, unhandledReport } from '@nexus/source/system/process/ProcessBugBoundary';
+import { ProcessBugBoundaryInstallation, unhandledReport } from '@nexus/source/system/process/ProcessBugBoundary';
+import { ProcessRefusalError } from '@nexus/source/system/process/ProcessRefusal';
 import { armProcessStopSignalsForHeldChildren } from '@nexus/source/system/process/ProcessStopSignals';
 import { StopWatch } from '@nexus/source/time/StopWatch';
 
@@ -79,7 +80,9 @@ export const CommandPathSeparator = ' ';
 /*
  * What a CLI reads its arguments from, writes to and ends the process with. The process's own unless a test passes a
  * stand-in, so a test can run a CLI and read what it printed without patching the console or process.exit. The
- * process's own reads the arguments of the process in effect, so a CLI run under runWithProcess reads the stand-in's.
+ * process's own reads the arguments of the process in effect, so a CLI run under runWithProcess reads the stand-in's,
+ * and ends the process by a refusal (system/process/ProcessRefusal.ts), which runCommandLineInterface ends through
+ * Process.end, since the CLI has written why before it calls exit.
  */
 export interface CommandLineInterfaceSystemInterface {
     // The arguments after the program and the script, as Process.arguments answers them.
@@ -102,7 +105,7 @@ export const ProcessCommandLineInterfaceSystem: CommandLineInterfaceSystemInterf
         Log.error(text);
     },
     exit: function(code) {
-        process.exit(code);
+        throw new ProcessRefusalError(`the command line ended with exit code ${String(code)}`, code);
     },
 };
 
@@ -324,10 +327,10 @@ export abstract class CommandLineInterface {
      * Arm the success/failure footer for a command that declares a glyph, unless this run prints its
      * own (printsItsOwnFooter).
      *
-     * This hangs on process 'exit' rather than wrapping the await, because a command that calls
-     * process.exit() itself (which several do, to propagate a child process's status) never returns
-     * to the dispatcher. The exit hook fires either way, so the footer cannot be skipped by the
-     * very failures it exists to report.
+     * This hangs on process 'exit' rather than wrapping the await, because a command that ends the
+     * process itself (which several do, to propagate a child process's status) never returns to the
+     * dispatcher. The exit hook fires either way, so the footer cannot be skipped by the very
+     * failures it exists to report.
      */
     protected startExitFooter(command: CommandLineInterfaceCommandInterface): void {
         if(!command.successGlyph || command.printsItsOwnFooter?.()) {
@@ -571,8 +574,9 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
  * Runs the command line when the module calling this, named by its `import.meta.url`, is the program the process was
  * started to run, inside the bug boundary (system/process/ProcessBugBoundary.ts). A command that fails, the world
  * saying no, prints `Error: ` and its message and exits 1; one that hits a bug prints the bug with its stack and exits
- * BugExitCode, 70, so whoever ran it tells the two apart; and an error or rejection nothing caught anywhere else in the
- * process ends it the same way. Either way the process ends through Process.end, which stops the children it holds
+ * BugExitCode, 70, so whoever ran it tells the two apart; one that refuses, through Process.exitWithError, has printed
+ * why and exits with the refusal's code; and an error or rejection nothing caught anywhere else in the process ends it
+ * the same way. Either way the process ends through Process.end, which stops the children it holds
  * and flushes its output first. Once it holds a child, `SIGINT` and `SIGTERM` end it through Process.end too
  * (system/process/ProcessStopSignals.ts), so a stopped command never leaves its children running. A command that
  * finishes or fails while a stop is under way leaves the ending to the stop, so the process ends once, with 130 or
@@ -587,7 +591,7 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
     // A command prints and then often exits; blocking stdout and stderr is what lets process.exit
     // deliver everything printed before it through a pipe. See StandardStreams.
     blockStandardStreams();
-    installProcessBugBoundary();
+    ProcessBugBoundaryInstallation.installOnce();
     // A command that starts a child answers Ctrl-C by stopping it; one that starts none keeps Node's instant ending.
     armProcessStopSignalsForHeldChildren();
     void commandLineInterface.run().then(
@@ -598,6 +602,11 @@ export function runCommandLineInterface(commandLineInterface: CommandLineInterfa
         function(error: unknown) {
             const report = unhandledReport(error);
             const stopping = Process.stopping();
+            // A refusal wrote its message before it was thrown, so it ends the process with its own code, printing
+            // nothing more.
+            if(report.kind === 'Refusal') {
+                return stopping ?? Process.end(report.exitCode);
+            }
             if(stopping !== undefined) {
                 Log.error(report.text);
                 return stopping;

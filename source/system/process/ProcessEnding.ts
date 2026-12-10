@@ -18,7 +18,7 @@
  */
 
 // Dependencies - Nexus
-import { currentProcess } from '@nexus/source/system/Process';
+import { exitProcessInEffect } from '@nexus/source/system/Process';
 import { Clock } from '@nexus/source/time/Clock';
 
 // What the ending is handed to stop one child: the stop Program made for it.
@@ -165,5 +165,5 @@ export async function endProcess(exitCode: number, options: ProcessEndingOptions
         options.exit(exitCode);
         return;
     }
-    currentProcess().exit(exitCode);
+    exitProcessInEffect(exitCode);
 }

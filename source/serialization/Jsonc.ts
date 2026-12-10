@@ -93,8 +93,7 @@ function overwriteJsoncSyntax(text: string): string | undefined {
  * @example
  * const decodeOutcome = decodeJsonc(content, 'ProjectSecrets.jsonc');
  * if(decodeOutcome.outcome === 'Invalid') {
- *     console.error(decodeOutcome.message);
- *     process.exit(1);
+ *     Process.exitWithError(decodeOutcome.message);
  * }
  * return decodeOutcome.value;
  */

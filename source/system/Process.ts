@@ -10,9 +10,10 @@
  * would end the process, or ask after one, against a process of its own making.
  *
  * What is the same in every world lives here: the ending (process/ProcessEnding.ts) stops the children the process
- * holds and flushes its output before it exits, and the stop signals (process/ProcessStopSignals.ts) run the stop hooks
- * before it ends. Only the raw exit is the adapter's. Those two files import Process, so its members call into them
- * only when called, never as this module loads, and either side can load first.
+ * holds and flushes its output before it exits, the stop signals (process/ProcessStopSignals.ts) run the stop hooks
+ * before it ends, and a refusal (process/ProcessRefusal.ts) ends it through the bug boundary
+ * (process/ProcessBugBoundary.ts). Only the raw exit is the adapter's. Those files import Process, so its members call
+ * into them only when called, never as this module loads, and either side can load first.
  */
 
 // Dependencies - Nexus
@@ -23,8 +24,10 @@ import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Log } from '@nexus/source/log/Log';
 import { StandardOutput } from '@nexus/source/system/StandardOutput';
+import { ProcessBugBoundaryInstallation } from '@nexus/source/system/process/ProcessBugBoundary';
 import type { ProcessEndingOptionsInterface } from '@nexus/source/system/process/ProcessEnding';
 import { endProcess } from '@nexus/source/system/process/ProcessEnding';
+import { ProcessRefusalError } from '@nexus/source/system/process/ProcessRefusal';
 import type {
     ProcessStopHookType,
     ProcessStopSignalsInstallationInterface,
@@ -108,6 +111,15 @@ export function currentProcess(): ProcessAdapterInterface {
     return processes.currentAdapter();
 }
 
+/*
+ * Ends the process in effect with exitCode at once, nothing stopped or flushed first; it does not return. The raw exit
+ * is reached here, in the capability's own module, and only the ending (process/ProcessEnding.ts) calls this, once it
+ * has stopped the children and flushed the output. Code ends the process through Process.end.
+ */
+export function exitProcessInEffect(exitCode: number): never {
+    return currentProcess().exit(exitCode);
+}
+
 // Runs work, and everything it awaits or schedules, as standIn, answering what work answers. Named apart from the
 // global `process`, which standIn stands in for.
 export function runWithProcess<Result>(standIn: ProcessAdapterInterface, work: () => Result): Result {
@@ -136,8 +148,12 @@ function standardStreamsShareDestination(): boolean {
 }
 
 /**
- * Prints the message to stderr in full, then exits with status 1. Never call this for a recoverable
- * condition; it does not return.
+ * Prints the message to stderr in full, then ends the process with exitCode, 1 unless given: a refusal, never for a
+ * recoverable condition. It does not return. It throws a refusal (process/ProcessRefusal.ts), so no code after it runs,
+ * and the boundary the refusal reaches ends the process through Process.end, which stops the children it holds and
+ * flushes what was written: a command line's own, or the bug boundary, which it holds the process to first, so a
+ * script that refuses outside a command line ends the same way. A catch around code that may refuse hands the refusal
+ * on (rethrowIfRefusal). In the test environment the refusal is thrown to the test.
  *
  * stderr alone is not enough. People pipe constantly (`| tail`, `| head`, `| grep`), a pipe carries
  * only stdout, and a hard failure then presents as clean green silence, the most reassuring answer a
@@ -146,12 +162,13 @@ function standardStreamsShareDestination(): boolean {
  * Where stderr already reaches the same place, a terminal or one file or pipe both streams are joined
  * to (`2>&1`, an agent's shell), the mirror would print the line twice, so it is left out.
  */
-function exitProcessWithError(message: string): never {
+function exitProcessWithError(message: string, exitCode = 1): never {
     Log.error(message);
     if(!StandardOutput.isTerminal() && !standardStreamsShareDestination()) {
         StandardOutput.writeValues(message.split('\n')[0]);
     }
-    return currentProcess().exit(1);
+    ProcessBugBoundaryInstallation.installOnce();
+    throw new ProcessRefusalError(message, exitCode);
 }
 
 /**

@@ -245,7 +245,8 @@ Test.group('declaredCommand', function() {
 
 /*
  * Writes a command line's file, as every ahra integration is written: a class whose command check prints that it ran,
- * fail fails as the world says no, and break hits a bug, handed to runCommandLineInterface as the file loads. Its
+ * fail fails as the world says no, break hits a bug, and refuse refuses with exit code 2 after printing a line,
+ * handed to runCommandLineInterface as the file loads. Its
  * stopped commands start a stop first, by a signal of their own handed to the stop signals, whose one hook takes a
  * tenth of a second: stopped-check then prints that it ran, and stopped-fail fails as the work answering the stop
  * would. Beside it, a script that only imports it.
@@ -280,6 +281,7 @@ function commandLineScripts(directory: string): { readonly commandLine: string; 
                 "        check: { description: 'prints that it ran', run() { console.log('ran'); } },\n" +
                 "        fail: { description: 'fails', async run() { throw new Error('the server did not answer'); } },\n" +
                 "        break: { description: 'hits a bug', async run() { throw new TypeError('no name on undefined'); } },\n" +
+                "        refuse: { description: 'refuses', run() { console.log('checked'); Process.exitWithError('refused: --days takes a number', 2); console.log('ran past'); } },\n" +
                 "        'stopped-check': { description: 'prints that it ran as it stops', run() { startStop(); console.log('ran'); } },\n" +
                 "        'stopped-fail': { description: 'fails as it stops', async run() { startStop(); throw new Error('interrupted, and every hub let go'); } },\n" +
                 '    };\n' +
@@ -297,9 +299,14 @@ function runNode(nodeArguments: readonly string[]): {
     readonly error: string;
     readonly exitCode: number | null;
 } {
-    // A failure exits 1, a bug 70 and an interrupt 130, each a way the command line is meant to end.
+    /*
+     * A failure exits 1, a refusal 2, a bug 70 and an interrupt 130, each a way the command line is meant to end. The
+     * probe names itself from its title, so a COMMAND_LINE_INTERFACE_IDENTIFIER the run inherits (ahra's commit gate
+     * sets one) is taken away from it.
+     */
     const result = Program.run(Process.runtimePath(), ['--import', 'tsx', ...nodeArguments], {
-        acceptedExitCodes: [0, 1, 70, 130],
+        acceptedExitCodes: [0, 1, 2, 70, 130],
+        environmentChanges: { COMMAND_LINE_INTERFACE_IDENTIFIER: undefined },
     });
     Assert.succeeded(result);
     return { output: result.standardOutput, error: result.standardError, exitCode: result.exitCode };
@@ -332,6 +339,29 @@ Test.group('runCommandLineInterface', function() {
             error: 'Error: the server did not answer\n',
             exitCode: 1,
         });
+    });
+
+    Test.case(
+        'ends a command that refuses with its code, its message printed once and nothing after it run',
+        function(testContext) {
+            const scripts = commandLineScripts(testContext.temporaryDirectory());
+
+            Assert.equal(runNode([scripts.commandLine, 'refuse']), {
+                output: 'checked\nrefused: --days takes a number\n',
+                error: 'refused: --days takes a number\n',
+                exitCode: 2,
+            });
+        },
+    );
+
+    Test.case('ends an unknown command with exit code 1, after naming it and printing the help', function(testContext) {
+        const scripts = commandLineScripts(testContext.temporaryDirectory());
+
+        const ran = runNode([scripts.commandLine, 'no-such-command']);
+
+        Assert.equal(ran.exitCode, 1);
+        Assert.equal(ran.error, 'Unknown command: no-such-command\n');
+        Assert.contains(ran.output, 'Usage: probe <command> [...arguments]');
     });
 
     Test.case('ends a command that hits a bug with its stack and exit code 70', function(testContext) {
