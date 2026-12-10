@@ -6,6 +6,7 @@ import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousCont
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
+import { ClockNativeAdapter } from '@nexus/source/time/clock/ClockNativeAdapter';
 
 // Waits a turn of the timers, so what comes after runs in a callback the run didn't call itself.
 async function nextTimer(): Promise<void> {
@@ -49,8 +50,8 @@ Test.group('AsynchronousContext', function() {
             await nextTimer();
             seen.push(context.get());
             await new Promise<void>(function(resolve) {
-                // cohere-disable-next-line nexus/correctness-require-clock -- the platform's own timer is what this case proves the context survives, which no clock's schedule stands in for
-                setTimeout(function() {
+                // The platform's own timer, never a clock in effect, since surviving it is what the case proves.
+                ClockNativeAdapter.schedule(function() {
                     seen.push(context.get());
                     resolve();
                 }, 1);

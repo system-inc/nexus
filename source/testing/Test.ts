@@ -55,6 +55,7 @@ import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeA
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { currentProcess, Process } from '@nexus/source/system/Process';
+import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 import { ClockManualAdapter } from '@nexus/source/testing/ClockManualAdapter';
 import { RandomTestAdapter } from '@nexus/source/testing/RandomTestAdapter';
 import { TestBenchmark } from '@nexus/source/testing/TestBenchmark';
@@ -83,6 +84,10 @@ export interface TestCaseOptionsInterface {
     readonly manualClock?: boolean;
 }
 
+/*
+ * The runner's own settings, each read from the machine's own process, the one the runner was started in, never a
+ * stand-in a case runs under, which can't change how the run was started.
+ */
 // The variable a runner sets to replay a run's randomness: every case's seed follows from it and the case's path.
 const randomSeedVariable = 'NEXUS_TEST_RANDOM_SEED';
 // The variable a runner sets, as its --update, for golden files to be written rather than compared.
@@ -149,8 +154,7 @@ export class TestContext {
         }
         const path = this.testFilePath(`${name}.golden`, 'golden');
         const text = typeof value === 'string' ? value : `${encodeJson(value, undefined, 4)}\n`;
-        // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
-        if(process.env[updateGoldenVariable] === '1') {
+        if(ProcessNativeAdapter.environmentVariables()[updateGoldenVariable] === '1') {
             requireSuccessOutcome(File.write(path, text, { createDirectories: true }));
             goldenWrites.add(requireSuccessOutcome(File.realPath(path)).realPath);
             goldenWrites.add(requireSuccessOutcome(File.realPath(Path.directory(path))).realPath);
@@ -336,8 +340,7 @@ const concurrentCaseLimit = Machine.processorCount();
 
 // The run's seed: the runner's when it gives one, else drawn once for the process and said with any failure it led to.
 function runRandomSeed(): number {
-    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
-    const given = process.env[randomSeedVariable];
+    const given = ProcessNativeAdapter.environmentVariables()[randomSeedVariable];
     if(given === undefined) {
         // From the platform's source, never a random in effect, so no run this module loads inside can fix the seed.
         return Random.integerBelow(0x1_0000_0000, RandomNativeAdapter.fillWords);
@@ -377,8 +380,7 @@ const runningTest = new AsynchronousContext<RunningTestInterface>();
  * touched.
  */
 installTestTripwires({
-    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
-    mode: testTripwiresMode(process.env[TestTripwiresVariable]),
+    mode: testTripwiresMode(ProcessNativeAdapter.environmentVariables()[TestTripwiresVariable]),
     runningCase: function() {
         return runningTest.get()?.name;
     },
@@ -670,8 +672,7 @@ function caseFileSystemPolicy(
 ): FileSystemPolicyInterface {
     const projectRoot = projectRootOf(testFile);
     const goldenFolders =
-        // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
-        process.env[updateGoldenVariable] === '1' && testFile !== undefined
+        ProcessNativeAdapter.environmentVariables()[updateGoldenVariable] === '1' && testFile !== undefined
             ? [Path.join(Path.directory(testFile), 'tests')]
             : [];
     return {
@@ -911,29 +912,31 @@ function caughtAssertionFailure(failure: AssertionError): AssertionError {
     return said;
 }
 
-// Puts the environment back as it was when a case began, and answers what the case changed, in words. A change made
-// through setEnvironmentVariable is already undone by now, so whatever is left the case changed some other way.
-/* cohere-disable nexus/correctness-require-environment-variable -- the seal judges and restores the real process's environment, which a case's stand-in process can't talk it out of */
+/*
+ * Puts the environment back as it was when a case began, and answers what the case changed, in words. A change made
+ * through setEnvironmentVariable is already undone by now, so whatever is left the case changed some other way. It
+ * judges and restores the machine's own process, never a stand-in the case ran under, which could talk the seal out of
+ * a change.
+ */
 function putEnvironmentBack(before: ReadonlyMap<string, string | undefined>): string[] {
     const changes: string[] = [];
-    for(const name of new Set([...Object.keys(process.env), ...before.keys()])) {
-        const now = process.env[name];
+    const environment = ProcessNativeAdapter.environmentVariables();
+    for(const name of new Set([...Object.keys(environment), ...before.keys()])) {
+        const now = environment[name];
         const began = before.get(name);
         if(now === began) {
             continue;
         }
         if(began === undefined) {
             changes.push(`set the environment variable ${name}`);
-            Reflect.deleteProperty(process.env, name);
         }
         else {
             changes.push(`${now === undefined ? 'removed' : 'changed'} the environment variable ${name}`);
-            process.env[name] = began;
         }
+        ProcessNativeAdapter.setEnvironmentVariable(name, began);
     }
     return changes;
 }
-/* cohere-enable nexus/correctness-require-environment-variable -- the restore above ends here */
 
 // An error that says one more line after its message, its stack kept, or the error itself when there is no line.
 function withLine(error: Error, line: string | undefined): Error {
@@ -1003,8 +1006,8 @@ function registerCase(
                 );
             }
             const { running, testContext } = registered.caseRun(nodeTestContext);
-            // cohere-disable-next-line nexus/correctness-require-environment-variable -- the seal judges the real process's environment, which a case's stand-in process can't talk it out of
-            const environmentBefore = new Map(Object.entries(process.env));
+            // The machine's own process, as putEnvironmentBack judges it.
+            const environmentBefore = new Map(Object.entries(ProcessNativeAdapter.environmentVariables()));
             let bodyFailed = false;
             let bodyError: unknown;
             try {
@@ -1241,8 +1244,7 @@ function benchmark(name: string, body: TestBenchmarkBodyType): void {
     if(name.trim() === '' || name.endsWith('.')) {
         throw new Error(`Test.benchmark('${name}') is named by what it times, not empty and with no period at its end`);
     }
-    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the runner's own settings come from the process it was started in, which a case's stand-in process can't change
-    const timing = process.env[benchmarkVariable] === '1';
+    const timing = ProcessNativeAdapter.environmentVariables()[benchmarkVariable] === '1';
     testsRegistered++;
     fileSeal().testsRegistered++;
     registerCase(

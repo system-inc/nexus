@@ -20,6 +20,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { byEntryName } from '@nexus/source/file-system/PortableFileOperations';
 import { NativeFile } from '@nexus/source/file-system/native/NativeFile';
 import { Machine } from '@nexus/source/system/Machine';
+import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 
 // The kind of what a directory entry is.
 function kindOfEntry(entry: NodeFileSystem.Dirent): FileKindType {
@@ -173,15 +174,18 @@ export const NativeDirectory: FileSystemDirectoryInterface = {
                     entries: listSkipping(path, new Set(options.skipDirectoriesNamed)).sort(byEntryName),
                 };
             }
-            // cohere-disable-next-line nexus/correctness-require-working-directory -- node:fs resolves a relative path against the machine's own working directory, so the root it lists from is read from the same place
-            const root = recursive && path !== '' ? Path.absolute(path, process.cwd()) : path;
+            // node:fs resolves a relative path against the machine's own working directory, so the root is read there too.
+            const root = recursive && path !== '' ? Path.absolute(path, ProcessNativeAdapter.workingDirectory()) : path;
             const entries = NodeFileSystem.readdirSync(path, { withFileTypes: true, recursive }).map(
                 function(entry): DirectoryEntryInterface {
                     return {
                         name: recursive
                             ? Path.relative(
-                                  // cohere-disable-next-line nexus/correctness-require-working-directory -- node:fs answered this entry's parent against the machine's own working directory
-                                  Path.absolute(Path.join(entry.parentPath, entry.name), process.cwd()),
+                                  // node:fs answered this entry's parent against the same working directory.
+                                  Path.absolute(
+                                      Path.join(entry.parentPath, entry.name),
+                                      ProcessNativeAdapter.workingDirectory(),
+                                  ),
                                   root,
                               )
                             : entry.name,

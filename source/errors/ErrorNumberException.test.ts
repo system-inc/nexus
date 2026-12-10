@@ -1,6 +1,7 @@
 // Holds isFileNotFoundError to the error a system call throws for a missing path and to nothing else, and
-// errorCauseWithoutPath to the cause Node writes with its code and path taken off. The real error comes from
-// process.chdir, which throws Node's own system error for a directory that isn't there, as File never throws one.
+// errorCauseWithoutPath to the cause Node writes with its code and path taken off. The real error comes from the
+// machine's own process changing its working directory, which throws Node's own system error for a directory that isn't
+// there, as File never throws one.
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
@@ -12,6 +13,7 @@ import {
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Path } from '@nexus/source/file-system/Path';
 import { Machine } from '@nexus/source/system/Machine';
+import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
 // The directory a change below is refused on, under a directory that isn't there.
@@ -23,8 +25,7 @@ const missingPath = Path.join(
 
 // Changes the working directory to one that isn't there, which Node refuses with its own system error.
 function changeToMissingDirectory(): void {
-    // cohere-disable-next-line nexus/correctness-require-working-directory -- Node's own system error for a missing directory is what these cases judge, and only the real process throws it
-    process.chdir(missingPath);
+    ProcessNativeAdapter.changeWorkingDirectory(missingPath);
 }
 
 // What a call threw, or undefined when it threw nothing.

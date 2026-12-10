@@ -9,6 +9,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
+import { ProcessNativeAdapter } from '@nexus/source/system/process/ProcessNativeAdapter';
 
 // What the process held when the file began.
 export interface TestSealSnapshotInterface {
@@ -37,9 +38,9 @@ function resourceCounts(): Map<string, number> {
     return counts;
 }
 
+// The machine's own process's environment, never a stand-in a test runs under, which could talk the seal out of a leak.
 function environmentEntries(): Map<string, string | undefined> {
-    // cohere-disable-next-line nexus/correctness-require-environment-variable -- the seal judges the real process's environment, which a test's stand-in process can't talk it out of
-    return new Map(Object.entries(process.env));
+    return new Map(Object.entries(ProcessNativeAdapter.environmentVariables()));
 }
 
 // Every path under directory, relative to it with forward slashes, walking into no node_modules and no .git.
