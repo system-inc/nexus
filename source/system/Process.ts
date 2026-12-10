@@ -42,7 +42,7 @@ const processes = defineCapability<ProcessAdapterInterface>('Process', function(
 
 // The process this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentProcess(): ProcessAdapterInterface {
-    return processes.current();
+    return processes.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, as standIn, answering what work answers. Named apart from the

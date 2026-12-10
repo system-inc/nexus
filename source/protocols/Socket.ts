@@ -182,7 +182,7 @@ const sockets = defineCapability<SocketAdapterInterface>('Socket', function(envi
 
 // The Socket this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentSocket(): SocketAdapterInterface {
-    return sockets.current();
+    return sockets.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, against socket, answering what work answers.

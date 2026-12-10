@@ -29,7 +29,7 @@ const posixes = defineCapability<PosixAdapterInterface>('Posix', function(enviro
 
 // The POSIX numbering this work was handed, the innermost when runs are nested, or the entered environment's.
 export function currentPosix(): PosixAdapterInterface {
-    return posixes.current();
+    return posixes.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, with posix's numbering, answering what work answers.

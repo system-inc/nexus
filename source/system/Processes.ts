@@ -218,7 +218,7 @@ const processTables = defineCapability<ProcessesAdapterInterface>('Processes', f
 // The process table this work was handed, the innermost when runs are nested, or the entered environment's outside
 // every run.
 export function currentProcesses(): ProcessesAdapterInterface {
-    return processTables.current();
+    return processTables.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, against processes, answering what work answers.

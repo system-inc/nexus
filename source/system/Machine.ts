@@ -6,7 +6,7 @@
  *
  * The machine is a capability. `Machine` is what code calls: each call asks currentMachine(), the Machine
  * runWithMachine handed the work, or the entered environment's (see environment/Environment.ts), MachineNativeAdapter
- * (MachineNativeAdapter.ts) in Node's, the machine's own over NativeMachineBindings (NativeMachineBindings.ts), outside every
+ * (MachineNativeAdapter.ts) in Node's, the machine's own over MachineNativeBindings (MachineNativeBindings.ts), outside every
  * run, so code that must stand in another home, user or network runs against a machine of a test's making without one
  * call site changing.
  *
@@ -134,7 +134,7 @@ export interface MachineAdapterInterface {
 /*
  * What the system answers for the machine, as Node gives it, before MachineNativeAdapter reads it: a home or temporary
  * directory as the environment names it, empty or relative as it may be, and the user database's entry, which throws
- * for a user it doesn't know. NativeMachineBindings (NativeMachineBindings.ts) is the machine's own.
+ * for a user it doesn't know. MachineNativeBindings (MachineNativeBindings.ts) is the machine's own.
  */
 export interface MachineBindingsInterface {
     // `HOME` as it is, or the user database's home when it is unset.
@@ -162,7 +162,7 @@ const machines = defineCapability<MachineAdapterInterface>('Machine', function(e
 
 // The machine this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentMachine(): MachineAdapterInterface {
-    return machines.current();
+    return machines.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, on machine, answering what work answers.

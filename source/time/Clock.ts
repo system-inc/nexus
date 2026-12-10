@@ -38,7 +38,7 @@ const clocks = defineCapability<ClockAdapterInterface>('Clock', function(environ
 
 // The clock this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentClock(): ClockAdapterInterface {
-    return clocks.current();
+    return clocks.currentAdapter();
 }
 
 /*

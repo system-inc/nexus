@@ -8,10 +8,10 @@
  * it with why. A listed module that no longer reaches a capability fails too, so the list only ever shrinks.
  *
  * A capability module is one that calls defineCapability, an adapter (named for its kind, as ClockNativeAdapter.ts) or
- * a native implementation (named Native, as NativeFile.ts), which touches the machine behind a capability, or a module
- * of source/environment/. The host's AsyncLocalStorage is named Native too and is no capability module, since it holds
- * values through a program's awaits and reaches nothing outside it, and the seeded random is an adapter that only
- * computes. A reach
+ * a native implementation (named Native, as NativeFile.ts, or native bindings, as MachineNativeBindings.ts), which
+ * touches the machine behind a capability, or a module of source/environment/. The host's AsyncLocalStorage is named
+ * Native too and is no capability module, since it holds values through a program's awaits and reaches nothing outside
+ * it, and the seeded random is an adapter that only computes. A reach
  * no import shows, as a read of performance.now or Date.now, is not seen. The call is found by its name in the
  * syntax, never by its arguments, so the test holds however defineCapability comes to be called. What counts as loaded
  * is what ModulesLoadedAtRuntime.ts reads: a type-only import vanishes when the code runs, so it reaches nothing.
@@ -106,7 +106,8 @@ function callsDefineCapability(fileName: string, source: string): boolean {
 // reaches outside it.
 function isCapabilityModuleByPath(path: string): boolean {
     const name = PortablePath.name(path);
-    const isNamedNativeOrAdapter = name.startsWith('Native') || /Adapter\.(?:ts|tsx|mts|cts)$/u.test(name);
+    const isNamedNativeOrAdapter =
+        name.startsWith('Native') || /(?:Adapter|NativeBindings)\.(?:ts|tsx|mts|cts)$/u.test(name);
     const reachesOutside = isNamedNativeOrAdapter && !modulesNamedNativeOrAdapterThatAreNoCapability.includes(path);
     return reachesOutside || path.startsWith('source/environment/');
 }
@@ -271,7 +272,7 @@ Test.group('PureFolders', function() {
             },
             {
                 name: 'a type import',
-                source: "import type { CapabilityInterface } from '@nexus/source/capabilities/Capability';",
+                source: "import type { CapabilityDefinitionInterface } from '@nexus/source/capabilities/Capability';",
                 calls: false,
             },
             { name: 'the name in text', source: "const text = 'defineCapability';", calls: false },
@@ -287,6 +288,7 @@ Test.group('PureFolders', function() {
         [
             { name: 'an adapter', path: 'source/time/clock/ClockNativeAdapter.ts', capability: true },
             { name: 'a native implementation', path: 'source/file-system/native/NativeFile.ts', capability: true },
+            { name: 'native bindings', path: 'source/protocols/dns/DnsNativeBindings.ts', capability: true },
             { name: 'the seeded random', path: 'source/numbers/RandomSeededAdapter.ts', capability: false },
             { name: 'adapter earlier in the name', path: 'source/text/AdapterNames.ts', capability: false },
             {

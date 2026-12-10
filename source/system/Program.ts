@@ -136,7 +136,7 @@ const programs = defineCapability<ProgramAdapterInterface>('Program', function(e
 
 // The Program this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentProgram(): ProgramAdapterInterface {
-    return programs.current();
+    return programs.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, against program, answering what work answers.

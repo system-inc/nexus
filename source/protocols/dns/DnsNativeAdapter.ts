@@ -5,8 +5,8 @@
 
 // Dependencies - Nexus
 import type { DnsAdapterInterface } from '@nexus/source/protocols/Dns';
-import { dnsOverAdapter } from '@nexus/source/protocols/Dns';
-import { NativeDnsBindings } from '@nexus/source/protocols/dns/NativeDnsBindings';
+import { dnsBindingsAdapter } from '@nexus/source/protocols/Dns';
+import { DnsNativeBindings } from '@nexus/source/protocols/dns/DnsNativeBindings';
 
 // The system's own, through Node: its getaddrinfo lookup, and a c-ares resolver of each resolve's own.
-export const DnsNativeAdapter: DnsAdapterInterface = dnsOverAdapter(NativeDnsBindings);
+export const DnsNativeAdapter: DnsAdapterInterface = dnsBindingsAdapter(DnsNativeBindings);

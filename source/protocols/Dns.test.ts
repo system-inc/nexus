@@ -8,7 +8,7 @@ import {
     currentDns,
     Dns,
     type DnsAdapterInterface,
-    dnsOverAdapter,
+    dnsBindingsAdapter,
     type DnsSystemLookupType,
     type DnsSystemResolverInterface,
     runWithDns,
@@ -23,7 +23,7 @@ function systemError(code: string): Error {
 
 // A Dns over the lookup given, whose resolve is never asked here.
 function dnsOverLookup(lookup: DnsSystemLookupType): DnsAdapterInterface {
-    return dnsOverAdapter({
+    return dnsBindingsAdapter({
         lookup,
         openResolver: function() {
             throw new Error('a lookup case opened a resolver');
@@ -91,7 +91,7 @@ function fakeResolverSystem(answers: Readonly<Record<string, { ipV4?: FakeAnswer
     }
 
     return {
-        dns: dnsOverAdapter({
+        dns: dnsBindingsAdapter({
             lookup: function() {
                 throw new Error('a resolve case looked a name up');
             },
@@ -306,7 +306,7 @@ Test.group('resolve', function() {
             name: 'RangeError',
         });
         await Assert.rejects(
-            dnsOverAdapter({
+            dnsBindingsAdapter({
                 lookup: function() {
                     throw new Error('a resolve case looked a name up');
                 },

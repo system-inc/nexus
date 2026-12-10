@@ -132,7 +132,7 @@ const http2Clients = defineCapability<Http2ClientAdapterInterface>('Http2Client'
 // The HTTP/2 client this work was handed, the innermost when runs are nested, or the entered environment's outside
 // every run.
 export function currentHttp2Client(): Http2ClientAdapterInterface {
-    return http2Clients.current();
+    return http2Clients.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, against client, answering what work answers.

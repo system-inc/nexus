@@ -10,9 +10,10 @@
  *   platform's own, so a whole suite runs and every leak is listed.
  *
  * Only a call from inside a running test case, made by the house's own code, trips. A call from Node itself or from a
- * package in node_modules, or from one of nexus's adapters or Native files (an adapter of a capability and the native
- * helpers it builds on, which reach the platform by design, as time/clock/ClockNativeAdapter.ts) goes through, as does
- * any call outside a test case, the runner's own.
+ * package in node_modules, or from one of nexus's adapters, Native files or native bindings (an adapter of a capability
+ * and the native helpers and bindings it builds on, which reach the platform by design, as
+ * time/clock/ClockNativeAdapter.ts and system/machine/MachineNativeBindings.ts) goes through, as does any call outside
+ * a test case, the runner's own.
  */
 
 // Dependencies - Nexus
@@ -42,13 +43,14 @@ const platformCalls = {
     setInterval: { name: 'setInterval', use: 'Clock.scheduleRepeating(work, intervalInMilliseconds)' },
 } satisfies Record<string, PlatformCallInterface>;
 
-// The frames that may make a platform call: Node's own, packages, nexus's adapters and Native files, and these
-// tripwires.
+// The frames that may make a platform call: Node's own, packages, nexus's adapters, Native files and native bindings,
+// and these tripwires.
 const passingCallerPatterns: readonly RegExp[] = [
     /^node:/u,
     /\/node_modules\//u,
     /\/nexus\/source\/.*\/[^/]*Adapter\.ts$/u,
     /\/nexus\/source\/.*\/Native[^/]*\.ts$/u,
+    /\/nexus\/source\/.*\/[^/]*NativeBindings\.ts$/u,
     /\/nexus\/source\/testing\/TestTripwires\.ts$/u,
 ];
 

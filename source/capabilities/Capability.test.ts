@@ -27,7 +27,7 @@ const randoms = defineCapability<RandomAdapterInterface>('Random', function(envi
 
 Test.group('defineCapability', function() {
     Test.case("answers the entered environment's implementation outside every run", function() {
-        Assert.same(randoms.current(), NodeEnvironment.random);
+        Assert.same(randoms.currentAdapter(), NodeEnvironment.random);
     });
 
     Test.case('reads the implementation when it is asked for, never as the capability is made', function() {
@@ -40,32 +40,32 @@ Test.group('defineCapability', function() {
         });
         ready = true;
 
-        Assert.same(capability.current(), NodeEnvironment.random);
+        Assert.same(capability.currentAdapter(), NodeEnvironment.random);
     });
 
     Test.case('holds the implementation it was handed through every await and timer', async function() {
         const random = new RandomSeededAdapter(1);
 
         await runWithEnvironment({ random }, async function() {
-            Assert.same(randoms.current(), random);
+            Assert.same(randoms.currentAdapter(), random);
             await delay(1);
-            Assert.same(randoms.current(), random);
+            Assert.same(randoms.currentAdapter(), random);
             const afterImmediate = await new Promise<RandomAdapterInterface>(function(resolve) {
                 setImmediate(function() {
-                    resolve(randoms.current());
+                    resolve(randoms.currentAdapter());
                 });
             });
             Assert.same(afterImmediate, random);
         });
 
-        Assert.same(randoms.current(), NodeEnvironment.random);
+        Assert.same(randoms.currentAdapter(), NodeEnvironment.random);
     });
 
     Test.case('answers what the work answers', function() {
         const random = new RandomSeededAdapter(1);
 
         const answered = runWithEnvironment({ random }, function() {
-            return randoms.current();
+            return randoms.currentAdapter();
         });
 
         Assert.same(answered, random);
@@ -78,9 +78,9 @@ Test.group('defineCapability', function() {
         await runWithEnvironment({ random: outer }, async function() {
             await runWithEnvironment({ random: inner }, async function() {
                 await delay(1);
-                Assert.same(randoms.current(), inner);
+                Assert.same(randoms.currentAdapter(), inner);
             });
-            Assert.same(randoms.current(), outer);
+            Assert.same(randoms.currentAdapter(), outer);
         });
     });
 
@@ -90,7 +90,7 @@ Test.group('defineCapability', function() {
         // Each reads after a turn of the timers, so the two interleave.
         const randomAfterATurn = async function(): Promise<RandomAdapterInterface> {
             await delay(1);
-            return randoms.current();
+            return randoms.currentAdapter();
         };
 
         const answered = await Promise.all([
@@ -113,8 +113,8 @@ Test.group('defineCapability', function() {
 
             runWithEnvironment({ clock }, function() {
                 runWithEnvironment({ random }, function() {
-                    Assert.same(randoms.current(), random);
-                    Assert.same(clocks.current(), clock);
+                    Assert.same(randoms.currentAdapter(), random);
+                    Assert.same(clocks.currentAdapter(), clock);
                 });
             });
         },

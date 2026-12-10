@@ -11,8 +11,8 @@
  *
  * Names are a capability. `Dns` is what code calls: each call asks currentDns(), the Dns runWithDns handed the work, or
  * the entered environment's (see environment/Environment.ts), DnsNativeAdapter (DnsNativeAdapter.ts) in Node's, the system's own over
- * NativeDnsBindings (NativeDnsBindings.ts), outside every run, so a test can run its work
- * against a resolver of its own without one call site changing. dnsOverAdapter makes a Dns over another lookup and resolver,
+ * DnsNativeBindings (DnsNativeBindings.ts), outside every run, so a test can run its work
+ * against a resolver of its own without one call site changing. dnsBindingsAdapter makes a Dns over another lookup and resolver,
  * as a test's own.
  */
 
@@ -94,13 +94,13 @@ export interface DnsAdapterInterface {
     readonly resolve: (hostName: string, options?: DnsResolveOptionsInterface) => Promise<DnsAddressesResultType>;
 }
 
-// A lookup of every address a name has, as Node's own: what dnsOverAdapter looks up through.
+// A lookup of every address a name has, as Node's own: what dnsBindingsAdapter looks up through.
 export type DnsSystemLookupType = (
     hostName: string,
     options: { readonly all: true; readonly family: 0 | 4 | 6 },
 ) => Promise<readonly { readonly address: string; readonly family: number }[]>;
 
-// A resolver asking the DNS servers, as Node's own: what dnsOverAdapter resolves through.
+// A resolver asking the DNS servers, as Node's own: what dnsBindingsAdapter resolves through.
 export interface DnsSystemResolverInterface {
     // The IPv4 addresses a name's `A` records hold.
     readonly resolve4: (hostName: string) => Promise<readonly string[]>;
@@ -110,7 +110,7 @@ export interface DnsSystemResolverInterface {
     readonly cancel: () => void;
 }
 
-// What dnsOverAdapter makes a Dns over.
+// What dnsBindingsAdapter makes a Dns over.
 export interface DnsBindingsInterface {
     readonly lookup: DnsSystemLookupType;
     // A resolver for one resolve's queries alone, so cancelling them cancels no other call's.
@@ -246,7 +246,7 @@ async function resolveFamily(
 }
 
 // A Dns that looks names up through the system's lookup given, and resolves them through the resolvers it opens.
-export function dnsOverAdapter(bindings: DnsBindingsInterface): DnsAdapterInterface {
+export function dnsBindingsAdapter(bindings: DnsBindingsInterface): DnsAdapterInterface {
     async function lookUp(hostName: string, options: DnsLookupOptionsInterface): Promise<DnsAddressesResultType> {
         try {
             const found = await bindings.lookup(hostName, {
@@ -348,7 +348,7 @@ const dnses = defineCapability<DnsAdapterInterface>('Dns', function(environment)
 
 // The Dns this work was handed, the innermost when runs are nested, or the entered environment's outside every run.
 export function currentDns(): DnsAdapterInterface {
-    return dnses.current();
+    return dnses.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, against dns, answering what work answers.

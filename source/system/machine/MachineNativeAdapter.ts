@@ -1,5 +1,5 @@
 /*
- * The machine's own Machine, over the system's answers in NativeMachineBindings (NativeMachineBindings.ts): what Node's
+ * The machine's own Machine, over the system's answers in MachineNativeBindings (MachineNativeBindings.ts): what Node's
  * environment holds as its machine. It lives apart from the capability, Machine.ts, so it loads where Node's calls
  * don't, as in a browser.
  */
@@ -21,7 +21,7 @@ import type {
 } from '@nexus/source/system/Machine';
 import { shortHostName } from '@nexus/source/system/Machine';
 import { Program } from '@nexus/source/system/Program';
-import { NativeMachineBindings } from '@nexus/source/system/machine/NativeMachineBindings';
+import { MachineNativeBindings } from '@nexus/source/system/machine/MachineNativeBindings';
 
 // A failure with its message, as each call names its own.
 function machineFailure(failure: MachineFailureKindType, message: string, code?: string): MachineFailureInterface {
@@ -51,13 +51,13 @@ function userDatabaseFailure(error: unknown, words: string): MachineFailureInter
 // runWithMachine.
 export const MachineNativeAdapter: MachineAdapterInterface = {
     homeDirectory: function(): MachineResultType<{ readonly path: string }> {
-        const home = NativeMachineBindings.homeDirectory();
+        const home = MachineNativeBindings.homeDirectory();
         if(home === '') {
             // An empty `HOME` means none was given, as every shell's `${HOME:-...}` reads it, so the database answers.
             try {
                 return {
                     outcome: 'Success',
-                    path: Path.absolute(NativeMachineBindings.userEntry().homeDirectory || '.', process.cwd()),
+                    path: Path.absolute(MachineNativeBindings.userEntry().homeDirectory || '.', process.cwd()),
                 };
             }
             catch(error) {
@@ -79,7 +79,7 @@ export const MachineNativeAdapter: MachineAdapterInterface = {
     },
     temporaryDirectory: function(): MachineResultType<MachineTemporaryDirectoryInterface> {
         // Node reads `TMPDIR`, then `TMP` and `TEMP`, or answers /tmp when none is set, without a separator at its end.
-        const temporary = NativeMachineBindings.temporaryDirectory();
+        const temporary = MachineNativeBindings.temporaryDirectory();
         if(temporary === '' || !Path.isAbsolute(temporary)) {
             return machineFailure(
                 'NotAbsolute',
@@ -99,12 +99,12 @@ export const MachineNativeAdapter: MachineAdapterInterface = {
         );
     },
     hostName: function(): MachineHostNameInterface {
-        const full = NativeMachineBindings.hostName();
+        const full = MachineNativeBindings.hostName();
         return { full, short: shortHostName(full) };
     },
     user: function(): MachineResultType<MachineUserInterface> {
         try {
-            const entry = NativeMachineBindings.userEntry();
+            const entry = MachineNativeBindings.userEntry();
             return {
                 outcome: 'Success',
                 name: entry.name,
@@ -135,12 +135,12 @@ export const MachineNativeAdapter: MachineAdapterInterface = {
         return machineFailure('Other', `cannot find the group's name: ${run.message}`, run.code);
     },
     processorCount: function(): number {
-        return NativeMachineBindings.processorCount();
+        return MachineNativeBindings.processorCount();
     },
     resources: function() {
-        return NativeMachineBindings.resources();
+        return MachineNativeBindings.resources();
     },
     networkInterfaceAddresses: function() {
-        return NativeMachineBindings.networkInterfaceAddresses();
+        return MachineNativeBindings.networkInterfaceAddresses();
     },
 };

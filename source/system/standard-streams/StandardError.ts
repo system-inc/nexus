@@ -30,7 +30,7 @@ const standardErrors = defineCapability<StandardErrorAdapterInterface>('Standard
 // The standard error this work was handed, the innermost when runs nest, or the entered environment's outside every
 // run.
 export function currentStandardError(): StandardErrorAdapterInterface {
-    return standardErrors.current();
+    return standardErrors.currentAdapter();
 }
 
 // Runs work, and everything it awaits or schedules, writing errors to standardError, answering what work answers.

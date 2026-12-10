@@ -10,7 +10,7 @@ import * as NodeOperatingSystem from 'node:os';
 // Dependencies - Nexus
 import type { MachineBindingsInterface, NetworkInterfaceAddressInterface } from '@nexus/source/system/Machine';
 
-export const NativeMachineBindings: MachineBindingsInterface = {
+export const MachineNativeBindings: MachineBindingsInterface = {
     homeDirectory: function() {
         return NodeOperatingSystem.homedir();
     },

@@ -10,7 +10,7 @@ import * as NodeDnsPromises from 'node:dns/promises';
 // Dependencies - Nexus
 import type { DnsBindingsInterface } from '@nexus/source/protocols/Dns';
 
-export const NativeDnsBindings: DnsBindingsInterface = {
+export const DnsNativeBindings: DnsBindingsInterface = {
     lookup: function(hostName, options) {
         return NodeDnsPromises.lookup(hostName, { all: true, family: options.family });
     },
