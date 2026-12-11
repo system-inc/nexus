@@ -119,6 +119,26 @@ Test.group('databaseSqliteFailingAdapter', function() {
         );
     });
 
+    Test.case('asks once more after a commit has landed, and a failure there leaves the rows committed', function() {
+        const asked: DatabaseSqliteOperationInterface['kind'][] = [];
+        withPlannedDatabase(
+            function(operation) {
+                asked.push(operation.kind);
+                return operation.kind === 'Committed' ? 'Closed' : undefined;
+            },
+            function(connection) {
+                asked.length = 0;
+                const answered = connection.transaction(function() {
+                    connection.write('INSERT INTO entries VALUES (?)', 'landed');
+                });
+
+                Assert.has(answered, { outcome: 'Failure', failure: 'Closed' });
+                Assert.equal(asked, ['Begin', 'Write', 'Commit', 'Committed']);
+                Assert.equal(connection.read('SELECT value FROM entries', valueRowSchema), [{ value: 'landed' }]);
+            },
+        );
+    });
+
     Test.case('asks about each operation with its database and its statement', function() {
         const asked: DatabaseSqliteOperationInterface[] = [];
         withPlannedDatabase(

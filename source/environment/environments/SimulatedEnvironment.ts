@@ -12,8 +12,9 @@
  *   fills and crashes at the rates the options give, none by default.
  * - DatabaseSqlite: databases held in memory (DatabaseSqliteMemoryAdapter.ts), wrapped in
  *   DatabaseSqliteFailingAdapter.ts so writes, begins and commits fail Busy or DiskFull at the rates the options give,
- *   none by default. They outlive a life, as committed rows outlive a crash, and a connection a life opened fails
- *   Closed once that life has ended.
+ *   and the machine crashes as a write or a commit starts, or as a commit lands, at its crash rate, none by default.
+ *   They outlive a life, as committed rows outlive a crash; a transaction a life left open is rolled back as the life
+ *   ends, and a connection a life opened fails Closed once its machine has crashed or the life has ended.
  * - Environment variables: a test dictionary, empty, so nothing of this process's own reaches the work.
  * - Log: recorded, read afterward from logRecords, never printed.
  * - Network: testing/SimulatedNetwork.ts, the program on one host and each host the options name on another, for
@@ -212,11 +213,33 @@ export function simulatedEnvironment(
         const timed = lifeClock();
         const networked = network.adaptersForLife();
         let lifeEnded = false;
+        // The databases this life opened, whose transactions it may leave open as it ends.
+        const openedPaths = new Set<string>();
         const databaseSqlite = databaseSqliteFailingAdapter(databases, function(operation) {
-            if(lifeEnded) {
+            // A process that crashed makes no more calls, as its file system refuses them.
+            if(lifeEnded || fileSystem.crashed()) {
                 return 'Closed';
             }
-            if(operation.kind === 'Open' || operation.kind === 'Read') {
+            if(operation.kind === 'Open') {
+                openedPaths.add(operation.path);
+                return undefined;
+            }
+            if(operation.kind === 'Read') {
+                return undefined;
+            }
+            // The machine may crash as a write or a commit starts, or as a commit lands, as it may at a file's change.
+            if(
+                operation.kind !== 'Begin' &&
+                faults.happens(
+                    'DatabaseSqliteCrash',
+                    faultRates.DatabaseSqliteCrash ?? 0,
+                    `${operation.kind} ${operation.path}`,
+                )
+            ) {
+                fileSystem.crash();
+                return 'Closed';
+            }
+            if(operation.kind === 'Committed') {
                 return undefined;
             }
             if(faults.happens('DatabaseSqliteBusy', faultRates.DatabaseSqliteBusy ?? 0, operation.path)) {
@@ -285,6 +308,23 @@ export function simulatedEnvironment(
                 timed.cancelTimers();
                 networked.end();
                 lifeEnded = true;
+                // A transaction the life left open across an await dies with its process, so nothing it wrote commits.
+                for(const path of openedPaths) {
+                    const reached = databases.open(path, {
+                        readOnly: false,
+                        mustExist: true,
+                        createDirectory: false,
+                        busyTimeoutInMilliseconds: 0,
+                        extensionPaths: [],
+                    });
+                    if(reached.outcome === 'Failure') {
+                        continue;
+                    }
+                    if(reached.connection.inTransaction()) {
+                        reached.connection.execute('ROLLBACK');
+                    }
+                    reached.connection.close();
+                }
             },
         };
     };

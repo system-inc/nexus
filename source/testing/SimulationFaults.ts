@@ -34,6 +34,8 @@ import type { SimulationTrace } from '@nexus/source/testing/SimulationTrace';
  *   past its busy timeout, and fails Busy, `SQLITE_BUSY`, before it changes anything.
  * - DatabaseSqliteDiskFull: a database write, or a transaction's commit, finds the disk full, and fails DiskFull,
  *   `SQLITE_FULL`, before it changes anything.
+ * - DatabaseSqliteCrash: the machine crashes as a database write or a transaction's commit starts, or as a commit
+ *   lands, so a transaction open at the crash is gone and what committed stays.
  */
 export type SimulationFaultNameType =
     | 'FileSystemWriteFails'
@@ -52,7 +54,8 @@ export type SimulationFaultNameType =
     | 'NetworkPartitions'
     | 'NetworkPartitionLength'
     | 'DatabaseSqliteBusy'
-    | 'DatabaseSqliteDiskFull';
+    | 'DatabaseSqliteDiskFull'
+    | 'DatabaseSqliteCrash';
 
 // How often each fault happens where it is asked, from 0, never, to 1, always. A fault not named never happens.
 export type SimulationFaultRatesType = Readonly<Partial<Record<SimulationFaultNameType, number>>>;

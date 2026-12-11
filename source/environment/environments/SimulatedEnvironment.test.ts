@@ -154,6 +154,49 @@ Test.group('a simulated environment', function() {
         Assert.equal(read, [{ value: 'committed' }]);
     });
 
+    Test.case('crashes the machine at a database write at its crash rate, and says so in the trace', function() {
+        const world = simulatedEnvironment(9, { faultRates: { DatabaseSqliteCrash: 1 } });
+
+        const opened = runWithEnvironment(world.life().overlay, function() {
+            return DatabaseSqlite.open('/records.db');
+        });
+
+        Assert.has(opened, { outcome: 'Failure', failure: 'Closed' });
+        Assert.true(world.life().fileSystem.crashed());
+        Assert.contains(world.trace.lines(), 'fault DatabaseSqliteCrash Execute /records.db happens');
+    });
+
+    Test.case('refuses every database call once the machine has crashed, before the next life starts', function() {
+        const world = simulatedEnvironment(9);
+        const first = world.life();
+        const opened = runWithEnvironment(first.overlay, function() {
+            const connection = requireSuccessOutcome(DatabaseSqlite.open('/records.db')).connection;
+            connection.execute('CREATE TABLE records (value TEXT)');
+            connection.write('INSERT INTO records VALUES (?)', 'committed');
+            return connection;
+        });
+        first.fileSystem.crash();
+
+        Assert.throws(
+            function() {
+                opened.write('INSERT INTO records VALUES (?)', 'after the crash');
+            },
+            { name: 'DatabaseSqliteFailureError' },
+        );
+        Assert.throws(
+            function() {
+                opened.read('SELECT value FROM records', Schema.object({ value: Schema.string() }));
+            },
+            { name: 'DatabaseSqliteFailureError' },
+        );
+        const second = world.startAgain();
+        const read = runWithEnvironment(second.overlay, function() {
+            const connection = requireSuccessOutcome(DatabaseSqlite.open('/records.db')).connection;
+            return connection.read('SELECT value FROM records', Schema.object({ value: Schema.string() }));
+        });
+        Assert.equal(read, [{ value: 'committed' }]);
+    });
+
     Test.case('fails a database write at its busy rate, and says so in the trace', function() {
         const world = simulatedEnvironment(9, { faultRates: { DatabaseSqliteBusy: 1 } });
 

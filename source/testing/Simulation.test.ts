@@ -3,16 +3,21 @@
  * to starting a program again after a crash, and to what it is for: finding the seed that loses a file. The
  * demonstration saves a document two ways, crashing wherever the seed says and starting again to check the document is
  * the old one or the new one: written in place and flushed, which some seed tears, and written durably under another
- * name and moved over the old, which no seed does.
+ * name and moved over the old, which no seed does. A database crashed at a write or a commit keeps what committed and
+ * nothing of a transaction open at the crash, wherever the seed crashes it.
  */
 
 // Dependencies - Nexus
+import type { DatabaseSqliteConnectionInterface } from '@nexus/source/databases/DatabaseSqlite';
+import { DatabaseSqlite } from '@nexus/source/databases/DatabaseSqlite';
 import { Assert, AssertionError, Shape } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Random } from '@nexus/source/security/Random';
 import { Simulation } from '@nexus/source/testing/Simulation';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
+import { Schema } from '@nexus/source/validation/Schema';
 
 const documentPath = '/data/document.txt';
 const oldText = 'the old document';
@@ -63,6 +68,75 @@ async function busyWork(): Promise<string> {
         }),
     );
     return results.join(', ');
+}
+
+const recordsPath = '/data/records.db';
+const entryRowSchema = Schema.object({ value: Schema.string() });
+const tableRowSchema = Schema.object({ name: Schema.string() });
+
+// The entries a connection reads, in the order they were written, or undefined before the table was made.
+function entriesOn(connection: DatabaseSqliteConnectionInterface): readonly string[] | undefined {
+    if(connection.readFirst("SELECT name FROM sqlite_master WHERE name = 'entries'", tableRowSchema) === undefined) {
+        return undefined;
+    }
+    return connection.read('SELECT value FROM entries ORDER BY rowid', entryRowSchema).map(function(row) {
+        return row.value;
+    });
+}
+
+// The entries the program finds, opening the database again.
+function readEntries(): readonly string[] | undefined {
+    return entriesOn(requireSuccessOutcome(DatabaseSqlite.open(recordsPath)).connection);
+}
+
+// Records an entry on its own, then two more in one transaction, the database crashing wherever the seed says, and
+// reads the entries back.
+async function recordEntries(): Promise<readonly string[] | undefined> {
+    const connection = requireSuccessOutcome(DatabaseSqlite.open(recordsPath)).connection;
+    connection.execute('CREATE TABLE entries (value TEXT)');
+    connection.write('INSERT INTO entries VALUES (?)', 'old');
+    await waitFor(5);
+    requireSuccessOutcome(
+        connection.transaction(function() {
+            connection.write('INSERT INTO entries VALUES (?)', 'first');
+            connection.write('INSERT INTO entries VALUES (?)', 'second');
+        }),
+    );
+    return entriesOn(connection);
+}
+
+// One place recordEntries asks whether the machine crashes, and the entries the program finds when it crashed there.
+interface RecordsCrashPointInterface {
+    readonly subject: string;
+    readonly entries: readonly string[] | undefined;
+}
+
+/*
+ * Each place recordEntries asks whether the machine crashes, in order, and the entries the program finds starting again
+ * when it crashed there: opening the database sets four pragmas, then the table is made, the lone entry written, and
+ * the transaction writes twice, commits, and hears its commit landed.
+ */
+const recordsCrashPoints: readonly RecordsCrashPointInterface[] = [
+    ...Array.from({ length: 4 }, function() {
+        return { subject: `Execute ${recordsPath}`, entries: undefined };
+    }),
+    { subject: `Execute ${recordsPath}`, entries: undefined },
+    { subject: `Write ${recordsPath}`, entries: [] },
+    { subject: `Write ${recordsPath}`, entries: ['old'] },
+    // Between the transaction's two writes: neither is kept.
+    { subject: `Write ${recordsPath}`, entries: ['old'] },
+    // As the commit starts, before it lands: the old entries.
+    { subject: `Commit ${recordsPath}`, entries: ['old'] },
+    // Once the commit has landed: the new ones too.
+    { subject: `Committed ${recordsPath}`, entries: ['old', 'first', 'second'] },
+];
+
+// The database crash decisions a run's trace holds, in order, each as its subject and whether it happened.
+function databaseCrashDecisions(trace: readonly string[]): { subject: string; happened: boolean }[] {
+    return trace.flatMap(function(line) {
+        const decision = /^fault DatabaseSqliteCrash (.+) (happens|passes)$/u.exec(line);
+        return decision?.[1] === undefined ? [] : [{ subject: decision[1], happened: decision[2] === 'happens' }];
+    });
 }
 
 Test.group('a simulation', function() {
@@ -222,6 +296,95 @@ Test.group('a simulation', function() {
             return run.lives > 1;
         }).length;
         Assert.atLeast(restarted, 40, 'the renaming save crashed at every step under some seed');
+    });
+});
+
+Test.group('a simulated database', function() {
+    Test.case(
+        'keeps what committed and nothing of a transaction open at the crash, wherever a write or a commit crashes',
+        async function(testContext) {
+            // How many seeds crashed at each crash point, by its place in recordsCrashPoints.
+            const crashesAtPoint: number[] = recordsCrashPoints.map(function() {
+                return 0;
+            });
+            for(let seed = 0; seed < 300; seed++) {
+                const run = await Simulation.run(seed, recordEntries, {
+                    faultRates: { DatabaseSqliteCrash: 0.1 },
+                    afterCrash: readEntries,
+                });
+                const decisions = databaseCrashDecisions(run.trace);
+                const crashPoint = decisions.findIndex(function(decision) {
+                    return decision.happened;
+                });
+                if(crashPoint === -1) {
+                    Assert.has(
+                        run,
+                        { ending: 'Settled', lives: 1, result: ['old', 'first', 'second'] },
+                        `seed ${String(seed)}`,
+                    );
+                    continue;
+                }
+                const expected = recordsCrashPoints[crashPoint];
+                if(expected === undefined) {
+                    return Assert.fail(`seed ${String(seed)} crashed past the last crash point`);
+                }
+                Assert.equal(
+                    decisions.slice(0, crashPoint + 1).map(function(decision) {
+                        return decision.subject;
+                    }),
+                    recordsCrashPoints.slice(0, crashPoint + 1).map(function(point) {
+                        return point.subject;
+                    }),
+                    `seed ${String(seed)} asked at the crash points in order`,
+                );
+                Assert.has(run, { ending: 'Settled', result: expected.entries }, `seed ${String(seed)}`);
+                crashesAtPoint[crashPoint] = (crashesAtPoint[crashPoint] ?? 0) + 1;
+            }
+            testContext.log(`crashes at each crash point: ${crashesAtPoint.join(', ')}`);
+            // Between the transaction's writes, as its commit starts, and once it has landed.
+            Assert.atLeast(crashesAtPoint[7] ?? 0, 1, "some seed crashed between the transaction's two writes");
+            Assert.atLeast(crashesAtPoint[8] ?? 0, 1, 'some seed crashed as the commit started');
+            Assert.atLeast(crashesAtPoint[9] ?? 0, 1, 'some seed crashed once the commit had landed');
+        },
+    );
+
+    Test.case('replays a database crash exactly: the same seed twice, the same trace and hash', async function() {
+        const options = { faultRates: { DatabaseSqliteCrash: 0.1 }, afterCrash: readEntries };
+        let crashed = 0;
+        for(let seed = 0; seed < 20; seed++) {
+            const first = await Simulation.run(seed, recordEntries, options);
+            const second = await Simulation.run(seed, recordEntries, options);
+            Assert.equal(second.traceHash, first.traceHash, `seed ${String(seed)}`);
+            Assert.equal(second.trace, first.trace, `seed ${String(seed)}`);
+            if(first.lives > 1) {
+                crashed++;
+            }
+        }
+        Assert.atLeast(crashed, 1, 'some seed crashed the database');
+    });
+
+    Test.case('rolls back a transaction left open across an await when the machine crashes', async function() {
+        // Whether the database is inside a transaction, and the entries it holds.
+        const databaseState = function(): { inTransaction: boolean; entries: readonly string[] | undefined } {
+            const connection = requireSuccessOutcome(DatabaseSqlite.open(recordsPath)).connection;
+            return { inTransaction: connection.inTransaction(), entries: entriesOn(connection) };
+        };
+        const run = await Simulation.run(
+            1,
+            async function() {
+                const connection = requireSuccessOutcome(DatabaseSqlite.open(recordsPath)).connection;
+                connection.execute('CREATE TABLE entries (value TEXT)');
+                connection.write('INSERT INTO entries VALUES (?)', 'old');
+                connection.execute('BEGIN IMMEDIATE');
+                connection.write('INSERT INTO entries VALUES (?)', 'uncommitted');
+                await waitFor(5);
+                // The machine crashes as this write starts, with the transaction still open.
+                Assert.succeeded(File.write('/a.txt', 'a'));
+                return databaseState();
+            },
+            { faultRates: { FileSystemCrash: 1 }, lifeLimit: 2, afterCrash: databaseState },
+        );
+        Assert.has(run, { ending: 'Settled', lives: 2, result: { inTransaction: false, entries: ['old'] } });
     });
 });
 

@@ -6,9 +6,11 @@
  * through the path it takes in the world: a statement throws a DatabaseSqliteFailureError, and its transaction answers
  * it.
  *
- * Only the outermost transaction asks the plan as it begins and commits. A savepoint inside one already holds the
- * lock, so it never waits on another connection, and never fails as a transaction's begin or commit can. A failed
- * commit rolls the transaction back, as SQLite's does when its commit fails.
+ * Only the outermost transaction asks the plan as it begins, as it commits, and once its commit has landed. A savepoint
+ * inside one already holds the lock, so it never waits on another connection, and never fails as a transaction's begin
+ * or commit can. A failed commit rolls the transaction back, as SQLite's does when its commit fails, while a failure
+ * once the commit has landed leaves its rows committed and reaches only the caller, as a crash between a commit and
+ * the code waiting on it does.
  *
  * A failure is said in SQLite's own words, with SQLite's name for it, and marked simulated: "/data/os.db: database is
  * locked (simulated)". A Busy fails at once, rather than first waiting out the busy timeout, since every wait here would
@@ -39,8 +41,9 @@ import {
  * - Execute: SQL runs whole, as a schema's creation does.
  * - Begin: the outermost transaction opens, and takes its lock when it is Immediate.
  * - Commit: the outermost transaction's work is done, and it commits.
+ * - Committed: the outermost transaction's commit has landed, and the caller has yet to hear it.
  */
-export type DatabaseSqliteOperationKindType = 'Open' | 'Read' | 'Write' | 'Execute' | 'Begin' | 'Commit';
+export type DatabaseSqliteOperationKindType = 'Open' | 'Read' | 'Write' | 'Execute' | 'Begin' | 'Commit' | 'Committed';
 
 // One operation the plan is asked about.
 export interface DatabaseSqliteOperationInterface {
@@ -123,11 +126,13 @@ export function databaseSqliteFailingAdapter(
                         return opened.connection.transaction(work, mode);
                     }
                     ask('Begin', path, undefined);
-                    return opened.connection.transaction(function() {
+                    const committed = opened.connection.transaction(function() {
                         const value = work();
                         ask('Commit', path, undefined);
                         return value;
                     }, mode);
+                    ask('Committed', path, undefined);
+                    return committed;
                 },
                 inTransaction: opened.connection.inTransaction,
                 // A snapshot reads what is committed, which no plan fails
