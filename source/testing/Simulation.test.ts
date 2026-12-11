@@ -299,6 +299,60 @@ Test.group('a simulation', function() {
     });
 });
 
+Test.group("a simulation's setup", function() {
+    Test.case('builds with every fault off, then arms them for the work, and the trace says where', async function() {
+        const run = await Simulation.run(
+            1,
+            function() {
+                const fixture = File.readText('/work/fixture.txt');
+                return {
+                    fixture: fixture.outcome === 'Success' ? fixture.text : undefined,
+                    written: File.write('/work/output.txt', 'the work').outcome,
+                };
+            },
+            {
+                faultRates: { FileSystemWriteFails: 1 },
+                setup: async function() {
+                    await waitFor(10);
+                    Assert.succeeded(File.write('/work/fixture.txt', 'the fixture', { createDirectories: true }));
+                },
+            },
+        );
+        // The setup's write lands, and the work's fails, as every write does at this rate.
+        Assert.has(run, { ending: 'Settled', result: { fixture: 'the fixture', written: 'Failure' } });
+        const off = run.trace.indexOf('faults off');
+        const armed = run.trace.indexOf('faults armed');
+        const firstFault = run.trace.findIndex(function(line) {
+            return line.startsWith('fault ');
+        });
+        Assert.between(off, 0, armed);
+        Assert.atLeast(firstFault, armed + 1, 'no fault is drawn before the faults are armed');
+    });
+
+    Test.case('leaves the trace of a run without one as it was', async function() {
+        const run = await Simulation.run(1, busyWork, { faultRates: { FileSystemWriteFails: 0.3 } });
+        Assert.doesNotContain(run.trace, 'faults off');
+        Assert.doesNotContain(run.trace, 'faults armed');
+    });
+
+    Test.case('ends the run Threw when it throws, before the work begins', async function() {
+        let workRan = false;
+        const run = await Simulation.run(
+            1,
+            function() {
+                workRan = true;
+            },
+            {
+                setup: function() {
+                    throw new Error('the setup failed');
+                },
+            },
+        );
+        Assert.has(run, { ending: 'Threw', error: Shape.has({ message: 'the setup failed' }) });
+        Assert.false(workRan);
+    });
+});
+
 Test.group('a simulated database', function() {
     Test.case(
         'keeps what committed and nothing of a transaction open at the crash, wherever a write or a commit crashes',
@@ -392,6 +446,21 @@ Test.simulate(
     'keeps a document saved by renaming whole through a crash anywhere',
     { seeds: 200, ...crashingWorld, afterCrash: documentIsWhole },
     saveByRenaming,
+);
+
+Test.simulate(
+    "runs its setup in each seed's world with every fault off, before the body",
+    {
+        seeds: 25,
+        faultRates: { FileSystemWriteFails: 1 },
+        setup: function() {
+            Assert.succeeded(File.write('/fixture/planted.txt', 'planted', { createDirectories: true }));
+        },
+    },
+    function() {
+        Assert.has(File.readText('/fixture/planted.txt'), { outcome: 'Success', text: 'planted' });
+        Assert.failed(File.write('/fixture/planted.txt', 'written by the body'));
+    },
 );
 
 Test.simulate('reads back what it wrote after waiting, under every seed', { seeds: 25 }, async function() {

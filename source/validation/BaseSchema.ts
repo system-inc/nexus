@@ -68,12 +68,6 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         return value === undefined || value === null;
     }
 
-    // The schema this one wraps, all the way in: itself, unless it is an optional or nullable wrapper
-    // eslint-disable-next-line @typescript-eslint/prefer-return-this-type -- a wrapper returns the schema it wraps, which is not this
-    get unwrapped(): BaseSchema<unknown> {
-        return this;
-    }
-
     // Whether this schema admits an absent value, which a form's label shows as "optional"
     readonly isOptional: boolean = false;
 
@@ -510,10 +504,6 @@ export class OptionalSchema<TInnerSchema extends BaseSchema<unknown>> extends Ba
         return this.innerSchema.isEmptyInput(value);
     }
 
-    override get unwrapped(): BaseSchema<unknown> {
-        return this.innerSchema.unwrapped;
-    }
-
     protected override checkStructure(value: unknown): boolean {
         return value === undefined || this.innerSchema.check(value);
     }
@@ -568,10 +558,6 @@ export class NullableSchema<
         return this.innerSchema.isEmptyInput(value);
     }
 
-    override get unwrapped(): BaseSchema<unknown> {
-        return this.innerSchema.unwrapped;
-    }
-
     protected override checkStructure(value: unknown): boolean {
         return value === null || this.innerSchema.check(value);
     }
@@ -589,4 +575,27 @@ export class NullableSchema<
             SchemaOutputType<TInnerSchema>
         >;
     }
+}
+
+// Whether a schema is an optional or nullable wrapper, the schema it wraps a BaseSchema as every wrapper's is, where
+// instanceof alone would leave the wrapped schema's type as any.
+function isWrapperSchema(
+    schema: BaseSchema<unknown>,
+): schema is OptionalSchema<BaseSchema<unknown>> | NullableSchema<BaseSchema<unknown>> {
+    return schema instanceof OptionalSchema || schema instanceof NullableSchema;
+}
+
+/*
+ * The schema a schema wraps, all the way in: the schema itself, unless it is an optional or nullable wrapper, which a
+ * form sees through to read the field's own kind.
+ *
+ * @example
+ * unwrappedSchema(Schema.array(Schema.file()).optional()); // the ArraySchema
+ */
+export function unwrappedSchema(schema: BaseSchema<unknown>): BaseSchema<unknown> {
+    let unwrapped = schema;
+    while(isWrapperSchema(unwrapped)) {
+        unwrapped = unwrapped.innerSchema;
+    }
+    return unwrapped;
 }

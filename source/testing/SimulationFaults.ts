@@ -6,6 +6,11 @@
  * Each decision name draws from a stream of its own, seeded from the run's seed and the name, so turning one fault on
  * or off leaves every other decision where it was: a seed that lost a file to a crash still loses it with partial
  * writes also turned on. A rate of 0 draws nothing and records nothing, so a fault turned off leaves no trace.
+ *
+ * Every fault can be turned off at once while a simulation's setup builds what its work runs on (disarm), and on again
+ * as the work begins (arm), so a seed's faults are spent on the work rather than on its fixtures. A fault asked while
+ * they are off draws nothing and records nothing, as a rate of 0 does, and the trace says where they went off and
+ * where they were armed. A choice, such as how long a message takes to cross the network, is drawn either way.
  */
 
 // Dependencies - Nexus
@@ -69,6 +74,8 @@ export class SimulationFaults {
     readonly seed: number;
     private readonly trace: SimulationTrace;
     private readonly streams = new Map<SimulationFaultNameType, RandomSeededAdapter>();
+    // Whether a fault may happen: true unless disarm turned every fault off.
+    private armed = true;
 
     constructor(seed: number, trace: SimulationTrace) {
         this.seed = seed;
@@ -80,12 +87,24 @@ export class SimulationFaults {
         if(!Number.isFinite(rate) || rate < 0 || rate > 1) {
             throw new RangeError(`a fault's rate is a number from 0 to 1, not ${String(rate)} for ${name}`);
         }
-        if(rate === 0) {
+        if(rate === 0 || !this.armed) {
             return false;
         }
         const happened = this.stream(name).next() < rate;
         this.trace.record(`fault ${name}${spokenSubject(subject)} ${happened ? 'happens' : 'passes'}`);
         return happened;
+    }
+
+    // Turns every fault off until arm, said in the trace.
+    disarm(): void {
+        this.armed = false;
+        this.trace.record('faults off');
+    }
+
+    // Turns the faults back on at their rates, said in the trace.
+    arm(): void {
+        this.armed = true;
+        this.trace.record('faults armed');
     }
 
     // A whole number from 0 up to but not including count, chosen from the seed and said in the trace with subject.

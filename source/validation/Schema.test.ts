@@ -4,6 +4,7 @@ import { decodeJson } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { ArraySchema } from '@nexus/source/validation/ArraySchema';
 import type { SchemaOutputType } from '@nexus/source/validation/BaseSchema';
+import { unwrappedSchema } from '@nexus/source/validation/BaseSchema';
 import { Schema } from '@nexus/source/validation/Schema';
 
 /*
@@ -203,7 +204,10 @@ Test.group('modifiers go last, and wrap', function() {
     Test.case('lets a form see through the wrapper', function() {
         const attachments = Schema.array(Schema.file().maximumSizeInBytes(10)).optional();
         Assert.equal(attachments.isOptional, true);
-        Assert.instanceOf(attachments.unwrapped, ArraySchema);
+        Assert.instanceOf(unwrappedSchema(attachments), ArraySchema);
+        Assert.instanceOf(unwrappedSchema(attachments.nullable().optional()), ArraySchema);
+        const plain = Schema.string();
+        Assert.same(unwrappedSchema(plain), plain);
     });
 });
 

@@ -9,6 +9,10 @@
  * the program's next life, on what the disk kept, the clock going on from where it was, and judges what survived. A
  * crash in that life starts another, up to the life limit, and the run ends as the last life does.
  *
+ * Work that builds what the program runs on, a fixture a test plants, runs first as the options' setup, in the first
+ * life with every fault off, so the seed's faults fall on the work and not on its building; the trace says where the
+ * faults were armed.
+ *
  * Everything the world decides goes into the run's trace in order, the seed's choices, each fault decision and each
  * step of the clock, and the trace's hash stands for the run: the same seed twice gives the same hash.
  *
@@ -52,6 +56,9 @@ export interface SimulationOptionsInterface<Result = unknown> extends SimulatedE
     readonly afterCrash?: () => Result | Promise<Result>;
     // How many lives the program may have, the first among them. Absent is 10.
     readonly lifeLimit?: number;
+    // Work run in the first life before the work, with every fault off, to build what the work runs on. Absent, the
+    // faults are on from the start.
+    readonly setup?: () => void | Promise<void>;
 }
 
 // What every run answers, however it ended.
@@ -146,7 +153,17 @@ async function run<Result>(
             },
         );
     };
-    live(work);
+    const setup = options.setup;
+    live(
+        setup === undefined
+            ? work
+            : async function() {
+                  environment.faults.disarm();
+                  await setup();
+                  environment.faults.arm();
+                  return work();
+              },
+    );
 
     let steps = 0;
     let ended: SimulationSettledType<Result> | { readonly ending: Exclude<SimulationEndingType, 'Settled' | 'Threw'> };

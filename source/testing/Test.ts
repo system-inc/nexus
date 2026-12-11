@@ -1265,13 +1265,16 @@ function table<Row extends TestTableRowInterface>(
 // How Test.simulate runs its body: under how many seeds, in what world, and the options a case takes.
 export interface TestSimulateOptionsInterface
     extends
-        Omit<SimulationOptionsInterface, 'afterCrash'>,
+        Omit<SimulationOptionsInterface, 'afterCrash' | 'setup'>,
         Pick<TestCaseOptionsInterface, 'skip' | 'timeoutInMilliseconds'> {
     // How many seeds the body runs under, each from 0 up to this, unless NEXUS_SIMULATION_SEED names the one to run.
     readonly seeds: number;
     // The program starting again after a crash, handed the case's context as the body is: run as its next life on what
     // the disk kept, it asserts what should have survived. A crash under a case without one fails the case.
     readonly afterCrash?: TestCaseBodyType;
+    // Builds what the body runs on, handed the case's context as the body is: run in each seed's world before the
+    // body, with every fault off, so the seed's faults fall on the body.
+    readonly setup?: TestCaseBodyType;
 }
 
 // Why a simulated run of a body fails its case, or undefined when it doesn't: it threw, stalled, ran out of time or
@@ -1311,7 +1314,8 @@ function simulatedRunFailure(run: SimulationRunType<void>, startsAgain: boolean)
  * its faults the options' rates. The seeds run in order, from 0, and the first that fails the body fails the case,
  * naming the seed and how to run it alone: NEXUS_SIMULATION_SEED=<seed>. An assertion that fails under a seed fails the
  * case under that seed, even when the code around it caught it. Where the machine crashes, afterCrash starts the program
- * again on what survived and judges it, and a case that turns crashes on without one fails at the first.
+ * again on what survived and judges it, and a case that turns crashes on without one fails at the first. A setup builds
+ * what the body runs on in each seed's world first, with every fault off.
  */
 function simulate(name: string, options: TestSimulateOptionsInterface, body: TestCaseBodyType): void {
     refuseInsideTest(`Test.simulate('${name}')`);
@@ -1347,7 +1351,7 @@ function simulate(name: string, options: TestSimulateOptionsInterface, body: Tes
         groupFrames.at(-1)?.concurrent ?? false,
         callSite()?.path,
         async function(testContext) {
-            const { afterCrash, ...simulationOptions } = options;
+            const { afterCrash, setup, ...simulationOptions } = options;
             for(const seed of seeds) {
                 // Each seed's failed assertions are its own, so a failure caught by the code still names its seed.
                 const seedFailures: AssertionError[] = [];
@@ -1368,6 +1372,13 @@ function simulate(name: string, options: TestSimulateOptionsInterface, body: Tes
                                     : {
                                           afterCrash: function() {
                                               return afterCrash(testContext);
+                                          },
+                                      }),
+                                ...(setup === undefined
+                                    ? {}
+                                    : {
+                                          setup: function() {
+                                              return setup(testContext);
                                           },
                                       }),
                             },
