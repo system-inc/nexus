@@ -30,7 +30,6 @@ export function decodeJson<ValueType>(
 ): JsonDecodeOutcomeType {
     let value: unknown;
     try {
-        // eslint-disable-next-line no-restricted-properties -- all JSON text enters through this check
         value = JSON.parse(text);
     }
     catch(error) {

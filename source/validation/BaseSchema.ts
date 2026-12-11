@@ -75,10 +75,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     }
 
     // Whether this schema admits an absent value, which a form's label shows as "optional"
-    // eslint-disable-next-line @typescript-eslint/class-literal-property-style -- a getter so the wrappers can override it, NullableSchema by asking the schema it wraps
-    get isOptional(): boolean {
-        return false;
-    }
+    readonly isOptional: boolean = false;
 
     /*
      * A copy of this schema, so a modifier or validator returns a new schema and leaves this one as it was.
@@ -454,6 +451,7 @@ export class OptionalSchema<TInnerSchema extends BaseSchema<unknown>> extends Ba
     SchemaOutputType<TInnerSchema> | undefined
 > {
     readonly typeName: string;
+    override readonly isOptional = true;
 
     constructor(readonly innerSchema: TInnerSchema) {
         super();
@@ -479,10 +477,6 @@ export class OptionalSchema<TInnerSchema extends BaseSchema<unknown>> extends Ba
 
     override get unwrapped(): BaseSchema<unknown> {
         return this.innerSchema.unwrapped;
-    }
-
-    override get isOptional(): boolean {
-        return true;
     }
 
     protected override checkStructure(value: unknown): boolean {
@@ -513,10 +507,13 @@ export class NullableSchema<
     TInnerSchema extends BaseSchema<unknown>,
 > extends BaseSchema<SchemaOutputType<TInnerSchema> | null> {
     readonly typeName: string;
+    // Null is not absence, so a nullable schema is optional exactly when the schema it wraps is
+    override readonly isOptional: boolean;
 
     constructor(readonly innerSchema: TInnerSchema) {
         super();
         this.typeName = innerSchema.typeName;
+        this.isOptional = innerSchema.isOptional;
     }
 
     parse(value: unknown): SchemaOutputType<TInnerSchema> | null {
@@ -538,10 +535,6 @@ export class NullableSchema<
 
     override get unwrapped(): BaseSchema<unknown> {
         return this.innerSchema.unwrapped;
-    }
-
-    override get isOptional(): boolean {
-        return this.innerSchema.isOptional;
     }
 
     protected override checkStructure(value: unknown): boolean {
