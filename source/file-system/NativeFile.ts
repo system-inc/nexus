@@ -35,6 +35,11 @@ import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeA
 // The codes a file system answers when it can't flush a directory, which keeps its names by its own means.
 const directoryFlushRefusals = new Set(['EINVAL', 'ENOTSUP', 'EPERM', 'EISDIR']);
 
+// Whether a path holds a .. name, stepping back from the name before it. Windows separates names with either slash.
+function stepsBack(path: string): boolean {
+    return path.split(Path.separator === '/' ? '/' : /[\\/]/u).includes('..');
+}
+
 /*
  * Flushes what is at path to disk through a descriptor of its own. The open doesn't wait, so a named pipe at the path
  * answers at once rather than holding the process until something writes to it.
@@ -312,6 +317,14 @@ export const NativeFile: FileInterface = {
         options?: FileRealPathOptionsInterface,
     ): FileSystemResultType<{ readonly realPath: string }> {
         try {
+            /*
+             * Node's own realpath before 26.14 folds each .. into the name before it without looking, so it resolves
+             * `missing/../a.txt` where the system finds nothing at missing. A path that steps back is walked by the
+             * system's first, so it fails where the system's does on every Node.
+             */
+            if(options?.spelledAsOnDisk !== true && stepsBack(path)) {
+                NodeFileSystem.realpathSync.native(path);
+            }
             // Node's own realpath walks the path name by name and keeps each as given; the system's asks the disk.
             const realPath =
                 options?.spelledAsOnDisk === true

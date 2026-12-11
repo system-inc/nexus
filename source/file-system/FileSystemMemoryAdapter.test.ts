@@ -218,8 +218,20 @@ const rows: readonly ParityRowInterface[] = [
     },
     {
         name: 'real paths of a file and of nothing',
+        directories: ['d'],
         files: { 'a.txt': 'text' },
         act: (root) => [File.realPath(`${root}/./d/../a.txt`), File.realPath(Path.join(root, 'none'))],
+    },
+    {
+        // A .. steps back only from a directory that is there, as the system walks a path. A real path through a file
+        // is left out, since macOS's realpath steps back from a file where Linux's answers `ENOTDIR`.
+        name: 'paths that step back from nothing and from a file',
+        files: { 'a.txt': 'text' },
+        act: (root) => [
+            File.realPath(`${root}/missing/../a.txt`),
+            File.status(`${root}/missing/../a.txt`),
+            File.readText(`${root}/a.txt/../a.txt`),
+        ],
     },
     {
         name: 'permissions set exactly, and whether they let it run',
@@ -636,7 +648,7 @@ Test.group('fileSystemMemoryAdapter', function() {
     });
 
     Test.case('takes a relative path from its root', function() {
-        const files = fileSystemMemoryAdapter({ '/a.txt': 'text' });
+        const files = fileSystemMemoryAdapter({ '/a.txt': 'text', '/inner/b.txt': 'text' });
 
         Assert.equal(files.file.readText('a.txt'), { outcome: 'Success', text: 'text' });
         Assert.equal(files.file.realPath('./inner/../a.txt'), { outcome: 'Success', realPath: '/a.txt' });

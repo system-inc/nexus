@@ -98,15 +98,7 @@ function socketTo(url: URL, handshake: SocketTlsHandshakeInterface | undefined):
     if(handshake === undefined) {
         return NodeNet.connect({ host, port });
     }
-    // A name is sent in the handshake, never an address, which TLS's server name can't hold; the handshake's own
-    // serverName, when given, takes its place.
-    return NodeTls.connect({
-        host,
-        port,
-        ALPNProtocols: ['h2'],
-        ...(NodeNet.isIP(host) === 0 ? { servername: host } : {}),
-        ...nativeTlsConnectionOptions(handshake),
-    });
+    return NodeTls.connect({ ...nativeTlsConnectionOptions(handshake, host), host, port, ALPNProtocols: ['h2'] });
 }
 
 // A stream Node started, which from here owns every listener it needs.

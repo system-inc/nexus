@@ -36,7 +36,13 @@ export const SocketNativeAdapter: SocketAdapterInterface = {
             const socket =
                 options.tls === undefined
                     ? NodeNet.createConnection(netOptions)
-                    : NodeTls.connect({ ...netOptions, ...nativeTlsConnectionOptions(options.tls) });
+                    : 'path' in address
+                      ? NodeTls.connect({ ...nativeTlsConnectionOptions(options.tls, undefined), path: address.path })
+                      : NodeTls.connect({
+                            ...nativeTlsConnectionOptions(options.tls, address.host),
+                            host: address.host,
+                            port: address.port,
+                        });
             /*
              * Set on the socket rather than given as connect's option, which tls.connect doesn't pass on: Node holds it
              * until the socket connects, then sets it on the connection, beneath TLS's when there is one.

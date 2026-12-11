@@ -6,7 +6,7 @@
  */
 
 // Dependencies - Node
-import type * as NodeNet from 'node:net';
+import * as NodeNet from 'node:net';
 import * as NodeTls from 'node:tls';
 
 // Dependencies - Nexus
@@ -26,10 +26,37 @@ export function nativeSocketFailure(error: unknown): SocketAdapterFailureInterfa
     };
 }
 
-// What node:tls is told for a handshake: the name to check, the authorities, and whether it checks the certificate.
-export function nativeTlsConnectionOptions(handshake: SocketTlsHandshakeInterface): NodeTls.ConnectionOptions {
+/*
+ * What node:tls is told of the name the certificate must be made out to: the handshake's serverName, or else the host
+ * connected to, undefined over a Unix socket. A name is sent in the handshake as well, so a server holding many
+ * certificates shows the one for it. An address is only checked against, since TLS's server name holds names alone
+ * (RFC 6066) and Node from 25 throws for an address given as one.
+ */
+function nativeServerNameOptions(serverName: string | undefined): NodeTls.ConnectionOptions {
+    if(serverName === undefined) {
+        return {};
+    }
+    if(NodeNet.isIP(serverName) === 0) {
+        return { servername: serverName };
+    }
     return {
-        ...(handshake.serverName === undefined ? {} : { servername: handshake.serverName }),
+        // Node hands the host it connected to first; the certificate is checked against the address named instead.
+        checkServerIdentity: function(connectedHost, certificate) {
+            return NodeTls.checkServerIdentity(serverName, certificate);
+        },
+    };
+}
+
+/*
+ * What node:tls is told for a handshake to host, undefined over a Unix socket: the name to check, the authorities, and
+ * whether it checks the certificate.
+ */
+export function nativeTlsConnectionOptions(
+    handshake: SocketTlsHandshakeInterface,
+    host: string | undefined,
+): NodeTls.ConnectionOptions {
+    return {
+        ...nativeServerNameOptions(handshake.serverName ?? host),
         ...(handshake.certificateAuthorities === undefined ? {} : { ca: [...handshake.certificateAuthorities] }),
         rejectUnauthorized: handshake.checksCertificate,
     };

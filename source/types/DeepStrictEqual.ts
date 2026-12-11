@@ -10,21 +10,23 @@
  *   aren't, except where a kind below names one.
  * - An array has the same length, and a hole is a missing key, so it differs from an `undefined` that is there.
  * - A `Map`'s entries and a `Set`'s members compare in any order, an object key or member matched deeply.
- * - A `Date` compares by its time, and since an invalid date's time is `NaN`, two invalid dates differ, as in Node.
+ * - A `Date` compares by its time, as a primitive does, so two invalid dates, whose time is `NaN`, are equal.
  * - A `RegExp` compares by source, flags and `lastIndex`.
  * - Typed arrays, `DataView`, `ArrayBuffer` and `SharedArrayBuffer` compare by their bytes, the type by the tag.
  * - A boxed primitive compares by the value inside.
  * - An `Error` compares by name and message, and by `cause` and `errors` when it holds them, though none of these is
  *   enumerable. Its stack isn't compared.
  * - A `URL` compares by its `href`, which Node compares too, since a URL holds no own keys.
- * - Distinct `WeakMap` and `WeakSet` instances always differ, since what they hold can't be read.
+ * - Distinct `WeakMap`, `WeakSet` and `Promise` instances always differ, since what they hold can't be read.
  * - A cycle ends the walk: when both sides come back to an object they are already inside, that pair is equal, and
  *   when only one side does, it differs.
  *
- * Where this differs from Node 24, on values our tests don't hold:
+ * Where this differs from Node, on values our tests don't hold:
  *
- * - Node 24 compares `.constructor` rather than the prototype when the constructor is inherited or well known, so to
+ * - Node compares `.constructor` rather than the prototype when the constructor is inherited or well known, so to
  *   Node `Object.create({})` equals `{}`. This compares the prototype itself, as Node's documentation says it does.
+ * - Node before 25 holds two invalid dates unequal, and two distinct promises equal; from 25 it holds them as this
+ *   does.
  * - Node tells a kind by its internal slot; this tells it by `instanceof`. A `Date`, `Map` or similar from another
  *   realm compares only by its keys, and an object made with `Object.create(Map.prototype)`, with no map inside,
  *   throws rather than comparing as a plain object.
@@ -165,7 +167,7 @@ class DeepStrictEqualityWalk {
             return actual.length === expected.length;
         }
         if(actual instanceof Date && expected instanceof Date) {
-            return actual.getTime() === expected.getTime();
+            return Object.is(actual.getTime(), expected.getTime());
         }
         if(actual instanceof RegExp && expected instanceof RegExp) {
             return (
@@ -200,7 +202,7 @@ class DeepStrictEqualityWalk {
         if(actual instanceof Set && expected instanceof Set) {
             return this.setsEqual(actual, expected);
         }
-        if(actual instanceof WeakMap || actual instanceof WeakSet) {
+        if(actual instanceof WeakMap || actual instanceof WeakSet || actual instanceof Promise) {
             // Two distinct ones differ, since what they hold can't be read; the same one never reaches here.
             return false;
         }

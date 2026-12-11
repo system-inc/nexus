@@ -192,9 +192,22 @@ export function fileSystemMemoryAdapter(
             return { found: 'NoParent', code: 'ENOENT' };
         }
         const absolute = absolutePath(path);
-        const names = namesOf(absolute);
+        // The names as given, walked as the system walks them: a .. steps back only from a directory that is there,
+        // so `missing/../a.txt` finds nothing at missing, where folding the .. away first would find a.txt.
+        const names = namesOf(Path.isAbsolute(path) ? path : `${memoryRoot}${path}`);
         let directory = root;
+        // The directories above the one the walk is in, and the names it went down by, for a .. to step back.
+        const above: FileSystemMemoryDirectory[] = [];
+        const walkedNames: string[] = [];
         for(const [index, name] of names.entries()) {
+            if(name === '.') {
+                continue;
+            }
+            if(name === '..') {
+                directory = above.pop() ?? root;
+                walkedNames.pop();
+                continue;
+            }
             const entry = directory.children.get(name);
             if(index === names.length - 1) {
                 return entry === undefined
@@ -207,9 +220,18 @@ export function fileSystemMemoryAdapter(
             if(entry.type === 'File') {
                 return { found: 'NoParent', code: 'ENOTDIR' };
             }
+            above.push(directory);
+            walkedNames.push(name);
             directory = entry;
         }
-        return { found: 'Entry', entry: root, parent: undefined, name: '', path: absolute };
+        // The path ends at a directory the walk is in, the root or one a final . or .. left it at.
+        return {
+            found: 'Entry',
+            entry: directory,
+            parent: above.at(-1),
+            name: walkedNames.at(-1) ?? '',
+            path: absolute,
+        };
     };
 
     // The code the system gives for a path that names nothing.

@@ -7,11 +7,12 @@
  * `{ outcome: 'Success', bytes }` or `{ outcome: 'Failure', failure, message }`: data past the bound, cut off, or not
  * of its format is the world saying no, where Node throws each, the bound as a RangeError a catch would take for a bug.
  *
- * Node's Zstandard reader is wrong in two ways this module answers for. It reads only the first frame of several,
- * dropping the rest as if they weren't there, though the format says a reader reads every frame in order, as the zstd
- * command does and as a file written in parts holds. And it answers a frame cut off anywhere as a success with no
- * bytes, so a backup that downloaded halfway restores as an empty database. So the frames are found here first, by the
- * headers the format gives every frame and block, and each read on its own: a frame that ends early is Truncated.
+ * Node's Zstandard reader before 24.22 and 26.10 is wrong in two ways this module answers for, on every Node it runs
+ * on. It reads only the first frame of several, dropping the rest as if they weren't there, though the format says a
+ * reader reads every frame in order, as the zstd command does and as a file written in parts holds. And it answers a
+ * frame cut off anywhere as a success with no bytes, so a backup that downloaded halfway restores as an empty
+ * database. So the frames are found here first, by the headers the format gives every frame and block, and each read
+ * on its own: a frame that ends early is Truncated, whichever reader Node has.
  *
  * A Zstandard frame compress writes carries the checksum the format allows, which Node leaves off and the zstd command
  * writes, so damage in its middle reads as Invalid rather than as other bytes.
@@ -200,7 +201,8 @@ function zstandardFrameLength(bytes: Uint8Array, offset: number): number | undef
     return position > bytes.length ? undefined : position - offset;
 }
 
-// Every Zstandard frame in bytes, in order, each sliced whole for Node's reader, which reads only one.
+// Every Zstandard frame in bytes, in order, each sliced whole for Node's reader, which before 24.22 and 26.10 reads only
+// one.
 function zstandardFrames(bytes: Uint8Array): ZstandardFramesType {
     if(bytes.length === 0) {
         return { outcome: 'Truncated' };

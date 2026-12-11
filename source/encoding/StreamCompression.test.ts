@@ -514,7 +514,7 @@ Test.group('StreamCompression', function() {
         },
     );
 
-    Test.case('answers Truncated for a zstd frame cut off, where Node answers nothing as a success', async function() {
+    Test.case('answers Truncated for a zstd frame cut off, never a success', async function() {
         const compressed = NodeZlib.zstdCompressSync(RepeatedCompressionText);
         const result = await StreamCompression.decompress(
             { pieces: asOnePiece(compressed.subarray(0, compressed.length - 1)) },

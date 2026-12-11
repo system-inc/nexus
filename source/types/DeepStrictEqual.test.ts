@@ -83,6 +83,7 @@ const sharedFunction = function(): number {
     return 1;
 };
 const sharedWeakMap = new WeakMap<object, number>();
+const sharedPromise = Promise.resolve(1);
 
 // A pair the corpus compares, named by what it holds.
 interface CorpusRowInterface {
@@ -196,7 +197,6 @@ const corpusRows: readonly CorpusRowInterface[] = [
     { name: 'a map and a set', actual: new Map(), expected: new Set() },
     { name: 'equal dates', actual: new Date(0), expected: new Date(0) },
     { name: 'different dates', actual: new Date(0), expected: new Date(1) },
-    { name: 'invalid dates', actual: new Date(Number.NaN), expected: new Date(Number.NaN) },
     { name: 'a date and its time', actual: new Date(0), expected: 0 },
     { name: 'equal regular expressions', actual: /a/gu, expected: /a/gu },
     { name: 'regular expressions with different flags', actual: /a/gu, expected: /a/u },
@@ -283,9 +283,9 @@ Test.group('deepStrictEqual', function() {
         Assert.false(deepStrictEqual(tagged('Leaf'), {}));
     });
 
-    // Node 24 compares an inherited `.constructor` in place of the prototype, so to it these two are equal. Its
+    // Node compares an inherited `.constructor` in place of the prototype, so to it these two are equal. Its
     // documentation says the prototype is compared, which is the rule held here.
-    Test.case('compares the prototype itself where Node 24 compares the constructor', function() {
+    Test.case('compares the prototype itself where Node compares the constructor', function() {
         Assert.false(deepStrictEqual(Object.create({}), {}));
     });
 
@@ -346,11 +346,13 @@ Test.group('deepStrictEqual', function() {
         Assert.false(deepStrictEqual(new Set([1, 2]), new Set([1, 3])));
     });
 
-    // Node holds two invalid dates unequal, since each one's time is NaN, and so does this.
-    Test.case('compares a `Date` by its time', function() {
+    // Two invalid dates, whose time is NaN, are equal, as NaN is to NaN. Node before 25 holds them unequal, so they stay
+    // out of the rows held to what the running Node answers.
+    Test.case('compares a `Date` by its time, as a primitive', function() {
         Assert.true(deepStrictEqual(new Date(0), new Date(0)));
         Assert.false(deepStrictEqual(new Date(0), new Date(1)));
-        Assert.false(deepStrictEqual(new Date(Number.NaN), new Date(Number.NaN)));
+        Assert.true(deepStrictEqual(new Date(Number.NaN), new Date(Number.NaN)));
+        Assert.false(deepStrictEqual(new Date(Number.NaN), new Date(0)));
     });
 
     Test.case('compares a `RegExp` by source, flags and lastIndex', function() {
@@ -407,6 +409,13 @@ Test.group('deepStrictEqual', function() {
         Assert.true(deepStrictEqual(sharedWeakMap, sharedWeakMap));
         Assert.false(deepStrictEqual(new WeakMap(), new WeakMap()));
         Assert.false(deepStrictEqual(new WeakSet(), new WeakSet()));
+    });
+
+    // Node before 25 holds two distinct promises equal, so they stay out of the rows held to what the running Node
+    // answers.
+    Test.case("compares a `Promise` only by identity, since what it holds can't be read", function() {
+        Assert.true(deepStrictEqual(sharedPromise, sharedPromise));
+        Assert.false(deepStrictEqual(Promise.resolve(1), Promise.resolve(1)));
     });
 
     Test.case('compares a `URL` by its href', function() {

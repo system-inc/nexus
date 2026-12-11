@@ -75,12 +75,20 @@ async function staleSocketFile(testContext: TestContext, path: string): Promise<
     await served.server.close();
 }
 
-// A TLS server on loopback with a certificate the case made, which says hello to each connection and closes it.
-async function tlsServer(
-    testContext: TestContext,
-): Promise<{ readonly port: number; readonly certificate: string; readonly fingerprint: string }> {
+/*
+ * A TLS server on loopback with a certificate the case made, which says hello to each connection and closes it, and
+ * keeps the server name each handshake sent, false for one that sent none.
+ */
+async function tlsServer(testContext: TestContext): Promise<{
+    readonly port: number;
+    readonly certificate: string;
+    readonly fingerprint: string;
+    readonly serverNamesHeard: readonly (string | false | null)[];
+}> {
     const made = loopbackCertificate(testContext);
+    const serverNamesHeard: (string | false | null)[] = [];
     const server = NodeTls.createServer({ cert: made.certificate, key: made.key }, function(socket) {
+        serverNamesHeard.push(socket.servername);
         socket.end('hello\n');
     });
     server.on('tlsClientError', function() {
@@ -100,7 +108,7 @@ async function tlsServer(
     if(address === null || typeof address === 'string') {
         throw new Error('the TLS server is not listening on a port');
     }
-    return { port: address.port, certificate: made.certificate, fingerprint: made.fingerprint };
+    return { port: address.port, certificate: made.certificate, fingerprint: made.fingerprint, serverNamesHeard };
 }
 
 // A stream of a pretend world's, which hands over the pieces given and ends, and keeps what is written to it.
@@ -319,6 +327,57 @@ Test.group('connect over TLS', function() {
         Assert.equal(result.failure, 'Untrusted');
         Assert.equal(result.code, 'ERR_TLS_CERT_ALTNAME_INVALID');
         Assert.equal(result.untrustedBecause, 'NameMismatch');
+    });
+
+    // TLS's server name holds no address, and Node from 25 throws for one given as it, so an address is checked
+    // against the certificate and never sent, where a name is sent too.
+    Test.table(
+        'checks the certificate against the address or name connected to or named, sending only a name',
+        [
+            { name: 'an address connected to', host: '127.0.0.1', serverName: undefined, heard: undefined },
+            { name: 'an address named', host: '127.0.0.1', serverName: '127.0.0.1', heard: undefined },
+            {
+                name: 'an address named for a name connected to',
+                host: 'localhost',
+                serverName: '127.0.0.1',
+                heard: undefined,
+            },
+            { name: 'a name connected to', host: 'localhost', serverName: undefined, heard: 'localhost' },
+        ],
+        async function(testContext, row) {
+            const server = await tlsServer(testContext);
+            const connected = await Socket.connect(
+                { host: row.host, port: server.port },
+                {
+                    tls: {
+                        certificateAuthorities: [server.certificate],
+                        ...(row.serverName === undefined ? {} : { serverName: row.serverName }),
+                    },
+                    timeoutInMilliseconds: 2_000,
+                },
+            );
+            Assert.succeeded(connected);
+            testContext.afterTest(function() {
+                connected.connection.close();
+            });
+            Assert.has(await connected.connection.readLine(), { outcome: 'Success', line: 'hello' });
+            // Node says false for a handshake that sent no name.
+            Assert.equal(server.serverNamesHeard, [row.heard ?? false]);
+        },
+    );
+
+    Test.case('answers Untrusted for a certificate made out to another address', async function(testContext) {
+        const server = await tlsServer(testContext);
+        const result = await Socket.connect(
+            { host: '127.0.0.1', port: server.port },
+            { tls: { certificateAuthorities: [server.certificate], serverName: '127.0.0.2' } },
+        );
+        Assert.failed(result);
+        Assert.has(result, {
+            failure: 'Untrusted',
+            code: 'ERR_TLS_CERT_ALTNAME_INVALID',
+            untrustedBecause: 'NameMismatch',
+        });
     });
 
     Test.case('trusts the certificate pinned, and no other', async function(testContext) {

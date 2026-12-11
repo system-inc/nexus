@@ -185,22 +185,21 @@ Test.group('decompress', function() {
         Assert.equal(result.failure, 'Invalid');
     });
 
-    Test.case('reads every zstd frame of several, where Node reads only the first', function() {
+    // Node's reader before 24.22 and 26.10 reads only the first frame, and answers a frame cut off as an empty success.
+    Test.case('reads every zstd frame of several, as the zstd command does', function() {
         const frames = concatenateBytes([
             compress('first ', { format: 'Zstandard' }),
             NodeZlib.zstdCompressSync('second '),
             compress('third', { format: 'Zstandard' }),
         ]);
-        Assert.equal(NodeZlib.zstdDecompressSync(frames).length, 'first '.length);
         const result = decompress(frames, { format: 'Zstandard', maximumBytes: 100 });
         Assert.succeeded(result);
         Assert.equal(bytesToUtf8(result.bytes), 'first second third');
     });
 
-    Test.case('answers Truncated for a zstd frame cut off, where Node answers nothing as a success', function() {
+    Test.case('answers Truncated for a zstd frame cut off, never a success', function() {
         const compressed = NodeZlib.zstdCompressSync(RepeatedCompressionText);
         const cut = compressed.subarray(0, compressed.length - 1);
-        Assert.equal(NodeZlib.zstdDecompressSync(cut).length, 0);
         const result = decompress(cut, { format: 'Zstandard', maximumBytes: RepeatedCompressionText.length });
         Assert.failed(result);
         Assert.equal(result.failure, 'Truncated');

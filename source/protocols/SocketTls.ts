@@ -12,7 +12,10 @@
  * checks it. At most one of the three may be given, since each replaces the default's check of the chain.
  */
 export interface SocketTlsOptionsInterface {
-    // The name the certificate must be made out to, sent in the handshake too; absent is the host connected to.
+    /*
+     * The name or address the certificate must be made out to, a name sent in the handshake too, since TLS's server
+     * name holds no address; absent is the host connected to.
+     */
     readonly serverName?: string;
     // Authorities, as PEM text, trusted in place of the system's, for a server whose certificate a private one signed.
     readonly certificateAuthorities?: readonly string[];
@@ -31,7 +34,10 @@ export interface SocketTlsOptionsInterface {
 
 // What a world's TLS handshake is told, so it checks the server's certificate as the options asked.
 export interface SocketTlsHandshakeInterface {
-    // The name the certificate must be made out to, sent in the handshake; undefined is the host connected to.
+    /*
+     * The name or address the certificate must be made out to, a name sent in the handshake too; undefined is the host
+     * connected to.
+     */
     readonly serverName: string | undefined;
     // Authorities, as PEM text, trusted in place of the system's; undefined is the system's own.
     readonly certificateAuthorities: readonly string[] | undefined;

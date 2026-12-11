@@ -3,6 +3,10 @@
 // client written by hand over Socket sends the frames this client never would; Node's own WebSocket and the ws package's
 // server, where it is installed, check that both ends speak the protocol as others do.
 
+// Dependencies - Node
+import * as NodeNet from 'node:net';
+import * as NodeTls from 'node:tls';
+
 // Dependencies - Nexus
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
@@ -242,6 +246,65 @@ Test.group('connect', function() {
         Assert.succeeded(await device.send('device'));
         Assert.has(await device.receive(), { message: { kind: 'Text', text: 'device' } });
     });
+
+    // TLS's server name holds no address, and Node from 25 throws for one given as it, so over a path the URL's address
+    // is checked against the certificate and never sent.
+    Test.case(
+        "opens a WebSocket over TLS at a Unix socket path, checking the certificate against the URL's address",
+        async function(testContext) {
+            const made = loopbackCertificate(testContext);
+            const directory = testContext.temporaryDirectory();
+            const plainPath = Path.join(directory, 'plain.socket');
+            const securePath = Path.join(directory, 'secure.socket');
+            const served = requireSuccessOutcome(await WebSocket.serveAtPath(plainPath, echo));
+            testContext.afterTest(served.server.close);
+            // Ends TLS at securePath and passes each connection's bytes to the plain server and back.
+            const passing = new Set<NodeNet.Socket>();
+            const secureServer = NodeTls.createServer({ cert: made.certificate, key: made.key }, function(secure) {
+                const plain = NodeNet.connect(plainPath);
+                for(const socket of [secure, plain]) {
+                    passing.add(socket);
+                    socket.on('error', function() {
+                        // A side ended by the case's close says so here, which the case expects.
+                    });
+                    socket.once('close', function() {
+                        secure.destroy();
+                        plain.destroy();
+                    });
+                }
+                secure.pipe(plain).pipe(secure);
+            });
+            secureServer.on('tlsClientError', function() {
+                // A client that refuses the certificate ends the handshake, as the case means one to.
+            });
+            await new Promise<void>(function(resolve) {
+                secureServer.listen(securePath, resolve);
+            });
+            testContext.afterTest(async function() {
+                for(const socket of passing) {
+                    socket.destroy();
+                }
+                await new Promise<void>(function(resolve) {
+                    secureServer.close(function() {
+                        resolve();
+                    });
+                });
+            });
+            const connection = await opened(testContext, 'wss://127.0.0.1/rpc', {
+                socketPath: securePath,
+                tls: { certificateAuthorities: [made.certificate] },
+            });
+            Assert.succeeded(await connection.send('over a path'));
+            Assert.has(await connection.receive(), { message: { kind: 'Text', text: 'over a path' } });
+            const elsewhere = await WebSocket.connect('wss://127.0.0.2/rpc', {
+                socketPath: securePath,
+                tls: { certificateAuthorities: [made.certificate] },
+                timeoutInMilliseconds: 2_000,
+            });
+            Assert.failed(elsewhere);
+            Assert.has(elsewhere, { failure: 'Untrusted', code: 'ERR_TLS_CERT_ALTNAME_INVALID' });
+        },
+    );
 
     Test.case(
         'answers Rejected for a server that answers the handshake with another status',

@@ -309,7 +309,7 @@ class PiecesRun {
     sourceFailure: CompressionInterruptedInterface | FileSystemFailureInterface | undefined = undefined;
     /*
      * The first failure the call met, from the frame walk, the bound, the source or the destination. It stands above
-     * whatever Node's reader says after it, as a frame cut off that Node then reads as ending well.
+     * whatever Node's reader says after it, as a frame cut off that Node before 24.22 and 26.10 reads as ending well.
      */
     failure: InPiecesFailureType | undefined = undefined;
     // What the caller's write threw, which goes on up once the call has let its destination go.
@@ -546,8 +546,9 @@ function opensSkippable(bytes: Uint8Array): boolean {
 
 /*
  * Reads every Zstandard frame in the source in order, as decompress does: skippable frames passed over, each frame's
- * header and blocks walked as its bytes pass to a reader of Node's of its own, since Node's reads only one frame, and
- * the walk's own failure kept above Node's, since Node reads a frame cut off as one that ended well.
+ * header and blocks walked as its bytes pass to a reader of Node's of its own, and the walk's own failure kept above
+ * Node's, since Node's reader before 24.22 and 26.10 reads only one frame and reads a frame cut off as one that ended
+ * well.
  */
 async function decompressZstandardPieces(run: PiecesRun, options: DecompressOptionsInterface): Promise<void> {
     let isFirst = true;

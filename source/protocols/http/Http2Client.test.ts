@@ -3,6 +3,7 @@
 
 // Dependencies - Node
 import * as NodeHttp2 from 'node:http2';
+import type * as NodeNet from 'node:net';
 
 // Dependencies - Nexus
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
@@ -30,8 +31,11 @@ import { Clock } from '@nexus/source/time/Clock';
 // open on the connection at the same time.
 const togetherCount = 3;
 
-// What the server answers each path with, the streams held at /together kept in waiting.
-function answerer(): (stream: NodeHttp2.ServerHttp2Stream, headers: NodeHttp2.IncomingHttpHeaders) => void {
+// What the server answers each path with, the streams held at /together kept in waiting, and /close ending every
+// connection the server holds through its socket.
+function answerer(
+    sockets: ReadonlySet<NodeNet.Socket>,
+): (stream: NodeHttp2.ServerHttp2Stream, headers: NodeHttp2.IncomingHttpHeaders) => void {
     const waiting: NodeHttp2.ServerHttp2Stream[] = [];
     return function(stream, headers) {
         stream.on('error', function() {
@@ -90,8 +94,11 @@ function answerer(): (stream: NodeHttp2.ServerHttp2Stream, headers: NodeHttp2.In
                 }, 10);
                 return;
             case '/close':
-                // The server ends the whole connection, mid-request, without a word.
-                stream.session?.destroy();
+                // The server ends the whole connection, mid-request, without a word. Its socket is destroyed beneath the
+                // session, since a session's own destroy sends a `GOAWAY` first, which Node 26 delivers over TLS.
+                for(const socket of sockets) {
+                    socket.destroy();
+                }
                 return;
             case undefined:
             default:
@@ -116,7 +123,15 @@ async function serve(testContext: TestContext, cleartext = false): Promise<Serve
     const server = cleartext
         ? NodeHttp2.createServer()
         : NodeHttp2.createSecureServer({ key: made.key, cert: made.certificate });
-    server.on('stream', answerer());
+    // Each connection's socket, beneath TLS when there is TLS, for /close to end.
+    const sockets = new Set<NodeNet.Socket>();
+    server.on('connection', function(socket: NodeNet.Socket) {
+        sockets.add(socket);
+        socket.once('close', function() {
+            sockets.delete(socket);
+        });
+    });
+    server.on('stream', answerer(sockets));
     const sessions = new Set<NodeHttp2.ServerHttp2Session>();
     server.on('session', function(session) {
         sessions.add(session);
@@ -183,6 +198,29 @@ Test.group('connect', function() {
         Assert.equal(connection.origin, served.origin);
         Assert.false(connection.isGone());
     });
+
+    // TLS's server name holds no address, and Node from 25 throws for one given as it, so an address named is checked
+    // against the certificate and never sent.
+    Test.case(
+        'connects to a server named by its address, checking the certificate against it',
+        async function(testContext) {
+            const served = await serve(testContext);
+            const named = requireSuccessOutcome(
+                await Http2Client.connect(served.origin, {
+                    timeoutInMilliseconds: 5_000,
+                    tls: { certificateAuthorities: [served.certificate], serverName: '127.0.0.1' },
+                }),
+            );
+            testContext.afterTest(named.connection.close);
+            Assert.has(await named.connection.requestText('/text'), { outcome: 'Success', status: 200 });
+            const elsewhere = await Http2Client.connect(served.origin, {
+                timeoutInMilliseconds: 5_000,
+                tls: { certificateAuthorities: [served.certificate], serverName: '127.0.0.2' },
+            });
+            Assert.failed(elsewhere);
+            Assert.equal(elsewhere.code, 'ERR_TLS_CERT_ALTNAME_INVALID');
+        },
+    );
 
     Test.case('connects in cleartext to an http origin', async function(testContext) {
         const served = await serve(testContext, true);
