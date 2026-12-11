@@ -1,6 +1,6 @@
 /*
- * Holds the Database capability to answering the same in every world: each row below runs against a database held in
- * memory and against a file through better-sqlite3, and both must answer what the row expects, so a test written
+ * Holds the DatabaseSqlite capability to answering the same in every world: each row below runs against a database held
+ * in memory and against a file through better-sqlite3, and both must answer what the row expects, so a test written
  * against one can't lean on what only the other does. A failure's message is compared after its path, which differs
  * between the worlds by design. Then what only files do: a write-ahead log, a directory made, and a second connection
  * waiting on the first's lock.
@@ -8,15 +8,15 @@
 
 // Dependencies - Nexus
 import type {
-    DatabaseAdapterInterface,
-    DatabaseConnectionInterface,
-    DatabaseOpenOptionsInterface,
-} from '@nexus/source/databases/Database';
-import { currentDatabase, Database, runWithDatabase } from '@nexus/source/databases/Database';
-import { DatabaseBetterSqlite3Adapter } from '@nexus/source/databases/DatabaseBetterSqlite3Adapter';
-import { databaseMemoryAdapter } from '@nexus/source/databases/DatabaseMemoryAdapter';
-import type { DatabaseResultType } from '@nexus/source/databases/DatabaseResult';
-import { isDatabaseFailureError } from '@nexus/source/databases/DatabaseResult';
+    DatabaseSqliteAdapterInterface,
+    DatabaseSqliteConnectionInterface,
+    DatabaseSqliteOpenOptionsInterface,
+} from '@nexus/source/databases/DatabaseSqlite';
+import { currentDatabaseSqlite, DatabaseSqlite, runWithDatabaseSqlite } from '@nexus/source/databases/DatabaseSqlite';
+import { DatabaseSqliteBetterSqlite3Adapter } from '@nexus/source/databases/DatabaseSqliteBetterSqlite3Adapter';
+import { databaseSqliteMemoryAdapter } from '@nexus/source/databases/DatabaseSqliteMemoryAdapter';
+import type { DatabaseSqliteResultType } from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
+import { isDatabaseSqliteFailureError } from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 import { NodeEnvironment } from '@nexus/source/environment/environments/NodeEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
@@ -36,12 +36,12 @@ const betterSqlite3Skip =
 // Opens a database beside the notes database a row runs on, by its name, in the row's world.
 type OpenBesideType = (
     name: string,
-    options?: DatabaseOpenOptionsInterface,
-) => DatabaseResultType<{ readonly connection: DatabaseConnectionInterface }>;
+    options?: DatabaseSqliteOpenOptionsInterface,
+) => DatabaseSqliteResultType<{ readonly connection: DatabaseSqliteConnectionInterface }>;
 
 // One thing a database is asked, run in each world: what it does on a fresh notes database, and what each call answers.
 interface DatabaseRowInterface extends TestTableRowInterface {
-    readonly act: (connection: DatabaseConnectionInterface, openBeside: OpenBesideType) => readonly unknown[];
+    readonly act: (connection: DatabaseSqliteConnectionInterface, openBeside: OpenBesideType) => readonly unknown[];
     readonly expected: readonly unknown[];
 }
 
@@ -57,7 +57,7 @@ function said(message: string, path: string): string {
 // error by its name and message.
 function thrown(call: () => unknown): unknown {
     const error = Assert.throws(call);
-    if(isDatabaseFailureError(error)) {
+    if(isDatabaseSqliteFailureError(error)) {
         return {
             name: error.name,
             failure: error.failure.failure,
@@ -69,7 +69,7 @@ function thrown(call: () => unknown): unknown {
 }
 
 // What a call answered, as the worlds can be compared on it: a failure by its kind, code and words, a success as it is.
-function answered(result: DatabaseResultType<object>): unknown {
+function answered(result: DatabaseSqliteResultType<object>): unknown {
     if(result.outcome === 'Failure') {
         return {
             outcome: 'Failure',
@@ -83,13 +83,13 @@ function answered(result: DatabaseResultType<object>): unknown {
 
 // Opens a notes database in the world adapter keeps, at path, and runs the row on it, closing what it opened.
 function answersOfRow(
-    adapter: DatabaseAdapterInterface,
+    adapter: DatabaseSqliteAdapterInterface,
     directory: string,
     row: DatabaseRowInterface,
 ): readonly unknown[] {
-    return runWithDatabase(adapter, function() {
+    return runWithDatabaseSqlite(adapter, function() {
         const openBeside: OpenBesideType = function(name, options) {
-            return Database.open(Path.join(directory, name), options);
+            return DatabaseSqlite.open(Path.join(directory, name), options);
         };
         const connection = requireSuccessOutcome(openBeside('notes.db')).connection;
         try {
@@ -220,7 +220,7 @@ const rows: readonly DatabaseRowInterface[] = [
         },
         expected: [
             {
-                name: 'DatabaseFailureError',
+                name: 'DatabaseSqliteFailureError',
                 failure: 'Statement',
                 code: 'SQLITE_ERROR',
                 said: 'no such table: nowhere',
@@ -336,7 +336,7 @@ const rows: readonly DatabaseRowInterface[] = [
         },
         expected: [
             {
-                name: 'DatabaseFailureError',
+                name: 'DatabaseSqliteFailureError',
                 failure: 'Constraint',
                 code: 'SQLITE_CONSTRAINT_FOREIGNKEY',
                 said: 'FOREIGN KEY constraint failed',
@@ -347,7 +347,7 @@ const rows: readonly DatabaseRowInterface[] = [
         name: 'a second open of the same path, reaching the same rows',
         act: function(connection) {
             connection.write('INSERT INTO notes (body) VALUES (?)', 'kept');
-            const again = requireSuccessOutcome(Database.open(connection.path)).connection;
+            const again = requireSuccessOutcome(DatabaseSqlite.open(connection.path)).connection;
             try {
                 return [again.read('SELECT body FROM notes', bodyRowSchema)];
             }
@@ -361,7 +361,7 @@ const rows: readonly DatabaseRowInterface[] = [
         name: "a database that must exist and doesn't, and a write to a read-only one, refused",
         act: function(connection, openBeside) {
             connection.write('INSERT INTO notes (body) VALUES (?)', 'present');
-            const reader = requireSuccessOutcome(Database.open(connection.path, { readOnly: true })).connection;
+            const reader = requireSuccessOutcome(DatabaseSqlite.open(connection.path, { readOnly: true })).connection;
             try {
                 return [
                     answered(openBeside('missing.db', { mustExist: true })),
@@ -390,7 +390,7 @@ const rows: readonly DatabaseRowInterface[] = [
             },
             [{ body: 'present' }],
             {
-                name: 'DatabaseFailureError',
+                name: 'DatabaseSqliteFailureError',
                 failure: 'ReadOnly',
                 code: 'SQLITE_READONLY',
                 said: 'attempt to write a readonly database',
@@ -415,21 +415,26 @@ const rows: readonly DatabaseRowInterface[] = [
         },
         expected: [
             false,
-            { name: 'DatabaseFailureError', failure: 'Closed', code: undefined, said: 'the connection is closed' },
+            {
+                name: 'DatabaseSqliteFailureError',
+                failure: 'Closed',
+                code: undefined,
+                said: 'the connection is closed',
+            },
             { outcome: 'Failure', failure: 'Closed', code: undefined, said: 'the connection is closed' },
         ],
     },
 ];
 
-Test.group('Database', function() {
+Test.group('DatabaseSqlite', function() {
     Test.table(
         'answers alike in memory and in files through better-sqlite3',
         betterSqlite3Skip === undefined ? {} : { skip: betterSqlite3Skip },
         rows,
         function(testContext, row) {
             // Each world has an adapter of its own, so the memory one's root is a directory of its own.
-            const inMemory = answersOfRow(databaseMemoryAdapter(), '/', row);
-            const inFiles = answersOfRow(DatabaseBetterSqlite3Adapter, testContext.temporaryDirectory(), row);
+            const inMemory = answersOfRow(databaseSqliteMemoryAdapter(), '/', row);
+            const inFiles = answersOfRow(DatabaseSqliteBetterSqlite3Adapter, testContext.temporaryDirectory(), row);
 
             Assert.equal(inMemory, row.expected, 'in memory');
             Assert.equal(inFiles, row.expected, 'in files through better-sqlite3');
@@ -442,15 +447,15 @@ Test.group(
     betterSqlite3Skip === undefined ? {} : { skip: betterSqlite3Skip },
     function() {
         Test.case("are the databases Node's environment hands, outside every run", function() {
-            Assert.same(NodeEnvironment.database, DatabaseBetterSqlite3Adapter);
-            Assert.same(currentDatabase(), DatabaseBetterSqlite3Adapter);
+            Assert.same(NodeEnvironment.databaseSqlite, DatabaseSqliteBetterSqlite3Adapter);
+            Assert.same(currentDatabaseSqlite(), DatabaseSqliteBetterSqlite3Adapter);
         });
 
         Test.case('keep a write-ahead log, and make their directory when asked', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'made', 'here', 'log.db');
 
-            Assert.has(Database.open(path), { failure: 'CannotOpen' });
-            const connection = requireSuccessOutcome(Database.open(path, { createDirectory: true })).connection;
+            Assert.has(DatabaseSqlite.open(path), { failure: 'CannotOpen' });
+            const connection = requireSuccessOutcome(DatabaseSqlite.open(path, { createDirectory: true })).connection;
             try {
                 Assert.equal(connection.pragma('journal_mode'), 'wal');
                 Assert.true(File.exists(path));
@@ -462,8 +467,10 @@ Test.group(
 
         Test.case('fail Busy when another connection holds the lock past the busy timeout', function(testContext) {
             const path = Path.join(testContext.temporaryDirectory(), 'contended.db');
-            const holder = requireSuccessOutcome(Database.open(path)).connection;
-            const waiter = requireSuccessOutcome(Database.open(path, { busyTimeoutInMilliseconds: 20 })).connection;
+            const holder = requireSuccessOutcome(DatabaseSqlite.open(path)).connection;
+            const waiter = requireSuccessOutcome(
+                DatabaseSqlite.open(path, { busyTimeoutInMilliseconds: 20 }),
+            ).connection;
             try {
                 holder.execute('CREATE TABLE counts (value INTEGER)');
                 const held = holder.transaction(function() {
@@ -489,7 +496,7 @@ Test.group(
 
         Test.case("serialize what is committed as a SQLite file's bytes, a Uint8Array", function(testContext) {
             const connection = requireSuccessOutcome(
-                Database.open(Path.join(testContext.temporaryDirectory(), 'serialized.db')),
+                DatabaseSqlite.open(Path.join(testContext.temporaryDirectory(), 'serialized.db')),
             ).connection;
             try {
                 connection.execute('CREATE TABLE kept (value TEXT)');
@@ -517,8 +524,8 @@ Test.group('databases in memory', function() {
         "serialize what is committed as a SQLite file's bytes",
         memorySerializeSkip === undefined ? {} : { skip: memorySerializeSkip },
         function() {
-            runWithDatabase(databaseMemoryAdapter(), function() {
-                const connection = requireSuccessOutcome(Database.open('/serialized.db')).connection;
+            runWithDatabaseSqlite(databaseSqliteMemoryAdapter(), function() {
+                const connection = requireSuccessOutcome(DatabaseSqlite.open('/serialized.db')).connection;
                 connection.execute('CREATE TABLE kept (value TEXT)');
 
                 Assert.equal(new TextDecoder().decode(connection.serialize().subarray(0, 15)), 'SQLite format 3');
@@ -527,15 +534,17 @@ Test.group('databases in memory', function() {
     );
 
     Test.case("hold each adapter's databases apart from another's", function() {
-        const first = databaseMemoryAdapter();
-        const second = databaseMemoryAdapter();
+        const first = databaseSqliteMemoryAdapter();
+        const second = databaseSqliteMemoryAdapter();
 
-        runWithDatabase(first, function() {
-            requireSuccessOutcome(Database.open('/apart.db')).connection.execute('CREATE TABLE only_here (value TEXT)');
+        runWithDatabaseSqlite(first, function() {
+            requireSuccessOutcome(DatabaseSqlite.open('/apart.db')).connection.execute(
+                'CREATE TABLE only_here (value TEXT)',
+            );
         });
 
-        runWithDatabase(second, function() {
-            const connection = requireSuccessOutcome(Database.open('/apart.db')).connection;
+        runWithDatabaseSqlite(second, function() {
+            const connection = requireSuccessOutcome(DatabaseSqlite.open('/apart.db')).connection;
             Assert.equal(
                 connection.read(
                     "SELECT name FROM sqlite_master WHERE type = 'table'",

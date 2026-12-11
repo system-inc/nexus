@@ -23,7 +23,7 @@
 
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
-import type { DatabaseAdapterInterface } from '@nexus/source/databases/Database';
+import type { DatabaseSqliteAdapterInterface } from '@nexus/source/databases/DatabaseSqlite';
 import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
 import type { EnvironmentVariablesAdapterInterface } from '@nexus/source/environment/EnvironmentVariables';
 import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
@@ -63,7 +63,7 @@ export interface EnvironmentInterface {
     readonly timeZone: TimeZoneAdapterInterface;
     readonly fileSystem?: FileSystemAdapterInterface;
     // Where records are kept in SQL: the machine's database files in Node, databases in memory in a simulated world.
-    readonly database?: DatabaseAdapterInterface;
+    readonly databaseSqlite?: DatabaseSqliteAdapterInterface;
     readonly machine?: MachineAdapterInterface;
     readonly process?: ProcessAdapterInterface;
     readonly processes?: ProcessesAdapterInterface;

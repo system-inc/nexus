@@ -6,8 +6,8 @@
  * code into a kind loses nothing.
  *
  * Where a call answers a value (opening a database, a transaction), the failure is that value. Where a statement runs
- * inside work, it throws a DatabaseFailureError carrying the same failure, which unwinds the work and its transaction,
- * and the transaction answers the failure as its value.
+ * inside work, it throws a DatabaseSqliteFailureError carrying the same failure, which unwinds the work and its
+ * transaction, and the transaction answers the failure as its value.
  */
 
 // Dependencies - Nexus
@@ -34,7 +34,7 @@ import { isObjectRecord } from '@nexus/source/validation/Guard';
  * - Closed: the connection was closed before the call, or a simulated world's life that opened it has ended.
  * - Other: every other code (`SQLITE_NOMEM`, `SQLITE_MISUSE`, ...), named in the message and in code.
  */
-export type DatabaseFailureKindType =
+export type DatabaseSqliteFailureKindType =
     | 'Busy'
     | 'Locked'
     | 'ReadOnly'
@@ -51,9 +51,9 @@ export type DatabaseFailureKindType =
     | 'Closed'
     | 'Other';
 
-export interface DatabaseFailureInterface {
+export interface DatabaseSqliteFailureInterface {
     readonly outcome: 'Failure';
-    readonly failure: DatabaseFailureKindType;
+    readonly failure: DatabaseSqliteFailureKindType;
     // Names the database and what SQLite said: "/data/os.db: database is locked".
     readonly message: string;
     // The database's path as it was opened.
@@ -64,8 +64,8 @@ export interface DatabaseFailureInterface {
 }
 
 // A call's answer: a success carrying the call's own fields, or a failure saying why.
-export type DatabaseResultType<Fields extends object = object> =
-    ({ readonly outcome: 'Success' } & Fields) | DatabaseFailureInterface;
+export type DatabaseSqliteResultType<Fields extends object = object> =
+    ({ readonly outcome: 'Success' } & Fields) | DatabaseSqliteFailureInterface;
 
 /*
  * What a statement throws when the world says no, carrying the failure its transaction answers: shaped as
@@ -76,24 +76,24 @@ export type DatabaseResultType<Fields extends object = object> =
  * errors/Outcome.ts begins, through BugReport.ts, the log and the environment, so a class extending OutcomeFailureError
  * here would be defined while OutcomeFailureError is still being.
  */
-export class DatabaseFailureError extends Error {
-    readonly failure: DatabaseFailureInterface;
+export class DatabaseSqliteFailureError extends Error {
+    readonly failure: DatabaseSqliteFailureInterface;
 
-    constructor(failure: DatabaseFailureInterface) {
+    constructor(failure: DatabaseSqliteFailureInterface) {
         super(failure.message);
-        this.name = 'DatabaseFailureError';
+        this.name = 'DatabaseSqliteFailureError';
         this.failure = failure;
     }
 }
 
 /*
- * Whether error is a DatabaseFailureError, read by its shape rather than its class, since a realm can load nexus more
- * than once (a bundler's layers each take a copy), and an adapter from one copy throws to a caller in another.
+ * Whether error is a DatabaseSqliteFailureError, read by its shape rather than its class, since a realm can load nexus
+ * more than once (a bundler's layers each take a copy), and an adapter from one copy throws to a caller in another.
  */
-export function isDatabaseFailureError(error: unknown): error is DatabaseFailureError {
+export function isDatabaseSqliteFailureError(error: unknown): error is DatabaseSqliteFailureError {
     return (
         error instanceof Error &&
-        error.name === 'DatabaseFailureError' &&
+        error.name === 'DatabaseSqliteFailureError' &&
         'failure' in error &&
         isObjectRecord(error.failure) &&
         error.failure.outcome === 'Failure' &&
@@ -104,15 +104,15 @@ export function isDatabaseFailureError(error: unknown): error is DatabaseFailure
 }
 
 // One of SQLite's primary result codes: its name, its number, the kind it reads as, and the words SQLite says for it.
-interface DatabaseResultCodeInterface {
+interface DatabaseSqliteResultCodeInterface {
     readonly name: string;
     readonly number: number;
-    readonly kind: DatabaseFailureKindType;
+    readonly kind: DatabaseSqliteFailureKindType;
     readonly words: string;
 }
 
 // SQLite's primary result codes that are failures, from sqlite3.h, with the words sqlite3_errstr gives each.
-const primaryResultCodes: readonly DatabaseResultCodeInterface[] = [
+const primaryResultCodes: readonly DatabaseSqliteResultCodeInterface[] = [
     { name: 'SQLITE_ERROR', number: 1, kind: 'Statement', words: 'SQL logic error' },
     { name: 'SQLITE_INTERNAL', number: 2, kind: 'Other', words: 'internal logic error' },
     { name: 'SQLITE_PERM', number: 3, kind: 'Other', words: 'access permission denied' },
@@ -169,7 +169,7 @@ const extendedResultCodeNames: ReadonlyMap<number, string> = new Map([
 ]);
 
 // The primary code a name says: itself, or the one an extended name begins with (SQLITE_BUSY for SQLITE_BUSY_SNAPSHOT).
-function primaryResultCodeOfName(name: string): DatabaseResultCodeInterface | undefined {
+function primaryResultCodeOfName(name: string): DatabaseSqliteResultCodeInterface | undefined {
     return primaryResultCodes.find(function(resultCode) {
         return name === resultCode.name || name.startsWith(`${resultCode.name}_`);
     });
@@ -177,13 +177,13 @@ function primaryResultCodeOfName(name: string): DatabaseResultCodeInterface | un
 
 // The kind SQLite's name for a result reads as: Busy for SQLITE_BUSY and SQLITE_BUSY_SNAPSHOT, Other for a name SQLite
 // doesn't give.
-export function databaseFailureKindOfResultCodeName(name: string): DatabaseFailureKindType {
+export function databaseSqliteFailureKindOfResultCodeName(name: string): DatabaseSqliteFailureKindType {
     return primaryResultCodeOfName(name)?.kind ?? 'Other';
 }
 
 // SQLite's name for a numbered result, its extended name where this knows it and its primary name otherwise, or
 // undefined for a number that is neither.
-export function databaseResultCodeName(code: number): string | undefined {
+export function databaseSqliteResultCodeName(code: number): string | undefined {
     const primaryNumber = code % 256;
     return (
         extendedResultCodeNames.get(code) ??
@@ -195,8 +195,8 @@ export function databaseResultCodeName(code: number): string | undefined {
 
 // SQLite's name and words for a kind, as a simulated failure says it: SQLITE_BUSY and "database is locked" for Busy, and
 // undefined for a kind SQLite never answers, or Other, which stands for many codes rather than one.
-export function databaseResultCodeOfKind(
-    kind: DatabaseFailureKindType,
+export function databaseSqliteResultCodeOfKind(
+    kind: DatabaseSqliteFailureKindType,
 ): { readonly name: string; readonly words: string } | undefined {
     if(kind === 'Other') {
         return undefined;
@@ -207,11 +207,11 @@ export function databaseResultCodeOfKind(
 }
 
 // A failure of kind for the database at path, saying what SQLite said, with SQLite's name for it when there is one.
-export function databaseFailure(
-    kind: DatabaseFailureKindType,
+export function databaseSqliteFailure(
+    kind: DatabaseSqliteFailureKindType,
     path: string,
     said: string,
     code: string | undefined,
-): DatabaseFailureInterface {
+): DatabaseSqliteFailureInterface {
     return { outcome: 'Failure', failure: kind, message: `${path}: ${said}`, path, code };
 }

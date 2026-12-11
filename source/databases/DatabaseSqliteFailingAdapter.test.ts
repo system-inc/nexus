@@ -1,14 +1,14 @@
-// Holds databaseFailingAdapter to failing exactly the operations its plan names, as SQLite would have failed them.
+// Holds databaseSqliteFailingAdapter to failing exactly the operations its plan names, as SQLite would fail them.
 
 // Dependencies - Nexus
-import type { DatabaseConnectionInterface } from '@nexus/source/databases/Database';
-import { Database, runWithDatabase } from '@nexus/source/databases/Database';
+import type { DatabaseSqliteConnectionInterface } from '@nexus/source/databases/DatabaseSqlite';
+import { DatabaseSqlite, runWithDatabaseSqlite } from '@nexus/source/databases/DatabaseSqlite';
 import type {
-    DatabaseFailurePlanType,
-    DatabaseOperationInterface,
-} from '@nexus/source/databases/DatabaseFailingAdapter';
-import { databaseFailingAdapter } from '@nexus/source/databases/DatabaseFailingAdapter';
-import { databaseMemoryAdapter } from '@nexus/source/databases/DatabaseMemoryAdapter';
+    DatabaseSqliteFailurePlanType,
+    DatabaseSqliteOperationInterface,
+} from '@nexus/source/databases/DatabaseSqliteFailingAdapter';
+import { databaseSqliteFailingAdapter } from '@nexus/source/databases/DatabaseSqliteFailingAdapter';
+import { databaseSqliteMemoryAdapter } from '@nexus/source/databases/DatabaseSqliteMemoryAdapter';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Test } from '@nexus/source/testing/Test';
@@ -18,15 +18,17 @@ const valueRowSchema = Schema.object({ value: Schema.string() });
 
 // Runs work on a database of values whose operations plan judges, opened once the table is made.
 function withPlannedDatabase(
-    plan: DatabaseFailurePlanType,
-    work: (connection: DatabaseConnectionInterface) => void,
+    plan: DatabaseSqliteFailurePlanType,
+    work: (connection: DatabaseSqliteConnectionInterface) => void,
 ): void {
-    const memory = databaseMemoryAdapter();
-    runWithDatabase(memory, function() {
-        requireSuccessOutcome(Database.open('/values.db')).connection.execute('CREATE TABLE entries (value TEXT)');
+    const memory = databaseSqliteMemoryAdapter();
+    runWithDatabaseSqlite(memory, function() {
+        requireSuccessOutcome(DatabaseSqlite.open('/values.db')).connection.execute(
+            'CREATE TABLE entries (value TEXT)',
+        );
     });
-    runWithDatabase(databaseFailingAdapter(memory, plan), function() {
-        const connection = requireSuccessOutcome(Database.open('/values.db')).connection;
+    runWithDatabaseSqlite(databaseSqliteFailingAdapter(memory, plan), function() {
+        const connection = requireSuccessOutcome(DatabaseSqlite.open('/values.db')).connection;
         try {
             work(connection);
         }
@@ -36,7 +38,7 @@ function withPlannedDatabase(
     });
 }
 
-Test.group('databaseFailingAdapter', function() {
+Test.group('databaseSqliteFailingAdapter', function() {
     Test.case('fails the write the plan names, said as SQLite says it and marked simulated', function() {
         let writes = 0;
         withPlannedDatabase(
@@ -49,7 +51,7 @@ Test.group('databaseFailingAdapter', function() {
             function(connection) {
                 connection.write('INSERT INTO entries VALUES (?)', 'first');
                 const thrown = Assert.throws(() => connection.write('INSERT INTO entries VALUES (?)', 'second'), {
-                    name: 'DatabaseFailureError',
+                    name: 'DatabaseSqliteFailureError',
                     message: '/values.db: database is locked (simulated)',
                 });
                 connection.write('INSERT INTO entries VALUES (?)', 'third');
@@ -64,12 +66,12 @@ Test.group('databaseFailingAdapter', function() {
     });
 
     Test.case('answers a failed open as the failure the plan names', function() {
-        const database = databaseFailingAdapter(databaseMemoryAdapter(), function(operation) {
+        const database = databaseSqliteFailingAdapter(databaseSqliteMemoryAdapter(), function(operation) {
             return operation.kind === 'Open' ? 'CannotOpen' : undefined;
         });
 
-        runWithDatabase(database, function() {
-            Assert.has(Database.open('/anywhere.db'), {
+        runWithDatabaseSqlite(database, function() {
+            Assert.has(DatabaseSqlite.open('/anywhere.db'), {
                 outcome: 'Failure',
                 failure: 'CannotOpen',
                 message: '/anywhere.db: unable to open database file (simulated)',
@@ -95,7 +97,7 @@ Test.group('databaseFailingAdapter', function() {
     });
 
     Test.case('rolls a transaction back when its commit fails, and asks nothing of a savepoint inside it', function() {
-        const asked: DatabaseOperationInterface['kind'][] = [];
+        const asked: DatabaseSqliteOperationInterface['kind'][] = [];
         withPlannedDatabase(
             function(operation) {
                 asked.push(operation.kind);
@@ -118,7 +120,7 @@ Test.group('databaseFailingAdapter', function() {
     });
 
     Test.case('asks about each operation with its database and its statement', function() {
-        const asked: DatabaseOperationInterface[] = [];
+        const asked: DatabaseSqliteOperationInterface[] = [];
         withPlannedDatabase(
             function(operation) {
                 asked.push(operation);

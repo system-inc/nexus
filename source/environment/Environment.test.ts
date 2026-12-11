@@ -77,7 +77,7 @@ const webBrowserSafeModules: readonly ImportGraphRowInterface[] = [
     { name: 'Directory', module: 'source/file-system/Directory.ts' },
     { name: 'the file system', module: 'source/file-system/FileSystem.ts' },
     { name: "a web browser's file system", module: 'source/file-system/FileSystemWebBrowserAdapter.ts' },
-    { name: 'the database', module: 'source/databases/Database.ts' },
+    { name: 'the database', module: 'source/databases/DatabaseSqlite.ts' },
     { name: 'HTTP', module: 'source/protocols/Http.ts' },
     { name: "a Cloudflare Worker's fetch", module: 'source/protocols/http/HttpCloudflareWorkerAdapter.ts' },
     { name: 'the cookie jar', module: 'source/protocols/http/Cookies.ts' },

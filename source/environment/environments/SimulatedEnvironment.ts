@@ -10,9 +10,10 @@
  *   shift of half an hour, and a zone fourteen hours ahead.
  * - File system: a memory one holding the files the options name, wrapped in FileSystemFaultyAdapter.ts so it fails,
  *   fills and crashes at the rates the options give, none by default.
- * - Database: databases held in memory (DatabaseMemoryAdapter.ts), wrapped in DatabaseFailingAdapter.ts so writes,
- *   begins and commits fail Busy or DiskFull at the rates the options give, none by default. They outlive a life, as
- *   committed rows outlive a crash, and a connection a life opened fails Closed once that life has ended.
+ * - DatabaseSqlite: databases held in memory (DatabaseSqliteMemoryAdapter.ts), wrapped in
+ *   DatabaseSqliteFailingAdapter.ts so writes, begins and commits fail Busy or DiskFull at the rates the options give,
+ *   none by default. They outlive a life, as committed rows outlive a crash, and a connection a life opened fails
+ *   Closed once that life has ended.
  * - Environment variables: a test dictionary, empty, so nothing of this process's own reaches the work.
  * - Log: recorded, read afterward from logRecords, never printed.
  * - Network: testing/SimulatedNetwork.ts, the program on one host and each host the options name on another, for
@@ -35,8 +36,8 @@
  */
 
 // Dependencies - Nexus
-import { databaseFailingAdapter } from '@nexus/source/databases/DatabaseFailingAdapter';
-import { databaseMemoryAdapter } from '@nexus/source/databases/DatabaseMemoryAdapter';
+import { databaseSqliteFailingAdapter } from '@nexus/source/databases/DatabaseSqliteFailingAdapter';
+import { databaseSqliteMemoryAdapter } from '@nexus/source/databases/DatabaseSqliteMemoryAdapter';
 import type { EnvironmentOverlayType } from '@nexus/source/environment/Environment';
 import { environmentVariablesTestAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesTestAdapter';
 import { BugError } from '@nexus/source/errors/Bug';
@@ -171,7 +172,7 @@ export function simulatedEnvironment(
     const network = new SimulatedNetwork(clock, faults, options.faultRates ?? {}, options.hosts ?? []);
     const faultRates = options.faultRates ?? {};
     // The world's databases, which every life reaches through a failing adapter of its own.
-    const databases = databaseMemoryAdapter();
+    const databases = databaseSqliteMemoryAdapter();
 
     // The clock as one life reads it, the world's, and how to cancel every timer the life still has waiting when it dies.
     const lifeClock = function(): SimulatedLifeClockInterface {
@@ -211,19 +212,19 @@ export function simulatedEnvironment(
         const timed = lifeClock();
         const networked = network.adaptersForLife();
         let lifeEnded = false;
-        const database = databaseFailingAdapter(databases, function(operation) {
+        const databaseSqlite = databaseSqliteFailingAdapter(databases, function(operation) {
             if(lifeEnded) {
                 return 'Closed';
             }
             if(operation.kind === 'Open' || operation.kind === 'Read') {
                 return undefined;
             }
-            if(faults.happens('DatabaseBusy', faultRates.DatabaseBusy ?? 0, operation.path)) {
+            if(faults.happens('DatabaseSqliteBusy', faultRates.DatabaseSqliteBusy ?? 0, operation.path)) {
                 return 'Busy';
             }
             if(
                 operation.kind !== 'Begin' &&
-                faults.happens('DatabaseDiskFull', faultRates.DatabaseDiskFull ?? 0, operation.path)
+                faults.happens('DatabaseSqliteDiskFull', faultRates.DatabaseSqliteDiskFull ?? 0, operation.path)
             ) {
                 return 'DiskFull';
             }
@@ -234,7 +235,7 @@ export function simulatedEnvironment(
             random,
             timeZone: timeZoneFixedAdapter(timeZone),
             fileSystem,
-            database,
+            databaseSqlite,
             environmentVariables: environmentVariablesTestAdapter(),
             log,
             get machine(): never {

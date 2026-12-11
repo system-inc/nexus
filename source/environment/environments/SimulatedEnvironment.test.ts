@@ -2,7 +2,7 @@
 // answering from it, and every one it doesn't simulate yet refusing rather than reaching the real machine.
 
 // Dependencies - Nexus
-import { Database } from '@nexus/source/databases/Database';
+import { DatabaseSqlite } from '@nexus/source/databases/DatabaseSqlite';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { simulatedEnvironment, SimulatedTimeZones } from '@nexus/source/environment/environments/SimulatedEnvironment';
@@ -133,7 +133,7 @@ Test.group('a simulated environment', function() {
         const world = simulatedEnvironment(9);
         const first = world.life();
         const opened = runWithEnvironment(first.overlay, function() {
-            const connection = requireSuccessOutcome(Database.open('/records.db')).connection;
+            const connection = requireSuccessOutcome(DatabaseSqlite.open('/records.db')).connection;
             connection.execute('CREATE TABLE records (value TEXT)');
             connection.write('INSERT INTO records VALUES (?)', 'committed');
             return connection;
@@ -148,17 +148,17 @@ Test.group('a simulated environment', function() {
             { outcome: 'Failure', failure: 'Closed' },
         );
         const read = runWithEnvironment(second.overlay, function() {
-            const connection = requireSuccessOutcome(Database.open('/records.db')).connection;
+            const connection = requireSuccessOutcome(DatabaseSqlite.open('/records.db')).connection;
             return connection.read('SELECT value FROM records', Schema.object({ value: Schema.string() }));
         });
         Assert.equal(read, [{ value: 'committed' }]);
     });
 
     Test.case('fails a database write at its busy rate, and says so in the trace', function() {
-        const world = simulatedEnvironment(9, { faultRates: { DatabaseBusy: 1 } });
+        const world = simulatedEnvironment(9, { faultRates: { DatabaseSqliteBusy: 1 } });
 
         const opened = runWithEnvironment(world.life().overlay, function() {
-            return Database.open('/records.db');
+            return DatabaseSqlite.open('/records.db');
         });
 
         Assert.has(opened, {
@@ -166,6 +166,6 @@ Test.group('a simulated environment', function() {
             failure: 'Busy',
             message: '/records.db: database is locked (simulated)',
         });
-        Assert.contains(world.trace.lines(), 'fault DatabaseBusy /records.db happens');
+        Assert.contains(world.trace.lines(), 'fault DatabaseSqliteBusy /records.db happens');
     });
 });

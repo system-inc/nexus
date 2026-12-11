@@ -1,17 +1,17 @@
 /*
- * What a statement's SQL asks to be bound, read from its text once, before it runs: the names its named parameters take,
- * how many positional values it takes, and whether a second statement follows the first. The Database object checks
- * each call's values against this (Database.ts), so a missing name, a stray key or a wrong count is refused the same way
- * in every engine: better-sqlite3 throws for a missing name and ignores a stray key, node:sqlite binds `NULL` for a
- * missing name and throws for a stray key, and node:sqlite runs only the first of two statements where better-sqlite3
- * throws.
+ * What a statement's SQL asks to be bound, read from its text once, before it runs: the names its named parameters
+ * take, how many positional values it takes, and whether a second statement follows the first. The DatabaseSqlite
+ * object checks each call's values against this (DatabaseSqlite.ts), so a missing name, a stray key or a wrong count is
+ * refused the same way in every engine: better-sqlite3 throws for a missing name and ignores a stray key, node:sqlite
+ * binds `NULL` for a missing name and throws for a stray key, and node:sqlite runs only the first of two statements
+ * where better-sqlite3 throws.
  *
  * It reads SQLite's lexical rules only as far as binding needs: quoted strings and identifiers ('...', "...", `...`,
  * [...]) and comments (-- and /* *\/) are passed over, so a `?` or an `@name` inside them is text, not a parameter.
  */
 
 // What a statement's text asks to be bound.
-export interface DatabaseStatementTextInterface {
+export interface DatabaseSqliteStatementTextInterface {
     // The names its named parameters take, each once, in the order first written, without their prefix: 'id' for
     // @id, :id or $id.
     readonly namedParameters: readonly string[];
@@ -77,7 +77,7 @@ function pastRun(sql: string, start: number, pattern: RegExp): number {
  * @example
  * readStatementText('SELECT * FROM t WHERE a = @a AND b = ?'); // { namedParameters: ['a'], positionalCount: 1, ... }
  */
-export function readStatementText(sql: string): DatabaseStatementTextInterface {
+export function readStatementText(sql: string): DatabaseSqliteStatementTextInterface {
     const namedParameters: string[] = [];
     let positionalCount = 0;
     let ended = false;

@@ -1,7 +1,7 @@
 // Holds readStatementText to what a statement's SQL asks to be bound, passing over what is quoted or commented out.
 
 // Dependencies - Nexus
-import { readStatementText } from '@nexus/source/databases/DatabaseStatementText';
+import { readStatementText } from '@nexus/source/databases/database-sqlite/DatabaseSqliteStatementText';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 

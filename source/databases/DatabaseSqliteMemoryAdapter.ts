@@ -1,6 +1,7 @@
 /*
- * Databases held in memory: databaseMemoryAdapter() makes a set of them, for work run against it with runWithDatabase
- * (see Database.ts), as a test that must write no file does, or a simulated world (SimulatedEnvironment.ts).
+ * Databases held in memory: databaseSqliteMemoryAdapter() makes a set of them, for work run against it with
+ * runWithDatabaseSqlite (see DatabaseSqlite.ts), as a test that must write no file does, or a simulated world
+ * (SimulatedEnvironment.ts).
  *
  * Each is SQLite itself, node:sqlite's engine on a database in memory, so the SQL a store runs is the SQL the machine
  * runs. That makes it Node's only: it buys a database with no file, fresh for each adapter, not SQL without SQLite.
@@ -21,22 +22,22 @@ import type * as NodeSqlite from 'node:sqlite';
 
 // Dependencies - Nexus
 import type {
-    DatabaseAdapterInterface,
-    DatabaseAdapterOpenOptionsInterface,
-    DatabaseBoundValuesInterface,
-    DatabaseConnectionAdapterInterface,
-    DatabaseRowType,
-    DatabaseTransactionModeType,
-    DatabaseValueType,
-} from '@nexus/source/databases/Database';
-import type { DatabaseFailureInterface } from '@nexus/source/databases/DatabaseResult';
+    DatabaseSqliteAdapterInterface,
+    DatabaseSqliteAdapterOpenOptionsInterface,
+    DatabaseSqliteBoundValuesInterface,
+    DatabaseSqliteConnectionAdapterInterface,
+    DatabaseSqliteRowType,
+    DatabaseSqliteTransactionModeType,
+    DatabaseSqliteValueType,
+} from '@nexus/source/databases/DatabaseSqlite';
+import type { DatabaseSqliteFailureInterface } from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 import {
-    databaseFailure,
-    DatabaseFailureError,
-    databaseFailureKindOfResultCodeName,
-    databaseResultCodeName,
-    isDatabaseFailureError,
-} from '@nexus/source/databases/DatabaseResult';
+    databaseSqliteFailure,
+    DatabaseSqliteFailureError,
+    databaseSqliteFailureKindOfResultCodeName,
+    databaseSqliteResultCodeName,
+    isDatabaseSqliteFailureError,
+} from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 import { BugError } from '@nexus/source/errors/Bug';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 
@@ -64,7 +65,7 @@ let savepointCount = 0;
  */
 function engineConstructor(): typeof NodeSqlite.DatabaseSync {
     if(typeof process !== 'object' || typeof process.getBuiltinModule !== 'function') {
-        throw new BugError('databaseMemoryAdapter runs only in Node, whose node:sqlite holds its databases');
+        throw new BugError('databaseSqliteMemoryAdapter runs only in Node, whose node:sqlite holds its databases');
     }
     return process.getBuiltinModule('node:sqlite').DatabaseSync;
 }
@@ -75,9 +76,9 @@ function isEngineError(error: unknown): error is EngineErrorInterface {
 }
 
 // The failure an engine error says.
-function failureOf(path: string, error: EngineErrorInterface): DatabaseFailureInterface {
-    const name = databaseResultCodeName(error.errcode);
-    return databaseFailure(databaseFailureKindOfResultCodeName(name ?? ''), path, error.message, name);
+function failureOf(path: string, error: EngineErrorInterface): DatabaseSqliteFailureInterface {
+    const name = databaseSqliteResultCodeName(error.errcode);
+    return databaseSqliteFailure(databaseSqliteFailureKindOfResultCodeName(name ?? ''), path, error.message, name);
 }
 
 // Runs a call into the engine, throwing an engine error as the failure it says, and any other as it is.
@@ -89,12 +90,12 @@ function engineCall<Result>(path: string, call: () => Result): Result {
         if(!isEngineError(error)) {
             throw error;
         }
-        throw new DatabaseFailureError(failureOf(path, error));
+        throw new DatabaseSqliteFailureError(failureOf(path, error));
     }
 }
 
 // Whether value is one SQLite stores, as node:sqlite reads it.
-function isStoredValue(value: unknown): value is DatabaseValueType {
+function isStoredValue(value: unknown): value is DatabaseSqliteValueType {
     return (
         value === null ||
         typeof value === 'number' ||
@@ -106,11 +107,11 @@ function isStoredValue(value: unknown): value is DatabaseValueType {
 
 // A row node:sqlite read as an array, as a plain object keyed by its columns' names; a later column of the same name
 // wins, as an object row's does in every engine.
-function rowOf(names: readonly string[], values: unknown): DatabaseRowType {
+function rowOf(names: readonly string[], values: unknown): DatabaseSqliteRowType {
     if(!Array.isArray(values)) {
         throw new BugError('node:sqlite read a row that is not an array, though it was asked for arrays');
     }
-    const row: Record<string, DatabaseValueType> = {};
+    const row: Record<string, DatabaseSqliteValueType> = {};
     names.forEach(function(name, index) {
         const value: unknown = values[index];
         if(!isStoredValue(value)) {
@@ -124,7 +125,7 @@ function rowOf(names: readonly string[], values: unknown): DatabaseRowType {
 // Runs a statement with its values, its named values first when there are any, as node:sqlite takes them.
 function runBound(
     statement: NodeSqlite.StatementSync,
-    values: DatabaseBoundValuesInterface,
+    values: DatabaseSqliteBoundValuesInterface,
 ): ReturnType<NodeSqlite.StatementSync['run']> {
     return values.named === undefined
         ? statement.run(...values.positional)
@@ -132,14 +133,14 @@ function runBound(
 }
 
 // The first row a statement reads with its values, as runBound binds them.
-function getBound(statement: NodeSqlite.StatementSync, values: DatabaseBoundValuesInterface): unknown {
+function getBound(statement: NodeSqlite.StatementSync, values: DatabaseSqliteBoundValuesInterface): unknown {
     return values.named === undefined
         ? statement.get(...values.positional)
         : statement.get(values.named, ...values.positional);
 }
 
 // Every row a statement reads with its values, as runBound binds them.
-function allBound(statement: NodeSqlite.StatementSync, values: DatabaseBoundValuesInterface): readonly unknown[] {
+function allBound(statement: NodeSqlite.StatementSync, values: DatabaseSqliteBoundValuesInterface): readonly unknown[] {
     return values.named === undefined
         ? statement.all(...values.positional)
         : statement.all(values.named, ...values.positional);
@@ -157,7 +158,7 @@ function sqlTransaction<Result>(
     engine: NodeSqlite.DatabaseSync,
     path: string,
     work: () => Result,
-    mode: DatabaseTransactionModeType,
+    mode: DatabaseSqliteTransactionModeType,
 ): Result {
     if(engine.isTransaction) {
         savepointCount += 1;
@@ -195,7 +196,7 @@ function loadExtension(
     engine: NodeSqlite.DatabaseSync,
     path: string,
     extensionPath: string,
-): DatabaseFailureInterface | undefined {
+): DatabaseSqliteFailureInterface | undefined {
     engine.enableLoadExtension(true);
     try {
         engineCall(path, function() {
@@ -204,7 +205,7 @@ function loadExtension(
         return undefined;
     }
     catch(error) {
-        if(!isDatabaseFailureError(error)) {
+        if(!isDatabaseSqliteFailureError(error)) {
             throw error;
         }
         return error.failure;
@@ -218,8 +219,8 @@ function loadExtension(
 function connectionTo(
     database: MemoryDatabaseInterface,
     path: string,
-    options: DatabaseAdapterOpenOptionsInterface,
-): DatabaseConnectionAdapterInterface {
+    options: DatabaseSqliteAdapterOpenOptionsInterface,
+): DatabaseSqliteConnectionAdapterInterface {
     let open = true;
     // Runs a call for this connection, held to reading when it was opened read-only.
     const asOpened = function<Result>(call: () => Result): Result {
@@ -307,24 +308,24 @@ function connectionTo(
  * A set of databases held in memory, each made empty by its path's first open.
  *
  * @example
- * runWithDatabase(databaseMemoryAdapter(), function() {
+ * runWithDatabaseSqlite(databaseSqliteMemoryAdapter(), function() {
  *     const store = new NotesStore('/notes.db');
  * });
  */
-export function databaseMemoryAdapter(): DatabaseAdapterInterface {
+export function databaseSqliteMemoryAdapter(): DatabaseSqliteAdapterInterface {
     const held = new Map<string, MemoryDatabaseInterface>();
 
     // The database at path, made empty now when nothing has opened it yet.
     const databaseAt = function(
         path: string,
-        options: DatabaseAdapterOpenOptionsInterface,
-    ): MemoryDatabaseInterface | DatabaseFailureInterface {
+        options: DatabaseSqliteAdapterOpenOptionsInterface,
+    ): MemoryDatabaseInterface | DatabaseSqliteFailureInterface {
         const existing = held.get(path);
         if(existing !== undefined) {
             return existing;
         }
         if(options.mustExist) {
-            return databaseFailure('CannotOpen', path, 'unable to open database file', 'SQLITE_CANTOPEN');
+            return databaseSqliteFailure('CannotOpen', path, 'unable to open database file', 'SQLITE_CANTOPEN');
         }
         const made = {
             engine: new (engineConstructor())(':memory:', {

@@ -1,9 +1,10 @@
 /*
- * A database that fails when a plan says to: databaseFailingAdapter(inner, plan) answers as inner does, except that
- * before each operation it asks the plan, and an operation the plan names a failure for fails with it, before inner
- * sees it, as SQLite would have failed it. So a test makes the third write Busy, or a simulated world
- * (SimulatedEnvironment.ts) fails writes at the rates its faults give, and the code under test meets the failure through
- * the path it takes in the world: a statement throws a DatabaseFailureError, and its transaction answers it.
+ * A database that fails when a plan says to: databaseSqliteFailingAdapter(inner, plan) answers as inner does, except
+ * that before each operation it asks the plan, and an operation the plan names a failure for fails with it, before
+ * inner sees it, as SQLite would have failed it. So a test makes the third write Busy, or a simulated world
+ * (SimulatedEnvironment.ts) fails writes at the rates its faults give, and the code under test meets the failure
+ * through the path it takes in the world: a statement throws a DatabaseSqliteFailureError, and its transaction answers
+ * it.
  *
  * Only the outermost transaction asks the plan as it begins and commits. A savepoint inside one already holds the
  * lock, so it never waits on another connection, and never fails as a transaction's begin or commit can. A failed
@@ -16,16 +17,19 @@
 
 // Dependencies - Nexus
 import type {
-    DatabaseAdapterInterface,
-    DatabaseConnectionAdapterInterface,
-    DatabaseStatementAdapterInterface,
-} from '@nexus/source/databases/Database';
-import type { DatabaseFailureInterface, DatabaseFailureKindType } from '@nexus/source/databases/DatabaseResult';
+    DatabaseSqliteAdapterInterface,
+    DatabaseSqliteConnectionAdapterInterface,
+    DatabaseSqliteStatementAdapterInterface,
+} from '@nexus/source/databases/DatabaseSqlite';
+import type {
+    DatabaseSqliteFailureInterface,
+    DatabaseSqliteFailureKindType,
+} from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 import {
-    databaseFailure,
-    DatabaseFailureError,
-    databaseResultCodeOfKind,
-} from '@nexus/source/databases/DatabaseResult';
+    databaseSqliteFailure,
+    DatabaseSqliteFailureError,
+    databaseSqliteResultCodeOfKind,
+} from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 
 /*
  * What an operation is, as the plan is asked about it:
@@ -36,11 +40,11 @@ import {
  * - Begin: the outermost transaction opens, and takes its lock when it is Immediate.
  * - Commit: the outermost transaction's work is done, and it commits.
  */
-export type DatabaseOperationKindType = 'Open' | 'Read' | 'Write' | 'Execute' | 'Begin' | 'Commit';
+export type DatabaseSqliteOperationKindType = 'Open' | 'Read' | 'Write' | 'Execute' | 'Begin' | 'Commit';
 
 // One operation the plan is asked about.
-export interface DatabaseOperationInterface {
-    readonly kind: DatabaseOperationKindType;
+export interface DatabaseSqliteOperationInterface {
+    readonly kind: DatabaseSqliteOperationKindType;
     // The database's path as it was opened.
     readonly path: string;
     // The statement's SQL, for a read, a write and an execute; undefined for the rest.
@@ -48,13 +52,15 @@ export interface DatabaseOperationInterface {
 }
 
 // What a plan answers for an operation: the kind it fails with, or undefined to let it run.
-export type DatabaseFailurePlanType = (operation: DatabaseOperationInterface) => DatabaseFailureKindType | undefined;
+export type DatabaseSqliteFailurePlanType = (
+    operation: DatabaseSqliteOperationInterface,
+) => DatabaseSqliteFailureKindType | undefined;
 
 // The failure kind fails an operation with at path, said as SQLite says it and marked simulated.
-function simulatedFailure(kind: DatabaseFailureKindType, path: string): DatabaseFailureInterface {
-    const resultCode = databaseResultCodeOfKind(kind);
+function simulatedFailure(kind: DatabaseSqliteFailureKindType, path: string): DatabaseSqliteFailureInterface {
+    const resultCode = databaseSqliteResultCodeOfKind(kind);
     const words = resultCode?.words ?? (kind === 'Closed' ? 'the connection is closed' : `a ${kind} failure`);
-    return databaseFailure(kind, path, `${words} (simulated)`, resultCode?.name);
+    return databaseSqliteFailure(kind, path, `${words} (simulated)`, resultCode?.name);
 }
 
 /**
@@ -62,19 +68,19 @@ function simulatedFailure(kind: DatabaseFailureKindType, path: string): Database
  *
  * @example
  * let writes = 0;
- * const database = databaseFailingAdapter(databaseMemoryAdapter(), function(operation) {
+ * const database = databaseSqliteFailingAdapter(databaseSqliteMemoryAdapter(), function(operation) {
  *     return operation.kind === 'Write' && ++writes === 3 ? 'Busy' : undefined;
  * });
  */
-export function databaseFailingAdapter(
-    inner: DatabaseAdapterInterface,
-    plan: DatabaseFailurePlanType,
-): DatabaseAdapterInterface {
+export function databaseSqliteFailingAdapter(
+    inner: DatabaseSqliteAdapterInterface,
+    plan: DatabaseSqliteFailurePlanType,
+): DatabaseSqliteAdapterInterface {
     // Throws the failure the plan names for the operation, if it names one.
-    const ask = function(kind: DatabaseOperationKindType, path: string, sql: string | undefined): void {
+    const ask = function(kind: DatabaseSqliteOperationKindType, path: string, sql: string | undefined): void {
         const failing = plan({ kind, path, sql });
         if(failing !== undefined) {
-            throw new DatabaseFailureError(simulatedFailure(failing, path));
+            throw new DatabaseSqliteFailureError(simulatedFailure(failing, path));
         }
     };
 
@@ -88,11 +94,11 @@ export function databaseFailingAdapter(
             if(opened.outcome === 'Failure') {
                 return opened;
             }
-            const failingConnection: DatabaseConnectionAdapterInterface = {
+            const failingConnection: DatabaseSqliteConnectionAdapterInterface = {
                 path: opened.connection.path,
                 prepare: function(sql) {
                     const statement = opened.connection.prepare(sql);
-                    const failingStatement: DatabaseStatementAdapterInterface = {
+                    const failingStatement: DatabaseSqliteStatementAdapterInterface = {
                         run: function(values) {
                             ask('Write', path, sql);
                             return statement.run(values);

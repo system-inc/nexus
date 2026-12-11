@@ -1,7 +1,7 @@
 /*
- * The machine's own database files, through better-sqlite3: what Node's environment hands the Database capability
- * (see Database.ts) while the house's stores move onto the capability with their engine unchanged. When they have all
- * moved, Node's environment hands node:sqlite's files instead, and this goes, with better-sqlite3 itself.
+ * The machine's own database files, through better-sqlite3: what Node's environment hands the DatabaseSqlite capability
+ * (see DatabaseSqlite.ts) while the house's stores move onto the capability with their engine unchanged. When they have
+ * all moved, Node's environment hands node:sqlite's files instead, and this goes, with better-sqlite3 itself.
  *
  * Nexus depends on no SQLite package. better-sqlite3 is a native addon a program installs, so this loads it the first
  * time a database opens, from this file's place in the tree, as a require here would (Modules.ts): a program that
@@ -9,26 +9,26 @@
  * never loads the addon at all.
  *
  * It answers what every world answers, so a test can't come to lean on what only this engine does: rows are plain
- * objects copied from the engine's, each blob a Uint8Array rather than better-sqlite3's Buffer, and the engine's
- * errors read into DatabaseResult.ts's kinds by their SQLite names. Transactions are better-sqlite3's own, which nest as
+ * objects copied from the engine's, each blob a Uint8Array rather than better-sqlite3's Buffer, and the engine's errors
+ * read into DatabaseSqliteResult.ts's kinds by their SQLite names. Transactions are better-sqlite3's own, which nest as
  * savepoints, so a store moved onto the capability commits as it did before. Each open makes its directory first when
  * asked, through the file system in effect, so a test's seal sees it.
  */
 
 // Dependencies - Nexus
 import type {
-    DatabaseAdapterInterface,
-    DatabaseBoundValuesInterface,
-    DatabaseConnectionAdapterInterface,
-    DatabaseRowType,
-    DatabaseValueType,
-} from '@nexus/source/databases/Database';
-import type { DatabaseFailureInterface } from '@nexus/source/databases/DatabaseResult';
+    DatabaseSqliteAdapterInterface,
+    DatabaseSqliteBoundValuesInterface,
+    DatabaseSqliteConnectionAdapterInterface,
+    DatabaseSqliteRowType,
+    DatabaseSqliteValueType,
+} from '@nexus/source/databases/DatabaseSqlite';
+import type { DatabaseSqliteFailureInterface } from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 import {
-    databaseFailure,
-    DatabaseFailureError,
-    databaseFailureKindOfResultCodeName,
-} from '@nexus/source/databases/DatabaseResult';
+    databaseSqliteFailure,
+    DatabaseSqliteFailureError,
+    databaseSqliteFailureKindOfResultCodeName,
+} from '@nexus/source/databases/database-sqlite/DatabaseSqliteResult';
 import { BugError } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -73,16 +73,16 @@ function isBetterSqlite3Constructor(value: unknown): value is BetterSqlite3Const
 let loadedConstructor: BetterSqlite3ConstructorType | undefined;
 
 // better-sqlite3's constructor, loaded the first time it is asked for, or the failure that kept it from loading.
-function betterSqlite3(path: string): BetterSqlite3ConstructorType | DatabaseFailureInterface {
+function betterSqlite3(path: string): BetterSqlite3ConstructorType | DatabaseSqliteFailureInterface {
     if(loadedConstructor !== undefined) {
         return loadedConstructor;
     }
     const loaded = ModulesNativeAdapter.load('better-sqlite3', Path.moduleFile(import.meta));
     if(loaded.outcome === 'Failure') {
-        return databaseFailure('Other', path, `better-sqlite3 can't be loaded: ${loaded.message}`, undefined);
+        return databaseSqliteFailure('Other', path, `better-sqlite3 can't be loaded: ${loaded.message}`, undefined);
     }
     if(!isBetterSqlite3Constructor(loaded.module)) {
-        return databaseFailure('Other', path, 'better-sqlite3 loaded, and exports no constructor', undefined);
+        return databaseSqliteFailure('Other', path, 'better-sqlite3 loaded, and exports no constructor', undefined);
     }
     loadedConstructor = loaded.module;
     return loadedConstructor;
@@ -105,8 +105,13 @@ function isSqliteError(error: unknown): error is SqliteErrorInterface {
 }
 
 // The failure a SQLite error says.
-function failureOf(path: string, error: SqliteErrorInterface): DatabaseFailureInterface {
-    return databaseFailure(databaseFailureKindOfResultCodeName(error.code), path, error.message, error.code);
+function failureOf(path: string, error: SqliteErrorInterface): DatabaseSqliteFailureInterface {
+    return databaseSqliteFailure(
+        databaseSqliteFailureKindOfResultCodeName(error.code),
+        path,
+        error.message,
+        error.code,
+    );
 }
 
 // Runs a call into the engine, throwing a SQLite error as the failure it says, and any other as it is.
@@ -118,16 +123,16 @@ function engineCall<Result>(path: string, call: () => Result): Result {
         if(!isSqliteError(error)) {
             throw error;
         }
-        throw new DatabaseFailureError(failureOf(path, error));
+        throw new DatabaseSqliteFailureError(failureOf(path, error));
     }
 }
 
 // A row as every world hands it: a plain object of the engine's columns, each blob a Uint8Array over the Buffer's bytes.
-function rowOf(row: unknown): DatabaseRowType {
+function rowOf(row: unknown): DatabaseSqliteRowType {
     if(!isObjectRecord(row)) {
         throw new BugError('better-sqlite3 read a row that is not an object');
     }
-    const copied: Record<string, DatabaseValueType> = {};
+    const copied: Record<string, DatabaseSqliteValueType> = {};
     for(const [name, value] of Object.entries(row)) {
         if(value instanceof Uint8Array) {
             copied[name] =
@@ -146,12 +151,15 @@ function rowOf(row: unknown): DatabaseRowType {
 }
 
 // The parameters a call passes better-sqlite3: its named values first when there are any, then each positional one.
-function parametersOf(values: DatabaseBoundValuesInterface): unknown[] {
+function parametersOf(values: DatabaseSqliteBoundValuesInterface): unknown[] {
     return values.named === undefined ? [...values.positional] : [values.named, ...values.positional];
 }
 
 // A connection over a better-sqlite3 database already open.
-function connectionOver(path: string, database: BetterSqlite3DatabaseInterface): DatabaseConnectionAdapterInterface {
+function connectionOver(
+    path: string,
+    database: BetterSqlite3DatabaseInterface,
+): DatabaseSqliteConnectionAdapterInterface {
     return {
         path,
         prepare: function(sql) {
@@ -213,20 +221,20 @@ function connectionOver(path: string, database: BetterSqlite3DatabaseInterface):
  * The machine's database files, through better-sqlite3, as Node's environment hands them.
  *
  * @example
- * const opened = runWithDatabase(DatabaseBetterSqlite3Adapter, () => Database.open(path));
+ * const opened = runWithDatabaseSqlite(DatabaseSqliteBetterSqlite3Adapter, () => DatabaseSqlite.open(path));
  */
-export const DatabaseBetterSqlite3Adapter: DatabaseAdapterInterface = {
+export const DatabaseSqliteBetterSqlite3Adapter: DatabaseSqliteAdapterInterface = {
     open: function(path, options) {
         if(options.createDirectory) {
             const created = Directory.create(Path.directory(path));
             if(created.outcome === 'Failure') {
-                return databaseFailure('CannotOpen', path, created.message, undefined);
+                return databaseSqliteFailure('CannotOpen', path, created.message, undefined);
             }
         }
         // better-sqlite3 refuses a missing directory itself, with a TypeError, before SQLite sees the path, where SQLite
         // would have said it can't open the file; this answers as SQLite would.
         else if(!File.exists(Path.directory(path))) {
-            return databaseFailure('CannotOpen', path, 'unable to open database file', 'SQLITE_CANTOPEN');
+            return databaseSqliteFailure('CannotOpen', path, 'unable to open database file', 'SQLITE_CANTOPEN');
         }
         const BetterSqlite3 = betterSqlite3(path);
         if(!isBetterSqlite3Constructor(BetterSqlite3)) {
