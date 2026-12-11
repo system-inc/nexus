@@ -23,6 +23,13 @@ import type { SimulationTrace } from '@nexus/source/testing/SimulationTrace';
  * - FileSystemCrashRecovery: what a file written since its last flush holds after a crash: what was flushed, what was
  *   written, or a torn prefix of what was written.
  * - FileSystemTornLength: how many bytes of what was written a torn file kept.
+ * - NetworkLatency: how many milliseconds a message or a segment takes to cross a link between two hosts.
+ * - NetworkDrops: a message is lost on its way, or a stream's segment is, which then arrives late, sent again.
+ * - NetworkDuplicates: a message arrives twice, the second a little after the first.
+ * - NetworkReorders: a message is held up on its way, so messages sent after it can arrive before it.
+ * - NetworkReorderDelay: how many milliseconds a held-up message is held.
+ * - NetworkPartitions: the link between two hosts goes down as a message or a segment is sent across it.
+ * - NetworkPartitionLength: how many milliseconds a link stays down.
  */
 export type SimulationFaultNameType =
     | 'FileSystemWriteFails'
@@ -32,7 +39,14 @@ export type SimulationFaultNameType =
     | 'FileSystemFlushFails'
     | 'FileSystemCrash'
     | 'FileSystemCrashRecovery'
-    | 'FileSystemTornLength';
+    | 'FileSystemTornLength'
+    | 'NetworkLatency'
+    | 'NetworkDrops'
+    | 'NetworkDuplicates'
+    | 'NetworkReorders'
+    | 'NetworkReorderDelay'
+    | 'NetworkPartitions'
+    | 'NetworkPartitionLength';
 
 // How often each fault happens where it is asked, from 0, never, to 1, always. A fault not named never happens.
 export type SimulationFaultRatesType = Readonly<Partial<Record<SimulationFaultNameType, number>>>;

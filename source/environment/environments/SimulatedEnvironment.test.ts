@@ -8,7 +8,7 @@ import { simulatedEnvironment, SimulatedTimeZones } from '@nexus/source/environm
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Log } from '@nexus/source/log/Log';
-import { currentHttp } from '@nexus/source/protocols/Http';
+import { currentDatagram } from '@nexus/source/protocols/Datagram';
 import { Random } from '@nexus/source/security/Random';
 import { currentProcess } from '@nexus/source/system/Process';
 import { currentProgram } from '@nexus/source/system/Program';
@@ -64,7 +64,7 @@ Test.group('a simulated environment', function() {
     Test.case('refuses what it does not simulate yet, by name, rather than reach the real machine', function() {
         const world = simulatedEnvironment(3);
         const reaches: readonly (readonly [string, () => unknown])[] = [
-            ['Http', currentHttp],
+            ['Datagram', currentDatagram],
             ['Program', currentProgram],
             ['Process', currentProcess],
         ];

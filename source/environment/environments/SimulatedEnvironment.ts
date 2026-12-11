@@ -12,14 +12,18 @@
  *   fills and crashes at the rates the options give, none by default.
  * - Environment variables: a test dictionary, empty, so nothing of this process's own reaches the work.
  * - Log: recorded, read afterward from logRecords, never printed.
+ * - Network: testing/SimulatedNetwork.ts, the program on one host and each host the options name on another, for
+ *   Socket, Http, HttpServer and Dns, every message an event on the clock that the network delays, drops, duplicates,
+ *   holds up or cuts off at the rates the options give.
  *
  * The program lives in it one life at a time. A life ends when the machine crashes, and startAgain begins the next on
- * what the disk kept: a file system of its own over the recovered files, a dictionary of variables of its own, and
- * none of the last life's timers, which died with its process, while the clock, the random and the log go on. Each
+ * what the disk kept: a file system of its own over the recovered files, a dictionary of variables of its own, its own
+ * hold on the network, and none of the last life's timers, listeners or streams, which died with its process, while
+ * the clock, the random, the log and the network's other hosts go on. Each
  * life has an overlay of its own, so work still running from a life that crashed reaches only that life's adapters,
  * whose file system refuses it, and never the next life's.
  *
- * Whatever it doesn't simulate yet, the network, programs, the process, the machine, the standard streams, it refuses
+ * Whatever it doesn't simulate yet, datagrams, HTTP/2, programs, the process, the machine, the standard streams, it refuses
  * by name when the work asks, rather than reach the real machine, since one reach outside the seed and the run no longer
  * replays.
  *
@@ -37,6 +41,7 @@ import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMem
 import type { LogLevelType } from '@nexus/source/log/Log';
 import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
 import { hashSeedText, RandomSeededAdapter } from '@nexus/source/security/random/RandomSeededAdapter';
+import { SimulatedNetwork } from '@nexus/source/testing/SimulatedNetwork';
 import type { SimulationFaultRatesType } from '@nexus/source/testing/SimulationFaults';
 import { SimulationFaults } from '@nexus/source/testing/SimulationFaults';
 import { SimulationTrace } from '@nexus/source/testing/SimulationTrace';
@@ -73,6 +78,8 @@ export interface SimulatedEnvironmentOptionsInterface {
     readonly faultRates?: SimulationFaultRatesType;
     // The files the world's disk holds as it starts, by path, flushed.
     readonly files?: Readonly<Record<string, string | Uint8Array>>;
+    // The hosts on the network besides the program's own, by name, each given an address in the order named.
+    readonly hosts?: readonly string[];
 }
 
 // One call the work made to the log.
@@ -106,10 +113,10 @@ export interface SimulatedEnvironmentInterface {
     readonly startAgain: () => SimulatedLifeInterface;
 }
 
-// A life and how to cancel the timers it has waiting, which die with it.
+// A life and how to end what dies with it: the timers it has waiting, and its listeners and streams.
 interface SimulatedLifeHeldInterface {
     readonly life: SimulatedLifeInterface;
-    readonly cancelTimers: () => void;
+    readonly end: () => void;
 }
 
 // The clock one life reads, and how to cancel every timer it still has waiting.
@@ -156,6 +163,7 @@ export function simulatedEnvironment(
     trace.record(`seed ${String(seed)}`);
     trace.record(`time zone ${timeZone}`);
     trace.record(`starts at ${new Date(startAtInMilliseconds).toISOString()}`);
+    const network = new SimulatedNetwork(clock, faults, options.faultRates ?? {}, options.hosts ?? []);
 
     // The clock as one life reads it, the world's, and how to cancel every timer the life still has waiting when it dies.
     const lifeClock = function(): SimulatedLifeClockInterface {
@@ -193,6 +201,7 @@ export function simulatedEnvironment(
         fileSystem: FileSystemFaultyAdapterInterface,
     ): SimulatedLifeHeldInterface {
         const timed = lifeClock();
+        const networked = network.adaptersForLife();
         const overlay: Required<EnvironmentOverlayType> = {
             clock: timed.clock,
             random,
@@ -215,24 +224,16 @@ export function simulatedEnvironment(
             get modules(): never {
                 throw refusal('Modules', 'modules to load');
             },
-            get dns(): never {
-                throw refusal('Dns', 'network to resolve names on');
-            },
-            get socket(): never {
-                throw refusal('Socket', 'network to connect over');
-            },
+            dns: networked.dns,
+            socket: networked.socket,
             get datagram(): never {
-                throw refusal('Datagram', 'network to send datagrams over');
+                throw refusal('Datagram', 'datagrams to send');
             },
-            get http(): never {
-                throw refusal('Http', 'network to make requests over');
-            },
+            http: networked.http,
             get http2Client(): never {
-                throw refusal('Http2Client', 'network to make requests over');
+                throw refusal('Http2Client', 'HTTP/2 to make requests over');
             },
-            get httpServer(): never {
-                throw refusal('HttpServer', 'network to serve on');
-            },
+            httpServer: networked.httpServer,
             get posix(): never {
                 throw refusal('Posix', 'operating system to number signals and errors');
             },
@@ -249,7 +250,13 @@ export function simulatedEnvironment(
                 throw refusal('Cookies', 'browser to keep cookies');
             },
         };
-        return { life: { number, overlay, fileSystem }, cancelTimers: timed.cancelTimers };
+        return {
+            life: { number, overlay, fileSystem },
+            end: function() {
+                timed.cancelTimers();
+                networked.end();
+            },
+        };
     };
 
     let held = beginLife(
@@ -274,7 +281,7 @@ export function simulatedEnvironment(
                     `the simulated program starts again only after its life crashed; life ${String(held.life.number)} is running`,
                 );
             }
-            held.cancelTimers();
+            held.end();
             held = beginLife(held.life.number + 1, held.life.fileSystem.restart());
             trace.record(`life ${String(held.life.number)} starts`);
             return held.life;

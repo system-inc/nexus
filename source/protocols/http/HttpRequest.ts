@@ -24,9 +24,10 @@
  * runWithHttp; one call can still name its own adapter with http. The readers of a response already in hand,
  * responseBodyText and responseBodyBytes, ask nothing, and stay functions.
  *
- * timeoutInMilliseconds is the platform's own timer, AbortSignal.timeout, rather than the clock in effect: it ends the
- * fetch and every later read of the body with the platform's TimeoutError, after the call has answered, and holds no
- * process open while it waits.
+ * timeoutInMilliseconds is timed on the clock in effect (Clock.ts), so a test's manual clock or a simulation's clock
+ * times it as it times every other wait, and a request whose answer never comes ends when that clock says, not when the
+ * machine's does. It aborts as AbortSignal.timeout does: with a DOMException named TimeoutError, which ends the fetch
+ * and every later read of the body, after the call has answered, and its wait holds no process open.
  */
 
 // Dependencies - Nexus
@@ -35,6 +36,7 @@ import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import type { HttpAdapterInterface } from '@nexus/source/protocols/Http';
 import { parseUrl } from '@nexus/source/protocols/Url';
 import { decodeJson } from '@nexus/source/serialization/Json';
+import { Clock } from '@nexus/source/time/Clock';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
 /*
@@ -306,11 +308,28 @@ function failureOfThrown(
     return requestFailure('Unreachable', url, { ...(code === undefined ? {} : { code }) });
 }
 
+/*
+ * A signal that aborts once timeoutInMilliseconds have passed on the clock in effect, with the reason
+ * AbortSignal.timeout gives, a DOMException named TimeoutError. Its wait holds no process open, as AbortSignal.timeout's
+ * doesn't, and is never cancelled, since the signal still ends a read of the body after the request has answered.
+ */
+function timeoutSignal(timeoutInMilliseconds: number): AbortSignal {
+    const controller = new AbortController();
+    Clock.schedule(
+        function() {
+            controller.abort(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+        },
+        timeoutInMilliseconds,
+        { holdsProcess: false },
+    );
+    return controller.signal;
+}
+
 // The signal the request runs under: the caller's stop, the timeout, both, or none.
 function requestSignal(options: HttpClientRequestOptionsInterface): AbortSignal | undefined {
     const signals = [
         ...(options.stop === undefined ? [] : [options.stop]),
-        ...(options.timeoutInMilliseconds === undefined ? [] : [AbortSignal.timeout(options.timeoutInMilliseconds)]),
+        ...(options.timeoutInMilliseconds === undefined ? [] : [timeoutSignal(options.timeoutInMilliseconds)]),
     ];
     if(signals.length === 0) {
         return undefined;

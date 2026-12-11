@@ -588,6 +588,58 @@ function answeringFetch(): { readonly http: HttpAdapterInterface; readonly asked
     };
 }
 
+// A fetch that never answers, rejecting only when its signal aborts, with the signal's reason, as the platform's does;
+// each reason it was aborted with is kept.
+function silentFetch(): { readonly http: HttpAdapterInterface; readonly reasons: unknown[] } {
+    const reasons: unknown[] = [];
+    return {
+        http: {
+            fetch: function(input, initial) {
+                return new Promise(function(resolve, reject) {
+                    initial?.signal?.addEventListener('abort', function() {
+                        const reason: unknown = initial.signal?.reason;
+                        reasons.push(reason);
+                        reject(reason instanceof Error ? reason : new Error(String(reason)));
+                    });
+                });
+            },
+        },
+        reasons,
+    };
+}
+
+Test.group('timeoutInMilliseconds', function() {
+    Test.case('aborts the fetch with a DOMException named TimeoutError, as AbortSignal.timeout does', async function() {
+        const silent = silentFetch();
+        const result = await httpClientOver(silent.http).requestText('https://example.com/silent', {
+            timeoutInMilliseconds: 20,
+        });
+        Assert.has(result, { outcome: 'Failure', failure: 'TimedOut' });
+        Assert.count(silent.reasons, 1);
+        const reason = silent.reasons[0];
+        Assert.instanceOf(reason, DOMException);
+        Assert.equal(reason.name, 'TimeoutError');
+    });
+
+    Test.case(
+        'is timed on the clock in effect, ending only when that clock passes it',
+        { manualClock: true },
+        async function(testContext) {
+            const silent = silentFetch();
+            let settled = false;
+            const asking = httpClientOver(silent.http)
+                .requestText('https://example.com/silent', { timeoutInMilliseconds: 1_000 })
+                .finally(function() {
+                    settled = true;
+                });
+            await testContext.clock.advanceAsynchronously(999);
+            Assert.false(settled, 'a millisecond short of the timeout, the request still waits');
+            await testContext.clock.advanceAsynchronously(1);
+            Assert.has(await asking, { outcome: 'Failure', failure: 'TimedOut' });
+        },
+    );
+});
+
 Test.group('httpClientOver', function() {
     Test.case('asks every request through the fetch it is bound to', async function() {
         const standIn = answeringFetch();
