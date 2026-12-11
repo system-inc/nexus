@@ -1,0 +1,4 @@
+{
+    "about": "The house sets cohere applies to a project that stands on nexus without Structure, read through the project's @nexus path when its own Cohere.jsonc names no extends.",
+    "extends": ["cohere:system-inc/base"]
+}
