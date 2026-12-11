@@ -27,7 +27,13 @@ export class LiteralSchema<const TValues extends readonly GuardLiteralType[]> ex
 
     readonly typeName = 'literal';
 
+    // Compared with ===, so NaN matches nothing, and walked without a callback, so a check allocates nothing
     protected override checkStructure(value: unknown): boolean {
-        return this.values.some((allowedValue) => allowedValue === value);
+        for(const allowedValue of this.values) {
+            if(allowedValue === value) {
+                return true;
+            }
+        }
+        return false;
     }
 }

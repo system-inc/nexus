@@ -78,13 +78,22 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
     readonly isOptional: boolean = false;
 
     /*
+     * The guard `check` answers, made on its first ask and kept. A schema is never changed in place, since every
+     * modifier and validator makes a copy, so the guard made from it stays true for it. A store checks every row it
+     * reads, so the guard is made once rather than on every ask.
+     */
+    private keptGuard: GuardType<TOutput> | undefined = undefined;
+
+    /*
      * A copy of this schema, so a modifier or validator returns a new schema and leaves this one as it was.
      * A schema is shared freely (a row schema inside a page schema, inside a response schema), and a
      * modifier that changed it in place would change it everywhere it is used.
      */
     protected copy(): this {
-        const next = Object.create(Reflect.getPrototypeOf(this)) as this;
-        return Object.assign(next, this);
+        const next = Object.assign(Object.create(Reflect.getPrototypeOf(this)) as this, this);
+        // The copy is about to change, and this schema's guard reads this schema, so the copy makes its own
+        next.keptGuard = undefined;
+        return next;
     }
 
     // This schema with one more validator, run by `validate` and, unless async, by `check`
@@ -119,18 +128,44 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
      * const rows = values.filter(FinanceLedgerRowSchema.check);
      */
     get check(): GuardType<TOutput> {
-        return (value: unknown): value is TOutput => {
-            if(!this.checkStructure(value)) {
+        this.keptGuard ??= this.makeGuard();
+        return this.keptGuard;
+    }
+
+    /*
+     * The guard check keeps: the structure, then each synchronous validator in order, stopping at the first that
+     * fails. A schema with no synchronous validator is its structure check alone, so a value that passes allocates
+     * nothing on the way.
+     */
+    private makeGuard(): GuardType<TOutput> {
+        const hasStructure = this.structureGuard();
+        const synchronousValidators = this.validators
+            .filter(function(schemaValidator) {
+                return !schemaValidator.isAsynchronous;
+            })
+            .map(function(schemaValidator) {
+                return schemaValidator.validator;
+            });
+        if(synchronousValidators.length === 0) {
+            return hasStructure;
+        }
+        return function(value: unknown): value is TOutput {
+            if(!hasStructure(value)) {
                 return false;
             }
-            return this.validators.every(function(schemaValidator) {
-                if(schemaValidator.isAsynchronous) {
-                    return true;
+            for(const validator of synchronousValidators) {
+                const validatorResult = validator(value, []);
+                if(!(validatorResult instanceof Promise) && validatorResult.valid === false) {
+                    return false;
                 }
-                const validatorResult = schemaValidator.validator(value, []);
-                return validatorResult instanceof Promise || validatorResult.valid !== false;
-            });
+            }
+            return true;
         };
+    }
+
+    // The structure half of the guard, made once with it: checkStructure, unless a type has a faster way to ask
+    protected structureGuard(): GuardType<TOutput> {
+        return (value: unknown): value is TOutput => this.checkStructure(value);
     }
 
     // Validate - Main validation orchestration

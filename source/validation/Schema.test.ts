@@ -145,6 +145,22 @@ Test.group('check', function() {
         Assert.equal(Schema.date().check(new Date('2026-10-12')), true);
         Assert.equal(Schema.date().check('2026-10-12'), false);
     });
+
+    Test.case("runs an object's own validators after its fields", function() {
+        const distinctPair = Schema.object({ left: Schema.string(), right: Schema.string() }).satisfies(function(pair) {
+            return pair.left !== pair.right;
+        });
+        Assert.equal(distinctPair.check({ left: 'a', right: 'b' }), true);
+        Assert.equal(distinctPair.check({ left: 'a', right: 'a' }), false);
+        Assert.equal(distinctPair.check({ left: 'a' }), false);
+    });
+
+    Test.case('matches a literal by ===, so NaN matches nothing and 0 matches -0', function() {
+        Assert.equal(Schema.literal(Number.NaN).check(Number.NaN), false);
+        Assert.equal(Schema.literal(0).check(-0), true);
+        Assert.equal(Schema.literal('Posted', null).check(null), true);
+        Assert.equal(Schema.literal('Posted', null).check(undefined), false);
+    });
 });
 
 Test.group('check is a guard', function() {
@@ -207,6 +223,27 @@ Test.group('modifiers return a new schema', function() {
         const page = Schema.object({ rows: Schema.array(row), next: row.optional() });
         Assert.equal(row.check(undefined), false);
         Assert.equal(page.check({ rows: [{ id: 'a' }] }), true);
+    });
+
+    Test.case('gives a copy its own guard, even when the schema was checked before the copy was made', function() {
+        const name = Schema.string();
+        const frame = Schema.object({ kind: Schema.string() });
+        Assert.equal(name.check('long'), true);
+        Assert.equal(frame.check({ kind: 'tick', extra: true }), true);
+        const shortName = name.maximumLength(2);
+        const exactFrame = frame.exact();
+        const defaultedName = name.default('x').maximumLength(3);
+        Assert.equal(shortName.check('long'), false);
+        Assert.equal(defaultedName.check('long'), false);
+        Assert.equal(exactFrame.check({ kind: 'tick', extra: true }), false);
+        Assert.equal(name.check('long'), true);
+        Assert.equal(frame.check({ kind: 'tick', extra: true }), true);
+    });
+
+    Test.case('answers the same guard on every ask, so a reader checking many values makes it once', function() {
+        const row = Schema.object({ id: Schema.string() });
+        Assert.same(row.check, row.check);
+        Assert.notSame(row.exact().check, row.check);
     });
 });
 

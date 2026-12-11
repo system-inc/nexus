@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { BaseSchema, type OptionalSchema, type SchemaOutputType } from '@nexus/source/validation/BaseSchema';
-import { isObjectRecord } from '@nexus/source/validation/Guard';
+import { type GuardType, isObjectRecord } from '@nexus/source/validation/Guard';
 import type { SchemaValidationResultInterface } from '@nexus/source/validation/Schema';
 import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 
@@ -66,18 +66,28 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
      * An object whose every listed property passes its schema's check, an absent key read as undefined.
      * Properties the shape does not list are allowed and left out of the type, the way an API response
      * carries fields a caller never reads, unless the schema is exact. Only own properties are read, so a
-     * key such as `constructor` is never satisfied by `Object.prototype`.
+     * key such as `constructor` is never satisfied by `Object.prototype`. The fields and their guards are
+     * listed once, as the guard is made, so a check walks a plain list and allocates nothing for a value
+     * that passes.
      */
-    protected override checkStructure(value: unknown): boolean {
-        if(!isObjectRecord(value)) {
-            return false;
-        }
-        if(this.isExact && this.unexpectedKeys(value).length > 0) {
-            return false;
-        }
-        return Object.entries(this.shape).every(function([key, fieldSchema]) {
-            return fieldSchema.check(Object.hasOwn(value, key) ? value[key] : undefined);
+    protected override structureGuard(): GuardType<ObjectSchemaOutputType<T>> {
+        const fields = Object.entries(this.shape).map(function([key, fieldSchema]) {
+            return { key, check: fieldSchema.check };
         });
+        return (value: unknown): value is ObjectSchemaOutputType<T> => {
+            if(!isObjectRecord(value)) {
+                return false;
+            }
+            if(this.isExact && this.unexpectedKeys(value).length > 0) {
+                return false;
+            }
+            for(const field of fields) {
+                if(!field.check(Object.hasOwn(value, field.key) ? value[field.key] : undefined)) {
+                    return false;
+                }
+            }
+            return true;
+        };
     }
 
     // Override validate to handle per-property validation
