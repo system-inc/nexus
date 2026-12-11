@@ -2,10 +2,12 @@
 // answering from it, and every one it doesn't simulate yet refusing rather than reaching the real machine.
 
 // Dependencies - Nexus
+import { Database } from '@nexus/source/databases/Database';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { simulatedEnvironment, SimulatedTimeZones } from '@nexus/source/environment/environments/SimulatedEnvironment';
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Log } from '@nexus/source/log/Log';
 import { currentDatagram } from '@nexus/source/protocols/Datagram';
@@ -15,6 +17,7 @@ import { currentProgram } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 import { TimeZone } from '@nexus/source/time/TimeZone';
+import { Schema } from '@nexus/source/validation/Schema';
 
 // What work reads of the world seed builds: its zone, its time, a draw and its environment.
 function worldRead(seed: number): readonly unknown[] {
@@ -125,4 +128,44 @@ Test.group('a simulated environment', function() {
             Assert.contains(world.trace.lines(), 'life 2 starts');
         },
     );
+
+    Test.case('keeps committed rows across a crash, and refuses a connection the crashed life opened', function() {
+        const world = simulatedEnvironment(9);
+        const first = world.life();
+        const opened = runWithEnvironment(first.overlay, function() {
+            const connection = requireSuccessOutcome(Database.open('/records.db')).connection;
+            connection.execute('CREATE TABLE records (value TEXT)');
+            connection.write('INSERT INTO records VALUES (?)', 'committed');
+            return connection;
+        });
+        first.fileSystem.crash();
+        const second = world.startAgain();
+
+        Assert.has(
+            opened.transaction(function() {
+                return 1;
+            }),
+            { outcome: 'Failure', failure: 'Closed' },
+        );
+        const read = runWithEnvironment(second.overlay, function() {
+            const connection = requireSuccessOutcome(Database.open('/records.db')).connection;
+            return connection.read('SELECT value FROM records', Schema.object({ value: Schema.string() }));
+        });
+        Assert.equal(read, [{ value: 'committed' }]);
+    });
+
+    Test.case('fails a database write at its busy rate, and says so in the trace', function() {
+        const world = simulatedEnvironment(9, { faultRates: { DatabaseBusy: 1 } });
+
+        const opened = runWithEnvironment(world.life().overlay, function() {
+            return Database.open('/records.db');
+        });
+
+        Assert.has(opened, {
+            outcome: 'Failure',
+            failure: 'Busy',
+            message: '/records.db: database is locked (simulated)',
+        });
+        Assert.contains(world.trace.lines(), 'fault DatabaseBusy /records.db happens');
+    });
 });

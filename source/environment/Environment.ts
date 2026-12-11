@@ -23,6 +23,7 @@
 
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
+import type { DatabaseAdapterInterface } from '@nexus/source/databases/Database';
 import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
 import type { EnvironmentVariablesAdapterInterface } from '@nexus/source/environment/EnvironmentVariables';
 import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
@@ -61,6 +62,8 @@ export interface EnvironmentInterface {
     // The zone the world writes dates for: the host's, a page reader's, or UTC in a Worker until a request says whose.
     readonly timeZone: TimeZoneAdapterInterface;
     readonly fileSystem?: FileSystemAdapterInterface;
+    // Where records are kept in SQL: the machine's database files in Node, databases in memory in a simulated world.
+    readonly database?: DatabaseAdapterInterface;
     readonly machine?: MachineAdapterInterface;
     readonly process?: ProcessAdapterInterface;
     readonly processes?: ProcessesAdapterInterface;

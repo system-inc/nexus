@@ -9,6 +9,7 @@
  */
 
 // Dependencies - Nexus
+import { DatabaseBetterSqlite3Adapter } from '@nexus/source/databases/DatabaseBetterSqlite3Adapter';
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
 import { FileSystemNativeAdapter } from '@nexus/source/file-system/FileSystemNativeAdapter';
@@ -56,6 +57,10 @@ export const NodeEnvironment: EnvironmentInterface &
     },
     get fileSystem() {
         return FileSystemNativeAdapter;
+    },
+    // better-sqlite3's files while the house's stores move onto the capability with their engine unchanged
+    get database() {
+        return DatabaseBetterSqlite3Adapter;
     },
     get machine() {
         return MachineNativeAdapter;

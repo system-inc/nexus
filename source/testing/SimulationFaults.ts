@@ -30,6 +30,10 @@ import type { SimulationTrace } from '@nexus/source/testing/SimulationTrace';
  * - NetworkReorderDelay: how many milliseconds a held-up message is held.
  * - NetworkPartitions: the link between two hosts goes down as a message or a segment is sent across it.
  * - NetworkPartitionLength: how many milliseconds a link stays down.
+ * - DatabaseBusy: a database write, or a transaction's begin or commit, finds another connection holding the lock past
+ *   its busy timeout, and fails Busy, `SQLITE_BUSY`, before it changes anything.
+ * - DatabaseDiskFull: a database write, or a transaction's commit, finds the disk full, and fails DiskFull,
+ *   `SQLITE_FULL`, before it changes anything.
  */
 export type SimulationFaultNameType =
     | 'FileSystemWriteFails'
@@ -46,7 +50,9 @@ export type SimulationFaultNameType =
     | 'NetworkReorders'
     | 'NetworkReorderDelay'
     | 'NetworkPartitions'
-    | 'NetworkPartitionLength';
+    | 'NetworkPartitionLength'
+    | 'DatabaseBusy'
+    | 'DatabaseDiskFull';
 
 // How often each fault happens where it is asked, from 0, never, to 1, always. A fault not named never happens.
 export type SimulationFaultRatesType = Readonly<Partial<Record<SimulationFaultNameType, number>>>;
