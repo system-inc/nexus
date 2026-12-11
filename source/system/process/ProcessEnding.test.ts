@@ -16,6 +16,7 @@ import { currentProcess, Process, runWithProcess } from '@nexus/source/system/Pr
 import { Program } from '@nexus/source/system/Program';
 import { heldChildren, ProcessHeldChildren } from '@nexus/source/system/process/ProcessEnding';
 import { Test } from '@nexus/source/testing/Test';
+import { Clock } from '@nexus/source/time/Clock';
 
 // A child that waits until it is stopped.
 const waitingScript = 'setInterval(function() {}, 1000);';
@@ -219,7 +220,18 @@ Test.group('ProcessHeldChildren', function() {
         Assert.succeeded(started);
 
         Assert.equal(ProcessHeldChildren.count(), before);
-        started.child.stop();
-        await started.child.ended;
+        /*
+         * The child doesn't hold this process, so the test holds it while it waits for the child's end. Without the
+         * hold, a process with nothing else open, as a suite runner's shard is once its last file has loaded, ends
+         * before the child's exit is heard, and the test is cancelled with its wait unsettled.
+         */
+        const holding = Clock.schedule(noOperation, 60_000);
+        try {
+            started.child.stop();
+            await started.child.ended;
+        }
+        finally {
+            holding.cancel();
+        }
     });
 });
