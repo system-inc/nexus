@@ -578,6 +578,15 @@ function named(path: string): string {
     return JSON.stringify(path);
 }
 
+// A glob without its leading './', as PortablePath.matchesGlob reads it once the path it matches is normalized.
+function withoutLeadingCurrentDirectory(glob: string): string {
+    let unprefixed = glob;
+    while(unprefixed.startsWith('./') && unprefixed.length > 2) {
+        unprefixed = unprefixed.slice(2);
+    }
+    return unprefixed;
+}
+
 /*
  * Paths a caller may hand either form, the awkward ones most of all: dots and doubled separators in every place,
  * names that are only dots or start or end with one, percent signs, URL syntax, spaces, controls, unicode composed and
@@ -1383,11 +1392,19 @@ Test.group('matches a glob as Node does', function() {
     Test.case('answers every path as node:path.posix.matchesGlob does, for the globs the house writes', function() {
         for(const glob of houseGlobs) {
             for(const path of globPaths) {
-                // PortablePath normalizes the path first, so './a' is 'a' and 'a/../b' is 'b'.
+                // PortablePath normalizes the path first, so './a' is 'a' and 'a/../b' is 'b', and drops the glob's
+                // leading './' to match.
                 const normalized = NodePath.posix.normalize(path);
-                const expected = NodePath.posix.matchesGlob(normalized, glob);
-                Assert.equal(pathMatchesGlob(normalized, glob), expected, `${named(path)} by ${glob}`);
-                Assert.equal(PortablePath.matchesGlob(path, glob), expected, `${named(path)} as written by ${glob}`);
+                Assert.equal(
+                    pathMatchesGlob(normalized, glob),
+                    NodePath.posix.matchesGlob(normalized, glob),
+                    `${named(path)} by ${glob}`,
+                );
+                Assert.equal(
+                    PortablePath.matchesGlob(path, glob),
+                    NodePath.posix.matchesGlob(normalized, withoutLeadingCurrentDirectory(glob)),
+                    `${named(path)} as written by ${glob}`,
+                );
             }
         }
     });
@@ -1396,23 +1413,34 @@ Test.group('matches a glob as Node does', function() {
         for(const glob of awkwardGlobs) {
             for(const path of globPaths) {
                 const normalized = NodePath.posix.normalize(path);
-                const expected = NodePath.posix.matchesGlob(normalized, glob);
-                Assert.equal(pathMatchesGlob(normalized, glob), expected, `${named(path)} by ${glob}`);
-                Assert.equal(PortablePath.matchesGlob(path, glob), expected, `${named(path)} as written by ${glob}`);
+                Assert.equal(
+                    pathMatchesGlob(normalized, glob),
+                    NodePath.posix.matchesGlob(normalized, glob),
+                    `${named(path)} by ${glob}`,
+                );
+                Assert.equal(
+                    PortablePath.matchesGlob(path, glob),
+                    NodePath.posix.matchesGlob(normalized, withoutLeadingCurrentDirectory(glob)),
+                    `${named(path)} as written by ${glob}`,
+                );
             }
         }
     });
 
     Test.case(
-        "matches nothing by the house's GraphQL metadata glob, as Node does, since './' is kept in the glob",
+        "matches a path by the house's GraphQL metadata glob, a leading './' read the same on both sides",
         function() {
-            // The path is normalized and the glob is not, so a glob that starts with './' matches no path; Node agrees.
-            Assert.false(
+            // The path is normalized, so the glob's leading './' goes too: Structure writes its metadata globs as './...'.
+            Assert.true(
                 PortablePath.matchesGlob(
                     './libraries/structure/source/api/graphql/schemas/Post.json',
                     './libraries/structure/source/api/graphql/schemas/**/*.json',
                 ),
             );
+            Assert.true(PortablePath.matchesGlob('./x/a/b.json', './x/*/b.json'));
+            Assert.true(PortablePath.matchesGlob('x/a/b.json', './x/*/b.json'));
+            Assert.true(PortablePath.matchesGlob('./x/a/b.json', 'x/*/b.json'));
+            Assert.false(PortablePath.matchesGlob('./y/a/b.json', './x/*/b.json'));
         },
     );
 

@@ -146,7 +146,8 @@ export interface PortablePathInterface extends PathFormInterface {
      * Whether the path matches the pattern, or any of a list of them, as Node's matchesGlob reads a glob on Linux
      * (PathGlob.ts): `*` within a name, `**` across names, `{a,b}` for either, letter case kept on every host. A `**`
      * passes over a name that starts with a dot, so 'source/.cache/x.ts' doesn't match '**' + '/*.ts'. The path is
-     * normalized first, so './source/x.ts' matches as 'source/x.ts' does. An empty list matches nothing; an empty
+     * normalized first, so './source/x.ts' matches as 'source/x.ts' does, and a pattern's leading './' goes the same
+     * way, so './source/*.ts' matches it too. An empty list matches nothing; an empty
      * pattern is refused.
      */
     readonly matchesGlob: (path: string, patterns: string | readonly string[]) => boolean;
@@ -1489,7 +1490,12 @@ export const PortablePath: PortablePathInterface = {
         }
         const normalized = portablePlatform.normalize(path);
         return patternList.some(function(pattern) {
-            return pathMatchesGlob(normalized, pattern);
+            // The path lost its leading './' to normalizing, so the pattern loses its own, and './x/*' matches './x/a'.
+            let unprefixed = pattern;
+            while(unprefixed.startsWith('./') && unprefixed.length > 2) {
+                unprefixed = unprefixed.slice(2);
+            }
+            return pathMatchesGlob(normalized, unprefixed);
         });
     },
 };
