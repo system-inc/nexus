@@ -1003,7 +1003,12 @@ interface WindowsEnvironmentInterface {
     readonly driveDirectoryName: string;
 }
 
-// The answer to a call made while the process stands in the environment's directories, put back after.
+/*
+ * The answer to a call made while the process stands in the environment's directories, put back after.
+ * Node's path.win32, the reference these cases hold Path to, reads process.env itself, and macOS refuses a real
+ * variable named '=C:', so the test swaps the whole process.env for one that answers it.
+ */
+/* cohere-disable nexus/correctness-require-environment-variable -- Node's path.win32 reads the global process.env, so the stand-in must be the global itself */
 function answerInWindowsEnvironment(environment: WindowsEnvironmentInterface, work: () => unknown): string {
     const processDirectory = Object.getOwnPropertyDescriptor(process, 'cwd');
     const processEnvironment = process.env;
@@ -1033,6 +1038,7 @@ function answerInWindowsEnvironment(environment: WindowsEnvironmentInterface, wo
         }
     }
 }
+/* cohere-enable nexus/correctness-require-environment-variable -- only answerInWindowsEnvironment above stands in for the global */
 
 /*
  * Node's answer to a win32 call made in several environments, or undefined when it moves between them, which means

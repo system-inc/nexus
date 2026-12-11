@@ -208,14 +208,12 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
      * so it goes last: Schema.string().emailAddress().optional().
      */
     optional(): OptionalSchema<this> {
-        // eslint-disable-next-line nexus/no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
         return new OptionalSchema(this);
     }
 
     // Modifier - nullable
     // This schema, admitting null, with `null` added to its output type. A wrapper, like optional(), so it goes last.
     nullable(): NullableSchema<this> {
-        // eslint-disable-next-line nexus/no-use-before-define -- declared below in this file, for the reason at its top; called only after the module has loaded
         return new NullableSchema(this);
     }
 
