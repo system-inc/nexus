@@ -123,12 +123,20 @@ export interface EnvironmentHoldInterface {
     readonly answer: <Interface>(capability: string, select: EnvironmentCapabilitySelectType<Interface>) => Interface;
 }
 
+// Node's own process, as much of it as a refusal reads, where the host has one.
+interface HostProcessInterface {
+    readonly argv?: readonly string[];
+}
+
 /*
  * The script this process was started to run, as a refusal names it, or a phrase saying there is none. Read from Node's
- * own `process`, not Process, since the refusal is said when no environment is entered and Process has no answer.
+ * own `process`, not Process, since the refusal is said when no environment is entered and Process has no answer. It
+ * is reached through globalThis by name, never written `process.argv`, since Next refuses that text in any bundle bound
+ * for its Edge runtime, a middleware's included, whatever guards it.
  */
 function programEntry(): string {
-    return (typeof process === 'object' ? process.argv[1] : undefined) ?? 'a program with no entry script';
+    const hostProcess: HostProcessInterface | undefined = Reflect.get(globalThis, 'process');
+    return hostProcess?.argv?.[1] ?? 'a program with no entry script';
 }
 
 // A hold of its own: the program keeps one, and a test makes another to enter environments without changing the
