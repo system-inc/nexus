@@ -129,6 +129,23 @@ const plantedSimulation = [
     "Test.simulate('never draws a three', { seeds: 10 }, function() { Assert.notEqual(Random.integerBelow(4), 3); });",
 ].join('\n');
 
+// A document saved in place under crashes, which starting again finds torn under some seed, in the program's second
+// life.
+const plantedSaveInPlace = [
+    "import { File } from '@nexus/source/file-system/File';",
+    "const path = '/document.txt';",
+    'function documentIsWhole(): void {',
+    '    const read = File.readText(path);',
+    '    Assert.succeeded(read);',
+    "    Assert.oneOf(read.text, ['old', 'the new text']);",
+    '}',
+    'Test.simulate(',
+    "    'keeps a document saved in place whole',",
+    "    { seeds: 40, files: { [path]: 'old' }, faultRates: { FileSystemCrash: 0.15 }, afterCrash: documentIsWhole },",
+    "    function() { Assert.succeeded(File.write(path, 'the new text')); Assert.succeeded(File.flushToDisk(path)); },",
+    ');',
+].join('\n');
+
 // Every planted run, started together so the file waits on the slowest one rather than on all of them in turn.
 const runs = {
     clean: runPlanted(
@@ -435,6 +452,15 @@ const runs = {
     simulates: runPlanted('Simulates', plantedSimulation),
     simulatesOneFailingSeed: runPlanted('Simulates', plantedSimulation, { NEXUS_SIMULATION_SEED: '8' }),
     simulatesOnePassingSeed: runPlanted('Simulates', plantedSimulation, { NEXUS_SIMULATION_SEED: '2' }),
+    // A save in place, crashing on the seed's say, judged by starting again; and a crash with nothing to judge it.
+    savesInPlace: runPlanted('SavesInPlace', plantedSaveInPlace),
+    crashesUnjudged: runPlanted(
+        'CrashesUnjudged',
+        [
+            "import { File } from '@nexus/source/file-system/File';",
+            "Test.simulate('writes a file', { seeds: 1, faultRates: { FileSystemCrash: 1 } }, function() { File.write('/a.txt', 'a'); });",
+        ].join('\n'),
+    ),
     // A group's concurrent cases run together, after its sequential cases have run in order, as Go runs t.Parallel.
     runsConcurrentCasesAfterSequential: runPlanted(
         'RunsConcurrentCasesAfterSequential',
@@ -844,6 +870,22 @@ void NodeTest.describe('the sealed case', function() {
             Assert.same(passingSeed.exitCode, 0, `${failureMessages(passingSeed)}\n${passingSeed.standardError}`);
         },
     );
+
+    void NodeTest.test('fails a simulated case by what starting again after a crash finds', async function() {
+        const savesInPlace = await runs.savesInPlace;
+        Assert.same(savesInPlace.exitCode, 1);
+        Assert.matches(failureMessages(savesInPlace), /^Assert\.oneOf failed/u);
+        Assert.matches(
+            failureMessages(savesInPlace),
+            /\nsimulation: failed under seed \d+, in the program's life 2, after a crash, in /u,
+        );
+        const unjudged = await runs.crashesUnjudged;
+        Assert.same(unjudged.exitCode, 1);
+        Assert.matches(
+            failureMessages(unjudged),
+            /^the machine crashed, and the case says nothing of what should survive/u,
+        );
+    });
 });
 
 void NodeTest.describe('concurrent cases', function() {

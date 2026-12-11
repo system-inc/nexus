@@ -5,6 +5,10 @@
  * as long as its work does. It goes on until the work settles, the machine crashes, nothing is left to run while the
  * work still waits (it stalled), or the clock passes the deadline or the step limit, each an ending the run answers.
  *
+ * A crash ends the program's life, not the run, when the options say how the program starts again: afterCrash runs as
+ * the program's next life, on what the disk kept, the clock going on from where it was, and judges what survived. A
+ * crash in that life starts another, up to the life limit, and the run ends as the last life does.
+ *
  * Everything the world decides goes into the run's trace in order, the seed's choices, each fault decision and each
  * step of the clock, and the trace's hash stands for the run: the same seed twice gives the same hash.
  *
@@ -27,26 +31,34 @@ import { simulatedEnvironment } from '@nexus/source/environment/environments/Sim
 import { recordIfBug } from '@nexus/source/errors/Bug';
 
 /*
- * How a run ends:
- * - Settled: the work's promise fulfilled.
- * - Threw: the work threw or its promise rejected, or work it scheduled on the clock threw.
- * - Crashed: the simulated machine crashed, and the work's life with it.
+ * How a run ends, as its last life does:
+ * - Settled: the life's work fulfilled its promise.
+ * - Threw: the life's work threw or its promise rejected, or work it scheduled on the clock threw.
+ * - Crashed: the simulated machine crashed, and no life followed: the options gave no afterCrash, or every life the
+ *   limit allows crashed.
  * - Stalled: the work still waits, and nothing is scheduled that could wake it.
  * - DeadlineReached: the next scheduled work falls due past the deadline, in simulated elapsed time.
  * - StepLimitReached: the clock stepped as many times as the run allows, as a timer that repeats forever makes it.
  */
 export type SimulationEndingType = 'Settled' | 'Threw' | 'Crashed' | 'Stalled' | 'DeadlineReached' | 'StepLimitReached';
 
-export interface SimulationOptionsInterface extends SimulatedEnvironmentOptionsInterface {
-    // How much simulated elapsed time the work may take. Absent is a day.
+export interface SimulationOptionsInterface<Result = unknown> extends SimulatedEnvironmentOptionsInterface {
+    // How much simulated elapsed time the work may take, across every life. Absent is a day.
     readonly deadlineInMilliseconds?: number;
-    // How many times the clock may step. Absent is 100,000.
+    // How many times the clock may step, across every life. Absent is 100,000.
     readonly stepLimit?: number;
+    // The program starting again after a crash, run as its next life on what survived, to judge or recover it. Absent,
+    // a crash ends the run.
+    readonly afterCrash?: () => Result | Promise<Result>;
+    // How many lives the program may have, the first among them. Absent is 10.
+    readonly lifeLimit?: number;
 }
 
 // What every run answers, however it ended.
 interface SimulationRunCommonInterface {
     readonly seed: number;
+    // How many lives the program had: 1 when it never crashed, or crashed with nothing to start it again.
+    readonly lives: number;
     // The world the work ran in, to read what it left: its files, its log, its clock.
     readonly environment: SimulatedEnvironmentInterface;
     readonly trace: readonly string[];
@@ -64,6 +76,7 @@ export type SimulationRunType<Result> = SimulationRunCommonInterface &
 
 const defaultDeadlineInMilliseconds = 24 * 60 * 60 * 1000;
 const defaultStepLimit = 100_000;
+const defaultLifeLimit = 10;
 
 // How the work's promise settled, once it has.
 type SimulationSettledType<Result> =
@@ -77,19 +90,20 @@ function turnOfTheEventLoop(): Promise<void> {
 }
 
 /**
- * Runs work in the world seed builds, stepping its clock until the work settles or the run ends otherwise, and answers
- * how it ended with the world and its trace.
+ * Runs work in the world seed builds, stepping its clock until the work settles or the run ends otherwise, starting the
+ * program again with afterCrash after each crash when the options give it, and answers how the run ended with the
+ * world and its trace.
  *
  * @example
- * const run = await Simulation.run(17, saveDocument, { faultRates: { FileSystemCrash: 0.1 } });
- * if(run.ending === 'Crashed') {
- *     const restarted = run.environment.fileSystem.restart();
- * }
+ * const run = await Simulation.run(17, saveDocument, {
+ *     faultRates: { FileSystemCrash: 0.1 },
+ *     afterCrash: documentIsWhole,
+ * });
  */
 async function run<Result>(
     seed: number,
     work: () => Result | Promise<Result>,
-    options: SimulationOptionsInterface = {},
+    options: SimulationOptionsInterface<NoInfer<Result>> = {},
 ): Promise<SimulationRunType<Result>> {
     const deadlineInMilliseconds = options.deadlineInMilliseconds ?? defaultDeadlineInMilliseconds;
     const stepLimit = options.stepLimit ?? defaultStepLimit;
@@ -101,30 +115,52 @@ async function run<Result>(
     if(!Number.isSafeInteger(stepLimit) || stepLimit < 0) {
         throw new RangeError(`a simulation's step limit is a whole number of at least 0, not ${String(stepLimit)}`);
     }
+    const lifeLimit = options.lifeLimit ?? defaultLifeLimit;
+    if(!Number.isSafeInteger(lifeLimit) || lifeLimit < 1) {
+        throw new RangeError(`a simulation's life limit is a whole number of at least 1, not ${String(lifeLimit)}`);
+    }
     const environment = simulatedEnvironment(seed, options);
+    // How the life the program is in settled, once it has.
     let settled: SimulationSettledType<Result> | undefined;
-    // An error thrown by work the clock ran, which a real event loop would report as uncaught.
+    // An error thrown by work the clock ran in this life, which a real event loop would report as uncaught.
     let thrownByScheduledWork: { readonly error: unknown } | undefined;
-    void runWithEnvironment(environment.overlay, async function(): Promise<Result> {
-        const result = await work();
-        return result;
-    }).then(
-        function(result) {
-            settled = { ending: 'Settled', result };
-        },
-        function(error: unknown) {
-            settled = { ending: 'Threw', error };
-        },
-    );
+    // Runs lifeWork as the life the program is in now. Its ending counts only while that life lasts, since work left
+    // from a life that crashed settles as a dead process's.
+    const live = function(lifeWork: () => Result | Promise<Result>): void {
+        const life = environment.life();
+        settled = undefined;
+        thrownByScheduledWork = undefined;
+        void runWithEnvironment(life.overlay, async function(): Promise<Result> {
+            const result = await lifeWork();
+            return result;
+        }).then(
+            function(result) {
+                if(environment.life() === life) {
+                    settled = { ending: 'Settled', result };
+                }
+            },
+            function(error: unknown) {
+                if(environment.life() === life) {
+                    settled = { ending: 'Threw', error };
+                }
+            },
+        );
+    };
+    live(work);
 
     let steps = 0;
     let ended: SimulationSettledType<Result> | { readonly ending: Exclude<SimulationEndingType, 'Settled' | 'Threw'> };
     for(;;) {
         await turnOfTheEventLoop();
-        // A crash ends the run before anything else, since the work's own ending after it is a dead process's.
-        if(environment.fileSystem.crashed()) {
-            ended = { ending: 'Crashed' };
-            break;
+        // A crash ends the life before anything else, since the work's own ending after it is a dead process's.
+        if(environment.life().fileSystem.crashed()) {
+            if(options.afterCrash === undefined || environment.life().number >= lifeLimit) {
+                ended = { ending: 'Crashed' };
+                break;
+            }
+            environment.startAgain();
+            live(options.afterCrash);
+            continue;
         }
         if(thrownByScheduledWork !== undefined) {
             ended = { ending: 'Threw', error: thrownByScheduledWork.error };
@@ -168,6 +204,7 @@ async function run<Result>(
     return {
         ...ended,
         seed,
+        lives: environment.life().number,
         environment,
         trace: environment.trace.lines(),
         traceHash: environment.trace.hash(),

@@ -19,7 +19,7 @@ import { TimeZone } from '@nexus/source/time/TimeZone';
 // What work reads of the world seed builds: its zone, its time, a draw and its environment.
 function worldRead(seed: number): readonly unknown[] {
     const world = simulatedEnvironment(seed);
-    return runWithEnvironment(world.overlay, function() {
+    return runWithEnvironment(world.life().overlay, function() {
         return [TimeZone.current(), Clock.nowInMilliseconds(), Random.integerBelow(1_000_000)];
     });
 }
@@ -47,7 +47,7 @@ Test.group('a simulated environment', function() {
 
     Test.case('hands the work its files, an empty dictionary of variables, and a log it records', function() {
         const world = simulatedEnvironment(2, { files: { '/settings.json': '{"theme":"dark"}' } });
-        const read = runWithEnvironment(world.overlay, function() {
+        const read = runWithEnvironment(world.life().overlay, function() {
             Log.warning('cache cold, %d entries', 0);
             return {
                 settings: File.readText('/settings.json'),
@@ -71,7 +71,7 @@ Test.group('a simulated environment', function() {
         for(const [name, reach] of reaches) {
             Assert.throws(
                 function() {
-                    runWithEnvironment(world.overlay, reach);
+                    runWithEnvironment(world.life().overlay, reach);
                 },
                 {
                     message: new RegExp(
@@ -83,4 +83,46 @@ Test.group('a simulated environment', function() {
             );
         }
     });
+
+    Test.case(
+        'starts the program again after a crash on what the disk kept, the last life and its timers gone',
+        function() {
+            const world = simulatedEnvironment(4, { files: { '/kept.txt': 'kept' } });
+            const first = world.life();
+            Assert.equal(first.number, 1);
+            Assert.throws(
+                function() {
+                    return world.startAgain();
+                },
+                { message: /starts again only after its life crashed/u },
+            );
+            let lastLifeTimerRan = false;
+            runWithEnvironment(first.overlay, function() {
+                Clock.schedule(function() {
+                    lastLifeTimerRan = true;
+                }, 1_000);
+                Assert.succeeded(File.write('/written.txt', 'never flushed'));
+            });
+            first.fileSystem.crash();
+            const second = world.startAgain();
+            Assert.equal(second.number, 2);
+            Assert.equal(world.life(), second);
+            Assert.equal(world.clock.step(), undefined, "the crashed life's timer died with it");
+            Assert.false(lastLifeTimerRan);
+            const read = runWithEnvironment(second.overlay, function() {
+                return File.readText('/kept.txt');
+            });
+            Assert.has(read, { outcome: 'Success', text: 'kept' });
+            Assert.throws(
+                function() {
+                    return runWithEnvironment(first.overlay, function() {
+                        return File.readText('/kept.txt');
+                    });
+                },
+                { message: /the simulated machine crashed/u },
+                'work left from the crashed life reaches only its own file system',
+            );
+            Assert.contains(world.trace.lines(), 'life 2 starts');
+        },
+    );
 });

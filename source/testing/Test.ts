@@ -1264,18 +1264,29 @@ function table<Row extends TestTableRowInterface>(
 
 // How Test.simulate runs its body: under how many seeds, in what world, and the options a case takes.
 export interface TestSimulateOptionsInterface
-    extends SimulationOptionsInterface, Pick<TestCaseOptionsInterface, 'skip' | 'timeoutInMilliseconds'> {
+    extends
+        Omit<SimulationOptionsInterface, 'afterCrash'>,
+        Pick<TestCaseOptionsInterface, 'skip' | 'timeoutInMilliseconds'> {
     // How many seeds the body runs under, each from 0 up to this, unless NEXUS_SIMULATION_SEED names the one to run.
     readonly seeds: number;
+    // The program starting again after a crash, handed the case's context as the body is: run as its next life on what
+    // the disk kept, it asserts what should have survived. A crash under a case without one fails the case.
+    readonly afterCrash?: TestCaseBodyType;
 }
 
-// Why a simulated run of a body fails its case, or undefined when it doesn't: it threw, stalled or ran out of time or
-// steps. A crash ends the work's life and leaves nothing to judge, so it passes.
-function simulatedRunFailure(run: SimulationRunType<void>): Error | undefined {
+// Why a simulated run of a body fails its case, or undefined when it doesn't: it threw, stalled, ran out of time or
+// steps, or crashed with nothing to start it again and judge what survived.
+function simulatedRunFailure(run: SimulationRunType<void>, startsAgain: boolean): Error | undefined {
     switch(run.ending) {
         case 'Settled':
-        case 'Crashed':
             return undefined;
+        case 'Crashed':
+            return new Error(
+                startsAgain
+                    ? `the machine crashed in each of the program's ${String(run.lives)} lives, as many as the simulation allows`
+                    : 'the machine crashed, and the case says nothing of what should survive one; give Test.simulate an ' +
+                          'afterCrash that starts the program again and asserts what the disk kept',
+            );
         case 'Threw':
             return thrownAsError(run.error);
         case 'Stalled':
@@ -1299,7 +1310,8 @@ function simulatedRunFailure(run: SimulationRunType<void>): Error | undefined {
  * testing/Simulation.ts and environment/environments/SimulatedEnvironment.ts), its clock never waiting and
  * its faults the options' rates. The seeds run in order, from 0, and the first that fails the body fails the case,
  * naming the seed and how to run it alone: NEXUS_SIMULATION_SEED=<seed>. An assertion that fails under a seed fails the
- * case under that seed, even when the code around it caught it.
+ * case under that seed, even when the code around it caught it. Where the machine crashes, afterCrash starts the program
+ * again on what survived and judges it, and a case that turns crashes on without one fails at the first.
  */
 function simulate(name: string, options: TestSimulateOptionsInterface, body: TestCaseBodyType): void {
     refuseInsideTest(`Test.simulate('${name}')`);
@@ -1335,6 +1347,7 @@ function simulate(name: string, options: TestSimulateOptionsInterface, body: Tes
         groupFrames.at(-1)?.concurrent ?? false,
         callSite()?.path,
         async function(testContext) {
+            const { afterCrash, ...simulationOptions } = options;
             for(const seed of seeds) {
                 // Each seed's failed assertions are its own, so a failure caught by the code still names its seed.
                 const seedFailures: AssertionError[] = [];
@@ -1348,7 +1361,16 @@ function simulate(name: string, options: TestSimulateOptionsInterface, body: Tes
                             function() {
                                 return body(testContext);
                             },
-                            options,
+                            {
+                                ...simulationOptions,
+                                ...(afterCrash === undefined
+                                    ? {}
+                                    : {
+                                          afterCrash: function() {
+                                              return afterCrash(testContext);
+                                          },
+                                      }),
+                            },
                         );
                     },
                 );
@@ -1356,11 +1378,15 @@ function simulate(name: string, options: TestSimulateOptionsInterface, body: Tes
                 const caught = seedFailures.find(function(failure) {
                     return failure !== thrown && !failure.judged;
                 });
-                const failure = caught === undefined ? simulatedRunFailure(run) : caughtAssertionFailure(caught);
+                const failure =
+                    caught === undefined
+                        ? simulatedRunFailure(run, afterCrash !== undefined)
+                        : caughtAssertionFailure(caught);
                 if(failure !== undefined) {
+                    const life = run.lives === 1 ? '' : ` in the program's life ${String(run.lives)}, after a crash,`;
                     throw withLine(
                         failure,
-                        `simulation: failed under seed ${String(seed)}, in ${run.environment.timeZone}, trace ` +
+                        `simulation: failed under seed ${String(seed)},${life} in ${run.environment.timeZone}, trace ` +
                             `${run.traceHash.slice(0, 12)}; run just this seed with ${simulationSeedVariable}=${String(seed)}`,
                     );
                 }

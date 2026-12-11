@@ -13,6 +13,12 @@
  * - Environment variables: a test dictionary, empty, so nothing of this process's own reaches the work.
  * - Log: recorded, read afterward from logRecords, never printed.
  *
+ * The program lives in it one life at a time. A life ends when the machine crashes, and startAgain begins the next on
+ * what the disk kept: a file system of its own over the recovered files, a dictionary of variables of its own, and
+ * none of the last life's timers, which died with its process, while the clock, the random and the log go on. Each
+ * life has an overlay of its own, so work still running from a life that crashed reaches only that life's adapters,
+ * whose file system refuses it, and never the next life's.
+ *
  * Whatever it doesn't simulate yet, the network, programs, the process, the machine, the standard streams, it refuses
  * by name when the work asks, rather than reach the real machine, since one reach outside the seed and the run no longer
  * replays.
@@ -24,6 +30,7 @@
 // Dependencies - Nexus
 import type { EnvironmentOverlayType } from '@nexus/source/environment/Environment';
 import { environmentVariablesTestAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesTestAdapter';
+import { BugError } from '@nexus/source/errors/Bug';
 import type { FileSystemFaultyAdapterInterface } from '@nexus/source/file-system/FileSystemFaultyAdapter';
 import { fileSystemFaultyAdapter } from '@nexus/source/file-system/FileSystemFaultyAdapter';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
@@ -33,6 +40,7 @@ import { hashSeedText, RandomSeededAdapter } from '@nexus/source/security/random
 import type { SimulationFaultRatesType } from '@nexus/source/testing/SimulationFaults';
 import { SimulationFaults } from '@nexus/source/testing/SimulationFaults';
 import { SimulationTrace } from '@nexus/source/testing/SimulationTrace';
+import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
 import { ClockSimulatedAdapter } from '@nexus/source/time/clock/ClockSimulatedAdapter';
 import { timeZoneFixedAdapter } from '@nexus/source/time/time-zone/TimeZoneFixedAdapter';
 
@@ -73,19 +81,41 @@ export interface SimulatedLogRecordInterface {
     readonly values: readonly unknown[];
 }
 
-// A simulated world: the overlay work runs under, and each piece of it, for the simulation that steps it and the test
-// that reads what happened.
-export interface SimulatedEnvironmentInterface {
-    readonly seed: number;
+// One life of the program in a simulated world, from its start to a crash, and what it runs under.
+export interface SimulatedLifeInterface {
+    // Which life it is, 1 for the first.
+    readonly number: number;
     // Every capability's adapter, the ones not simulated yet refusing when asked, for runWithEnvironment.
     readonly overlay: Required<EnvironmentOverlayType>;
+    readonly fileSystem: FileSystemFaultyAdapterInterface;
+}
+
+// A simulated world: the life the program is in, and each piece that outlives a life, for the simulation that steps it
+// and the test that reads what happened.
+export interface SimulatedEnvironmentInterface {
+    readonly seed: number;
     readonly trace: SimulationTrace;
     readonly faults: SimulationFaults;
     readonly clock: ClockSimulatedAdapter;
     readonly random: RandomSeededAdapter;
-    readonly fileSystem: FileSystemFaultyAdapterInterface;
     readonly timeZone: string;
     readonly logRecords: readonly SimulatedLogRecordInterface[];
+    // The life the program is in now.
+    readonly life: () => SimulatedLifeInterface;
+    // Begins the program's next life, once the one it is in has crashed, on what the disk kept.
+    readonly startAgain: () => SimulatedLifeInterface;
+}
+
+// A life and how to cancel the timers it has waiting, which die with it.
+interface SimulatedLifeHeldInterface {
+    readonly life: SimulatedLifeInterface;
+    readonly cancelTimers: () => void;
+}
+
+// The clock one life reads, and how to cancel every timer it still has waiting.
+interface SimulatedLifeClockInterface {
+    readonly clock: ClockAdapterInterface;
+    readonly cancelTimers: () => void;
 }
 
 // The refusal of a capability the simulated world doesn't have yet, saying why it refuses rather than reach outside.
@@ -101,7 +131,7 @@ function refusal(capability: string, missing: string): Error {
  *
  * @example
  * const world = simulatedEnvironment(17, { faultRates: { FileSystemCrash: 0.05 } });
- * await runWithEnvironment(world.overlay, work);
+ * await runWithEnvironment(world.life().overlay, work);
  */
 export function simulatedEnvironment(
     seed: number,
@@ -119,69 +149,135 @@ export function simulatedEnvironment(
         new RandomSeededAdapter(hashSeedText(`${String(seed)} ClockTies`)),
         startAtInMilliseconds,
     );
-    const fileSystem = fileSystemFaultyAdapter(fileSystemMemoryAdapter(options.files), faults, {
-        rates: options.faultRates ?? {},
-    });
     const logRecords: SimulatedLogRecordInterface[] = [];
+    const log = logRecordingAdapter(function(level, values) {
+        logRecords.push({ level, values });
+    });
     trace.record(`seed ${String(seed)}`);
     trace.record(`time zone ${timeZone}`);
     trace.record(`starts at ${new Date(startAtInMilliseconds).toISOString()}`);
 
-    const overlay: Required<EnvironmentOverlayType> = {
-        clock,
-        random,
-        timeZone: timeZoneFixedAdapter(timeZone),
-        fileSystem,
-        environmentVariables: environmentVariablesTestAdapter(),
-        log: logRecordingAdapter(function(level, values) {
-            logRecords.push({ level, values });
-        }),
-        get machine(): never {
-            throw refusal('Machine', 'machine to describe');
-        },
-        get process(): never {
-            throw refusal('Process', 'process of its own yet, to end or replace');
-        },
-        get processes(): never {
-            throw refusal('Processes', 'process table');
-        },
-        get program(): never {
-            throw refusal('Program', 'programs to run');
-        },
-        get modules(): never {
-            throw refusal('Modules', 'modules to load');
-        },
-        get dns(): never {
-            throw refusal('Dns', 'network to resolve names on');
-        },
-        get socket(): never {
-            throw refusal('Socket', 'network to connect over');
-        },
-        get datagram(): never {
-            throw refusal('Datagram', 'network to send datagrams over');
-        },
-        get http(): never {
-            throw refusal('Http', 'network to make requests over');
-        },
-        get http2Client(): never {
-            throw refusal('Http2Client', 'network to make requests over');
-        },
-        get httpServer(): never {
-            throw refusal('HttpServer', 'network to serve on');
-        },
-        get posix(): never {
-            throw refusal('Posix', 'operating system to number signals and errors');
-        },
-        get standardOutput(): never {
-            throw refusal('StandardOutput', 'standard output; say what the work does through Log, which it records');
-        },
-        get standardError(): never {
-            throw refusal('StandardError', 'standard error; say what went wrong through Log, which it records');
-        },
-        get cookies(): never {
-            throw refusal('Cookies', 'browser to keep cookies');
-        },
+    // The clock as one life reads it, the world's, and how to cancel every timer the life still has waiting when it dies.
+    const lifeClock = function(): SimulatedLifeClockInterface {
+        const timers = new Set<ClockTimerInterface>();
+        return {
+            clock: {
+                nowInMilliseconds: clock.nowInMilliseconds,
+                elapsedInMilliseconds: clock.elapsedInMilliseconds,
+                schedule: function(work, delayInMilliseconds) {
+                    const timer = clock.schedule(function() {
+                        timers.delete(timer);
+                        work();
+                    }, delayInMilliseconds);
+                    timers.add(timer);
+                    return {
+                        cancel: function() {
+                            timers.delete(timer);
+                            timer.cancel();
+                        },
+                    };
+                },
+            },
+            cancelTimers: function() {
+                for(const timer of timers) {
+                    timer.cancel();
+                }
+                timers.clear();
+            },
+        };
     };
 
-    return { seed, overlay, trace, faults, clock, random, fileSystem, timeZone, logRecords };
+    // Life number, over fileSystem.
+    const beginLife = function(
+        number: number,
+        fileSystem: FileSystemFaultyAdapterInterface,
+    ): SimulatedLifeHeldInterface {
+        const timed = lifeClock();
+        const overlay: Required<EnvironmentOverlayType> = {
+            clock: timed.clock,
+            random,
+            timeZone: timeZoneFixedAdapter(timeZone),
+            fileSystem,
+            environmentVariables: environmentVariablesTestAdapter(),
+            log,
+            get machine(): never {
+                throw refusal('Machine', 'machine to describe');
+            },
+            get process(): never {
+                throw refusal('Process', 'process of its own yet, to end or replace');
+            },
+            get processes(): never {
+                throw refusal('Processes', 'process table');
+            },
+            get program(): never {
+                throw refusal('Program', 'programs to run');
+            },
+            get modules(): never {
+                throw refusal('Modules', 'modules to load');
+            },
+            get dns(): never {
+                throw refusal('Dns', 'network to resolve names on');
+            },
+            get socket(): never {
+                throw refusal('Socket', 'network to connect over');
+            },
+            get datagram(): never {
+                throw refusal('Datagram', 'network to send datagrams over');
+            },
+            get http(): never {
+                throw refusal('Http', 'network to make requests over');
+            },
+            get http2Client(): never {
+                throw refusal('Http2Client', 'network to make requests over');
+            },
+            get httpServer(): never {
+                throw refusal('HttpServer', 'network to serve on');
+            },
+            get posix(): never {
+                throw refusal('Posix', 'operating system to number signals and errors');
+            },
+            get standardOutput(): never {
+                throw refusal(
+                    'StandardOutput',
+                    'standard output; say what the work does through Log, which it records',
+                );
+            },
+            get standardError(): never {
+                throw refusal('StandardError', 'standard error; say what went wrong through Log, which it records');
+            },
+            get cookies(): never {
+                throw refusal('Cookies', 'browser to keep cookies');
+            },
+        };
+        return { life: { number, overlay, fileSystem }, cancelTimers: timed.cancelTimers };
+    };
+
+    let held = beginLife(
+        1,
+        fileSystemFaultyAdapter(fileSystemMemoryAdapter(options.files), faults, { rates: options.faultRates ?? {} }),
+    );
+
+    return {
+        seed,
+        trace,
+        faults,
+        clock,
+        random,
+        timeZone,
+        logRecords,
+        life: function() {
+            return held.life;
+        },
+        startAgain: function() {
+            if(!held.life.fileSystem.crashed()) {
+                throw new BugError(
+                    `the simulated program starts again only after its life crashed; life ${String(held.life.number)} is running`,
+                );
+            }
+            held.cancelTimers();
+            held = beginLife(held.life.number + 1, held.life.fileSystem.restart());
+            trace.record(`life ${String(held.life.number)} starts`);
+            return held.life;
+        },
+    };
 }

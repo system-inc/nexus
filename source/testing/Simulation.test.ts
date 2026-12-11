@@ -1,16 +1,15 @@
 /*
  * Holds the simulation's run loop to driving work to each of its endings without waiting, to replaying a seed exactly,
- * and to what it is for: finding the seed that loses a file. The demonstration saves a document two ways under
- * simulated crashes, writing it in place and flushing it, and writing a temporary file durably then moving it over the
- * document, and the simulation finds seeds that lose the first and none that lose the second.
+ * to starting a program again after a crash, and to what it is for: finding the seed that loses a file. The
+ * demonstration saves a document two ways, crashing wherever the seed says and starting again to check the document is
+ * the old one or the new one: written in place and flushed, which some seed tears, and written durably under another
+ * name and moved over the old, which no seed does.
  */
 
 // Dependencies - Nexus
-import { Assert, Shape } from '@nexus/source/errors/Assert';
+import { Assert, AssertionError, Shape } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
-import type { FileSystemFaultyAdapterInterface } from '@nexus/source/file-system/FileSystemFaultyAdapter';
 import { Random } from '@nexus/source/security/Random';
-import type { SimulationRunType } from '@nexus/source/testing/Simulation';
 import { Simulation } from '@nexus/source/testing/Simulation';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
@@ -43,35 +42,15 @@ async function saveByRenaming(): Promise<void> {
     Assert.succeeded(File.move(temporaryPath, documentPath));
 }
 
-// The file system a run left, as the machine finds it starting again when the run crashed.
-function fileSystemAfter(run: SimulationRunType<void>): FileSystemFaultyAdapterInterface {
-    return run.ending === 'Crashed' ? run.environment.fileSystem.restart() : run.environment.fileSystem;
+// The program starting again after a crash, finding the document whole: the old one or the new, never torn or missing.
+function documentIsWhole(): void {
+    const read = File.readText(documentPath);
+    Assert.succeeded(read);
+    Assert.oneOf(read.text, [oldText, newText]);
 }
 
-// What one way of saving does under each of seeds, with the machine crashing at rate at each operation: the seeds
-// whose document came back as neither the old text nor the new, and how many runs crashed.
-interface SaveUnderCrashesInterface {
-    readonly losingSeeds: readonly number[];
-    readonly crashedRuns: number;
-}
-
-async function saveUnderCrashes(save: () => Promise<void>, seeds: number): Promise<SaveUnderCrashesInterface> {
-    const losingSeeds: number[] = [];
-    let crashedRuns = 0;
-    for(let seed = 0; seed < seeds; seed++) {
-        const run = await Simulation.run(seed, save, {
-            files: { [documentPath]: oldText },
-            faultRates: { FileSystemCrash: 0.15 },
-        });
-        Assert.oneOf(run.ending, ['Settled', 'Crashed'] as const, `seed ${String(seed)}`);
-        crashedRuns += run.ending === 'Crashed' ? 1 : 0;
-        const read = fileSystemAfter(run).file.readText(documentPath);
-        if(read.outcome === 'Failure' || (read.text !== oldText && read.text !== newText)) {
-            losingSeeds.push(seed);
-        }
-    }
-    return { losingSeeds, crashedRuns };
-}
+// The world both saves run in: the old document on disk, and a crash possible at every step, 15 times in 100.
+const crashingWorld = { files: { [documentPath]: oldText }, faultRates: { FileSystemCrash: 0.15 } } as const;
 
 // Work that waits on timers, draws, writes and reads files, at the given fault rates, so its trace has much to say.
 async function busyWork(): Promise<string> {
@@ -172,21 +151,85 @@ Test.group('a simulation', function() {
     });
 
     Test.case(
-        'finds a seed that loses a document saved in place, and none that loses one saved by renaming',
-        async function(testContext) {
-            const inPlace = await saveUnderCrashes(saveInPlace, 200);
-            const byRenaming = await saveUnderCrashes(saveByRenaming, 200);
-            testContext.log(
-                `saved in place: ${String(inPlace.crashedRuns)} of 200 runs crashed, seeds ` +
-                    `${inPlace.losingSeeds.join(', ')} lost the document`,
+        'starts the program again after a crash, its clock going on, and ends as its last life does',
+        async function() {
+            const run = await Simulation.run(
+                1,
+                async function() {
+                    await waitFor(1_000);
+                    // The machine crashes as this write starts, so it throws and the life ends here.
+                    Assert.succeeded(File.write('/a.txt', 'a'));
+                    return 'first life';
+                },
+                {
+                    faultRates: { FileSystemCrash: 1 },
+                    lifeLimit: 3,
+                    afterCrash: function() {
+                        return `life after a crash, at ${String(Clock.elapsedInMilliseconds())} milliseconds`;
+                    },
+                },
             );
-            testContext.log(`saved by renaming: ${String(byRenaming.crashedRuns)} of 200 runs crashed, none lost it`);
-            Assert.notEmpty(inPlace.losingSeeds, 'a crash between the write and its flush tears the document');
-            Assert.empty(byRenaming.losingSeeds);
-            Assert.atLeast(byRenaming.crashedRuns, 40, 'the renaming save was crashed often, at every step');
+            Assert.has(run, { ending: 'Settled', lives: 2, result: 'life after a crash, at 1000 milliseconds' });
+            Assert.contains(run.trace, 'life 2 starts');
         },
     );
+
+    Test.case(
+        'ends Crashed when nothing starts the program again, or every life it may have crashed',
+        async function() {
+            const crashes = function(): void {
+                Assert.succeeded(File.write('/a.txt', 'a'));
+            };
+            const once = await Simulation.run(1, crashes, { faultRates: { FileSystemCrash: 1 } });
+            Assert.has(once, { ending: 'Crashed', lives: 1 });
+            const always = await Simulation.run(1, crashes, {
+                faultRates: { FileSystemCrash: 1 },
+                lifeLimit: 4,
+                afterCrash: crashes,
+            });
+            Assert.has(always, { ending: 'Crashed', lives: 4 });
+        },
+    );
+
+    Test.case(
+        'finds a seed whose crash tears a document saved in place, found when the program starts again',
+        async function(testContext) {
+            const tearingSeeds: number[] = [];
+            for(let seed = 0; seed < 200; seed++) {
+                const run = await Simulation.run(seed, saveInPlace, { ...crashingWorld, afterCrash: documentIsWhole });
+                Assert.oneOf(run.ending, ['Settled', 'Threw'] as const, `seed ${String(seed)}`);
+                if(run.ending === 'Threw') {
+                    Assert.equal(run.lives, 2, `seed ${String(seed)} failed in the life after its crash`);
+                    Assert.instanceOf(run.error, AssertionError);
+                    Assert.matches(run.error.message, /^Assert\.oneOf failed/u);
+                    // The failure this case looks for, judged here as Assert.throws judges one, so the case lets it stand.
+                    run.error.judged = true;
+                    tearingSeeds.push(seed);
+                }
+            }
+            testContext.log(`saved in place, the document came back torn under seeds ${tearingSeeds.join(', ')}`);
+            Assert.notEmpty(tearingSeeds, 'a crash between the write and its flush tears the document');
+        },
+    );
+
+    Test.case('crashes the renaming save often, so the simulation of it below means something', async function() {
+        const runs = await Promise.all(
+            Array.from({ length: 200 }, function(unused, seed) {
+                return Simulation.run(seed, saveByRenaming, { ...crashingWorld, afterCrash: documentIsWhole });
+            }),
+        );
+        const restarted = runs.filter(function(run) {
+            return run.lives > 1;
+        }).length;
+        Assert.atLeast(restarted, 40, 'the renaming save crashed at every step under some seed');
+    });
 });
+
+Test.simulate(
+    'keeps a document saved by renaming whole through a crash anywhere',
+    { seeds: 200, ...crashingWorld, afterCrash: documentIsWhole },
+    saveByRenaming,
+);
 
 Test.simulate('reads back what it wrote after waiting, under every seed', { seeds: 25 }, async function() {
     const token = Random.token(12);
