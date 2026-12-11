@@ -1,7 +1,8 @@
 /*
  * This process as Node runs it, through its `process` object: the Process every call in Process.ts asks outside every
  * run of runWithProcess, and the only code there that ends this process, replaces it with another program, reads how it
- * was started and which runtime runs it, asks after another by signal 0, or reads or moves its working directory.
+ * was started and which runtime runs it, asks after another by signal 0, reads or moves its working directory, or talks
+ * to the process that started it.
  */
 
 // Dependencies - Nexus
@@ -9,7 +10,9 @@ import { isErrorNumberException } from '@nexus/source/errors/ErrorNumberExceptio
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import type { ProcessAdapterInterface, ProcessReplacementFailureKindType } from '@nexus/source/system/Process';
+import type { ProgramProcessMessageChannelInterface } from '@nexus/source/system/ProgramTypes';
 import { failureKindFromSystemNameAmong } from '@nexus/source/system/SystemFailure';
+import { nativeMessageChannel } from '@nexus/source/system/program/NativeProgramMessageChannel';
 
 // The shared kinds a refused replacement's code may say (SystemFailure.ts); any other reads as Other.
 const replacementFailureKinds = [
@@ -20,6 +23,9 @@ const replacementFailureKinds = [
     'NotExecutable',
     'TooManyOpen',
 ] as const satisfies readonly ProcessReplacementFailureKindType[];
+
+// The channel to this process's parent, made the first time it is asked for, so every ask shares it.
+let parentChannel: ProgramProcessMessageChannelInterface | undefined;
 
 // Each spelling Node takes of `--eval` and `--print`, which run the code given in place of a script.
 const evaluatedCodePattern = /^(-e|-p|-pe|--eval|--print)(=.*)?$/su;
@@ -142,5 +148,11 @@ export const ProcessNativeAdapter: ProcessAdapterInterface = {
     },
     changeWorkingDirectory: function(directory) {
         process.chdir(directory);
+    },
+    // Node gives a process send only when it was started with a message channel.
+    parentMessageChannel: function() {
+        if(process.send === undefined) return undefined;
+        parentChannel ??= nativeMessageChannel(process);
+        return parentChannel;
     },
 };

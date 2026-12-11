@@ -25,6 +25,7 @@ import {
     type ProgramStartResultType,
     type ProgramWriteFailureInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { programMessageChannel } from '@nexus/source/system/program/ProgramMessageChannel';
 import {
     fileFailure,
     programResult,
@@ -296,6 +297,7 @@ function startedChild(
             'standardError',
             options.standardError === 'Stream' ? child.standardError : undefined,
         ),
+        ...(child.messageChannel === undefined ? {} : { messageChannel: programMessageChannel(child.messageChannel) }),
         stop: function(signal) {
             if(child.isRunning()) {
                 stopped = true;
@@ -327,6 +329,7 @@ export async function startChild(
                 standardOutput,
                 standardError,
                 startNewSession: options.startNewSession === true,
+                messageChannel: options.messageChannel === true,
             });
         },
     );
@@ -336,6 +339,12 @@ export async function startChild(
     const started = await startedProcess.started.started;
     if(started.outcome === 'Failure') {
         return startFailure(command, started, options.directory);
+    }
+    // A world that started the child without the channel asked for can't give one, which no caller can work around, so
+    // the child is stopped by its own handle and the start refused.
+    if(options.messageChannel === true && startedProcess.started.messageChannel === undefined) {
+        startedProcess.started.signal('SIGKILL');
+        throw new TypeError(`${command} started without the message channel asked for: this Program opens none`);
     }
     return {
         outcome: 'Success',

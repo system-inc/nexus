@@ -192,12 +192,13 @@ export function signalChild(child: NodeChildProcess.ChildProcess, signal: NodeJS
 }
 
 /*
- * Lets a started child, and every pipe to it, stop holding this process open, so this process ends when its own work
- * does. Each pipe is a socket this process reads or writes; one that is let go still carries what the child writes
- * while this process runs.
+ * Lets a started child, and every pipe to it, its message channel among them, stop holding this process open, so this
+ * process ends when its own work does. Each pipe is a socket this process reads or writes; one that is let go still
+ * carries what the child writes while this process runs.
  */
 export function releaseChild(child: NodeChildProcess.ChildProcess): void {
     child.unref();
+    child.channel?.unref();
     for(const stream of [child.stdin, child.stdout, child.stderr]) {
         if(stream instanceof NodeNet.Socket) {
             stream.unref();

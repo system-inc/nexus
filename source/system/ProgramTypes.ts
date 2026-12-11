@@ -3,6 +3,7 @@
 // Dependencies - Nexus
 import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import type { JsonType } from '@nexus/source/serialization/JsonTypes';
 import type { ByteStreamReaderInterface, ByteStreamWriterInterface } from '@nexus/source/streams/ByteStream';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 
@@ -273,6 +274,12 @@ export interface ProgramStartOptionsInterface extends ProgramEnvironmentOptionsI
      * false and this true never keeps a command lingering and never runs on after it.
      */
     readonly endsWithProgram?: boolean;
+    /*
+     * Opens a message channel between this process and the child, as Node's fork does, for a child that is this same
+     * runtime running a script: this side talks through the child's messageChannel, and the child through
+     * Process.parentMessageChannel. Absent is none.
+     */
+    readonly messageChannel?: boolean;
 }
 
 // Why a write to a started child failed: its input is closed, because it closed it or has exited.
@@ -328,6 +335,8 @@ export interface ProgramChildInterface {
     readonly standardOutput: ProgramChildStreamInterface;
     // The child's standard error, to read when it was started as `Stream`.
     readonly standardError: ProgramChildStreamInterface;
+    // The message channel to the child, there when it was started with messageChannel.
+    readonly messageChannel?: ProgramMessageChannelInterface;
     /*
      * Stops the child as stopping says, the signal given here sent first in place of stopping's, to the process its
      * own spawn started and to nothing else. Whatever the child started is never signalled. Its end is then Stopped. A
@@ -347,6 +356,43 @@ export interface ProgramChildInterface {
  */
 export type ProgramStartResultType =
     { readonly outcome: 'Success'; readonly child: ProgramChildInterface } | ProgramFailureInterface;
+
+/*
+ * Why a message channel answered no message:
+ * - Closed: the channel is closed, by either side, or because the process at its other end ended.
+ * - Stopped: the caller's stop was aborted before a message came.
+ */
+export type ProgramMessageFailureKindType = 'Closed' | 'Stopped';
+
+export interface ProgramMessageFailureInterface {
+    readonly outcome: 'Failure';
+    readonly failure: ProgramMessageFailureKindType;
+    // "the message channel is closed".
+    readonly message: string;
+}
+
+// A send's answer: the value has left this process, or the channel is closed.
+export type ProgramMessageSendResultType = { readonly outcome: 'Success' } | ProgramMessageFailureInterface;
+
+// A message heard: the value the other side sent, or why none came.
+export type ProgramMessageHeardType =
+    { readonly outcome: 'Success'; readonly value: JsonType } | ProgramMessageFailureInterface;
+
+/*
+ * A message channel between a process and a child it started, as either side holds it: JSON values each way, heard in
+ * the order sent. A value that arrives while nobody asks is held until the next ask, so none is lost between asks.
+ */
+export interface ProgramMessageChannelInterface {
+    // Sends the value to the other side, and answers once it has left this process, or Closed.
+    readonly send: (value: JsonType) => Promise<ProgramMessageSendResultType>;
+    /*
+     * The next value from the other side. Once the channel has closed, and every value heard before is taken, it
+     * answers Closed; when stop aborts first, Stopped, and the value that comes after waits for the next ask.
+     */
+    readonly nextMessage: (options?: { readonly stop?: AbortSignal }) => Promise<ProgramMessageHeardType>;
+    // Closes the channel from this side, so the other side's nextMessage answers Closed. Called again it does nothing.
+    readonly close: () => void;
+}
 
 // Where a program started in the background runs, with what variables, and where its output goes.
 export interface ProgramBackgroundOptionsInterface extends ProgramEnvironmentOptionsInterface {
@@ -443,6 +489,32 @@ export interface ProgramProcessStartSpecificationInterface extends ProgramProces
     readonly input: ProgramProcessInputType;
     // On POSIX, starts it as the leader of a session of its own, so a signal to this process's group never reaches it.
     readonly startNewSession: boolean;
+    // Opens a message channel to it. Absent is none. A world that can't open one leaves its handle's messageChannel out.
+    readonly messageChannel?: boolean;
+}
+
+// What a message channel's listener hears: each value as it arrives, and the channel's close.
+export interface ProgramMessageListenerInterface {
+    readonly heard: (value: JsonType) => void;
+    readonly closed: () => void;
+}
+
+/*
+ * A message channel as a world gives it, to either side: Program builds nextMessage's order, its stop and its holding
+ * of values between asks over this (ProgramMessageChannel.ts).
+ */
+export interface ProgramProcessMessageChannelInterface {
+    // Sends the value, and answers once it has left this process, or Failure when the channel is closed.
+    readonly send: (value: JsonType) => Promise<{ readonly outcome: 'Success' } | { readonly outcome: 'Failure' }>;
+    /*
+     * Hands each value that arrives to the listener, and the channel's close, until the function it answers is called.
+     * One listener at a time. A value that arrives while nobody listens is held for the next, and a channel already
+     * closed says so to the next listener, each on a later turn than the call, never inside it. A world may keep its
+     * process open while somebody listens, as a Node child's channel to its parent does.
+     */
+    readonly listen: (listener: ProgramMessageListenerInterface) => () => void;
+    // Closes the channel from this side. Called again it does nothing.
+    readonly close: () => void;
 }
 
 /*
@@ -509,6 +581,8 @@ export interface ProgramProcessInterface {
     readonly standardError: ByteStreamReaderInterface | undefined;
     // Lets it, and every pipe to it, stop holding this process open, so this process ends when its own work does.
     readonly release: () => void;
+    // Its message channel, when it was started with one.
+    readonly messageChannel?: ProgramProcessMessageChannelInterface;
 }
 
 // How a process a world ran while this thread waited ended.

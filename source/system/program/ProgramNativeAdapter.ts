@@ -28,6 +28,7 @@ import type {
     ProgramProcessInterface,
     ProgramProcessStartSpecificationInterface,
 } from '@nexus/source/system/ProgramTypes';
+import { nativeMessageChannel } from '@nexus/source/system/program/NativeProgramMessageChannel';
 import {
     childExited,
     childStarted,
@@ -91,6 +92,9 @@ function processHandle(child: NodeChildProcess.ChildProcess): ProgramProcessInte
         release: function() {
             releaseChild(child);
         },
+        ...(child.channel === undefined || child.channel === null
+            ? {}
+            : { messageChannel: nativeMessageChannel(child) }),
     };
     childOfProcess.set(handle, child);
     return handle;
@@ -111,6 +115,8 @@ function startProcess(specification: ProgramProcessStartSpecificationInterface):
             inputStdio(specification.input),
             outputStdio(specification.standardOutput),
             outputStdio(specification.standardError),
+            // A fourth descriptor Node names `ipc` is the message channel, as fork opens one.
+            ...(specification.messageChannel === true ? ['ipc' as const] : []),
         ],
         detached: specification.startNewSession,
     });

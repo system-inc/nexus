@@ -1,13 +1,13 @@
 /*
  * This process, the program running as us: ending it, stopping it when asked, becoming another program, the script and
  * the arguments it was started with, whether a module is the program it was started to run, the runtime running it,
- * whether another process is running, and its working directory. Its environment variables are a capability of their
- * own (environment/EnvironmentVariables.ts), since a world with no process, as a Cloudflare Worker is, still has
- * variables. The process is a capability, and Process is how code reaches it: Process.end(exitCode),
- * Process.arguments(), Process.workingDirectory() and the rest ask currentProcess(), the process runWithProcess handed
- * the work, or the entered environment's (see environment/Environment.ts), ProcessNativeAdapter
- * (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every run, so a test can run work that
- * would end the process, or ask after one, against a process of its own making.
+ * whether another process is running, its working directory, and its message channel to the process that started it.
+ * Its environment variables are a capability of their own (environment/EnvironmentVariables.ts), since a world with no
+ * process, as a Cloudflare Worker is, still has variables. The process is a capability, and Process is how code
+ * reaches it: Process.end(exitCode), Process.arguments(), Process.workingDirectory() and the rest ask currentProcess(),
+ * the process runWithProcess handed the work, or the entered environment's (see environment/Environment.ts),
+ * ProcessNativeAdapter (ProcessNativeAdapter.ts) in Node's, this process as Node runs it, outside every run, so a test
+ * can run work that would end the process, or ask after one, against a process of its own making.
  *
  * What is the same in every world lives here: the ending (process/ProcessEnding.ts) stops the children the process
  * holds and flushes its output before it exits, the stop signals (process/ProcessStopSignals.ts) run the stop hooks
@@ -23,6 +23,10 @@ import type { EnvironmentVariablesType } from '@nexus/source/environment/Environ
 import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Log } from '@nexus/source/log/Log';
+import type {
+    ProgramMessageChannelInterface,
+    ProgramProcessMessageChannelInterface,
+} from '@nexus/source/system/ProgramTypes';
 import { StandardOutput } from '@nexus/source/system/StandardOutput';
 import { ProcessBugBoundaryInstallation } from '@nexus/source/system/process/ProcessBugBoundary';
 import type { ProcessEndingOptionsInterface } from '@nexus/source/system/process/ProcessEnding';
@@ -33,6 +37,7 @@ import type {
     ProcessStopSignalsInstallationInterface,
 } from '@nexus/source/system/process/ProcessStopSignals';
 import { onProcessStop, processStopping } from '@nexus/source/system/process/ProcessStopSignals';
+import { programMessageChannel } from '@nexus/source/system/program/ProgramMessageChannel';
 
 /*
  * Why this process couldn't become another program, which it stays:
@@ -100,6 +105,11 @@ export interface ProcessAdapterInterface {
     readonly workingDirectory: () => string;
     // Moves this process to directory, which every later relative path is read from.
     readonly changeWorkingDirectory: (directory: string) => void;
+    /*
+     * The message channel to the process that started this one, when it was started with one (Program.startChild's
+     * messageChannel), or undefined. A world whose processes are never started with one leaves it out.
+     */
+    readonly parentMessageChannel?: () => ProgramProcessMessageChannelInterface | undefined;
 }
 
 const processes = defineCapability<ProcessAdapterInterface>('Process', function(environment) {
@@ -259,13 +269,37 @@ function changeProcessWorkingDirectory(directory: string): void {
     currentProcess().changeWorkingDirectory(directory);
 }
 
+// The channel each world's channel is built into, once, so every ask of the parent shares one line of values.
+const parentMessageChannels = new WeakMap<ProgramProcessMessageChannelInterface, ProgramMessageChannelInterface>();
+
+/**
+ * The message channel to the process that started the process in effect, where code called `process.send` and heard
+ * `process.on('message')`, or undefined when it was started without one.
+ *
+ * @example
+ * const parent = Process.parentMessageChannel();
+ * if(parent === undefined) Process.exitWithError('this runs only as a child started with a message channel');
+ * await parent.send('Ready');
+ */
+function processParentMessageChannel(): ProgramMessageChannelInterface | undefined {
+    const world = currentProcess().parentMessageChannel?.();
+    if(world === undefined) return undefined;
+    let channel = parentMessageChannels.get(world);
+    if(channel === undefined) {
+        channel = programMessageChannel(world);
+        parentMessageChannels.set(world, channel);
+    }
+    return channel;
+}
+
 /*
  * The process as callers reach it: the process in effect's own members but its raw exit, and the functions above and
  * the ending and stopping built on them. Process is declared with this type because TypeScript narrows after a call
  * that never returns, as Process.exitWithError, only through a name whose type is declared.
  */
-export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit'> {
+export interface ProcessInterface extends Omit<ProcessAdapterInterface, 'exit' | 'parentMessageChannel'> {
     readonly exitWithError: typeof exitProcessWithError;
+    readonly parentMessageChannel: () => ProgramMessageChannelInterface | undefined;
     /*
      * Ends the process: stops the children it holds, flushes standard output and standard error, then exits through
      * the process in effect with exitCode. Settles only when options hand an exit of their own that returns.
@@ -306,5 +340,6 @@ export const Process: ProcessInterface = {
     isRunning: isProcessRunning,
     workingDirectory: processWorkingDirectory,
     changeWorkingDirectory: changeProcessWorkingDirectory,
+    parentMessageChannel: processParentMessageChannel,
     exitWithError: exitProcessWithError,
 };
