@@ -29,6 +29,12 @@
  * the allowlist stays for the words every reader knows without being told.
  */
 
+// Dependencies - Third-party
+import shoutingPolicy from '@system-inc/cohere/policy/Shouting.json' with { type: 'json' };
+
+// Dependencies - Nexus
+import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '@nexus/source/money/Currency';
+
 /*
  * Currency codes come from the ISO 4217 table rather than being retyped here.
  *
@@ -36,318 +42,36 @@
  * prose about a currency, not a raised voice. Two lists of the same facts drift, and this one drifted
  * within a single sentence during the de-shouting sweep, where a parenthetical read
  * "(`BIF`, DJF, GNF, KMF, RWF, `VUV`, XPF)" because only the vowel-bearing codes tripped the shape
- * heuristic. Reading the real table means a currency added there is never mistaken for shouting here.
+ * heuristic. Reading the real table means a currency added there is never mistaken for shouting here,
+ * whether or not cohere's list below names it too.
  */
-// Dependencies - Nexus
-import { DefaultCurrencies, ZeroDecimalCurrencyCodes } from '@nexus/source/money/Currency';
-
 const currencyCodes = new Set([...Object.keys(DefaultCurrencies), ...ZeroDecimalCurrencyCodes]);
 
-// Known acronyms, identifiers, and protocol names that are legitimately uppercase and must never
-// read as shouting. Drawn from a live corpus survey plus the vocabulary this codebase speaks. A
-// token here is always allowed, whatever its shape. Currency codes are not listed: they arrive from
-// the ISO 4217 table above.
-const allowedUppercaseTokens = new Set([
-    // Web, protocol, and format
-    'API',
-    'CLI',
-    'SSE',
-    'JSON',
-    'URL',
-    'URI',
-    'REST',
-    'CRUD',
-    'SSO',
-    'OAUTH',
-    'PKCE',
-    'PII',
-    'DTO',
+/*
+ * The uppercase vocabulary is cohere's: policy/Shouting.json in the `@system-inc/cohere` package, the one
+ * list cohere's own engines read too, so ahra's gates and cohere's lint never hold two opinions about a
+ * word. A word joins it by a change to cohere's file.
+ *
+ * Nexus keeps no copy. The list is imported from the program's own install of the package, as any
+ * package is, so a program without cohere fails as this module loads, naming the package it can't
+ * find, rather than judging against no list: a check that allows everything when its list is missing
+ * reads exactly like one that passed.
+ */
 
-    // Standards and formats read as nouns in prose, the way SQL and JSON already are. A file
-    // format, a spec, or a query language is something a sentence can be about; a literal constant
-    // is not, so an errno code or an enum member wears backticks instead.
-    // FHIR is the health-records interoperability standard, named in prose about clinical data.
-    'FHIR',
-    'JSONL',
-    'NDJSON',
-    'TOML',
-    'WASM',
-    'MOV',
-    'EXIF',
-    'RGBA',
-    'CMYK',
-    'HEX',
-    'ANSI',
-    'UTM',
-    'HEIC',
-    'HEIF',
-    'JPEG',
-    'MPEG',
-    'TIFF',
-    'IANA',
-    'IETF',
-    'IEC',
-    'IEEE',
-    'ICU',
-    'ECMA',
-    'OTP',
-    'OCR',
-
-    // Payment rails and financial vocabulary, named the way a sentence names a road.
-    'IRA',
-    'HSA',
-    'COGS',
-    'EIN',
-    'NAICS',
-    'FICA',
-    'CFO',
-    'YTD',
-
-    /*
-     * Marketing and advertising vocabulary, the same shape as the financial terms above: a
-     * sentence names a cost-per-acquisition target the way it names a payment rail. Each carries
-     * a vowel, so the pronounceable-word heuristic reads them as shouting unless they are named
-     * here, exactly as `IAP` needed naming for the mobile vocabulary.
-     *
-     * Measured before adding: across the kingdom's member bios these appeared eleven times and
-     * every one had to be backticked to pass the guard, which is the tell the allowlist was
-     * missing a word the corpus actually speaks. Backticking a metric a sentence is *about*
-     * marks it as code when it is prose, which is the failure the shouting guard's own advice
-     * warns against, so the repair belongs here rather than at each call site.
-     */
-    'CAC',
-    'ROAS',
-    'CPA',
-    'AOV',
-    'ARR',
-    'SKU',
-
-    /*
-     * Regulators and the statutes they enforce, named the way a sentence names an institution.
-     * A compliance member writes "the `FDA` line" and "the `DSHEA` structure-function claim" as
-     * plain prose about the body it answers to, never as an identifier to match.
-     */
-    'FDA',
-    'DSHEA',
-    'HIPAA',
-    'CCPA',
-
-    // Accessibility standards, cited by name in prose about meeting them.
-    'WCAG',
-    'ARIA',
-
-    /*
-     * Countries and carriers, named the way a sentence names a place or a company. A shipping
-     * integration writes "the UPS and USPS webhooks" and a timezone comment writes "US
-     * spring-forward" as plain prose about the thing, never as a token to match.
-     */
-    'US',
-    'UPS',
-    'USPS',
-    'FFE',
-
-    // Cloud vendors and their services, named the way a sentence names a company.
-    'AWS',
-    'IAM',
-    'SES',
-
-    // Cryptography and authentication vocabulary. These name algorithms and encodings rather than
-    // constants, so they read as words: "an RSA key in PEM form", "the OIDC exchange".
-    'RSA',
-    'SHA',
-    'HMAC',
-    'AES',
-    'PEM',
-    'OIDC',
-
-    /*
-     * Text encoding vocabulary: the ASCII control names. These sit on the allowlist rather than in
-     * backticks because prose about sanitizing user text is about the category, not about a literal
-     * to match: "a trailing NUL" names a kind of character the way PEM names an encoding. The Unicode
-     * bidirectional controls are not listed: prose names them inside parentheses, where capitals
-     * pass, or spells out the one it means.
-     */
-    'NUL',
-    'DEL',
-
-    // Operating system and process vocabulary that reads as a noun in prose. A signal name or an
-    // errno code is a literal constant and wears backticks instead, since the reader is meant to
-    // match it against the one the system emits.
-    'PTY',
-    'POSIX',
-    'OOM',
-    'SRE',
-    'DOS',
-    'ESC',
-    'GUI',
-    // A terminal interface, the text-mode sibling of GUI, named the same way.
-    'TUI',
-
-    // Domain vocabulary this codebase speaks
-    'EKG',
-    'CORS',
-    'DOM',
-    'YAML',
-    'GIF',
-    'WEBP',
-    'MIME',
-    'UTF',
-    'ASCII',
-    'ASIN',
-    'UPC',
-    'EBU',
-    'WEBM',
-    'AVIF',
-    'HEVC',
-    'AAC',
-    'OGG',
-    'AVI',
-    'ISO',
-    'UTC',
-    'EST',
-    'EDT',
-    'SPA',
-    // Runtime, storage, and systems
-    'CPU',
-    'GPU',
-    // The processor architecture, named the way CPU is: "the ARM builders", "an ARM and x86 pair". The
-    // guard refused a brief naming the kingdom's arm64 build machines, and rewording around a real name is
-    // the failure this list exists to prevent.
-    'ARM',
-    'RAM',
-    'WAL',
-    'FIFO',
-    'LIFO',
-    'UUID',
-    'GUID',
-    'IPC',
-    'ORM',
-    'ACID',
-    'PID',
-    'ENV',
-    'TTY',
-    'EOF',
-    'EOL',
-    // Languages and tooling
-    'GIT',
-    'IDE',
-    'AST',
-    'ONNX',
-    'JIT',
-    'REPL',
-    'ESM',
-    'MIT',
-    /*
-     * Uppercase filenames a sentence names, the way it names a format.
-     *
-     * These are the rare files whose names are uppercase by convention rather than by choice, and
-     * prose about a codebase refers to them constantly: "trust the conventions in CLAUDE.md", "the
-     * README says". Every one is a pronounceable word, so the shape heuristic reads it as a raised
-     * voice unless it is named here.
-     *
-     * Backticks would silence them, and that is the usual answer for anything that is code. It is
-     * the wrong answer here: a filename in the middle of a sentence is the subject being discussed,
-     * not a literal the reader is meant to match character for character, and setting it in
-     * backticks makes ordinary prose read like a command. The extension is not part of the token,
-     * so listing the stem covers `.md` and any other suffix.
-     */
-    'CLAUDE',
-    'README',
-    'AGENTS',
-    'LICENSE',
-    'CHANGELOG',
-
-    // Domain vocabulary this kingdom speaks
-    // Mobile release vocabulary. These are vowel-bearing, so the pronounceable-word
-    // heuristic reads them as shouting unless they are named here: OTA is an over-the-air
-    // update and IAP an in-app purchase.
-    'OTA',
-    'IAP',
-    'APNS',
-    // Crypto tickers, which are not in the ISO 4217 table the currency codes come from.
-    'ETH',
-    'KPI',
-    'ROI',
-    'SAAS',
-    'SLA',
-    'SEO',
-    'CTA',
-    'FAQ',
-    'DNA',
-    // Common shorthand that is notation rather than volume
-    'TODO',
-    'FIXME',
-    'NOTE',
-    'WIP',
-    'EOD',
-    'FYI',
-    'ASAP',
-    'AKA',
-    'ETA',
-    'IDK',
-
-    // Added through ahra shouting
-    'AIST', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'ALPN', // Protocol and library names whose capitals are their own: `QUIC` (RFC 9000) and `ALPN` (RFC 7301) are IETF protocol acronyms, and `NIOQUIC` is the name of Apple's swift-nio-quic module
-    'CGO', // `WASI` is the WebAssembly System Interface and `CGO` is Go's C bridge (cgo); each is an acronym read letter by letter, so names like AsciiWasi, WasiCwd and CgoCppFlags split at them.
-    'CIDR', // classless inter-domain routing
-    'CIE', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'COCO', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'EDU', // Unitree's product name for its developer edition robots (R1 `EDU`, G1 `EDU`), spelled in capitals by the maker
-    'JAX', // `MIDI` is the musical instrument protocol and `JAX` is Google's numerical library, both proper acronyms
-    'LAN', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'LAPACK', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'MIDI', // `MIDI` is the musical instrument protocol and `JAX` is Google's numerical library, both proper acronyms
-    'MITM', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'NIOQUIC', // Protocol and library names whose capitals are their own: `QUIC` (RFC 9000) and `ALPN` (RFC 7301) are IETF protocol acronyms, and `NIOQUIC` is the name of Apple's swift-nio-quic module
-    'NIST', // the National Institute of Standards and Technology, whose published test vectors cryptography is checked against
-    'NVIDIA', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'NYSE', // New York Stock Exchange
-    'OAEP', // Optimal Asymmetric Encryption Padding, the padding scheme of PKCS #1 that RSA encryption uses
-    'OBS', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'OLED', // organic light emitting diode
-    'QUIC', // Protocol and library names whose capitals are their own: `QUIC` (RFC 9000) and `ALPN` (RFC 7301) are IETF protocol acronyms, and `NIOQUIC` is the name of Apple's swift-nio-quic module
-    'SIMD', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'USB', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'WASI', // `WASI` is the WebAssembly System Interface and `CGO` is Go's C bridge (cgo); each is an acronym read letter by letter, so names like AsciiWasi, WasiCwd and CgoCppFlags split at them.
-    'WAV', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'WHATWG', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-    'WIPO', // Acronym of the World Intellectual Property Organization, which runs the Hague design registry holding Phi's designs
-    'XNNPACK', // Three acronyms from hardware prose that were refused as shouting (a ground-fault outlet, a Zigbee access point, a returned part), and the 38 tokens cohere's policy file already allows, each ruled there with its reason, so ahra's gates and cohere's engines read one list. The English words among them (arc, cow, dip, lab and the rest) are acronyms or product names as these files use them, ruled so in cohere.
-]);
+// The tokens every one of the list's `allowed` groups names. A token here is never shouting, whatever its shape.
+const allowedUppercaseTokens = new Set(
+    shoutingPolicy.allowed.flatMap(function(group) {
+        return group.tokens;
+    }),
+);
 
 /*
- * Two-letter words that are shouting when capitalized.
+ * Two-letter words that are shouting when capitalized, the list's `shoutedTwoLetterWords`.
  *
  * At two characters the vowel test cannot help: `IS` and `IP` have the same shape. So the short
  * words are named, and every other two-letter token is assumed to be an abbreviation.
  */
-const shoutedTwoLetterWords = new Set([
-    'IS',
-    'DO',
-    'NO',
-    'ON',
-    'UP',
-    'MY',
-    'IT',
-    'GO',
-    'TO',
-    'IN',
-    'OR',
-    'BY',
-    'AT',
-    'OF',
-    'IF',
-    'AS',
-    'BE',
-    'WE',
-    'SO',
-    'AN',
-    'HE',
-    'ME',
-    'US',
-    'AM',
-]);
+const shoutedTwoLetterWords = new Set(shoutingPolicy.shoutedTwoLetterWords.words);
 
 /*
  * A single shouted passage, located so the writer can find and fix it.

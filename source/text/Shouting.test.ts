@@ -1,3 +1,6 @@
+// Dependencies - Third-party
+import shoutingPolicy from '@system-inc/cohere/policy/Shouting.json' with { type: 'json' };
+
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
@@ -7,6 +10,31 @@ import {
     isShoutedToken,
     maskCodeAndCommands,
 } from '@nexus/source/text/Shouting';
+
+Test.group("cohere's shouting list", function() {
+    // The judgment reads cohere's list as this program installs it: every token it allows passes.
+    Test.case("passes every token cohere's installed list allows", function() {
+        for(const group of shoutingPolicy.allowed) {
+            for(const token of group.tokens) {
+                Assert.equal(isShoutedToken(token), false, `${token} is on cohere's list`);
+            }
+        }
+    });
+
+    // The two-letter words are the list's too, and one the list allows is never overruled by them.
+    Test.case("reads the two-letter words cohere's installed list names as shouted", function() {
+        const allowedTokens = new Set(
+            shoutingPolicy.allowed.flatMap(function(group) {
+                return group.tokens;
+            }),
+        );
+        Assert.equal(shoutingPolicy.shoutedTwoLetterWords.words.includes('IS'), true);
+        for(const word of shoutingPolicy.shoutedTwoLetterWords.words) {
+            Assert.equal(isShoutedToken(word), !allowedTokens.has(word), `${word} is a two-letter word`);
+        }
+        Assert.equal(isShoutedToken('IP'), false);
+    });
+});
 
 Test.group('isShoutedToken', function() {
     // The acronyms cohere's Go port learned on 2026-10-01 (a4c636e) that the list still keeps. The two
