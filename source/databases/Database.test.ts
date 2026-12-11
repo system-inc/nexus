@@ -486,10 +486,46 @@ Test.group(
                 waiter.close();
             }
         });
+
+        Test.case("serialize what is committed as a SQLite file's bytes, a Uint8Array", function(testContext) {
+            const connection = requireSuccessOutcome(
+                Database.open(Path.join(testContext.temporaryDirectory(), 'serialized.db')),
+            ).connection;
+            try {
+                connection.execute('CREATE TABLE kept (value TEXT)');
+                connection.write('INSERT INTO kept VALUES (?)', 'committed');
+
+                const bytes = connection.serialize();
+                Assert.same(Object.getPrototypeOf(bytes), Uint8Array.prototype);
+                Assert.equal(new TextDecoder().decode(bytes.subarray(0, 15)), 'SQLite format 3');
+            }
+            finally {
+                connection.close();
+            }
+        });
     },
 );
 
+// node:sqlite serializes from Node 26.1, so where it can't, serializing a database in memory is skipped, saying so.
+const memorySerializeSkip =
+    typeof Reflect.get(process.getBuiltinModule('node:sqlite').DatabaseSync.prototype, 'serialize') === 'function'
+        ? undefined
+        : `node:sqlite serializes from Node 26.1, and this is ${process.version}`;
+
 Test.group('databases in memory', function() {
+    Test.case(
+        "serialize what is committed as a SQLite file's bytes",
+        memorySerializeSkip === undefined ? {} : { skip: memorySerializeSkip },
+        function() {
+            runWithDatabase(databaseMemoryAdapter(), function() {
+                const connection = requireSuccessOutcome(Database.open('/serialized.db')).connection;
+                connection.execute('CREATE TABLE kept (value TEXT)');
+
+                Assert.equal(new TextDecoder().decode(connection.serialize().subarray(0, 15)), 'SQLite format 3');
+            });
+        },
+    );
+
     Test.case("hold each adapter's databases apart from another's", function() {
         const first = databaseMemoryAdapter();
         const second = databaseMemoryAdapter();

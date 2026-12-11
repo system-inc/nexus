@@ -86,6 +86,9 @@ export interface DatabaseConnectionAdapterInterface {
      */
     readonly transaction: <Result>(work: () => Result, mode: DatabaseTransactionModeType) => Result;
     readonly inTransaction: () => boolean;
+    // The whole database as the bytes of a SQLite file, one consistent image of what is committed, as SQLite's
+    // sqlite3_serialize gives it.
+    readonly serialize: () => Uint8Array;
     readonly isOpen: () => boolean;
     readonly close: () => void;
 }
@@ -197,6 +200,8 @@ export interface DatabaseConnectionInterface {
         mode?: DatabaseTransactionModeType,
     ) => DatabaseResultType<{ readonly value: Result }>;
     readonly inTransaction: () => boolean;
+    // The whole database as the bytes of a SQLite file, for a snapshot: one consistent image of what is committed.
+    readonly serialize: () => Uint8Array;
     readonly isOpen: () => boolean;
     readonly close: () => void;
 }
@@ -429,6 +434,10 @@ function connectionOver(connection: DatabaseConnectionAdapterInterface): Databas
         },
         inTransaction: function() {
             return connection.isOpen() && connection.inTransaction();
+        },
+        serialize: function() {
+            requireOpen();
+            return connection.serialize();
         },
         isOpen: function() {
             return connection.isOpen();

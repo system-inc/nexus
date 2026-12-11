@@ -49,6 +49,8 @@ interface BetterSqlite3DatabaseInterface {
     readonly exec: (sql: string) => unknown;
     readonly transaction: (work: () => void) => { readonly immediate: () => void; readonly deferred: () => void };
     readonly loadExtension: (path: string) => unknown;
+    // A Buffer, which is a Uint8Array
+    readonly serialize: () => Uint8Array;
     readonly close: () => unknown;
     readonly inTransaction: boolean;
     readonly open: boolean;
@@ -192,6 +194,11 @@ function connectionOver(path: string, database: BetterSqlite3DatabaseInterface):
         },
         inTransaction: function() {
             return database.inTransaction;
+        },
+        serialize: function() {
+            // A Uint8Array over the Buffer's bytes, as every world hands a database's bytes
+            const bytes = engineCall(path, () => database.serialize());
+            return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         },
         isOpen: function() {
             return database.open;

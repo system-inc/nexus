@@ -282,6 +282,18 @@ function connectionTo(
         inTransaction: function() {
             return database.engine.isTransaction;
         },
+        serialize: function() {
+            // node:sqlite serializes from Node 26.1; its types say so for every Node, so the method is looked for here
+            const serializes: unknown = Reflect.get(database.engine, 'serialize');
+            if(typeof serializes !== 'function') {
+                throw new BugError(
+                    `a database in memory is serialized on Node 26.1 or later, and this is ${process.version}`,
+                );
+            }
+            return engineCall(path, function() {
+                return database.engine.serialize();
+            });
+        },
         isOpen: function() {
             return open;
         },

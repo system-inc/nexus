@@ -124,6 +124,8 @@ export function databaseFailingAdapter(
                     }, mode);
                 },
                 inTransaction: opened.connection.inTransaction,
+                // A snapshot reads what is committed, which no plan fails
+                serialize: opened.connection.serialize,
                 isOpen: opened.connection.isOpen,
                 close: opened.connection.close,
             };
