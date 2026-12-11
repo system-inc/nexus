@@ -8,7 +8,7 @@
  */
 
 // Dependencies - Nexus
-import { type ClockAdapterInterface, type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { Clock, type ClockAdapterInterface, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 /**
  * Settles as the promise settles, with its value or its own error, unless the timeout passes first, in
@@ -22,7 +22,7 @@ export function promiseWithTimeout<Value>(
     promise: Promise<Value>,
     timeoutInMilliseconds: number,
     description: string,
-    clock: ClockAdapterInterface = currentClock(),
+    clock: ClockAdapterInterface = Clock,
 ): Promise<Value> {
     if(!Number.isFinite(timeoutInMilliseconds) || timeoutInMilliseconds < 0) {
         throw new RangeError(

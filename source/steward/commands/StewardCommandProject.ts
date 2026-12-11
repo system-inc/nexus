@@ -143,7 +143,8 @@ export interface StewardEnvironmentInterface {
     // anything else.
     readonly standardOutputIsTerminal: boolean;
     // The clock the run reads each step's seconds and the command's from, and runs the command's deadline on.
-    // fromProcess hands ClockNativeAdapter; a test hands its own clock and moves it, so a deadline passes when the test says.
+    // fromProcess hands Clock, which asks the clock in effect on every call; a test hands its own clock and moves it,
+    // so a deadline passes when the test says.
     readonly clock: ClockAdapterInterface;
     // Reads the machine the run is on, for the report's Machine object. Absent reads nothing, and the report then
     // holds no Machine.

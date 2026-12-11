@@ -19,8 +19,8 @@ Test.group('TypeScriptProgram', function() {
         Assert.succeeded(
             File.write(
                 script,
-                `import { currentClock } from ${encodeJson(clockModule)};\n` +
-                    "process.stdout.write(typeof currentClock().nowInMilliseconds() + ' ' + process.argv.slice(2).join(' '));\n",
+                `import { Clock } from ${encodeJson(clockModule)};\n` +
+                    "process.stdout.write(typeof Clock.nowInMilliseconds() + ' ' + process.argv.slice(2).join(' '));\n",
             ),
         );
 

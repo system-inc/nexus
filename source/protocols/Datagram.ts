@@ -23,7 +23,7 @@ import {
     socketFailureOfCode,
     type SocketResultType,
 } from '@nexus/source/protocols/SocketFailure';
-import { type ClockTimerInterface, currentClock } from '@nexus/source/time/Clock';
+import { Clock, type ClockTimerInterface } from '@nexus/source/time/Clock';
 
 export type DatagramFamilyType = 'IpV4' | 'IpV6';
 
@@ -246,10 +246,9 @@ function datagramSocketSides(
                     );
                 }
                 receiving = true;
-                // The deadline is read and waited on from one clock, the one in effect, so a manual clock moves both. It
-                // is read on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
-                const clock = currentClock();
-                const startInMilliseconds = clock.elapsedInMilliseconds();
+                // The deadline is read and waited on from the clock in effect, so a manual clock moves both. It is read
+                // on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
+                const startInMilliseconds = Clock.elapsedInMilliseconds();
                 try {
                     while(true) {
                         const first = held.shift();
@@ -268,7 +267,7 @@ function datagramSocketSides(
                         const left =
                             options.timeoutInMilliseconds === undefined
                                 ? undefined
-                                : options.timeoutInMilliseconds - (clock.elapsedInMilliseconds() - startInMilliseconds);
+                                : options.timeoutInMilliseconds - (Clock.elapsedInMilliseconds() - startInMilliseconds);
                         if(left !== undefined && left <= 0) {
                             return socketFailure(
                                 'TimedOut',
@@ -283,7 +282,7 @@ function datagramSocketSides(
                                 options.stop?.removeEventListener('abort', ended);
                                 resolve();
                             }
-                            timer = left === undefined ? undefined : clock.schedule(ended, left);
+                            timer = left === undefined ? undefined : Clock.schedule(ended, left);
                             wakeReceiver = ended;
                             options.stop?.addEventListener('abort', ended, { once: true });
                         });

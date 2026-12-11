@@ -12,7 +12,7 @@
 // Dependencies - Nexus
 import { Random } from '@nexus/source/security/Random';
 import type { ClockAdapterInterface, ClockTimerInterface } from '@nexus/source/time/Clock';
-import { currentClock, currentClockForWait } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // How a delay waits.
 export interface DelayOptionsInterface {
@@ -53,7 +53,6 @@ export function delay(
     clockOrOptions: ClockAdapterInterface | DelayOptionsInterface = {},
 ): Promise<void> {
     const options: DelayOptionsInterface = isClock(clockOrOptions) ? { clock: clockOrOptions } : clockOrOptions;
-    const clock = options.clock ?? currentClockForWait(options.holdsProcess !== false);
     if(options.stop?.aborted === true) {
         return Promise.resolve();
     }
@@ -66,10 +65,16 @@ export function delay(
             resolve();
         };
         options.stop?.addEventListener('abort', stopped, { once: true });
-        timer = clock.schedule(function() {
+        const elapsed = function(): void {
             options.stop?.removeEventListener('abort', stopped);
             resolve();
-        }, durationInMilliseconds);
+        };
+        // A clock given times the wait itself; otherwise Clock times it on the clock in effect, holding the process as
+        // holdsProcess says.
+        timer =
+            options.clock === undefined
+                ? Clock.schedule(elapsed, durationInMilliseconds, { holdsProcess: options.holdsProcess !== false })
+                : options.clock.schedule(elapsed, durationInMilliseconds);
     });
 }
 
@@ -134,7 +139,7 @@ export interface BackoffOptionsInterface extends BackoffNextOptionsInterface {
  */
 export function backoff(attempt: number, options: BackoffOptionsInterface = {}): Promise<void> {
     // The options pass whole, random among them, so a test's jitter is the one the wait uses.
-    return delay(backoffNext(attempt, options), options.clock ?? currentClock());
+    return delay(backoffNext(attempt, options), options.clock);
 }
 
 export const DefaultRandomDelayMinimumInMilliseconds = 100;
@@ -163,7 +168,7 @@ export function randomDelay(options: RandomDelayOptionsInterface = {}): Promise<
     const maximumInMilliseconds = options.maximumInMilliseconds ?? DefaultRandomDelayMaximumInMilliseconds;
     const random = options.random ?? Random.fraction;
     const durationInMilliseconds = random() * (maximumInMilliseconds - minimumInMilliseconds) + minimumInMilliseconds;
-    return delay(durationInMilliseconds, options.clock ?? currentClock());
+    return delay(durationInMilliseconds, options.clock);
 }
 
 export const DefaultWaitUntilTimeoutInMilliseconds = 5_000;
@@ -199,7 +204,7 @@ export async function waitUntil<Value>(
 ): Promise<Value> {
     const timeoutInMilliseconds = options.timeoutInMilliseconds ?? DefaultWaitUntilTimeoutInMilliseconds;
     const intervalInMilliseconds = options.intervalInMilliseconds ?? DefaultWaitUntilIntervalInMilliseconds;
-    const clock = options.clock ?? currentClock();
+    const clock = options.clock ?? Clock;
     // The deadline is on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
     const deadlineInMilliseconds = clock.elapsedInMilliseconds() + timeoutInMilliseconds;
     while(true) {

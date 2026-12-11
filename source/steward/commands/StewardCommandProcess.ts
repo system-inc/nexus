@@ -18,7 +18,7 @@ import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { StandardError } from '@nexus/source/system/StandardError';
 import { StandardOutput } from '@nexus/source/system/StandardOutput';
-import { currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 // Hands each exception nothing caught and each rejection nothing handled to onCrash, in place of the process dying
 // with a report cut off, and answers how to stop.
@@ -93,7 +93,7 @@ export function fromProcess(): StewardEnvironmentInterface {
         executionArguments: [...process.execArgv],
         workingDirectory,
         standardOutputIsTerminal: StandardOutput.isTerminal(),
-        clock: currentClock(),
+        clock: Clock,
         // A temporary directory the machine can't find is left out, so a step that asks for scratch is refused.
         ...(temporary.outcome === 'Success' ? { temporaryDirectory: temporary.path } : {}),
         machine: {

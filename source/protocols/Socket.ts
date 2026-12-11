@@ -52,7 +52,7 @@ import {
 } from '@nexus/source/protocols/SocketTls';
 import type { ByteStreamInterface } from '@nexus/source/streams/ByteStream';
 import { StandardError } from '@nexus/source/system/StandardError';
-import { Clock, currentClock } from '@nexus/source/time/Clock';
+import { Clock } from '@nexus/source/time/Clock';
 
 export interface SocketConnectOptionsInterface {
     // How long connecting may take, the TLS handshake included; the socket is closed when it passes. Absent is the
@@ -418,18 +418,17 @@ async function socketWaitUntilAnswers(
     refuseUnlessSocketTimeout(options.timeoutInMilliseconds);
     const intervalInMilliseconds = options.intervalInMilliseconds ?? defaultWaitIntervalInMilliseconds;
     const addressWords = socketAddressWords(address);
-    // The deadline is read and waited on from one clock, the one in effect, so a manual clock moves both. It is read
-    // on elapsed time, so the machine setting its clock neither ends the wait early nor holds it open.
-    const clock = currentClock();
-    const deadlineInMilliseconds = clock.elapsedInMilliseconds() + options.timeoutInMilliseconds;
+    // The deadline is read and waited on from the clock in effect, so a manual clock moves both. It is read on elapsed
+    // time, so the machine setting its clock neither ends the wait early nor holds it open.
+    const deadlineInMilliseconds = Clock.elapsedInMilliseconds() + options.timeoutInMilliseconds;
     while(true) {
         if(options.stop?.aborted === true) {
             return socketFailure('Stopped', `waiting for ${addressWords} to answer was stopped`);
         }
         // Read before asking, so an ask that itself runs to the deadline still has its answer heard.
-        const isLastAsk = clock.elapsedInMilliseconds() >= deadlineInMilliseconds;
+        const isLastAsk = Clock.elapsedInMilliseconds() >= deadlineInMilliseconds;
         const answered = await socketAnswers(address, {
-            timeoutInMilliseconds: Math.max(1, deadlineInMilliseconds - clock.elapsedInMilliseconds()),
+            timeoutInMilliseconds: Math.max(1, deadlineInMilliseconds - Clock.elapsedInMilliseconds()),
         });
         if(answered) {
             return { outcome: 'Success' };
@@ -441,8 +440,7 @@ async function socketWaitUntilAnswers(
             );
         }
         await delay(
-            Math.min(intervalInMilliseconds, Math.max(0, deadlineInMilliseconds - clock.elapsedInMilliseconds())),
-            clock,
+            Math.min(intervalInMilliseconds, Math.max(0, deadlineInMilliseconds - Clock.elapsedInMilliseconds())),
         );
     }
 }
