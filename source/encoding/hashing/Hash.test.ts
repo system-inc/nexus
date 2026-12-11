@@ -226,6 +226,11 @@ interface RefusedJsonRowInterface {
 const cycle: { self?: unknown } = {};
 cycle.self = cycle;
 
+// An array with a hole at index 1, which JSON writes as null: only the slots on either side are ever assigned.
+const holed: number[] = [];
+holed[0] = 1;
+holed[2] = 3;
+
 Test.table<RefusedJsonRowInterface>(
     'a value JSON would write as something else is refused as a bug, naming where it sits',
     [
@@ -243,8 +248,7 @@ Test.table<RefusedJsonRowInterface>(
             value: [1, undefined],
             message: /\[1\] is undefined/,
         },
-        // eslint-disable-next-line no-sparse-arrays -- the hole is the case: JSON writes it as null
-        { name: 'a hole in an array', value: [1, , 3], message: /\[1\] is undefined/ },
+        { name: 'a hole in an array', value: holed, message: /\[1\] is undefined/ },
         { name: 'undefined itself', value: undefined, message: /the value is undefined/ },
         { name: 'a bigint, which JSON cannot write', value: { a: 1n }, message: /\.a is a bigint/ },
         { name: 'a function', value: { toJSON: () => 'x' }, message: /\.toJSON is a function/ },

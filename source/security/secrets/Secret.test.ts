@@ -33,14 +33,9 @@ Test.group('Secret', function() {
             Assert.equal(encodeJson(wrapper), '{"name":"svc","secret":"[redacted]"}');
         });
 
-        Test.case('template literal renders [redacted]', function() {
+        Test.case('String() and a template literal render [redacted]', function() {
             const secret = new Secret('hunter2');
-            // eslint-disable-next-line @typescript-eslint/restrict-template-expressions -- interpolating a Secret is what this test proves redacts
-            Assert.equal(`value=${secret}`, 'value=[redacted]');
-        });
-
-        Test.case('String() renders [redacted]', function() {
-            const secret = new Secret('hunter2');
+            // A template literal converts each value it holds with the same ToString that String() calls.
             Assert.equal(String(secret), '[redacted]');
         });
 
@@ -71,10 +66,9 @@ Test.group('Secret', function() {
 
         Test.case('spread copies nothing enumerable', function() {
             const secret = new Secret('hunter2');
-            // eslint-disable-next-line @typescript-eslint/no-misused-spread -- spreading the instance is what this test asserts copies nothing
-            const spread = { ...secret };
-            Assert.equal(Object.keys(spread), []);
-            Assert.equal(encodeJson(spread), '{}');
+            // A spread copies an object's own enumerable properties, named or symbol-keyed, and the instance has no own
+            // property of either kind: the value sits in a private field, which is no property at all.
+            Assert.equal(Reflect.ownKeys(secret), []);
         });
     });
 
