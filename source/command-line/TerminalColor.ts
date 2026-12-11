@@ -106,7 +106,6 @@ export const TerminalColorCode = {
  * command (`\x1b]`), as a window's title or a link, and the device control, start of string, privacy and application
  * strings (`\x1bP`, `\x1bX`, `\x1b^`, `\x1b_`).
  */
-// eslint-disable-next-line no-control-regex -- a sequence begins with the escape character, so matching it is the point
 const terminalStringSequencePattern = /(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[^\x07\x1b\x9c]*(?:\x07|\x1b\\|\x9c)/;
 
 /*
@@ -114,12 +113,10 @@ const terminalStringSequencePattern = /(?:\x1b[\]PX^_]|[\x90\x98\x9d-\x9f])[^\x0
  * TerminalControl writes: parameter bytes from `0` to `?`, intermediate bytes from space to `/`, then one final byte
  * from `@` to `~`.
  */
-// eslint-disable-next-line no-control-regex -- a sequence begins with the escape character, so matching it is the point
 const terminalControlSequencePattern = /(?:\x1b\[|\x9b)[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]/;
 
 // Any other escape: intermediate bytes, then one final byte from `0` to `~`, as `\x1b(B` picks a character set and
 // `\x1b7` saves the cursor.
-// eslint-disable-next-line no-control-regex -- a sequence begins with the escape character, so matching it is the point
 const terminalEscapeSequencePattern = /\x1b[\x20-\x2f]*[\x30-\x7e]/;
 
 /*

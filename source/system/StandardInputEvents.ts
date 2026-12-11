@@ -339,14 +339,12 @@ const sequenceKeys: ReadonlyMap<
  * Shift 1, Alt 2, Control 4 and Meta 8. Groups: 1 the introducer, 2 the number, 3 its modifier, 4 the closing
  * character, 5 a letter's modifier, 6 the letter. Sticky, so it matches only where the parser stands.
  */
-// eslint-disable-next-line no-control-regex -- a key's sequence begins with the escape character, so matching it is the point
 const functionKeyPattern = /\x1b+(O|N|\[|\[\[)(?:(\d+)(?:;(\d+))?([~^$])|(?:1;)?(\d+)?([a-zA-Z]))/y;
 
 /*
  * A mouse report in SGR form, which mode 1006 asks for: escape [ <, the button code, the column and the row, then M
  * for a press or any motion, or m for a release. Sticky, as functionKeyPattern is.
  */
-// eslint-disable-next-line no-control-regex -- a mouse report begins with the escape character, so matching it is the point
 const mouseReportPattern = /\x1b\[<(\d+);(\d+);(\d+)([Mm])/y;
 
 /*
@@ -354,7 +352,6 @@ const mouseReportPattern = /\x1b\[<(\d+);(\d+);(\d+)([Mm])/y;
  * key, as a terminal's answer to a query or a mouse report nobody asked for, is held whole as one Unknown key rather
  * than read as the separate characters it is made of.
  */
-// eslint-disable-next-line no-control-regex -- a control sequence begins with the escape character, so matching it is the point
 const controlSequencePattern = /\x1b\[[0-?]*[ -/]*[@-~]/y;
 
 // The bits of a mouse report's button code, as xterm defines them.
