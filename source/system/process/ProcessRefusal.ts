@@ -22,12 +22,13 @@ export class ProcessRefusalError extends Error {
     // How isProcessRefusal knows this class from any other, in this realm or another.
     readonly processRefusal = true;
 
-    constructor(
-        message: string,
-        readonly exitCode: number,
-    ) {
+    // The code the process ends with. A field, not a constructor parameter property, so Node's type stripping loads it.
+    readonly exitCode: number;
+
+    constructor(message: string, exitCode: number) {
         super(message);
         this.name = 'ProcessRefusalError';
+        this.exitCode = exitCode;
     }
 }
 
