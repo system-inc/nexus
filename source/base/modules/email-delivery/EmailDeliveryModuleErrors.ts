@@ -109,7 +109,7 @@ export const EmailDeliveryModuleErrors = {
     },
 
     /**
-     * MailChannels was selected without the DKIM values it signs with.
+     * MailChannels was selected without the DomainKeys Identified Mail (DKIM) values it signs with.
      *
      * One identifier for the domain and the selector, discriminated by `field`:
      * they are set together, read from the same two places, and missing either

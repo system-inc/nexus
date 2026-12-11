@@ -22,7 +22,7 @@ import { Program, type ProgramInterface } from '@nexus/source/system/Program';
  * the file's own directory, as Prettier's `resolveConfig(filePath)` did.
  *
  * Finding cohere asks the file system whether a binary is there and the program capability for the
- * first one on PATH, and formatting runs it through the program capability, so both are handed in:
+ * first one on `PATH`, and formatting runs it through the program capability, so both are handed in:
  * File and Program unless the caller gives others, as a test gives fakes that run nothing.
  */
 
@@ -76,7 +76,7 @@ function installedCoherePath(): string {
  * Never a fallback to returning the source as given. A generator that wrote unformatted code
  * because no formatter was found would commit churn the next gate run rewrites, wherever it ran,
  * and nothing in its output would say why. A broken override is fatal even with an install
- * sitting on PATH: whoever set it named the binary they want.
+ * sitting on `PATH`: whoever set it named the binary they want.
  */
 function resolveCohereBinary(
     file: Pick<FileInterface, 'exists'>,
@@ -91,7 +91,7 @@ function resolveCohereBinary(
         );
     }
 
-    // The project's own install first, then the first cohere on PATH, as a shell finds it.
+    // The project's own install first, then the first cohere on `PATH`, as a shell finds it.
     const installed = installedCoherePath();
     if(file.exists(installed)) return installed;
     const onPath = program.findOnPath(cohereBinaryFileName, EnvironmentVariables.get('PATH'));

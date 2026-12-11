@@ -155,7 +155,7 @@ function unevenThreads(failAt?: number): {
     };
 }
 
-// The zstd command, found on the PATH or in Homebrew's bin, or undefined on a machine without it.
+// The zstd command, found on the `PATH` or in Homebrew's bin, or undefined on a machine without it.
 const zstdCommand =
     Program.findOnPath('zstd', EnvironmentVariables.get('PATH')) ??
     Program.findOnPath('zstd', '/opt/homebrew/bin:/usr/local/bin');

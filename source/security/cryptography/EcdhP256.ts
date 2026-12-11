@@ -2,7 +2,7 @@
 import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import type { CryptographyKeyPairInterface } from '@nexus/source/security/cryptography/WebCryptographyTypes';
 
-// Creates a new key pair for ECDH.
+// Creates a new key pair for Elliptic Curve Diffie-Hellman (ECDH).
 export function generateEcdhP256KeyPair(): Promise<CryptographyKeyPairInterface> {
     return crypto.subtle.generateKey(
         {

@@ -66,7 +66,7 @@ export function loopbackCertificate(testContext: TestContext): {
         );
     }
     const certificate = requireSuccessOutcome(File.readText(certificatePath)).text;
-    // The pin hashes the DER bytes inside the PEM armor; TLS writes them in uppercase hex pairs.
+    // The pin hashes the Distinguished Encoding Rules (DER) bytes inside the PEM armor; TLS writes them in uppercase hex pairs.
     const der = base64ToBytes(
         certificate.replace('-----BEGIN CERTIFICATE-----', '').replace('-----END CERTIFICATE-----', ''),
     );

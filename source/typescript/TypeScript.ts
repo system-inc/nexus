@@ -54,7 +54,7 @@ export function findNearestTypeScriptConfiguration(startDirectory: string): stri
  *
  * Returns an empty array when the file is missing or unparseable, so a caller can fall back rather
  * than branch on an error. Parsing goes through `decodeJsonc`, which reads the file the way the
- * TypeScript compiler does: a `tsconfig.json` is JSONC in practice, and a hand-rolled comment
+ * TypeScript compiler does: a `tsconfig.json` is JSON with Comments (JSONC) in practice, and a hand-rolled comment
  * stripper gets `//` inside a string literal subtly wrong.
  *
  * @example

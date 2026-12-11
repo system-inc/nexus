@@ -444,7 +444,7 @@ Test.group('sanitizeUserText', function() {
 
     Test.group('combined threats', function() {
         Test.case('strips a classic multi-vector payload', function() {
-            // Invisible BOM + RTL override + CRLF + NUL. Header-injection
+            // Invisible byte order mark (BOM) + RTL override + CRLF + NUL. Header-injection
             // prevention is the email-worker's job; this helper just makes
             // sure the residue is body-safe text.
             const attack = `${bom}Happy birthday${bidiRlo}\r\nBcc: attacker@evil.com\x00`;

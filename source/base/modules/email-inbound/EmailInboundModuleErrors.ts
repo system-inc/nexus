@@ -20,9 +20,9 @@ export const EmailInboundModuleErrors = {
     EmailInboundParserUnavailable: { statusCode: 500 },
 
     /**
-     * A SendGrid webhook signature did not parse as DER.
+     * A SendGrid webhook signature did not parse as Distinguished Encoding Rules (DER).
      *
-     * The verifier walks an ASN.1 structure by hand, and each step names the
+     * The verifier walks an `ASN.1` structure by hand, and each step names the
      * byte it expected. `stage` carries which check refused, which is the whole
      * diagnosis: a truncated payload, a wrong curve and a trailing-byte attack
      * all arrive here and mean different things.

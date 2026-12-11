@@ -1,5 +1,5 @@
 /*
- * ECDSA signatures over secp256k1, deterministic nonces, verification and public key recovery.
+ * Elliptic Curve Digital Signature Algorithm (ECDSA) signatures over secp256k1, deterministic nonces, verification and public key recovery.
  *
  * Neither runtime covers this. `crypto.subtle` doesn't offer secp256k1 at all, and `node:crypto`,
  * which does, always hashes what it signs (so it can't sign a Keccak digest), draws a random nonce,
@@ -34,7 +34,7 @@ import {
 } from '@nexus/source/security/cryptography/Secp256k1';
 
 /*
- * An ECDSA signature. recovery is the bit Ethereum calls yParity (0 or 1): which of the two points with
+ * An Elliptic Curve Digital Signature Algorithm (ECDSA) signature. recovery is the bit Ethereum calls yParity (0 or 1): which of the two points with
  * x equal to r was the nonce point, which is what lets a verifier recover the signer's public key.
  */
 export interface Secp256k1SignatureInterface {
@@ -45,7 +45,7 @@ export interface Secp256k1SignatureInterface {
 
 const halfCurveOrder = Secp256k1CurveOrder >> 1n;
 
-// A digest as the integer ECDSA signs: bits2int for a 256-bit digest and a 256-bit order is the digest itself.
+// A digest as the integer Elliptic Curve Digital Signature Algorithm (ECDSA) signs: bits2int for a 256-bit digest and a 256-bit order is the digest itself.
 function digestInteger(digest: Uint8Array): bigint {
     if(digest.length !== 32) {
         throw new RangeError(`secp256k1 signs a 32-byte digest, not ${digest.length} bytes.`);

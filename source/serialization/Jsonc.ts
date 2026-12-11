@@ -2,7 +2,7 @@
 import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
 
 /**
- * How an attempt to parse JSONC text turned out.
+ * How an attempt to parse JSON with Comments (JSONC) text turned out.
  *
  * The same shape as {@link JsonDecodeOutcomeType}, because the caller's question is the same one:
  * text arrived from somewhere and either was the format or was not. A union rather than a struct, so
@@ -12,7 +12,7 @@ export type JsoncDecodeOutcomeType<ValueType = unknown> =
     { outcome: 'Decoded'; value: ValueType } | { outcome: 'Invalid'; message: string };
 
 /*
- * JSONC's two additions to JSON, comments and trailing commas, each overwritten with spaces.
+ * JSON with Comments (JSONC)'s two additions to JSON, comments and trailing commas, each overwritten with spaces.
  *
  * One pass that knows when it is inside a string, so a `//` or a `,` in a string is copied as is,
  * and an escaped quote does not end one. A comment becomes spaces with its line breaks kept, and a
@@ -85,7 +85,7 @@ function overwriteJsoncSyntax(text: string): string | undefined {
 /**
  * Parses JSON with comments and trailing commas. A string-aware pass removes the extra syntax
  * before decodeJson reads the result. This keeps the container bootstrap independent of the
- * TypeScript compiler. Tests compare results with the compiler's JSONC parser.
+ * TypeScript compiler. Tests compare results with the compiler's JSON with Comments (JSONC) parser.
  *
  * An invalid document returns an Invalid outcome whose message names the supplied context.
  * The caller decides whether to report the error, recover, or exit.

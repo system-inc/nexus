@@ -69,7 +69,7 @@ Test.case('live output decodes split UTF-8 per stream and merges text in deliver
         "await wait('first');",
         "process.stderr.write('middle\\n');",
         "await wait('second');",
-        // The last two smile bytes, then an interior BOM. The final line ends only when the stream closes.
+        // The last two smile bytes, then an interior byte order mark (BOM). The final line ends only when the stream closes.
         'process.stdout.write(Uint8Array.of(152, 128, 239, 187, 191, 10, 116, 97, 105, 108));',
         "await wait('third');",
         '})();',

@@ -27,7 +27,7 @@ export type BufferSourceType =
 
 /*
  * An algorithm to sign and verify with: its name alone (`'HMAC'`, `{ name: 'RSASSA-PKCS1-v1_5' }`), RSA-PSS with
- * its salt length, or ECDSA with the hash it signs through.
+ * its salt length, or Elliptic Curve Digital Signature Algorithm (ECDSA) with the hash it signs through.
  */
 export type SignatureAlgorithmType =
     | string

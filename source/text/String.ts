@@ -578,8 +578,8 @@ export function pluralize(count: number, singular: string, plural?: string): str
  * - Normalizes CRLF to LF (defense against CRLF header injection if the
  *   text ever flows into a header field).
  * - Strips ASCII control characters except `\n` and `\t` (no legitimate
- *   user-typed free text contains NUL, BEL, ANSI escapes, etc.).
- * - Strips Unicode bidi / zero-width / BOM formatting characters used for
+ *   user-typed free text contains NUL, `BEL`, ANSI escapes, etc.).
+ * - Strips Unicode bidi / zero-width / byte order mark (BOM) formatting characters used for
  *   visual spoofing in email clients:
  *   - `U+202A`–`U+202E` (LRE/RLE/PDF/LRO/RLO)
  *   - `U+2066`–`U+2069` (LRI/RLI/FSI/PDI)
@@ -598,7 +598,7 @@ export function pluralize(count: number, singular: string, plural?: string): str
  */
 
 // Written with `\u` escapes so the source holds no invisible characters itself. The character
-// class covers the bidi / zero-width / BOM ranges documented above.
+// class covers the bidi / zero-width / byte order mark (BOM) ranges documented above.
 const unicodeFormatCharacters = /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/g;
 
 export function sanitizeUserText(input: string | null): string | null {
@@ -613,7 +613,7 @@ export function sanitizeUserText(input: string | null): string | null {
     // range) except \n and \t, which are meaningful in user text. \r was already
     // folded into \n above, so it is intentionally not preserved here.
     cleaned = cleaned.replace(/[^\P{Cc}\n\t]/gu, '');
-    // Strip Unicode bidi / zero-width / BOM format chars.
+    // Strip Unicode bidi / zero-width / byte order mark (BOM) format chars.
     cleaned = cleaned.replace(unicodeFormatCharacters, '');
     // Trim trailing whitespace per line, then outer whitespace.
     cleaned = cleaned

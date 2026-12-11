@@ -90,7 +90,7 @@ export interface UserAgentInformationInterface {
 
 /*
  * Third-party web view signatures, the first match winning. Messenger is tried before Facebook, since a Messenger
- * User-Agent carries FBAN too, and Threads before Instagram, since Barcelona appears beside Instagram's tokens.
+ * User-Agent carries `FBAN` too, and Threads before Instagram, since Barcelona appears beside Instagram's tokens.
  * Messenger's own token starts at a word's edge, so WeChat's MicroMessenger isn't read as Messenger.
  */
 const thirdPartyWebViewMatchers: { host: Exclude<WebViewHostType, 'NativeApp' | 'Generic' | null>; pattern: RegExp }[] =

@@ -308,8 +308,8 @@ export const ZeroDecimalCurrencyCodes = new Set([
     'UGX', // Ugandan shilling
     'VND', // Vietnamese dong
     'VUV', // Vanuatu vatu
-    'XAF', // Central African CFA franc
-    'XOF', // West African CFA franc
+    'XAF', // Central African Coopération financière en Afrique centrale (CFA) franc
+    'XOF', // West African Communauté financière africaine (CFA) franc
     'XPF', // CFP franc
 ]);
 

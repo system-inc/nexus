@@ -98,7 +98,7 @@ export class ImageValidator implements FileTypeValidatorInterface {
             return { type: 'tiff', extension: 'tiff' };
         }
 
-        // ICO: 00 00 01 00
+        // `ICO`: 00 00 01 00
         if(bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00) {
             return { type: 'x-icon', extension: 'ico' };
         }

@@ -4,7 +4,7 @@ import * as NodeCrypto from 'node:crypto';
 // Dependencies - Nexus
 import { bytesAreEqual, hexToBytes } from '@nexus/source/encoding/ByteEncoding';
 
-// What node writes before an ed25519 key's 32 bytes in PKCS8 and in SPKI.
+// What node writes before an ed25519 key's 32 bytes in PKCS8 and in Subject Public Key Info (SPKI).
 const pkcs8Prefix = hexToBytes('302e020100300506032b657004220420');
 const spkiPrefix = hexToBytes('302a300506032b6570032100');
 

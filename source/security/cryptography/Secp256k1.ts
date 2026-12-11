@@ -1,5 +1,5 @@
 /*
- * secp256k1 field and group arithmetic, private keys and public key encodings, shared by ECDSA and Schnorr.
+ * secp256k1 field and group arithmetic, private keys and public key encodings, shared by Elliptic Curve Digital Signature Algorithm (ECDSA) and Schnorr.
  *
  * - The curve and its constants are `SEC 2` version 2, section 2.4.1: y^2 = x^3 + 7 over the prime
  *   field p = 2^256 - 2^32 - 977, with the generator G and its order n given there.

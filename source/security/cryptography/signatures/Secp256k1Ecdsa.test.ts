@@ -29,7 +29,7 @@ function privateKeyBytes(hex: string): Uint8Array {
 }
 
 /*
- * A DER ECDSA signature's r and s, or null for anything that isn't strict DER: a `SEQUENCE` of exactly two
+ * The r and s of an Elliptic Curve Digital Signature Algorithm (ECDSA) signature written in Distinguished Encoding Rules (DER), or null for anything that isn't strict DER: a `SEQUENCE` of exactly two
  * positive `INTEGER`s, each minimally encoded, with short-form lengths (a secp256k1 signature is never 128
  * bytes long) and nothing after. The strictness is the encoding's, not the curve's; it lives in the test
  * because Ethereum never carries DER, and Wycheproof's encoding cases need a parser to reject them.
@@ -67,7 +67,7 @@ function strictDerSignature(bytes: Uint8Array): { r: bigint; s: bigint } | null 
 }
 
 /*
- * bitcoinjs-lib's ECDSA fixtures, a community set of RFC 6979 vectors for secp256k1 with SHA-256 (RFC
+ * bitcoinjs-lib's Elliptic Curve Digital Signature Algorithm (ECDSA) fixtures, a community set of RFC 6979 vectors for secp256k1 with SHA-256 (RFC
  * 6979 itself gives vectors only for the `NIST` curves): test/fixtures/ecdsa.json at
  * https://github.com/bitcoinjs/bitcoinjs-lib/blob/v5.2.0/test/fixtures/ecdsa.json. valid.ecdsa holds a
  * key, a message, the deterministic nonce k and the signature; valid.rfc6979 holds the first nonce k0 for
@@ -119,8 +119,8 @@ Test.case('bitcoinjs: a wrong signature does not verify', function() {
 });
 
 /*
- * Project Wycheproof's ECDSA secp256k1 SHA-256 verification vectors with Bitcoin's rules (DER encoding,
- * low s only), 464 cases across 100 keys: valid signatures and the edge cases a verifier gets wrong
+ * Project Wycheproof's Elliptic Curve Digital Signature Algorithm (ECDSA) secp256k1 SHA-256 verification vectors
+ * under Bitcoin's rules, strict Distinguished Encoding Rules (DER) and low s only, 464 cases across 100 keys: valid signatures and the edge cases a verifier gets wrong
  * (malleated s, r or s of 0 or n, integer overflow, modular inverse corner cases, point doubling inside
  * the verification, special hashes, and every way to mis-encode the DER). testvectors_v1/
  * ecdsa_secp256k1_sha256_bitcoin_test.json at https://github.com/C2SP/wycheproof/blob/65ca494727a52944c204441c860b039e6786b99b/testvectors_v1/ecdsa_secp256k1_sha256_bitcoin_test.json

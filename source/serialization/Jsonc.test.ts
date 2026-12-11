@@ -10,7 +10,7 @@ import { decodeJsonc } from '@nexus/source/serialization/Jsonc';
 import { Test } from '@nexus/source/testing/Test';
 
 /*
- * The TypeScript compiler's JSONC reader, which decodeJsonc replaced, kept here as the oracle: whatever
+ * The TypeScript compiler's JSON with Comments (JSONC) reader, which decodeJsonc replaced, kept here as the oracle: whatever
  * it reads a text as, decodeJsonc must read it as too.
  */
 function parseWithCompiler(text: string): unknown {

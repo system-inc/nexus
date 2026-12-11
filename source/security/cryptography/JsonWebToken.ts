@@ -1,12 +1,12 @@
 /*
  * JSON Web Token signer
- * Hand-rolled, zero-dependency JWT signing. Supports ES256 (ECDSA P-256 with
- * SHA-256) used by APNs and Sign in with Apple, and RS256 (RSA PKCS#1 v1.5
+ * Hand-rolled, zero-dependency JWT signing. Supports ES256, Elliptic Curve Digital Signature Algorithm (ECDSA) P-256 with
+ * SHA-256, used by APNs and Sign in with Apple, and RS256 (RSA PKCS#1 v1.5
  * with SHA-256) used by Google service-account domain-wide-delegation flows.
  *
  * Wire format (RFC 7519): `base64url(header).base64url(payload).base64url(signature)`.
  * For ES256, `signature` is the raw `r || s` concatenation (64 bytes) per RFC
- * 7518 section 3.4, rather than the DER encoding that many crypto libraries
+ * 7518 section 3.4, rather than the Distinguished Encoding Rules (DER) encoding that many crypto libraries
  * default to. WebCrypto's ECDSA emits raw `r || s` natively, so no encoding
  * flag is needed here (Node's older `createSign` path required
  * `dsaEncoding: 'ieee-p1363'` to get the same bytes). For RS256,
@@ -50,7 +50,7 @@ export interface JsonWebTokenSignOptionsInterface {
      * The signing key, as an unencrypted PKCS#8 private key. Accepted as PEM
      * text (the `-----BEGIN PRIVATE KEY-----` armored form, which is what APNs
      * `.p8` files and Google service-account JSON `private_key` fields both
-     * contain) or as the raw PKCS#8 DER bytes. `Buffer` is intentionally absent
+     * contain) or as the raw PKCS#8 Distinguished Encoding Rules (DER) bytes. `Buffer` is intentionally absent
      * from this union because it is a Node-only type and nexus has to stay
      * runtime-neutral; a `Buffer` is a `Uint8Array` at runtime, so existing Node
      * callers still type-check and still work.
@@ -65,14 +65,14 @@ export interface JsonWebTokenSignOptionsInterface {
 type SigningKeyImportParametersType =
     { readonly name: string; readonly namedCurve: string } | { readonly name: string; readonly hash: string };
 
-// WebCrypto import parameters per algorithm. ES256 is ECDSA over P-256; RS256
+// WebCrypto import parameters per algorithm. ES256 is Elliptic Curve Digital Signature Algorithm (ECDSA) over P-256; RS256
 // is `RSASSA-PKCS1-v1_5`. Both hash with SHA-256, per RFC 7518 section 3.1.
 const algorithmImportParameters: Record<JsonWebTokenAlgorithmType, SigningKeyImportParametersType> = {
     ES256: { name: 'ECDSA', namedCurve: 'P-256' },
     RS256: { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
 };
 
-// WebCrypto sign parameters per algorithm. ECDSA needs the digest named at sign
+// WebCrypto sign parameters per algorithm. Elliptic Curve Digital Signature Algorithm (ECDSA) needs the digest named at sign
 // time (it is not baked into the key), while `RSASSA-PKCS1-v1_5` carries its
 // hash on the imported key and takes only the algorithm name.
 const algorithmSignParameters: Record<JsonWebTokenAlgorithmType, SignatureAlgorithmType> = {
@@ -86,14 +86,14 @@ const algorithmSignParameters: Record<JsonWebTokenAlgorithmType, SignatureAlgori
  * format for either, so silently feeding those bytes to a 'pkcs8' import would
  * fail deep inside the crypto layer with an opaque message. Better to name the
  * problem here. Converting PKCS#1 or SEC1 to PKCS#8 requires wrapping the key in
- * an `ASN.1` `PrivateKeyInfo` structure, which is a DER writer this file does
+ * an `ASN.1` `PrivateKeyInfo` structure, which is a Distinguished Encoding Rules (DER) writer this file does
  * not have; callers holding those forms should convert once with
  * `openssl pkcs8 -topk8 -nocrypt`.
  */
 const pkcs8PemPattern = /-----BEGIN PRIVATE KEY-----([\s\S]*?)-----END PRIVATE KEY-----/;
 const unsupportedPemPattern = /-----BEGIN ([A-Z0-9 ]*?)PRIVATE KEY-----/;
 
-// Turn whatever the caller handed us into the PKCS#8 DER bytes that
+// Turn whatever the caller handed us into the PKCS#8 Distinguished Encoding Rules (DER) bytes that
 // `crypto.subtle.importKey` requires. Unlike `node:crypto`, WebCrypto has no
 // PEM reader of its own, so stripping the armor is our job.
 function pkcs8DerBytesFromPrivateKey(privateKey: string | ArrayBuffer | Uint8Array): Uint8Array {

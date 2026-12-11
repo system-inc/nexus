@@ -84,7 +84,7 @@ export class VideoValidator implements FileTypeValidatorInterface {
             return { type: 'mp4', extension: 'mp4' };
         }
 
-        // WebM/MKV: EBML header (1A 45 DF A3)
+        // WebM/MKV: Extensible Binary Meta Language (EBML) header (1A 45 DF A3)
         if(bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
             // Need to check DocType to distinguish WebM from MKV
             // WebM has DocType "webm", MKV has "matroska"
@@ -99,7 +99,7 @@ export class VideoValidator implements FileTypeValidatorInterface {
             return { type: 'webm', extension: 'webm' };
         }
 
-        // AVI: RIFF....AVI
+        // AVI: `RIFF....AVI`
         if(
             bytes[0] === 0x52 &&
             bytes[1] === 0x49 &&
@@ -163,7 +163,7 @@ export class VideoValidator implements FileTypeValidatorInterface {
             let size: number;
             let dataStart: number;
 
-            // Handle VINT encoding for size
+            // Handle variable-length integer (VINT) encoding for size
             if(firstSizeByte & 0x80) {
                 size = firstSizeByte & 0x7f;
                 dataStart = sizeStart + 1;
@@ -186,7 +186,7 @@ export class VideoValidator implements FileTypeValidatorInterface {
                 dataStart = sizeStart + 2;
             }
             else {
-                // Neither VINT width bit is set. Preserved from the original, which
+                // Neither variable-length integer (VINT) width bit is set. Preserved from the original, which
                 // fell through both branches and used the raw byte as the length.
                 size = firstSizeByte;
                 dataStart = sizeStart + 1;
