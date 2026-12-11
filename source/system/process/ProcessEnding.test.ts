@@ -3,13 +3,15 @@
  * process stopped as it exits, a listener told of each child entered, the streams flushed before the exit, the exit
  * reaching the process in effect, and Program holding a child it starts until that child exits, while a child started
  * not to hold the process, or a program that never started, is never held. The endings hand their own children and
- * streams, and their own exit or a process of their own, so none stops another test's child or ends this process.
+ * streams, and their own exit or a process of their own, so none stops another test's child or ends this process; the
+ * one that ends a real process does it in a child, whose reader leaves before it ends.
  */
 
 // Dependencies - Nexus
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
+import { encodeJson } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { heldChildren, ProcessHeldChildren } from '@nexus/source/system/process/ProcessEnding';
@@ -134,6 +136,51 @@ Test.group('Process.end', function() {
         );
 
         Assert.equal(happened, ['flushed standard output', 'the stand-in exited 143']);
+    });
+
+    Test.case('ends with its own code, and no crash, when its reader left before the flush', function() {
+        /*
+         * The child writes a byte at a time until a write answers `EPIPE`, so the reader, `head -c 1`, has surely gone,
+         * then ends with 3. Its flush then writes to the closed pipe, and that error must be heard, not thrown.
+         */
+        const processModule = Path.join(import.meta.dirname, '..', 'Process.ts');
+        const outputModule = Path.join(import.meta.dirname, '..', 'StandardOutput.ts');
+        const enterNodeEnvironment = Path.join(
+            import.meta.dirname,
+            '..',
+            '..',
+            'environment',
+            'EnterNodeEnvironment.ts',
+        );
+        const script =
+            `import { Process } from ${encodeJson(processModule)};\n` +
+            `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
+            'for(;;) {\n' +
+            "    const written = StandardOutput.writeNow('x');\n" +
+            "    if(written.outcome === 'Failure' && written.code === 'EPIPE') break;\n" +
+            '}\n' +
+            'await Process.end(3);\n';
+        const child = [
+            Process.runtimePath(),
+            '--import',
+            'tsx',
+            '--import',
+            enterNodeEnvironment,
+            '--input-type=module',
+            '--eval',
+            script,
+        ]
+            .map(function(word) {
+                return `'${word.replaceAll("'", "'\\''")}'`;
+            })
+            .join(' ');
+        const result = Program.run('/bin/sh', ['-c', `{ ${child}; echo "ended $?" >&2; } | head -c 1`], {
+            timeoutInMilliseconds: 30_000,
+        });
+
+        Assert.succeeded(result);
+        Assert.equal(result.standardOutput, 'x');
+        Assert.equal(result.standardError, 'ended 3\n');
     });
 });
 

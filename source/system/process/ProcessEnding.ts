@@ -18,6 +18,7 @@
  */
 
 // Dependencies - Nexus
+import { noOperation } from '@nexus/source/coordination/Function';
 import { exitProcessInEffect } from '@nexus/source/system/Process';
 import { Clock } from '@nexus/source/time/Clock';
 
@@ -30,6 +31,8 @@ export type ProcessExitType = (exitCode: number) => void;
 // A stream the ending flushes: a write of nothing whose callback runs once every write before it has gone out.
 export interface ProcessEndingStreamInterface {
     readonly write: (chunk: string, callback: () => void) => unknown;
+    // Hears the stream's write errors, as a Node stream emits them. A stream that never fails, as a test's, has none.
+    readonly on?: (event: 'error', listener: () => void) => unknown;
 }
 
 // The longest the ending waits for standard output and standard error to drain, so a reader that has stopped reading
@@ -127,10 +130,16 @@ export function heldChildren(options: HeldChildrenOptionsInterface = {}): HeldCh
 // The children this process holds, which Program enters each one in as it starts it.
 export const ProcessHeldChildren = heldChildren();
 
-// Settles once everything written to stream before it has gone out, or once the deadline passes.
+/*
+ * Settles once everything written to stream before it has gone out, or once the deadline passes. A stream whose reader
+ * has gone, as `| head` leaves one, fails the flush with `EPIPE`; unheard, that error is uncaught, and the process
+ * ends with a crash trace in place of its own code and reason. So the flush hears it and lets it go, as the native
+ * standard streams let theirs go (hearWriteErrors): what is written can no longer reach anyone, so it counts as gone.
+ */
 function flushed(stream: ProcessEndingStreamInterface): Promise<void> {
     return new Promise(function(resolve) {
         const deadline = Clock.schedule(resolve, flushDeadlineInMilliseconds);
+        stream.on?.('error', noOperation);
         stream.write('', function() {
             deadline.cancel();
             resolve();
