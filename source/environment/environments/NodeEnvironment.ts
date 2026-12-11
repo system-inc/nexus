@@ -14,11 +14,11 @@ import type { EnvironmentInterface } from '@nexus/source/environment/Environment
 import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
 import { FileSystemNativeAdapter } from '@nexus/source/file-system/FileSystemNativeAdapter';
 import { LogNodeAdapter } from '@nexus/source/log/LogNodeAdapter';
+import { DatagramNativeAdapter } from '@nexus/source/protocols/datagram/DatagramNativeAdapter';
 import { DnsNativeAdapter } from '@nexus/source/protocols/dns/DnsNativeAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
 import { Http2ClientNativeAdapter } from '@nexus/source/protocols/http/http2-client/Http2ClientNativeAdapter';
-import { DatagramNativeAdapter } from '@nexus/source/protocols/socket/DatagramNativeAdapter';
 import { SocketNativeAdapter } from '@nexus/source/protocols/socket/SocketNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { MachineNativeAdapter } from '@nexus/source/system/machine/MachineNativeAdapter';

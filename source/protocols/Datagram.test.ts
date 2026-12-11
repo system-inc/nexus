@@ -16,7 +16,7 @@ import {
     type DatagramSocketInterface,
     runWithDatagram,
 } from '@nexus/source/protocols/Datagram';
-import { DatagramNativeAdapter } from '@nexus/source/protocols/socket/DatagramNativeAdapter';
+import { DatagramNativeAdapter } from '@nexus/source/protocols/datagram/DatagramNativeAdapter';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 
