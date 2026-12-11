@@ -51,13 +51,12 @@ export type FormatSourceFailureType = 'OverrideMissing' | 'CohereNotFound' | 'Co
  * The message explains where cohere was looked for or what it said.
  */
 export class FormatSourceError extends Error {
+    public readonly failure: FormatSourceFailureType;
     override readonly name = 'FormatSourceError';
 
-    constructor(
-        public readonly failure: FormatSourceFailureType,
-        message: string,
-    ) {
+    constructor(failure: FormatSourceFailureType, message: string) {
         super(`formatSource: ${message}`);
+        this.failure = failure;
     }
 }
 

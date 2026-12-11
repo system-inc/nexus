@@ -10,10 +10,13 @@ import { formatAsConsoleDoes } from '@nexus/source/text/ConsoleFormat';
 
 // A class whose instances are described by its name.
 class Point {
-    constructor(
-        readonly x: number,
-        readonly y: number,
-    ) {}
+    readonly x: number;
+    readonly y: number;
+
+    constructor(x: number, y: number) {
+        this.x = x;
+        this.y = y;
+    }
 }
 
 // A function with a name of its own, which `%s` prints as its source.

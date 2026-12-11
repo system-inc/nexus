@@ -6,9 +6,12 @@
  */
 
 export class BitReader {
+    private readonly source: Uint8Array;
     private bitOffset = 0;
 
-    constructor(private readonly source: Uint8Array) {}
+    constructor(source: Uint8Array) {
+        this.source = source;
+    }
 
     get remainingBits(): number {
         return this.source.length * 8 - this.bitOffset;

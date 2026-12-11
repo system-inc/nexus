@@ -10,8 +10,11 @@ import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 export class UnionSchema<const TMembers extends readonly BaseSchema<unknown>[]> extends BaseSchema<
     SchemaOutputType<TMembers[number]>
 > {
-    constructor(public readonly members: TMembers) {
+    public readonly members: TMembers;
+
+    constructor(members: TMembers) {
         super();
+        this.members = members;
     }
 
     parse(value: unknown): SchemaOutputType<TMembers[number]> {

@@ -26,5 +26,9 @@ export class TypedKey<Value, Scope extends string> {
     declare readonly valueType?: Value;
     declare readonly scope?: Scope;
 
-    constructor(readonly identifier: string) {}
+    readonly identifier: string;
+
+    constructor(identifier: string) {
+        this.identifier = identifier;
+    }
 }

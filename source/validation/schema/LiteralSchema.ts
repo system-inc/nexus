@@ -11,8 +11,11 @@ import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
  * value added to one is added to the other.
  */
 export class LiteralSchema<const TValues extends readonly GuardLiteralType[]> extends BaseSchema<TValues[number]> {
-    constructor(public readonly values: TValues) {
+    public readonly values: TValues;
+
+    constructor(values: TValues) {
         super();
+        this.values = values;
     }
 
     parse(value: unknown): TValues[number] {

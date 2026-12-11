@@ -41,11 +41,13 @@ export class ObjectSchema<T extends ObjectShapeType> extends BaseSchema<
     ObjectSchemaOutputType<T>,
     ObjectSchemaOutputType<T>
 > {
+    public shape: T;
     // Whether keys the shape does not list are refused (see exact). Off by default.
     protected isExact = false;
 
-    constructor(public shape: T) {
+    constructor(shape: T) {
         super();
+        this.shape = shape;
     }
 
     // The keys of value this shape does not list, in their order. Only own properties count, as in checkStructure.

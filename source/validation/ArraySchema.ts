@@ -14,8 +14,11 @@ export class ArraySchema<TItemSchema extends BaseSchema<unknown>> extends BaseSc
     SchemaOutputType<TItemSchema>[],
     SchemaOutputType<TItemSchema>[]
 > {
-    constructor(private itemSchemaValue: TItemSchema) {
+    private itemSchemaValue: TItemSchema;
+
+    constructor(itemSchemaValue: TItemSchema) {
         super();
+        this.itemSchemaValue = itemSchemaValue;
     }
 
     parse(value: unknown): SchemaOutputType<TItemSchema>[] {

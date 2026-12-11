@@ -11,10 +11,13 @@ import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 
 // A class whose instances share a prototype that a plain object doesn't.
 class Point {
-    constructor(
-        readonly x: number,
-        readonly y: number,
-    ) {}
+    readonly x: number;
+    readonly y: number;
+
+    constructor(x: number, y: number) {
+        this.x = x;
+        this.y = y;
+    }
 }
 
 // An object that holds itself.

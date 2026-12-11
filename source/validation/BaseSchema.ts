@@ -479,11 +479,13 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
 export class OptionalSchema<TInnerSchema extends BaseSchema<unknown>> extends BaseSchema<
     SchemaOutputType<TInnerSchema> | undefined
 > {
+    readonly innerSchema: TInnerSchema;
     readonly typeName: string;
     override readonly isOptional = true;
 
-    constructor(readonly innerSchema: TInnerSchema) {
+    constructor(innerSchema: TInnerSchema) {
         super();
+        this.innerSchema = innerSchema;
         this.typeName = innerSchema.typeName;
     }
 
@@ -531,12 +533,14 @@ export class OptionalSchema<TInnerSchema extends BaseSchema<unknown>> extends Ba
 export class NullableSchema<
     TInnerSchema extends BaseSchema<unknown>,
 > extends BaseSchema<SchemaOutputType<TInnerSchema> | null> {
+    readonly innerSchema: TInnerSchema;
     readonly typeName: string;
     // Null is not absence, so a nullable schema is optional exactly when the schema it wraps is
     override readonly isOptional: boolean;
 
-    constructor(readonly innerSchema: TInnerSchema) {
+    constructor(innerSchema: TInnerSchema) {
         super();
+        this.innerSchema = innerSchema;
         this.typeName = innerSchema.typeName;
         this.isOptional = innerSchema.isOptional;
     }

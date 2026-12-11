@@ -30,10 +30,13 @@ export interface AsynchronousDeferredValueInterface<T> {
  * client.get(); // Returns the same instance.
  */
 export class DeferredValue<T> implements DeferredValueInterface<T> {
+    private readonly initializer: () => T;
     private value: T | undefined;
     private initialized = false;
 
-    constructor(private readonly initializer: () => T) {}
+    constructor(initializer: () => T) {
+        this.initializer = initializer;
+    }
 
     get(): T {
         /*

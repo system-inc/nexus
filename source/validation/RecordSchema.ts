@@ -11,8 +11,11 @@ import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
 export class RecordSchema<TValueSchema extends BaseSchema<unknown>> extends BaseSchema<
     Record<string, SchemaOutputType<TValueSchema>>
 > {
-    constructor(public readonly valueSchema: TValueSchema) {
+    public readonly valueSchema: TValueSchema;
+
+    constructor(valueSchema: TValueSchema) {
         super();
+        this.valueSchema = valueSchema;
     }
 
     parse(value: unknown): Record<string, SchemaOutputType<TValueSchema>> {

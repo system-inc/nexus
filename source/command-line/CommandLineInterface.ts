@@ -122,8 +122,11 @@ export abstract class CommandLineInterface {
     // The human-facing title, shown as the help header ('AhraOS', 'Structure').
     abstract title: string;
     abstract commands: Record<string, CommandLineInterfaceCommandInterface>;
+    readonly system: CommandLineInterfaceSystemInterface;
 
-    constructor(readonly system: CommandLineInterfaceSystemInterface = ProcessCommandLineInterfaceSystem) {}
+    constructor(system: CommandLineInterfaceSystemInterface = ProcessCommandLineInterfaceSystem) {
+        this.system = system;
+    }
 
     /*
      * Short spellings of a command path: `{ c: 'compile', dc: 'doctor checkup' }`.

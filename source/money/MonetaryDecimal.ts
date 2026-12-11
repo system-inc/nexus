@@ -35,9 +35,8 @@ export interface DecimalStringConvertibleInterface {
     toString: () => string;
 }
 
-export namespace MonetaryDecimal {
-    export type Type = number | string | DecimalStringConvertibleInterface | MonetaryDecimal;
-}
+// A value a monetary decimal compares with, multiplies by or divides by.
+export type MonetaryDecimalOperandType = number | string | DecimalStringConvertibleInterface | MonetaryDecimal;
 
 /*
  * An exact decimal value, held as `mantissa * 10^exponent` with `mantissa` a `BigInt`. This is the
@@ -205,7 +204,7 @@ export class MonetaryDecimal {
         return decimalStringFromBigInt(this.cents);
     }
 
-    equals(value: MonetaryDecimal.Type) {
+    equals(value: MonetaryDecimalOperandType) {
         if(value instanceof MonetaryDecimal) {
             return this.cents === value.cents;
         }
@@ -219,7 +218,7 @@ export class MonetaryDecimal {
         return this.cents * scale === exactDecimal.mantissa;
     }
 
-    notEquals(value: MonetaryDecimal.Type) {
+    notEquals(value: MonetaryDecimalOperandType) {
         return !this.equals(value);
     }
 
@@ -233,7 +232,7 @@ export class MonetaryDecimal {
     }
 
     // times will floor the floating point value (as our accuracy is at most 2 decimal places)
-    times(value: MonetaryDecimal.Type) {
+    times(value: MonetaryDecimalOperandType) {
         const multiplier =
             value instanceof MonetaryDecimal
                 ? ({ mantissa: value.cents, exponent: 0 } satisfies ExactDecimalInterface)
@@ -252,7 +251,7 @@ export class MonetaryDecimal {
      * div will floor the floating point value (as our accuracy is at most 2 decimal places
      * NOTE: this is not meant to be used to convert to dollar value, use toCurrencyValue instead
      */
-    div(value: MonetaryDecimal.Type) {
+    div(value: MonetaryDecimalOperandType) {
         const divisor =
             value instanceof MonetaryDecimal
                 ? ({ mantissa: value.cents, exponent: 0 } satisfies ExactDecimalInterface)

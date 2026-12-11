@@ -10,11 +10,13 @@ import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
  * any other.
  */
 export class CustomSchema<TValue> extends BaseSchema<TValue> {
-    constructor(
-        readonly guard: GuardType<TValue>,
-        readonly typeName = 'custom',
-    ) {
+    readonly guard: GuardType<TValue>;
+    readonly typeName: string;
+
+    constructor(guard: GuardType<TValue>, typeName = 'custom') {
         super();
+        this.guard = guard;
+        this.typeName = typeName;
     }
 
     parse(value: unknown): TValue {

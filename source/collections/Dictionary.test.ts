@@ -458,10 +458,13 @@ Test.group('Dictionary', function() {
         Test.group('class instances and special objects', function() {
             Test.case('handles class instances', function() {
                 class TestClass {
+                    public dynamicProperty: string;
                     public prop1 = 'value1';
                     public prop2 = 42;
 
-                    constructor(public dynamicProperty: string) {}
+                    constructor(dynamicProperty: string) {
+                        this.dynamicProperty = dynamicProperty;
+                    }
 
                     method() {
                         return 'method result';
