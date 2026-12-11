@@ -123,6 +123,12 @@ function failureMessages(run: PlantedRunInterface): string {
         .join('\n');
 }
 
+// A simulated case under ten seeds that fails wherever its world's random draws a 3 of four.
+const plantedSimulation = [
+    "import { Random } from '@nexus/source/security/Random';",
+    "Test.simulate('never draws a three', { seeds: 10 }, function() { Assert.notEqual(Random.integerBelow(4), 3); });",
+].join('\n');
+
 // Every planted run, started together so the file waits on the slowest one rather than on all of them in turn.
 const runs = {
     clean: runPlanted(
@@ -425,6 +431,10 @@ const runs = {
         "Test.case('draws a word', function(testContext) { Assert.equal(testContext.random.nextWord(), -1); });",
         { NEXUS_TEST_RANDOM_SEED: '43' },
     ),
+    // A simulated case fails under the first seed whose world draws a 3, seed 3, and says how to run it alone.
+    simulates: runPlanted('Simulates', plantedSimulation),
+    simulatesOneFailingSeed: runPlanted('Simulates', plantedSimulation, { NEXUS_SIMULATION_SEED: '8' }),
+    simulatesOnePassingSeed: runPlanted('Simulates', plantedSimulation, { NEXUS_SIMULATION_SEED: '2' }),
     // A group's concurrent cases run together, after its sequential cases have run in order, as Go runs t.Parallel.
     runsConcurrentCasesAfterSequential: runPlanted(
         'RunsConcurrentCasesAfterSequential',
@@ -817,6 +827,23 @@ void NodeTest.describe('the sealed case', function() {
         Assert.same(failureMessages(again), failureMessages(first));
         Assert.notSame(failureMessages(other), failureMessages(first));
     });
+
+    void NodeTest.test(
+        'names the seed a simulated case failed under, and runs just that seed when asked',
+        async function() {
+            const all = await runs.simulates;
+            Assert.same(all.exitCode, 1);
+            Assert.matches(
+                failureMessages(all),
+                /\nsimulation: failed under seed 3, in [^,]+, trace [0-9a-f]{12}; run just this seed with NEXUS_SIMULATION_SEED=3/u,
+            );
+            const failingSeed = await runs.simulatesOneFailingSeed;
+            Assert.same(failingSeed.exitCode, 1);
+            Assert.matches(failureMessages(failingSeed), /\nsimulation: failed under seed 8, /u);
+            const passingSeed = await runs.simulatesOnePassingSeed;
+            Assert.same(passingSeed.exitCode, 0, `${failureMessages(passingSeed)}\n${passingSeed.standardError}`);
+        },
+    );
 });
 
 void NodeTest.describe('concurrent cases', function() {

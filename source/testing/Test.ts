@@ -16,6 +16,10 @@
  * under test makes moves only when the case advances the clock, and every draw comes out the same again from its seed.
  * A case that asks for neither runs on the machine's clock and the platform's random, as any program does.
  *
+ * Test.simulate runs an ordinary body under many seeds, each in a simulated world of its own (see Simulation.ts) whose
+ * clock never waits and whose disk fails on the seed's say; a failure names its seed, and NEXUS_SIMULATION_SEED runs
+ * that seed alone.
+ *
  * It fails closed. A skip carries its reason, a test group that holds no test case fails, and there is no way to run one
  * test case alone from the file itself, since a committed `only` silently stops every other test; the runner's name filter does
  * that instead. Nothing here patches a global: a stand-in reaches the code under test because the test passes it in.
@@ -58,6 +62,8 @@ import { RandomTestAdapter } from '@nexus/source/security/random/RandomTestAdapt
 import { encodeJson } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
+import type { SimulationOptionsInterface, SimulationRunType } from '@nexus/source/testing/Simulation';
+import { Simulation } from '@nexus/source/testing/Simulation';
 import type { TestFakeGivenType, TestFakeOfType, TestFakeType } from '@nexus/source/testing/TestFake';
 import { testFake, testFakeOf } from '@nexus/source/testing/TestFake';
 import { TestBenchmark } from '@nexus/source/testing/test/TestBenchmark';
@@ -99,6 +105,8 @@ const randomSeedVariable = 'NEXUS_TEST_RANDOM_SEED';
 const updateGoldenVariable = 'NEXUS_TEST_UPDATE_GOLDEN';
 // The variable a runner sets, as its --benchmark, for each benchmark to loop long enough to time.
 const benchmarkVariable = 'NEXUS_TEST_BENCHMARK';
+// The variable that replays one seed of every Test.simulate, the one a failure named, rather than run them all.
+const simulationSeedVariable = 'NEXUS_SIMULATION_SEED';
 // The golden files, and the folders holding them, an update run wrote, which the seal lets stand.
 const goldenWrites = new Set<string>();
 
@@ -358,6 +366,21 @@ function runRandomSeed(): number {
 }
 
 const runSeed = runRandomSeed();
+
+// The seed NEXUS_SIMULATION_SEED names for every Test.simulate to run alone, or undefined to run each one's seeds.
+function simulationSeedToReplay(): number | undefined {
+    const given = EnvironmentVariablesNativeAdapter.get(simulationSeedVariable);
+    if(given === undefined) {
+        return undefined;
+    }
+    const seed = Number(given);
+    if(!/^\d+$/u.test(given) || seed > 0xff_ff_ff_ff) {
+        throw new Error(`${simulationSeedVariable} is a whole number from 0 to 4294967295, not '${given}'`);
+    }
+    return seed;
+}
+
+const replayedSimulationSeed = simulationSeedToReplay();
 /*
  * The reason of the skipped test group registration is inside now, or undefined. node:test neither runs a skipped
  * suite's body nor counts it, so the body runs here as any other, and every test case in it is skipped with the reason,
@@ -721,7 +744,7 @@ function hookFileSystemPolicy(
  * whose text can't be read where the stack says is let through, since this check can only refuse what it sees; cohere's
  * rule holds the rest. The stack's column for a call like `Test.case(` stands on the member's own name.
  */
-function refuseComputedName(registration: string, member: 'group' | 'case' | 'table' | 'benchmark'): void {
+function refuseComputedName(registration: string, member: 'group' | 'case' | 'table' | 'benchmark' | 'simulate'): void {
     const site = callSite();
     const lines = site === undefined ? undefined : sourceLines(site.path);
     const lineIndex = (site?.line ?? 0) - 1;
@@ -1239,6 +1262,113 @@ function table<Row extends TestTableRowInterface>(
     });
 }
 
+// How Test.simulate runs its body: under how many seeds, in what world, and the options a case takes.
+export interface TestSimulateOptionsInterface
+    extends SimulationOptionsInterface, Pick<TestCaseOptionsInterface, 'skip' | 'timeoutInMilliseconds'> {
+    // How many seeds the body runs under, each from 0 up to this, unless NEXUS_SIMULATION_SEED names the one to run.
+    readonly seeds: number;
+}
+
+// Why a simulated run of a body fails its case, or undefined when it doesn't: it threw, stalled or ran out of time or
+// steps. A crash ends the work's life and leaves nothing to judge, so it passes.
+function simulatedRunFailure(run: SimulationRunType<void>): Error | undefined {
+    switch(run.ending) {
+        case 'Settled':
+        case 'Crashed':
+            return undefined;
+        case 'Threw':
+            return thrownAsError(run.error);
+        case 'Stalled':
+            return new Error(
+                'the body still waits with nothing scheduled that could wake it: a promise that never settles, or a ' +
+                    'wait outside the simulation, a raw timer or a call into node: directly',
+            );
+        case 'DeadlineReached':
+            return new Error("the body's next scheduled work falls due past the simulation's deadline");
+        case 'StepLimitReached':
+            return new Error(
+                "the body's clock stepped as many times as the simulation allows, as a timer repeating forever makes it",
+            );
+        default:
+            return Assert.impossible(run);
+    }
+}
+
+/*
+ * Runs an ordinary test body as one case under many seeds, each in the simulated world its seed builds (see
+ * testing/Simulation.ts and environment/environments/SimulatedEnvironment.ts), its clock never waiting and
+ * its faults the options' rates. The seeds run in order, from 0, and the first that fails the body fails the case,
+ * naming the seed and how to run it alone: NEXUS_SIMULATION_SEED=<seed>. An assertion that fails under a seed fails the
+ * case under that seed, even when the code around it caught it.
+ */
+function simulate(name: string, options: TestSimulateOptionsInterface, body: TestCaseBodyType): void {
+    refuseInsideTest(`Test.simulate('${name}')`);
+    refuseComputedName(`Test.simulate('${name}')`, 'simulate');
+    const nameProblem = testCaseNameProblem(name);
+    if(nameProblem !== undefined) {
+        throw new Error(`Test.simulate('${name}')'s name ${nameProblem}`);
+    }
+    refuseCaseOptions(`Test.simulate('${name}')`, options);
+    if(!Number.isSafeInteger(options.seeds) || options.seeds < 1) {
+        throw new Error(
+            `Test.simulate('${name}') runs under a whole number of seeds of at least 1, not ${String(options.seeds)}`,
+        );
+    }
+    const seeds =
+        replayedSimulationSeed === undefined
+            ? Array.from({ length: options.seeds }, function(unused, index) {
+                  return index;
+              })
+            : [replayedSimulationSeed];
+    testsRegistered++;
+    fileSeal().testsRegistered++;
+    registerCase(
+        name,
+        [...groupPath, name].join(' › '),
+        [...groupPath],
+        {
+            ...(options.skip !== undefined ? { skip: options.skip } : {}),
+            ...(options.timeoutInMilliseconds !== undefined
+                ? { timeoutInMilliseconds: options.timeoutInMilliseconds }
+                : {}),
+        },
+        groupFrames.at(-1)?.concurrent ?? false,
+        callSite()?.path,
+        async function(testContext) {
+            for(const seed of seeds) {
+                // Each seed's failed assertions are its own, so a failure caught by the code still names its seed.
+                const seedFailures: AssertionError[] = [];
+                const run = await collectAssertionFailures(
+                    function(failure) {
+                        seedFailures.push(failure);
+                    },
+                    function() {
+                        return Simulation.run(
+                            seed,
+                            function() {
+                                return body(testContext);
+                            },
+                            options,
+                        );
+                    },
+                );
+                const thrown = run.ending === 'Threw' ? run.error : undefined;
+                const caught = seedFailures.find(function(failure) {
+                    return failure !== thrown && !failure.judged;
+                });
+                const failure = caught === undefined ? simulatedRunFailure(run) : caughtAssertionFailure(caught);
+                if(failure !== undefined) {
+                    throw withLine(
+                        failure,
+                        `simulation: failed under seed ${String(seed)}, in ${run.environment.timeZone}, trace ` +
+                            `${run.traceHash.slice(0, 12)}; run just this seed with ${simulationSeedVariable}=${String(seed)}`,
+                    );
+                }
+            }
+        },
+    );
+}
+
 export type TestBenchmarkBodyType = (benchmark: TestBenchmark) => void | Promise<void>;
 
 // Registers a benchmark as a case of its own: named for what it times, a noun phrase, so only an empty name or a period
@@ -1385,6 +1515,8 @@ export interface TestInterface {
     // A benchmark: its body loops on while(benchmark.loop()). Test.fuzz is to come, once Adamic generates values of a
     // proven type to fuzz with.
     readonly benchmark: (name: string, body: TestBenchmarkBodyType) => void;
+    // An ordinary test body run under many seeds, each in a simulated world of its own.
+    readonly simulate: (name: string, options: TestSimulateOptionsInterface, body: TestCaseBodyType) => void;
     readonly beforeAll: (hook: TestHookType) => void;
     readonly afterAll: (hook: TestHookType) => void;
     readonly beforeEach: (hook: TestHookType) => void;
@@ -1396,6 +1528,7 @@ export const Test: TestInterface = {
     case: testCase,
     table,
     benchmark,
+    simulate,
     beforeAll,
     afterAll,
     beforeEach,
