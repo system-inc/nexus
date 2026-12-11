@@ -123,11 +123,11 @@ function decodeInstall(install: JsonObjectNodeInterface): InstallInterface {
     const modules = memberOf(install, 'modules');
     const installModules: InstallModuleInterface[] = [];
     if(modules?.kind === 'Array') {
-        for(const module of objectsOf(modules)) {
+        for(const moduleNode of objectsOf(modules)) {
             installModules.push({
-                system: enumMemberOrDefault(moduleSystems, textOf(module, 'system'), 'Go'),
-                name: textOf(module, 'name'),
-                version: textOf(module, 'version'),
+                system: enumMemberOrDefault(moduleSystems, textOf(moduleNode, 'system'), 'Go'),
+                name: textOf(moduleNode, 'name'),
+                version: textOf(moduleNode, 'version'),
             });
         }
     }
