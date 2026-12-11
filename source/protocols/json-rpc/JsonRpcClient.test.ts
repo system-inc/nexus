@@ -4,7 +4,11 @@ import { isBug } from '@nexus/source/errors/Bug';
 import { type HttpAdapterInterface, runWithHttp } from '@nexus/source/protocols/Http';
 import { HttpError } from '@nexus/source/protocols/http/HttpError';
 import { httpClientOver } from '@nexus/source/protocols/http/HttpRequest';
-import { createJsonRpcClient, type JsonRpcClientInterface } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
+import {
+    createJsonRpcClient,
+    type JsonRpcClientInterface,
+    type JsonRpcRequestExternalInterface,
+} from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
 import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
@@ -50,8 +54,12 @@ function json(value: unknown, status = 200): Response {
 Test.case('a call posts a JSON-RPC 2.0 request and returns the checked result', async function() {
     const { client, bodies } = answering([(body) => json({ jsonrpc: '2.0', id: body.id, result: '0x92' })]);
     Assert.equal(await client.call('eth_chainId', [], isString), '0x92');
-    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- JSON-RPC's own field name
-    Assert.equal(bodies[0], { jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] });
+    Assert.equal(bodies[0], {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_chainId',
+        params: [],
+    } satisfies JsonRpcRequestExternalInterface);
 });
 
 Test.case('the server’s error answer becomes a JsonRpcError with its code, and is never retried', async function() {

@@ -53,6 +53,15 @@ const jsonRpcResponseSchema = Schema.object({
     }).optional(),
 });
 
+// The request envelope this client posts, whose member names the JSON-RPC 2.0 specification decides. Only by-position
+// parameters are sent here, never by-name.
+export interface JsonRpcRequestExternalInterface {
+    jsonrpc: '2.0';
+    id: number | string;
+    method: string;
+    params: JsonArrayInterface;
+}
+
 // What a JSON-RPC client sends each request through: an HTTP client's requestText, as httpClientOver makes one.
 export type JsonRpcTransportType = Pick<HttpClientInterface, 'requestText'>;
 
@@ -123,8 +132,12 @@ export function createJsonRpcClient(options: JsonRpcClientOptionsInterface): Jso
         const answer = await transport.requestText(options.url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- JSON-RPC's own field name
-            body: encodeJson({ jsonrpc: '2.0', id: identifier, method, params: parameters }),
+            body: encodeJson({
+                jsonrpc: '2.0',
+                id: identifier,
+                method,
+                params: parameters,
+            } satisfies JsonRpcRequestExternalInterface),
             timeoutInMilliseconds,
         });
         if(answer.outcome === 'Failure') {

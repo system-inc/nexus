@@ -28,11 +28,10 @@ export const DiscordWebhookModuleErrors = {
      *
      * The message is dropped and no row is written, so the notification
      * simply never happened and nothing records that it was attempted.
-     * `configName` is the whole diagnosis: it is almost always a worker
-     * missing a config another worker has.
+     * `configurationName` is the whole diagnosis: it is almost always a worker
+     * missing a configuration another worker has.
      */
-    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Base's DiscordWebhookDeliveryService, in its own repository, writes this key; renaming it here alone breaks that build.
-    DiscordWebhookConfigNotFound: { data: typeOnly<{ configName: string }>() },
+    DiscordWebhookConfigNotFound: { data: typeOnly<{ configurationName: string }>() },
 
     /**
      * The request to Discord threw before any response came back.
@@ -41,6 +40,5 @@ export const DiscordWebhookModuleErrors = {
      * path stores a synthetic 500 with no error text, so the row that
      * survives says a send failed and cannot say why.
      */
-    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- Base's DiscordWebhookDeliveryService, in its own repository, writes this key; renaming it here alone breaks that build.
-    DiscordWebhookRequestFailed: { data: typeOnly<{ configName: string }>() },
+    DiscordWebhookRequestFailed: { data: typeOnly<{ configurationName: string }>() },
 } as const satisfies BaseErrorDeclarationsType;

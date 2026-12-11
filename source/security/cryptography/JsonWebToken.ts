@@ -36,10 +36,10 @@ function base64UrlFromText(text: string): string {
 
 export type JsonWebTokenAlgorithmType = 'ES256' | 'RS256';
 
-export interface JsonWebTokenHeaderInterface {
+// The token's header, whose parameter names RFC 7515 decides and the token carries as-is
+export interface JsonWebTokenHeaderExternalInterface {
     alg: JsonWebTokenAlgorithmType;
     kid?: string; // key id (APNs, and most OIDC providers, require this)
-    // eslint-disable-next-line nexus/consistency-no-abbreviated-identifier -- RFC 7515's header parameter, a wire key the token carries as-is
     typ?: string; // optional, defaults to 'JWT' when omitted
     [customField: string]: string | undefined;
 }
@@ -57,7 +57,7 @@ export interface JsonWebTokenSignOptionsInterface {
      */
     privateKey: string | ArrayBuffer | Uint8Array;
     // Optional fields merged into the header before encoding.
-    header?: Partial<JsonWebTokenHeaderInterface>;
+    header?: Partial<JsonWebTokenHeaderExternalInterface>;
 }
 
 // What WebCrypto's importKey takes to read a signing key: an elliptic curve key
@@ -133,7 +133,7 @@ export async function signJsonWebToken(
         throw new Error(`signJsonWebToken: unsupported algorithm '${options.algorithm}'. Supported: ES256, RS256.`);
     }
 
-    const header: JsonWebTokenHeaderInterface = {
+    const header: JsonWebTokenHeaderExternalInterface = {
         alg: options.algorithm,
         typ: 'JWT',
         ...options.header,
