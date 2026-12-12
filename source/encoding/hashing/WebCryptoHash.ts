@@ -30,8 +30,8 @@ export interface WebCryptoHashAlgorithmOptionsInterface {
 export interface WebCryptoHashOptionsInterface
     extends WebCryptoHashAlgorithmOptionsInterface, HashTextOptionsInterface {}
 
-// Each algorithm's name as Web Crypto knows it.
-const webCryptoNames: Readonly<Record<WebCryptoHashAlgorithmType, string>> = {
+// Each algorithm's name as Web Crypto knows it. Exported for WebCryptoHmac.ts, whose HMAC is made over the same.
+export const WebCryptoHashNames: Readonly<Record<WebCryptoHashAlgorithmType, string>> = {
     Sha256: 'SHA-256',
     Sha512: 'SHA-512',
     Sha1: 'SHA-1',
@@ -40,8 +40,9 @@ const webCryptoNames: Readonly<Record<WebCryptoHashAlgorithmType, string>> = {
 /*
  * The bytes Web Crypto reads: text as its UTF-8 bytes, and bytes as a view over their own ArrayBuffer, made without a
  * copy, so a large upload isn't held twice. Bytes over a SharedArrayBuffer, which Web Crypto refuses, are copied.
+ * Exported for WebCryptoHmac.ts, which hands Web Crypto its key and input the same way.
  */
-function webCryptoBytes(input: HashInputType): Uint8Array<ArrayBuffer> {
+export function webCryptoBytes(input: HashInputType): Uint8Array<ArrayBuffer> {
     if(typeof input === 'string') {
         return utf8ToBytes(input);
     }
@@ -57,7 +58,7 @@ export async function hashBytesAsynchronously(
     options?: WebCryptoHashAlgorithmOptionsInterface,
 ): Promise<Uint8Array<ArrayBuffer>> {
     const hashBuffer = await crypto.subtle.digest(
-        webCryptoNames[options?.algorithm ?? 'Sha256'],
+        WebCryptoHashNames[options?.algorithm ?? 'Sha256'],
         webCryptoBytes(input),
     );
     return new Uint8Array(hashBuffer);
