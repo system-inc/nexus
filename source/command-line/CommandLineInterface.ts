@@ -1,5 +1,8 @@
 // Dependencies - Nexus
 import type {
+    CommandArgumentDeclaredFlagsType,
+    CommandArgumentFlagDeclarationInterface,
+    CommandArgumentPositionalAnyValueType,
     CommandArgumentsAcceptedType,
     CommandArgumentsDeclarationInterface,
 } from '@nexus/source/command-line/CommandArguments';
@@ -570,6 +573,97 @@ export function declaredCommand<const Declaration extends CommandArgumentsDeclar
             if(read.outcome === 'Refused') exitWithError(read.problem);
             await command.run(read, refuse);
         },
+    };
+}
+
+// The declaration a family's command is read against: the command's own, its flags followed by the family's.
+export type CommandFamilyDeclarationType<
+    Declaration extends CommandArgumentsDeclarationInterface,
+    FamilyFlags extends readonly CommandArgumentFlagDeclarationInterface[],
+> = Omit<Declaration, 'flags'> & { readonly flags: readonly [...Declaration['flags'], ...FamilyFlags] };
+
+/*
+ * What a family's prepare reads: the family's flags, typed, as the person typed them, and the command's positionals,
+ * by name, untyped since one prepare serves commands that take different ones.
+ */
+export interface CommandFamilySharedReadInterface<
+    FamilyFlags extends readonly CommandArgumentFlagDeclarationInterface[],
+> {
+    readonly flags: CommandArgumentDeclaredFlagsType<FamilyFlags>;
+    readonly positionals: Readonly<Record<string, CommandArgumentPositionalAnyValueType>>;
+}
+
+// A family of commands: the flags each of them takes, and what runs before each run.
+export interface CommandFamilyInterface<
+    FamilyFlags extends readonly CommandArgumentFlagDeclarationInterface[],
+    Prepared,
+> {
+    readonly flags: FamilyFlags;
+    /*
+     * Runs once the read is accepted, its relations checked, and before the command's run, once for each run; never
+     * for `--help`, which the command line answers first. What it answers, awaited, reaches the run as `prepared`, so
+     * the read keeps what was typed while `prepared` holds what was resolved from it. `refuse` ends the run as a run's
+     * refusal does, with the command's own usage line.
+     */
+    readonly prepare: (
+        shared: CommandFamilySharedReadInterface<FamilyFlags>,
+        refuse: (sentence: string) => never,
+    ) => Prepared;
+}
+
+// A command as a family takes it: a declared command whose run is also handed what the family prepared.
+export interface DeclaredFamilyCommandInterface<
+    Declaration extends CommandArgumentsDeclarationInterface,
+    FamilyFlags extends readonly CommandArgumentFlagDeclarationInterface[],
+    Prepared,
+> extends Omit<CommandLineInterfaceCommandInterface, 'usage' | 'run' | 'arguments'> {
+    // What the command takes beside the family's flags, which are added after its own.
+    arguments: Declaration;
+    run: (
+        read: CommandArgumentsAcceptedType<CommandFamilyDeclarationType<Declaration, FamilyFlags>>,
+        refuse: (sentence: string) => never,
+        prepared: Awaited<Prepared>,
+    ) => void | Promise<void>;
+}
+
+/*
+ * A family of declared commands that share flags and a step before each run, such as the flags naming what every
+ * command of a program works on and the step resolving them. It answers a function that makes a command as
+ * declaredCommand does, with the family's flags after the command's own, read, refused and written into its usage
+ * line and help like them, and a run handed what the family's prepare answered. A command joins the family by being
+ * made with it, so a command that reads none of the family's flags is made with declaredCommand and refuses them.
+ * A command's own flag named as a family flag throws as its module loads, as any flag declared twice does.
+ */
+export function declaredCommandFamily<
+    const FamilyFlags extends readonly CommandArgumentFlagDeclarationInterface[],
+    Prepared,
+>(family: CommandFamilyInterface<FamilyFlags, Prepared>) {
+    return function<const Declaration extends CommandArgumentsDeclarationInterface>(
+        command: DeclaredFamilyCommandInterface<Declaration, FamilyFlags, Prepared>,
+        // How a refusal ends the process, printing it and exiting 1 unless a test passes its own to read it.
+        exitWithError: (message: string) => never = Process.exitWithError,
+    ) {
+        for(const flag of command.arguments.flags) {
+            if(family.flags.some((familyFlag) => familyFlag.name === flag.name)) {
+                throw new Error(`${command.arguments.subject} declares --${flag.name}, which its family already takes`);
+            }
+        }
+        const ownFlags: Declaration['flags'] = command.arguments.flags;
+        const declaration: CommandFamilyDeclarationType<Declaration, FamilyFlags> = {
+            ...command.arguments,
+            flags: [...ownFlags, ...family.flags],
+        };
+        return declaredCommand<CommandFamilyDeclarationType<Declaration, FamilyFlags>>(
+            {
+                ...command,
+                arguments: declaration,
+                run: async function(read, refuse) {
+                    const prepared = await family.prepare({ flags: read.flags, positionals: read.positionals }, refuse);
+                    await command.run(read, refuse, prepared);
+                },
+            },
+            exitWithError,
+        );
     };
 }
 

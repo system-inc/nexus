@@ -10,7 +10,7 @@
  * The vocabulary, stated once so the rest of the file can rely on it:
  *
  *   argument    any token in argv, whatever its role
- *   flag        a `--`-prefixed named argument, such as `--days`
+ *   flag        a `--`-prefixed named argument, such as `--days`, or its one-letter short name, such as `-d`
  *   positional  an argument whose meaning comes from where it sits
  *
  * "Option" is deliberately absent. It is a fuzzy synonym for flag, and this
@@ -19,8 +19,8 @@
  * other settings object. Every exported name below is spelled in the three terms
  * above, so a reader can tell from the name alone which part of argv it reads.
  *
- * A flag that takes a value is given as `--days 7` or `--days=7`. The = form is how a value that starts with a dash
- * or looks like a flag is given.
+ * A flag that takes a value is given as `--days 7` or `--days=7`, and one with a short name as `-d 7` or `-d=7` too.
+ * The = form is how a value that starts with a dash or looks like a flag is given.
  *
  * resolveCommandArgumentEnumValue, at the end, matches a typed word to one value of an enum object regardless of case
  * and punctuation, for the commands that read an enum by its value rather than through a declared Choice flag.
@@ -48,6 +48,12 @@ export type CommandArgumentFlagTakesType = 'Nothing' | 'Text' | 'Number' | 'Inte
 export interface CommandArgumentFlagDeclarationInterface {
     // Spelled bare, without its leading dashes: 'dry-run' is given as --dry-run.
     readonly name: string;
+    /*
+     * One letter the flag may also be given by, matched with case: 'e' is given as `-e Production` or `-e=Production`,
+     * read as the long form is. Never 'h', which the command line keeps for help. The read, the usage line and every
+     * refusal name the flag by its long name alone.
+     */
+    readonly shortName?: string;
     // What the flag does, in a line, for the help text.
     readonly help: string;
     readonly takes: CommandArgumentFlagTakesType;
@@ -55,8 +61,19 @@ export interface CommandArgumentFlagDeclarationInterface {
     readonly choices?: readonly string[];
     // How usage names the value, as <path>; the kind names it when absent.
     readonly valueName?: string;
+    /*
+     * What the flag reads as when left out, written as it would read: a number for 'Number' and 'Integer', one of the
+     * choices as spelled for 'Choice'. The help says it. A run can't tell a default from the same value typed, so a
+     * command that must know declares none.
+     */
+    readonly default?: string | number;
     // The flag must be given; a repeatable one at least once.
     readonly required?: boolean;
+    /*
+     * Why a required flag is required, said in its refusal after "since": `base logs live needs --environment <name>,
+     * since logs from the wrong environment look exactly like logs from the right one`.
+     */
+    readonly requiredBecause?: string;
     // The flag may be given more than once, its values read in the order given, each value once.
     readonly repeatable?: boolean;
     /*
@@ -74,6 +91,13 @@ export interface CommandArgumentFlagDeclarationInterface {
      * declares one quotes nothing a person typed in its refusals but a declared flag's name.
      */
     readonly secret?: boolean;
+    /*
+     * The flags this one needs beside it, by name: given, it is refused unless each of them is given too. A default
+     * never counts as given, or a defaulted flag would satisfy every need on it.
+     */
+    readonly needs?: readonly string[];
+    // The flags this one can't be given with, by name. Declared on either flag of a pair, it is checked both ways.
+    readonly excludes?: readonly string[];
 }
 
 // One positional a command declares, in the order the command takes them.
@@ -88,6 +112,8 @@ export interface CommandArgumentPositionalDeclarationInterface {
     readonly choices?: readonly string[];
     // It may be left out. Only positionals after the last required one may be.
     readonly optional?: boolean;
+    // Why a required positional is required, said in its refusal after "since", as a required flag's is.
+    readonly requiredBecause?: string;
     // It takes every positional left, as a list. Only the last positional may be variadic.
     readonly variadic?: boolean;
     // The fewest and the most a variadic positional takes: at least one unless it is optional, and no most.
@@ -119,6 +145,11 @@ export interface CommandArgumentsDeclarationInterface {
     readonly subject: string;
     readonly flags: readonly CommandArgumentFlagDeclarationInterface[];
     readonly positionals?: readonly CommandArgumentPositionalDeclarationInterface[];
+    /*
+     * Groups of flags, by name, of which at least one must be given. With `excludes` between them it says exactly one:
+     * `[['env', 'file']]` with --env excluding --file.
+     */
+    readonly needsOneOf?: readonly (readonly string[])[];
     // Absent for a command that hands nothing on, which then refuses a bare `--` unless its last positional is free
     // text, where `--` ends the flags.
     readonly passThrough?: CommandArgumentPassThroughDeclarationInterface;
@@ -138,7 +169,8 @@ type CommandArgumentSingleValueType<Declared> = Declared extends { readonly take
       : string;
 
 // What one declared flag reads as: a switch as whether it was given, a repeatable flag as its values in order, a
-// flag whose value is optional as true when given alone, and any other as its value, undefined when left out.
+// flag whose value is optional as true when given alone, and any other as its value, which is its default when left
+// out, or undefined where it declares none.
 export type CommandArgumentFlagValueType<Flag extends CommandArgumentFlagDeclarationInterface> =
     string extends Flag['name']
         ? CommandArgumentFlagAnyValueType
@@ -150,7 +182,9 @@ export type CommandArgumentFlagValueType<Flag extends CommandArgumentFlagDeclara
               ? CommandArgumentSingleValueType<Flag> | true | undefined
               : Flag extends { readonly required: true }
                 ? CommandArgumentSingleValueType<Flag>
-                : CommandArgumentSingleValueType<Flag> | undefined;
+                : Flag extends { readonly default: string | number }
+                  ? CommandArgumentSingleValueType<Flag>
+                  : CommandArgumentSingleValueType<Flag> | undefined;
 
 // The flags a read holds, by name, each as its declaration reads.
 export type CommandArgumentDeclaredFlagsType<Flags extends readonly CommandArgumentFlagDeclarationInterface[]> = {
@@ -222,6 +256,16 @@ const commandArgumentNamePattern = /^[a-z0-9]+(-[a-z0-9]+)*$/u;
 // or a positional, so a misspelled switch is refused rather than taken as text.
 const flagShapedPattern = /^--[A-Za-z]/u;
 
+// A flag's short name: one letter, matched with case.
+const shortNamePattern = /^[A-Za-z]$/u;
+
+/*
+ * An argument shaped like a short flag: a dash and one letter, alone or with its value after `=`. One naming a declared
+ * short is a flag wherever it stands, as a long flag is; one naming none is read as any argument starting with a dash.
+ * Letters run together (`-abc`, `-eProduction`) are never a short flag, since each could be read several ways.
+ */
+const shortShapedPattern = /^-[A-Za-z](=|$)/u;
+
 // A number written in digits, as a 'Number' flag takes it: no exponent, no hexadecimal, no spaces.
 const numberPattern = /^-?\d+(\.\d+)?$/u;
 
@@ -256,6 +300,43 @@ function commandArgumentKindDeclarationProblem(
     return undefined;
 }
 
+/*
+ * What is wrong with a value flag's default, said after its name, or undefined when nothing is: it must read as the flag
+ * would, and only a flag that reads as one value, left out without a person meaning anything by it, may have one.
+ */
+function commandArgumentFlagDefaultProblem(flag: CommandArgumentFlagDeclarationInterface): string | undefined {
+    if(flag.default === undefined) return undefined;
+    if(flag.required === true) return 'a default and required, so its default could never be read';
+    if(flag.repeatable === true)
+        return "a default, which a repeatable flag can't have, since left out it reads as none";
+    if(flag.valueOptional === true) {
+        return "a default, which a flag whose value may be left off can't have, since left out and given alone would be two absences";
+    }
+    if(flag.secret === true) return "a default, which a secret flag can't have, since its help would print it";
+    switch(flag.takes) {
+        case 'Integer':
+            return typeof flag.default === 'number' && Number.isSafeInteger(flag.default)
+                ? undefined
+                : "a default that isn't a whole number";
+        case 'Number':
+            return typeof flag.default === 'number' && Number.isFinite(flag.default)
+                ? undefined
+                : "a default that isn't a number";
+        case 'Choice':
+            return typeof flag.default === 'string' && (flag.choices ?? []).includes(flag.default)
+                ? undefined
+                : "a default that isn't one of its choices as spelled";
+        case 'Text':
+            if(typeof flag.default !== 'string') return "a default that isn't text";
+            return flag.default === '' && flag.emptyAllowed !== true
+                ? 'an empty default, which only a flag allowing an empty value has'
+                : undefined;
+        case 'Nothing':
+            // A switch with a default is refused before its default is read
+            return undefined;
+    }
+}
+
 // What is wrong with one flag's declaration, said after its name, or undefined when nothing is.
 function commandArgumentFlagDeclarationProblem(flag: CommandArgumentFlagDeclarationInterface): string | undefined {
     if(flag.takes === 'Nothing') {
@@ -263,7 +344,9 @@ function commandArgumentFlagDeclarationProblem(flag: CommandArgumentFlagDeclarat
             [
                 ['choices', flag.choices],
                 ['valueName', flag.valueName],
+                ['default', flag.default],
                 ['required', flag.required],
+                ['requiredBecause', flag.requiredBecause],
                 ['repeatable', flag.repeatable],
                 ['valueOptional', flag.valueOptional],
                 ['emptyAllowed', flag.emptyAllowed],
@@ -281,7 +364,11 @@ function commandArgumentFlagDeclarationProblem(flag: CommandArgumentFlagDeclarat
     if(flag.valueOptional === true && (flag.required === true || flag.repeatable === true)) {
         return "a value that may be left off, which a required or repeatable flag can't have";
     }
-    return undefined;
+    if(flag.requiredBecause !== undefined) {
+        if(flag.required !== true) return "a reason it is required, and it isn't required";
+        if(flag.requiredBecause === '') return 'an empty reason it is required';
+    }
+    return commandArgumentFlagDefaultProblem(flag);
 }
 
 // What is wrong with one positional's declaration, said after its name, or undefined when nothing is.
@@ -308,12 +395,84 @@ function commandArgumentPositionalDeclarationProblem(
         return "a most that isn't a whole number of one or more";
     }
     if(positional.maximum !== undefined && positional.maximum < minimum) return 'a most below its fewest';
+    if(positional.requiredBecause !== undefined) {
+        if(positional.optional === true || minimum === 0) return 'a reason it is required, and it may be left out';
+        if(positional.requiredBecause === '') return 'an empty reason it is required';
+    }
+    return undefined;
+}
+
+// Flag names as a person reads them in a sentence: `--env`, `--env and --file`, `--a, --b or --c`.
+function joinedFlagNames(names: readonly string[], conjunction: 'and' | 'or'): string {
+    const terms = names.map((name) => `--${name}`);
+    const last = terms.pop();
+    return terms.length === 0 ? (last ?? '') : `${terms.join(', ')} ${conjunction} ${last ?? ''}`;
+}
+
+/*
+ * The first thing wrong with how a declaration's flags relate, said as a whole sentence, or undefined when nothing is:
+ * a relation names flags the command takes, never the flag itself, never one twice, and never asks what no person
+ * could give, such as a flag that needs one it excludes.
+ */
+function commandArgumentsRelationProblem(declaration: CommandArgumentsDeclarationInterface): string | undefined {
+    const flagsByName = new Map(declaration.flags.map((flag) => [flag.name, flag]));
+    // Each excluded pair, its names in order, so a pair declared from both sides is seen to be declared twice
+    const excludedPairs = new Set<string>();
+    const pairKey = function(first: string, second: string): string {
+        return [first, second].sort().join(' ');
+    };
+    for(const flag of declaration.flags) {
+        const relations = [
+            ['needing', flag.needs ?? []],
+            ['excluding', flag.excludes ?? []],
+        ] as const;
+        for(const [relation, names] of relations) {
+            for(const [index, name] of names.entries()) {
+                if(!flagsByName.has(name)) {
+                    return `${declaration.subject} declares --${flag.name} ${relation} ${encodeJson(name)}, a flag it doesn't take`;
+                }
+                if(name === flag.name) return `${declaration.subject} declares --${flag.name} ${relation} itself`;
+                if(names.indexOf(name) !== index) {
+                    return `${declaration.subject} declares --${flag.name} ${relation} --${name} twice`;
+                }
+            }
+        }
+        for(const name of flag.excludes ?? []) {
+            const key = pairKey(flag.name, name);
+            if(excludedPairs.has(key)) {
+                return `${declaration.subject} declares --${flag.name} and --${name} excluding each other twice`;
+            }
+            excludedPairs.add(key);
+            if(flag.required === true || flagsByName.get(name)?.required === true) {
+                return `${declaration.subject} declares --${flag.name} excluding --${name}, and one of them is required, so the other could never be given`;
+            }
+        }
+    }
+    for(const flag of declaration.flags) {
+        for(const name of flag.needs ?? []) {
+            if(excludedPairs.has(pairKey(flag.name, name))) {
+                return `${declaration.subject} declares --${flag.name} needing --${name} and excluding it, so it could never be given`;
+            }
+        }
+    }
+    for(const group of declaration.needsOneOf ?? []) {
+        const named = `${declaration.subject} declares needsOneOf ${encodeJson(group)}`;
+        if(group.length < 2) return `${named}, and a group holds two flags or more`;
+        for(const [index, name] of group.entries()) {
+            const flag = flagsByName.get(name);
+            if(flag === undefined) return `${named}, naming ${encodeJson(name)}, a flag it doesn't take`;
+            if(group.indexOf(name) !== index) return `${named}, naming --${name} twice`;
+            if(flag.required === true)
+                return `${named}, naming --${name}, which is required, so the group always holds`;
+        }
+    }
     return undefined;
 }
 
 // The first thing wrong with a declaration, or undefined when a person can call it.
 function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclarationInterface): string | undefined {
     const flagNames = new Set<string>();
+    const shortNames = new Set<string>();
     for(const flag of declaration.flags) {
         if(!commandArgumentNamePattern.test(flag.name)) {
             return `${declaration.subject} declares a flag named ${encodeJson(flag.name)}, and a flag's name is small letters and digits joined by dashes, given without its leading dashes`;
@@ -322,7 +481,19 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
         flagNames.add(flag.name);
         const flagProblem = commandArgumentFlagDeclarationProblem(flag);
         if(flagProblem !== undefined) return `${declaration.subject} declares --${flag.name} ${flagProblem}`;
+        if(flag.shortName !== undefined) {
+            if(!shortNamePattern.test(flag.shortName)) {
+                return `${declaration.subject} declares --${flag.name} the short name ${encodeJson(flag.shortName)}, and a short name is one letter`;
+            }
+            if(flag.shortName === 'h') {
+                return `${declaration.subject} declares --${flag.name} the short name "h", which the command line keeps for help`;
+            }
+            if(shortNames.has(flag.shortName)) return `${declaration.subject} declares -${flag.shortName} twice`;
+            shortNames.add(flag.shortName);
+        }
     }
+    const relationProblem = commandArgumentsRelationProblem(declaration);
+    if(relationProblem !== undefined) return relationProblem;
     const positionalNames = new Set<string>();
     let optionalSeen = false;
     for(const [index, positional] of (declaration.positionals ?? []).entries()) {
@@ -408,16 +579,46 @@ function commandArgumentsUsageLine(declaration: CommandArgumentsDeclarationInter
     return usage === '' ? declaration.subject : `${declaration.subject} ${usage}`;
 }
 
-// A command's help: its usage line, then each positional, flag and pass-through with what it does, in two columns.
+/*
+ * What a flag's help row says it does: its help, then what it reads as when left out and how it relates to the other
+ * flags, each in parentheses, an excluded pair on both its rows.
+ */
+function commandArgumentFlagHelp(
+    declaration: CommandArgumentsDeclarationInterface,
+    flag: CommandArgumentFlagDeclarationInterface,
+): string {
+    const notes: string[] = [];
+    if(flag.default !== undefined) {
+        notes.push(`(${flag.default === '' ? '""' : String(flag.default)} when left out)`);
+    }
+    if(flag.needs !== undefined && flag.needs.length > 0) notes.push(`(needs ${joinedFlagNames(flag.needs, 'and')})`);
+    const excluded = [
+        ...(flag.excludes ?? []),
+        ...declaration.flags.filter((other) => other.excludes?.includes(flag.name) === true).map((other) => other.name),
+    ];
+    if(excluded.length > 0) notes.push(`(not with ${joinedFlagNames(excluded, 'or')})`);
+    return [flag.help, ...notes].join(' ');
+}
+
+/*
+ * A command's help: its usage line, then each positional, flag and pass-through with what it does, in two columns, then
+ * each group of flags it needs one of. Where any flag has a short name, each flag's row begins with it, and a row
+ * without one is indented to keep the long names in a column.
+ */
 export function commandArgumentsHelp(declaration: CommandArgumentsDeclarationInterface): string {
+    const shortNamed = declaration.flags.some((flag) => flag.shortName !== undefined);
+    const shortTerm = function(flag: CommandArgumentFlagDeclarationInterface): string {
+        if(!shortNamed) return '';
+        return flag.shortName === undefined ? '    ' : `-${flag.shortName}, `;
+    };
     const rows: [string, string][] = [
         ...(declaration.positionals ?? []).map((positional): [string, string] => [
             commandArgumentPositionalTerm(positional),
             positional.help,
         ]),
         ...declaration.flags.map((flag): [string, string] => [
-            `${commandArgumentFlagTerm(flag)}${flag.repeatable === true ? '...' : ''}`,
-            flag.help,
+            `${shortTerm(flag)}${commandArgumentFlagTerm(flag)}${flag.repeatable === true ? '...' : ''}`,
+            commandArgumentFlagHelp(declaration, flag),
         ]),
     ];
     if(declaration.passThrough !== undefined) {
@@ -427,6 +628,9 @@ export function commandArgumentsHelp(declaration: CommandArgumentsDeclarationInt
     const lines = [`Usage: ${commandArgumentsUsageLine(declaration)}`];
     if(rows.length > 0) lines.push('');
     for(const [term, help] of rows) lines.push(`  ${term.padEnd(width)}${help}`.trimEnd());
+    const groups = declaration.needsOneOf ?? [];
+    if(groups.length > 0) lines.push('');
+    for(const group of groups) lines.push(`Needs ${joinedFlagNames(group, 'or')}.`);
     return lines.join('\n');
 }
 
@@ -484,16 +688,18 @@ export function refuseCommandArguments(
  * The value a flag takes in the space form, from the argument after it: the argument as given, undefined for a flag
  * whose value is optional (given alone, it takes nothing), or a refusal. A flag-shaped argument or a bare `--` is
  * never a value, and one starting with a dash is only where the value is free text or a number the flag takes.
- * `quotable` is false for a command that keeps a secret, whose refusals quote nothing typed.
+ * `isFlag` says whether an argument is a flag the command reads as one, a declared short among them. `quotable` is false
+ * for a command that keeps a secret, whose refusals quote nothing typed.
  */
 function flagTextAfter(
     flag: CommandArgumentFlagDeclarationInterface,
     next: string | undefined,
+    isFlag: (argument: string) => boolean,
     quotable: boolean,
 ): CommandArgumentFlagTextType {
     if(flag.valueOptional === true) return { text: undefined };
     if(next === undefined) return { refusal: `--${flag.name} needs a value` };
-    if(next === '--' || flagShapedPattern.test(next)) {
+    if(next === '--' || isFlag(next)) {
         // A flag by its name alone, since whatever follows its `=` may be anything
         const named = quotable ? `the flag ${encodeJson(next.split('=')[0])}` : 'a flag';
         return {
@@ -581,6 +787,18 @@ function readCommandArgumentsUntyped(
     const spelled = function(argument: string, index: number): string {
         return quotable ? `the argument ${encodeJson(argument)}` : `its ${ordinal(index + 1)} argument`;
     };
+    // The flag a short argument, `-e` or `-e=Production`, names, or undefined for an argument naming no declared short.
+    const shortFlagOf = function(argument: string): CommandArgumentFlagDeclarationInterface | undefined {
+        if(!shortShapedPattern.test(argument)) return undefined;
+        return declaration.flags.find((flag) => flag.shortName === argument[1]);
+    };
+    const isFlag = function(argument: string): boolean {
+        return flagShapedPattern.test(argument) || shortFlagOf(argument) !== undefined;
+    };
+    // Why a required argument is required, said after its refusal, or nothing where the declaration gives no reason.
+    const because = function(reason: string | undefined): string {
+        return reason === undefined ? '' : `, since ${reason}`;
+    };
 
     const valuesByName = new Map<string, (string | number | true)[]>();
     const positionalValues: (string | number)[] = [];
@@ -610,10 +828,12 @@ function readCommandArgumentsUntyped(
             continue;
         }
 
-        if(!flagsEnded && flagShapedPattern.test(argument)) {
+        const shortFlag = flagsEnded ? undefined : shortFlagOf(argument);
+        if(!flagsEnded && (shortFlag !== undefined || flagShapedPattern.test(argument))) {
             const equalsIndex = argument.indexOf('=');
-            const name = equalsIndex < 0 ? argument.slice(2) : argument.slice(2, equalsIndex);
-            const flag = declaration.flags.find((candidate) => candidate.name === name);
+            // A short is read as its long form from here on, so every refusal names the flag by its one name
+            const name = shortFlag?.name ?? (equalsIndex < 0 ? argument.slice(2) : argument.slice(2, equalsIndex));
+            const flag = shortFlag ?? declaration.flags.find((candidate) => candidate.name === name);
             // Only the name is quoted, since whatever follows `=` may be anything, and nothing where a secret is kept
             if(flag === undefined) {
                 const named = quotable
@@ -635,7 +855,7 @@ function readCommandArgumentsUntyped(
             const given: CommandArgumentFlagTextType =
                 equalsIndex >= 0
                     ? { text: argument.slice(equalsIndex + 1) }
-                    : flagTextAfter(flag, commandArguments[index + 1], quotable);
+                    : flagTextAfter(flag, commandArguments[index + 1], isFlag, quotable);
             if('refusal' in given) return refuse(given.refusal);
             if(given.text === undefined) {
                 valuesByName.set(name, [true]);
@@ -681,8 +901,8 @@ function readCommandArgumentsUntyped(
             if(taken.length < minimum) {
                 return refuse(
                     minimum === 1
-                        ? `${declaration.subject} needs <${positional.name}>`
-                        : `${declaration.subject} needs at least ${String(minimum)} <${positional.name}>`,
+                        ? `${declaration.subject} needs <${positional.name}>${because(positional.requiredBecause)}`
+                        : `${declaration.subject} needs at least ${String(minimum)} <${positional.name}>${because(positional.requiredBecause)}`,
                 );
             }
             positionals[positional.name] = taken;
@@ -690,7 +910,7 @@ function readCommandArgumentsUntyped(
         }
         const taken = positionalValues[index];
         if(taken === undefined && positional.optional !== true) {
-            return refuse(`${declaration.subject} needs <${positional.name}>`);
+            return refuse(`${declaration.subject} needs <${positional.name}>${because(positional.requiredBecause)}`);
         }
         positionals[positional.name] = taken;
     }
@@ -699,7 +919,9 @@ function readCommandArgumentsUntyped(
     for(const flag of declaration.flags) {
         const values = valuesByName.get(flag.name) ?? [];
         if(flag.required === true && values.length === 0) {
-            return refuse(`${declaration.subject} needs ${commandArgumentFlagTerm(flag)}`);
+            return refuse(
+                `${declaration.subject} needs ${commandArgumentFlagTerm(flag)}${because(flag.requiredBecause)}`,
+            );
         }
         if(flag.takes === 'Nothing') {
             flags[flag.name] = values.length > 0;
@@ -709,12 +931,27 @@ function readCommandArgumentsUntyped(
             flags[flag.name] = values.filter((value) => value !== true);
         }
         else {
-            flags[flag.name] = values[0];
+            flags[flag.name] = values[0] ?? flag.default;
         }
     }
 
     if(declaration.passThrough?.required === true && (!passThroughGiven || passThrough.length === 0)) {
         return refuse(`${declaration.subject} needs <${declaration.passThrough.name}>, given after --`);
+    }
+
+    // How the flags relate is about the whole set given, so it is checked once every argument was read on its own
+    const given = function(name: string): boolean {
+        return (valuesByName.get(name) ?? []).length > 0;
+    };
+    for(const flag of declaration.flags) {
+        if(!given(flag.name)) continue;
+        const missing = (flag.needs ?? []).find((name) => !given(name));
+        if(missing !== undefined) return refuse(`--${flag.name} needs --${missing} beside it`);
+        const excluded = (flag.excludes ?? []).find(given);
+        if(excluded !== undefined) return refuse(`--${flag.name} and --${excluded} can't be given together`);
+    }
+    for(const group of declaration.needsOneOf ?? []) {
+        if(!group.some(given)) return refuse(`${declaration.subject} needs ${joinedFlagNames(group, 'or')}`);
     }
     return { outcome: 'Read', flags, positionals, passThrough };
 }
@@ -723,7 +960,9 @@ function readCommandArgumentsUntyped(
  * Reads arguments against what a command declares, for a command that must never act on an argument it misread.
  *
  * - A flag-shaped argument (two dashes and a letter) is always a flag, and one the command doesn't declare is refused,
- *   with the declared flag it most likely meant.
+ *   with the declared flag it most likely meant. A declared short (`-e`, `-e=Production`) is that flag, read as its
+ *   long form is, wherever it stands before a bare `--`; a dash and a letter naming no declared short is read as any
+ *   argument starting with a dash.
  * - A flag taking a value takes `--name value` or `--name=value`. In the space form the value is never a flag, so a
  *   forgotten value refuses rather than swallowing the switch after it: `--note --dry-run` is refused, and
  *   `--note=--dry-run` is how that text is given. Nor does the space form take a value starting with a dash, unless
@@ -735,6 +974,9 @@ function readCommandArgumentsUntyped(
  *   so free text may start with dashes. Anywhere else it is refused.
  * - Positionals fill the declared ones in order. One starting with a dash is refused where the positional it would
  *   fill isn't free text, and an empty one always is.
+ * - A flag left out reads as its default where it declares one.
+ * - Once every argument was read on its own, how the flags relate is checked, in declaration order: each given flag's
+ *   needs and excludes, then each group it needs one of. A default never counts as given.
  *
  * The first problem in argument order is the refusal, and the read then carries nothing else, so no caller can act on
  * flags read beside a problem. A secret is never quoted: a command that declares one quotes nothing a person typed

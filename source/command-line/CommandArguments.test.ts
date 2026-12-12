@@ -1,4 +1,8 @@
 // Dependencies - Nexus
+import type {
+    CommandArgumentFlagDeclarationInterface,
+    CommandArgumentsDeclarationInterface,
+} from '@nexus/source/command-line/CommandArguments';
 import {
     commandArgumentsHelp,
     commandArgumentsUsage,
@@ -680,5 +684,485 @@ Test.group('refuseCommandArguments', function() {
             outcome: 'Refused',
             problem: `--title needs --note beside it. ${postUsage}`,
         });
+    });
+});
+
+// What a declaration that can't be called throws as it is declared, or a failed test when it is declared.
+function declarationProblem(declaration: CommandArgumentsDeclarationInterface): string {
+    try {
+        declareCommandArguments(declaration);
+    }
+    catch(caught) {
+        if(caught instanceof Error) return caught.message;
+        throw caught;
+    }
+    throw new Error(`${declaration.subject} was declared when it should have been refused`);
+}
+
+// A command that deploys, declaring short names in both cases beside a flag with none, and taking free text.
+const deployArguments = declareCommandArguments({
+    subject: 'deploy',
+    flags: [
+        {
+            name: 'environment',
+            shortName: 'e',
+            help: 'the environment to run against',
+            takes: 'Text',
+            valueName: 'name',
+        },
+        { name: 'include', shortName: 'i', help: 'print the status and response headers too', takes: 'Nothing' },
+        { name: 'header', shortName: 'H', help: 'an extra header, as "Name: value"', takes: 'Text', repeatable: true },
+        { name: 'dry-run', help: 'say what would be done, and do nothing', takes: 'Nothing' },
+    ],
+    positionals: [{ name: 'words', help: 'a note kept with it', variadic: true, optional: true, dashAllowed: true }],
+});
+const deployUsage = 'Usage: deploy [<words>...] [--environment <name>] [--include] [--header <text>]... [--dry-run]';
+
+// What a run of deploy read, or a failed test naming its refusal.
+function deployRead(commandArguments: string[]) {
+    const read = readCommandArguments(commandArguments, deployArguments);
+    if(read.outcome === 'Refused') throw new Error(read.problem);
+    return read;
+}
+
+// A command that takes no free text, so an argument with a dash has nowhere to go.
+const statusArguments = declareCommandArguments({
+    subject: 'status',
+    flags: [{ name: 'environment', shortName: 'e', help: 'the environment', takes: 'Text' }],
+});
+
+Test.group('readCommandArguments short names', function() {
+    Test.case('reads a declared short as its long form, in either form', function() {
+        Assert.equal(deployRead(['-e', 'Production', '-i', '-H', 'A: 1', '-H=B: 2']).flags, {
+            environment: 'Production',
+            include: true,
+            header: ['A: 1', 'B: 2'],
+            'dry-run': false,
+        });
+        Assert.equal(deployRead(['-e=Production']).flags.environment, 'Production');
+        Assert.equal(deployRead(['-e=-5']).flags.environment, '-5');
+    });
+
+    Test.case('matches a short with case, so -i and -I are different flags', function() {
+        const read = deployRead(['-I']);
+        Assert.equal(read.flags.include, false);
+        Assert.equal(read.positionals.words, ['-I']);
+    });
+
+    Test.case('reads a dash and a letter no flag declares as any argument starting with a dash', function() {
+        Assert.equal(readCommandArguments(['-x'], statusArguments), {
+            outcome: 'Refused',
+            problem: 'status doesn\'t take the argument "-x". Usage: status [--environment <text>]',
+        });
+        Assert.equal(deployRead(['-x']).positionals.words, ['-x']);
+    });
+
+    Test.case('reads a declared short as a flag wherever it stands before a bare --, even among free text', function() {
+        const read = deployRead(['hello', '-i', 'world', '--', '-e']);
+        Assert.equal(read.flags.include, true);
+        Assert.missing(read.flags.environment);
+        Assert.equal(read.positionals.words, ['hello', 'world', '-e']);
+    });
+
+    Test.case('never reads letters run together as shorts, since each could be read several ways', function() {
+        const read = deployRead(['-ei', '-eProduction']);
+        Assert.equal(read.flags.include, false);
+        Assert.missing(read.flags.environment);
+        Assert.equal(read.positionals.words, ['-ei', '-eProduction']);
+        Assert.equal(readCommandArguments(['-eProduction'], statusArguments), {
+            outcome: 'Refused',
+            problem: 'status doesn\'t take the argument "-eProduction". Usage: status [--environment <text>]',
+        });
+    });
+
+    Test.case('names the flag by its long name in every refusal, even where its short was typed', function() {
+        const problem = function(commandArguments: string[]): string {
+            const read = readCommandArguments(commandArguments, deployArguments);
+            return read.outcome === 'Refused' ? read.problem : 'read';
+        };
+        Assert.equal(problem(['-e']), `--environment needs a value. ${deployUsage}`);
+        Assert.equal(problem(['-e', 'a', '--environment', 'b']), `--environment was given twice. ${deployUsage}`);
+        Assert.equal(problem(['-i=yes']), `--include takes no value, and was given "yes". ${deployUsage}`);
+        Assert.equal(
+            problem(['--environment', '-i']),
+            `--environment needs a value, and the next argument is the flag "-i"; ` +
+                `a value spelled like a flag is given as --environment=<value>. ${deployUsage}`,
+        );
+        Assert.equal(
+            problem(['-e', '-x']),
+            `--environment needs a value, and the next argument "-x" starts with a dash; give it as --environment=-x. ${deployUsage}`,
+        );
+    });
+
+    Test.case(
+        'writes each flag row with its short, indents a row without one, and keeps long names in usage',
+        function() {
+            Assert.equal(
+                commandArgumentsHelp(deployArguments),
+                [
+                    deployUsage,
+                    '',
+                    '  <words>...                  a note kept with it',
+                    '  -e, --environment <name>    the environment to run against',
+                    '  -i, --include               print the status and response headers too',
+                    '  -H, --header <text>...      an extra header, as "Name: value"',
+                    '      --dry-run               say what would be done, and do nothing',
+                ].join('\n'),
+            );
+        },
+    );
+
+    Test.case('refuses a short that is not one letter, is h, or is declared twice', function() {
+        const flag = { name: 'environment', help: 'the environment', takes: 'Text' } as const;
+        Assert.equal(
+            declarationProblem({ subject: 'deploy', flags: [{ ...flag, shortName: 'en' }] }),
+            'deploy declares --environment the short name "en", and a short name is one letter',
+        );
+        Assert.equal(
+            declarationProblem({ subject: 'deploy', flags: [{ ...flag, shortName: '1' }] }),
+            'deploy declares --environment the short name "1", and a short name is one letter',
+        );
+        Assert.equal(
+            declarationProblem({ subject: 'deploy', flags: [{ ...flag, shortName: 'h' }] }),
+            'deploy declares --environment the short name "h", which the command line keeps for help',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'deploy',
+                flags: [
+                    { ...flag, shortName: 'e' },
+                    { name: 'everything', shortName: 'e', help: 'all of it', takes: 'Nothing' },
+                ],
+            }),
+            'deploy declares -e twice',
+        );
+    });
+});
+
+// A command that serves a studio, each flag declaring what it reads as when left out.
+const studioArguments = declareCommandArguments({
+    subject: 'studio',
+    flags: [
+        { name: 'port', shortName: 'p', help: 'the port the studio listens on', takes: 'Integer', default: 4983 },
+        { name: 'host', help: 'the host it listens on', takes: 'Text', default: 'localhost' },
+        { name: 'format', help: 'how the key is written', takes: 'Choice', choices: ['Json', 'Toml'], default: 'Json' },
+        { name: 'label', help: 'a label, or empty for none', takes: 'Text', emptyAllowed: true, default: '' },
+    ],
+});
+
+Test.group('readCommandArguments defaults', function() {
+    Test.case('reads a flag left out as its default, typed as its kind and never undefined', function() {
+        const read = readCommandArguments([], studioArguments);
+        if(read.outcome === 'Refused') throw new Error(read.problem);
+        Assert.equal(read.flags.port satisfies number, 4983);
+        Assert.equal(read.flags.format satisfies 'Json' | 'Toml', 'Json');
+        Assert.equal(read.flags, { port: 4983, host: 'localhost', format: 'Json', label: '' });
+    });
+
+    Test.case('reads a flag given as what was given, the default left aside', function() {
+        Assert.equal(readCommandArguments(['-p', '3000', '--host=0.0.0.0', '--format', 'toml'], studioArguments), {
+            outcome: 'Read',
+            flags: { port: 3000, host: '0.0.0.0', format: 'Toml', label: '' },
+            positionals: {},
+            passThrough: [],
+        });
+    });
+
+    Test.case('says each default in the help, and leaves the usage line as it is', function() {
+        Assert.equal(
+            commandArgumentsHelp(studioArguments),
+            [
+                'Usage: studio [--port <integer>] [--host <text>] [--format Json|Toml] [--label <text>]',
+                '',
+                '  -p, --port <integer>      the port the studio listens on (4983 when left out)',
+                '      --host <text>         the host it listens on (localhost when left out)',
+                '      --format Json|Toml    how the key is written (Json when left out)',
+                '      --label <text>        a label, or empty for none ("" when left out)',
+            ].join('\n'),
+        );
+    });
+
+    Test.case('refuses a default the flag could never read as, or one it could never be read for', function() {
+        const declared = function(flag: CommandArgumentFlagDeclarationInterface): string {
+            return declarationProblem({ subject: 'studio', flags: [flag] });
+        };
+        Assert.equal(
+            declared({ name: 'open', help: 'open it', takes: 'Nothing', default: 'yes' }),
+            'studio declares --open a switch with default, which only a flag taking a value has',
+        );
+        Assert.equal(
+            declared({ name: 'port', help: 'the port', takes: 'Integer', required: true, default: 1 }),
+            'studio declares --port a default and required, so its default could never be read',
+        );
+        Assert.equal(
+            declared({ name: 'tag', help: 'a tag', takes: 'Text', repeatable: true, default: 'a' }),
+            "studio declares --tag a default, which a repeatable flag can't have, since left out it reads as none",
+        );
+        Assert.equal(
+            declared({ name: 'out', help: 'a file', takes: 'Text', valueOptional: true, default: 'a' }),
+            "studio declares --out a default, which a flag whose value may be left off can't have, since left out and given alone would be two absences",
+        );
+        Assert.equal(
+            declared({ name: 'token', help: 'a token', takes: 'Text', secret: true, default: 'sk_1' }),
+            "studio declares --token a default, which a secret flag can't have, since its help would print it",
+        );
+        Assert.equal(
+            declared({ name: 'port', help: 'the port', takes: 'Integer', default: 2.5 }),
+            "studio declares --port a default that isn't a whole number",
+        );
+        Assert.equal(
+            declared({ name: 'ratio', help: 'the ratio', takes: 'Number', default: '0.5' }),
+            "studio declares --ratio a default that isn't a number",
+        );
+        Assert.equal(
+            declared({ name: 'format', help: 'the format', takes: 'Choice', choices: ['Json'], default: 'json' }),
+            "studio declares --format a default that isn't one of its choices as spelled",
+        );
+        Assert.equal(
+            declared({ name: 'host', help: 'the host', takes: 'Text', default: 80 }),
+            "studio declares --host a default that isn't text",
+        );
+        Assert.equal(
+            declared({ name: 'host', help: 'the host', takes: 'Text', default: '' }),
+            'studio declares --host an empty default, which only a flag allowing an empty value has',
+        );
+    });
+});
+
+// A command whose required flag and positional each say why they are required.
+const logsArguments = declareCommandArguments({
+    subject: 'logs live',
+    flags: [
+        {
+            name: 'environment',
+            help: 'the environment',
+            takes: 'Text',
+            valueName: 'name',
+            required: true,
+            requiredBecause: 'logs from the wrong environment look exactly like logs from the right one',
+        },
+    ],
+    positionals: [
+        { name: 'worker', help: 'the worker whose logs are read', requiredBecause: 'a workspace has many workers' },
+    ],
+});
+const logsUsage = 'Usage: logs live <worker> --environment <name>';
+
+Test.group('readCommandArguments reasons a flag is required', function() {
+    Test.case('ends the refusal of a required flag or positional left out with why it is required', function() {
+        Assert.equal(readCommandArguments(['api'], logsArguments), {
+            outcome: 'Refused',
+            problem: `logs live needs --environment <name>, since logs from the wrong environment look exactly like logs from the right one. ${logsUsage}`,
+        });
+        Assert.equal(readCommandArguments(['--environment', 'Production'], logsArguments), {
+            outcome: 'Refused',
+            problem: `logs live needs <worker>, since a workspace has many workers. ${logsUsage}`,
+        });
+    });
+
+    Test.case('leaves the help as it is, since the reason is said where it is needed', function() {
+        Assert.equal(
+            commandArgumentsHelp(logsArguments),
+            [
+                logsUsage,
+                '',
+                '  <worker>                the worker whose logs are read',
+                '  --environment <name>    the environment',
+            ].join('\n'),
+        );
+    });
+
+    Test.case('refuses a reason on what is not required', function() {
+        Assert.equal(
+            declarationProblem({
+                subject: 'logs',
+                flags: [{ name: 'environment', help: 'the environment', takes: 'Text', requiredBecause: 'it matters' }],
+            }),
+            "logs declares --environment a reason it is required, and it isn't required",
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'logs',
+                flags: [{ name: 'follow', help: 'keep reading', takes: 'Nothing', requiredBecause: 'it matters' }],
+            }),
+            'logs declares --follow a switch with requiredBecause, which only a flag taking a value has',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'logs',
+                flags: [
+                    {
+                        name: 'environment',
+                        help: 'the environment',
+                        takes: 'Text',
+                        required: true,
+                        requiredBecause: '',
+                    },
+                ],
+            }),
+            'logs declares --environment an empty reason it is required',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'logs',
+                flags: [],
+                positionals: [{ name: 'worker', help: 'the worker', optional: true, requiredBecause: 'it matters' }],
+            }),
+            'logs declares <worker> a reason it is required, and it may be left out',
+        );
+    });
+});
+
+// A command whose flags need each other, one of them defaulted.
+const buildArguments = declareCommandArguments({
+    subject: 'build',
+    flags: [
+        { name: 'analyze', help: 'analyze the output', takes: 'Nothing' },
+        { name: 'expand', help: 'show every file', takes: 'Nothing', needs: ['analyze'] },
+        { name: 'meta', help: 'its meta information', takes: 'Nothing', needs: ['analyze', 'out'] },
+        { name: 'out', help: 'where it is written', takes: 'Text', valueName: 'path', default: 'dist' },
+    ],
+});
+const buildUsage = 'Usage: build [--analyze] [--expand] [--meta] [--out <path>]';
+
+// A command that takes exactly one of two flags.
+const importArguments = declareCommandArguments({
+    subject: 'secrets import',
+    flags: [
+        { name: 'env', help: 'the variable holding the secrets', takes: 'Text', valueName: 'name', excludes: ['file'] },
+        { name: 'file', help: 'the file holding the secrets', takes: 'Text', valueName: 'path' },
+        { name: 'dry-run', help: 'say what would be imported', takes: 'Nothing' },
+    ],
+    needsOneOf: [['env', 'file']],
+});
+const importUsage = 'Usage: secrets import [--env <name>] [--file <path>] [--dry-run]';
+
+Test.group('readCommandArguments relations', function() {
+    Test.case('reads flags whose relations hold', function() {
+        Assert.same(readCommandArguments(['--analyze', '--expand'], buildArguments).outcome, 'Read');
+        Assert.same(readCommandArguments(['--analyze', '--meta', '--out', 'build'], buildArguments).outcome, 'Read');
+        Assert.same(readCommandArguments(['--env', 'SECRETS'], importArguments).outcome, 'Read');
+        Assert.same(readCommandArguments(['--file', 'secrets.env', '--dry-run'], importArguments).outcome, 'Read');
+    });
+
+    Test.case('refuses a flag given without one it needs, where a default never counts as given', function() {
+        Assert.equal(readCommandArguments(['--expand'], buildArguments), {
+            outcome: 'Refused',
+            problem: `--expand needs --analyze beside it. ${buildUsage}`,
+        });
+        Assert.equal(readCommandArguments(['--analyze', '--meta'], buildArguments), {
+            outcome: 'Refused',
+            problem: `--meta needs --out beside it. ${buildUsage}`,
+        });
+    });
+
+    Test.case('refuses flags that exclude each other given together, and a group given none of', function() {
+        Assert.equal(readCommandArguments(['--file', 'secrets.env', '--env', 'SECRETS'], importArguments), {
+            outcome: 'Refused',
+            problem: `--env and --file can't be given together. ${importUsage}`,
+        });
+        Assert.equal(readCommandArguments(['--dry-run'], importArguments), {
+            outcome: 'Refused',
+            problem: `secrets import needs --env or --file. ${importUsage}`,
+        });
+    });
+
+    Test.case('refuses what is wrong with an argument on its own before how the flags relate', function() {
+        Assert.equal(readCommandArguments(['--env', 'SECRETS', '--file'], importArguments), {
+            outcome: 'Refused',
+            problem: `--file needs a value. ${importUsage}`,
+        });
+        Assert.equal(readCommandArguments(['--expand', '--fast'], buildArguments), {
+            outcome: 'Refused',
+            problem: `build doesn't take the flag "--fast". ${buildUsage}`,
+        });
+    });
+
+    Test.case('says what each flag needs and is not given with on its row, and each group after the rows', function() {
+        Assert.equal(
+            commandArgumentsHelp(buildArguments),
+            [
+                buildUsage,
+                '',
+                '  --analyze       analyze the output',
+                '  --expand        show every file (needs --analyze)',
+                '  --meta          its meta information (needs --analyze and --out)',
+                '  --out <path>    where it is written (dist when left out)',
+            ].join('\n'),
+        );
+        Assert.equal(
+            commandArgumentsHelp(importArguments),
+            [
+                importUsage,
+                '',
+                '  --env <name>     the variable holding the secrets (not with --file)',
+                '  --file <path>    the file holding the secrets (not with --env)',
+                '  --dry-run        say what would be imported',
+                '',
+                'Needs --env or --file.',
+            ].join('\n'),
+        );
+    });
+
+    Test.case('refuses a relation no person could satisfy or that names what the command does not take', function() {
+        const analyze = { name: 'analyze', help: 'analyze it', takes: 'Nothing' } as const;
+        const related = function(
+            flag: CommandArgumentFlagDeclarationInterface,
+            needsOneOf?: readonly (readonly string[])[],
+        ): string {
+            return declarationProblem({ subject: 'build', flags: [analyze, flag], needsOneOf });
+        };
+        Assert.equal(
+            related({ name: 'expand', help: 'every file', takes: 'Nothing', needs: ['analyse'] }),
+            'build declares --expand needing "analyse", a flag it doesn\'t take',
+        );
+        Assert.equal(
+            related({ name: 'expand', help: 'every file', takes: 'Nothing', excludes: ['expand'] }),
+            'build declares --expand excluding itself',
+        );
+        Assert.equal(
+            related({ name: 'expand', help: 'every file', takes: 'Nothing', needs: ['analyze', 'analyze'] }),
+            'build declares --expand needing --analyze twice',
+        );
+        Assert.equal(
+            related({
+                name: 'expand',
+                help: 'every file',
+                takes: 'Nothing',
+                needs: ['analyze'],
+                excludes: ['analyze'],
+            }),
+            'build declares --expand needing --analyze and excluding it, so it could never be given',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'build',
+                flags: [
+                    { ...analyze, excludes: ['expand'] },
+                    { name: 'expand', help: 'every file', takes: 'Nothing', excludes: ['analyze'] },
+                ],
+            }),
+            'build declares --expand and --analyze excluding each other twice',
+        );
+        Assert.equal(
+            related({ name: 'out', help: 'where', takes: 'Text', required: true, excludes: ['analyze'] }),
+            'build declares --out excluding --analyze, and one of them is required, so the other could never be given',
+        );
+        Assert.equal(
+            related({ name: 'expand', help: 'every file', takes: 'Nothing' }, [['expand']]),
+            'build declares needsOneOf ["expand"], and a group holds two flags or more',
+        );
+        Assert.equal(
+            related({ name: 'expand', help: 'every file', takes: 'Nothing' }, [['expand', 'meta']]),
+            'build declares needsOneOf ["expand","meta"], naming "meta", a flag it doesn\'t take',
+        );
+        Assert.equal(
+            related({ name: 'expand', help: 'every file', takes: 'Nothing' }, [['expand', 'expand']]),
+            'build declares needsOneOf ["expand","expand"], naming --expand twice',
+        );
+        Assert.equal(
+            related({ name: 'out', help: 'where', takes: 'Text', required: true }, [['analyze', 'out']]),
+            'build declares needsOneOf ["analyze","out"], naming --out, which is required, so the group always holds',
+        );
     });
 });

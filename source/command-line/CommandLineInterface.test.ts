@@ -4,6 +4,7 @@ import {
     type CommandLineInterfaceCommandInterface,
     type CommandLineInterfaceSystemInterface,
     declaredCommand,
+    declaredCommandFamily,
     type DeclaredCommandInterface,
     ProcessCommandLineInterfaceSystem,
 } from '@nexus/source/command-line/CommandLineInterface';
@@ -240,6 +241,190 @@ Test.group('declaredCommand', function() {
             ),
             '',
         ]);
+    });
+});
+
+/*
+ * Runs `check`, made by `make` with the test's way of ending on a refusal, as though typed at a shell. A refusal is
+ * kept in refused and thrown, so it ends the run where a test sees it.
+ */
+async function runMade(
+    commandLineArguments: string[],
+    make: (exitWithError: (message: string) => never) => CommandLineInterfaceCommandInterface,
+): Promise<TestSystemWrittenInterface> {
+    const { system, written } = testSystem(commandLineArguments);
+    const exitWithError = function(message: string): never {
+        written.refused.push(message);
+        throw new Error(exitedMessage);
+    };
+    try {
+        await new TestCommandLineInterface(make(exitWithError), system).run();
+    }
+    catch(caught) {
+        if(!(caught instanceof Error) || caught.message !== exitedMessage) throw caught;
+    }
+    return written;
+}
+
+/*
+ * A family whose commands share the worker they work on and the folder workers live in, and whose prepare resolves
+ * where the worker lives: from the command's <name> where it was given, then from --worker, then `api`. Each worker it
+ * resolves is handed to `onPrepared`, so a test sees whether it ran.
+ */
+function workerCommandFamily(onPrepared: (worker: string) => void) {
+    return declaredCommandFamily({
+        flags: [
+            { name: 'worker', shortName: 'w', help: 'the worker', takes: 'Text', valueName: 'name' },
+            {
+                name: 'workers-folder',
+                help: 'where workers live',
+                takes: 'Text',
+                valueName: 'path',
+                default: 'workers',
+            },
+        ],
+        prepare: async function(shared, refuse) {
+            const worker = typeof shared.positionals.name === 'string' ? shared.positionals.name : shared.flags.worker;
+            if(worker === 'nobody') refuse('there is no worker named nobody');
+            await Promise.resolve();
+            onPrepared(worker ?? 'api');
+            return { location: `${shared.flags['workers-folder']}/${worker ?? 'api'}` };
+        },
+    });
+}
+
+// What `check` takes of its own, as a command made with the worker family declares it.
+const familyCheckArguments = {
+    subject: 'test check',
+    flags: [{ name: 'environment', shortName: 'e', help: 'the environment', takes: 'Text', required: true }],
+    positionals: [{ name: 'name', help: 'the worker, named here', optional: true }],
+} as const;
+
+const familyCheckUsage = 'Usage: test check [<name>] --environment <text> [--worker <name>] [--workers-folder <path>]';
+
+Test.group('declaredCommandFamily', function() {
+    Test.case(
+        'hands its run the read with the family flags and what the family prepared, each typed',
+        async function() {
+            const prepared: string[] = [];
+            const runs: { environment: string; worker: string | undefined; folder: string; location: string }[] = [];
+            await runMade(['check', '-e', 'Production', '-w', 'web'], function(exitWithError) {
+                return workerCommandFamily(function(worker) {
+                    prepared.push(worker);
+                })(
+                    {
+                        description: 'check',
+                        arguments: familyCheckArguments,
+                        run: function(read, refuse, preparedForRun) {
+                            runs.push({
+                                environment: read.flags.environment,
+                                worker: read.flags.worker,
+                                folder: read.flags['workers-folder'],
+                                location: preparedForRun.location,
+                            });
+                        },
+                    },
+                    exitWithError,
+                );
+            });
+            Assert.equal(runs, [
+                { environment: 'Production', worker: 'web', folder: 'workers', location: 'workers/web' },
+            ]);
+            Assert.equal(prepared, ['web']);
+        },
+    );
+
+    Test.case(
+        'hands its prepare the positionals of the command, and keeps in the read what was typed',
+        async function() {
+            const runs: { worker: string | undefined; location: string }[] = [];
+            await runMade(['check', 'web', '-e', 'Production'], function(exitWithError) {
+                return workerCommandFamily(noOperation)(
+                    {
+                        description: 'check',
+                        arguments: familyCheckArguments,
+                        run: function(read, refuse, preparedForRun) {
+                            runs.push({ worker: read.flags.worker, location: preparedForRun.location });
+                        },
+                    },
+                    exitWithError,
+                );
+            });
+            Assert.equal(runs, [{ worker: undefined, location: 'workers/web' }]);
+        },
+    );
+
+    Test.case('lets its prepare refuse with the usage line of the command, and never runs the run', async function() {
+        const { refused } = await runMade(['check', '-e', 'Production', '-w', 'nobody'], function(exitWithError) {
+            return workerCommandFamily(noOperation)(
+                { description: 'check', arguments: familyCheckArguments, run: unreachableRun },
+                exitWithError,
+            );
+        });
+        Assert.equal(refused, [`there is no worker named nobody. ${familyCheckUsage}`]);
+    });
+
+    Test.case('refuses what the read refuses before its prepare runs', async function() {
+        const prepared: string[] = [];
+        const { refused } = await runMade(['check', '--worker', 'web'], function(exitWithError) {
+            return workerCommandFamily(function(worker) {
+                prepared.push(worker);
+            })({ description: 'check', arguments: familyCheckArguments, run: unreachableRun }, exitWithError);
+        });
+        Assert.equal(refused, [`test check needs --environment <text>. ${familyCheckUsage}`]);
+        Assert.equal(prepared, []);
+    });
+
+    Test.case('never runs its prepare for --help, whose help lists the family flags after its own', async function() {
+        const prepared: string[] = [];
+        const { printed } = await runMade(['check', '--help'], function(exitWithError) {
+            return workerCommandFamily(function(worker) {
+                prepared.push(worker);
+            })({ description: 'check', arguments: familyCheckArguments, run: unreachableRun }, exitWithError);
+        });
+        Assert.equal(printed, [
+            '',
+            'check: check',
+            [
+                familyCheckUsage,
+                '',
+                '  <name>                         the worker, named here',
+                '  -e, --environment <text>       the environment',
+                '  -w, --worker <name>            the worker',
+                '      --workers-folder <path>    where workers live (workers when left out)',
+            ].join('\n'),
+            '',
+        ]);
+        Assert.equal(prepared, []);
+    });
+
+    Test.case('throws as a command is made that declares a flag its family already takes', function() {
+        Assert.throws(
+            function() {
+                workerCommandFamily(noOperation)({
+                    description: 'check',
+                    arguments: {
+                        subject: 'test check',
+                        flags: [{ name: 'worker', help: 'the worker, again', takes: 'Text' }],
+                    },
+                    run: unreachableRun,
+                });
+            },
+            { message: /test check declares --worker, which its family already takes/u },
+        );
+        Assert.throws(
+            function() {
+                workerCommandFamily(noOperation)({
+                    description: 'check',
+                    arguments: {
+                        subject: 'test check',
+                        flags: [{ name: 'wide', shortName: 'w', help: 'wider', takes: 'Nothing' }],
+                    },
+                    run: unreachableRun,
+                });
+            },
+            { message: /test check declares -w twice/u },
+        );
     });
 });
 
