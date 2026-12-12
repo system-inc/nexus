@@ -9,6 +9,7 @@ import {
     dateIso8601,
     dateTimeAtTime,
     dateTimeIso8601,
+    dateToISOStringWithTimezone,
     formatDate,
     formatDateLong,
     formatDateMonth,
@@ -17,6 +18,7 @@ import {
     formatDateTimestamp,
     getContextualDay,
     timeDuration,
+    timeDurationInWords,
     timeFromNowCasual,
     timeOnly,
 } from '@nexus/source/time/FormatTime';
@@ -506,6 +508,40 @@ Test.group('timeDuration', function() {
     });
 });
 
+Test.group('timeDurationInWords', function() {
+    Test.case('reads less than a minute under one', function() {
+        Assert.equal(timeDurationInWords(0), 'less than a minute');
+        Assert.equal(timeDurationInWords(30 * 1000), 'less than a minute');
+        Assert.equal(timeDurationInWords(minute * 1000 - 1), 'less than a minute');
+    });
+
+    Test.table(
+        'names each unit that is not zero, largest first',
+        [
+            { name: 'one minute', seconds: minute, words: '1 minutes' },
+            { name: 'fifty nine minutes', seconds: 59 * minute, words: '59 minutes' },
+            { name: 'one hour', seconds: hour, words: '1 hours' },
+            { name: 'two hours and two minutes', seconds: 2 * hour + 2 * minute, words: '2 hours, 2 minutes' },
+            { name: 'one day', seconds: day, words: '1 days' },
+            { name: 'a day and an hour', seconds: day + hour, words: '1 days, 1 hours' },
+            { name: 'a day, an hour and a minute', seconds: day + hour + minute, words: '1 days, 1 hours, 1 minutes' },
+            { name: 'two days and a minute', seconds: 2 * day + minute, words: '2 days, 1 minutes' },
+            {
+                name: 'seven days, two hours and thirty minutes',
+                seconds: 7 * day + 2 * hour + 30 * minute,
+                words: '7 days, 2 hours, 30 minutes',
+            },
+        ],
+        function(testContext, row) {
+            Assert.equal(timeDurationInWords(row.seconds * 1000), row.words);
+        },
+    );
+
+    Test.case('floors partial units', function() {
+        Assert.equal(timeDurationInWords(2 * day * 1000 - 1), '1 days, 23 hours, 59 minutes');
+    });
+});
+
 // 20:00 UTC on the 15th is already the morning of the 16th in Tokyo.
 const evening = new Date('2025-01-15T20:00:00Z');
 
@@ -592,4 +628,53 @@ Test.group('getContextualDay', function() {
             Assert.equal(timeFromNowCasual(lateEvening, 'America/Denver'), 'tomorrow');
         });
     });
+});
+
+Test.group('dateToISOStringWithTimezone', function() {
+    Test.case('writes the zone in effect, UTC in the test environment, with its offset', function() {
+        Assert.equal(
+            dateToISOStringWithTimezone(new Date('2023-06-15T14:30:45.123Z')),
+            '2023-06-15T14:30:45.123+00:00',
+        );
+    });
+
+    Test.case('writes the wall clock and offset of a zone in effect other than UTC', function() {
+        runWithTimeZone(timeZoneFixedAdapter('America/Denver'), function() {
+            Assert.equal(
+                dateToISOStringWithTimezone(new Date('2023-01-05T09:05:05.005Z')),
+                '2023-01-05T02:05:05.005-07:00',
+            );
+            Assert.equal(
+                dateToISOStringWithTimezone(new Date('2023-06-15T03:00:00.000Z')),
+                '2023-06-14T21:00:00.000-06:00',
+            );
+        });
+    });
+
+    Test.case('writes the zone named over the zone in effect, a half-hour offset whole', function() {
+        runWithTimeZone(timeZoneFixedAdapter('America/Denver'), function() {
+            Assert.equal(
+                dateToISOStringWithTimezone(new Date('2023-12-31T23:59:59.999Z'), 'Asia/Kolkata'),
+                '2024-01-01T05:29:59.999+05:30',
+            );
+            Assert.equal(
+                dateToISOStringWithTimezone(new Date('2023-01-01T12:00:00.050Z'), 'America/St_Johns'),
+                '2023-01-01T08:30:00.050-03:30',
+            );
+        });
+    });
+
+    Test.table(
+        'pads milliseconds to three digits',
+        [
+            { name: 'none', milliseconds: '000' },
+            { name: 'five', milliseconds: '005' },
+            { name: 'fifty', milliseconds: '050' },
+            { name: 'nine hundred ninety nine', milliseconds: '999' },
+        ],
+        function(testContext, row) {
+            const date = new Date(`2023-01-01T12:00:00.${row.milliseconds}Z`);
+            Assert.equal(dateToISOStringWithTimezone(date, 'UTC'), `2023-01-01T12:00:00.${row.milliseconds}+00:00`);
+        },
+    );
 });

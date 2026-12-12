@@ -121,6 +121,60 @@ Test.group('TimeZone', function() {
         });
     });
 
+    Test.case('answers the wall-clock time a moment shows in each zone', function() {
+        const moment = new Date('2025-01-15T03:04:05.006Z');
+        Assert.equal(TimeZone.wallClock(moment, 'UTC'), {
+            year: 2025,
+            month: 1,
+            day: 15,
+            hours: 3,
+            minutes: 4,
+            seconds: 5,
+            milliseconds: 6,
+        });
+        Assert.equal(TimeZone.wallClock(moment, 'America/Denver'), {
+            year: 2025,
+            month: 1,
+            day: 14,
+            hours: 20,
+            minutes: 4,
+            seconds: 5,
+            milliseconds: 6,
+        });
+        Assert.equal(TimeZone.wallClock(moment, 'Asia/Kolkata').hours, 8);
+        Assert.equal(TimeZone.wallClock(moment, 'Asia/Kolkata').minutes, 34);
+        Assert.throws(
+            function() {
+                TimeZone.wallClock(new Date(Number.NaN), 'UTC');
+            },
+            { name: 'RangeError', message: /takes a valid Date/u },
+        );
+    });
+
+    Test.case('answers the moment a wall-clock time shows, back where wallClock read it', function() {
+        const moment = new Date('2025-07-15T21:30:00.000Z');
+        for(const timeZone of ['UTC', 'America/Denver', 'Asia/Kolkata', 'Australia/Lord_Howe', 'Pacific/Kiritimati']) {
+            Assert.equal(
+                TimeZone.momentFromWallClock(TimeZone.wallClock(moment, timeZone), timeZone),
+                moment,
+                timeZone,
+            );
+        }
+    });
+
+    Test.case('moves a wall-clock time daylight saving skips forward, and takes a repeated one early', function() {
+        const wall = { year: 2026, month: 3, day: 8, hours: 2, minutes: 30, seconds: 0, milliseconds: 0 };
+        // Denver skips 02:00 to 03:00 MST on March 8 2026, so 02:30 is read as 03:30 MDT.
+        Assert.equal(TimeZone.momentFromWallClock(wall, 'America/Denver').toISOString(), '2026-03-08T09:30:00.000Z');
+        // Denver repeats 01:00 to 02:00 on November 1 2026, so 01:30 is the first, in MDT.
+        Assert.equal(
+            TimeZone.momentFromWallClock({ ...wall, month: 11, day: 1, hours: 1 }, 'America/Denver').toISOString(),
+            '2026-11-01T07:30:00.000Z',
+        );
+        // A year below 100 stays itself.
+        Assert.equal(TimeZone.momentFromWallClock({ ...wall, year: 4 }, 'UTC').getUTCFullYear(), 4);
+    });
+
     Test.case('names a zone as a person reads it', function() {
         Assert.equal(TimeZone.cityName('America/New_York'), 'New York');
         Assert.equal(TimeZone.cityName('UTC'), 'UTC');

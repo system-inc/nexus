@@ -25,7 +25,7 @@ if(entered === undefined) {
     enterEnvironment(TestEnvironment);
     /*
      * The TimeZone capability already answers UTC here, but code that reads the host's zone without it still runs in
-     * tests: Date's local getters and setters in TimeMath, DueDate, TimeSeriesProcessors and a project's own date
+     * tests: Date's local getters and setters in DueDate and a project's own date
      * arithmetic, and Intl formatting handed no zone. Node reads TZ again each time it is set, so every date made
      * after this is in the zone a test runs in.
      */

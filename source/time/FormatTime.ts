@@ -19,6 +19,7 @@ import { encodeJson } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 import { parseUtcTimestamp } from '@nexus/source/time/ParseTime';
 import type { TimeFormatType } from '@nexus/source/time/TimeFormatType';
+import { MillisecondsPerDay, MillisecondsPerHour, MillisecondsPerMinute } from '@nexus/source/time/TimeUnits';
 import type { TimeZoneCalendarDateInterface } from '@nexus/source/time/TimeZone';
 import { TimeZone } from '@nexus/source/time/TimeZone';
 
@@ -522,6 +523,34 @@ export function timeDuration(milliseconds: number): string {
 }
 
 /**
+ * A duration in words, days, hours and minutes, each left out when it is zero, and "less than a minute" under one.
+ * Each unit is a 24-hour day, a 60-minute hour and a 60-second minute, floored.
+ *
+ * @example
+ * timeDurationInWords(90060000) // Returns: "1 days, 1 hours, 1 minutes"
+ * timeDurationInWords(30000)    // Returns: "less than a minute"
+ */
+export function timeDurationInWords(milliseconds: number): string {
+    if(milliseconds < MillisecondsPerMinute) {
+        return 'less than a minute';
+    }
+    const words: string[] = [];
+    let remainingMilliseconds = milliseconds;
+    if(remainingMilliseconds >= MillisecondsPerDay) {
+        words.push(`${Math.floor(remainingMilliseconds / MillisecondsPerDay)} days`);
+        remainingMilliseconds %= MillisecondsPerDay;
+    }
+    if(remainingMilliseconds >= MillisecondsPerHour) {
+        words.push(`${Math.floor(remainingMilliseconds / MillisecondsPerHour)} hours`);
+        remainingMilliseconds %= MillisecondsPerHour;
+    }
+    if(remainingMilliseconds >= MillisecondsPerMinute) {
+        words.push(`${Math.floor(remainingMilliseconds / MillisecondsPerMinute)} minutes`);
+    }
+    return words.join(', ');
+}
+
+/**
  * Formats a duration with auto-scaled units. Sub-second results stay in milliseconds, sub-minute
  * results render as decimal seconds, and longer results split into hours, minutes, and seconds.
  *
@@ -896,4 +925,26 @@ export function formatDateVersion(date: Date): string {
         .replace('T', '-')
         .replace(/[:]/g, '-')
         .replace(/\.\d{3}Z$/, '');
+}
+
+/**
+ * A date as ISO 8601 text on `timeZone`'s wall clock, the zone in effect unless named, with that zone's offset then,
+ * so the text names the same moment toISOString does while reading as the reader's own time.
+ *
+ * @example
+ * dateToISOStringWithTimezone(new Date('2023-10-01T10:00:00Z'), 'Europe/Berlin')
+ * // Returns: "2023-10-01T12:00:00.000+02:00"
+ */
+export function dateToISOStringWithTimezone(date: Date, timeZone: string = TimeZone.current()): string {
+    const wall = TimeZone.wallClock(date, timeZone);
+    const offsetInMinutes = TimeZone.offsetInMinutes(timeZone, date);
+    const padded = function(value: number, length = 2): string {
+        return String(value).padStart(length, '0');
+    };
+    const date8601 = `${String(wall.year)}-${padded(wall.month)}-${padded(wall.day)}`;
+    const time8601 = `${padded(wall.hours)}:${padded(wall.minutes)}:${padded(wall.seconds)}.${padded(wall.milliseconds, 3)}`;
+    const offset8601 = `${offsetInMinutes < 0 ? '-' : '+'}${padded(Math.floor(Math.abs(offsetInMinutes) / 60))}:${padded(
+        Math.abs(offsetInMinutes) % 60,
+    )}`;
+    return `${date8601}T${time8601}${offset8601}`;
 }

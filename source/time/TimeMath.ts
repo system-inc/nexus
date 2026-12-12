@@ -1,31 +1,206 @@
 /*
- * ================================================================================================
- * TimeMath — Native date arithmetic replacing date-fns
+ * Date arithmetic on a zone's calendar: the start and end of a minute, hour, day, week, month, quarter and year, a
+ * time of day, adding and subtracting days, weeks, months, quarters and years, and counting them between two moments.
  *
- * All functions follow immutability: they clone the input Date before mutating, so the
- * caller's original Date is never modified. Composition mirrors date-fns conventions
- * (e.g., subDays delegates to addDays with a negated count).
- * ================================================================================================
+ * Every calendar function answers in the zone in effect, TimeZone.current() (time/TimeZone.ts), unless its options name
+ * one: `{ timeZone: 'UTC' }`, or any IANA name. The zone in effect is the reader's, a command line's machine, a page's
+ * reader, a Worker's `UTC`, or the reader a server's request runs under, so a server computes its reader's day rather
+ * than its own. A date that must not move with whoever computes it, a billing date or a storage key, names its zone.
+ * Milliseconds, minutes and hours are as long in every zone, so adding them and counting seconds, minutes and hours
+ * between two moments take no zone.
+ *
+ * The arithmetic runs on the zone's wall clock: a moment is read as the wall-clock time it shows in the zone, that is
+ * moved, and the moved wall-clock time is read back as a moment. `UTC` has no daylight saving time and skips the
+ * reading, with no Intl work at all. Reading a wall-clock time back is where daylight saving time decides, and it
+ * resolves as Temporal's 'compatible' does (TimeZone.momentFromWallClock):
+ * - A wall time the change skips moves forward past the gap, by as long as it was into it: 02:30 on the March night
+ *   Denver springs forward is 03:30 daylight time.
+ * - A wall time the change repeats is the earlier of its two moments: 01:30 on the November night Denver falls back is
+ *   01:30 daylight time, an hour before 01:30 standard time.
+ * The start and end of a minute and of an hour keep the offset the moment had wherever it still holds, as Temporal's
+ * round does, so the start of the second 01:00 hour of a night that falls back is that hour's start, not the first's.
+ * The end of a day, week, month, quarter or year is the millisecond before the next one starts, so a day of 23 or 25
+ * hours ends where it does.
+ *
+ * Each function returns a new Date and leaves its input alone. A calendar function refuses an invalid Date and an
+ * amount that isn't a whole number, by throwing a RangeError, since both are a caller's defect: setUTCDate would
+ * quietly drop the half of 1.5 days and carry an invalid Date through as one, and on a money path a quiet wrong date is
+ * worse than a loud one.
  */
 
 // Dependencies - Nexus
 import { Clock } from '@nexus/source/time/Clock';
+import {
+    MillisecondsPerDay,
+    MillisecondsPerHour,
+    MillisecondsPerMinute,
+    MillisecondsPerSecond,
+} from '@nexus/source/time/TimeUnits';
+import { TimeZone } from '@nexus/source/time/TimeZone';
 
 // ================================================================================================
-// Constants
+// Types
 // ================================================================================================
 
-const millisecondsInSecond = 1000;
-const millisecondsInMinute = 60 * millisecondsInSecond;
-const millisecondsInHour = 60 * millisecondsInMinute;
+// Which zone's calendar a calendar function answers in.
+export interface TimeMathOptionsInterface {
+    // The IANA name of the zone, 'UTC' or 'America/Denver'. Absent is the zone in effect, TimeZone.current().
+    readonly timeZone?: string;
+}
+
+// Which zone's calendar a week is in, and the day it starts on.
+export interface TimeMathWeekOptionsInterface extends TimeMathOptionsInterface {
+    // The weekday a week starts on, 0 for Sunday through 6 for Saturday. Absent is 0; an ISO week starts on 1, Monday.
+    readonly weekStartsOn?: number;
+}
+
+/*
+ * What adding months does when the month it lands in is too short for the day, as January 31 plus one month:
+ * - 'UseLastDay' lands on the month's last day, February 28, or 29 in a leap year.
+ * - 'RollOver' carries the extra days into the next month, March 3, or March 2 in a leap year, as setMonth does.
+ */
+export type TimeMathMissingDayType = 'UseLastDay' | 'RollOver';
+
+// Which zone's calendar months are added on, and what a month too short for the day does.
+export interface TimeMathMonthsOptionsInterface extends TimeMathOptionsInterface {
+    // Absent is 'UseLastDay', so a monthly date never skips the month it was meant for.
+    readonly whenDayIsMissing?: TimeMathMissingDayType;
+}
+
+// A time of day on a wall clock, the parts left out read as zero.
+export interface TimeMathTimeOfDayInterface {
+    readonly hours: number;
+    readonly minutes?: number;
+    readonly seconds?: number;
+    readonly milliseconds?: number;
+}
 
 // ================================================================================================
 // Internal Helpers
 // ================================================================================================
 
-// Creates a new Date from the input without mutating the original.
-function cloneDate(date: Date): Date {
-    return new Date(date.getTime());
+// The zone options name, or the zone in effect, asked only when options name none.
+function zoneOf(options: TimeMathOptionsInterface | undefined): string {
+    return options?.timeZone ?? TimeZone.current();
+}
+
+// Throws when date holds no moment, naming the function the caller asked.
+function assertValidDate(functionName: string, date: Date): void {
+    if(Number.isNaN(date.getTime())) {
+        throw new RangeError(`${functionName} takes a valid Date, and was handed an invalid one`);
+    }
+}
+
+// Throws when amount isn't a whole number, naming the function the caller asked.
+function assertWholeAmount(functionName: string, amount: number): void {
+    if(!Number.isSafeInteger(amount)) {
+        throw new RangeError(`${functionName} takes a whole number amount, and was handed ${String(amount)}`);
+    }
+}
+
+// Throws when value isn't a whole number from 0 to maximum, naming the function and the part of the time it is.
+function assertTimePart(functionName: string, partName: string, value: number, maximum: number): void {
+    if(!Number.isInteger(value) || value < 0 || value > maximum) {
+        throw new RangeError(
+            `${functionName} takes ${partName} as a whole number from 0 to ${String(maximum)}, and was handed ${String(
+                value,
+            )}`,
+        );
+    }
+}
+
+/*
+ * The wall-clock time date shows in timeZone, as a Date whose `UTC` fields are the wall clock's, so the arithmetic is
+ * Date's own `UTC` setters and getters, which read no machine's zone.
+ */
+function wallOf(functionName: string, date: Date, timeZone: string): Date {
+    assertValidDate(functionName, date);
+    return new Date(date.getTime() + TimeZone.offsetInMinutes(timeZone, date) * MillisecondsPerMinute);
+}
+
+// The moment timeZone's clocks show the wall-clock time wall holds, resolved as the header says.
+function momentOf(wall: Date, timeZone: string): Date {
+    if(timeZone === 'UTC') {
+        return new Date(wall.getTime());
+    }
+    return TimeZone.momentFromWallClock(
+        {
+            year: wall.getUTCFullYear(),
+            month: wall.getUTCMonth() + 1,
+            day: wall.getUTCDate(),
+            hours: wall.getUTCHours(),
+            minutes: wall.getUTCMinutes(),
+            seconds: wall.getUTCSeconds(),
+            milliseconds: wall.getUTCMilliseconds(),
+        },
+        timeZone,
+    );
+}
+
+// Moves a copy of date's wall clock in the zone options name with move, and answers the moment the moved one shows.
+function onWallClock(
+    functionName: string,
+    date: Date,
+    options: TimeMathOptionsInterface | undefined,
+    move: (wall: Date) => void,
+): Date {
+    const timeZone = zoneOf(options);
+    const wall = wallOf(functionName, date, timeZone);
+    move(wall);
+    return momentOf(wall, timeZone);
+}
+
+// As onWallClock, keeping the offset date had wherever the moved wall clock still shows it, as Temporal's round does.
+function onWallClockKeepingOffset(
+    functionName: string,
+    date: Date,
+    options: TimeMathOptionsInterface | undefined,
+    move: (wall: Date) => void,
+): Date {
+    const timeZone = zoneOf(options);
+    const wall = wallOf(functionName, date, timeZone);
+    const offset = wall.getTime() - date.getTime();
+    move(wall);
+    const keepingOffset = new Date(wall.getTime() - offset);
+    return TimeZone.offsetInMinutes(timeZone, keepingOffset) * MillisecondsPerMinute === offset
+        ? keepingOffset
+        : momentOf(wall, timeZone);
+}
+
+// The millisecond before the moment the wall clock moved by moveToNextStart shows, the end of the span it started.
+function endBefore(
+    functionName: string,
+    date: Date,
+    options: TimeMathOptionsInterface | undefined,
+    moveToNextStart: (wall: Date) => void,
+): Date {
+    return new Date(onWallClock(functionName, date, options, moveToNextStart).getTime() - 1);
+}
+
+// The last day of the month the wall clock wall shows falls in.
+function lastDayOfWallMonth(wall: Date): number {
+    // Day 0 of the next month is the last day of this one. setUTCFullYear takes the year as it is, where Date.UTC
+    // would read a year below 100 as one in the 1900s.
+    const lastDay = new Date(0);
+    lastDay.setUTCFullYear(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0);
+    return lastDay.getUTCDate();
+}
+
+// Moves wall back to midnight starting its week, a week starting on weekStartsOn, which it checks.
+function moveToStartOfWeek(functionName: string, wall: Date, weekStartsOn: number): void {
+    if(!Number.isInteger(weekStartsOn) || weekStartsOn < 0 || weekStartsOn > 6) {
+        throw new RangeError(
+            `${functionName} takes weekStartsOn as a whole number from 0 to 6, and was handed ${String(weekStartsOn)}`,
+        );
+    }
+    wall.setUTCDate(wall.getUTCDate() - ((wall.getUTCDay() - weekStartsOn + 7) % 7));
+    wall.setUTCHours(0, 0, 0, 0);
+}
+
+// The wall-clock day wall falls on, counted from January 1 1970, so two days' counts differ by the days between. A
+// wall clock has no daylight saving time, so every one of its days is MillisecondsPerDay long.
+function wallDayNumber(wall: Date): number {
+    return Math.floor(wall.getTime() / MillisecondsPerDay);
 }
 
 // ================================================================================================
@@ -39,30 +214,37 @@ export function addMilliseconds(date: Date, amount: number): Date {
 
 // Adds the specified number of minutes to a date.
 export function addMinutes(date: Date, amount: number): Date {
-    return new Date(date.getTime() + amount * millisecondsInMinute);
+    return new Date(date.getTime() + amount * MillisecondsPerMinute);
 }
 
 // Adds the specified number of hours to a date.
 export function addHours(date: Date, amount: number): Date {
-    return new Date(date.getTime() + amount * millisecondsInHour);
+    return new Date(date.getTime() + amount * MillisecondsPerHour);
 }
 
 /**
- * Adds the specified number of days to a date.
+ * Adds amount days to date on the zone's calendar, keeping the wall-clock time of day, so a day across a daylight
+ * saving change is 23 or 25 hours. A day past a month's end carries into the next month, and past December 31 into the
+ * next year. No days answers date's own moment, even in an hour the zone repeats.
  *
- * Uses setDate rather than millisecond arithmetic to correctly handle DST transitions
- * where a day may be 23 or 25 hours.
+ * @example
+ * addDays(new Date('2025-12-31T13:00:00Z'), 1, { timeZone: 'UTC' }) // 2026-01-01T13:00:00.000Z
  */
-export function addDays(date: Date, amount: number): Date {
-    const result = cloneDate(date);
-    if(amount === 0) return result;
-    result.setDate(result.getDate() + amount);
-    return result;
+export function addDays(date: Date, amount: number, options?: TimeMathOptionsInterface): Date {
+    assertValidDate('addDays', date);
+    assertWholeAmount('addDays', amount);
+    if(amount === 0) {
+        return new Date(date.getTime());
+    }
+    return onWallClock('addDays', date, options, function(wall) {
+        wall.setUTCDate(wall.getUTCDate() + amount);
+    });
 }
 
-// Adds the specified number of weeks to a date.
-export function addWeeks(date: Date, amount: number): Date {
-    return addDays(date, amount * 7);
+// Adds amount weeks to date on the zone's calendar, seven days each.
+export function addWeeks(date: Date, amount: number, options?: TimeMathOptionsInterface): Date {
+    assertWholeAmount('addWeeks', amount);
+    return addDays(date, amount * 7, options);
 }
 
 // ================================================================================================
@@ -84,159 +266,171 @@ export function subtractHours(date: Date, amount: number): Date {
     return addHours(date, -amount);
 }
 
-// Subtracts the specified number of days from a date.
-export function subtractDays(date: Date, amount: number): Date {
-    return addDays(date, -amount);
+// Subtracts amount days from date on the zone's calendar, as addDays adds them.
+export function subtractDays(date: Date, amount: number, options?: TimeMathOptionsInterface): Date {
+    assertWholeAmount('subtractDays', amount);
+    return addDays(date, -amount, options);
 }
 
-// Subtracts the specified number of weeks from a date.
-export function subtractWeeks(date: Date, amount: number): Date {
-    return addWeeks(date, -amount);
+// Subtracts amount weeks from date on the zone's calendar, as addWeeks adds them.
+export function subtractWeeks(date: Date, amount: number, options?: TimeMathOptionsInterface): Date {
+    assertWholeAmount('subtractWeeks', amount);
+    return addWeeks(date, -amount, options);
 }
 
 // ================================================================================================
 // Start Of
 // ================================================================================================
 
-// Returns the start of the minute for the given date (sets seconds and milliseconds to 0).
-export function startOfMinute(date: Date): Date {
-    const result = cloneDate(date);
-    result.setSeconds(0, 0);
-    return result;
+// The start of the minute date falls in, its seconds and milliseconds zero on the zone's wall clock.
+export function startOfMinute(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClockKeepingOffset('startOfMinute', date, options, function(wall) {
+        wall.setUTCSeconds(0, 0);
+    });
 }
 
-// Returns the start of the hour for the given date (sets minutes, seconds, and milliseconds to 0).
-export function startOfHour(date: Date): Date {
-    const result = cloneDate(date);
-    result.setMinutes(0, 0, 0);
-    return result;
-}
-
-// Returns the start of the day for the given date (midnight: 00:00:00.000).
-export function startOfDay(date: Date): Date {
-    const result = cloneDate(date);
-    result.setHours(0, 0, 0, 0);
-    return result;
+// The start of the hour date falls in, its minutes, seconds and milliseconds zero on the zone's wall clock.
+export function startOfHour(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClockKeepingOffset('startOfHour', date, options, function(wall) {
+        wall.setUTCMinutes(0, 0, 0);
+    });
 }
 
 /**
- * Returns the start of the week for the given date.
+ * The first moment of the day date falls on in the zone, its midnight, or the first moment after where a daylight
+ * saving change skips midnight.
  *
- * @param weekStartsOn - The day the week starts on (0 = Sunday, 1 = Monday, etc.). Defaults to 0 (Sunday).
+ * @example
+ * startOfDay(new Date('2025-01-15T03:00:00Z'), { timeZone: 'America/Denver' }) // 2025-01-14T07:00:00.000Z
  */
-export function startOfWeek(date: Date, weekStartsOn = 0): Date {
-    const result = cloneDate(date);
-    const day = result.getDay();
-    const difference = (day < weekStartsOn ? 7 : 0) + day - weekStartsOn;
-    result.setDate(result.getDate() - difference);
-    result.setHours(0, 0, 0, 0);
-    return result;
+export function startOfDay(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClock('startOfDay', date, options, function(wall) {
+        wall.setUTCHours(0, 0, 0, 0);
+    });
 }
 
-// Returns the start of the month for the given date (1st of the month at midnight).
-export function startOfMonth(date: Date): Date {
-    const result = cloneDate(date);
-    result.setDate(1);
-    result.setHours(0, 0, 0, 0);
-    return result;
+// The first moment of the week date falls in on the zone's calendar, a week starting on options.weekStartsOn, Sunday
+// unless named.
+export function startOfWeek(date: Date, options?: TimeMathWeekOptionsInterface): Date {
+    return onWallClock('startOfWeek', date, options, function(wall) {
+        moveToStartOfWeek('startOfWeek', wall, options?.weekStartsOn ?? 0);
+    });
+}
+
+// The first moment of the month date falls in on the zone's calendar.
+export function startOfMonth(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClock('startOfMonth', date, options, function(wall) {
+        wall.setUTCDate(1);
+        wall.setUTCHours(0, 0, 0, 0);
+    });
+}
+
+// The first moment of the quarter date falls in on the zone's calendar, quarters starting in January, April, July and
+// October.
+export function startOfQuarter(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClock('startOfQuarter', date, options, function(wall) {
+        wall.setUTCMonth(wall.getUTCMonth() - (wall.getUTCMonth() % 3), 1);
+        wall.setUTCHours(0, 0, 0, 0);
+    });
+}
+
+// The first moment of the year date falls in on the zone's calendar, January 1.
+export function startOfYear(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClock('startOfYear', date, options, function(wall) {
+        wall.setUTCMonth(0, 1);
+        wall.setUTCHours(0, 0, 0, 0);
+    });
+}
+
+// The first moment of today in the zone, today as the clock in effect reads it.
+export function startOfToday(options?: TimeMathOptionsInterface): Date {
+    return startOfDay(Clock.nowAsDate(), options);
 }
 
 /**
- * Returns the start of the quarter for the given date.
- *
- * Quarters: Jan-Mar, Apr-Jun, Jul-Sep, Oct-Dec.
+ * The moment on date's day in the zone at timeOfDay on its wall clock, the parts left out read as zero, so
+ * `atTimeOfDay(date, { hours: 13 }, { timeZone: 'UTC' })` is 13:00:00.000 `UTC` that day. The day stays the one date
+ * falls on. A part out of range is a caller's defect and throws, where setHours would move to another day.
  */
-export function startOfQuarter(date: Date): Date {
-    const result = cloneDate(date);
-    const quarterStartMonth = result.getMonth() - (result.getMonth() % 3);
-    result.setMonth(quarterStartMonth, 1);
-    result.setHours(0, 0, 0, 0);
-    return result;
-}
-
-// Returns the start of the year for the given date (January 1st at midnight).
-export function startOfYear(date: Date): Date {
-    const result = cloneDate(date);
-    result.setFullYear(result.getFullYear(), 0, 1);
-    result.setHours(0, 0, 0, 0);
-    return result;
-}
-
-// Returns the start of today (midnight of the current day), today as the clock in effect reads it.
-export function startOfToday(): Date {
-    return startOfDay(Clock.nowAsDate());
+export function atTimeOfDay(
+    date: Date,
+    timeOfDay: TimeMathTimeOfDayInterface,
+    options?: TimeMathOptionsInterface,
+): Date {
+    const minutes = timeOfDay.minutes ?? 0;
+    const seconds = timeOfDay.seconds ?? 0;
+    const milliseconds = timeOfDay.milliseconds ?? 0;
+    assertTimePart('atTimeOfDay', 'hours', timeOfDay.hours, 23);
+    assertTimePart('atTimeOfDay', 'minutes', minutes, 59);
+    assertTimePart('atTimeOfDay', 'seconds', seconds, 59);
+    assertTimePart('atTimeOfDay', 'milliseconds', milliseconds, 999);
+    return onWallClock('atTimeOfDay', date, options, function(wall) {
+        wall.setUTCHours(timeOfDay.hours, minutes, seconds, milliseconds);
+    });
 }
 
 // ================================================================================================
 // End Of
 // ================================================================================================
 
-// Returns the end of the minute for the given date (sets seconds to 59 and milliseconds to 999).
-export function endOfMinute(date: Date): Date {
-    const result = cloneDate(date);
-    result.setSeconds(59, 999);
-    return result;
+// The last millisecond of the minute date falls in, its seconds 59 and milliseconds 999 on the zone's wall clock.
+export function endOfMinute(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClockKeepingOffset('endOfMinute', date, options, function(wall) {
+        wall.setUTCSeconds(59, 999);
+    });
 }
 
-// Returns the end of the hour for the given date (sets minutes to 59, seconds to 59, ms to 999).
-export function endOfHour(date: Date): Date {
-    const result = cloneDate(date);
-    result.setMinutes(59, 59, 999);
-    return result;
+// The last millisecond of the hour date falls in, at 59:59.999 past it on the zone's wall clock.
+export function endOfHour(date: Date, options?: TimeMathOptionsInterface): Date {
+    return onWallClockKeepingOffset('endOfHour', date, options, function(wall) {
+        wall.setUTCMinutes(59, 59, 999);
+    });
 }
 
-// Returns the end of the day for the given date (23:59:59.999).
-export function endOfDay(date: Date): Date {
-    const result = cloneDate(date);
-    result.setHours(23, 59, 59, 999);
-    return result;
+// The last millisecond of the day date falls on in the zone, the one before the next day starts.
+export function endOfDay(date: Date, options?: TimeMathOptionsInterface): Date {
+    return endBefore('endOfDay', date, options, function(wall) {
+        wall.setUTCHours(0, 0, 0, 0);
+        wall.setUTCDate(wall.getUTCDate() + 1);
+    });
 }
 
-/**
- * Returns the end of the week for the given date.
- *
- * @param weekStartsOn - The day the week starts on (0 = Sunday, 1 = Monday, etc.). Defaults to 0 (Sunday).
- */
-export function endOfWeek(date: Date, weekStartsOn = 0): Date {
-    const result = cloneDate(date);
-    const day = result.getDay();
-    const difference = (day < weekStartsOn ? -7 : 0) + 6 - (day - weekStartsOn);
-    result.setDate(result.getDate() + difference);
-    result.setHours(23, 59, 59, 999);
-    return result;
+// The last millisecond of the week date falls in on the zone's calendar, a week starting on options.weekStartsOn,
+// Sunday unless named.
+export function endOfWeek(date: Date, options?: TimeMathWeekOptionsInterface): Date {
+    return endBefore('endOfWeek', date, options, function(wall) {
+        moveToStartOfWeek('endOfWeek', wall, options?.weekStartsOn ?? 0);
+        wall.setUTCDate(wall.getUTCDate() + 7);
+    });
 }
 
-// Returns the end of the month for the given date (last day of the month at 23:59:59.999).
-export function endOfMonth(date: Date): Date {
-    const result = cloneDate(date);
-    // Setting day 0 of the next month gives the last day of the current month
-    result.setFullYear(result.getFullYear(), result.getMonth() + 1, 0);
-    result.setHours(23, 59, 59, 999);
-    return result;
+// The last millisecond of the month date falls in on the zone's calendar.
+export function endOfMonth(date: Date, options?: TimeMathOptionsInterface): Date {
+    return endBefore('endOfMonth', date, options, function(wall) {
+        wall.setUTCMonth(wall.getUTCMonth() + 1, 1);
+        wall.setUTCHours(0, 0, 0, 0);
+    });
 }
 
-// Returns the end of the quarter for the given date.
-export function endOfQuarter(date: Date): Date {
-    const result = cloneDate(date);
-    const quarterEndMonth = result.getMonth() - (result.getMonth() % 3) + 3;
-    // Day 0 of the month after the quarter = last day of the quarter
-    result.setMonth(quarterEndMonth, 0);
-    result.setHours(23, 59, 59, 999);
-    return result;
+// The last millisecond of the quarter date falls in on the zone's calendar.
+export function endOfQuarter(date: Date, options?: TimeMathOptionsInterface): Date {
+    return endBefore('endOfQuarter', date, options, function(wall) {
+        wall.setUTCMonth(wall.getUTCMonth() - (wall.getUTCMonth() % 3) + 3, 1);
+        wall.setUTCHours(0, 0, 0, 0);
+    });
 }
 
-// Returns the end of the year for the given date (December 31st at 23:59:59.999).
-export function endOfYear(date: Date): Date {
-    const result = cloneDate(date);
-    // Day 0 of January next year = December 31st of the current year
-    result.setFullYear(result.getFullYear() + 1, 0, 0);
-    result.setHours(23, 59, 59, 999);
-    return result;
+// The last millisecond of the year date falls in on the zone's calendar, December 31 at 23:59:59.999.
+export function endOfYear(date: Date, options?: TimeMathOptionsInterface): Date {
+    return endBefore('endOfYear', date, options, function(wall) {
+        wall.setUTCFullYear(wall.getUTCFullYear() + 1, 0, 1);
+        wall.setUTCHours(0, 0, 0, 0);
+    });
 }
 
-// Returns the end of today (23:59:59.999 of the current day), today as the clock in effect reads it.
-export function endOfToday(): Date {
-    return endOfDay(Clock.nowAsDate());
+// The last millisecond of today in the zone, today as the clock in effect reads it.
+export function endOfToday(options?: TimeMathOptionsInterface): Date {
+    return endOfDay(Clock.nowAsDate(), options);
 }
 
 // ================================================================================================
@@ -245,81 +439,72 @@ export function endOfToday(): Date {
 
 // Returns the number of seconds between two dates (truncated toward zero).
 export function differenceInSeconds(laterDate: Date, earlierDate: Date): number {
-    return Math.trunc((laterDate.getTime() - earlierDate.getTime()) / millisecondsInSecond);
+    return Math.trunc((laterDate.getTime() - earlierDate.getTime()) / MillisecondsPerSecond);
 }
 
 // Returns the number of minutes between two dates (truncated toward zero).
 export function differenceInMinutes(laterDate: Date, earlierDate: Date): number {
-    return Math.trunc((laterDate.getTime() - earlierDate.getTime()) / millisecondsInMinute);
+    return Math.trunc((laterDate.getTime() - earlierDate.getTime()) / MillisecondsPerMinute);
 }
 
 // Returns the number of hours between two dates (truncated toward zero).
 export function differenceInHours(laterDate: Date, earlierDate: Date): number {
-    return Math.trunc((laterDate.getTime() - earlierDate.getTime()) / millisecondsInHour);
+    return Math.trunc((laterDate.getTime() - earlierDate.getTime()) / MillisecondsPerHour);
 }
 
 /**
- * Returns the number of calendar days between two dates.
- *
- * Uses local timezone midnight comparison to correctly handle DST transitions.
+ * The number of calendar days from earlierDate's day to laterDate's in the zone, whatever the time of day either
+ * holds: 23:59 on one day to 00:01 on the next is 1, and 00:01 to 23:59 on the same day is 0. Negative when laterDate
+ * falls on an earlier day. A day of 23 or 25 hours counts as one.
  */
-export function differenceInDays(laterDate: Date, earlierDate: Date): number {
-    // Compare local midnights to avoid DST issues
-    const laterMidnight = startOfDay(laterDate);
-    const earlierMidnight = startOfDay(earlierDate);
-
-    // Get UTC timestamps and adjust for timezone offset differences (DST may cause different offsets)
-    const laterTimestamp = laterMidnight.getTime() - laterMidnight.getTimezoneOffset() * millisecondsInMinute;
-    const earlierTimestamp = earlierMidnight.getTime() - earlierMidnight.getTimezoneOffset() * millisecondsInMinute;
-
-    return Math.round((laterTimestamp - earlierTimestamp) / (millisecondsInHour * 24));
+export function differenceInDays(laterDate: Date, earlierDate: Date, options?: TimeMathOptionsInterface): number {
+    const timeZone = zoneOf(options);
+    return (
+        wallDayNumber(wallOf('differenceInDays', laterDate, timeZone)) -
+        wallDayNumber(wallOf('differenceInDays', earlierDate, timeZone))
+    );
 }
 
-// Returns the number of full weeks between two dates (truncated toward zero).
-export function differenceInWeeks(laterDate: Date, earlierDate: Date): number {
-    return Math.trunc(differenceInDays(laterDate, earlierDate) / 7);
+// The number of whole weeks of calendar days from earlierDate's day to laterDate's in the zone, truncated toward zero.
+export function differenceInWeeks(laterDate: Date, earlierDate: Date, options?: TimeMathOptionsInterface): number {
+    return Math.trunc(differenceInDays(laterDate, earlierDate, options) / 7);
 }
 
 /**
- * Returns the number of full months between two dates.
- *
- * Accounts for month lengths: Feb 1 to Mar 1 = 1 month, Jan 31 to Feb 28 = 0 months
- * (because Feb 28 + 1 month > Mar 28 which is past Mar 1... the logic accounts for
- * whether a full month has elapsed).
+ * The number of whole months from earlierDate's day to laterDate's on the zone's calendar, reading only the dates and
+ * never the time of day: February 1 to March 1 is 1, and January 31 to February 28 is 0, since February has no 31st
+ * for a whole month to reach.
  */
-export function differenceInMonths(laterDate: Date, earlierDate: Date): number {
-    const yearDifference = laterDate.getFullYear() - earlierDate.getFullYear();
-    const monthDifference = laterDate.getMonth() - earlierDate.getMonth();
-    const dayDifference = laterDate.getDate() - earlierDate.getDate();
+export function differenceInMonths(laterDate: Date, earlierDate: Date, options?: TimeMathOptionsInterface): number {
+    const timeZone = zoneOf(options);
+    const laterWall = wallOf('differenceInMonths', laterDate, timeZone);
+    const earlierWall = wallOf('differenceInMonths', earlierDate, timeZone);
+    const months =
+        (laterWall.getUTCFullYear() - earlierWall.getUTCFullYear()) * 12 +
+        laterWall.getUTCMonth() -
+        earlierWall.getUTCMonth();
 
-    let totalMonths = yearDifference * 12 + monthDifference;
-
-    // If the day of the later date hasn't reached the day of the earlier date,
-    // we haven't completed a full month yet
-    if(dayDifference < 0) {
-        totalMonths--;
-    }
-
-    return totalMonths;
+    // A later day of the month that hasn't reached the earlier one hasn't completed the last month.
+    return laterWall.getUTCDate() < earlierWall.getUTCDate() ? months - 1 : months;
 }
 
-// Returns the number of full quarters between two dates (truncated toward zero).
-export function differenceInQuarters(laterDate: Date, earlierDate: Date): number {
-    return Math.trunc(differenceInMonths(laterDate, earlierDate) / 3);
+// The number of whole quarters from earlierDate's day to laterDate's on the zone's calendar, truncated toward zero.
+export function differenceInQuarters(laterDate: Date, earlierDate: Date, options?: TimeMathOptionsInterface): number {
+    return Math.trunc(differenceInMonths(laterDate, earlierDate, options) / 3);
 }
 
-// Returns the number of full years between two dates.
-export function differenceInYears(laterDate: Date, earlierDate: Date): number {
-    return Math.trunc(differenceInMonths(laterDate, earlierDate) / 12);
+// The number of whole years from earlierDate's day to laterDate's on the zone's calendar, truncated toward zero.
+export function differenceInYears(laterDate: Date, earlierDate: Date, options?: TimeMathOptionsInterface): number {
+    return Math.trunc(differenceInMonths(laterDate, earlierDate, options) / 12);
 }
 
 // ================================================================================================
 // Comparison
 // ================================================================================================
 
-// Returns true if both dates fall on the same calendar day (same year, month, and day).
-export function isSameDay(dateLeft: Date, dateRight: Date): boolean {
-    return startOfDay(dateLeft).getTime() === startOfDay(dateRight).getTime();
+// Whether both moments fall on the same calendar day in the zone.
+export function isSameDay(dateLeft: Date, dateRight: Date, options?: TimeMathOptionsInterface): boolean {
+    return differenceInDays(dateLeft, dateRight, options) === 0;
 }
 
 // ================================================================================================
@@ -327,14 +512,12 @@ export function isSameDay(dateLeft: Date, dateRight: Date): boolean {
 // ================================================================================================
 
 /**
- * Returns the ISO week number (1-53) for the given date.
- *
- * Uses the ISO 8601 week-numbering convention: weeks start on Monday, and the first
- * week of the year is the one that contains January 4th.
+ * The ISO week number, 1 to 53, of the day date falls on in the zone. An ISO week starts on Monday, and the first week
+ * of a year is the one holding its January 4.
  */
-export function getWeek(date: Date): number {
-    // ISO weeks start on Monday (weekStartsOn = 1)
-    const weekStart = startOfWeek(date, 1);
+export function getWeek(date: Date, options?: TimeMathOptionsInterface): number {
+    const weekStart = wallOf('getWeek', date, zoneOf(options));
+    moveToStartOfWeek('getWeek', weekStart, 1);
 
     /*
      * The ISO week year is the year containing the week's Thursday, which is not always the
@@ -347,83 +530,92 @@ export function getWeek(date: Date): number {
      * week that is really the first of the incoming one.
      */
     const thursdayOfWeek = new Date(weekStart.getTime());
-    thursdayOfWeek.setDate(thursdayOfWeek.getDate() + 3);
-    const year = thursdayOfWeek.getFullYear();
+    thursdayOfWeek.setUTCDate(thursdayOfWeek.getUTCDate() + 3);
 
     // January 4th is always in week 1 of the ISO year
-    const january4th = new Date(year, 0, 4);
-    const startOfWeek1 = startOfWeek(january4th, 1);
+    const startOfWeekOne = new Date(0);
+    startOfWeekOne.setUTCFullYear(thursdayOfWeek.getUTCFullYear(), 0, 4);
+    moveToStartOfWeek('getWeek', startOfWeekOne, 1);
 
-    const diffInDays = Math.round((weekStart.getTime() - startOfWeek1.getTime()) / (millisecondsInHour * 24));
-    return Math.floor(diffInDays / 7) + 1;
+    return (wallDayNumber(weekStart) - wallDayNumber(startOfWeekOne)) / 7 + 1;
 }
 
 // ================================================================================================
 // Month Utilities
 // ================================================================================================
 
-// Returns the last day of the month for the given date (28, 29, 30, or 31).
-export function getLastDayOfMonth(date: Date): number {
-    // Day 0 of the next month = last day of the current month
-    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+// The last day of the month date falls in on the zone's calendar: 28, 29, 30 or 31.
+export function getLastDayOfMonth(date: Date, options?: TimeMathOptionsInterface): number {
+    return lastDayOfWallMonth(wallOf('getLastDayOfMonth', date, zoneOf(options)));
+}
+
+// Whether date falls on the last day of its month on the zone's calendar.
+export function isLastDayOfMonth(date: Date, options?: TimeMathOptionsInterface): boolean {
+    const wall = wallOf('isLastDayOfMonth', date, zoneOf(options));
+    return wall.getUTCDate() === lastDayOfWallMonth(wall);
 }
 
 /**
- * Adds the specified number of months to a date.
+ * Adds amount months to date on the zone's calendar, keeping the day of the month and the wall-clock time of day. When
+ * the month it lands in is too short for the day, options.whenDayIsMissing decides (see TimeMathMissingDayType):
+ * 'UseLastDay', the default, gives January 31 plus one month as February 28; 'RollOver' gives March 3.
  *
- * Handles month overflow: adding 1 month to Jan 31 yields Feb 28 (or 29 in a leap year)
- * rather than overflowing into March.
+ * 'UseLastDay' is the default because a monthly date that rolls over skips a month: billing on the 31st, January's
+ * next date would fall in March and February would never be billed. Add from the first date each time rather than
+ * from the last answer, since the last day sticks: January 31 plus one month is February 28, and February 28 plus one
+ * month is March 28, where January 31 plus two months is March 31.
+ *
+ * @example
+ * addMonths(new Date('2026-01-31T13:00:00Z'), 1, { timeZone: 'UTC' }) // 2026-02-28T13:00:00.000Z
  */
-export function addMonths(date: Date, amount: number): Date {
-    const result = cloneDate(date);
-    if(amount === 0) return result;
-
-    const dayOfMonth = result.getDate();
-
-    // Set to the first of the month to avoid overflow during setMonth
-    result.setDate(1);
-    result.setMonth(result.getMonth() + amount);
-
-    // Determine the last day of the target month
-    const lastDayOfTargetMonth = getLastDayOfMonth(result);
-
-    // Clamp to the last day of the target month if the original day exceeds it
-    result.setDate(Math.min(dayOfMonth, lastDayOfTargetMonth));
-
-    return result;
+export function addMonths(date: Date, amount: number, options?: TimeMathMonthsOptionsInterface): Date {
+    assertValidDate('addMonths', date);
+    assertWholeAmount('addMonths', amount);
+    if(amount === 0) {
+        return new Date(date.getTime());
+    }
+    return onWallClock('addMonths', date, options, function(wall) {
+        if(options?.whenDayIsMissing === 'RollOver') {
+            wall.setUTCMonth(wall.getUTCMonth() + amount);
+            return;
+        }
+        // Move from the first of the month so setUTCMonth can't roll over, then put back the day, or the month's last.
+        const dayOfMonth = wall.getUTCDate();
+        wall.setUTCDate(1);
+        wall.setUTCMonth(wall.getUTCMonth() + amount);
+        wall.setUTCDate(Math.min(dayOfMonth, lastDayOfWallMonth(wall)));
+    });
 }
 
-// Adds the specified number of quarters (3-month periods) to a date.
-export function addQuarters(date: Date, amount: number): Date {
-    return addMonths(date, amount * 3);
+// Adds amount quarters to date on the zone's calendar, as three months each.
+export function addQuarters(date: Date, amount: number, options?: TimeMathMonthsOptionsInterface): Date {
+    assertWholeAmount('addQuarters', amount);
+    return addMonths(date, amount * 3, options);
 }
 
 /**
- * Adds the specified number of years to a date.
- *
- * Delegates to addMonths to correctly handle Feb 29 in leap years — adding 1 year
- * to Feb 29 yields Feb 28.
+ * Adds amount years to date on the zone's calendar, as twelve months each. February 29 plus a year is February 28 by
+ * default, and March 1 with 'RollOver', as setFullYear gives it.
  */
-export function addYears(date: Date, amount: number): Date {
-    return addMonths(date, amount * 12);
+export function addYears(date: Date, amount: number, options?: TimeMathMonthsOptionsInterface): Date {
+    assertWholeAmount('addYears', amount);
+    return addMonths(date, amount * 12, options);
 }
 
-// Subtracts the specified number of months from a date.
-export function subtractMonths(date: Date, amount: number): Date {
-    return addMonths(date, -amount);
+// Subtracts amount months from date on the zone's calendar, as addMonths adds them.
+export function subtractMonths(date: Date, amount: number, options?: TimeMathMonthsOptionsInterface): Date {
+    assertWholeAmount('subtractMonths', amount);
+    return addMonths(date, -amount, options);
 }
 
-// Subtracts the specified number of quarters from a date.
-export function subtractQuarters(date: Date, amount: number): Date {
-    return addQuarters(date, -amount);
+// Subtracts amount quarters from date on the zone's calendar, as addQuarters adds them.
+export function subtractQuarters(date: Date, amount: number, options?: TimeMathMonthsOptionsInterface): Date {
+    assertWholeAmount('subtractQuarters', amount);
+    return addQuarters(date, -amount, options);
 }
 
-// Subtracts the specified number of years from a date.
-export function subtractYears(date: Date, amount: number): Date {
-    return addYears(date, -amount);
-}
-
-// Returns true if the given date is the last day of its month.
-export function isLastDayOfMonth(date: Date): boolean {
-    return date.getDate() === getLastDayOfMonth(date);
+// Subtracts amount years from date on the zone's calendar, as addYears adds them.
+export function subtractYears(date: Date, amount: number, options?: TimeMathMonthsOptionsInterface): Date {
+    assertWholeAmount('subtractYears', amount);
+    return addYears(date, -amount, options);
 }

@@ -1,5 +1,10 @@
-// Dependencies - Nexus
-import { Clock } from '@nexus/source/time/Clock';
+/*
+ * The units time is counted in: how many milliseconds a second, minute, hour and day hold, a moment as seconds since
+ * the Unix epoch and back, and the vocabulary of interval kinds. A day here is 24 hours, the same in every zone; a
+ * calendar day, which daylight saving time makes 23 or 25 hours, is TimeMath's.
+ *
+ * The file imports nothing, so it loads wherever the code runs.
+ */
 
 export const MillisecondsPerSecond = 1000;
 export const MillisecondsPerMinute = 60 * 1000;
@@ -7,21 +12,21 @@ export const MillisecondsPerHour = 60 * MillisecondsPerMinute;
 export const MillisecondsPerDay = 24 * MillisecondsPerHour;
 
 // The moment of a Date in whole seconds since the Unix epoch, the milliseconds dropped.
-export function atInSecondsFromDate(date: Date): number {
+export function secondsSinceEpochOf(date: Date): number {
     return Math.floor(date.getTime() / MillisecondsPerSecond);
 }
 
 // The Date at a moment in seconds since the Unix epoch, or null when there is none (null, undefined or zero).
-export function dateFromAtInSeconds(atInSeconds: number | null | undefined): Date | null {
-    if(!atInSeconds) {
+export function dateFromSecondsSinceEpoch(secondsSinceEpoch: number | null | undefined): Date | null {
+    if(!secondsSinceEpoch) {
         return null;
     }
-    return new Date(atInSeconds * MillisecondsPerSecond);
+    return new Date(secondsSinceEpoch * MillisecondsPerSecond);
 }
 
-// Converts an ISO date string to a Date object, returning null when there is no string (null, undefined or empty).
-export function dateFromString(value: string | null | undefined): Date | null {
-    return value ? new Date(value) : null;
+// The Date ISO 8601 text names, as Date reads it, or null when there is no text (null, undefined or empty).
+export function dateFromIsoText(isoText: string | null | undefined): Date | null {
+    return isoText ? new Date(isoText) : null;
 }
 
 export const DateIntervalKind = {
@@ -36,96 +41,6 @@ export const DateIntervalKind = {
 } as const;
 export type DateIntervalKindType = (typeof DateIntervalKind)[keyof typeof DateIntervalKind];
 
-// The date value intervals from date, which is now on the clock in effect unless given.
-export function dateWithInterval(interval: DateIntervalKindType, value: number, date: Date = Clock.nowAsDate()): Date {
-    switch(interval) {
-        case DateIntervalKind.Second:
-            return new Date(date.getTime() + value * MillisecondsPerSecond);
-        case DateIntervalKind.Minute:
-            return new Date(date.getTime() + value * MillisecondsPerMinute);
-        case DateIntervalKind.Hour:
-            return new Date(date.getTime() + value * MillisecondsPerHour);
-        case DateIntervalKind.Day:
-            return new Date(date.getTime() + value * MillisecondsPerDay);
-        case DateIntervalKind.Week:
-            return new Date(date.getTime() + value * MillisecondsPerDay * 7);
-        // Month/Quarter/Year need calendar arithmetic (setMonth/setFullYear),
-        // which mutate their receiver — so operate on a copy and leave the
-        // caller's `date` untouched, matching the other branches above.
-        case DateIntervalKind.Month: {
-            const copy = new Date(date.getTime());
-            copy.setMonth(copy.getMonth() + value);
-            return copy;
-        }
-        case DateIntervalKind.Quarter: {
-            const copy = new Date(date.getTime());
-            copy.setMonth(copy.getMonth() + value * 3);
-            return copy;
-        }
-        case DateIntervalKind.Year: {
-            const copy = new Date(date.getTime());
-            copy.setFullYear(copy.getFullYear() + value);
-            return copy;
-        }
-    }
-}
-
 export function millisecondsToMinutes(milliseconds: number): number {
     return milliseconds / MillisecondsPerMinute;
-}
-
-/**
- * Displays the milliseconds as a human-readable string.
- * If the milliseconds are less than a minute, it returns "less than a minute".
- * It formats the output as "X days, Y hours, Z minutes".
- */
-export function millisecondsToDayDisplay(milliseconds: number): string {
-    let displayString = '';
-    if(milliseconds < MillisecondsPerMinute) {
-        return 'less than a minute';
-    }
-    // Start from days, then hours, then minutes
-    let remainingMilliseconds = milliseconds;
-    if(remainingMilliseconds >= MillisecondsPerDay) {
-        displayString += `${Math.floor(remainingMilliseconds / MillisecondsPerDay)} days`;
-        remainingMilliseconds %= MillisecondsPerDay;
-    }
-    if(remainingMilliseconds >= MillisecondsPerHour) {
-        if(displayString.length > 0) {
-            displayString += ', ';
-        }
-        displayString += `${Math.floor(remainingMilliseconds / MillisecondsPerHour)} hours`;
-        remainingMilliseconds %= MillisecondsPerHour;
-    }
-    if(remainingMilliseconds >= MillisecondsPerMinute) {
-        if(displayString.length > 0) {
-            displayString += ', ';
-        }
-        displayString += `${Math.floor(remainingMilliseconds / MillisecondsPerMinute)} minutes`;
-    }
-    return displayString;
-}
-
-/**
- * Formats a Date to an ISO string with timezone offset.
- * The format is "yyyy-mm-ddThh:mm:ss.sss+|-hh:mm".
- * Example: "2023-10-01T12:00:00.000+02:00".
- */
-export function dateToISOStringWithTimezone(date: Date): string {
-    const tzOffset = -date.getTimezoneOffset(); // Offset in minutes
-    const diffSymbol = tzOffset >= 0 ? '+' : '-';
-    const pad = (value: number) => `${Math.floor(Math.abs(value))}`.padStart(2, '0');
-
-    const year = date.getFullYear();
-    const month = pad(date.getMonth() + 1);
-    const day = pad(date.getDate());
-    const hours = pad(date.getHours());
-    const minutes = pad(date.getMinutes());
-    const seconds = pad(date.getSeconds());
-    const milliseconds = pad(date.getMilliseconds()).padStart(3, '0'); // Ensure 3 digits for milliseconds
-
-    const offsetHours = pad(tzOffset / 60);
-    const offsetMinutes = pad(tzOffset % 60);
-
-    return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${milliseconds}${diffSymbol}${offsetHours}:${offsetMinutes}`;
 }

@@ -3,14 +3,16 @@
  * "tomorrow", "friday", "2026-05-30", "friday 3pm") into a concrete instant.
  *
  * The everyday commitment is a day, so a bare day reference resolves to the end of
- * that day (23:59:59.999 local): "doing this today" means "due before today runs
- * out." A day plus an explicit time resolves to that exact moment instead. All of
- * this is local-time, since the user means their own clock, not UTC.
+ * that day (23:59:59.999 on the reader's clock): "doing this today" means "due
+ * before today runs out." A day plus an explicit time resolves to that exact moment
+ * instead. All of this is on the calendar of the zone in effect, TimeZone.current(),
+ * since the person means their own clock, not UTC and not a server's.
  */
 
 // Dependencies - Nexus
 import { Clock } from '@nexus/source/time/Clock';
-import { addDays, endOfDay, startOfDay } from '@nexus/source/time/TimeMath';
+import { addDays, atTimeOfDay, endOfDay, startOfDay } from '@nexus/source/time/TimeMath';
+import { TimeZone } from '@nexus/source/time/TimeZone';
 
 // Weekday names → the index Date.getDay() returns (0 = Sunday). Both the full name
 // and the common three-letter short form resolve.
@@ -37,7 +39,9 @@ const weekdayIndexByName: Record<string, number> = {
 // Today counts only if it is that weekday; otherwise it walks forward up to 7 days.
 // "friday" said on a Friday means today; said on a Saturday means six days out.
 function nextWeekday(from: Date, weekdayIndex: number): Date {
-    const offset = (weekdayIndex - from.getDay() + 7) % 7;
+    const wall = TimeZone.wallClock(from);
+    const fromWeekday = new Date(Date.UTC(wall.year, wall.month - 1, wall.day)).getUTCDay();
+    const offset = (weekdayIndex - fromWeekday + 7) % 7;
     return addDays(from, offset);
 }
 
@@ -59,16 +63,9 @@ function parseClockFragment(fragment: string): { hours: number; minutes: number 
     return { hours, minutes };
 }
 
-// Apply a parsed clock time to a date (mutating a clone), giving the exact instant.
-function atClockTime(day: Date, time: { hours: number; minutes: number }): Date {
-    const result = new Date(day.getTime());
-    result.setHours(time.hours, time.minutes, 0, 0);
-    return result;
-}
-
 /**
  * Parse a natural due-date expression into milliseconds since the epoch, or null
- * when the input is empty or unrecognized. All resolution is in local time.
+ * when the input is empty or unrecognized. All resolution is in the zone in effect.
  *
  * Accepts (case-insensitive):
  *   - `today`, `tomorrow`, `yesterday` → end of that day
@@ -122,20 +119,25 @@ export function parseDueDate(input: string, now: Date = Clock.nowAsDate()): numb
         day = nextWeekday(startOfDay(now), weekdayIndexByName[dayReference] ?? 0);
     }
     else {
-        // An ISO-ish date (`YYYY-MM-DD`). Construct in local time so the day is the
-        // day the user typed, not shifted by the UTC offset.
+        // An ISO-ish date (`YYYY-MM-DD`). Construct on the zone's wall clock so the day
+        // is the day the person typed, not shifted by the UTC offset.
         const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayReference);
         if(isoMatch) {
             const year = Number(isoMatch[1]);
-            const month = Number(isoMatch[2]) - 1;
+            const month = Number(isoMatch[2]);
             const dayOfMonth = Number(isoMatch[3]);
-            const candidate = new Date(year, month, dayOfMonth);
+            const candidate = TimeZone.momentFromWallClock({
+                year,
+                month,
+                day: dayOfMonth,
+                hours: 0,
+                minutes: 0,
+                seconds: 0,
+                milliseconds: 0,
+            });
             // Guard against rollover from impossible dates (e.g. 2026-02-31).
-            if(
-                candidate.getFullYear() === year &&
-                candidate.getMonth() === month &&
-                candidate.getDate() === dayOfMonth
-            ) {
+            const landed = TimeZone.calendarDate(candidate);
+            if(landed.year === year && landed.month === month && landed.day === dayOfMonth) {
                 day = candidate;
             }
         }
@@ -143,6 +145,6 @@ export function parseDueDate(input: string, now: Date = Clock.nowAsDate()): numb
 
     if(day === null) return null;
 
-    const resolved = time ? atClockTime(day, time) : endOfDay(day);
+    const resolved = time ? atTimeOfDay(day, { hours: time.hours, minutes: time.minutes }) : endOfDay(day);
     return resolved.getTime();
 }

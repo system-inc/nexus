@@ -1,30 +1,30 @@
 /*
  * The date arithmetic Base's subscription billing writes by hand with Date's own setters, each copied as it is written,
- * beside the same answer built from UtcTimeMath. UtcTimeMath.test.ts holds every pair to agreeing on every moment it
+ * beside the same answer built from TimeMath in `UTC`. TimeMath.test.ts holds every pair to agreeing on every moment it
  * sweeps, in this process and in children whose machine zone isn't `UTC`, which is why the pairs live here: a child
  * imports this file by its path and answers the same sweep.
  *
  * Each site answers a number, so a sweep's answers compare as plain arrays: a moment in milliseconds since the epoch, a
- * count of days, or 1 and 0 for yes and no. This file imports nothing that reaches Node, so a child needs no
- * environment entered to load it.
+ * count of days, or 1 and 0 for yes and no. Every TimeMath call here names its zone, `UTC`, and TimeMath asks the zone
+ * in effect only of a call that names none, so a child needs no environment entered to run this file.
  */
 
 // Dependencies - Nexus
 import {
-    addUtcDays,
-    addUtcMonths,
-    addUtcYears,
-    atUtcTimeOfDay,
-    differenceInUtcDays,
-    endOfUtcDay,
-    endOfUtcMonth,
-    getLastDayOfUtcMonth,
-    isSameUtcDay,
-    startOfUtcDay,
-    subtractUtcDays,
-    subtractUtcMonths,
-    subtractUtcYears,
-} from '@nexus/source/time/UtcTimeMath';
+    addDays,
+    addMonths,
+    addYears,
+    atTimeOfDay,
+    differenceInDays,
+    endOfDay,
+    endOfMonth,
+    getLastDayOfMonth,
+    isSameDay,
+    startOfDay,
+    subtractDays,
+    subtractMonths,
+    subtractYears,
+} from '@nexus/source/time/TimeMath';
 
 // The hour of the day, `UTC`, every subscription bills at.
 const billingHour = 13;
@@ -41,7 +41,7 @@ export interface UtcBillingSiteInterface {
     readonly readsLocalZone: boolean;
     // The hand-written code, as the site writes it.
     readonly handWritten: (moment: Date) => number;
-    // The same answer from UtcTimeMath.
+    // The same answer from TimeMath in `UTC`.
     readonly reproduced: (moment: Date) => number;
 }
 
@@ -61,7 +61,11 @@ function cardExpiryHandWritten(card: { year: number; month: number }): Date {
 }
 
 function cardExpiryReproduced(card: { year: number; month: number }): Date {
-    return atUtcTimeOfDay(endOfUtcMonth(new Date(Date.UTC(card.year, card.month - 1, 1))), billingHour);
+    return atTimeOfDay(
+        endOfMonth(new Date(Date.UTC(card.year, card.month - 1, 1)), { timeZone: 'UTC' }),
+        { hours: billingHour },
+        { timeZone: 'UTC' },
+    );
 }
 
 // The days left before expiration, as the subscription counts them: local midnights apart, rounded.
@@ -82,7 +86,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return tomorrow.getTime();
         },
         reproduced: function(moment) {
-            return addUtcDays(moment, 1).getTime();
+            return addDays(moment, 1, { timeZone: 'UTC' }).getTime();
         },
     },
     {
@@ -94,7 +98,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return nextBillingAt.getTime();
         },
         reproduced: function(moment) {
-            return atUtcTimeOfDay(moment, billingHour).getTime();
+            return atTimeOfDay(moment, { hours: billingHour }, { timeZone: 'UTC' }).getTime();
         },
     },
     {
@@ -114,11 +118,15 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return nextBillingAt.getTime();
         },
         reproduced: function(moment) {
-            const landed = addUtcDays(moment, nextBillingDays);
+            const landed = addDays(moment, nextBillingDays, { timeZone: 'UTC' });
             const weekday = landed.getUTCDay();
             const weekdayBefore =
-                weekday === 0 ? subtractUtcDays(landed, 2) : weekday === 6 ? subtractUtcDays(landed, 1) : landed;
-            return atUtcTimeOfDay(weekdayBefore, billingHour).getTime();
+                weekday === 0
+                    ? subtractDays(landed, 2, { timeZone: 'UTC' })
+                    : weekday === 6
+                      ? subtractDays(landed, 1, { timeZone: 'UTC' })
+                      : landed;
+            return atTimeOfDay(weekdayBefore, { hours: billingHour }, { timeZone: 'UTC' }).getTime();
         },
     },
     {
@@ -131,7 +139,11 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return threeDaysFromNow.getTime();
         },
         reproduced: function(moment) {
-            return atUtcTimeOfDay(addUtcDays(moment, preBillingNotificationDays), billingHour).getTime();
+            return atTimeOfDay(
+                addDays(moment, preBillingNotificationDays, { timeZone: 'UTC' }),
+                { hours: billingHour },
+                { timeZone: 'UTC' },
+            ).getTime();
         },
     },
     {
@@ -144,7 +156,11 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return thirtyDaysFromNow.getTime();
         },
         reproduced: function(moment) {
-            return atUtcTimeOfDay(addUtcDays(moment, paymentMethodExpiringNotificationDays), billingHour).getTime();
+            return atTimeOfDay(
+                addDays(moment, paymentMethodExpiringNotificationDays, { timeZone: 'UTC' }),
+                { hours: billingHour },
+                { timeZone: 'UTC' },
+            ).getTime();
         },
     },
     {
@@ -165,9 +181,11 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return scheduledDate.getTime();
         },
         reproduced: function(moment) {
-            const todayAtBillingHour = atUtcTimeOfDay(moment, billingHour);
-            const cutoff = atUtcTimeOfDay(moment, billingHour - 1, 55);
-            return (moment < cutoff ? todayAtBillingHour : addUtcDays(todayAtBillingHour, 1)).getTime();
+            const todayAtBillingHour = atTimeOfDay(moment, { hours: billingHour }, { timeZone: 'UTC' });
+            const cutoff = atTimeOfDay(moment, { hours: billingHour - 1, minutes: 55 }, { timeZone: 'UTC' });
+            return (
+                moment < cutoff ? todayAtBillingHour : addDays(todayAtBillingHour, 1, { timeZone: 'UTC' })
+            ).getTime();
         },
     },
     {
@@ -179,7 +197,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return postSurveyDate.getTime();
         },
         reproduced: function(moment) {
-            return addUtcDays(moment, 7).getTime();
+            return addDays(moment, 7, { timeZone: 'UTC' }).getTime();
         },
     },
     {
@@ -194,7 +212,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return isNextBillingDateToday ? 1 : 0;
         },
         reproduced: function(moment) {
-            return isSameUtcDay(new Date(moment.getTime() + 11 * 60 * 60 * 1000), moment) ? 1 : 0;
+            return isSameDay(new Date(moment.getTime() + 11 * 60 * 60 * 1000), moment, { timeZone: 'UTC' }) ? 1 : 0;
         },
     },
     {
@@ -214,7 +232,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return daysLeftHandWritten(moment, cardExpiryHandWritten(cardExpiringNear(moment, 1)));
         },
         reproduced: function(moment) {
-            return differenceInUtcDays(cardExpiryReproduced(cardExpiringNear(moment, 1)), moment);
+            return differenceInDays(cardExpiryReproduced(cardExpiringNear(moment, 1)), moment, { timeZone: 'UTC' });
         },
     },
     {
@@ -224,7 +242,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return daysLeftHandWritten(moment, cardExpiryHandWritten(cardExpiringNear(moment, -1)));
         },
         reproduced: function(moment) {
-            return differenceInUtcDays(cardExpiryReproduced(cardExpiringNear(moment, -1)), moment);
+            return differenceInDays(cardExpiryReproduced(cardExpiringNear(moment, -1)), moment, { timeZone: 'UTC' });
         },
     },
     // A daily report's period starts, which roll over rather than land on a month's last day.
@@ -237,7 +255,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return periodStart.getTime();
         },
         reproduced: function(moment) {
-            return subtractUtcMonths(moment, 1, { whenDayIsMissing: 'RollOver' }).getTime();
+            return subtractMonths(moment, 1, { timeZone: 'UTC', whenDayIsMissing: 'RollOver' }).getTime();
         },
     },
     {
@@ -249,7 +267,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return periodStart.getTime();
         },
         reproduced: function(moment) {
-            return subtractUtcMonths(moment, 3, { whenDayIsMissing: 'RollOver' }).getTime();
+            return subtractMonths(moment, 3, { timeZone: 'UTC', whenDayIsMissing: 'RollOver' }).getTime();
         },
     },
     {
@@ -261,7 +279,7 @@ export const UtcBillingSites: readonly UtcBillingSiteInterface[] = [
             return periodStart.getTime();
         },
         reproduced: function(moment) {
-            return subtractUtcYears(moment, 1, { whenDayIsMissing: 'RollOver' }).getTime();
+            return subtractYears(moment, 1, { timeZone: 'UTC', whenDayIsMissing: 'RollOver' }).getTime();
         },
     },
 ];
@@ -291,29 +309,29 @@ export function sweptMoments(firstYear: number, lastYear: number): Date[] {
     return moments;
 }
 
-// What each UtcTimeMath function no billing site uses answers over moments, by the call's description.
-export function utcTimeMathAnswers(moments: readonly Date[]): Record<string, number[]> {
+// What each TimeMath function in `UTC` that no billing site uses answers over moments, by the call's description.
+export function timeMathAnswersInUtc(moments: readonly Date[]): Record<string, number[]> {
     const calls: Record<string, (moment: Date) => number> = {
-        'addUtcMonths 1': function(moment) {
-            return addUtcMonths(moment, 1).getTime();
+        'addMonths 1': function(moment) {
+            return addMonths(moment, 1, { timeZone: 'UTC' }).getTime();
         },
-        'addUtcMonths -1': function(moment) {
-            return addUtcMonths(moment, -1).getTime();
+        'addMonths -1': function(moment) {
+            return addMonths(moment, -1, { timeZone: 'UTC' }).getTime();
         },
-        'addUtcMonths 13 rolling over': function(moment) {
-            return addUtcMonths(moment, 13, { whenDayIsMissing: 'RollOver' }).getTime();
+        'addMonths 13 rolling over': function(moment) {
+            return addMonths(moment, 13, { timeZone: 'UTC', whenDayIsMissing: 'RollOver' }).getTime();
         },
-        'addUtcYears 1': function(moment) {
-            return addUtcYears(moment, 1).getTime();
+        'addYears 1': function(moment) {
+            return addYears(moment, 1, { timeZone: 'UTC' }).getTime();
         },
-        startOfUtcDay: function(moment) {
-            return startOfUtcDay(moment).getTime();
+        startOfDay: function(moment) {
+            return startOfDay(moment, { timeZone: 'UTC' }).getTime();
         },
-        endOfUtcDay: function(moment) {
-            return endOfUtcDay(moment).getTime();
+        endOfDay: function(moment) {
+            return endOfDay(moment, { timeZone: 'UTC' }).getTime();
         },
-        getLastDayOfUtcMonth: function(moment) {
-            return getLastDayOfUtcMonth(moment);
+        getLastDayOfMonth: function(moment) {
+            return getLastDayOfMonth(moment, { timeZone: 'UTC' });
         },
     };
     const answers: Record<string, number[]> = {};
@@ -333,7 +351,7 @@ export interface UtcAnswersInZoneInterface {
     readonly handWrittenReadingNoLocalZone: Record<string, number[]>;
     // The names of the sites reading the local calendar whose hand-written answer differs from the reproduced one.
     readonly localSitesThatDisagree: string[];
-    // What utcTimeMathAnswers answers.
+    // What timeMathAnswersInUtc answers.
     readonly functions: Record<string, number[]>;
 }
 
@@ -365,6 +383,6 @@ export function utcAnswersInZone(firstYear: number, lastYear: number): UtcAnswer
         reproduced,
         handWrittenReadingNoLocalZone,
         localSitesThatDisagree,
-        functions: utcTimeMathAnswers(moments),
+        functions: timeMathAnswersInUtc(moments),
     };
 }

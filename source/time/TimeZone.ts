@@ -10,8 +10,9 @@
  *   server request's reader, or a test case's chosen zone.
  *
  * Everything else here is the same in every world and is built over a zone name: the offset at a moment, the
- * abbreviation, the calendar date of a moment in the zone, the names a person reads, and the picker's menu items. Each
- * takes a zone and reads the zone in effect when it is left out, and reads the moment from the clock in effect.
+ * abbreviation, the calendar date and wall-clock time of a moment in the zone and the moment a wall-clock time shows,
+ * the names a person reads, and the picker's menu items. Each takes a zone and reads the zone in effect when it is left
+ * out, and reads the moment from the clock in effect. `UTC` is answered without asking Intl.
  *
  * This module imports no adapter, so it loads in a browser and a Worker as it does in Node.
  */
@@ -20,6 +21,7 @@
 import { defineCapability } from '@nexus/source/capabilities/Capability';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { Clock } from '@nexus/source/time/Clock';
+import { MillisecondsPerDay, MillisecondsPerMinute } from '@nexus/source/time/TimeUnits';
 
 // The zone a world writes for, as a world provides it.
 export interface TimeZoneAdapterInterface {
@@ -46,6 +48,15 @@ export interface TimeZoneCalendarDateInterface {
     readonly year: number;
     readonly month: number;
     readonly day: number;
+}
+
+// A wall-clock time as a zone's clocks show it: its calendar date, and the time of day from 00:00:00.000 to
+// 23:59:59.999.
+export interface TimeZoneWallClockInterface extends TimeZoneCalendarDateInterface {
+    readonly hours: number;
+    readonly minutes: number;
+    readonly seconds: number;
+    readonly milliseconds: number;
 }
 
 // One choice in a time zone picker: the zone's IANA name and the label a person reads.
@@ -100,6 +111,9 @@ function zoneInEffect(): string {
  * Kolkata. Read from Intl's long offset, 'GMT-06:00', which says the offset itself rather than a name for it.
  */
 function offsetInMinutes(timeZone: string = zoneInEffect(), moment: Date = Clock.nowAsDate()): number {
+    if(timeZone === 'UTC') {
+        return 0;
+    }
     const offset = partOf(formatterFor('en-US', timeZone, { timeZoneName: 'longOffset' }), moment, 'timeZoneName');
     const match = /^GMT([+-])(\d{2}):(\d{2})/u.exec(offset ?? '');
     // Intl writes the offset of a zone at UTC as 'GMT' alone, with no sign or digits.
@@ -143,35 +157,89 @@ function abbreviation(timeZone: string = zoneInEffect(), moment: Date = Clock.no
 }
 
 /**
- * The calendar date moment falls on in timeZone, read from Intl's parts rather than Date's own getters, which read the
- * host's zone.
+ * The wall-clock time moment shows in timeZone: the moment moved by the zone's offset then, read from Date's `UTC`
+ * fields, never its local ones, which read the host's zone. Throws a RangeError for an invalid Date, a caller's defect.
+ *
+ * @example
+ * TimeZone.wallClock(new Date('2025-01-15T03:00:00Z'), 'America/Denver')
+ * // { year: 2025, month: 1, day: 14, hours: 20, minutes: 0, seconds: 0, milliseconds: 0 }
+ */
+function wallClock(moment: Date, timeZone: string = zoneInEffect()): TimeZoneWallClockInterface {
+    if(Number.isNaN(moment.getTime())) {
+        throw new RangeError('TimeZone.wallClock takes a valid Date, and was handed an invalid one');
+    }
+    const shifted = new Date(moment.getTime() + offsetInMinutes(timeZone, moment) * MillisecondsPerMinute);
+    return {
+        year: shifted.getUTCFullYear(),
+        month: shifted.getUTCMonth() + 1,
+        day: shifted.getUTCDate(),
+        hours: shifted.getUTCHours(),
+        minutes: shifted.getUTCMinutes(),
+        seconds: shifted.getUTCSeconds(),
+        milliseconds: shifted.getUTCMilliseconds(),
+    };
+}
+
+// The milliseconds since the epoch at which `UTC`'s clocks show wall. setUTCFullYear takes the year as it is, where
+// Date.UTC would read a year below 100 as one in the 1900s.
+function wallClockTime(wall: TimeZoneWallClockInterface): number {
+    const time = new Date(0);
+    time.setUTCFullYear(wall.year, wall.month - 1, wall.day);
+    time.setUTCHours(wall.hours, wall.minutes, wall.seconds, wall.milliseconds);
+    return time.getTime();
+}
+
+/**
+ * The moment at which timeZone's clocks show wall, parts out of range carrying over as Date's own setters carry them.
+ * Where daylight saving time makes that other than one moment, it resolves as Temporal's 'compatible' does:
+ * - A wall time the change skips moves forward past the gap, by as long as it was into it, as if read with the offset
+ *   from before the change: 02:30 on the March night Denver springs forward is 03:30 daylight time.
+ * - A wall time the change repeats is the earlier of its two moments: 01:30 on the November night Denver falls back is
+ *   01:30 daylight time, an hour before 01:30 standard time.
+ *
+ * @example
+ * TimeZone.momentFromWallClock(
+ *     { year: 2025, month: 1, day: 14, hours: 20, minutes: 0, seconds: 0, milliseconds: 0 },
+ *     'America/Denver',
+ * ) // 2025-01-15T03:00:00.000Z
+ */
+function momentFromWallClock(wall: TimeZoneWallClockInterface, timeZone: string = zoneInEffect()): Date {
+    const wallTime = wallClockTime(wall);
+    if(timeZone === 'UTC') {
+        return new Date(wallTime);
+    }
+
+    /*
+     * A wall time's moment is the wall time less the zone's offset at that moment. The offsets a day either side bound
+     * every offset in play, since no zone changes its offset twice in two days, so each is tried and kept where the
+     * zone does show that offset at the moment it gives: one kept is the only moment, two are a repeated time, and none
+     * is a skipped one.
+     */
+    const offsetBefore = offsetInMinutes(timeZone, new Date(wallTime - MillisecondsPerDay)) * MillisecondsPerMinute;
+    const offsetAfter = offsetInMinutes(timeZone, new Date(wallTime + MillisecondsPerDay)) * MillisecondsPerMinute;
+    const moments = [...new Set([offsetBefore, offsetAfter])]
+        .map(function(offset) {
+            return wallTime - offset;
+        })
+        .filter(function(moment) {
+            return offsetInMinutes(timeZone, new Date(moment)) * MillisecondsPerMinute === wallTime - moment;
+        });
+    if(moments.length === 0) {
+        return new Date(wallTime - offsetBefore);
+    }
+    return new Date(Math.min(...moments));
+}
+
+/**
+ * The calendar date moment falls on in timeZone, read from its wall clock there rather than Date's own getters, which
+ * read the host's zone.
  *
  * @example
  * TimeZone.calendarDate(new Date('2025-01-15T03:00:00Z'), 'America/Denver') // { year: 2025, month: 1, day: 14 }
  */
 function calendarDate(moment: Date, timeZone: string = zoneInEffect()): TimeZoneCalendarDateInterface {
-    const formatter = formatterFor('en-US', timeZone, {
-        calendar: 'gregory',
-        numberingSystem: 'latn',
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-    });
-    let year = 0;
-    let month = 0;
-    let day = 0;
-    for(const part of formatter.formatToParts(moment)) {
-        if(part.type === 'year') {
-            year = Number.parseInt(part.value, 10);
-        }
-        else if(part.type === 'month') {
-            month = Number.parseInt(part.value, 10);
-        }
-        else if(part.type === 'day') {
-            day = Number.parseInt(part.value, 10);
-        }
-    }
-    return { year, month, day };
+    const wall = wallClock(moment, timeZone);
+    return { year: wall.year, month: wall.month, day: wall.day };
 }
 
 /**
@@ -312,6 +380,8 @@ export interface TimeZoneInterface extends TimeZoneAdapterInterface {
     readonly offsetLabel: typeof offsetLabel;
     readonly abbreviation: typeof abbreviation;
     readonly calendarDate: typeof calendarDate;
+    readonly wallClock: typeof wallClock;
+    readonly momentFromWallClock: typeof momentFromWallClock;
     readonly cityName: typeof cityName;
     readonly label: typeof label;
     readonly localizedName: typeof localizedName;
@@ -333,6 +403,8 @@ export const TimeZone: TimeZoneInterface = {
     offsetLabel,
     abbreviation,
     calendarDate,
+    wallClock,
+    momentFromWallClock,
     cityName,
     label,
     localizedName,

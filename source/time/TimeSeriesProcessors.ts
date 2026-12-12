@@ -1,6 +1,17 @@
+/*
+ * The buckets a time series chart draws: the start and end of each interval, the key each bucket is labelled with, and
+ * the moment a key names, with the buckets a range lacks filled with zeroes.
+ *
+ * Each function buckets on the calendar of the zone in effect, TimeZone.current() (time/TimeZone.ts), the reader's,
+ * unless its options name one, `{ timeZone: 'UTC' }` or any IANA name, so a day's bucket is the reader's day wherever
+ * the chart is drawn, and a key turns back into the moment it was made from in the same zone.
+ */
+
 // Dependencies - Nexus
-import { dayName, localizedDayNames, localizedMonthNames } from '@nexus/source/time/TimeConversion';
+import { getDateTimeFormatter } from '@nexus/source/time/FormatTime';
+import { localizedDayNames, localizedMonthNames } from '@nexus/source/time/TimeConversion';
 import { TimeIntervalKind, type TimeIntervalKindType } from '@nexus/source/time/TimeInterval';
+import type { TimeMathOptionsInterface } from '@nexus/source/time/TimeMath';
 import {
     addDays,
     addHours,
@@ -32,6 +43,17 @@ import {
     startOfWeek,
     startOfYear,
 } from '@nexus/source/time/TimeMath';
+import { TimeZone } from '@nexus/source/time/TimeZone';
+
+// The zone options name, or the zone in effect.
+function zoneOf(options: TimeMathOptionsInterface | undefined): string {
+    return options?.timeZone ?? TimeZone.current();
+}
+
+// The first moment of a day on timeZone's calendar, a month numbered from 1, with an hour and minute when given.
+function momentOnWallClock(timeZone: string, year: number, month: number, day: number, hours = 0, minutes = 0): Date {
+    return TimeZone.momentFromWallClock({ year, month, day, hours, minutes, seconds: 0, milliseconds: 0 }, timeZone);
+}
 
 // Type - TimeSeriesRawDataPoint
 export interface TimeSeriesRawDataPointInterface {
@@ -104,122 +126,140 @@ function sortSpecializedIntervalData(
     return sorted;
 }
 
-// Function to get the start of an interval
-export function getTimeIntervalStart(date: Date, interval: TimeIntervalKindType): Date {
+// The start of the interval date falls in, on the zone's calendar.
+export function getTimeIntervalStart(
+    date: Date,
+    interval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
+): Date {
     switch(interval) {
         case TimeIntervalKind.Minute:
-            return startOfMinute(date);
+            return startOfMinute(date, options);
         case TimeIntervalKind.Hour:
-            return startOfHour(date);
+            return startOfHour(date, options);
         case TimeIntervalKind.Day:
-            return startOfDay(date);
+            return startOfDay(date, options);
         case TimeIntervalKind.Week:
-            return startOfWeek(date);
+            return startOfWeek(date, options);
         case TimeIntervalKind.Month:
-            return startOfMonth(date);
+            return startOfMonth(date, options);
         case TimeIntervalKind.Quarter:
-            return startOfQuarter(date);
+            return startOfQuarter(date, options);
         case TimeIntervalKind.Year:
-            return startOfYear(date);
+            return startOfYear(date, options);
         // Specialized intervals use hour as base unit
         case TimeIntervalKind.HourOfDay:
-            return startOfHour(date);
+            return startOfHour(date, options);
         case TimeIntervalKind.DayOfWeek:
-            return startOfDay(date);
+            return startOfDay(date, options);
         case TimeIntervalKind.DayOfMonth:
-            return startOfDay(date);
+            return startOfDay(date, options);
         case TimeIntervalKind.MonthOfYear:
-            return startOfMonth(date);
+            return startOfMonth(date, options);
         case TimeIntervalKind.WeekOfYear:
-            return startOfWeek(date);
+            return startOfWeek(date, options);
         default:
-            return startOfDay(date);
+            return startOfDay(date, options);
     }
 }
 
-// Function to get the end of an interval
-export function getTimeIntervalEnd(date: Date, interval: TimeIntervalKindType): Date {
+// The end of the interval date falls in, on the zone's calendar.
+export function getTimeIntervalEnd(
+    date: Date,
+    interval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
+): Date {
     switch(interval) {
         case TimeIntervalKind.Minute:
-            return endOfMinute(date);
+            return endOfMinute(date, options);
         case TimeIntervalKind.Hour:
-            return endOfHour(date);
+            return endOfHour(date, options);
         case TimeIntervalKind.Day:
-            return endOfDay(date);
+            return endOfDay(date, options);
         case TimeIntervalKind.Week:
-            return endOfWeek(date);
+            return endOfWeek(date, options);
         case TimeIntervalKind.Month:
-            return endOfMonth(date);
+            return endOfMonth(date, options);
         case TimeIntervalKind.Quarter:
-            return endOfQuarter(date);
+            return endOfQuarter(date, options);
         case TimeIntervalKind.Year:
-            return endOfYear(date);
+            return endOfYear(date, options);
         // Specialized intervals use hour/day/month/week/year as base unit
         case TimeIntervalKind.HourOfDay:
-            return endOfHour(date);
+            return endOfHour(date, options);
         case TimeIntervalKind.DayOfWeek:
-            return endOfDay(date);
+            return endOfDay(date, options);
         case TimeIntervalKind.DayOfMonth:
-            return endOfDay(date);
+            return endOfDay(date, options);
         case TimeIntervalKind.MonthOfYear:
-            return endOfMonth(date);
+            return endOfMonth(date, options);
         case TimeIntervalKind.WeekOfYear:
-            return endOfWeek(date);
+            return endOfWeek(date, options);
         default:
-            return endOfDay(date);
+            return endOfDay(date, options);
     }
 }
 
-// Function to add intervals to a date
-export function addTimeInterval(date: Date, interval: TimeIntervalKindType, count: number): Date {
+// Moves date count intervals on, on the zone's calendar; minutes and hours are as long in every zone.
+export function addTimeInterval(
+    date: Date,
+    interval: TimeIntervalKindType,
+    count: number,
+    options?: TimeMathOptionsInterface,
+): Date {
     switch(interval) {
         case TimeIntervalKind.Minute:
             return addMinutes(date, count);
         case TimeIntervalKind.Hour:
             return addHours(date, count);
         case TimeIntervalKind.Day:
-            return addDays(date, count);
+            return addDays(date, count, options);
         case TimeIntervalKind.Week:
-            return addWeeks(date, count);
+            return addWeeks(date, count, options);
         case TimeIntervalKind.Month:
-            return addMonths(date, count);
+            return addMonths(date, count, options);
         case TimeIntervalKind.Quarter:
-            return addQuarters(date, count);
+            return addQuarters(date, count, options);
         case TimeIntervalKind.Year:
-            return addYears(date, count);
+            return addYears(date, count, options);
         // Specialized intervals increment by their base unit
         case TimeIntervalKind.HourOfDay:
             return addHours(date, count);
         case TimeIntervalKind.DayOfWeek:
-            return addDays(date, count);
+            return addDays(date, count, options);
         case TimeIntervalKind.DayOfMonth:
-            return addDays(date, count);
+            return addDays(date, count, options);
         case TimeIntervalKind.MonthOfYear:
-            return addMonths(date, count);
+            return addMonths(date, count, options);
         case TimeIntervalKind.WeekOfYear:
-            return addWeeks(date, count);
+            return addWeeks(date, count, options);
         default:
-            return addDays(date, count);
+            return addDays(date, count, options);
     }
 }
 
-// Function to calculate difference between dates in intervals
-export function differenceInTimeIntervals(startDate: Date, endDate: Date, interval: TimeIntervalKindType): number {
+// How many intervals from startDate to endDate, counted on the zone's calendar.
+export function differenceInTimeIntervals(
+    startDate: Date,
+    endDate: Date,
+    interval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
+): number {
     switch(interval) {
         case TimeIntervalKind.Minute:
             return differenceInMinutes(endDate, startDate);
         case TimeIntervalKind.Hour:
             return differenceInHours(endDate, startDate);
         case TimeIntervalKind.Day:
-            return differenceInDays(endDate, startDate);
+            return differenceInDays(endDate, startDate, options);
         case TimeIntervalKind.Week:
-            return differenceInWeeks(endDate, startDate);
+            return differenceInWeeks(endDate, startDate, options);
         case TimeIntervalKind.Month:
-            return differenceInMonths(endDate, startDate);
+            return differenceInMonths(endDate, startDate, options);
         case TimeIntervalKind.Quarter:
-            return differenceInQuarters(endDate, startDate);
+            return differenceInQuarters(endDate, startDate, options);
         case TimeIntervalKind.Year:
-            return differenceInYears(endDate, startDate);
+            return differenceInYears(endDate, startDate, options);
         // Specialized intervals return fixed differences (caller adds 1 for total count)
         case TimeIntervalKind.HourOfDay:
             return 23; // Hours 0-23 = 23 intervals between them
@@ -232,72 +272,80 @@ export function differenceInTimeIntervals(startDate: Date, endDate: Date, interv
         case TimeIntervalKind.WeekOfYear:
             return 51; // Weeks 1-52 = 51 intervals between them
         default:
-            return differenceInDays(endDate, startDate);
+            return differenceInDays(endDate, startDate, options);
     }
 }
 
-// Function to format interval key for consistent data mapping
-export function formatTimeIntervalKey(date: Date, interval: TimeIntervalKindType): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    const hour = String(date.getHours()).padStart(2, '0');
-    const minute = String(date.getMinutes()).padStart(2, '0');
+// The key of the bucket date falls in, read from its wall clock in the zone, so every point keys alike.
+export function formatTimeIntervalKey(
+    date: Date,
+    interval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
+): string {
+    const timeZone = zoneOf(options);
+    const wall = TimeZone.wallClock(date, timeZone);
+    const month = String(wall.month).padStart(2, '0');
+    const day = String(wall.day).padStart(2, '0');
+    const hour = String(wall.hours).padStart(2, '0');
+    const minute = String(wall.minutes).padStart(2, '0');
 
     switch(interval) {
         case TimeIntervalKind.Minute:
-            return `${year}-${month}-${day}T${hour}:${minute}:00`;
+            return `${wall.year}-${month}-${day}T${hour}:${minute}:00`;
         case TimeIntervalKind.Hour:
-            return `${year}-${month}-${day}T${hour}:00:00`;
+            return `${wall.year}-${month}-${day}T${hour}:00:00`;
         case TimeIntervalKind.Day:
-            return `${year}-${month}-${day}`;
+            return `${wall.year}-${month}-${day}`;
         case TimeIntervalKind.Week: {
-            const weekNumber = getWeek(date);
-            return `${year}-W${String(weekNumber).padStart(2, '0')}`;
+            const weekNumber = getWeek(date, { timeZone });
+            return `${wall.year}-W${String(weekNumber).padStart(2, '0')}`;
         }
         case TimeIntervalKind.Month:
-            return `${year}-${month}`;
+            return `${wall.year}-${month}`;
         case TimeIntervalKind.Quarter: {
-            const quarter = Math.floor(date.getMonth() / 3) + 1;
-            return `${year}-Q${quarter}`;
+            const quarter = Math.floor((wall.month - 1) / 3) + 1;
+            return `${wall.year}-Q${quarter}`;
         }
         case TimeIntervalKind.Year:
-            return String(year);
+            return String(wall.year);
         // Specialized intervals return just the component value
         case TimeIntervalKind.HourOfDay:
-            return String(date.getHours());
+            return String(wall.hours);
         case TimeIntervalKind.DayOfWeek:
-            // Return full day name to match backend format
-            return dayName(date);
+            // The weekday's full English name, as the backend keys it
+            return getDateTimeFormatter('en', { weekday: 'long', timeZone }).format(date);
         case TimeIntervalKind.DayOfMonth:
-            return String(date.getDate());
+            return String(wall.day);
         case TimeIntervalKind.MonthOfYear:
-            return String(date.getMonth() + 1); // 1 = January, 12 = December
+            return String(wall.month); // 1 = January, 12 = December
         case TimeIntervalKind.WeekOfYear: {
-            const weekNumber = getWeek(date);
+            const weekNumber = getWeek(date, { timeZone });
             return String(weekNumber);
         }
         default:
-            return `${year}-${month}-${day}`;
+            return `${wall.year}-${month}-${day}`;
     }
 }
 
-// Function to generate empty data points for a date range
+// An empty bucket for every interval from startDate's to endDate's, on the zone's calendar.
 export function generateEmptyDataPoints(
     startDate: Date,
     endDate: Date,
     interval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
 ): TimeSeriesRawDataPointInterface[] {
+    // The zone is read once, so every bucket of the range is on one calendar.
+    const zoneOptions = { timeZone: zoneOf(options) };
     const dataPoints: TimeSeriesRawDataPointInterface[] = [];
-    let currentDate = getTimeIntervalStart(startDate, interval);
-    const endIntervalDate = getTimeIntervalEnd(endDate, interval);
+    let currentDate = getTimeIntervalStart(startDate, interval, zoneOptions);
+    const endIntervalDate = getTimeIntervalEnd(endDate, interval, zoneOptions);
 
     while(currentDate <= endIntervalDate) {
         dataPoints.push({
-            timeIntervalValue: formatTimeIntervalKey(currentDate, interval),
+            timeIntervalValue: formatTimeIntervalKey(currentDate, interval, zoneOptions),
             total: 0,
         });
-        currentDate = addTimeInterval(currentDate, interval, 1);
+        currentDate = addTimeInterval(currentDate, interval, 1, zoneOptions);
     }
 
     return dataPoints;
@@ -339,17 +387,19 @@ export function mergeTimeSeriesData(
     return [...mergedMap.values()];
 }
 
-// Calculate optimal interval based on date range
+// The finest interval a range from startDate to endDate draws in, its days, months and years counted on the zone's
+// calendar.
 export function calculateOptimalInterval(
     startDate: Date,
     endDate: Date,
     maximumDataPoints = 999,
+    options?: TimeMathOptionsInterface,
 ): TimeIntervalKindType {
     const minutes = differenceInMinutes(endDate, startDate);
     const hours = differenceInHours(endDate, startDate);
-    const days = differenceInDays(endDate, startDate);
-    const months = differenceInMonths(endDate, startDate);
-    const years = differenceInYears(endDate, startDate);
+    const days = differenceInDays(endDate, startDate, options);
+    const months = differenceInMonths(endDate, startDate, options);
+    const years = differenceInYears(endDate, startDate, options);
 
     // Choose the finest interval that stays within the data point limit
     if(minutes <= maximumDataPoints && minutes <= 360) {
@@ -395,73 +445,100 @@ export function getTopBarDataKey(dataPoint: Record<string, number | string>, dat
  * etc.). This shape lets us stay defensive without throwing inside the
  * component tree when a stale URL state hands us a label from a different
  * interval (e.g. `"2026-04"` for what's now a Day interval).
+ *
+ * A key names a wall-clock time in the zone, so it converts back to the moment that zone's clocks show it, the zone in
+ * effect unless options name one, the zone formatTimeIntervalKey made it in.
  */
-export function convertIntervalValueToDate(timeIntervalValue: string, timeIntervalType: TimeIntervalKindType): Date {
+export function convertIntervalValueToDate(
+    timeIntervalValue: string,
+    timeIntervalType: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
+): Date {
+    const timeZone = zoneOf(options);
     switch(timeIntervalType) {
         case TimeIntervalKind.Year: {
             const [, yearText] = /^(\d{4})$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined) return new Date(NaN);
-            return new Date(parseInt(yearText, 10), 0, 1);
+            return momentOnWallClock(timeZone, parseInt(yearText, 10), 1, 1);
         }
         case TimeIntervalKind.Quarter: {
             const [, yearText, quarterText] = /^(\d{4})-Q(\d)$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined || quarterText === undefined) return new Date(NaN);
-            return new Date(parseInt(yearText, 10), (parseInt(quarterText, 10) - 1) * 3, 1);
+            return momentOnWallClock(timeZone, parseInt(yearText, 10), (parseInt(quarterText, 10) - 1) * 3 + 1, 1);
         }
         case TimeIntervalKind.Month: {
             const [, yearText, monthText] = /^(\d{4})-(\d{2})$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined || monthText === undefined) return new Date(NaN);
-            return new Date(parseInt(yearText, 10), parseInt(monthText, 10) - 1, 1);
+            return momentOnWallClock(timeZone, parseInt(yearText, 10), parseInt(monthText, 10), 1);
         }
         case TimeIntervalKind.Day: {
             const [, yearText, monthText, dayText] = /^(\d{4})-(\d{2})-(\d{2})$/.exec(timeIntervalValue) ?? [];
             if(yearText === undefined || monthText === undefined || dayText === undefined) return new Date(NaN);
-            return new Date(parseInt(yearText, 10), parseInt(monthText, 10) - 1, parseInt(dayText, 10));
+            return momentOnWallClock(timeZone, parseInt(yearText, 10), parseInt(monthText, 10), parseInt(dayText, 10));
         }
         case TimeIntervalKind.Week: {
-            // Week interval values are formatted as `YYYY-WWW` (e.g., `2025-W40`)
+            // Week interval values are formatted as `YYYY-WWW` (e.g., `2025-W40`), read back as January 1 plus as
+            // many weeks
             const [, yearText, weekText] = /^(\d{4})-W(\d{2})$/.exec(timeIntervalValue) ?? [];
             if(yearText !== undefined && weekText !== undefined) {
-                const year = parseInt(yearText, 10);
-                const week = parseInt(weekText, 10);
-                const firstDayOfYear = new Date(year, 0, 1);
-                const daysToAdd = (week - 1) * 7;
-                const weekStart = new Date(firstDayOfYear);
-                weekStart.setDate(firstDayOfYear.getDate() + daysToAdd);
-                return weekStart;
+                return momentOnWallClock(timeZone, parseInt(yearText, 10), 1, 1 + (parseInt(weekText, 10) - 1) * 7);
             }
             return new Date(timeIntervalValue);
         }
         case TimeIntervalKind.Hour:
-        case TimeIntervalKind.Minute:
-            // Formatted as `YYYY-MM-DDTHH:MM:00` in local time — Date constructor parses correctly
-            return new Date(timeIntervalValue);
+        case TimeIntervalKind.Minute: {
+            // Formatted as `YYYY-MM-DDTHH:MM:00` on the zone's wall clock; anything else is read as Date reads it
+            const [, yearText, monthText, dayText, hourText, minuteText] =
+                /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):00$/.exec(timeIntervalValue) ?? [];
+            if(
+                yearText === undefined ||
+                monthText === undefined ||
+                dayText === undefined ||
+                hourText === undefined ||
+                minuteText === undefined
+            ) {
+                return new Date(timeIntervalValue);
+            }
+            return momentOnWallClock(
+                timeZone,
+                parseInt(yearText, 10),
+                parseInt(monthText, 10),
+                parseInt(dayText, 10),
+                parseInt(hourText, 10),
+                parseInt(minuteText, 10),
+            );
+        }
+        // A position in a cycle, placed in 1900 as Date's two-digit years place year 0
         case TimeIntervalKind.MonthOfYear:
-            return new Date(0, parseInt(timeIntervalValue, 10) - 1, 1);
+            return momentOnWallClock(timeZone, 1900, parseInt(timeIntervalValue, 10), 1);
         case TimeIntervalKind.DayOfMonth:
-            return new Date(0, 0, parseInt(timeIntervalValue, 10));
+            return momentOnWallClock(timeZone, 1900, 1, parseInt(timeIntervalValue, 10));
         case TimeIntervalKind.DayOfWeek:
-            return new Date(0, 0, parseInt(timeIntervalValue, 10));
+            return momentOnWallClock(timeZone, 1900, 1, parseInt(timeIntervalValue, 10));
         case TimeIntervalKind.HourOfDay:
-            return new Date(0, 0, 0, parseInt(timeIntervalValue, 10));
+            // Hour n of December 31 1899, as Date reads day 0 of January 1900
+            return momentOnWallClock(timeZone, 1900, 1, 0, parseInt(timeIntervalValue, 10));
         case TimeIntervalKind.WeekOfYear:
             /*
              * A week number, 1 through 52, like its `DayOfMonth` and `HourOfDay` neighbours. It
              * was the one specialized interval this switch never named, so it reached the default
              * and threw rather than converting.
              */
-            return new Date(0, 0, (parseInt(timeIntervalValue, 10) - 1) * 7 + 1);
+            return momentOnWallClock(timeZone, 1900, 1, (parseInt(timeIntervalValue, 10) - 1) * 7 + 1);
         default:
             throw new Error(`Invalid interval type: ${timeIntervalValue}`);
     }
 }
 
-// Calculate the start and end date for a given time interval value
+// The first and last moments of the interval a key names, on the zone's calendar.
 export function calculateTimeIntervalValueStartAndEndDate(
     timeIntervalValue: string,
     timeInterval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
 ) {
-    const timeIntervalValueDate = convertIntervalValueToDate(timeIntervalValue, timeInterval);
+    // The zone is read once, so the key, its start and its end are on one calendar.
+    const zoneOptions = { timeZone: zoneOf(options) };
+    const timeIntervalValueDate = convertIntervalValueToDate(timeIntervalValue, timeInterval, zoneOptions);
 
     if(isNaN(timeIntervalValueDate.getTime())) {
         throw new Error(`Invalid time interval value: ${timeIntervalValue} for interval type: ${timeInterval}`);
@@ -469,19 +546,40 @@ export function calculateTimeIntervalValueStartAndEndDate(
 
     switch(timeInterval) {
         case TimeIntervalKind.Minute:
-            return { startDate: startOfMinute(timeIntervalValueDate), endDate: endOfMinute(timeIntervalValueDate) };
+            return {
+                startDate: startOfMinute(timeIntervalValueDate, zoneOptions),
+                endDate: endOfMinute(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.Hour:
-            return { startDate: startOfHour(timeIntervalValueDate), endDate: endOfHour(timeIntervalValueDate) };
+            return {
+                startDate: startOfHour(timeIntervalValueDate, zoneOptions),
+                endDate: endOfHour(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.Day:
-            return { startDate: startOfDay(timeIntervalValueDate), endDate: endOfDay(timeIntervalValueDate) };
+            return {
+                startDate: startOfDay(timeIntervalValueDate, zoneOptions),
+                endDate: endOfDay(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.Week:
-            return { startDate: startOfWeek(timeIntervalValueDate), endDate: endOfWeek(timeIntervalValueDate) };
+            return {
+                startDate: startOfWeek(timeIntervalValueDate, zoneOptions),
+                endDate: endOfWeek(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.Month:
-            return { startDate: startOfMonth(timeIntervalValueDate), endDate: endOfMonth(timeIntervalValueDate) };
+            return {
+                startDate: startOfMonth(timeIntervalValueDate, zoneOptions),
+                endDate: endOfMonth(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.Quarter:
-            return { startDate: startOfQuarter(timeIntervalValueDate), endDate: endOfQuarter(timeIntervalValueDate) };
+            return {
+                startDate: startOfQuarter(timeIntervalValueDate, zoneOptions),
+                endDate: endOfQuarter(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.Year:
-            return { startDate: startOfYear(timeIntervalValueDate), endDate: endOfYear(timeIntervalValueDate) };
+            return {
+                startDate: startOfYear(timeIntervalValueDate, zoneOptions),
+                endDate: endOfYear(timeIntervalValueDate, zoneOptions),
+            };
         case TimeIntervalKind.HourOfDay:
         case TimeIntervalKind.DayOfWeek:
         case TimeIntervalKind.DayOfMonth:
@@ -508,12 +606,13 @@ export function exceedsMaximumDataPoints(dataPointCount: number, maximum?: numbe
     return dataPointCount > limit;
 }
 
-// Function to fill missing interval values with zeroes
+// Every bucket from startDate's interval to endDate's on the zone's calendar, each with data's total or zero.
 export function fillMissingTimeIntervalValuesWithZeroes(
     data: TimeSeriesRawDataPointInterface[],
     startDate: Date,
     endDate: Date,
     interval: TimeIntervalKindType,
+    options?: TimeMathOptionsInterface,
 ): TimeSeriesRawDataPointInterface[] {
     // For specialized intervals (DayOfWeek, HourOfDay, etc.), the backend provides
     // all buckets, so just return the data sorted in the correct order
@@ -530,16 +629,19 @@ export function fillMissingTimeIntervalValuesWithZeroes(
         return sortSpecializedIntervalData(data, interval);
     }
 
+    // The zone is read once, so every bucket of the range is on one calendar.
+    const zoneOptions = { timeZone: zoneOf(options) };
+
     // Check if expected data points would exceed the maximum limit
     // This prevents browser freezing when trying to generate too many data points
-    const expectedDataPoints = differenceInTimeIntervals(startDate, endDate, interval) + 1;
+    const expectedDataPoints = differenceInTimeIntervals(startDate, endDate, interval, zoneOptions) + 1;
     if(exceedsMaximumDataPoints(expectedDataPoints)) {
         // Return empty array - the chart will show the error state
         return [];
     }
 
     if(!data || data.length === 0) {
-        return generateEmptyDataPoints(startDate, endDate, interval);
+        return generateEmptyDataPoints(startDate, endDate, interval, zoneOptions);
     }
 
     // Create a map of existing data points
@@ -550,17 +652,17 @@ export function fillMissingTimeIntervalValuesWithZeroes(
 
     // Generate all expected intervals
     const filledData: TimeSeriesRawDataPointInterface[] = [];
-    let currentDate = getTimeIntervalStart(startDate, interval);
-    const endIntervalDate = getTimeIntervalEnd(endDate, interval);
+    let currentDate = getTimeIntervalStart(startDate, interval, zoneOptions);
+    const endIntervalDate = getTimeIntervalEnd(endDate, interval, zoneOptions);
 
     // Iterate over each interval and fill missing data points with zeroes
     while(currentDate <= endIntervalDate) {
-        const intervalKey = formatTimeIntervalKey(currentDate, interval);
+        const intervalKey = formatTimeIntervalKey(currentDate, interval, zoneOptions);
         filledData.push({
             timeIntervalValue: intervalKey,
             total: dataMap.get(intervalKey) ?? 0,
         });
-        currentDate = addTimeInterval(currentDate, interval, 1);
+        currentDate = addTimeInterval(currentDate, interval, 1, zoneOptions);
     }
 
     return filledData;
