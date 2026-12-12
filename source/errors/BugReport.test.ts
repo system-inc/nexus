@@ -9,6 +9,7 @@ import { Assert, AssertionError } from '@nexus/source/errors/Assert';
 import { BugError } from '@nexus/source/errors/Bug';
 import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { type LogLevelType, runWithLog } from '@nexus/source/log/Log';
+import { logCloudflareWorkerEnvelope } from '@nexus/source/log/LogCloudflareWorkerAdapter';
 import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -92,7 +93,25 @@ Test.group('reportIfBug', function() {
                 return reportIfBug(error, 'the claim sweep');
             }),
         );
-        Assert.equal(said, [{ level: 'Error', values: [`bug in the claim sweep: ${error.stack ?? ''}`] }]);
+        Assert.equal(said, [{ level: 'Error', values: ['Bug', { where: 'the claim sweep' }, error] }]);
+    });
+
+    Test.case('gives a Worker log the event Bug, so where it was never splits one bug into many issues', function() {
+        const error = new TypeError('not a function');
+        const said: SaidInterface[] = [];
+        const log = logRecordingAdapter(function(level, values) {
+            said.push({ level, values });
+        });
+        runWithLog(log, function() {
+            reportIfBug(error, 'answering GET /orders/481 at 127.0.0.1:54123');
+        });
+        Assert.has(logCloudflareWorkerEnvelope('Worker', 'Error', said[0]?.values ?? []), {
+            identifier: 'Bug',
+            data: { where: 'answering GET /orders/481 at 127.0.0.1:54123' },
+            message: 'not a function',
+            errorName: 'TypeError',
+            stackTrace: error.stack ?? null,
+        });
     });
 
     Test.case('says nothing to the log for a failure when handed no writer', function() {

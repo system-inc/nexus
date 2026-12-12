@@ -95,7 +95,7 @@ Test.group('bestEffort', function() {
         Assert.equal(heard.length, 1);
         Assert.matches(
             heard[0] ?? '',
-            /^Error: bug in a call made in best effort \(the child has exited\): TypeError: end of undefined/u,
+            /^Error: Bug \{ where: 'a call made in best effort \(the child has exited\)' \} TypeError: end of undefined/u,
         );
     });
 
@@ -104,7 +104,10 @@ Test.group('bestEffort', function() {
             bestEffort(Promise.reject(new Error('the disk is full')), 'the file is let go');
         });
         Assert.equal(heard.length, 1);
-        Assert.matches(heard[0] ?? '', /^Error: bug in a call made in best effort \(the file is let go\): BugError: /u);
+        Assert.matches(
+            heard[0] ?? '',
+            /^Error: Bug \{ where: 'a call made in best effort \(the file is let go\)' \} BugError: /u,
+        );
         Assert.matches(
             heard[0] ?? '',
             /an outcome's promise rejected, which an outcome never does: Error: the disk is full/u,
