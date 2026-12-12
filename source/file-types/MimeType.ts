@@ -1,7 +1,8 @@
 /*
- * What a file is, worked out from its name alone, with no file system access: the MIME type an extension names, and
- * whether a file is an image the house draws. Sniffing a file's real type from its leading bytes lives beside this in
- * `MagicBytes.ts` and the validators.
+ * What a file is, worked out from its name alone, with no file system access: the MIME type an extension names, the
+ * extension a MIME type is saved under, whether a MIME type matches a pattern like `image/*`, and whether a file is an
+ * image the house draws. Sniffing a file's real type from its leading bytes lives beside this in `MagicBytes.ts` and
+ * the validators.
  */
 
 /*
@@ -14,6 +15,12 @@
  * (e.g. .ts is both `application/typescript` and `video/mp2t`), we pick the one
  * that matches what our codebase actually means by that extension. `.ts` is a
  * TypeScript file for us, always. It is never an MPEG-2 transport stream.
+ *
+ * The table also answers the other way, a MIME type's extension, and where several
+ * extensions share a type the first one listed is the one a file of that type is
+ * saved under. So order within a type is deliberate: `jpg` before `jpeg`, `tif`
+ * before `tiff`, `html` before `htm`, `md` before `markdown`, `mp4` before `m4v`,
+ * `ts` before `tsx`, `yaml` before `yml`, `gz` before `tgz`.
  */
 const fileExtensionToMimeType: Record<string, string> = {
     // Images
@@ -135,6 +142,65 @@ export function inferMimeTypeFromFilename(filenameOrExtension: string): string |
     const extension = extensionOf(filenameOrExtension);
     // The table's own entries only, so an extension spelled like an inherited name (`constructor`) names nothing.
     return Object.hasOwn(fileExtensionToMimeType, extension) ? (fileExtensionToMimeType[extension] ?? null) : null;
+}
+
+/*
+ * The table read the other way: each MIME type to the first extension listed for it. A Map rather than an object, so
+ * a type spelled like an inherited name (`constructor`) finds nothing.
+ */
+const mimeTypeToFileExtension = new Map<string, string>();
+for(const [extension, mimeType] of Object.entries(fileExtensionToMimeType)) {
+    if(!mimeTypeToFileExtension.has(mimeType)) {
+        mimeTypeToFileExtension.set(mimeType, extension);
+    }
+}
+
+/*
+ * A MIME type without its parameters, trimmed and lowercased: `Image/JPEG; charset=utf-8` is `image/jpeg`. A
+ * `Content-Type` header carries parameters, and MIME types are case-insensitive, so both are dropped before comparing.
+ */
+function essenceOf(mimeType: string): string {
+    return (mimeType.split(';')[0] ?? '').trim().toLowerCase();
+}
+
+/*
+ * The extension, without its dot, a file of a MIME type is saved under, or null when the table holds no such type.
+ * Parameters and case are ignored, so `image/JPEG; charset=utf-8` answers `jpg`. Where several extensions share a
+ * type the first the table lists is the answer (see the table's comment). Null rather than a guess from the subtype,
+ * so a caller naming a stored file picks its own fallback, the extension the uploader gave or `bin`:
+ *   extensionForMimeType('image/jpeg')                -> 'jpg'
+ *   extensionForMimeType('text/markdown')             -> 'md'
+ *   extensionForMimeType('application/octet-stream')  -> null
+ */
+export function extensionForMimeType(mimeType: string): string | null {
+    return mimeTypeToFileExtension.get(essenceOf(mimeType)) ?? null;
+}
+
+// Whether a MIME type matches an exact type (`image/png`), one type's every subtype (`image/*`) or any type (`*/*`),
+// ignoring parameters and case on both sides. A malformed type (`image`, `/png`, `image/`) matches nothing, not even
+// `*/*`, and a malformed pattern matches nothing: a content type comes from outside and sometimes becomes a pattern,
+// so neither throws. Slashes rather than a block comment, which would end at the first `*/*`.
+export function mimeTypeMatchesPattern(mimeType: string, pattern: string): boolean {
+    const mimeTypeParts = essenceOf(mimeType).split('/');
+    const patternParts = essenceOf(pattern).split('/');
+    const [type, subtype] = mimeTypeParts;
+    const [patternType, patternSubtype] = patternParts;
+    if(
+        mimeTypeParts.length !== 2 ||
+        patternParts.length !== 2 ||
+        !type ||
+        !subtype ||
+        !patternType ||
+        !patternSubtype ||
+        type === '*' ||
+        subtype === '*'
+    ) {
+        return false;
+    }
+    if(patternType === '*') {
+        return patternSubtype === '*';
+    }
+    return patternType === type && (patternSubtype === '*' || patternSubtype === subtype);
 }
 
 // The image types the house draws inline, the formats pictures on the web come in.
