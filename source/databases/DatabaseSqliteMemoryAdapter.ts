@@ -301,6 +301,7 @@ function connectionTo(
         close: function() {
             open = false;
         },
+        fixesStorageSettings: false,
     };
 }
 

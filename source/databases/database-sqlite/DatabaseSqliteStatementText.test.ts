@@ -18,6 +18,39 @@ Test.group('readStatementText', function() {
         Assert.equal(readStatementText('SELECT 1').positionalCount, 0);
     });
 
+    Test.case('numbers the parameters as SQLite does, saying what binds each number', function() {
+        Assert.equal(readStatementText('SELECT ?, ?').parameterSlots, [
+            { kind: 'Positional', position: 1 },
+            { kind: 'Positional', position: 2 },
+        ]);
+        Assert.equal(readStatementText('SELECT * FROM t WHERE a = $a AND b > ? AND c = @c AND d = $a').parameterSlots, [
+            { kind: 'Named', name: 'a' },
+            { kind: 'Positional', position: 1 },
+            { kind: 'Named', name: 'c' },
+        ]);
+        Assert.equal(readStatementText('SELECT ?3, ?').parameterSlots, [
+            { kind: 'Unbound' },
+            { kind: 'Unbound' },
+            { kind: 'Positional', position: 3 },
+            { kind: 'Positional', position: 4 },
+        ]);
+        Assert.equal(readStatementText('SELECT ?2, ?1').parameterSlots, [
+            { kind: 'Positional', position: 1 },
+            { kind: 'Positional', position: 2 },
+        ]);
+        Assert.equal(readStatementText('SELECT 1').parameterSlots, []);
+    });
+
+    Test.case('gives a name a number for each prefix it is written with, as SQLite names it', function() {
+        const text = readStatementText('SELECT @id, :id, @id');
+
+        Assert.equal(text.namedParameters, ['id']);
+        Assert.equal(text.parameterSlots, [
+            { kind: 'Named', name: 'id' },
+            { kind: 'Named', name: 'id' },
+        ]);
+    });
+
     Test.case('passes over what is quoted or commented out', function() {
         const text = readStatementText(
             `SELECT '?', 'it''s @not', "@column", \`?\`, [@x] -- @comment ?\n FROM t /* :hidden ? */ WHERE a = @a`,
@@ -25,6 +58,7 @@ Test.group('readStatementText', function() {
 
         Assert.equal(text.namedParameters, ['a']);
         Assert.equal(text.positionalCount, 0);
+        Assert.equal(text.parameterSlots, [{ kind: 'Named', name: 'a' }]);
         Assert.false(text.holdsMoreThanOneStatement);
     });
 

@@ -8,7 +8,22 @@
  *
  * It reads SQLite's lexical rules only as far as binding needs: quoted strings and identifiers ('...', "...", `...`,
  * [...]) and comments (-- and /* *\/) are passed over, so a `?` or an `@name` inside them is text, not a parameter.
+ *
+ * It also numbers the parameters as SQLite does, for an engine that binds by number alone, as a Durable Object's does
+ * (DatabaseSqliteDurableObjectAdapter.ts): each bare `?` and each name met for the first time takes one past the highest
+ * number before it, a name met again takes the number it took first, and a `?NNN` takes NNN.
  */
+
+/*
+ * What SQLite binds at one of its parameter numbers:
+ * - Named: the named value of this bare name.
+ * - Positional: the positional value at this place, counted from 1 as positionalCount counts them.
+ * - Unbound: no parameter takes the number, a gap a `?NNN` leaves below it, which binds null.
+ */
+export type DatabaseSqliteParameterSlotType =
+    | { readonly kind: 'Named'; readonly name: string }
+    | { readonly kind: 'Positional'; readonly position: number }
+    | { readonly kind: 'Unbound' };
 
 // What a statement's text asks to be bound.
 export interface DatabaseSqliteStatementTextInterface {
@@ -20,6 +35,8 @@ export interface DatabaseSqliteStatementTextInterface {
      * SQLite numbers them, and a `?NNN` as its own number. Named parameters take theirs by name, so they don't count.
      */
     readonly positionalCount: number;
+    // What SQLite binds at each of its parameter numbers, the first at index 0, as many as SQLite counts parameters.
+    readonly parameterSlots: readonly DatabaseSqliteParameterSlotType[];
     // Whether anything but whitespace, comments and semicolons follows the first statement's semicolon.
     readonly holdsMoreThanOneStatement: boolean;
 }
@@ -80,6 +97,17 @@ function pastRun(sql: string, start: number, pattern: RegExp): number {
 export function readStatementText(sql: string): DatabaseSqliteStatementTextInterface {
     const namedParameters: string[] = [];
     let positionalCount = 0;
+    const parameterSlots: DatabaseSqliteParameterSlotType[] = [];
+    const numberedNames = new Set<string>();
+    // Gives slot the parameter number, unless a parameter already took it, filling any gap below it as Unbound.
+    const takeParameterNumber = function(parameterNumber: number, slot: DatabaseSqliteParameterSlotType): void {
+        while(parameterSlots.length < parameterNumber) {
+            parameterSlots.push({ kind: 'Unbound' });
+        }
+        if(parameterSlots[parameterNumber - 1]?.kind === 'Unbound') {
+            parameterSlots[parameterNumber - 1] = slot;
+        }
+    };
     let ended = false;
     let holdsMoreThanOneStatement = false;
     const oneStatementOnly = !createsTrigger.test(sql);
@@ -111,10 +139,15 @@ export function readStatementText(sql: string): DatabaseSqliteStatementTextInter
         }
         else if(character === '?') {
             const numberEnd = pastRun(sql, index + 1, digit);
-            positionalCount =
-                numberEnd > index + 1
-                    ? Math.max(positionalCount, Number(sql.slice(index + 1, numberEnd)))
-                    : positionalCount + 1;
+            if(numberEnd > index + 1) {
+                const parameterNumber = Number(sql.slice(index + 1, numberEnd));
+                positionalCount = Math.max(positionalCount, parameterNumber);
+                takeParameterNumber(parameterNumber, { kind: 'Positional', position: parameterNumber });
+            }
+            else {
+                positionalCount += 1;
+                takeParameterNumber(parameterSlots.length + 1, { kind: 'Positional', position: positionalCount });
+            }
             index = numberEnd;
         }
         else if(
@@ -126,6 +159,12 @@ export function readStatementText(sql: string): DatabaseSqliteStatementTextInter
             if(!namedParameters.includes(name)) {
                 namedParameters.push(name);
             }
+            // SQLite names a parameter with its prefix, so @id and :id take a number each, both bound from id.
+            const prefixedName = sql.slice(index, nameEnd);
+            if(!numberedNames.has(prefixedName)) {
+                numberedNames.add(prefixedName);
+                takeParameterNumber(parameterSlots.length + 1, { kind: 'Named', name });
+            }
             index = nameEnd;
         }
         else if(identifierPart.test(character)) {
@@ -136,5 +175,5 @@ export function readStatementText(sql: string): DatabaseSqliteStatementTextInter
             index += 1;
         }
     }
-    return { namedParameters, positionalCount, holdsMoreThanOneStatement };
+    return { namedParameters, positionalCount, parameterSlots, holdsMoreThanOneStatement };
 }

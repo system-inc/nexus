@@ -139,6 +139,7 @@ export function databaseSqliteFailingAdapter(
                 serialize: opened.connection.serialize,
                 isOpen: opened.connection.isOpen,
                 close: opened.connection.close,
+                fixesStorageSettings: opened.connection.fixesStorageSettings,
             };
             return { outcome: 'Success', connection: failingConnection };
         },

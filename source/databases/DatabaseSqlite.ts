@@ -5,7 +5,8 @@
  * writes through that connection, never through an engine. So a test runs a store against a database held in memory
  * (DatabaseSqliteMemoryAdapter.ts), a simulation makes its writes fail (DatabaseSqliteFailingAdapter.ts), and a program
  * runs on the machine's own files, without one call site changing. Node's environment hands
- * DatabaseSqliteBetterSqlite3Adapter.ts, files through better-sqlite3, until the house moves to node:sqlite.
+ * DatabaseSqliteBetterSqlite3Adapter.ts, files through better-sqlite3, until the house moves to node:sqlite, and a
+ * Durable Object hands its work its own database (DatabaseSqliteDurableObjectAdapter.ts).
  *
  * A world's adapter is kept small: it opens a database, prepares and runs a statement, runs a transaction, and reads
  * its engine's errors into DatabaseSqliteResult.ts's kinds. Everything the same in every world lives in the connection
@@ -16,7 +17,8 @@
  * - Rows are read through a schema or guard, so the type a caller gets is the type each row was checked to have.
  * - A transaction nests as a savepoint, refuses work that answers a promise, and answers its failure as a value.
  * - The house's opening policy is set explicitly, so no engine's compiled defaults decide it: the write-ahead log, the
- *   foreign keys, how hard a commit waits for the disk and the page cache.
+ *   foreign keys, how hard a commit waits for the disk and the page cache. A world that fixes how its database is
+ *   stored, as a Durable Object does (DatabaseSqliteDurableObjectAdapter.ts), has only its foreign keys set.
  *
  * Every call is synchronous, as SQLite's own are: a transaction's work runs whole, with nothing else interleaved, which
  * a promise-based interface could not promise. Opening and a transaction answer DatabaseSqliteResult.ts's result; a
@@ -97,6 +99,12 @@ export interface DatabaseSqliteConnectionAdapterInterface {
     readonly serialize: () => Uint8Array;
     readonly isOpen: () => boolean;
     readonly close: () => void;
+    /*
+     * Whether the world decides how the database is stored and refuses to have it set, as a Durable Object's does: the
+     * write-ahead log, how hard a commit waits for the disk, and the page cache. DatabaseSqlite.open then leaves them
+     * as the world keeps them, rather than failing on a setting it may not make.
+     */
+    readonly fixesStorageSettings: boolean;
 }
 
 // How a world opens a database: what only the world can do as it opens, the rest set on the connection afterward.
@@ -152,9 +160,10 @@ export interface DatabaseSqliteOpenOptionsInterface {
     // Absent is true, and false turns them off rather than leaving them as an engine was compiled.
     readonly foreignKeys?: boolean;
     // Absent is Normal: a commit in the write-ahead log survives a crash of the program, and a power cut can lose the
-    // last few, which is what the house's stores have run at.
+    // last few, which is what the house's stores have run at. A world that fixes its storage settings keeps its own.
     readonly durability?: DatabaseSqliteDurabilityType;
-    // Absent is true: readers never wait on a writer, which a database many processes share needs.
+    // Absent is true: readers never wait on a writer, which a database many processes share needs. A world that fixes
+    // its storage settings keeps its own.
     readonly writeAheadLog?: boolean;
     // Absent is none.
     readonly extensionPaths?: readonly string[];
@@ -460,18 +469,24 @@ function connectionOver(connection: DatabaseSqliteConnectionAdapterInterface): D
     };
 }
 
-// Sets the house's opening policy on a connection just opened, answering the failure that stopped it, if one did.
+/*
+ * Sets the house's opening policy on a connection just opened, answering the failure that stopped it, if one did. A
+ * world that fixes how its database is stored has only its foreign keys set.
+ */
 function applyOpeningPolicy(
     connection: DatabaseSqliteConnectionInterface,
     options: DatabaseSqliteOpenOptionsInterface,
+    fixesStorageSettings: boolean,
 ): DatabaseSqliteFailureInterface | undefined {
     try {
-        if(options.readOnly !== true && options.writeAheadLog !== false) {
+        if(!fixesStorageSettings && options.readOnly !== true && options.writeAheadLog !== false) {
             connection.setPragma('journal_mode', 'WAL');
         }
         connection.setPragma('foreign_keys', options.foreignKeys === false ? 'OFF' : 'ON');
-        connection.setPragma('synchronous', synchronousSettings[options.durability ?? 'Normal']);
-        connection.setPragma('cache_size', pageCacheInKibibytes);
+        if(!fixesStorageSettings) {
+            connection.setPragma('synchronous', synchronousSettings[options.durability ?? 'Normal']);
+            connection.setPragma('cache_size', pageCacheInKibibytes);
+        }
         return undefined;
     }
     catch(error) {
@@ -514,7 +529,7 @@ export const DatabaseSqlite: DatabaseSqliteInterface = {
             return opened;
         }
         const connection = connectionOver(opened.connection);
-        const stopped = applyOpeningPolicy(connection, options);
+        const stopped = applyOpeningPolicy(connection, options, opened.connection.fixesStorageSettings);
         if(stopped !== undefined) {
             connection.close();
             return stopped;

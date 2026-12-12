@@ -214,6 +214,7 @@ function connectionOver(
         close: function() {
             database.close();
         },
+        fixesStorageSettings: false,
     };
 }
 
