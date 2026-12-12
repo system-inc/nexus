@@ -6,7 +6,7 @@
  */
 
 // Dependencies - Nexus
-import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -319,6 +319,27 @@ Test.group('FileSystemWebBrowserAdapter', function() {
                 ),
             );
             Assert.equal(lines, ['abcdefg']);
+        });
+    });
+
+    Test.case('opens a file as a readable stream of its pieces, and fails NotFound for nothing', async function() {
+        await runWithFileSystem(fakeFileSystem(), async function() {
+            Assert.succeeded(await File.writeAsynchronously('/upload.txt', 'abcdefg'));
+
+            const opened = await FileStream.openReadableStream('/upload.txt', { pieceSizeInBytes: 3 });
+            Assert.succeeded(opened);
+            const reader = opened.stream.getReader();
+            const pieces: string[] = [];
+            for(let read = await reader.read(); !read.done; read = await reader.read()) {
+                pieces.push(bytesToUtf8(read.value));
+            }
+
+            Assert.equal(pieces, ['abc', 'def', 'g']);
+            Assert.has(await FileStream.openReadableStream('/absent.txt'), {
+                outcome: 'Failure',
+                failure: 'NotFound',
+                path: '/absent.txt',
+            });
         });
     });
 

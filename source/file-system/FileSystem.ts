@@ -37,9 +37,9 @@ export interface FileSystemDirectoryInterface extends Omit<DirectoryInterface, D
     readonly placeTemporaryPrefix: (prefix: string) => FileSystemResultType<{ readonly prefix: string }>;
 }
 
-// What a file system answers for streams: FileStream's operations but readLines, which FileStream makes of
-// readInPieces over any file system.
-export type FileSystemStreamInterface = Omit<FileStreamInterface, 'readLines'>;
+// What a file system answers for streams: FileStream's operations but readLines and openReadableStream, which
+// FileStream makes of readInPieces and openReaderAsynchronously over any file system.
+export type FileSystemStreamInterface = Omit<FileStreamInterface, 'openReadableStream' | 'readLines'>;
 
 /*
  * A file system, as its owners: each member answers the operations of the capability of the same name. One that has no

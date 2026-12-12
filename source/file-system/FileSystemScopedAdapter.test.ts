@@ -169,6 +169,24 @@ Test.group('fileSystemScopedAdapter', function() {
             Assert.count(scope.lines, 1);
         });
 
+        Test.case(
+            'holds a readable stream at its open, refusing one outside and reading one inside to its end',
+            async function() {
+                const scope = sealed('Refuse');
+
+                const answers = await runWithFileSystem(scope.sealed, async function() {
+                    const refused = await FileStream.openReadableStream('/outside/Theirs.txt');
+                    const opened = requireSuccessOutcome(await FileStream.openReadableStream('/inside/Mine.txt'));
+                    // The roots are read at each check, so a stream already open reads on once they change.
+                    scope.roots.length = 0;
+                    return [refused, await new Response(opened.stream).text()];
+                });
+
+                Assert.has(answers, [{ outcome: 'Failure', failure: 'Sealed', path: '/outside/Theirs.txt' }, 'mine']);
+                Assert.count(scope.lines, 1);
+            },
+        );
+
         Test.case('counts a root added while it runs, from then on', function() {
             const scope = sealed('Refuse');
 

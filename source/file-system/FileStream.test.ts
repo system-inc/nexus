@@ -7,13 +7,82 @@ import * as NodeFileSystem from 'node:fs';
 import { delay } from '@nexus/source/coordination/Delay';
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
+import { BugError } from '@nexus/source/errors/Bug';
+import { OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { FilePipe } from '@nexus/source/file-system/FilePipe';
 import { FileStream } from '@nexus/source/file-system/FileStream';
+import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
+import { currentFileSystem, runWithFileSystem } from '@nexus/source/file-system/FileSystem';
+import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailureOfCode } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, systemError, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
+import {
+    builtinImportsReachedFrom,
+    builtinImportText,
+    reasonsByPath,
+} from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { standInBuiltinExport } from '@nexus/source/testing/ModuleHooks';
 import { Test } from '@nexus/source/testing/Test';
+
+// Nexus's root, the directory above source/, which `@nexus/*` names.
+const nexusRoot = Path.besideModule(import.meta, '..', '..');
+
+// How many reads and closes the readers a watched file system opened were asked for.
+interface ReaderCallCountsInterface {
+    reads: number;
+    closes: number;
+}
+
+/*
+ * The case's file system, with each asynchronous reader it opens counting its reads and closes, so a case sees when a
+ * stream reads and when it lets the file go. answerRead, given the read's number from one, answers that read in the
+ * file's place, or undefined to read the file.
+ */
+function watchedReaders(
+    answerRead?: (readNumber: number) => FileSystemResultType<{ readonly bytesRead: number }> | undefined,
+): { readonly fileSystem: FileSystemAdapterInterface; readonly counts: ReaderCallCountsInterface } {
+    const inner = currentFileSystem();
+    const counts: ReaderCallCountsInterface = { reads: 0, closes: 0 };
+    const fileSystem: FileSystemAdapterInterface = {
+        ...inner,
+        stream: {
+            ...inner.stream,
+            openReaderAsynchronously: async function(path, options) {
+                const opened = await inner.stream.openReaderAsynchronously(path, options);
+                if(opened.outcome === 'Failure') {
+                    return opened;
+                }
+                return {
+                    outcome: 'Success',
+                    reader: {
+                        ...opened.reader,
+                        readInto: async function(bytes, fromByte) {
+                            counts.reads += 1;
+                            return answerRead?.(counts.reads) ?? opened.reader.readInto(bytes, fromByte);
+                        },
+                        close: async function() {
+                            counts.closes += 1;
+                            return opened.reader.close();
+                        },
+                    },
+                };
+            },
+        },
+    };
+    return { fileSystem, counts };
+}
+
+// Each piece a stream hands, read to its end.
+async function piecesOf(stream: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<Uint8Array<ArrayBuffer>[]> {
+    const reader = stream.getReader();
+    const pieces: Uint8Array<ArrayBuffer>[] = [];
+    for(let read = await reader.read(); !read.done; read = await reader.read()) {
+        pieces.push(read.value);
+    }
+    return pieces;
+}
 
 Test.case(
     'an asynchronous reader refuses symlinks and reads only its held file into the supplied view',
@@ -318,6 +387,211 @@ Test.group('readLines', function() {
             { message: `cannot read ${path}: no such file` },
         );
     });
+});
+
+Test.group('openReadableStream', function() {
+    Test.case(
+        'reads a large file a piece at a time, each no larger than the default, the bytes whole and in order',
+        async function(testContext) {
+            const path = Path.join(testContext.temporaryDirectory(), 'Video.mp4');
+            const content = new Uint8Array(200_000);
+            for(let index = 0; index < content.length; index++) {
+                content[index] = (index * 31) % 251;
+            }
+            Assert.succeeded(File.write(path, content));
+
+            const opened = await FileStream.openReadableStream(path);
+            Assert.succeeded(opened);
+            const pieces = await piecesOf(opened.stream);
+
+            Assert.equal(
+                pieces.map(function(piece) {
+                    return piece.byteLength;
+                }),
+                [65_536, 65_536, 65_536, 3392],
+            );
+            const joined = new Uint8Array(content.length);
+            let offset = 0;
+            for(const piece of pieces) {
+                joined.set(piece, offset);
+                offset += piece.byteLength;
+            }
+            Assert.equal(joined, content);
+        },
+    );
+
+    Test.case('reads back the same bytes through new Response, as a fetch body is read', async function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'Upload.bin');
+        const content = utf8ToBytes('grüße, a body sent in pieces\n'.repeat(1000));
+        Assert.succeeded(File.write(path, content));
+
+        const opened = await FileStream.openReadableStream(path, { pieceSizeInBytes: 1000 });
+        Assert.succeeded(opened);
+
+        Assert.equal(new Uint8Array(await new Response(opened.stream).arrayBuffer()), content);
+    });
+
+    Test.case(
+        'reads nothing before a reader asks, then one piece each time, and closes the file at its end',
+        async function(testContext) {
+            const path = Path.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+            const watched = watchedReaders();
+
+            await runWithFileSystem(watched.fileSystem, async function() {
+                const opened = await FileStream.openReadableStream(path, { pieceSizeInBytes: 4 });
+                Assert.succeeded(opened);
+                const reader = opened.stream.getReader();
+                Assert.equal(watched.counts, { reads: 0, closes: 0 });
+
+                const first = await reader.read();
+                Assert.equal(bytesToUtf8(Assert.exists(first.value)), '0123');
+                Assert.equal(watched.counts, { reads: 1, closes: 0 });
+
+                Assert.equal((await reader.read()).value, utf8ToBytes('4567'));
+                Assert.equal((await reader.read()).value, utf8ToBytes('89'));
+                Assert.has(await reader.read(), { done: true });
+                Assert.equal(watched.counts, { reads: 4, closes: 1 });
+            });
+        },
+    );
+
+    Test.case('closes the file when the stream is cancelled midway, reading no more', async function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'Digits.txt');
+        writeText(path, '0123456789');
+        const watched = watchedReaders();
+
+        await runWithFileSystem(watched.fileSystem, async function() {
+            const opened = await FileStream.openReadableStream(path, { pieceSizeInBytes: 4 });
+            Assert.succeeded(opened);
+            const reader = opened.stream.getReader();
+            Assert.equal(bytesToUtf8(Assert.exists((await reader.read()).value)), '0123');
+
+            await reader.cancel();
+
+            Assert.equal(watched.counts, { reads: 1, closes: 1 });
+            Assert.has(await reader.read(), { done: true });
+            Assert.equal(watched.counts, { reads: 1, closes: 1 });
+        });
+    });
+
+    Test.case(
+        'errors the stream with the failure of a read, carried by an OutcomeFailureError, and closes the file',
+        async function(testContext) {
+            const path = Path.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+            const watched = watchedReaders(function(readNumber) {
+                return readNumber === 2 ? fileSystemFailureOfCode('EIO', 'Read', path) : undefined;
+            });
+
+            await runWithFileSystem(watched.fileSystem, async function() {
+                const opened = await FileStream.openReadableStream(path, { pieceSizeInBytes: 4 });
+                Assert.succeeded(opened);
+                const reader = opened.stream.getReader();
+                Assert.equal(bytesToUtf8(Assert.exists((await reader.read()).value)), '0123');
+
+                const error = await Assert.rejects(reader.read(), {
+                    name: 'OutcomeFailureError',
+                    message: `cannot read ${path}: the disk failed to read or write`,
+                });
+
+                Assert.instanceOf(error, OutcomeFailureError);
+                Assert.equal(error.failure, fileSystemFailureOfCode('EIO', 'Read', path));
+                Assert.equal(watched.counts, { reads: 2, closes: 1 });
+            });
+        },
+    );
+
+    Test.case('errors the stream with what a read throws, and closes the file', async function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'Digits.txt');
+        writeText(path, '0123456789');
+        const watched = watchedReaders(function() {
+            throw new BugError('the reader was used wrongly');
+        });
+
+        await runWithFileSystem(watched.fileSystem, async function() {
+            const opened = await FileStream.openReadableStream(path);
+            Assert.succeeded(opened);
+
+            await Assert.rejects(new Response(opened.stream).arrayBuffer(), {
+                name: 'BugError',
+                message: 'the reader was used wrongly',
+            });
+            Assert.equal(watched.counts, { reads: 1, closes: 1 });
+        });
+    });
+
+    Test.case('ends at once with no piece for an empty file', async function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'Empty.txt');
+        writeText(path, '');
+
+        const opened = await FileStream.openReadableStream(path);
+        Assert.succeeded(opened);
+
+        Assert.empty(await piecesOf(opened.stream));
+    });
+
+    Test.case('fails NotFound for a path with nothing at it', async function(testContext) {
+        const path = Path.join(testContext.temporaryDirectory(), 'Absent.bin');
+
+        Assert.equal(await FileStream.openReadableStream(path), {
+            outcome: 'Failure',
+            failure: 'NotFound',
+            message: `cannot read ${path}: no such file`,
+            path,
+            code: 'ENOENT',
+        });
+    });
+
+    Test.case('fails IsDirectory at the open for a directory, and closes what it opened', async function(testContext) {
+        const path = testContext.temporaryDirectory();
+        const watched = watchedReaders();
+
+        const opened = await runWithFileSystem(watched.fileSystem, function() {
+            return FileStream.openReadableStream(path);
+        });
+
+        Assert.equal(opened, {
+            outcome: 'Failure',
+            failure: 'IsDirectory',
+            message: `cannot read ${path}: is a directory`,
+            path,
+            code: 'EISDIR',
+        });
+        Assert.equal(watched.counts, { reads: 0, closes: 1 });
+    });
+
+    Test.case(
+        'throws a RangeError for a piece size that is not a whole number above zero',
+        async function(testContext) {
+            const path = Path.join(testContext.temporaryDirectory(), 'Digits.txt');
+            writeText(path, '0123456789');
+
+            await Assert.rejects(FileStream.openReadableStream(path, { pieceSizeInBytes: 0.5 }), {
+                name: 'RangeError',
+            });
+        },
+    );
+
+    Test.case(
+        'loads no module built into Node beyond what the environment allows, so a Worker lacking Node compatibility loads it',
+        function() {
+            const environmentNodeImports = File.readText(
+                Path.join(nexusRoot, 'source', 'environment', 'tests', 'EnvironmentNodeImports.json'),
+            );
+            Assert.succeeded(environmentNodeImports);
+            const allowed = reasonsByPath(environmentNodeImports.text, 'environment/tests/EnvironmentNodeImports.json');
+
+            Assert.empty(
+                builtinImportsReachedFrom(nexusRoot, 'source/file-system/FileStream.ts')
+                    .filter(function(builtinImport) {
+                        return !allowed.has(builtinImport.module);
+                    })
+                    .map(builtinImportText),
+                'FileStream.ts hands a Worker its file as a body, so nothing it loads may load a module built into Node',
+            );
+        },
+    );
 });
 
 Test.group('openAppender', function() {

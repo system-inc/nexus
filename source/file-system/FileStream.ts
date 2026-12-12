@@ -6,13 +6,15 @@
 
 // Dependencies - Nexus
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
+import { bestEffort, OutcomeFailureError } from '@nexus/source/errors/Outcome';
 import type {
     FileByteRangeInterface,
     FileOpenOptionsInterface,
     IdentifiedFileStatusInterface,
 } from '@nexus/source/file-system/File';
 import { currentFileSystem } from '@nexus/source/file-system/FileSystem';
-import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { fileSystemFailureOfCode, type FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
+import { DefaultPieceSizeInBytes } from '@nexus/source/file-system/PortableFileOperations';
 
 // A file open for writing in pieces, closed by the caller that opened it.
 export interface FileWriterInterface {
@@ -142,6 +144,17 @@ export interface FileStreamInterface {
         eachLine: (line: string) => void,
         options?: FileReadInPiecesOptionsInterface,
     ) => Promise<FileSystemResultType>;
+    /*
+     * Opens the file as a web stream of its bytes, which a fetch takes as a body: Success with the stream, or the failure
+     * to open it, IsDirectory among them, as File's reads answer. The stream reads one piece each time its reader asks,
+     * none ahead, and closes the file at its end, at a cancel, and at a failed read, which errors the stream with an
+     * OutcomeFailureError carrying the failure. A stream never read to its end holds the file open until it is
+     * cancelled. A piece size that isn't a whole number above zero is the caller's defect, so it throws a RangeError.
+     */
+    readonly openReadableStream: (
+        path: string,
+        options?: FileReadInPiecesOptionsInterface,
+    ) => Promise<FileSystemResultType<{ readonly stream: ReadableStream<Uint8Array<ArrayBuffer>> }>>;
     // Opens the file to add to its end in order and cut back, emptying it first unless append.
     readonly openAppender: (
         path: string,
@@ -198,6 +211,80 @@ export const FileStream: FileStreamInterface = {
             eachLine(partial.endsWith('\r') ? partial.slice(0, -1) : partial);
         }
         return { outcome: 'Success' };
+    },
+    openReadableStream: async function(
+        path: string,
+        options?: FileReadInPiecesOptionsInterface,
+    ): Promise<FileSystemResultType<{ readonly stream: ReadableStream<Uint8Array<ArrayBuffer>> }>> {
+        const pieceSizeInBytes = options?.pieceSizeInBytes ?? DefaultPieceSizeInBytes;
+        if(!Number.isSafeInteger(pieceSizeInBytes) || pieceSizeInBytes < 1) {
+            throw new RangeError(
+                `FileStream.openReadableStream takes a piece size that is a whole number above zero, not ${String(pieceSizeInBytes)}`,
+            );
+        }
+        // Each file system's reader holds the file open, so the stream reads through whatever that one reads through.
+        const opened = await FileStream.openReaderAsynchronously(path);
+        if(opened.outcome === 'Failure') {
+            return opened;
+        }
+        // A close the system refuses is let go, as a reader's close is, since nothing was written.
+        let closing: Promise<void> | undefined;
+        const closeReader = function(): Promise<void> {
+            closing ??= opened.reader.close().then(function(closed) {
+                bestEffort(closed, 'the file was only read, so a refused close loses nothing');
+            });
+            return closing;
+        };
+        // A directory opens for reading on most systems and fails only at its first read, so it is refused here instead.
+        const status = await opened.reader.status();
+        if(status.outcome === 'Failure' || status.type === 'Directory') {
+            await closeReader();
+            return status.outcome === 'Failure' ? status : fileSystemFailureOfCode('EISDIR', 'Read', path);
+        }
+        let position = 0;
+        const stream = new ReadableStream<Uint8Array<ArrayBuffer>>(
+            {
+                /*
+                 * Each way the stream ends closes the file first, so a reader that hears the end, or the failure,
+                 * knows the file is closed.
+                 */
+                pull: async function(controller) {
+                    // A new array for each piece, since the reader may keep it, as a body being sent does.
+                    const bytes = new Uint8Array(pieceSizeInBytes);
+                    let read: FileSystemResultType<{ readonly bytesRead: number }> | undefined;
+                    /*
+                     * What the reader throws goes on up from pull, which errors the stream with it, so whoever reads
+                     * the stream hears it. The file is closed on the way.
+                     */
+                    try {
+                        read = await opened.reader.readInto(bytes, position);
+                    }
+                    finally {
+                        if(read === undefined) {
+                            await closeReader();
+                        }
+                    }
+                    if(read.outcome === 'Failure') {
+                        await closeReader();
+                        controller.error(new OutcomeFailureError(read));
+                        return;
+                    }
+                    if(read.bytesRead === 0) {
+                        await closeReader();
+                        controller.close();
+                        return;
+                    }
+                    position += read.bytesRead;
+                    controller.enqueue(read.bytesRead === pieceSizeInBytes ? bytes : bytes.subarray(0, read.bytesRead));
+                },
+                cancel: function() {
+                    return closeReader();
+                },
+            },
+            // Nothing is read before a reader asks, so a piece is the most the stream holds.
+            { highWaterMark: 0 },
+        );
+        return { outcome: 'Success', stream };
     },
     openAppender: function(path, options) {
         return currentFileSystem().stream.openAppender(path, options);

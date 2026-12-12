@@ -2,8 +2,11 @@
 // what was never flushed.
 
 // Dependencies - Nexus
+import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { FileStream } from '@nexus/source/file-system/FileStream';
+import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import type { FileSystemFaultyAdapterInterface } from '@nexus/source/file-system/FileSystemFaultyAdapter';
 import { fileSystemFaultyAdapter } from '@nexus/source/file-system/FileSystemFaultyAdapter';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
@@ -177,6 +180,27 @@ Test.group('a faulty file system', function() {
         Assert.false(restarted.crashed());
         Assert.succeeded(restarted.file.write('/data/after.txt', 'after'));
     });
+
+    Test.case(
+        'reads a file as a readable stream, and a crash midway errors the stream as it ends the life',
+        async function() {
+            const fileSystem = faultyFileSystem(7);
+
+            await runWithFileSystem(fileSystem, async function() {
+                const whole = await FileStream.openReadableStream(documentPath);
+                Assert.succeeded(whole);
+                Assert.equal(await new Response(whole.stream).text(), 'the old text');
+
+                const opened = await FileStream.openReadableStream(documentPath, { pieceSizeInBytes: 4 });
+                Assert.succeeded(opened);
+                const reader = opened.stream.getReader();
+                Assert.equal((await reader.read()).value, utf8ToBytes('the '));
+                fileSystem.crash();
+
+                await Assert.rejects(reader.read(), { message: /the simulated machine crashed/u });
+            });
+        },
+    );
 
     Test.case('starts again only after it crashed', function() {
         Assert.throws(

@@ -558,6 +558,26 @@ const rows: readonly ParityRowInterface[] = [
         act: async (root) => [await piecesRead(Path.join(root, 'none'), 4), await piecesRead(Path.join(root, 'd'), 4)],
     },
     {
+        name: 'a readable stream of a file, of nothing and of a directory',
+        files: { 'a.txt': 'one\ntwo\nthree' },
+        directories: ['d'],
+        act: async function(root) {
+            const opened = requireSuccessOutcome(
+                await FileStream.openReadableStream(Path.join(root, 'a.txt'), { pieceSizeInBytes: 5 }),
+            );
+            const reader = opened.stream.getReader();
+            const pieces: string[] = [];
+            for(let read = await reader.read(); !read.done; read = await reader.read()) {
+                pieces.push(bytesToUtf8(read.value));
+            }
+            return [
+                pieces,
+                await FileStream.openReadableStream(Path.join(root, 'none')),
+                await FileStream.openReadableStream(Path.join(root, 'd')),
+            ];
+        },
+    },
+    {
         name: 'an appender adding, cutting back and adding again',
         files: { 'a.txt': 'start' },
         act: function(root) {
