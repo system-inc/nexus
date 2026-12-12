@@ -43,8 +43,9 @@ export function swapArrayElements<T>(array: T[], fromIndex: number, toIndex: num
 }
 
 /*
- * The rest of what a caller reaching for an array wants: dropping absent entries, picking one
- * at random, and the type that promises there is at least one to pick.
+ * The rest of what a caller reaching for an array wants: dropping absent entries, splitting it
+ * into chunks, grouping it by a key, picking one at random, and the type that promises there is
+ * at least one to pick.
  */
 
 // Returns a new array with all null and undefined values removed.
@@ -70,6 +71,65 @@ export function arrayFromLength<T>(length: number, elementAtIndex: (index: numbe
     return Array.from({ length }, function(element: unknown, index: number) {
         return elementAtIndex(index);
     });
+}
+
+/**
+ * Splits an array into consecutive chunks of at most `size` elements, in order. Every chunk but
+ * the last holds exactly `size`; the last holds what remains. An empty array gives no chunks.
+ *
+ * For work with a cap per call, such as `SQLite`'s limit on bound parameters, where a long list
+ * goes through one slice at a time. Each chunk is a plain mutable array, so it passes to whatever
+ * takes `T[]`.
+ *
+ * A size that isn't a whole number of at least one is the caller's defect and throws a
+ * `RangeError`, since no chunking honours it.
+ *
+ * @example
+ * arrayChunk([1, 2, 3, 4, 5], 2) // Returns [[1, 2], [3, 4], [5]]
+ * arrayChunk([], 3) // Returns []
+ */
+export function arrayChunk<T>(array: readonly T[], size: number): T[][] {
+    if(!Number.isInteger(size) || size < 1) {
+        throw new RangeError(`Chunk size must be a whole number of at least one, got ${size}.`);
+    }
+
+    const chunks: T[][] = [];
+    for(let chunkStart = 0; chunkStart < array.length; chunkStart += size) {
+        chunks.push(array.slice(chunkStart, chunkStart + size));
+    }
+
+    return chunks;
+}
+
+/**
+ * Groups an array's elements by the key each one gives, into a map from key to the elements that
+ * gave it. Keys keep the order they were first seen in, and each group keeps the order of the input.
+ * Keys compare the way a `Map`'s do, so two objects are the same key only when they are the same
+ * object.
+ *
+ * The platform's `Map.groupBy` does the same work but types each group as a plain array, so a
+ * caller reading a group's first element has to prove it is there. A group only exists because an
+ * element landed in it, so here each group is a `NonEmptyArrayType` and its first element reads
+ * without a check.
+ *
+ * @example
+ * arrayGroupBy(['apple', 'avocado', 'banana'], (word) => word[0])
+ * // Returns Map { "a" => ["apple", "avocado"], "b" => ["banana"] }
+ */
+export function arrayGroupBy<T, K>(array: readonly T[], keyOfElement: (element: T) => K): Map<K, NonEmptyArrayType<T>> {
+    const groups = new Map<K, [T, ...T[]]>();
+    for(const element of array) {
+        const key = keyOfElement(element);
+        const group = groups.get(key);
+        if(group) {
+            group.push(element);
+        }
+        else {
+            groups.set(key, [element]);
+        }
+    }
+
+    return groups;
 }
 
 function getRandom<T>(array: readonly T[]): T;
@@ -112,7 +172,7 @@ export function arrayRequireRandom<T>(array: readonly T[]): T {
 /**
  * An array guaranteed by the type system to hold at least one element.
  *
- * Useful for options a caller must populate — `resolvers: NonEmptyArray<T>`
+ * Useful for options a caller must populate: `resolvers: NonEmptyArrayType<T>`
  * makes an empty literal a compile error rather than a runtime check.
  */
 export type NonEmptyArrayType<T> = readonly [T, ...T[]] | [T, ...T[]];

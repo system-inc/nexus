@@ -1,13 +1,26 @@
 // Dependencies - Nexus
 import {
+    arrayChunk,
     arrayCompact,
     arrayFromLength,
     arrayGetRandom,
+    arrayGroupBy,
     arrayRequireRandom,
     swapArrayElements,
 } from '@nexus/source/collections/Array';
 import { Assert } from '@nexus/source/errors/Assert';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
+import {
+    builtinImportsReachedFrom,
+    builtinImportText,
+    reasonsByPath,
+} from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { Test } from '@nexus/source/testing/Test';
+
+// Nexus's root, the directory above source/, which `@nexus/*` names.
+const nexusRoot = Path.besideModule(import.meta, '..', '..');
 
 Test.group('swapArrayElements', function() {
     Test.case('moves the element and shifts the ones between to close the gap', function() {
@@ -164,6 +177,137 @@ Test.group('arrayFromLength', function() {
     });
 });
 
+Test.group('arrayChunk', function() {
+    Test.table(
+        'splits into consecutive chunks of at most the size',
+        [
+            {
+                name: 'a length the size divides',
+                array: [1, 2, 3, 4],
+                size: 2,
+                expected: [
+                    [1, 2],
+                    [3, 4],
+                ],
+            },
+            { name: 'a length with a remainder', array: [1, 2, 3, 4, 5], size: 2, expected: [[1, 2], [3, 4], [5]] },
+            { name: 'a size of one', array: [1, 2, 3], size: 1, expected: [[1], [2], [3]] },
+            { name: 'a size equal to the length', array: [1, 2, 3], size: 3, expected: [[1, 2, 3]] },
+            { name: 'a size past the length', array: [1, 2, 3], size: 100, expected: [[1, 2, 3]] },
+            { name: 'an empty array', array: [], size: 3, expected: [] },
+        ],
+        function(testContext, row) {
+            Assert.equal(arrayChunk(row.array, row.size), row.expected);
+        },
+    );
+
+    Test.case('leaves the input as it was', function() {
+        const input = [1, 2, 3, 4, 5];
+        arrayChunk(input, 2);
+        Assert.equal(input, [1, 2, 3, 4, 5]);
+    });
+
+    Test.case('gives chunks the caller may change without changing the input', function() {
+        const input: readonly number[] = [1, 2, 3];
+        const chunks = arrayChunk(input, 2);
+        chunks[0]?.push(99);
+        Assert.equal(input, [1, 2, 3]);
+    });
+
+    Test.table(
+        'throws a RangeError for a size that is not a whole number of at least one',
+        [
+            { name: 'zero', size: 0 },
+            { name: 'a negative size', size: -2 },
+            { name: 'a fractional size', size: 1.5 },
+            { name: 'NaN', size: Number.NaN },
+            { name: 'Infinity', size: Number.POSITIVE_INFINITY },
+        ],
+        function(testContext, row) {
+            Assert.throws(
+                function() {
+                    return arrayChunk([1, 2, 3], row.size);
+                },
+                { name: 'RangeError', message: /Chunk size must be a whole number of at least one/u },
+            );
+        },
+    );
+
+    Test.case('throws for a bad size even when the array is empty', function() {
+        Assert.throws(
+            function() {
+                return arrayChunk([], 0);
+            },
+            { name: 'RangeError' },
+        );
+    });
+});
+
+Test.group('arrayGroupBy', function() {
+    Test.case('groups elements by their key, keys in first-seen order and groups in input order', function() {
+        const groups = arrayGroupBy(['banana', 'apple', 'blueberry', 'avocado', 'cherry'], function(word) {
+            return word.charAt(0);
+        });
+
+        Assert.equal(
+            [...groups],
+            [
+                ['b', ['banana', 'blueberry']],
+                ['a', ['apple', 'avocado']],
+                ['c', ['cherry']],
+            ],
+        );
+    });
+
+    Test.case('gives an empty map for an empty array', function() {
+        const groups = arrayGroupBy([] as readonly number[], function(number) {
+            return number % 2;
+        });
+
+        Assert.equal(groups.size, 0);
+    });
+
+    Test.case('reads the first element of a group without a check, since every group holds one', function() {
+        const rows = [
+            { metricType: 'Steps', value: 10 },
+            { metricType: 'HeartRate', value: 60 },
+            { metricType: 'Steps', value: 20 },
+        ];
+        const groups = arrayGroupBy(rows, function(row) {
+            return row.metricType;
+        });
+
+        const firstValues: number[] = [];
+        for(const [, group] of groups) {
+            // The type holds the first element, so this needs no narrowing.
+            const [firstRow] = group;
+            firstValues.push(firstRow.value);
+        }
+
+        Assert.equal(firstValues, [10, 60]);
+    });
+
+    Test.case('keys by any value, comparing them the way a Map does', function() {
+        const shared = { id: 1 };
+        const lookalike = { id: 1 };
+        const groups = arrayGroupBy([shared, lookalike, shared], function(element) {
+            return element;
+        });
+
+        Assert.equal(groups.size, 2);
+        Assert.equal(groups.get(shared)?.length, 2);
+        Assert.equal(groups.get(lookalike)?.length, 1);
+    });
+
+    Test.case('groups NaN keys together, the way a Map does', function() {
+        const groups = arrayGroupBy([1, 2, 3], function() {
+            return Number.NaN;
+        });
+
+        Assert.equal([...groups], [[Number.NaN, [1, 2, 3]]]);
+    });
+});
+
 Test.group('arrayGetRandom', function() {
     Test.case('returns undefined for empty array', function() {
         const result = arrayGetRandom([]);
@@ -282,3 +426,29 @@ Test.group('arrayRequireRandom', function() {
         }
     });
 });
+
+/*
+ * Array.ts reaches the environment through Random.ts, so it may reach what the environment's own list allows: the one
+ * lookup of AsyncLocalStorage made only on a host that has it. Anything else would break a Worker lacking Node.
+ */
+Test.case(
+    'loads no module built into Node but the ones the environment allows, so a Worker lacking Node loads it',
+    function() {
+        const allowed = reasonsByPath(
+            requireSuccessOutcome(
+                File.readText(Path.join(nexusRoot, 'source/environment/tests/EnvironmentNodeImports.json')),
+            ).text,
+            'source/environment/tests/EnvironmentNodeImports.json',
+        );
+        const unlisted = builtinImportsReachedFrom(nexusRoot, 'source/collections/Array.ts').filter(
+            function(builtinImport) {
+                return !allowed.has(builtinImport.module);
+            },
+        );
+
+        Assert.empty(
+            unlisted.map(builtinImportText),
+            'Array.ts serves code where Node is not, so nothing it loads may load a module built into Node',
+        );
+    },
+);
