@@ -14,7 +14,7 @@ import {
     utf8ByteLength,
 } from '@nexus/source/encoding/ByteEncoding';
 import { decompress } from '@nexus/source/encoding/Compression';
-import { startHash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { OutcomeFailureError, requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
@@ -119,7 +119,7 @@ function kindOfWord(word: string): ObjectKindType | undefined {
 
 // The name git gives an object: the sha1 of its kind, its size and its content.
 function objectName(kind: ObjectKindType, content: Uint8Array): string {
-    const hash = startHash({ algorithm: 'Sha1' });
+    const hash = Hash.start({ algorithm: 'Sha1' });
     hash.add(`${objectKindWords[kind]} ${String(content.length)}\0`);
     hash.add(content);
     return hash.finish();

@@ -4,7 +4,7 @@
 
 // Dependencies - Nexus
 import { bytesToBase64, bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256 } from '@nexus/source/encoding/hashing/Hash';
+import { sha256 } from '@nexus/source/encoding/hashing/BitcoinHashes';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { OutcomeType } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReadOptions, ReadResultType } from '@nexus/source/steward/report/StewardReportReader';

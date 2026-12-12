@@ -10,7 +10,7 @@
 
 // Dependencies - Nexus
 import { bytesToBase64, utf8ByteLength } from '@nexus/source/encoding/ByteEncoding';
-import { hash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import type { SocketConnectionInterface } from '@nexus/source/protocols/SocketConnection';
 import { socketFailure, type SocketFailureInterface } from '@nexus/source/protocols/SocketFailure';
 import { Random, type RandomByteSourceType } from '@nexus/source/security/Random';
@@ -53,7 +53,7 @@ export function webSocketKey(drawBytes: RandomByteSourceType = RandomNativeAdapt
 
 // The Sec-WebSocket-Accept a server answers a key with: the SHA-1 of the key and the GUID, in base64, section 4.2.2.
 export function webSocketAccept(key: string): string {
-    return hash(`${key}${acceptGuid}`, { algorithm: 'Sha1', encoding: 'Base64' });
+    return Hash.digest(`${key}${acceptGuid}`, { algorithm: 'Sha1', encoding: 'Base64' });
 }
 
 // Whether a header's value lists the token, as Connection lists "keep-alive, Upgrade", compared without case.

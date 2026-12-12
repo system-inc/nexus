@@ -8,6 +8,8 @@
  *   breaks ties between timers due at once by the seed.
  * - Time zone: one the seed picks from a list chosen to be awkward, half and quarter hours off UTC, a daylight saving
  *   shift of half an hour, and a zone fourteen hours ahead.
+ * - Hash and HMAC: node:crypto's (HashNativeAdapter.ts, HmacNativeAdapter.ts), since a hash draws nothing and reaches
+ *   nothing outside the program, so the same input hashes the same in every run.
  * - File system: a memory one holding the files the options name, wrapped in FileSystemFaultyAdapter.ts so it fails,
  *   fills and crashes at the rates the options give, none by default.
  * - DatabaseSqlite: databases held in memory (DatabaseSqliteMemoryAdapter.ts), wrapped in
@@ -39,6 +41,7 @@
 // Dependencies - Nexus
 import { databaseSqliteFailingAdapter } from '@nexus/source/databases/DatabaseSqliteFailingAdapter';
 import { databaseSqliteMemoryAdapter } from '@nexus/source/databases/DatabaseSqliteMemoryAdapter';
+import { HashNativeAdapter } from '@nexus/source/encoding/hashing/hash/HashNativeAdapter';
 import type { EnvironmentOverlayType } from '@nexus/source/environment/Environment';
 import { environmentVariablesTestAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesTestAdapter';
 import { BugError } from '@nexus/source/errors/Bug';
@@ -47,6 +50,7 @@ import { fileSystemFaultyAdapter } from '@nexus/source/file-system/FileSystemFau
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import type { LogLevelType } from '@nexus/source/log/Log';
 import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
+import { HmacNativeAdapter } from '@nexus/source/security/cryptography/authentication/hmac/HmacNativeAdapter';
 import { hashSeedText, RandomSeededAdapter } from '@nexus/source/security/random/RandomSeededAdapter';
 import { SimulatedNetwork } from '@nexus/source/testing/SimulatedNetwork';
 import type { SimulationFaultRatesType } from '@nexus/source/testing/SimulationFaults';
@@ -257,6 +261,8 @@ export function simulatedEnvironment(
             clock: timed.clock,
             random,
             timeZone: timeZoneFixedAdapter(timeZone),
+            hash: HashNativeAdapter,
+            hmac: HmacNativeAdapter,
             fileSystem,
             databaseSqlite,
             environmentVariables: environmentVariablesTestAdapter(),

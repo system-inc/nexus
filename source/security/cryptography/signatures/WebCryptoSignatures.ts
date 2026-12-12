@@ -1,6 +1,6 @@
 /*
- * Signing and verifying under a key, through Web Crypto. A hash with no key is encoding/hashing/Hash.ts's: hash for
- * text or bytes, hashJson for a value with its keys sorted.
+ * Signing and verifying under a key, through Web Crypto. A hash with no key is encoding/hashing/Hash.ts's: Hash.digest
+ * for text or bytes, Hash.digestJson for a value with its keys sorted.
  */
 
 // Dependencies - Nexus

@@ -5,7 +5,7 @@
 
 // Dependencies - Nexus
 import { base64ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { hash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
@@ -70,7 +70,7 @@ export function loopbackCertificate(testContext: TestContext): {
     const der = base64ToBytes(
         certificate.replace('-----BEGIN CERTIFICATE-----', '').replace('-----END CERTIFICATE-----', ''),
     );
-    const fingerprint = hash(der)
+    const fingerprint = Hash.digest(der)
         .toUpperCase()
         .replace(/(..)(?=.)/g, '$1:');
     return {

@@ -10,7 +10,7 @@
 
 // Dependencies - Nexus
 import { concatenateBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { hashBytes } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
@@ -60,7 +60,7 @@ const treeLine = 'tree '.length + 40 + 1;
 
 // The sha1 of bytes, as bytes.
 function sha1(bytes: Uint8Array): Uint8Array {
-    return hashBytes(bytes, { algorithm: 'Sha1' });
+    return Hash.digestBytes(bytes, { algorithm: 'Sha1' });
 }
 
 // Bytes deflate can't shrink, so an entry holding them keeps its size in a pack.

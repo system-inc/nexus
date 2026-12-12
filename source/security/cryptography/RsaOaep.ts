@@ -22,8 +22,7 @@ import {
     canonicalBase64UrlToBytes,
     concatenateBytes,
 } from '@nexus/source/encoding/ByteEncoding';
-import { hashBytes } from '@nexus/source/encoding/hashing/Hash';
-import { HashAlgorithms } from '@nexus/source/encoding/hashing/HashOptions';
+import { Hash, HashAlgorithms } from '@nexus/source/encoding/hashing/Hash';
 import { Random, type RandomByteSourceType } from '@nexus/source/security/Random';
 import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
@@ -110,7 +109,7 @@ function maskGeneration(seed: Uint8Array, length: number, hashAlgorithm: RsaOaep
     const hashLength = HashAlgorithms[hashAlgorithm].lengthInBytes;
     for(let counter = 0; counter * hashLength < length; counter++) {
         pieces.push(
-            hashBytes(concatenateBytes([seed, bigIntToBytes(BigInt(counter), 4)]), { algorithm: hashAlgorithm }),
+            Hash.digestBytes(concatenateBytes([seed, bigIntToBytes(BigInt(counter), 4)]), { algorithm: hashAlgorithm }),
         );
     }
     return concatenateBytes(pieces).slice(0, length);
@@ -151,7 +150,7 @@ export function rsaOaepEncrypt(
     // `EME-OAEP`, section 7.1.1 step 2: the label's hash, zeros, a one, then the message, masked by a fresh seed's MGF1,
     // and the seed masked by the masked block's.
     const dataBlock = concatenateBytes([
-        hashBytes(options.label ?? new Uint8Array(0), { algorithm: options.hashAlgorithm }),
+        Hash.digestBytes(options.label ?? new Uint8Array(0), { algorithm: options.hashAlgorithm }),
         new Uint8Array(longestMessage - message.length),
         new Uint8Array([0x01]),
         message,

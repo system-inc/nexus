@@ -10,6 +10,7 @@
 
 // Dependencies - Nexus
 import { delay } from '@nexus/source/coordination/Delay';
+import { HashNativeAdapter } from '@nexus/source/encoding/hashing/hash/HashNativeAdapter';
 import type { EnvironmentHoldInterface, EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { enteredEnvironment, environmentHold, runWithEnvironment } from '@nexus/source/environment/Environment';
 import { CloudflareWorkerEnvironment } from '@nexus/source/environment/environments/CloudflareWorkerEnvironment';
@@ -26,6 +27,7 @@ import {
 } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { HttpCloudflareWorkerAdapter } from '@nexus/source/protocols/http/HttpCloudflareWorkerAdapter';
 import { CookiesWebBrowserAdapter } from '@nexus/source/protocols/http/cookies/CookiesWebBrowserAdapter';
+import { HmacNativeAdapter } from '@nexus/source/security/cryptography/authentication/hmac/HmacNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import type { ProgramAdapterInterface } from '@nexus/source/system/Program';
 import { currentProgram } from '@nexus/source/system/Program';
@@ -44,6 +46,8 @@ function testEnvironment(): EnvironmentInterface {
         clock: new ClockManualAdapter(),
         random: RandomNativeAdapter,
         timeZone: timeZoneFixedAdapter('UTC'),
+        hash: HashNativeAdapter,
+        hmac: HmacNativeAdapter,
     };
 }
 
@@ -73,6 +77,8 @@ const webBrowserSafeModules: readonly ImportGraphRowInterface[] = [
     { name: 'environment variables', module: 'source/environment/EnvironmentVariables.ts' },
     { name: 'the clock', module: 'source/time/Clock.ts' },
     { name: 'random', module: 'source/security/Random.ts' },
+    { name: 'the hash', module: 'source/encoding/hashing/Hash.ts' },
+    { name: 'the HMAC', module: 'source/security/cryptography/authentication/Hmac.ts' },
     { name: 'File', module: 'source/file-system/File.ts' },
     { name: 'Directory', module: 'source/file-system/Directory.ts' },
     { name: 'the file system', module: 'source/file-system/FileSystem.ts' },

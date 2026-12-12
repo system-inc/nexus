@@ -3,7 +3,7 @@
 // as Read by construction.
 
 // Dependencies - Nexus
-import { startHash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import type { JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
 import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/serialization/StrictJson';
 import type {
@@ -96,7 +96,7 @@ export class StewardReportState {
     endOutcome: OutcomeType | undefined = undefined;
     readonly failureSteps = new Set<string>();
     // The sha256 of every object's text, each followed by a newline, as the end line checks.
-    readonly reportHash = startHash();
+    readonly reportHash = Hash.start();
 
     constructor(declaration: EventDeclarationInterface | undefined) {
         this.declaration = declaration;

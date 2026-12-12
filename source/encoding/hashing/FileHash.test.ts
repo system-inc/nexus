@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { FileHash, fileHashOver } from '@nexus/source/encoding/hashing/FileHash';
-import { hash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import type { FileSystemFailureInterface } from '@nexus/source/file-system/FileSystemResult';
@@ -17,11 +17,11 @@ Test.case('a file is hashed a piece at a time, as its bytes would be whole', asy
 
     const whole = await FileHash.hash(path);
     Assert.succeeded(whole);
-    Assert.equal(whole.hash, hash(content));
+    Assert.equal(whole.hash, Hash.digest(content));
 
     const shaped = await FileHash.hash(path, { algorithm: 'Md5', encoding: 'Base64', lengthInCharacters: 10 });
     Assert.succeeded(shaped);
-    Assert.equal(shaped.hash, hash(content, { algorithm: 'Md5', encoding: 'Base64', lengthInCharacters: 10 }));
+    Assert.equal(shaped.hash, Hash.digest(content, { algorithm: 'Md5', encoding: 'Base64', lengthInCharacters: 10 }));
 
     const emptyPath = Path.join(directory, 'empty');
     Assert.succeeded(File.write(emptyPath, ''));

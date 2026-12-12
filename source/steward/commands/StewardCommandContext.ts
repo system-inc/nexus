@@ -3,7 +3,7 @@
 
 // Dependencies - Nexus
 import { bytesAreEqual, bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256 } from '@nexus/source/encoding/hashing/Hash';
+import { sha256 } from '@nexus/source/encoding/hashing/BitcoinHashes';
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorCauseWithoutPath } from '@nexus/source/errors/ErrorNumberException';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';

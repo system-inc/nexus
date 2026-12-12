@@ -10,6 +10,7 @@
 
 // Dependencies - Nexus
 import { DatabaseSqliteBetterSqlite3Adapter } from '@nexus/source/databases/DatabaseSqliteBetterSqlite3Adapter';
+import { HashNativeAdapter } from '@nexus/source/encoding/hashing/hash/HashNativeAdapter';
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { EnvironmentVariablesNativeAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesNativeAdapter';
 import { FileSystemNativeAdapter } from '@nexus/source/file-system/FileSystemNativeAdapter';
@@ -20,6 +21,7 @@ import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapte
 import { HttpServerNativeAdapter } from '@nexus/source/protocols/http/http-server/HttpServerNativeAdapter';
 import { Http2ClientNativeAdapter } from '@nexus/source/protocols/http/http2-client/Http2ClientNativeAdapter';
 import { SocketNativeAdapter } from '@nexus/source/protocols/socket/SocketNativeAdapter';
+import { HmacNativeAdapter } from '@nexus/source/security/cryptography/authentication/hmac/HmacNativeAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { MachineNativeAdapter } from '@nexus/source/system/machine/MachineNativeAdapter';
 import { ModulesNativeAdapter } from '@nexus/source/system/modules/ModulesNativeAdapter';
@@ -54,6 +56,12 @@ export const NodeEnvironment: EnvironmentInterface &
     },
     get timeZone() {
         return TimeZoneNativeAdapter;
+    },
+    get hash() {
+        return HashNativeAdapter;
+    },
+    get hmac() {
+        return HmacNativeAdapter;
     },
     get fileSystem() {
         return FileSystemNativeAdapter;

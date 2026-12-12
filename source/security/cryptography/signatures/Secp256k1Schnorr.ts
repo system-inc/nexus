@@ -18,12 +18,13 @@
  * - Every signature is verified before it's returned, `BIP-340`'s own recommendation, so a fault during
  *   signing yields an exception instead of a signature that leaks the key.
  *
- * Not constant time, for the reasons Secp256k1.ts gives. Node-only through Hash.ts's tagged hash.
+ * Not constant time, for the reasons Secp256k1.ts gives. For Node's world, through BitcoinHashes.ts's tagged hash,
+ * made at once, which Web Crypto refuses.
  */
 
 // Dependencies - Nexus
 import { bigIntToBytes, bytesToBigInt, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256Tagged } from '@nexus/source/encoding/hashing/Hash';
+import { sha256Tagged } from '@nexus/source/encoding/hashing/BitcoinHashes';
 import { Random } from '@nexus/source/security/Random';
 import {
     Secp256k1CurveOrder,

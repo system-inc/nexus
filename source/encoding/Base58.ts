@@ -7,12 +7,13 @@
  * appends the first four bytes of SHA-256(SHA-256(payload)) before encoding, and decoding refuses a
  * string whose checksum doesn't match, so a mistyped address fails here rather than paying a stranger.
  *
- * Node-only through Base58Check's checksum, which is `Hash.ts`'s double SHA-256. Plain base 58 is pure.
+ * Base58Check's checksum is BitcoinHashes.ts's double SHA-256, made at once through the hash in effect, which Node's
+ * engine makes and Web Crypto's refuses. Plain base 58 is pure.
  */
 
 // Dependencies - Nexus
 import { bytesAreEqual, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256Double } from '@nexus/source/encoding/hashing/Hash';
+import { sha256Double } from '@nexus/source/encoding/hashing/BitcoinHashes';
 
 const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 // Each character's value, or -1 for a character outside the alphabet.

@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { generateOAuth1aHeader } from '@nexus/source/protocols/OAuth1a';
-import { hmac } from '@nexus/source/security/cryptography/authentication/Hmac';
+import { Hmac } from '@nexus/source/security/cryptography/authentication/Hmac';
 import { Secret } from '@nexus/source/security/secrets/Secret';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -100,7 +100,7 @@ Test.group('OAuth1a', function() {
                     'oauth_callback%3Dhttps%253A%252F%252Fexample.com%252Fcallback%253Fstep%253D1%26' +
                     'oauth_consumer_key%3Dconsumer%26oauth_nonce%3Dnonce%26oauth_signature_method%3DHMAC-SHA1%26' +
                     'oauth_timestamp%3D1700000000%26oauth_version%3D1.0';
-                const signature = hmac('consumer%20secret&', baseText, { algorithm: 'Sha1', encoding: 'Base64' });
+                const signature = Hmac.sign('consumer%20secret&', baseText, { algorithm: 'Sha1', encoding: 'Base64' });
                 Assert.equal(parameters.get('oauth_signature'), encodeURIComponent(signature));
             },
         );
@@ -128,7 +128,7 @@ Test.group('OAuth1a', function() {
                     'name%3Da%26name%3Db%26oauth_consumer_key%3Dconsumer%26oauth_nonce%3Dnonce%26' +
                     'oauth_signature_method%3DHMAC-SHA1%26oauth_timestamp%3D1700000000%26oauth_token%3Dtoken%26' +
                     'oauth_version%3D1.0';
-                const signature = hmac('consumer&token', baseText, { algorithm: 'Sha1', encoding: 'Base64' });
+                const signature = Hmac.sign('consumer&token', baseText, { algorithm: 'Sha1', encoding: 'Base64' });
                 Assert.equal(headerParameters(header).get('oauth_signature'), encodeURIComponent(signature));
             },
         );

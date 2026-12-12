@@ -4,7 +4,7 @@
 // Dependencies - Nexus
 import { bytesToHex, concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { compress } from '@nexus/source/encoding/Compression';
-import { hashBytes, startHash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
@@ -75,7 +75,7 @@ export function looseHeader(kind: ObjectKindType, size: number): Uint8Array {
 
 // The name git gives an object: the sha1 of its kind, its size and its content.
 export function objectName(kind: ObjectKindType, content: Uint8Array): string {
-    const hash = startHash({ algorithm: 'Sha1' });
+    const hash = Hash.start({ algorithm: 'Sha1' });
     hash.add(looseHeader(kind, content.byteLength));
     hash.add(content);
     return hash.finish();
@@ -234,7 +234,7 @@ function packEntries(entries: readonly PackEntryType[]): { readonly bytes: Uint8
 // that path is read too.
 export function writePack(gitDirectory: string, entries: readonly PackEntryType[], largeOffsets: boolean): string {
     const laid = packEntries(entries);
-    const packHash = hashBytes(laid.bytes, { algorithm: 'Sha1' });
+    const packHash = Hash.digestBytes(laid.bytes, { algorithm: 'Sha1' });
     const pack = concatenateBytes([laid.bytes, packHash]);
 
     const order = entries
@@ -260,7 +260,7 @@ export function writePack(gitDirectory: string, entries: readonly PackEntryType[
     });
     pieces.push(...large, packHash);
     const withoutHash = concatenateBytes(pieces);
-    const index = concatenateBytes([withoutHash, hashBytes(withoutHash, { algorithm: 'Sha1' })]);
+    const index = concatenateBytes([withoutHash, Hash.digestBytes(withoutHash, { algorithm: 'Sha1' })]);
 
     const directory = Path.join(gitDirectory, 'objects', 'pack');
     requireSuccessOutcome(Directory.create(directory));

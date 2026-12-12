@@ -1,8 +1,7 @@
 // Hash a file using a reader supplied by its owner.
 
 // Dependencies - Nexus
-import { startHash } from '@nexus/source/encoding/hashing/Hash';
-import { checkHashTextOptions, type HashOptionsInterface } from '@nexus/source/encoding/hashing/HashOptions';
+import { checkHashTextOptions, Hash, type HashOptionsInterface } from '@nexus/source/encoding/hashing/Hash';
 import { FileStream, type FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 
@@ -18,7 +17,7 @@ export function fileHashOver(reader: Pick<FileStreamInterface, 'readInPieces'>):
     return {
         hash: async function(path, options) {
             checkHashTextOptions('FileHash.hash', options?.algorithm ?? 'Sha256', options);
-            const state = startHash(options);
+            const state = Hash.start(options);
             const read = await reader.readInPieces(path, function(bytes) {
                 state.add(bytes);
             });

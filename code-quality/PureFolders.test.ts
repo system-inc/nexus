@@ -11,7 +11,10 @@
  * a native implementation (named Native, as NativeFile.ts), which touches the machine behind a capability, or a module
  * of source/environment/. The host's AsyncLocalStorage is named Native too and is no capability module, since it holds
  * values through a program's awaits and reaches nothing outside it, and the seeded random is an adapter that only
- * computes. A reach no import shows, as a read of performance.now or Date.now, is not seen. The call is found by its
+ * computes. A capability that only picks an engine, answering the same bytes for the same input in every world, as Hash
+ * does, is one pure code may reach: it and its adapters are neither capability modules nor walked past, and an entry
+ * on that list that no longer calls defineCapability, or that no pure module reaches, fails, so that list only shrinks
+ * too. A reach no import shows, as a read of performance.now or Date.now, is not seen. The call is found by its
  * name in the syntax, never by its arguments, so the test holds however defineCapability comes to be called. What
  * counts as loaded is what ModulesLoadedAtRuntime.ts reads: a type-only import vanishes when the code runs, so it
  * reaches nothing.
@@ -27,6 +30,7 @@ import { File } from '@nexus/source/file-system/File';
 import { Path, PortablePath } from '@nexus/source/file-system/Path';
 import { modulesLoadedAtRuntime, reasonsByPath } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { Test } from '@nexus/source/testing/Test';
+import { camelCaseToKebabCase, lowercaseFirstCharacter } from '@nexus/source/text/String';
 
 // Nexus's root, the directory above source/, which every path here is relative to, written with '/'.
 const nexusRoot = Path.besideModule(import.meta, '..');
@@ -71,6 +75,15 @@ const modulesNamedNativeOrAdapterThatAreNoCapability = [
     'source/text/console-format/NativeConsoleFormat.ts',
     'source/security/random/RandomSeededAdapter.ts',
 ];
+
+/*
+ * The capabilities that only pick an engine, which pure code may reach: each answers the same bytes for the same input
+ * in every world, and its adapters differ only in which world's engine computes them, so reaching one reaches nothing
+ * outside the program. Hash is one: node:crypto in Node and Web Crypto in a Worker or a page make the same hash of the
+ * same bytes, and the environment picks which. Each counts with its adapters, the modules named for it and ending in
+ * Adapter in the folder beside it named for it, as hash/HashNativeAdapter.ts beside Hash.ts.
+ */
+const engineOnlyCapabilities = ['source/encoding/hashing/Hash.ts'];
 
 // The prefix every import within nexus is written with, standing for nexus's root.
 const nexusImportPrefix = '@nexus/';
@@ -145,29 +158,72 @@ function resolveImport(importer: string, specifier: string): string | undefined 
     });
 }
 
-// Whether a module is a capability module: by where it is, or by calling defineCapability.
+/*
+ * The engine-only capability a module belongs to, itself or one of its adapters, or undefined for any other: an adapter
+ * is in the folder beside the capability named for it in kebab case, its name starting with the capability's and
+ * ending in Adapter, as source/encoding/hashing/hash/HashWebCryptoAdapter.ts belongs to source/encoding/hashing/Hash.ts.
+ */
+function engineOnlyCapabilityOf(path: string): string | undefined {
+    return engineOnlyCapabilities.find(function(capability) {
+        const capabilityName = PortablePath.stem(capability);
+        const adapterFolder = PortablePath.join(
+            PortablePath.directory(capability),
+            camelCaseToKebabCase(lowercaseFirstCharacter(capabilityName)),
+        );
+        const name = PortablePath.name(path);
+        return (
+            path === capability ||
+            (PortablePath.directory(path) === adapterFolder &&
+                name.startsWith(capabilityName) &&
+                /Adapter\.(?:ts|tsx|mts|cts)$/u.test(name))
+        );
+    });
+}
+
+// Whether a module is a capability module: by where it is, or by calling defineCapability, unless it is an engine-only
+// capability or one of its adapters.
 function isCapabilityModule(path: string): boolean {
+    if(engineOnlyCapabilityOf(path) !== undefined) {
+        return false;
+    }
     const text = moduleText(path);
     return isCapabilityModuleByPath(path) || (text !== undefined && callsDefineCapability(path, text));
 }
 
+// What a walk from one module through what it loads finds.
+interface CapabilityWalkInterface {
+    // The shortest way to a capability module, the module first and the capability module last, or undefined.
+    readonly way: readonly string[] | undefined;
+    // The engine-only capabilities met before the walk ended, from outside each, never from itself or its own adapters.
+    readonly enginesReached: ReadonlySet<string>;
+}
+
 /*
- * The shortest way from a module to a capability module through what each module loads at run time, the module first
- * and the capability module last, or undefined when none is reached. A capability module is not walked past, since
- * reaching it is already the answer.
+ * Walks from a module through what each module loads at run time, nearest first, to the shortest way to a capability
+ * module. A capability module is not walked past, since reaching it is already the answer, and neither is an
+ * engine-only capability or its adapter, which loads the environment to pick its engine but answers as pure code does.
  */
-function wayToCapability(start: string): readonly string[] | undefined {
+function walkToCapability(start: string): CapabilityWalkInterface {
+    const enginesReached = new Set<string>();
+    const startEngineOnlyCapability = engineOnlyCapabilityOf(start);
     // Each module reached, with the module that first loaded it, so the way back is read from the capability module.
     const loadedBy = new Map<string, string | undefined>([[start, undefined]]);
     const waiting = [start];
     // An array's iterator reads its length at every step, so each module pushed below is visited in turn, nearest first.
     for(const path of waiting) {
+        const engineOnlyCapability = engineOnlyCapabilityOf(path);
+        if(engineOnlyCapability !== undefined) {
+            if(engineOnlyCapability !== startEngineOnlyCapability) {
+                enginesReached.add(engineOnlyCapability);
+            }
+            continue;
+        }
         if(isCapabilityModule(path)) {
             const way = [path];
             for(let previous = loadedBy.get(path); previous !== undefined; previous = loadedBy.get(previous)) {
                 way.unshift(previous);
             }
-            return way;
+            return { way, enginesReached };
         }
         const text = moduleText(path);
         if(text === undefined) {
@@ -181,7 +237,7 @@ function wayToCapability(start: string): readonly string[] | undefined {
             }
         }
     }
-    return undefined;
+    return { way: undefined, enginesReached };
 }
 
 // Every module held pure: the production modules in the pure folders, and the pure files.
@@ -212,12 +268,21 @@ interface CapabilityReachingModuleInterface {
 function capabilityReachingModules(): CapabilityReachingModuleInterface[] {
     const modules: CapabilityReachingModuleInterface[] = [];
     for(const path of pureModules()) {
-        const way = wayToCapability(path);
-        if(way !== undefined) {
-            modules.push({ path, way });
+        const walk = walkToCapability(path);
+        if(walk.way !== undefined) {
+            modules.push({ path, way: walk.way });
         }
     }
     return modules;
+}
+
+// The engine-only capabilities some module held pure reaches from outside the capability itself.
+function engineOnlyCapabilitiesReached(): ReadonlySet<string> {
+    return new Set(
+        pureModules().flatMap(function(path) {
+            return [...walkToCapability(path).enginesReached];
+        }),
+    );
 }
 
 // The list, each module with the one line saying why it reaches a capability though its folder is pure.
@@ -351,10 +416,58 @@ Test.group('PureFolders', function() {
 
     Test.case('names only files that are there', function() {
         Assert.empty(
-            [...pureFiles, ...modulesNamedNativeOrAdapterThatAreNoCapability].filter(function(path) {
-                return moduleText(path) === undefined;
-            }),
+            [...pureFiles, ...modulesNamedNativeOrAdapterThatAreNoCapability, ...engineOnlyCapabilities].filter(
+                function(path) {
+                    return moduleText(path) === undefined;
+                },
+            ),
             'a file this test names is gone: its new name goes here, or it comes off',
+        );
+    });
+
+    Test.table(
+        'counts an engine-only capability with its own adapters, and nothing else named like them',
+        [
+            { name: 'the capability', path: 'source/encoding/hashing/Hash.ts', capability: true },
+            { name: 'its native adapter', path: 'source/encoding/hashing/hash/HashNativeAdapter.ts', capability: true },
+            {
+                name: 'its Web Crypto adapter',
+                path: 'source/encoding/hashing/hash/HashWebCryptoAdapter.ts',
+                capability: true,
+            },
+            { name: 'a module beside it', path: 'source/encoding/hashing/FileHash.ts', capability: false },
+            {
+                name: 'an adapter of another capability',
+                path: 'source/security/random/RandomNativeAdapter.ts',
+                capability: false,
+            },
+            {
+                name: 'an adapter in another folder',
+                path: 'source/encoding/hashing/HashNativeAdapter.ts',
+                capability: false,
+            },
+            {
+                name: 'a module in its folder not an adapter',
+                path: 'source/encoding/hashing/hash/HashNames.ts',
+                capability: false,
+            },
+        ] satisfies readonly PathRowInterface[],
+        function(testContext, row) {
+            Assert.equal(engineOnlyCapabilityOf(row.path) !== undefined, row.capability);
+        },
+    );
+
+    Test.case('lists only engine-only capabilities that still pick an engine and that pure code reaches', function() {
+        const reached = engineOnlyCapabilitiesReached();
+        const stale = engineOnlyCapabilities.filter(function(path) {
+            const text = moduleText(path);
+            return text === undefined || !callsDefineCapability(path, text) || !reached.has(path);
+        });
+
+        Assert.empty(
+            stale,
+            'an engine-only capability that no longer calls defineCapability, or that no pure module reaches, comes ' +
+                'off the list, so it only shrinks',
         );
     });
 

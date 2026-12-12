@@ -6,7 +6,7 @@
  */
 
 // Dependencies - Nexus
-import { hash } from '@nexus/source/encoding/hashing/Hash';
+import { Hash } from '@nexus/source/encoding/hashing/Hash';
 
 export class SimulationTrace {
     private readonly recorded: string[] = [];
@@ -23,7 +23,7 @@ export class SimulationTrace {
 
     // The SHA-256 of every line so far, each ended by a newline, as lowercase hexadecimal.
     hash(): string {
-        return hash(
+        return Hash.digest(
             this.recorded
                 .map(function(line) {
                     return `${line}\n`;

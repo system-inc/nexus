@@ -1,6 +1,6 @@
 /*
  * The WebBrowser environment: what a page has, the clock (Date.now, performance.now and setTimeout), Web Crypto's
- * random, the zone of the person reading (TimeZoneWebBrowserAdapter.ts), the page's own fetch, the console for standard
+ * random, hash and HMAC (HashWebCryptoAdapter.ts, HmacWebCryptoAdapter.ts), the zone of the person reading (TimeZoneWebBrowserAdapter.ts), the page's own fetch, the console for standard
  * output and error and for the log, environment variables, of which a page has none
  * (EnvironmentVariablesWebBrowserAdapter.ts), and the browser's cookie jar, document.cookie
  * (CookiesWebBrowserAdapter.ts), which a worker in this world, having no document, refuses. A page's client root enters
@@ -18,11 +18,13 @@
  */
 
 // Dependencies - Nexus
+import { HashWebCryptoAdapter } from '@nexus/source/encoding/hashing/hash/HashWebCryptoAdapter';
 import type { EnvironmentInterface } from '@nexus/source/environment/Environment';
 import { EnvironmentVariablesWebBrowserAdapter } from '@nexus/source/environment/environment-variables/EnvironmentVariablesWebBrowserAdapter';
 import { LogConsoleAdapter } from '@nexus/source/log/LogConsoleAdapter';
 import { HttpNativeAdapter } from '@nexus/source/protocols/http/HttpNativeAdapter';
 import { CookiesWebBrowserAdapter } from '@nexus/source/protocols/http/cookies/CookiesWebBrowserAdapter';
+import { HmacWebCryptoAdapter } from '@nexus/source/security/cryptography/authentication/hmac/HmacWebCryptoAdapter';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { StandardErrorConsoleAdapter } from '@nexus/source/system/standard-error/StandardErrorConsoleAdapter';
 import { StandardOutputConsoleAdapter } from '@nexus/source/system/standard-output/StandardOutputConsoleAdapter';
@@ -42,6 +44,12 @@ export const WebBrowserEnvironment: EnvironmentInterface = {
     },
     get timeZone() {
         return TimeZoneWebBrowserAdapter;
+    },
+    get hash() {
+        return HashWebCryptoAdapter;
+    },
+    get hmac() {
+        return HmacWebCryptoAdapter;
     },
     get http() {
         return HttpNativeAdapter;

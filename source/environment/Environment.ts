@@ -24,6 +24,7 @@
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import type { DatabaseSqliteAdapterInterface } from '@nexus/source/databases/DatabaseSqlite';
+import type { HashAdapterInterface } from '@nexus/source/encoding/hashing/Hash';
 import { buildEnvironment } from '@nexus/source/environment/BuildEnvironment';
 import type { EnvironmentVariablesAdapterInterface } from '@nexus/source/environment/EnvironmentVariables';
 import type { FileSystemAdapterInterface } from '@nexus/source/file-system/FileSystem';
@@ -36,6 +37,7 @@ import type { CookiesAdapterInterface } from '@nexus/source/protocols/http/Cooki
 import type { Http2ClientAdapterInterface } from '@nexus/source/protocols/http/Http2Client';
 import type { HttpServerAdapterInterface } from '@nexus/source/protocols/http/HttpServer';
 import type { RandomAdapterInterface } from '@nexus/source/security/Random';
+import type { HmacAdapterInterface } from '@nexus/source/security/cryptography/authentication/Hmac';
 import type { MachineAdapterInterface } from '@nexus/source/system/Machine';
 import type { ModulesAdapterInterface } from '@nexus/source/system/Modules';
 import type { PosixAdapterInterface } from '@nexus/source/system/Posix';
@@ -51,9 +53,9 @@ import type { TimeZoneAdapterInterface } from '@nexus/source/time/TimeZone';
 export type EnvironmentNameType = 'Node' | 'WebBrowser' | 'CloudflareWorker' | 'Test';
 
 /*
- * Every capability's adapter, one field per capability named for it. Every world has a clock, a random and a time zone,
- * so those three are always there; any other capability a world lacks, as a browser lacks a process table, is left
- * out, and the capability refuses by name when asked.
+ * Every capability's adapter, one field per capability named for it. Every world has a clock, a random, a time zone, a
+ * hash and an HMAC, so those five are always there; any other capability a world lacks, as a browser lacks a process
+ * table, is left out, and the capability refuses by name when asked.
  */
 export interface EnvironmentInterface {
     readonly name: EnvironmentNameType;
@@ -61,6 +63,9 @@ export interface EnvironmentInterface {
     readonly random: RandomAdapterInterface;
     // The zone the world writes dates for: the host's, a page reader's, or UTC in a Worker until a request says whose.
     readonly timeZone: TimeZoneAdapterInterface;
+    // How the world hashes, node:crypto in Node and Web Crypto in a Worker or a page, and how it hashes under a key.
+    readonly hash: HashAdapterInterface;
+    readonly hmac: HmacAdapterInterface;
     readonly fileSystem?: FileSystemAdapterInterface;
     // Where records are kept in SQL: the machine's database files in Node, databases in memory in a simulated world.
     readonly databaseSqlite?: DatabaseSqliteAdapterInterface;

@@ -9,7 +9,7 @@
 
 // Dependencies - Nexus
 import { bytesToHex, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import { sha256 } from '@nexus/source/encoding/hashing/Hash';
+import { sha256 } from '@nexus/source/encoding/hashing/BitcoinHashes';
 import { Assert } from '@nexus/source/errors/Assert';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Directory } from '@nexus/source/file-system/Directory';

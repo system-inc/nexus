@@ -7,7 +7,7 @@ type KeyOrderType = 'Text' | 'ArrayIndicesFirst';
 type FormatType = 'Json' | 'AuthenticatedObject';
 
 export interface CanonicalJsonOptionsInterface {
-    // Existing hashJson fingerprints enumerate array indices before the other keys, as encodeJson does.
+    // Existing Hash.digestJson fingerprints enumerate array indices before the other keys, as encodeJson does.
     readonly keyOrder?: KeyOrderType;
 }
 
