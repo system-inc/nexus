@@ -7,6 +7,7 @@ import { Path } from '@nexus/source/file-system/Path';
 import { builtinImportsReachedFrom, builtinImportText } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
 import { hmac, hmacBytes } from '@nexus/source/security/cryptography/authentication/Hmac';
 import {
+    equalInConstantTimeAsynchronously,
     hmacAsynchronously,
     hmacBytesAsynchronously,
     verifyHmacAsynchronously,
@@ -113,6 +114,19 @@ Test.group('verifyHmacAsynchronously', function() {
         Assert.true(await verifyHmacAsynchronously('whsec_test', signedPayload, signature, { algorithm: 'Sha512' }));
         Assert.false(await verifyHmacAsynchronously('whsec_test', signedPayload, signature));
     });
+});
+
+Test.case('equalInConstantTimeAsynchronously answers whether two texts or byte strings are the same', async function() {
+    const answers = await Promise.all([
+        equalInConstantTimeAsynchronously('whsec_token', 'whsec_token'),
+        equalInConstantTimeAsynchronously(utf8ToBytes('whsec_token'), 'whsec_token'),
+        equalInConstantTimeAsynchronously('', ''),
+        equalInConstantTimeAsynchronously('whsec_tokem', 'whsec_token'),
+        equalInConstantTimeAsynchronously('whsec_toke', 'whsec_token'),
+        equalInConstantTimeAsynchronously('whsec_token ', 'whsec_token'),
+        equalInConstantTimeAsynchronously('', 'whsec_token'),
+    ]);
+    Assert.equal(answers, [true, true, true, false, false, false, false]);
 });
 
 Test.case('loads no module built into Node, so a Worker lacking Node compatibility loads it', function() {

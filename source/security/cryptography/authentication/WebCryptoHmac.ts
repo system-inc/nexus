@@ -20,6 +20,7 @@ import {
     WebCryptoHashNames,
     type WebCryptoHashOptionsInterface,
 } from '@nexus/source/encoding/hashing/WebCryptoHash';
+import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 
 // A key for HMAC over the algorithm, able to sign and verify, kept inside Web Crypto.
 function importKey(
@@ -91,4 +92,25 @@ export async function verifyHmacAsynchronously(
     }
     const signatureBytes = typeof signature === 'string' ? hexToBytes(signature) : webCryptoBytes(signature);
     return crypto.subtle.verify('HMAC', await importKey(key, options), signatureBytes, webCryptoBytes(input));
+}
+
+/**
+ * Whether presented is the same text or bytes as expected, compared so its time tells neither where they differ nor
+ * whether their lengths do: for a token a request presents against its secret. Each is signed under a key drawn
+ * fresh for the call, and the two signatures compared by Web Crypto's verify in constant time, so a request learns
+ * nothing from how long the answer took. The key is drawn from the platform's cryptographic source whatever random is
+ * in effect, since a predictable key would let a request forge the comparison.
+ *
+ * @example
+ * if(!(await equalInConstantTimeAsynchronously(request.headers.get('X-Webhook-Token') ?? '', webhookToken))) {
+ *     return refuse();
+ * }
+ */
+export async function equalInConstantTimeAsynchronously(
+    presented: HashInputType,
+    expected: HashInputType,
+): Promise<boolean> {
+    const key = new Uint8Array(32);
+    RandomNativeAdapter.fillBytes(key);
+    return verifyHmacAsynchronously(key, presented, await hmacBytesAsynchronously(key, expected));
 }
