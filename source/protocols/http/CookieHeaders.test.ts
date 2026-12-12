@@ -1,12 +1,31 @@
 // Dependencies - Nexus
 import { bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { CookieHeaders } from '@nexus/source/protocols/http/CookieHeaders';
+import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
+import { File } from '@nexus/source/file-system/File';
+import { Path } from '@nexus/source/file-system/Path';
+import {
+    builtinImportsReachedFrom,
+    builtinImportText,
+    reasonsByPath,
+} from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
+import { CookieHeaders, type CookieInterface } from '@nexus/source/protocols/http/CookieHeaders';
 import { Random } from '@nexus/source/security/Random';
 import { encryptData } from '@nexus/source/security/cryptography/Encryption';
 import { EncryptionKeyProvider } from '@nexus/source/security/secrets/EncryptionKeyProvider';
 import { Secret } from '@nexus/source/security/secrets/Secret';
 import { Test } from '@nexus/source/testing/Test';
+
+// Nexus's root, the directory above source/, which `@nexus/*` names.
+const nexusRoot = Path.besideModule(import.meta, '..', '..', '..');
+
+// The moment the decode cases expire their cookies at, in the spelling encode writes.
+const expiresAt = new Date(Date.UTC(2026, 11, 8, 12, 30, 0));
+
+// The cookie a `Set-Cookie` line sets, for a line that must name one.
+function decodedCookie(setCookieLine: string): CookieInterface {
+    return requireSuccessOutcome(CookieHeaders.decode(setCookieLine)).cookie;
+}
 
 // A key provider over one key of fresh random material.
 function testKeyProvider(): EncryptionKeyProvider {
@@ -258,4 +277,193 @@ Test.group('CookieHeaders.encode', function() {
         const pair = CookieHeaders.encode({ name: 'round', value });
         Assert.equal(CookieHeaders.parse(pair), { round: value });
     });
+});
+
+Test.group('CookieHeaders.decode', function() {
+    Test.case('reads back the cookie encode wrote, every field of it', function() {
+        const cookie: CookieInterface = {
+            name: 'session',
+            value: 'a b; c=d, "e" \\ 100% caf\u00e9 \u{1F36A}',
+            domain: 'ahra.ai',
+            expires: expiresAt,
+            httpOnly: true,
+            maximumAge: 3600,
+            partitioned: true,
+            path: '/account',
+            secure: true,
+            sameSite: 'Strict',
+        };
+        Assert.equal(decodedCookie(CookieHeaders.encode(cookie)), cookie);
+    });
+
+    Test.case('reads back the cookies set and remove wrote, with their safe defaults', function() {
+        const headers = recordingHeaders();
+        CookieHeaders.set(headers, { name: 'theme', value: 'dark', expires: expiresAt });
+        CookieHeaders.remove(headers, 'session', { domain: 'ahra.ai' });
+        Assert.equal(
+            headers.appended.map(function([, setCookieLine]) {
+                return decodedCookie(setCookieLine);
+            }),
+            [
+                {
+                    name: 'theme',
+                    value: 'dark',
+                    expires: expiresAt,
+                    path: '/',
+                    sameSite: 'Lax',
+                    secure: true,
+                    httpOnly: true,
+                },
+                {
+                    name: 'session',
+                    value: '',
+                    domain: 'ahra.ai',
+                    maximumAge: 0,
+                    path: '/',
+                    sameSite: 'Lax',
+                    secure: true,
+                    httpOnly: true,
+                },
+            ],
+        );
+    });
+
+    Test.case(
+        'reads a name and value trimmed of the spaces and tabs around them, as the line carries them',
+        function() {
+            Assert.equal(decodedCookie(' \tdevice = key-1:gcm:AbC+/dE= \t; Secure'), {
+                name: 'device',
+                value: 'key-1:gcm:AbC+/dE=',
+                secure: true,
+            });
+            Assert.equal(decodedCookie('quoted="a b"'), { name: 'quoted', value: '"a b"' });
+            Assert.equal(decodedCookie('empty='), { name: 'empty', value: '' });
+            Assert.equal(decodedCookie('broken=100%'), { name: 'broken', value: '100%' });
+        },
+    );
+
+    // RFC 6265 5.2: a line whose first pair has no `=`, or an empty name, is ignored whole.
+    Test.case('answers NoCookie for a line whose first pair has no `=` or no name', function() {
+        for(const setCookieLine of ['flag', 'flag; Path=/', '=orphan', ' \t=orphan; Secure', '', '; name=value']) {
+            const decoded = CookieHeaders.decode(setCookieLine);
+            Assert.equal(decoded.outcome === 'Failure' ? decoded.failure : decoded.outcome, 'NoCookie', setCookieLine);
+        }
+    });
+
+    Test.case('matches attribute names without regard to case', function() {
+        Assert.equal(decodedCookie('sid=x; DOMAIN=ahra.ai; path=/a; MAX-AGE=60; secure; HTTPONLY; samesite=none'), {
+            name: 'sid',
+            value: 'x',
+            domain: 'ahra.ai',
+            path: '/a',
+            maximumAge: 60,
+            secure: true,
+            httpOnly: true,
+            sameSite: 'None',
+        });
+    });
+
+    Test.case('leaves out an attribute the protocol does not know', function() {
+        Assert.equal(decodedCookie('sid=x; Priority=High; Version=1; Comment; =loose; ; Secure'), {
+            name: 'sid',
+            value: 'x',
+            secure: true,
+        });
+    });
+
+    Test.case('answers the last of an attribute given twice', function() {
+        Assert.equal(
+            decodedCookie('sid=x; Path=/one; Max-Age=1; SameSite=Strict; Path=/two; Max-Age=2; SameSite=Lax'),
+            {
+                name: 'sid',
+                value: 'x',
+                path: '/two',
+                maximumAge: 2,
+                sameSite: 'Lax',
+            },
+        );
+    });
+
+    Test.case('reads an Expires date in each spelling a server has sent one', function() {
+        for(const expires of [
+            'Tue, 08 Dec 2026 12:30:00 GMT',
+            'Tuesday, 08-Dec-26 12:30:00 GMT',
+            'Tue Dec  8 12:30:00 2026',
+            'tue, 8 DECEMBER 2026 12:30:00 utc',
+        ]) {
+            Assert.equal(decodedCookie(`sid=x; Expires=${expires}`).expires, expiresAt, expires);
+        }
+        Assert.equal(
+            decodedCookie('sid=x; Expires=Thu, 01 Jan 70 00:00:00 GMT').expires,
+            new Date(Date.UTC(1970, 0, 1)),
+        );
+    });
+
+    Test.case('leaves out an Expires that is no date, and keeps one given before it', function() {
+        for(const expires of [
+            'soon',
+            'Tue, 08 Dec 2026',
+            'Mon, 30 Feb 2026 12:30:00 GMT',
+            'Tue, 08 Dec 2026 24:00:00 GMT',
+            'Sat, 08 Dec 1600 12:30:00 GMT',
+            '',
+        ]) {
+            Assert.equal(decodedCookie(`sid=x; Expires=${expires}`), { name: 'sid', value: 'x' }, expires);
+        }
+        Assert.equal(decodedCookie('sid=x; Expires=Tue, 08 Dec 2026 12:30:00 GMT; Expires=soon').expires, expiresAt);
+    });
+
+    Test.case('reads a Max-Age of whole seconds, negative too, and leaves out any other', function() {
+        Assert.equal(decodedCookie('sid=x; Max-Age=-1').maximumAge, -1);
+        for(const maximumAge of ['soon', '1.5', '+5', '5s', '-', '']) {
+            Assert.equal(decodedCookie(`sid=x; Max-Age=${maximumAge}`), { name: 'sid', value: 'x' }, maximumAge);
+        }
+    });
+
+    Test.case('reads a domain in lower case without its leading dot, and leaves out an empty one', function() {
+        Assert.equal(decodedCookie('sid=x; Domain=.Ahra.AI').domain, 'ahra.ai');
+        Assert.equal(decodedCookie('sid=x; Domain='), { name: 'sid', value: 'x' });
+    });
+
+    Test.case('leaves the cookie at its default path for a path that does not start with a slash', function() {
+        Assert.equal(decodedCookie('sid=x; Path=account'), { name: 'sid', value: 'x' });
+        Assert.equal(decodedCookie('sid=x; Path=/account; Path='), { name: 'sid', value: 'x' });
+    });
+
+    Test.case('leaves the cookie at its default SameSite for a value that is none of the three', function() {
+        Assert.equal(decodedCookie('sid=x; SameSite=Sometimes'), { name: 'sid', value: 'x' });
+        Assert.equal(decodedCookie('sid=x; SameSite=Strict; SameSite'), { name: 'sid', value: 'x' });
+    });
+
+    Test.case('reads the flags whatever value a line gives them', function() {
+        Assert.equal(decodedCookie('sid=x; Secure=false; HttpOnly=0; Partitioned=no'), {
+            name: 'sid',
+            value: 'x',
+            secure: true,
+            httpOnly: true,
+            partitioned: true,
+        });
+    });
+});
+
+/*
+ * The modules the environment's test allows to name one built into Node, each because it loads it only on a host that
+ * has it, are allowed here for the same reason: a Worker without Node compatibility has none, and loads nothing.
+ */
+Test.case('loads no module built into Node, so a Worker lacking Node compatibility loads it', function() {
+    const allowed = reasonsByPath(
+        requireSuccessOutcome(
+            File.readText(Path.join(nexusRoot, 'source/environment/tests/EnvironmentNodeImports.json')),
+        ).text,
+        'source/environment/tests/EnvironmentNodeImports.json',
+    );
+    const unlisted = builtinImportsReachedFrom(nexusRoot, 'source/protocols/http/CookieHeaders.ts').filter(
+        function(builtinImport) {
+            return !allowed.has(builtinImport.module);
+        },
+    );
+    Assert.empty(
+        unlisted.map(builtinImportText),
+        'CookieHeaders.ts reads and writes cookies in Workers, so nothing it loads may load a module built into Node',
+    );
 });

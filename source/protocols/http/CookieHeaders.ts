@@ -3,10 +3,11 @@
  * cookie the browser holds for the request's URL as `name=value` pairs joined by `; `, and the `Set-Cookie` headers a
  * response sets, one per cookie, each naming one cookie's value and attributes. In four parts, in this order.
  *
- * Grammar: a `Cookie` header's text read into its cookies, name to value (parse), and one cookie written as one
- * `Set-Cookie` line (encode), as RFC 6265 has them. One parser and one serializer serve the server, which reads a
- * request's header and writes a response's, and the browser's cookie jar (Cookies.ts), whose document.cookie reads in
- * the same grammar and is written a `Set-Cookie` line at a time.
+ * Grammar: a `Cookie` header's text read into its cookies, name to value (parse), one cookie written as one `Set-Cookie`
+ * line (encode), and one `Set-Cookie` line read back into its cookie (decode), as RFC 6265 has them. One parser and one
+ * serializer serve the server, which reads a request's header and writes a response's, and the browser's cookie jar
+ * (Cookies.ts), whose document.cookie reads in the same grammar and is written a `Set-Cookie` line at a time. decode
+ * serves a client of a server, as a test's, that reads the cookies a response set.
  *
  * Reading: a cookie from the cookies a request carries, found by name, decrypted with the caller's key provider when it
  * was set encrypted, and read by the caller's parser. A cookie that is absent, won't decrypt or won't parse answers
@@ -52,6 +53,11 @@ export interface CookieInterface {
     sameSite?: SameSiteType;
 }
 
+// What decode answers: the cookie a `Set-Cookie` line sets, or NoCookie for a line that names none.
+export type SetCookieDecodeResultType =
+    | { readonly outcome: 'Success'; readonly cookie: CookieInterface }
+    | { readonly outcome: 'Failure'; readonly failure: 'NoCookie'; readonly message: string };
+
 /*
  * Where a cookie is set: anything a header can be appended to. A web Headers fits, as do Next's and Base's response
  * headers, and a test's recording fake.
@@ -83,6 +89,73 @@ function decodeCookieValue(value: string): string {
     const decoded = decodeUrlComponent(value);
     return decoded.outcome === 'Success' ? decoded.text : value;
 }
+
+// Text with the spaces and tabs around it removed, the whitespace RFC 6265 section 5.2 trims from a line's parts.
+function trimSpacesAndTabs(text: string): string {
+    return text.replace(/^[\t ]+|[\t ]+$/gu, '');
+}
+
+// The months a cookie date names, by the first three letters of each in lower case, January first.
+const cookieDateMonths = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+// The parts of a cookie date, RFC 6265 section 5.1.1: each a run of digits ended by a non-digit or the token's end.
+const cookieDateTimePattern = /^(\d{1,2}):(\d{1,2}):(\d{1,2})(?:\D|$)/u;
+const cookieDateDayOfMonthPattern = /^(\d{1,2})(?:\D|$)/u;
+const cookieDateYearPattern = /^(\d{2,4})(?:\D|$)/u;
+
+/*
+ * The date an `Expires` attribute names, read as RFC 6265 section 5.1.1 has a browser read it, or undefined for one it
+ * can't. The text is cut into tokens at its delimiters, and the first token that reads as a time, a day of the month, a
+ * month and a year gives each, in that order, so `Tue, 08 Dec 2026 12:30:00 GMT` reads as the older spellings do. A
+ * two digit year is read as 1970 to 2069, and a date without all four parts, or one no calendar holds, as February
+ * 30th, is no date.
+ */
+function decodeCookieDate(text: string): Date | undefined {
+    let time: { hour: number; minute: number; second: number } | undefined;
+    let dayOfMonth: number | undefined;
+    let monthIndex: number | undefined;
+    let year: number | undefined;
+    for(const token of text.split(/[\t\x20-\x2F\x3B-\x40\x5B-\x60\x7B-\x7E]+/u)) {
+        const timeMatch = time === undefined ? cookieDateTimePattern.exec(token) : null;
+        const dayOfMonthMatch = dayOfMonth === undefined ? cookieDateDayOfMonthPattern.exec(token) : null;
+        const monthMatch = monthIndex === undefined ? cookieDateMonths.indexOf(token.slice(0, 3).toLowerCase()) : -1;
+        const yearMatch = year === undefined ? cookieDateYearPattern.exec(token) : null;
+        if(timeMatch !== null) {
+            time = { hour: Number(timeMatch[1]), minute: Number(timeMatch[2]), second: Number(timeMatch[3]) };
+        }
+        else if(dayOfMonthMatch !== null) {
+            dayOfMonth = Number(dayOfMonthMatch[1]);
+        }
+        else if(monthMatch !== -1) {
+            monthIndex = monthMatch;
+        }
+        else if(yearMatch !== null) {
+            year = Number(yearMatch[1]);
+        }
+    }
+    if(time === undefined || dayOfMonth === undefined || monthIndex === undefined || year === undefined) {
+        return undefined;
+    }
+    if(year >= 70 && year <= 99) {
+        year += 1900;
+    }
+    else if(year <= 69) {
+        year += 2000;
+    }
+    if(dayOfMonth < 1 || dayOfMonth > 31 || year < 1601 || time.hour > 23 || time.minute > 59 || time.second > 59) {
+        return undefined;
+    }
+    const date = new Date(Date.UTC(year, monthIndex, dayOfMonth, time.hour, time.minute, time.second));
+    // Date.UTC carries a day past its month's end into the next month, so a day the month lacks shows as another.
+    return date.getUTCDate() === dayOfMonth ? date : undefined;
+}
+
+// A SameSite attribute's value by its spelling in lower case, as a browser matches it without regard to case.
+const sameSiteByLowercase = new Map<string, SameSiteType>([
+    ['strict', 'Strict'],
+    ['lax', 'Lax'],
+    ['none', 'None'],
+]);
 
 /*
  * The value read by the parser. A parser answers undefined for a value it can't read; one that throws is reported and
@@ -154,6 +227,101 @@ export const CookieHeaders = {
             text += '; HttpOnly';
         }
         return text;
+    },
+
+    /*
+     * The cookie one `Set-Cookie` line sets, read as RFC 6265 section 5.2 has a browser read it, so a line encode wrote
+     * reads back as the cookie it was written from. A response's lines come from the platform, `headers.getSetCookie()`,
+     * one per cookie, and are never split out of one joined header by hand, since an `Expires` date holds a comma.
+     *
+     * The line's first pair, up to its first `;`, is the cookie's name and value, trimmed of the spaces and tabs around
+     * them, the value's percent escapes decoded as parse decodes them. A first pair with no `=` or no name names no
+     * cookie, and answers NoCookie. Each attribute after it is matched by name without regard to case, and one the
+     * protocol doesn't know is left out. One given twice answers its last, as a browser keeps it.
+     *
+     * An attribute whose value a browser would ignore is left out: an `Expires` that isn't a date (decodeCookieDate), a
+     * `Max-Age` that isn't a whole number of seconds, an empty `Domain`. A `Path` not starting with `/` and a `SameSite`
+     * that is none of the three leave the cookie at its default, as a browser takes them. A domain reads as a browser
+     * keeps it, in lower case without a leading dot. Both `Expires` and `Max-Age` are kept when given; a browser
+     * expires the cookie by `Max-Age`.
+     */
+    decode: function(setCookieLine: string): SetCookieDecodeResultType {
+        const [pair = '', ...attributes] = setCookieLine.split(';');
+        const separatorIndex = pair.indexOf('=');
+        if(separatorIndex === -1) {
+            return {
+                outcome: 'Failure',
+                failure: 'NoCookie',
+                message: 'has no `=` in its first pair, so names no cookie',
+            };
+        }
+        const name = trimSpacesAndTabs(pair.slice(0, separatorIndex));
+        if(name === '') {
+            return { outcome: 'Failure', failure: 'NoCookie', message: 'has an empty name, so names no cookie' };
+        }
+        const cookie: CookieInterface = {
+            name,
+            value: decodeCookieValue(trimSpacesAndTabs(pair.slice(separatorIndex + 1))),
+        };
+
+        for(const attribute of attributes) {
+            const attributeSeparatorIndex = attribute.indexOf('=');
+            const attributeName = trimSpacesAndTabs(
+                attributeSeparatorIndex === -1 ? attribute : attribute.slice(0, attributeSeparatorIndex),
+            ).toLowerCase();
+            const attributeValue =
+                attributeSeparatorIndex === -1 ? '' : trimSpacesAndTabs(attribute.slice(attributeSeparatorIndex + 1));
+            switch(attributeName) {
+                case 'expires': {
+                    const expires = decodeCookieDate(attributeValue);
+                    if(expires !== undefined) {
+                        cookie.expires = expires;
+                    }
+                    break;
+                }
+                case 'max-age':
+                    if(/^-?\d+$/u.test(attributeValue)) {
+                        cookie.maximumAge = Number(attributeValue);
+                    }
+                    break;
+                case 'domain':
+                    if(attributeValue !== '') {
+                        cookie.domain = attributeValue.replace(/^\./u, '').toLowerCase();
+                    }
+                    break;
+                case 'path':
+                    // A path that doesn't start with `/` takes the default path, the request's, which the line can't say.
+                    if(attributeValue.startsWith('/')) {
+                        cookie.path = attributeValue;
+                    }
+                    else {
+                        delete cookie.path;
+                    }
+                    break;
+                case 'samesite': {
+                    const sameSite = sameSiteByLowercase.get(attributeValue.toLowerCase());
+                    if(sameSite !== undefined) {
+                        cookie.sameSite = sameSite;
+                    }
+                    else {
+                        delete cookie.sameSite;
+                    }
+                    break;
+                }
+                case 'secure':
+                    cookie.secure = true;
+                    break;
+                case 'httponly':
+                    cookie.httpOnly = true;
+                    break;
+                case 'partitioned':
+                    cookie.partitioned = true;
+                    break;
+                default:
+                    break;
+            }
+        }
+        return { outcome: 'Success', cookie };
     },
 
     // Reading
