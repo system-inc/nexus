@@ -38,6 +38,7 @@ import {
     endOfYear,
     getLastDayOfMonth,
     getWeek,
+    getWeekYear,
     isLastDayOfMonth,
     isSameDay,
     startOfDay,
@@ -430,6 +431,42 @@ Test.group('TimeMath', function() {
             Assert.equal(getWeek(at('2026-12-31T12:00:00.000Z'), { timeZone: 'UTC' }), 53);
             Assert.equal(getWeek(at('2027-01-03T12:00:00.000Z'), { timeZone: 'UTC' }), 53);
             Assert.equal(getWeek(at('2027-01-04T12:00:00.000Z'), { timeZone: 'UTC' }), 1);
+        });
+    });
+
+    Test.group('getWeekYear', function() {
+        Test.table(
+            'reads the year holding the week s Thursday, which at a year s edge is not the calendar year',
+            [
+                {
+                    name: 'a late December day in the next year s first week',
+                    moment: '2025-12-29T12:00:00.000Z',
+                    year: 2026,
+                },
+                {
+                    name: 'an early January day in the last year s week 53',
+                    moment: '2027-01-01T12:00:00.000Z',
+                    year: 2026,
+                },
+                { name: 'an early January day in week 53 of 2020', moment: '2021-01-03T12:00:00.000Z', year: 2020 },
+                { name: 'the Monday starting the first week of 2025', moment: '2024-12-30T12:00:00.000Z', year: 2025 },
+                { name: 'a day in the middle of the year', moment: '2026-06-17T12:00:00.000Z', year: 2026 },
+            ],
+            function(testContext, row) {
+                Assert.equal(getWeekYear(at(row.moment), { timeZone: 'UTC' }), row.year);
+            },
+        );
+
+        Test.case('reads the day in the zone in effect', function() {
+            // 03:00 UTC on Monday January 4 2027 is still Sunday January 3 in Denver, the last day of 2026 s week 53.
+            const moment = at('2027-01-04T03:00:00.000Z');
+            Assert.equal(getWeekYear(moment, { timeZone: 'UTC' }), 2027);
+            Assert.equal(
+                runWithTimeZone(timeZoneFixedAdapter('America/Denver'), function() {
+                    return getWeekYear(moment);
+                }),
+                2026,
+            );
         });
     });
 

@@ -540,6 +540,18 @@ export function getWeek(date: Date, options?: TimeMathOptionsInterface): number 
     return (wallDayNumber(weekStart) - wallDayNumber(startOfWeekOne)) / 7 + 1;
 }
 
+/**
+ * The ISO week-numbering year of the day date falls on in the zone, the year getWeek's number counts in: the year
+ * holding its week's Thursday. At a year's edge it is not the calendar year: Monday December 29 2025 is in week 1 of
+ * 2026, and Friday January 1 2027 in week 53 of 2026.
+ */
+export function getWeekYear(date: Date, options?: TimeMathOptionsInterface): number {
+    const thursdayOfWeek = wallOf('getWeekYear', date, zoneOf(options));
+    moveToStartOfWeek('getWeekYear', thursdayOfWeek, 1);
+    thursdayOfWeek.setUTCDate(thursdayOfWeek.getUTCDate() + 3);
+    return thursdayOfWeek.getUTCFullYear();
+}
+
 // ================================================================================================
 // Month Utilities
 // ================================================================================================
