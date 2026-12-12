@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { HashEncodingType } from '@nexus/source/encoding/hashing/Hash';
+import type { HashEncodingType } from '@nexus/source/encoding/hashing/HashOptions';
 import { Assert } from '@nexus/source/errors/Assert';
 import { hmac, hmacBytes, hmacSha512 } from '@nexus/source/security/cryptography/authentication/Hmac';
 import { Test } from '@nexus/source/testing/Test';

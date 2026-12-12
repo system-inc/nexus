@@ -12,7 +12,7 @@ import {
     HashAlgorithms,
     type HashInputType,
     type HashOptionsInterface,
-} from '@nexus/source/encoding/hashing/Hash';
+} from '@nexus/source/encoding/hashing/HashOptions';
 
 // Text as its UTF-8 bytes, bytes as they are.
 function inputBytes(input: HashInputType): Uint8Array {

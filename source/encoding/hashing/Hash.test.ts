@@ -1,6 +1,5 @@
 // Dependencies - Nexus
 import { bytesToHex, concatenateBytes, hexToBytes, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
-import type { HashAlgorithmType, HashEncodingType } from '@nexus/source/encoding/hashing/Hash';
 import {
     hash,
     hash160,
@@ -13,6 +12,7 @@ import {
     sha256Tagged,
     startHash,
 } from '@nexus/source/encoding/hashing/Hash';
+import type { HashAlgorithmType, HashEncodingType } from '@nexus/source/encoding/hashing/HashOptions';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Test } from '@nexus/source/testing/Test';
 

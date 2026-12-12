@@ -22,7 +22,8 @@ import {
     canonicalBase64UrlToBytes,
     concatenateBytes,
 } from '@nexus/source/encoding/ByteEncoding';
-import { HashAlgorithms, hashBytes } from '@nexus/source/encoding/hashing/Hash';
+import { hashBytes } from '@nexus/source/encoding/hashing/Hash';
+import { HashAlgorithms } from '@nexus/source/encoding/hashing/HashOptions';
 import { Random, type RandomByteSourceType } from '@nexus/source/security/Random';
 import { modularPower } from '@nexus/source/security/cryptography/ModularArithmetic';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';

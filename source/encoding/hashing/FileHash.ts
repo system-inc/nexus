@@ -1,7 +1,8 @@
 // Hash a file using a reader supplied by its owner.
 
 // Dependencies - Nexus
-import { checkHashTextOptions, type HashOptionsInterface, startHash } from '@nexus/source/encoding/hashing/Hash';
+import { startHash } from '@nexus/source/encoding/hashing/Hash';
+import { checkHashTextOptions, type HashOptionsInterface } from '@nexus/source/encoding/hashing/HashOptions';
 import { FileStream, type FileStreamInterface } from '@nexus/source/file-system/FileStream';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 
