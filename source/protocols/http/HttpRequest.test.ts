@@ -6,7 +6,7 @@ import * as NodeHttp from 'node:http';
 import type * as NodeNet from 'node:net';
 
 // Dependencies - Nexus
-import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
+import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { Assert } from '@nexus/source/errors/Assert';
 import { currentHttp, Http, type HttpAdapterInterface, runWithHttp } from '@nexus/source/protocols/Http';
@@ -288,6 +288,57 @@ Test.group('requestText', function() {
             Assert.equal(result.message, 'cannot reach https://example.com: failed');
         },
     );
+
+    Test.case(
+        'answers Unreachable for a Worker runtime losing the connection, which it says with a plain Error',
+        async function() {
+            const result = await Http.requestText('https://example.com/a', {
+                http: {
+                    fetch: async function() {
+                        throw new Error('Network connection lost.');
+                    },
+                },
+            });
+            Assert.failed(result);
+            Assert.equal(result.failure, 'Unreachable');
+        },
+    );
+
+    Test.case(
+        'answers BodyInterrupted for a Worker runtime losing the connection while the body arrives',
+        async function() {
+            const body = new ReadableStream<Uint8Array>({
+                start: function(controller) {
+                    controller.enqueue(utf8ToBytes('partial'));
+                },
+                pull: function(controller) {
+                    controller.error(new Error('Network connection lost.'));
+                },
+            });
+            const result = await Http.requestText('https://example.com/a', {
+                http: {
+                    fetch: async function() {
+                        return new Response(body, { status: 200 });
+                    },
+                },
+            });
+            Assert.failed(result);
+            Assert.equal(result.failure, 'BodyInterrupted');
+        },
+    );
+
+    Test.case('lets any other plain Error from an adapter go on up as the bug it is', async function() {
+        await Assert.rejects(
+            Http.requestText('https://example.com/a', {
+                http: {
+                    fetch: async function() {
+                        throw new Error('Network connection lost');
+                    },
+                },
+            }),
+            { name: 'Error', message: 'Network connection lost' },
+        );
+    });
 
     Test.case('throws on a request fetch refuses for what it was given, which no network failed', async function() {
         // A body on a `GET` is refused by fetch itself, with a TypeError of its own words, before any connection.

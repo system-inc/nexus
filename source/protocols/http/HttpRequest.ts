@@ -185,6 +185,20 @@ const unreachableMessages: ReadonlySet<string> = new Set([
     'NetworkError when attempting to fetch resource.',
 ]);
 
+/*
+ * A Cloudflare Worker's runtime says a connection it lost, while asking or while a body arrives, with a plain Error in
+ * its own words rather than the TypeError every other fetch uses, so it is told by exactly those words. Any other plain
+ * Error is still an adapter's bug.
+ */
+const cloudflareWorkerNetworkLossMessage = 'Network connection lost.';
+
+// Whether a thrown value is a Cloudflare Worker's runtime saying it lost the connection.
+function isCloudflareWorkerNetworkLoss(error: unknown): boolean {
+    return (
+        error instanceof Error && !(error instanceof TypeError) && error.message === cloudflareWorkerNetworkLossMessage
+    );
+}
+
 // The words a few common codes are said in; any other code is named as it is.
 const codeWords: Readonly<Partial<Record<string, string>>> = {
     ECONNREFUSED: 'connection refused',
@@ -269,16 +283,16 @@ function isStoppedByCaller(error: unknown, stop: AbortSignal | undefined): boole
 
 /*
  * Whether a thrown value is a failure of the network's, while asking (status undefined) or while reading the body (its
- * status given): the caller's stop, the timeout by the TimeoutError its signal aborts with, or a TypeError a fetch says
- * one in. Anything else is no failure of the network's: an adapter's own bug, or a request fetch can't make, such as a
- * body on a `GET`, is the caller's defect.
+ * status given): the caller's stop, the timeout by the TimeoutError its signal aborts with, a TypeError a fetch says
+ * one in, or a Worker's lost connection. Anything else is no failure of the network's: an adapter's own bug, or a
+ * request fetch can't make, such as a body on a `GET`, is the caller's defect.
  */
 function isRequestFailure(error: unknown, stop: AbortSignal | undefined, status: number | undefined): boolean {
     if(isStoppedByCaller(error, stop) || isAbortNamed(error, 'TimeoutError')) {
         return true;
     }
     if(!(error instanceof TypeError)) {
-        return false;
+        return isCloudflareWorkerNetworkLoss(error);
     }
     // A fetch says a request it couldn't make, for a reason of the network's, in its own words, and a body cut off as
     // "terminated"; any other TypeError while asking is one fetch raised for what it was given.
@@ -453,9 +467,14 @@ export async function responseBodyText(response: Response): Promise<string | und
         return await response.text();
     }
     catch(error) {
-        // The try holds only the platform's read of the body, which says a body cut off with a TypeError, and a stop or
-        // a timeout with the abort its signal ends with.
-        if(error instanceof TypeError || isAbortNamed(error, 'AbortError') || isAbortNamed(error, 'TimeoutError')) {
+        // The try holds only the platform's read of the body, which says a body cut off with a TypeError (a Worker's
+        // with its lost connection), and a stop or a timeout with the abort its signal ends with.
+        if(
+            error instanceof TypeError ||
+            isCloudflareWorkerNetworkLoss(error) ||
+            isAbortNamed(error, 'AbortError') ||
+            isAbortNamed(error, 'TimeoutError')
+        ) {
             return undefined;
         }
         throw error;
