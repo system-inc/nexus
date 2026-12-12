@@ -1,0 +1,37 @@
+name = "broker"
+main = "index.ts"
+compatibility_date = "2026-01-15"
+logpush = true
+workers_dev = false
+
+# A table under a dotted header, holding strings.
+[exports.Container]
+type = "durable-object"
+storage = "sqlite"
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.Development]
+account_id = "00000000000000000000000000000001"
+name = "broker"
+tail_consumers = [{ service = "ledger" }]
+containers = [
+    { image = "./container/Dockerfile", class_name = "Container", max_instances = 5, image_vars = { ENVIRONMENT = "Development", EXECUTION_MODE = "DevelopmentServer" } }
+]
+durable_objects = { bindings = [
+    { name = "BrokerDurable", class_name = "Container" }
+] }
+
+
+[env.Production]
+account_id = "00000000000000000000000000000002"
+name = "broker"
+tail_consumers = [{ service = "ledger" }]
+containers = [
+    { image = "./container/Dockerfile", class_name = "Container", max_instances = 5, image_vars = { ENVIRONMENT = "Production", EXECUTION_MODE = "Deployed" } }
+]
+durable_objects = { bindings = [ 
+    { name = "BrokerDurable", class_name = "Container" } 
+] }

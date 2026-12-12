@@ -1,0 +1,68 @@
+name = "ledger"
+main = "index.ts"
+compatibility_date = "2026-01-15"
+logpush = true
+
+# A comment block above a table, as a worker's file explains its settings.
+#
+# A second paragraph, after an empty comment line.
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.Development]
+workers_dev = false
+account_id = "00000000000000000000000000000001"
+name = "ledger"
+tail_consumers = [{ service = "ledger" }]
+services = [
+    { binding = 'ReceiptWorker', service = 'receipt' },
+    { binding = 'NoticeWorker', service = 'notice' },
+    # A comment between the values of an array, which TOML allows.
+    { binding = 'ArchiveWorker', service = 'archive' },
+]
+r2_buckets = [
+    { binding = 'FileStorageBucket', bucket_name = 'files', preview_bucket_name = 'files-preview' },
+]
+queues.producers = [{ queue = 'ledger-queue', binding = 'DeferredJobQueue' }]
+queues.consumers = [{ queue = 'ledger-queue', dead_letter_queue = 'ledger-queue-dlq' }]
+durable_objects.bindings = [
+    { name = "CounterDurableObject", class_name = "CounterDurableObject", script_name = "counter" },
+    { name = "BrokerDurable", class_name = "Container", script_name = "broker" },
+]
+
+[env.Test]
+workers_dev = false
+account_id = "00000000000000000000000000000001"
+name = "ledger-test"
+tail_consumers = [{ service = "ledger-test" }]
+routes = [{ pattern = "ledger-test.example.com/*", zone_name = "example.com" }]
+services = [
+    { binding = 'ReceiptWorker', service = 'receipt-test' },
+    { binding = 'NoticeWorker', service = 'notice-test' },
+    { binding = 'ArchiveWorker', service = 'archive-test' },
+]
+r2_buckets = [
+    { binding = 'FileStorageBucket', bucket_name = 'files-test' },
+]
+queues.producers = [{ queue = 'ledger-test-queue', binding = 'DeferredJobQueue' }]
+# An inline table on its own line inside an array, holding integers.
+queues.consumers = [
+    { queue = 'ledger-test-queue', dead_letter_queue = 'ledger-test-queue-dlq', max_batch_size = 1, max_batch_timeout = 0 },
+]
+triggers.crons = ["0 13 * * *"]
+durable_objects.bindings = [
+    { name = "CounterDurableObject", class_name = "CounterDurableObject", script_name = "counter-test" },
+]
+
+[env.Production]
+workers_dev = false
+account_id = "00000000000000000000000000000002"
+name = "ledger"
+tail_consumers = [{ service = "ledger" }]
+routes = [{ pattern = "ledger.example.com/*", zone_name = "example.com" }]
+services = [
+    { binding = 'ReceiptWorker', service = 'receipt' },
+]
+queues.producers = [{ queue = 'ledger-production-queue', binding = 'DeferredJobQueue' }]
+triggers.crons = ["0 6 * * *", "30 1 * * *", "0 6,10,14,18,22,2 * * *", "0 6 1 1,4,7,10 *"]

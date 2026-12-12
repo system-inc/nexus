@@ -1,0 +1,33 @@
+# A worker whose script name differs from its folder's, said in a long comment
+# that runs over several lines, as such a choice deserves.
+name = "counter"
+main = "index.ts"
+compatibility_date = "2026-01-15"
+logpush = true
+workers_dev = false
+
+[env.Development]
+account_id = "00000000000000000000000000000001"
+name = "counter"
+tail_consumers = [{ service = "ledger" }]
+services = [
+    { binding = 'LedgerWorker', service = 'ledger' },
+]
+r2_buckets = [
+    { binding = 'FileStorageBucket', bucket_name = 'files', preview_bucket_name = 'files-preview' },
+]
+queues.producers = [{ queue = 'ledger-queue', binding = 'DeferredJobQueue' }]
+durable_objects.bindings = [{ name = "COUNTER_DURABLE_OBJECT", class_name = "CounterDurableObject" }]
+
+[[migrations]]
+tag = "v1" # A comment after a value
+new_sqlite_classes = ["CounterDurableObject"]
+
+[[migrations]]
+tag = "v2"
+renamed_classes = [{ from = "CounterDurableObject", to = "TallyDurableObject" }]
+
+[[rules]] 
+type = "Text"
+globs = ["**/*.sql"]
+fallthrough = true
