@@ -1,36 +1,43 @@
 /*
- * The log as a Cloudflare Worker speaks it, the Log the Worker's environment hands in: each call is one envelope in
- * Base's shape, `base:log/1`, said through the console method Base's tail consumer keys on. An error goes to
- * console.error and becomes an Error row, a warning to console.warn and becomes a Warning row, and information and
- * debug to console.log, which the consumer leaves out on purpose, so a warning is never read as an error and chatter
- * never becomes a row.
+ * The log as a Cloudflare Worker speaks it, the Log the Worker's environment hands in: each call is one envelope, one
+ * line of JSON, said through the console method Base's tail reader keys on: an error through console.error, a warning
+ * through console.warn, information and debug through console.log. Base's reader writes them as System Log rows.
  *
- * The envelope is plain values, since an Error doesn't survive serialization (its message and stack aren't enumerable):
- * - identifier: what the caller is reporting, the first string value, as Base's log passes its identifier first.
- * - message: the error's message when an Error was given, otherwise the first string value, cut to 2000 characters.
- * - stackTrace, errorName and errorIdentifier: read off the first Error given, the stack cut to 8000 characters.
- * - data: the other values, one plain object or nothing as it is, any more as { values }.
- * The first string is the identifier, and the message is the Error's own when one is given, rather than the first
- * string in both, because Base's envelope means it that way: its identifier names what the caller reports and its
- * message is what the error said. So Base's log (libraries/base/source/foundation/log/BaseLog.ts in api-phi-health) can
- * keep its typed API and hand Log.error(identifier, data, error) the same arguments, its rows unchanged.
+ * The envelope, Kirk's design (Dec 11), in this order:
+ * - log: facts about the line itself. version is the envelope's shape, 1, and the log object's presence marks a line
+ *   as an envelope. loggedAt is when the Worker wrote it, by its own clock (a Worker's clock moves only across I/O, so
+ *   inside pure computation it is coarse). worker, release and requestId come from the facts the call was said under
+ *   (Log.with), or from the adapter's options when the call names none: requestId is shared by every line of one
+ *   request, so one failure's story can be followed across modules.
+ * - level: Error, Warning, Information or Debug.
+ * - source: the module that spoke, from the call's facts.
+ * - identifier: the declared name of what is reported, the first string value, as Base passes its identifier first;
+ *   with no string, the error's own declared identifier, then its name.
+ * - data: the other values, one plain object as it is, any more as { values }.
+ * - message and stack: the error's, when one was given, cut to 2000 and 8000 characters.
+ * A field with nothing to say is left out.
+ *
+ * The log is how a failure is told, so it never throws, whatever it is handed: every read off a value the caller gave
+ * is guarded, since a getter can throw and a revoked Proxy throws even on instanceof, and data JSON can't write (a
+ * bigint, a value inside itself) is named unwritable rather than lost with the line. What a read threw is told on a
+ * line of its own (see readSafely).
  *
  * leastLevel is the least severe level said; a Worker in Staging or Production passes 'Information' so its debug lines
  * cost nothing, as Base's setBaseLogEnvironment does.
  */
 
 // Dependencies - Nexus
-import type { LogAdapterInterface, LogLevelType } from '@nexus/source/log/Log';
+import { reportIfBug } from '@nexus/source/errors/BugReport';
+import { Log, type LogAdapterInterface, type LogContextInterface, type LogLevelType } from '@nexus/source/log/Log';
+import { encodeJson } from '@nexus/source/serialization/Json';
+import { Clock } from '@nexus/source/time/Clock';
 
-// The marker every envelope carries, Base's, so its consumer finds these lines among everything else a Worker printed.
-export const LogCloudflareWorkerEnvelopeMarker = 'base:log/1';
+// The envelope's shape, which a reader checks before it reads the rest.
+export const LogCloudflareWorkerEnvelopeVersion = 1;
 
 // The longest message and stack an envelope carries, Base's, so one line can't use up the trace's shared budget.
 const maximumMessageLength = 2000;
-const maximumStackTraceLength = 8000;
-
-// A level as Base's envelope spells it, which its consumer reads.
-export type LogCloudflareWorkerEnvelopeLevelType = 'error' | 'warning' | 'information' | 'debug';
+const maximumStackLength = 8000;
 
 /*
  * How severe each level is, the most severe least, kept here rather than read from Log.ts: the Worker's environment
@@ -43,131 +50,207 @@ const levelSeverities: Readonly<Record<LogLevelType, number>> = {
     Debug: 3,
 };
 
-const envelopeLevels: Readonly<Record<LogLevelType, LogCloudflareWorkerEnvelopeLevelType>> = {
-    Error: 'error',
-    Warning: 'warning',
-    Information: 'information',
-    Debug: 'debug',
-};
-
-// One call as Base's consumer reads it, every field a plain value.
-export interface LogCloudflareWorkerEnvelopeInterface {
-    readonly marker: typeof LogCloudflareWorkerEnvelopeMarker;
-    readonly source: string;
-    readonly identifier: string;
-    readonly level: LogCloudflareWorkerEnvelopeLevelType;
-    readonly data: Readonly<Record<string, unknown>> | null;
-    readonly message: string | null;
-    readonly stackTrace: string | null;
-    readonly errorName: string | null;
-    readonly errorIdentifier: string | null;
+// Facts about the line itself, a fact with nothing to say left out.
+export interface LogCloudflareWorkerEnvelopeFactsInterface {
+    readonly version: typeof LogCloudflareWorkerEnvelopeVersion;
+    // When the Worker wrote the line, by its own clock, in ISO 8601.
+    readonly loggedAt: string;
+    readonly worker?: string;
+    readonly release?: string;
+    readonly requestId?: string;
 }
 
-export interface LogCloudflareWorkerOptionsInterface {
-    // Which Worker, or which part of one, is speaking: Base's source, a fingerprint its consumer indexes.
-    readonly source: string;
+// One call as Base's reader reads it, every field a plain value, a field with nothing to say left out.
+export interface LogCloudflareWorkerEnvelopeInterface {
+    readonly log: LogCloudflareWorkerEnvelopeFactsInterface;
+    readonly level: LogLevelType;
+    readonly source?: string;
+    readonly identifier: string;
+    readonly data?: Readonly<Record<string, unknown>>;
+    readonly message?: string;
+    readonly stack?: string;
+}
+
+/*
+ * The facts every line carries unless the call names its own, as a Worker knows them when it makes its log (its name
+ * and release), and the least severe level said.
+ */
+export interface LogCloudflareWorkerOptionsInterface extends LogContextInterface {
     // The least severe level said; anything less severe is dropped. Absent is 'Debug', every level.
     readonly leastLevel?: LogLevelType;
 }
 
-// Whether value is an object made as a plain literal is, which goes into data as it is.
+/*
+ * Reads something off a value the caller handed in, answering undefined where the read throws: a getter that throws,
+ * a revoked Proxy, which throws even on instanceof, or data JSON can't write. A log that threw would lose the line and
+ * break the catch that called it, so the line goes on without what couldn't be read, and what the read threw is told
+ * as what it is, a bug reported as one, anything else as a warning. Either is a new line about an error the read made
+ * itself, which reads cleanly, so telling it never comes back here for the value that threw.
+ */
+function readSafely<Value>(read: () => Value): Value | undefined {
+    try {
+        return read();
+    }
+    catch(error) {
+        if(reportIfBug(error, 'reading a value handed to the Worker log')) {
+            return undefined;
+        }
+        Log.warning('LogValueUnreadable', error);
+        return undefined;
+    }
+}
+
+// Whether value is an Error, read safely.
+function isError(value: unknown): value is Error {
+    return (
+        readSafely(function() {
+            return value instanceof Error;
+        }) === true
+    );
+}
+
+// Text read safely off an error, or undefined where it isn't text or the read throws.
+function textOf(read: () => unknown): string | undefined {
+    const value = readSafely(read);
+    return typeof value === 'string' ? value : undefined;
+}
+
+// Whether value is an object made as a plain literal is, which goes into data as it is, read safely.
 function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
     if(typeof value !== 'object' || value === null) {
         return false;
     }
-    const prototype: unknown = Reflect.getPrototypeOf(value);
+    const prototype = readSafely(function() {
+        return Reflect.getPrototypeOf(value);
+    });
     return prototype === Object.prototype || prototype === null;
 }
 
-// The identifier an error named itself with, read off it rather than by its class, which each copy of a module makes
-// again.
-function errorIdentifierOf(error: Error): string | null {
-    const identifier: unknown = Reflect.get(error, 'identifier');
-    return typeof identifier === 'string' ? identifier : null;
+// The other values as data: nothing, or a lone null, is none; one plain object is itself; anything else is { values }.
+function dataOf(rest: readonly unknown[]): Readonly<Record<string, unknown>> | undefined {
+    if(rest.length === 0 || (rest.length === 1 && (rest[0] === null || rest[0] === undefined))) {
+        return undefined;
+    }
+    if(rest.length === 1 && isPlainObject(rest[0])) {
+        return rest[0];
+    }
+    return { values: rest };
 }
 
 /**
- * The envelope one call makes: the first string value is what is reported, the first Error fills the error's fields,
- * and the rest goes in data.
+ * The envelope one call makes: the first string value is what is reported, the first Error gives the message and stack,
+ * and the rest goes in data, under the facts the call was said under.
  *
- * @param source The Worker's source.
  * @param level The level the call was said at.
  * @param values The values it was given.
+ * @param context The facts it was said under.
+ * @param loggedAt When it was written, in ISO 8601.
  */
 export function logCloudflareWorkerEnvelope(
-    source: string,
     level: LogLevelType,
     values: readonly unknown[],
+    context: LogContextInterface,
+    loggedAt: string,
 ): LogCloudflareWorkerEnvelopeInterface {
     const textIndex = values.findIndex(function(value) {
         return typeof value === 'string';
     });
-    const errorIndex = values.findIndex(function(value) {
-        return value instanceof Error;
-    });
+    const errorIndex = values.findIndex(isError);
     const text = values[textIndex];
-    const firstText = typeof text === 'string' ? text.slice(0, maximumMessageLength) : undefined;
     const errorValue = values[errorIndex];
-    const error = errorValue instanceof Error ? errorValue : undefined;
-    const rest = values.filter(function(value, index) {
-        return index !== textIndex && index !== errorIndex;
+    const error = isError(errorValue) ? errorValue : undefined;
+    const data = dataOf(
+        values.filter(function(value, index) {
+            return index !== textIndex && index !== errorIndex;
+        }),
+    );
+    const message = textOf(function() {
+        return error?.message;
     });
-    let data: Readonly<Record<string, unknown>> | null = { values: rest };
-    if(rest.length === 0 || (rest.length === 1 && (rest[0] === null || rest[0] === undefined))) {
-        data = null;
-    }
-    else if(rest.length === 1 && isPlainObject(rest[0])) {
-        data = rest[0];
-    }
+    const stack = textOf(function() {
+        return error?.stack;
+    });
+    const identifier =
+        (typeof text === 'string' ? text.slice(0, maximumMessageLength) : undefined) ??
+        textOf(function() {
+            return error === undefined ? undefined : Reflect.get(error, 'identifier');
+        }) ??
+        textOf(function() {
+            return error?.name;
+        }) ??
+        'Log';
     return {
-        marker: LogCloudflareWorkerEnvelopeMarker,
-        source,
-        identifier: firstText ?? error?.name ?? 'Log',
-        level: envelopeLevels[level],
-        data,
-        message: error === undefined ? (firstText ?? null) : error.message.slice(0, maximumMessageLength),
-        stackTrace: error?.stack === undefined ? null : error.stack.slice(0, maximumStackTraceLength),
-        errorName: error?.name ?? null,
-        errorIdentifier: error === undefined ? null : errorIdentifierOf(error),
+        log: {
+            version: LogCloudflareWorkerEnvelopeVersion,
+            loggedAt,
+            ...(context.worker === undefined ? {} : { worker: context.worker }),
+            ...(context.release === undefined ? {} : { release: context.release }),
+            ...(context.requestId === undefined ? {} : { requestId: context.requestId }),
+        },
+        level,
+        ...(context.source === undefined ? {} : { source: context.source }),
+        identifier,
+        ...(data === undefined ? {} : { data }),
+        ...(message === undefined ? {} : { message: message.slice(0, maximumMessageLength) }),
+        ...(stack === undefined ? {} : { stack: stack.slice(0, maximumStackLength) }),
     };
 }
 
-// Hands an envelope to the console method Base's consumer keys each level on, reading the method as it says, so a
-// console the runtime or a test replaces after this loads is the one said to.
-const consoleSays: Readonly<Record<LogLevelType, (envelope: LogCloudflareWorkerEnvelopeInterface) => void>> = {
-    Error: function(envelope) {
-        console.error(envelope);
+/*
+ * The envelope as one line of JSON. Its data is the caller's, which JSON can refuse (a bigint, a value inside itself,
+ * a toJSON that throws), so an envelope refused is written again with its data named unwritable, every other field
+ * being text the envelope made, rather than the line lost.
+ */
+export function encodeLogCloudflareWorkerEnvelope(envelope: LogCloudflareWorkerEnvelopeInterface): string {
+    return (
+        readSafely(function() {
+            return encodeJson(envelope);
+        }) ?? encodeJson({ ...envelope, data: { unwritable: "the line's data could not be written as JSON" } })
+    );
+}
+
+// Hands a line to the console method Base's reader keys each level on, reading the method as it says, so a console the
+// runtime or a test replaces after this loads is the one said to.
+const consoleSays: Readonly<Record<LogLevelType, (line: string) => void>> = {
+    Error: function(line) {
+        console.error(line);
     },
-    Warning: function(envelope) {
-        console.warn(envelope);
+    Warning: function(line) {
+        console.warn(line);
     },
-    Information: function(envelope) {
-        console.log(envelope);
+    Information: function(line) {
+        console.log(line);
     },
-    Debug: function(envelope) {
-        console.log(envelope);
+    Debug: function(line) {
+        console.log(line);
     },
 };
 
 /**
- * A Worker's log, each call one envelope through the console method Base's consumer keys on.
+ * A Worker's log, each call one envelope through the console method Base's reader keys on, its facts the call's over
+ * the options'.
  *
  * @example
- * const log = logCloudflareWorkerAdapter({ source: 'ApiWorker', leastLevel: 'Information' });
+ * const log = logCloudflareWorkerAdapter({ worker: 'api', release, leastLevel: 'Information' });
  */
-export function logCloudflareWorkerAdapter(options: LogCloudflareWorkerOptionsInterface): LogAdapterInterface {
+export function logCloudflareWorkerAdapter(options: LogCloudflareWorkerOptionsInterface = {}): LogAdapterInterface {
     const leastSeverity = levelSeverities[options.leastLevel ?? 'Debug'];
     return {
-        say: function(level, values) {
+        say: function(level, values, context) {
             // A level less severe than the least said is dropped.
             if(levelSeverities[level] > leastSeverity) {
                 return;
             }
-            consoleSays[level](logCloudflareWorkerEnvelope(options.source, level, values));
+            const envelope = logCloudflareWorkerEnvelope(
+                level,
+                values,
+                { ...options, ...context },
+                Clock.nowAsDate().toISOString(),
+            );
+            consoleSays[level](encodeLogCloudflareWorkerEnvelope(envelope));
         },
     };
 }
 
-// The Worker's log the environment hands in, every level said, its source the Worker; a Worker that names itself or
-// silences debug enters its own with runWithLog.
-export const LogCloudflareWorkerAdapter: LogAdapterInterface = logCloudflareWorkerAdapter({ source: 'Worker' });
+// The Worker's log the environment hands in, every level said; a Worker's facts reach each line through Log.with.
+export const LogCloudflareWorkerAdapter: LogAdapterInterface = logCloudflareWorkerAdapter();

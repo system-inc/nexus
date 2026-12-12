@@ -20,10 +20,27 @@ import { runWithEnvironment } from '@nexus/source/environment/Environment';
 // A level a line is said at, the most severe first.
 export type LogLevelType = 'Error' | 'Warning' | 'Information' | 'Debug';
 
+/*
+ * Facts about a line rather than what it says: which part of the program spoke, which request it served, and which
+ * program and release printed it. A log that keeps fields, as a Cloudflare Worker's does for Base's System Log, writes
+ * each beside the line, so one request's story can be followed across modules; a log that prints, as Node's and a
+ * page's do, leaves them out, so a line moved onto Log prints as console printed it. Every fact is optional.
+ */
+export interface LogContextInterface {
+    // The part of the program speaking, a module's name, as CommerceModule.
+    readonly source?: string;
+    // The request this line was said while serving, the same on every line of it.
+    readonly requestId?: string;
+    // Which program printed the line, as a Worker's name: api, chat.
+    readonly worker?: string;
+    // The deployed release, its commit.
+    readonly release?: string;
+}
+
 // A log as a world provides it: one way to say values at a level, each world sending each level where it belongs there.
 export interface LogAdapterInterface {
-    // Says values, any number as console takes them, at level.
-    readonly say: (level: LogLevelType, values: readonly unknown[]) => void;
+    // Says values, any number as console takes them, at level, with the facts the call was made under.
+    readonly say: (level: LogLevelType, values: readonly unknown[], context: LogContextInterface) => void;
 }
 
 const logs = defineCapability<LogAdapterInterface>('Log', function(environment) {
@@ -40,6 +57,22 @@ export function runWithLog<Result>(log: LogAdapterInterface, work: () => Result)
     return runWithEnvironment({ log }, work);
 }
 
+/**
+ * A log that says each line to log with context under the call's own, the call's facts winning: for a scope held by
+ * runWithLog, on a host with AsyncLocalStorage. Where there is none, as in a Worker without Node's compatibility, a
+ * request carries its facts with Log.with instead.
+ *
+ * @example
+ * runWithLog(logWithContext(currentLog(), { requestId }), handleRequest);
+ */
+export function logWithContext(log: LogAdapterInterface, context: LogContextInterface): LogAdapterInterface {
+    return {
+        say: function(level, values, callContext) {
+            log.say(level, values, { ...context, ...callContext });
+        },
+    };
+}
+
 // Log as callers reach it: a member for each level, each saying its values to the log in effect at that level.
 export interface LogInterface {
     // Something failed: console.error's level.
@@ -50,26 +83,38 @@ export interface LogInterface {
     readonly information: (...values: unknown[]) => void;
     // What only someone finding a bug wants to read: console.debug's level.
     readonly debug: (...values: unknown[]) => void;
+    // This log with more facts on every line it says, the new ones winning where both name one.
+    readonly with: (context: LogContextInterface) => LogInterface;
+}
+
+// A Log saying every line with context, to the log in effect when the line is said.
+function logSayingWith(context: LogContextInterface): LogInterface {
+    return {
+        error: function(...values) {
+            currentLog().say('Error', values, context);
+        },
+        warning: function(...values) {
+            currentLog().say('Warning', values, context);
+        },
+        information: function(...values) {
+            currentLog().say('Information', values, context);
+        },
+        debug: function(...values) {
+            currentLog().say('Debug', values, context);
+        },
+        with: function(moreContext) {
+            return logSayingWith({ ...context, ...moreContext });
+        },
+    };
 }
 
 /**
  * The Log capability: Log.error, Log.warning, Log.information and Log.debug, each saying its values to the log in
- * effect at its level.
+ * effect at its level, and Log.with for a Log whose every line carries facts about itself.
  *
  * @example
  * Log.warning('%s answered %d, retrying', host, status);
+ * const requestLog = Log.with({ worker: 'api', release, requestId });
+ * requestLog.with({ source: 'CommerceModule' }).error('TaxLookupFailed', { orderId }, error);
  */
-export const Log: LogInterface = {
-    error: function(...values) {
-        currentLog().say('Error', values);
-    },
-    warning: function(...values) {
-        currentLog().say('Warning', values);
-    },
-    information: function(...values) {
-        currentLog().say('Information', values);
-    },
-    debug: function(...values) {
-        currentLog().say('Debug', values);
-    },
-};
+export const Log: LogInterface = logSayingWith({});

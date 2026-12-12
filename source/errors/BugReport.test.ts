@@ -105,12 +105,11 @@ Test.group('reportIfBug', function() {
         runWithLog(log, function() {
             reportIfBug(error, 'answering GET /orders/481 at 127.0.0.1:54123');
         });
-        Assert.has(logCloudflareWorkerEnvelope('Worker', 'Error', said[0]?.values ?? []), {
+        Assert.has(logCloudflareWorkerEnvelope('Error', said[0]?.values ?? [], {}, '2026-12-12T03:00:00.000Z'), {
             identifier: 'Bug',
             data: { where: 'answering GET /orders/481 at 127.0.0.1:54123' },
             message: 'not a function',
-            errorName: 'TypeError',
-            stackTrace: error.stack ?? null,
+            stack: error.stack ?? '',
         });
     });
 
