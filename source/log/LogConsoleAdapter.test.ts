@@ -4,7 +4,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -14,7 +14,7 @@ Test.group('LogConsoleAdapter', function() {
         const adapterModule = Path.join(import.meta.dirname, 'LogConsoleAdapter.ts');
         // Each console method the script replaces writes its name and whether it was handed the very object logged.
         const script =
-            `import { LogConsoleAdapter } from ${encodeJson(adapterModule)};\n` +
+            `import { LogConsoleAdapter } from ${Json.encode(adapterModule)};\n` +
             'const detail = { attempt: 2 };\n' +
             "for(const method of ['error', 'warn', 'log', 'info', 'debug']) {\n" +
             '    console[method] = function(...values) {\n' +

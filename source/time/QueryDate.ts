@@ -8,7 +8,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 // Type - QueryDate
 export type QueryDateType = `${number}-${number}-${number}`;
@@ -16,7 +16,7 @@ export type QueryDateType = `${number}-${number}-${number}`;
 // Narrow a date string to QueryDateType, refusing anything but digit groups split by dashes.
 export function queryDateFromString(value: string): QueryDateType {
     if(!/^\d+-\d+-\d+$/.test(value)) {
-        throw new Error(`Query date must be YYYY-MM-DD, got: ${encodeJson(value)}`);
+        throw new Error(`Query date must be YYYY-MM-DD, got: ${Json.encode(value)}`);
     }
     return value as QueryDateType;
 }

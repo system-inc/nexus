@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 /**
  * How an attempt to parse JSON with Comments (JSONC) text turned out.
@@ -84,20 +84,20 @@ function overwriteJsoncSyntax(text: string): string | undefined {
 
 /**
  * Parses JSON with comments and trailing commas. A string-aware pass removes the extra syntax
- * before decodeJson reads the result. This keeps the container bootstrap independent of the
+ * before Json.decode reads the result. This keeps the container bootstrap independent of the
  * TypeScript compiler. Tests compare results with the compiler's JSON with Comments (JSONC) parser.
  *
  * An invalid document returns an Invalid outcome whose message names the supplied context.
  * The caller decides whether to report the error, recover, or exit.
  *
  * @example
- * const decodeOutcome = decodeJsonc(content, 'ProjectSecrets.jsonc');
+ * const decodeOutcome = Jsonc.decode(content, 'ProjectSecrets.jsonc');
  * if(decodeOutcome.outcome === 'Invalid') {
  *     Process.exitWithError(decodeOutcome.message);
  * }
  * return decodeOutcome.value;
  */
-export function decodeJsonc<ValueType = unknown>(text: string, context: string): JsoncDecodeOutcomeType<ValueType> {
+function decode<ValueType = unknown>(text: string, context: string): JsoncDecodeOutcomeType<ValueType> {
     const jsonText = overwriteJsoncSyntax(text);
     if(jsonText === undefined) {
         return { outcome: 'Invalid', message: `${context}: not valid JSONC (a block comment never closes)` };
@@ -108,7 +108,7 @@ export function decodeJsonc<ValueType = unknown>(text: string, context: string):
         return { outcome: 'Decoded', value: {} as ValueType };
     }
 
-    const decodeOutcome = decodeJson(jsonText, context);
+    const decodeOutcome = Json.decode(jsonText, context);
     if(decodeOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: decodeOutcome.message.replace('not valid JSON', 'not valid JSONC') };
     }
@@ -124,6 +124,18 @@ export function decodeJsonc<ValueType = unknown>(text: string, context: string):
  * for anything meaning to edit one key in place. There is deliberately no edit-in-place helper: the
  * moment one exists, someone uses it and the annotations quietly vanish.
  */
-export function encodeJsonc(value: unknown): string {
-    return `${encodeJson(value, undefined, 4)}\n`;
+function encode(value: unknown): string {
+    return `${Json.encode(value, undefined, 4)}\n`;
 }
+
+/**
+ * JSON with Comments (JSONC), the format of `.jsonc` files: Jsonc.decode reads one, and Jsonc.encode writes one back
+ * without its comments.
+ *
+ * @example
+ * const decodeOutcome = Jsonc.decode(content, 'ProjectSecrets.jsonc');
+ */
+export const Jsonc = {
+    decode,
+    encode,
+};

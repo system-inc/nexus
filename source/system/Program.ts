@@ -121,7 +121,7 @@ export interface ProgramInterface {
      * @example
      * const started = await Program.startChild('codex', ['app-server'], { input: 'Written' });
      * if(started.outcome === 'Failure') return started;
-     * await started.child.write(`${encodeJson(request)}\n`);
+     * await started.child.write(`${Json.encode(request)}\n`);
      * for await(const read of started.child.standardOutput.lines()) {
      *     if(read.outcome === 'Failure') return read;
      *     handle(read.line);

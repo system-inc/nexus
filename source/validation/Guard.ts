@@ -6,7 +6,7 @@
  * the schema with `SchemaOutputType<typeof XSchema>`, so the type cannot drift from what is checked. This file
  * holds what that rests on: the guard type a schema's `check` is, every guard from `unknown` (the primitives,
  * and the two object guards), the literal values `Schema.literal` matches, and `CheckableType`, which lets a
- * reader (decodeJson, readJsonFile, readJsonResponse) take a schema or a plain guard alike.
+ * reader (Json.decode, readJsonFile, readJsonResponse) take a schema or a plain guard alike.
  *
  * A primitive guard here is for a single test in code (`isString(value)`), and for a check a schema cannot
  * express, wrapped with `Schema.custom`. Anything with fields or items is a schema.
@@ -17,7 +17,7 @@ export type GuardType<ValueType> = (value: unknown) => value is ValueType;
 
 /*
  * Whatever can check a value and narrow it: a guard function, or a schema, whose `check` is one. A reader of
- * unknown data (decodeJson, readJsonResponse) takes either, so a caller passes the shape's schema itself:
+ * unknown data (Json.decode, readJsonResponse) takes either, so a caller passes the shape's schema itself:
  * `readJsonResponse(response, RedditApiErrorResponseSchema)`.
  */
 export type CheckableType<ValueType> = GuardType<ValueType> | { readonly check: GuardType<ValueType> };
@@ -66,7 +66,7 @@ export function isArray(value: unknown): value is unknown[] {
  * handed over by a library.
  *
  * Its neighbours: `isPlainObject` below checks the prototype too, for code that walks into an object's
- * keys, and `isJsonObject` in `serialization/Json` checks every value is JSON all the way down.
+ * keys, and `Json.isObject` in `serialization/Json` checks every value is JSON all the way down.
  */
 export function isObjectRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -77,7 +77,7 @@ export function isObjectRecord(value: unknown): value is Record<string, unknown>
  *
  * True for `{}` and `Object.create(null)`; false for arrays, class instances, React elements, Dates,
  * Maps, and null. Where `isObjectRecord` above is structural and lets a class instance through, this
- * checks the prototype, and unlike `isJsonObject` it says nothing about the values inside.
+ * checks the prototype, and unlike `Json.isObject` it says nothing about the values inside.
  *
  * The prototype check is the whole point, and it was bought with a real defect. A looser
  * `typeof value === 'object'` test recurses into anything object-shaped, which silently broke when

@@ -38,7 +38,7 @@ import {
     utf8ToBytes,
 } from '@nexus/source/encoding/ByteEncoding';
 import type { SignatureAlgorithmType } from '@nexus/source/security/cryptography/WebCryptographyTypes';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
@@ -156,8 +156,8 @@ export async function signJsonWebToken(
         ...options.header,
     };
 
-    const encodedHeader = base64UrlFromText(encodeJson(header));
-    const encodedPayload = base64UrlFromText(encodeJson(payload));
+    const encodedHeader = base64UrlFromText(Json.encode(header));
+    const encodedPayload = base64UrlFromText(Json.encode(payload));
     const signingInput = `${encodedHeader}.${encodedPayload}`;
 
     const cryptoKey = await crypto.subtle.importKey(
@@ -256,7 +256,7 @@ function jsonObjectFromSegment(
     if(text === undefined) {
         return malformed(`its ${name} is not UTF-8`);
     }
-    const decoded = decodeJson(text, `its ${name}`, isObjectRecord);
+    const decoded = Json.decode(text, `its ${name}`, isObjectRecord);
     if(decoded.outcome === 'Invalid') {
         return malformed(`its ${name} is not a JSON object`);
     }

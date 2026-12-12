@@ -13,7 +13,7 @@ import * as TypeScript from 'typescript';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonOrThrow } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Modules } from '@nexus/source/system/Modules';
 import { isObjectRecord, isString } from '@nexus/source/validation/Guard';
 
@@ -29,7 +29,7 @@ function isReasonsByPath(value: unknown): value is Record<string, string> {
 
 // An allowed list's text, read as each path with the one line saying why it is on the list; name says which list.
 export function reasonsByPath(text: string, name: string): ReadonlyMap<string, string> {
-    return new Map(Object.entries(decodeJsonOrThrow(text, name, isReasonsByPath)));
+    return new Map(Object.entries(Json.decodeOrThrow(text, name, isReasonsByPath)));
 }
 
 // Whether an import brings in only types, which reach nothing at run time: `import type`, or every name marked type.

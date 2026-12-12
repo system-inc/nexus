@@ -6,12 +6,12 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonc } from '@nexus/source/serialization/Jsonc';
+import { Jsonc } from '@nexus/source/serialization/Jsonc';
 import { Test } from '@nexus/source/testing/Test';
 
 /*
- * The TypeScript compiler's JSON with Comments (JSONC) reader, which decodeJsonc replaced, kept here as the oracle: whatever
- * it reads a text as, decodeJsonc must read it as too.
+ * The TypeScript compiler's JSON with Comments (JSONC) reader, which Jsonc.decode replaced, kept here as the oracle: whatever
+ * it reads a text as, Jsonc.decode must read it as too.
  */
 function parseWithCompiler(text: string): unknown {
     const result = TypeScript.parseConfigFileTextToJson('oracle.jsonc', text);
@@ -31,11 +31,11 @@ const configurationSamplePaths = ['CohereSample.jsonc', 'TypeScriptConfiguration
     return Path.join(import.meta.dirname, 'tests', fileName);
 });
 
-Test.group('decodeJsonc', function() {
+Test.group('Jsonc.decode', function() {
     Test.case('reads each configuration sample as the TypeScript compiler does', function() {
         for(const filePath of configurationSamplePaths) {
             const text = requireSuccessOutcome(File.readText(filePath)).text;
-            const decodeOutcome = decodeJsonc(text, filePath);
+            const decodeOutcome = Jsonc.decode(text, filePath);
             Assert.equal(
                 { filePath, decodeOutcome },
                 {
@@ -72,12 +72,12 @@ Test.group('decodeJsonc', function() {
             { name: 'an empty file', text: '' },
         ],
         function(testContext, row) {
-            Assert.equal(decodeJsonc(row.text, 'case'), { outcome: 'Decoded', value: parseWithCompiler(row.text) });
+            Assert.equal(Jsonc.decode(row.text, 'case'), { outcome: 'Decoded', value: parseWithCompiler(row.text) });
         },
     );
 
     Test.case('names the context when the text is not JSONC', function() {
-        const decodeOutcome = decodeJsonc('{ "a": }', 'ProjectSecrets.jsonc');
+        const decodeOutcome = Jsonc.decode('{ "a": }', 'ProjectSecrets.jsonc');
         Assert.equal(decodeOutcome.outcome, 'Invalid');
         if(decodeOutcome.outcome === 'Invalid') {
             Assert.contains(decodeOutcome.message, 'ProjectSecrets.jsonc: not valid JSONC');
@@ -85,7 +85,7 @@ Test.group('decodeJsonc', function() {
     });
 
     Test.case('refuses a block comment that never closes', function() {
-        const decodeOutcome = decodeJsonc('{ "a": 1 /* never closed', 'unclosed.jsonc');
+        const decodeOutcome = Jsonc.decode('{ "a": 1 /* never closed', 'unclosed.jsonc');
         Assert.equal(decodeOutcome, {
             outcome: 'Invalid',
             message: 'unclosed.jsonc: not valid JSONC (a block comment never closes)',

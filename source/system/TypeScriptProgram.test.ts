@@ -4,7 +4,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { typeScriptProgramArguments } from '@nexus/source/system/TypeScriptProgram';
@@ -19,7 +19,7 @@ Test.group('TypeScriptProgram', function() {
         Assert.succeeded(
             File.write(
                 script,
-                `import { Clock } from ${encodeJson(clockModule)};\n` +
+                `import { Clock } from ${Json.encode(clockModule)};\n` +
                     "process.stdout.write(typeof Clock.nowInMilliseconds() + ' ' + process.argv.slice(2).join(' '));\n",
             ),
         );

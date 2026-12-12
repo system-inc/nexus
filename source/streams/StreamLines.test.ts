@@ -6,7 +6,7 @@ import * as NodeStream from 'node:stream';
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { ByteStreamReaderInterface, ByteStreamResultType } from '@nexus/source/streams/ByteStream';
 import type { StreamLineResultType, StreamLinesOptionsInterface } from '@nexus/source/streams/StreamLines';
 import { readLines } from '@nexus/source/streams/StreamLines';
@@ -82,7 +82,7 @@ Test.group('readLines', function() {
 
     Test.case('ends a line only at a newline, never at the separators JSON leaves raw in a string', async function() {
         // U+2028 and U+2029, spelled by their numbers, which a source file can't hold raw inside a string.
-        const frame = encodeJson({
+        const frame = Json.encode({
             error: `line${String.fromCodePoint(0x2028)}separator${String.fromCodePoint(0x2029)}paragraph`,
         });
 

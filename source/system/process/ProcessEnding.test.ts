@@ -11,7 +11,7 @@
 import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { heldChildren, ProcessHeldChildren } from '@nexus/source/system/process/ProcessEnding';
@@ -154,8 +154,8 @@ Test.group('Process.end', function() {
             'EnterNodeEnvironment.ts',
         );
         const script =
-            `import { Process } from ${encodeJson(processModule)};\n` +
-            `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
+            `import { Process } from ${Json.encode(processModule)};\n` +
+            `import { StandardOutput } from ${Json.encode(outputModule)};\n` +
             'for(;;) {\n' +
             "    const written = StandardOutput.writeNow('x');\n" +
             "    if(written.outcome === 'Failure' && written.code === 'EPIPE') break;\n" +

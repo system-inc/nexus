@@ -3,7 +3,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -19,7 +19,7 @@ function scheduleInChild(
     delayInMilliseconds: number,
 ): string {
     const script =
-        `import { ${clock} } from ${encodeJson(clockNativeAdapterModule)};\n` +
+        `import { ${clock} } from ${Json.encode(clockNativeAdapterModule)};\n` +
         "process.on('exit', () => process.stdout.write('ended'));\n" +
         `${clock}.schedule(() => process.stdout.write('ran '), ${String(delayInMilliseconds)});\n`;
     const result = Program.run(Process.runtimePath(), ['--import', 'tsx', '--input-type=module', '--eval', script], {
@@ -89,7 +89,7 @@ Test.group('ClockNativeUnheldAdapter', function() {
     Test.case('runs work when something else holds the process past its delay', function() {
         // ClockNativeAdapter's later work holds the process, so the unheld work, due first, still runs.
         const script =
-            `import { ClockNativeAdapter, ClockNativeUnheldAdapter } from ${encodeJson(clockNativeAdapterModule)};\n` +
+            `import { ClockNativeAdapter, ClockNativeUnheldAdapter } from ${Json.encode(clockNativeAdapterModule)};\n` +
             "ClockNativeUnheldAdapter.schedule(() => process.stdout.write('unheld '), 5);\n" +
             "ClockNativeAdapter.schedule(() => process.stdout.write('held'), 100);\n";
         const result = Program.run(

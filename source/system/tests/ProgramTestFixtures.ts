@@ -4,7 +4,7 @@
 import { delay } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 /*
  * The part of a script that keeps it running until it is stopped, or for twenty seconds, which no case waits for, so a
@@ -25,7 +25,7 @@ export const BoundedScript = 'setTimeout(() => { process.exit(); }, 20_000).unre
 export function unyieldingScript(markerPath: string): string {
     return (
         "process.on('SIGTERM', () => {});" +
-        ` require('node:fs').writeFileSync(${encodeJson(markerPath)}, '');` +
+        ` require('node:fs').writeFileSync(${Json.encode(markerPath)}, '');` +
         ` process.stdout.write('ready\\n'); ${WaitingScript}`
     );
 }
@@ -44,7 +44,7 @@ export async function waitUntil(condition: () => boolean, what: string): Promise
 // Bytes that are no UTF-8, which text would turn into replacement characters, and a script that writes them.
 export const WrittenBytes = new Uint8Array([0xff, 0x00, 0x80, 0x0a, 0xfe]);
 
-export const BytesScript = `process.stdout.write(Uint8Array.from(${encodeJson([...WrittenBytes])})); process.stderr.write('said');`;
+export const BytesScript = `process.stdout.write(Uint8Array.from(${Json.encode([...WrittenBytes])})); process.stderr.write('said');`;
 
 // The text of a file a case's program wrote, failing the case when it can't be read.
 export function fileText(path: string): string {

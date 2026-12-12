@@ -5,7 +5,7 @@ import {
     httpCloudflareWorkerAdapterOver,
     requestOptionsForCloudflareWorker,
 } from '@nexus/source/protocols/http/HttpCloudflareWorkerAdapter';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { testFake } from '@nexus/source/testing/TestFake';
 
@@ -13,7 +13,7 @@ Test.group('requestOptionsForCloudflareWorker', function() {
     Test.case('takes off cache, credentials and mode, keeping every other option', function() {
         const prepared = requestOptionsForCloudflareWorker({
             method: 'POST',
-            body: encodeJson({ test: 'data' }),
+            body: Json.encode({ test: 'data' }),
             cache: 'no-store',
             credentials: 'include',
             mode: 'cors',
@@ -24,7 +24,7 @@ Test.group('requestOptionsForCloudflareWorker', function() {
         Assert.false(Reflect.has(prepared, 'credentials'));
         Assert.false(Reflect.has(prepared, 'mode'));
         Assert.equal(prepared.method, 'POST');
-        Assert.equal(prepared.body, encodeJson({ test: 'data' }));
+        Assert.equal(prepared.body, Json.encode({ test: 'data' }));
         Assert.equal(prepared.redirect, 'manual');
     });
 

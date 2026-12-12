@@ -22,7 +22,7 @@
 
 // Dependencies - Nexus
 import { TerminalColor, terminalVisibleLength } from '@nexus/source/command-line/TerminalColor';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { StandardOutput } from '@nexus/source/system/StandardOutput';
 import { timeFromNow } from '@nexus/source/time/FormatTime';
 
@@ -233,7 +233,7 @@ export function commandLineInterfaceTable<RowType>(
 
 // A value as indented JSON on its own lines, for a command's `--json` output
 export function commandLineInterfaceJsonText(value: unknown): string {
-    return encodeJson(value, null, 2);
+    return Json.encode(value, null, 2);
 }
 
 // Writes a value's JSON to the console.

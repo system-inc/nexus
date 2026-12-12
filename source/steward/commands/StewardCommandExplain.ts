@@ -5,7 +5,7 @@ import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { orderedSteps } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { StewardVariables } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { plain } from '@nexus/source/steward/commands/StewardCommandOutput';
@@ -194,7 +194,7 @@ const refusalWords: ReadonlyMap<ReasonType, string> = new Map<ReasonType, string
 ]);
 
 function describeRefusal(path: string, refusal: Refusal): string {
-    let words = `The report ${encodeJson(path)} doesn't read, so it is no report: ${refusalWords.get(refusal.reason) ?? refusal.reason} (${refusal.reason}`;
+    let words = `The report ${Json.encode(path)} doesn't read, so it is no report: ${refusalWords.get(refusal.reason) ?? refusal.reason} (${refusal.reason}`;
     if(refusal.line > 0) {
         words += `, line ${String(refusal.line)}`;
     }
@@ -399,7 +399,7 @@ export function explainReportAt(
     const read = File.readBytes(full);
     if(read.outcome === 'Failure') {
         return {
-            words: `The report ${encodeJson(path)} can't be read: ${fileSystemFailureCause(read)}.\n`,
+            words: `The report ${Json.encode(path)} can't be read: ${fileSystemFailureCause(read)}.\n`,
             readable: false,
         };
     }

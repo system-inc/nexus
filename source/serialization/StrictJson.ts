@@ -76,17 +76,17 @@ export interface JsonStringNodeInterface {
 }
 
 // A number's value as a 64-bit float: infinite when the literal is past what one holds.
-export function numberValue(node: JsonNumberNodeInterface): number {
+function numberValue(node: JsonNumberNodeInterface): number {
     return Number(node.literal);
 }
 
 // Whether a number's value is held finite by a 64-bit float.
-export function isFiniteNumber(node: JsonNumberNodeInterface): boolean {
+function isFiniteNumber(node: JsonNumberNodeInterface): boolean {
     return Number.isFinite(numberValue(node));
 }
 
 // Whether a number is written with no fraction and no exponent, as a count is.
-export function isIntegerLiteral(node: JsonNumberNodeInterface): boolean {
+function isIntegerLiteral(node: JsonNumberNodeInterface): boolean {
     return !/[.eE]/u.test(node.literal);
 }
 
@@ -126,7 +126,7 @@ export interface JsonObjectNodeInterface {
 }
 
 // The member under key, or undefined when the object has none.
-export function memberOf(object: JsonObjectNodeInterface, key: string): JsonNodeType | undefined {
+function memberOf(object: JsonObjectNodeInterface, key: string): JsonNodeType | undefined {
     const index = object.memberIndexes.get(key);
     if(index === undefined) {
         return undefined;
@@ -467,7 +467,7 @@ class StrictJsonParser {
 
 // Parses text as exactly one JSON value of any kind, strictly: no lone surrogate, no duplicate key, nothing but
 // whitespace around it. Answers undefined for anything else.
-export function decodeStrictJson(text: string): JsonNodeType | undefined {
+function decode(text: string): JsonNodeType | undefined {
     const parser = new StrictJsonParser(text);
     const root = parser.parse();
     if(root === undefined) {
@@ -481,27 +481,24 @@ export function decodeStrictJson(text: string): JsonNodeType | undefined {
 }
 
 // Parses bytes as exactly one JSON value, strictly: valid UTF-8 with a byte order mark kept as a character, then as
-// decodeStrictJson reads text. Answers undefined for anything else, with the text it decoded beside the value.
-export function decodeStrictJsonBytes(
-    bytes: Uint8Array,
-): { readonly node: JsonNodeType; readonly text: string } | undefined {
+// decode reads text. Answers undefined for anything else, with the text it decoded beside the value.
+function decodeBytes(bytes: Uint8Array): { readonly node: JsonNodeType; readonly text: string } | undefined {
     const text = bytesToUtf8(bytes, { invalidBytes: 'Refuse', byteOrderMark: 'Keep' });
     if(text === undefined) {
         return undefined;
     }
-    const node = decodeStrictJson(text);
+    const node = decode(text);
     if(node === undefined) {
         return undefined;
     }
     return { node, text };
 }
 
-// Parses bytes as exactly one JSON object, strictly, as decodeStrictJsonBytes does, answering undefined for any
-// other value.
-export function decodeStrictJsonObjectBytes(
+// Parses bytes as exactly one JSON object, strictly, as decodeBytes does, answering undefined for any other value.
+function decodeObjectBytes(
     bytes: Uint8Array,
 ): { readonly object: JsonObjectNodeInterface; readonly text: string } | undefined {
-    const parsed = decodeStrictJsonBytes(bytes);
+    const parsed = decodeBytes(bytes);
     if(parsed === undefined || parsed.node.kind !== 'Object') {
         return undefined;
     }
@@ -511,7 +508,7 @@ export function decodeStrictJsonObjectBytes(
 // A JSON string. Characters past ASCII are written as themselves, and the control characters JSON forbids raw are
 // escaped, so the text never holds a newline that would split a line. A lone surrogate, which no UTF-8 holds, is
 // replaced first.
-export function encodeStrictJsonString(value: string): string {
+function encodeString(value: string): string {
     let written = '"';
     for(const character of value.toWellFormed()) {
         const code = character.charCodeAt(0);
@@ -541,17 +538,17 @@ export function encodeStrictJsonString(value: string): string {
 }
 
 // JSON text with the whitespace between its tokens taken out, so a value sits on one line, or undefined when the
-// text isn't exactly one JSON value as decodeStrictJson reads it.
-export function compactJson(text: string): string | undefined {
-    if(decodeStrictJson(text) === undefined) {
+// text isn't exactly one JSON value as decode reads it.
+function compact(text: string): string | undefined {
+    if(decode(text) === undefined) {
         return undefined;
     }
-    let compact = '';
+    let compacted = '';
     let inString = false;
     let escaped = false;
     for(const character of text) {
         if(inString) {
-            compact += character;
+            compacted += character;
             if(escaped) {
                 escaped = false;
             }
@@ -569,7 +566,28 @@ export function compactJson(text: string): string | undefined {
         if(character === '"') {
             inString = true;
         }
-        compact += character;
+        compacted += character;
     }
-    return compact;
+    return compacted;
 }
+
+/**
+ * JSON held strictly: StrictJson.decode and its byte forms answer a tree of typed nodes, StrictJson.memberOf,
+ * numberValue, isFiniteNumber and isIntegerLiteral read those nodes, and StrictJson.encodeString and StrictJson.compact
+ * write text that means exactly one thing.
+ *
+ * @example
+ * const parsed = StrictJson.decodeObjectBytes(bytes);
+ * const kind = parsed === undefined ? undefined : StrictJson.memberOf(parsed.object, 'kind');
+ */
+export const StrictJson = {
+    decode,
+    decodeBytes,
+    decodeObjectBytes,
+    encodeString,
+    compact,
+    memberOf,
+    numberValue,
+    isFiniteNumber,
+    isIntegerLiteral,
+};

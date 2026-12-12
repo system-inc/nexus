@@ -16,7 +16,7 @@ import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { readLog } from '@nexus/source/steward/report/StewardReportReader';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildExitInterface } from '@nexus/source/system/ProgramTypes';
@@ -82,7 +82,7 @@ type TreeSnapshotType = ReadonlyMap<string, string>;
 function commandLine(entryArguments: readonly string[]): string {
     return ['./steward', ...entryArguments]
         .map(function(argument) {
-            return /^[A-Za-z0-9._/:=-]+$/u.test(argument) ? argument : encodeJson(argument);
+            return /^[A-Za-z0-9._/:=-]+$/u.test(argument) ? argument : Json.encode(argument);
         })
         .join(' ');
 }
@@ -92,7 +92,7 @@ function quoted(text: string): string {
     if(text.length === 0) {
         return 'nothing';
     }
-    return encodeJson(text.length > quotedTextBound ? `${text.slice(0, quotedTextBound)}...` : text);
+    return Json.encode(text.length > quotedTextBound ? `${text.slice(0, quotedTextBound)}...` : text);
 }
 
 // How a run exited, in words.
@@ -307,7 +307,7 @@ function checkArguments(run: EntryRunType): StewardEntryProblemInterface[] {
             message: `${line} ${exitSaid(run.exit)}, where the steward refuses a flag it doesn't take with 2`,
         });
     }
-    if(!run.standardError.includes(quotedFlag) && !run.standardError.includes(encodeJson(quotedFlag))) {
+    if(!run.standardError.includes(quotedFlag) && !run.standardError.includes(Json.encode(quotedFlag))) {
         problems.push({
             check: 'Arguments',
             message: `${line} didn't name the flag whole on standard error, so the entry changed it on the way; standard error said ${quoted(run.standardError)}`,

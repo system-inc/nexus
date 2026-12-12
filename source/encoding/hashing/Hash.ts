@@ -42,7 +42,7 @@ import {
 } from '@nexus/source/encoding/ByteEncoding';
 import { runWithEnvironment } from '@nexus/source/environment/Environment';
 import { BugError } from '@nexus/source/errors/Bug';
-import { encodeCanonicalJson } from '@nexus/source/serialization/CanonicalJson';
+import { Json } from '@nexus/source/serialization/Json';
 import { isPlainObject } from '@nexus/source/validation/Guard';
 
 /*
@@ -384,7 +384,7 @@ function canonicalJsonText(call: string, value: unknown, options: HashOptionsInt
     checkHashTextOptions(call, options?.algorithm ?? 'Sha256', options);
     refuseUnlessJson(call, value, '', []);
     // Existing fingerprints enumerate array-index keys numerically before the other keys.
-    return encodeCanonicalJson(value, { keyOrder: 'ArrayIndicesFirst' });
+    return Json.encodeCanonical(value, { keyOrder: 'ArrayIndicesFirst' });
 }
 
 /**

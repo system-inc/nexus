@@ -18,7 +18,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -329,7 +329,7 @@ Test.group('what a step reads', function() {
                                 context.variable('EXAMPLE_ROOT'),
                                 context.variable('EXAMPLE_UNSET'),
                             ]
-                                .map((value) => (value === undefined ? 'undefined' : encodeJson(value)))
+                                .map((value) => (value === undefined ? 'undefined' : Json.encode(value)))
                                 .join(' '),
                         );
                         return undefined;

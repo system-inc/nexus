@@ -10,7 +10,7 @@ import { File } from '@nexus/source/file-system/File';
 import type { FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import {
     FlagDryRun,
@@ -228,7 +228,7 @@ function openReport(
     const emptied = File.write(path, '');
     if(emptied.outcome === 'Failure') {
         return {
-            problem: `the report's file ${encodeJson(destination)} can't be written: ${fileSystemFailureCause(emptied)}`,
+            problem: `the report's file ${Json.encode(destination)} can't be written: ${fileSystemFailureCause(emptied)}`,
         };
     }
     const file: SynchronousByteWriterInterface = {
@@ -766,7 +766,7 @@ class CommandRun implements RunStateInterface {
             if(name === FirstParentStepName) {
                 return `--${FlagStep} ${name} names the library's own step, which runs only on Land or Proof with ${VariableBase} set, and this run is not one`;
             }
-            return `--${FlagStep} ${encodeJson(name)} names no step ${this.invocation.word} holds`;
+            return `--${FlagStep} ${Json.encode(name)} names no step ${this.invocation.word} holds`;
         }
         return undefined;
     }
@@ -1137,7 +1137,7 @@ class CommandRun implements RunStateInterface {
             // A caller the compiler didn't check, such as plain JavaScript, can answer anything; only a verdict passes.
             this.writeFailure(
                 step,
-                `the step answered ${encodeJson(String(first.verdict))}, which is no verdict: a step answers Passed, Replayed or nothing`,
+                `the step answered ${Json.encode(String(first.verdict))}, which is no verdict: a step answers Passed, Replayed or nothing`,
             );
             return this.failStep(step, seconds);
         }

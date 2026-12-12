@@ -4,7 +4,7 @@ import * as NodeUtil from 'node:util';
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Secret } from '@nexus/source/security/secrets/Secret';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 Test.group('Secret', function() {
@@ -22,15 +22,15 @@ Test.group('Secret', function() {
     });
 
     Test.group('redaction', function() {
-        Test.case('encodeJson renders [redacted]', function() {
+        Test.case('Json.encode renders [redacted]', function() {
             const secret = new Secret('hunter2');
-            Assert.equal(encodeJson(secret), '"[redacted]"');
+            Assert.equal(Json.encode(secret), '"[redacted]"');
         });
 
-        Test.case('encodeJson of a containing object redacts the field', function() {
+        Test.case('Json.encode of a containing object redacts the field', function() {
             const secret = new Secret('hunter2');
             const wrapper = { name: 'svc', secret };
-            Assert.equal(encodeJson(wrapper), '{"name":"svc","secret":"[redacted]"}');
+            Assert.equal(Json.encode(wrapper), '{"name":"svc","secret":"[redacted]"}');
         });
 
         Test.case('String() and a template literal render [redacted]', function() {
@@ -82,7 +82,7 @@ Test.group('Secret', function() {
 
         Test.case('map result also redacts on serialization', function() {
             const secret = new Secret('hunter2').map((revealedValue) => revealedValue.length);
-            Assert.equal(encodeJson(secret), '"[redacted]"');
+            Assert.equal(Json.encode(secret), '"[redacted]"');
             Assert.equal(secret.reveal(), 7);
         });
 

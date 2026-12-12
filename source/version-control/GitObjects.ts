@@ -24,7 +24,7 @@ import { type FileReaderInterface, FileStream } from '@nexus/source/file-system/
 import type { FileSystemFailureInterface, FileSystemResultType } from '@nexus/source/file-system/FileSystemResult';
 import { fileSystemFailureSystemWords } from '@nexus/source/file-system/NativeFileSystemFailure';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
 import { commonDirectoryOf } from '@nexus/source/version-control/GitDirectory';
@@ -616,7 +616,7 @@ function readAlternates(objectsDirectory: string): string[] {
             readAlternatesFile(Path.join(directory, alternatesFile)),
         );
         for(const alternate of written) {
-            const spelled = encodeJson(alternate);
+            const spelled = Json.encode(alternate);
             if(depth > alternatesDeepest) {
                 throw new Error(
                     `${naming} names the alternate ${spelled}, past the ${String(alternatesDeepest + 1)} alternates deep git reads`,
@@ -677,7 +677,7 @@ class ObjectStore {
     // stops at deltaChainDeepest.
     read(name: string): WholeEntryInterface {
         if(!isLowercaseHex(name, 40)) {
-            throw new Error(`${encodeJson(name)} isn't an object's name, 40 lowercase hex digits`);
+            throw new Error(`${Json.encode(name)} isn't an object's name, 40 lowercase hex digits`);
         }
         const deltas: Uint8Array[] = [];
         let place: ObjectPlaceType = { type: 'Named', name };
@@ -779,7 +779,7 @@ class ObjectStore {
         }
         const kind = kindOfWord(word);
         if(kind === undefined) {
-            throw new Error(`its loose file names the kind ${encodeJson(word)}, which no object has`);
+            throw new Error(`its loose file names the kind ${Json.encode(word)}, which no object has`);
         }
         const size = Number(sizeText);
         if(size !== content.length) {
@@ -1109,12 +1109,12 @@ function submoduleGitDirectories(gitDirectory: string): string[] {
 
 // Where a path sits in words: the tree's root, or the path itself.
 function placeOf(path: string): string {
-    return path === '' ? "the tree's root" : encodeJson(path);
+    return path === '' ? "the tree's root" : Json.encode(path);
 }
 
 // A path in a message: the tree's own, quoted so a space or an odd character in it reads as part of it.
 function quoted(path: string): string {
-    return encodeJson(path);
+    return Json.encode(path);
 }
 
 // Refuses a name that would reach out of the tree or isn't one part of a path: empty, `.` or `..`, an absolute path,

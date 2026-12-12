@@ -8,10 +8,7 @@ import {
 } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import type { RecursiveLengthPrefixItemType } from '@nexus/source/serialization/RecursiveLengthPrefix';
-import {
-    recursiveLengthPrefixDecode,
-    recursiveLengthPrefixEncode,
-} from '@nexus/source/serialization/RecursiveLengthPrefix';
+import { RecursiveLengthPrefix } from '@nexus/source/serialization/RecursiveLengthPrefix';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components
@@ -50,9 +47,9 @@ Test.case('every encoding in ethereum/tests rlptest.json, and each decodes back 
     Assert.count(entries, 28);
     for(const [name, rlpTest] of entries) {
         const item = itemOf(rlpTest.in);
-        const encoded = recursiveLengthPrefixEncode(item);
+        const encoded = RecursiveLengthPrefix.encode(item);
         Assert.equal(`0x${bytesToHex(encoded)}`, rlpTest.out.toLowerCase(), name);
-        Assert.equal(hexTree(recursiveLengthPrefixDecode(encoded)), hexTree(item), name);
+        Assert.equal(hexTree(RecursiveLengthPrefix.decode(encoded)), hexTree(item), name);
     }
 });
 
@@ -61,7 +58,7 @@ Test.case('every encoding in ethereum/tests invalidRLPTest.json is refused', fun
     Assert.count(entries, 26);
     for(const [name, invalidTest] of entries) {
         const hex = invalidTest.out.replace(/^0x/, '');
-        Assert.throws(() => recursiveLengthPrefixDecode(hexToBytes(hex)), { name: 'RangeError' }, name);
+        Assert.throws(() => RecursiveLengthPrefix.decode(hexToBytes(hex)), { name: 'RangeError' }, name);
     }
 });
 

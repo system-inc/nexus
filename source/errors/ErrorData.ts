@@ -1,8 +1,12 @@
 // The shape every error takes as it crosses the wire, and the guard that recognizes it. One type for both directions:
 // ErrorSerializer writes it from any thrown value, and a receiver such as HttpError or Base's BaseError reads it back.
 
-// A JSON-serializable representation of an error.
-export interface ErrorDataInterface {
+// Dependencies - Nexus
+import { Json } from '@nexus/source/serialization/Json';
+import type { JsonObjectInterface } from '@nexus/source/serialization/JsonTypes';
+
+// An error as JSON, since it is written as JSON to whatever receives it: every field, extensions included, is JSON.
+export interface ErrorDataInterface extends JsonObjectInterface {
     /**
      * The JavaScript constructor name, not the failure's identity.
      *
@@ -36,11 +40,12 @@ export interface ErrorDataInterface {
     readonly cause?: ErrorDataInterface;
 
     // Any additional information related to the error.
-    readonly extensions?: Readonly<Record<string, unknown>>;
+    readonly extensions?: JsonObjectInterface;
 }
 
 /**
- * Whether a value is error data: an object with a string name, a string message and a number status code.
+ * Whether a value is error data: an object with a string name, a string message, a number status code, and extensions
+ * that are JSON when it has any.
  *
  * @param error The value to check.
  */
@@ -54,6 +59,7 @@ export function isErrorData(error: unknown): error is ErrorDataInterface {
         'message' in error &&
         typeof error.message === 'string' &&
         'statusCode' in error &&
-        typeof error.statusCode === 'number'
+        typeof error.statusCode === 'number' &&
+        (!('extensions' in error) || error.extensions === undefined || Json.isObject(error.extensions))
     );
 }

@@ -3,7 +3,7 @@ import { arrayFromLength } from '@nexus/source/collections/Array';
 import { noOperation } from '@nexus/source/coordination/Function';
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { readLengthPrefixedJson, writeLengthPrefixedJson } from '@nexus/source/streams/LengthPrefixedJson';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
@@ -32,7 +32,7 @@ Test.group('LengthPrefixedJson', function() {
             }
 
             const result = chunks.map((chunk) => bytesToUtf8(chunk)).join('');
-            const expectedJson = encodeJson(input);
+            const expectedJson = Json.encode(input);
             const expectedLength = expectedJson.length;
             const expected = `${expectedLength}:${expectedJson}`;
 
@@ -70,7 +70,7 @@ Test.group('LengthPrefixedJson', function() {
 
             let expected = '';
             inputs.forEach(function(input) {
-                const json = encodeJson(input);
+                const json = Json.encode(input);
                 expected += `${json.length}:${json}`;
             });
 
@@ -111,7 +111,7 @@ Test.group('LengthPrefixedJson', function() {
             }
 
             const result = chunks.map((chunk) => bytesToUtf8(chunk)).join('');
-            const expectedJson = encodeJson(input);
+            const expectedJson = Json.encode(input);
             const expected = `${expectedJson.length}:${expectedJson}`;
 
             Assert.equal(result, expected);
@@ -144,7 +144,7 @@ Test.group('LengthPrefixedJson', function() {
 
             let expected = '';
             inputs.forEach(function(input) {
-                const json = encodeJson(input);
+                const json = Json.encode(input);
                 expected += `${json.length}:${json}`;
             });
 
@@ -198,7 +198,7 @@ Test.group('LengthPrefixedJson', function() {
     Test.group('readLengthPrefixedJson', function() {
         Test.case('transforms bytes back to JSON object', async function() {
             const originalData = { message: 'hello world' };
-            const jsonString = encodeJson(originalData);
+            const jsonString = Json.encode(originalData);
             const lengthPrefix = `${jsonString.length}:`;
             const fullData = lengthPrefix + jsonString;
 
@@ -232,7 +232,7 @@ Test.group('LengthPrefixedJson', function() {
 
             let fullData = '';
             objects.forEach(function(object) {
-                const json = encodeJson(object);
+                const json = Json.encode(object);
                 fullData += `${json.length}:${json}`;
             });
 
@@ -261,7 +261,7 @@ Test.group('LengthPrefixedJson', function() {
 
         Test.case('handles fragmented data across multiple chunks', async function() {
             const originalData = { message: 'hello world', id: 123 };
-            const jsonString = encodeJson(originalData);
+            const jsonString = Json.encode(originalData);
             const lengthPrefix = `${jsonString.length}:`;
             const fullData = lengthPrefix + jsonString;
 
@@ -296,7 +296,7 @@ Test.group('LengthPrefixedJson', function() {
 
         Test.case('handles partial length prefix in separate chunks', async function() {
             const originalData = { test: 'data' };
-            const jsonString = encodeJson(originalData);
+            const jsonString = Json.encode(originalData);
             const lengthPrefix = `${jsonString.length}:`;
             const fullData = lengthPrefix + jsonString;
 

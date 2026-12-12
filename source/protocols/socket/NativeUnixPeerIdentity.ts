@@ -7,7 +7,7 @@ import { bytesToUtf8, utf8ByteLength } from '@nexus/source/encoding/ByteEncoding
 import { rethrowIfBug } from '@nexus/source/errors/Bug';
 import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 
 // The verb understood by the release-pinned peer credential executable.
@@ -33,7 +33,7 @@ export function unixPeerIdentityOf(output: string, exit: number | null): UnixPee
     if(!/^\d{1,10}\n$/.test(output) || Number(output.trim()) > 0xfffffffe) {
         return {
             outcome: 'Failure',
-            message: `the peer's uid helper didn't answer one line of decimal digits: ${encodeJson(output.slice(0, maximumPeerAnswerBytes))}`,
+            message: `the peer's uid helper didn't answer one line of decimal digits: ${Json.encode(output.slice(0, maximumPeerAnswerBytes))}`,
         };
     }
     return { outcome: 'Success', userIdentifier: Number(output.trim()) };
@@ -101,7 +101,7 @@ export function readUnixPeerIdentity(helper: string, connection: NodeNet.Socket)
         });
         helperProcess.once('close', function(code) {
             deadline.cancel();
-            const words = said.trim() === '' ? '' : `: ${encodeJson(said.trim())}`;
+            const words = said.trim() === '' ? '' : `: ${Json.encode(said.trim())}`;
             if(late) {
                 resolve({
                     outcome: 'Failure',

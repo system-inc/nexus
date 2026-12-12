@@ -7,7 +7,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { blockStandardStreams } from '@nexus/source/system/StandardStreams';
 import { Test } from '@nexus/source/testing/Test';
@@ -29,9 +29,9 @@ requireSuccessOutcome(
     File.write(
         childPath,
         [
-            `import { requireSuccessOutcome } from ${encodeJson(Path.join(import.meta.dirname, '../errors/Outcome.ts'))};`,
-            `import { File } from ${encodeJson(Path.join(import.meta.dirname, '../file-system/File.ts'))};`,
-            `import { blockStandardStreams } from ${encodeJson(helperPath)};`,
+            `import { requireSuccessOutcome } from ${Json.encode(Path.join(import.meta.dirname, '../errors/Outcome.ts'))};`,
+            `import { File } from ${Json.encode(Path.join(import.meta.dirname, '../file-system/File.ts'))};`,
+            `import { blockStandardStreams } from ${Json.encode(helperPath)};`,
             `const [mode, markerPath] = process.argv.slice(2);`,
             `if(mode === 'blocking') blockStandardStreams();`,
             `process.stdout.write('x'.repeat(${oneMebibyte}));`,

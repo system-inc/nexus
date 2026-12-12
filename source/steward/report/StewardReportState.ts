@@ -5,7 +5,7 @@
 // Dependencies - Nexus
 import { Hash } from '@nexus/source/encoding/hashing/Hash';
 import type { JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
-import { decodeStrictJsonObjectBytes, memberOf } from '@nexus/source/serialization/StrictJson';
+import { StrictJson } from '@nexus/source/serialization/StrictJson';
 import type {
     FieldType,
     ObjectType,
@@ -43,7 +43,7 @@ interface StepKeyInterface {
 
 // The text under key of an object whose shape already passed, so the field is there and is a string.
 export function textOf(object: JsonObjectNodeInterface, key: string): string {
-    const node = memberOf(object, key);
+    const node = StrictJson.memberOf(object, key);
     return node?.kind === 'String' ? node.value : '';
 }
 
@@ -109,7 +109,7 @@ export class StewardReportState {
     ):
         | { readonly admitted: AdmittedInterface; readonly problem: undefined }
         | { readonly admitted: undefined; readonly problem: ProblemInterface } {
-        const parsed = decodeStrictJsonObjectBytes(bytes);
+        const parsed = StrictJson.decodeObjectBytes(bytes);
         if(parsed === undefined) {
             return { admitted: undefined, problem: plainProblem('NotJson') };
         }
@@ -185,7 +185,7 @@ export class StewardReportState {
             case 'Finding':
             case 'Failure':
             case 'Artifact': {
-                const step = memberOf(object, 'step');
+                const step = StrictJson.memberOf(object, 'step');
                 if(step?.kind === 'String' && !this.started.has(step.value) && !this.endedOutcomes.has(step.value)) {
                     return fieldProblem('StepUnknown', 'step');
                 }
@@ -218,7 +218,7 @@ export class StewardReportState {
         if(declared === undefined) {
             return fieldProblem('EventUndeclared', 'name');
         }
-        const fields = memberOf(object, 'fields');
+        const fields = StrictJson.memberOf(object, 'fields');
         if(fields?.kind !== 'Object') {
             return undefined;
         }
@@ -229,7 +229,7 @@ export class StewardReportState {
             }
         }
         for(const declaredField of declared.fields) {
-            if(memberOf(fields, declaredField.name) === undefined) {
+            if(StrictJson.memberOf(fields, declaredField.name) === undefined) {
                 return fieldProblem('EventUndeclared', joinPath('fields', declaredField.name));
             }
         }

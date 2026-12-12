@@ -1,14 +1,18 @@
-// Canonical JSON and the object text used as AES-GCM additional authenticated data share one structural writer.
+/*
+ * Canonical JSON and the object text used as AES-GCM additional authenticated data share one structural writer.
+ * Json.encodeCanonical writes canonical JSON through it. The writer sits beneath Json and writes its primitives with
+ * `JSON.stringify` itself, so Json.ts can import it without the two modules importing each other.
+ */
 
-// Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+// The order an object's member names are written in.
+export type CanonicalKeyOrderType = 'Text' | 'ArrayIndicesFirst';
 
-type KeyOrderType = 'Text' | 'ArrayIndicesFirst';
-type FormatType = 'Json' | 'AuthenticatedObject';
+// What the writer writes: JSON, or the authenticated-object text, which spells undefined and bigint literally.
+export type CanonicalTextFormatType = 'Json' | 'AuthenticatedObject';
 
 export interface CanonicalJsonOptionsInterface {
-    // Existing Hash.digestJson fingerprints enumerate array indices before the other keys, as encodeJson does.
-    readonly keyOrder?: KeyOrderType;
+    // Existing Hash.digestJson fingerprints enumerate array indices before the other keys, as Json.encode does.
+    readonly keyOrder?: CanonicalKeyOrderType;
 }
 
 // ECMAScript array-index property names are the canonical decimals from 0 to 2^32 - 2.
@@ -17,7 +21,7 @@ function arrayIndex(key: string): number | undefined {
     return Number.isInteger(index) && index >= 0 && index < 0xffff_ffff && String(index) === key ? index : undefined;
 }
 
-function sortedKeys(value: object, order: KeyOrderType): string[] {
+function sortedKeys(value: object, order: CanonicalKeyOrderType): string[] {
     const keys = Object.keys(value);
     if(order === 'Text') return keys.sort();
     return keys.sort(function(first, second) {
@@ -29,7 +33,12 @@ function sortedKeys(value: object, order: KeyOrderType): string[] {
     });
 }
 
-function canonicalText(input: unknown, order: KeyOrderType, format: FormatType): string | undefined {
+// The value written with sorted member names at every depth, or undefined when JSON gives it no representation.
+export function writeCanonicalText(
+    input: unknown,
+    order: CanonicalKeyOrderType,
+    format: CanonicalTextFormatType,
+): string | undefined {
     const ancestors = new Set<object>();
     function writeValue(member: unknown, key: string): string | undefined {
         let value = member;
@@ -44,7 +53,7 @@ function canonicalText(input: unknown, order: KeyOrderType, format: FormatType):
                 if(value === undefined) return 'undefined';
                 if(typeof value === 'bigint') return `${value}n`;
             }
-            return encodeJson(value);
+            return JSON.stringify(value);
         }
 
         if(ancestors.has(value)) throw new TypeError('cannot write a circular value');
@@ -64,25 +73,12 @@ function canonicalText(input: unknown, order: KeyOrderType, format: FormatType):
         for(const name of sortedKeys(record, order)) {
             const text = writeValue(Reflect.get(record, name), name);
             if(text !== undefined || format === 'AuthenticatedObject')
-                members.push(`${encodeJson(name)}:${String(text)}`);
+                members.push(`${JSON.stringify(name)}:${String(text)}`);
         }
         ancestors.delete(value);
         return `{${members.join(',')}}`;
     }
     return writeValue(input, '');
-}
-
-/**
- * Writes JSON with member names in UTF-16 code unit order at every depth, including numeric names. Objects omit
- * undefined members, arrays write absent elements as null, and a toJSON method supplies its wire value.
- *
- * @example
- * encodeCanonicalJson({ '9': 1, '10': 2 }) // '{"10":2,"9":1}'
- */
-export function encodeCanonicalJson(value: unknown, options: CanonicalJsonOptionsInterface = {}): string {
-    const text = canonicalText(value, options.keyOrder ?? 'Text', 'Json');
-    if(text === undefined) throw new TypeError('the value has no JSON representation');
-    return text;
 }
 
 /**
@@ -94,7 +90,7 @@ export function encodeCanonicalJson(value: unknown, options: CanonicalJsonOption
  */
 export function encodeAuthenticatedObject(value: unknown): string {
     if(typeof value !== 'object') throw new Error('Invalid object');
-    const text = canonicalText(value, 'Text', 'AuthenticatedObject');
+    const text = writeCanonicalText(value, 'Text', 'AuthenticatedObject');
     if(text === undefined) throw new Error('Invalid object');
     return text;
 }

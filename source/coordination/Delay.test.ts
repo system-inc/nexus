@@ -2,7 +2,7 @@
 import { backoff, backoffNext, delay, randomDelay, waitUntil } from '@nexus/source/coordination/Delay';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -100,8 +100,8 @@ Test.group('delay', function() {
         // A child that waits a minute without holding the process ends at once, before the line after the wait runs. The
         // wait isn't awaited at the top level, where Node would end with 13 for an await it never settled.
         const script =
-            `import ${encodeJson(enterNodeEnvironment)};\n` +
-            `import { delay } from ${encodeJson(delayModule)};\n` +
+            `import ${Json.encode(enterNodeEnvironment)};\n` +
+            `import { delay } from ${Json.encode(delayModule)};\n` +
             "process.on('exit', () => process.stdout.write('ended'));\n" +
             "void delay(60_000, { holdsProcess: false }).then(() => process.stdout.write('waited'));\n";
         const result = Program.run(

@@ -29,7 +29,7 @@
 // Dependencies - Nexus
 import { reportIfBug } from '@nexus/source/errors/BugReport';
 import { Log, type LogAdapterInterface, type LogContextInterface, type LogLevelType } from '@nexus/source/log/Log';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 
 // The envelope's shape, which a reader checks before it reads the rest.
@@ -204,8 +204,8 @@ export function logCloudflareWorkerEnvelope(
 export function encodeLogCloudflareWorkerEnvelope(envelope: LogCloudflareWorkerEnvelopeInterface): string {
     return (
         readSafely(function() {
-            return encodeJson(envelope);
-        }) ?? encodeJson({ ...envelope, data: { unwritable: "the line's data could not be written as JSON" } })
+            return Json.encode(envelope);
+        }) ?? Json.encode({ ...envelope, data: { unwritable: "the line's data could not be written as JSON" } })
     );
 }
 

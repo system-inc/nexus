@@ -1,6 +1,6 @@
 /* eslint-disable nexus/max-classes-per-file -- OptionalSchema and NullableSchema live here because BaseSchema's optional() and nullable() construct them, and in modules of their own each would import BaseSchema while BaseSchema imported it, so whether the base class existed when they extended it would depend on which module a program loaded first */
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { GuardType } from '@nexus/source/validation/Guard';
 import { normalizeValidatorMessageOverrides } from '@nexus/source/validation/NormalizeValidatorMessageOverrides';
 import type {
@@ -392,7 +392,7 @@ export abstract class BaseSchema<TInput = unknown, TOutput = TInput> {
         return this.withValidator(function(value: unknown, path) {
             const allowedValuesText = allowedValues
                 .map(function(allowedValue) {
-                    return encodeJson(allowedValue);
+                    return Json.encode(allowedValue);
                 })
                 .join(', ');
             const parameters = { value, allowedValues, allowedValuesText };

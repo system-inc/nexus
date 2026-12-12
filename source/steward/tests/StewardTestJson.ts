@@ -6,7 +6,7 @@
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import type { JsonNodeType, StrictJsonValueType } from '@nexus/source/serialization/StrictJson';
-import { decodeStrictJson, numberValue } from '@nexus/source/serialization/StrictJson';
+import { StrictJson } from '@nexus/source/serialization/StrictJson';
 import type { ReadResultType } from '@nexus/source/steward/report/StewardReportReader';
 
 // A parsed JSON value as a plain one: an object's members its own properties, defined rather than assigned so a key
@@ -18,7 +18,7 @@ export function jsonValueOf(node: JsonNodeType): StrictJsonValueType {
         case 'Boolean':
             return node.value;
         case 'Number':
-            return numberValue(node);
+            return StrictJson.numberValue(node);
         case 'String':
             return node.value;
         case 'Array':
@@ -34,7 +34,7 @@ export function jsonValueOf(node: JsonNodeType): StrictJsonValueType {
 
 // Parses JSON text into a plain value, failing the test that asked, saying what it was, when it isn't JSON.
 export function decodeJsonValue(text: string, saying: string): StrictJsonValueType {
-    const node = decodeStrictJson(text);
+    const node = StrictJson.decode(text);
     if(node === undefined) {
         throw new Error(`${saying} isn't JSON`);
     }

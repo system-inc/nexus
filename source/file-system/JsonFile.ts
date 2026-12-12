@@ -2,7 +2,7 @@
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /**
@@ -26,7 +26,7 @@ export type JsonFileReadOutcomeType<ValueType = unknown> =
  * path.
  *
  * Pass `isValue` (a schema, or a guard from `validation/Guard`) and the parsed value is checked against it, as
- * `decodeJson` does: a file that parses but is not that shape is `Invalid`, and the value comes back
+ * `Json.decode` does: a file that parses but is not that shape is `Invalid`, and the value comes back
  * typed as what it was checked to be. Without one the value is `unknown`; there is no type argument to
  * state a shape unchecked.
  *
@@ -56,8 +56,8 @@ export function readJsonFile<ValueType>(
     // call without a check at `unknown`, so the value is only ever typed by one
     const decodeOutcome =
         isValue === undefined
-            ? decodeJson(read.text, `${context}: ${path}`)
-            : decodeJson(read.text, `${context}: ${path}`, isValue);
+            ? Json.decode(read.text, `${context}: ${path}`)
+            : Json.decode(read.text, `${context}: ${path}`, isValue);
     if(decodeOutcome.outcome === 'Invalid') {
         return { outcome: 'Invalid', message: decodeOutcome.message };
     }
@@ -114,10 +114,10 @@ export function writeJsonFile(
 ): JsonFileWriteOutcomeType {
     let text: string;
     try {
-        text = `${encodeJson(value, null, 4)}\n`;
+        text = `${Json.encode(value, null, 4)}\n`;
     }
     catch(error) {
-        // encodeJson says a value that won't serialize, as one that holds itself or a BigInt, with a TypeError, and
+        // Json.encode says a value that won't serialize, as one that holds itself or a BigInt, with a TypeError, and
         // its call is all the try holds.
         if(error instanceof TypeError) {
             return { outcome: 'Unwritable', message: `${context}: cannot write file ${path} (${error.message})` };

@@ -1,3 +1,6 @@
+// Dependencies - Nexus
+import type { JsonEncodableInterface } from '@nexus/source/serialization/Json';
+
 /**
  * A redaction-hardened wrapper around a sensitive value.
  *
@@ -20,14 +23,14 @@
  * ```ts
  * const cookieSecret = new Secret(env.COOKIE_SECRET);
  * console.log(cookieSecret);              // Secret([redacted])
- * encodeJson({ secret: cookieSecret }); // {"secret":"[redacted]"}
+ * Json.encode({ secret: cookieSecret }); // {"secret":"[redacted]"}
  * `${cookieSecret}`;                      // "[redacted]"
  *
  * // Explicit, greppable extraction at the crypto boundary:
  * await encrypt(data, key, cookieSecret.reveal());
  * ```
  */
-export class Secret<T> {
+export class Secret<T> implements JsonEncodableInterface {
     static create<T>(value: T | undefined): Secret<T> | undefined {
         return value ? new Secret(value) : undefined;
     }

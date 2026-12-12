@@ -1,7 +1,7 @@
 // Dependencies - Nexus
 import { bech32ConvertBits, bech32Decode, bech32Encode } from '@nexus/source/encoding/Bech32';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // Dependencies - Local Components
@@ -33,7 +33,7 @@ Test.case('every valid Bech32m string decodes as Bech32m and re-encodes to its l
 
 Test.case('every invalid string in either list is refused', function() {
     for(const { string, reason } of [...vectors.bech32.invalid, ...vectors.bech32m.invalid]) {
-        Assert.equal(bech32Decode(string), null, `${encodeJson(string)}: ${reason}`);
+        Assert.equal(bech32Decode(string), null, `${Json.encode(string)}: ${reason}`);
     }
 });
 

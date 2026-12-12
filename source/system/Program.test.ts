@@ -7,7 +7,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { FileDescriptor } from '@nexus/source/file-system/FileDescriptor';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
 import { currentProgram, Program, type ProgramAdapterInterface, runWithProgram } from '@nexus/source/system/Program';
@@ -125,7 +125,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 { directory, environment: { PROGRAM_TEST: 'given' } },
             );
             Assert.succeeded(result);
-            Assert.equal(result.standardOutput, encodeJson([directory, 'given', null]));
+            Assert.equal(result.standardOutput, Json.encode([directory, 'given', null]));
         },
     );
 
@@ -289,7 +289,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 { environmentChanges: { PROGRAM_TEST_ADDED: 'added', PROGRAM_TEST_REMOVED: undefined } },
             );
             Assert.succeeded(result);
-            Assert.equal(result.standardOutput, encodeJson(['inherited', 'added', false]));
+            Assert.equal(result.standardOutput, Json.encode(['inherited', 'added', false]));
         },
     );
 
@@ -304,7 +304,7 @@ Test.group('Program.run and Program.runAsynchronously', function() {
                 { environment: { PROGRAM_TEST_GIVEN: 'given' }, environmentChanges: { PROGRAM_TEST_ADDED: 'added' } },
             );
             Assert.succeeded(result);
-            Assert.equal(result.standardOutput, encodeJson(['given', 'added', null]));
+            Assert.equal(result.standardOutput, Json.encode(['given', 'added', null]));
         },
     );
 });
@@ -378,7 +378,7 @@ Test.group('Program, starting', function() {
             "'quoted'",
         ]);
         Assert.succeeded(result);
-        Assert.equal(result.standardOutput, encodeJson(['$HOME; echo no', "'quoted'"]));
+        Assert.equal(result.standardOutput, Json.encode(['$HOME; echo no', "'quoted'"]));
     });
 });
 
@@ -691,7 +691,7 @@ Test.group('Program, refusing options that are no such thing', function() {
 Test.case('an asynchronous run keeps output a grandchild writes after the child exits', async function() {
     const grandchild = 'setTimeout(() => process.stdout.write("late\\n"), 200)';
     const child = [
-        `require('node:child_process').spawn(process.execPath, ['-e', ${encodeJson(grandchild)}], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`,
+        `require('node:child_process').spawn(process.execPath, ['-e', ${Json.encode(grandchild)}], { stdio: ['ignore', 'inherit', 'ignore'] }).unref();`,
         'process.stdout.write("early\\n");',
     ].join('\n');
     const result = await Program.runAsynchronously(Process.runtimePath(), ['--eval', child], {

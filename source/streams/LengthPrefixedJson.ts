@@ -7,7 +7,7 @@
 // Dependencies - Nexus
 import { bytesToUtf8, utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Log } from '@nexus/source/log/Log';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { ByteQueue } from '@nexus/source/streams/ByteQueue';
 
 /**
@@ -17,8 +17,8 @@ import { ByteQueue } from '@nexus/source/streams/ByteQueue';
 export function writeLengthPrefixedJson<ValueType>(): TransformStream<ValueType, Uint8Array> {
     return new TransformStream<ValueType, Uint8Array>({
         transform(value: ValueType, controller: TransformStreamDefaultController<Uint8Array>) {
-            // Typed wider than encodeJson's string, since it answers undefined for a value with no JSON representation.
-            const json: string | undefined = encodeJson(value);
+            // Typed wider than Json.encode's string, since it answers undefined for a value with no JSON representation.
+            const json: string | undefined = Json.encode(value);
             if(json === undefined) {
                 throw new TypeError('the value has no JSON representation');
             }
@@ -71,7 +71,7 @@ export function readLengthPrefixedJson(
         queue.skip(prefixLength);
         const data = queue.read(dataLength);
         // A frame that is not JSON errors the stream, as a bad prefix does.
-        const frameParse = decodeJson(bytesToUtf8(data), 'length-prefixed JSON stream frame');
+        const frameParse = Json.decode(bytesToUtf8(data), 'length-prefixed JSON stream frame');
         if(frameParse.outcome === 'Invalid') {
             throw new Error(frameParse.message);
         }

@@ -37,7 +37,7 @@ function lengthPrefix(length: number, shortBase: number): Uint8Array<ArrayBuffer
 }
 
 // The RLP encoding of an item.
-export function recursiveLengthPrefixEncode(item: RecursiveLengthPrefixItemType): Uint8Array<ArrayBuffer> {
+function encode(item: RecursiveLengthPrefixItemType): Uint8Array<ArrayBuffer> {
     if(item instanceof Uint8Array) {
         const onlyByte = item[0];
         if(item.length === 1 && onlyByte !== undefined && onlyByte < 0x80) {
@@ -45,7 +45,7 @@ export function recursiveLengthPrefixEncode(item: RecursiveLengthPrefixItemType)
         }
         return concatenateBytes([lengthPrefix(item.length, 0x80), item]);
     }
-    const payload = concatenateBytes(item.map((child) => recursiveLengthPrefixEncode(child)));
+    const payload = concatenateBytes(item.map((child) => encode(child)));
     return concatenateBytes([lengthPrefix(payload.length, 0xc0), payload]);
 }
 
@@ -118,10 +118,22 @@ function decodeItem(input: Uint8Array, offset: number): DecodedItemInterface {
 }
 
 // Decodes exactly one RLP item from input, refusing any non-canonical form and any trailing bytes.
-export function recursiveLengthPrefixDecode(input: Uint8Array): RecursiveLengthPrefixItemType {
+function decode(input: Uint8Array): RecursiveLengthPrefixItemType {
     const decoded = decodeItem(input, 0);
     if(decoded.end !== input.length) {
         throw new RangeError('RLP input has bytes after its item.');
     }
     return decoded.item;
 }
+
+/**
+ * RLP, as this module's comment describes it: RecursiveLengthPrefix.encode writes an item, and
+ * RecursiveLengthPrefix.decode reads exactly one back, refusing any non-canonical form.
+ *
+ * @example
+ * const bytes = RecursiveLengthPrefix.encode([nonceBytes, new Uint8Array()]);
+ */
+export const RecursiveLengthPrefix = {
+    encode,
+    decode,
+};

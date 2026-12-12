@@ -4,7 +4,7 @@
 
 // Dependencies - Nexus
 import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
-import { isFiniteNumber, isIntegerLiteral, memberOf, numberValue } from '@nexus/source/serialization/StrictJson';
+import { StrictJson } from '@nexus/source/serialization/StrictJson';
 import type { ObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import type { ReasonType } from '@nexus/source/steward/report/StewardReportReasons';
@@ -132,8 +132,8 @@ export function joinPath(path: string, key: string): string {
 
 // Holds a shard's index to at most its count, once both have passed alone.
 function shardIndexWithinItsCount(object: JsonObjectNodeInterface, path: string): ProblemInterface | undefined {
-    const index = memberOf(object, 'index');
-    const of = memberOf(object, 'of');
+    const index = StrictJson.memberOf(object, 'index');
+    const of = StrictJson.memberOf(object, 'of');
     if(index?.kind !== 'Number' || of?.kind !== 'Number') {
         return undefined;
     }
@@ -299,7 +299,7 @@ function checkShape(
             continue;
         }
         const fieldPath = joinPath(path, listed.name);
-        const value = memberOf(object, listed.name);
+        const value = StrictJson.memberOf(object, listed.name);
         if(value === undefined) {
             if(listed.presence === 'Required') {
                 return fieldProblem('FieldMissing', fieldPath);
@@ -344,7 +344,7 @@ function checkEventFieldValue(node: JsonNodeType, path: string): ProblemInterfac
             }
             return undefined;
         case 'Number':
-            if(!isFiniteNumber(node)) {
+            if(!StrictJson.isFiniteNumber(node)) {
                 return fieldProblem('ValueNotInSet', path);
             }
             return undefined;
@@ -376,7 +376,7 @@ function checkValue(expected: KindType, node: JsonNodeType, path: string): Probl
             if(node.kind !== 'Number') {
                 return fieldProblem('FieldWrongType', path);
             }
-            if(!isFiniteNumber(node) || numberValue(node) < 0) {
+            if(!StrictJson.isFiniteNumber(node) || StrictJson.numberValue(node) < 0) {
                 return fieldProblem('ValueNotInSet', path);
             }
             return undefined;
@@ -384,12 +384,12 @@ function checkValue(expected: KindType, node: JsonNodeType, path: string): Probl
             if(node.kind !== 'Number') {
                 return fieldProblem('FieldWrongType', path);
             }
-            if(!isFiniteNumber(node)) {
+            if(!StrictJson.isFiniteNumber(node)) {
                 return fieldProblem('ValueNotInSet', path);
             }
             return undefined;
         case 'Count':
-            if(node.kind !== 'Number' || !isIntegerLiteral(node)) {
+            if(node.kind !== 'Number' || !StrictJson.isIntegerLiteral(node)) {
                 return fieldProblem('FieldWrongType', path);
             }
             if(countValue(node.literal, expected.minimum) === undefined) {
@@ -429,7 +429,7 @@ function checkValue(expected: KindType, node: JsonNodeType, path: string): Probl
             }
             return undefined;
         case 'Version':
-            if(node.kind !== 'Number' || !isIntegerLiteral(node)) {
+            if(node.kind !== 'Number' || !StrictJson.isIntegerLiteral(node)) {
                 return fieldProblem('FieldWrongType', path);
             }
             if(node.literal !== String(StewardReportVersion)) {
@@ -498,8 +498,8 @@ function checkValue(expected: KindType, node: JsonNodeType, path: string): Probl
 // Checks a metric's value right after `measured`, which decides whether it is there.
 function metricValueAsMeasured(object: JsonObjectNodeInterface, path: string): ProblemInterface | undefined {
     const valuePath = joinPath(path, 'value');
-    const value = memberOf(object, 'value');
-    const measured = memberOf(object, 'measured');
+    const value = StrictJson.memberOf(object, 'value');
+    const measured = StrictJson.memberOf(object, 'measured');
     if(measured?.kind !== 'String' || measured.value !== 'Measured') {
         if(value !== undefined) {
             return fieldProblem('FieldUnknown', valuePath);
@@ -520,11 +520,11 @@ function findingPlaceAsFile(object: JsonObjectNodeInterface, path: string): Prob
         ['column', 'line'],
     ] as const) {
         const fieldPath = joinPath(path, name);
-        const value = memberOf(object, name);
+        const value = StrictJson.memberOf(object, name);
         if(value === undefined) {
             continue;
         }
-        if(memberOf(object, dependsOn) === undefined) {
+        if(StrictJson.memberOf(object, dependsOn) === undefined) {
             return fieldProblem('FieldUnknown', fieldPath);
         }
         const problem = checkValue(countFromOneKind, value, fieldPath);
@@ -539,8 +539,8 @@ function findingPlaceAsFile(object: JsonObjectNodeInterface, path: string): Prob
 // (Refused, NotNow, TimedOut) says why, and one that judged has its Failures instead.
 function endReasonAsOutcome(object: JsonObjectNodeInterface, path: string): ProblemInterface | undefined {
     const reasonPath = joinPath(path, 'reason');
-    const reason = memberOf(object, 'reason');
-    const outcome = memberOf(object, 'outcome');
+    const reason = StrictJson.memberOf(object, 'reason');
+    const outcome = StrictJson.memberOf(object, 'outcome');
     const judgedNothing =
         outcome?.kind === 'String' &&
         (outcome.value === 'Refused' || outcome.value === 'NotNow' || outcome.value === 'TimedOut');
@@ -573,7 +573,7 @@ function itemMemberText(items: readonly JsonNodeType[], index: number, key: stri
     if(item?.kind !== 'Object') {
         return '';
     }
-    const member = memberOf(item, key);
+    const member = StrictJson.memberOf(item, key);
     return member?.kind === 'String' ? member.value : '';
 }
 
@@ -608,7 +608,7 @@ const installPathsKind: KindType = {
 // Checks an install module's name and version right after `system`, which decides their grammar: a Git module's name is
 // its path in the tree and its version the commit it is pinned at, and any other module's are text.
 function moduleNameAndVersionAsSystem(object: JsonObjectNodeInterface, path: string): ProblemInterface | undefined {
-    const system = memberOf(object, 'system');
+    const system = StrictJson.memberOf(object, 'system');
     const isGit = system?.kind === 'String' && system.value === 'Git';
     const fields: readonly (readonly [string, KindType])[] = [
         ['name', isGit ? installPathKind : plainText],
@@ -616,7 +616,7 @@ function moduleNameAndVersionAsSystem(object: JsonObjectNodeInterface, path: str
     ];
     for(const [name, kind] of fields) {
         const fieldPath = joinPath(path, name);
-        const value = memberOf(object, name);
+        const value = StrictJson.memberOf(object, name);
         if(value === undefined) {
             return fieldProblem('FieldMissing', fieldPath);
         }
@@ -663,11 +663,11 @@ const installModulesKind: KindType = {
 // it didn't run, in a line.
 function stepReasonAsOutcome(object: JsonObjectNodeInterface, path: string): ProblemInterface | undefined {
     const reasonPath = joinPath(path, 'reason');
-    const reason = memberOf(object, 'reason');
+    const reason = StrictJson.memberOf(object, 'reason');
     if(reason === undefined) {
         return undefined;
     }
-    const outcome = memberOf(object, 'outcome');
+    const outcome = StrictJson.memberOf(object, 'outcome');
     if(outcome?.kind !== 'String' || outcome.value !== 'Skipped') {
         return fieldProblem('FieldUnknown', reasonPath);
     }
@@ -686,11 +686,11 @@ function stepReasonAndScopeAsOutcome(
             return reasonProblem;
         }
         const scopePath = joinPath(path, 'scope');
-        const scope = memberOf(object, 'scope');
+        const scope = StrictJson.memberOf(object, 'scope');
         if(scope === undefined) {
             return undefined;
         }
-        const outcome = memberOf(object, 'outcome');
+        const outcome = StrictJson.memberOf(object, 'outcome');
         if(!scopeAllowed || outcome?.kind !== 'String' || outcome.value === 'Skipped') {
             return fieldProblem('FieldUnknown', scopePath);
         }
@@ -926,7 +926,7 @@ export function checkObjectShape(
 ):
     | { readonly objectType: ObjectType; readonly problem: undefined }
     | { readonly objectType: undefined; readonly problem: ProblemInterface } {
-    const typeNode = memberOf(object, 'type');
+    const typeNode = StrictJson.memberOf(object, 'type');
     const objectType = typeNode?.kind === 'String' ? objectTypes.find((known) => known === typeNode.value) : undefined;
     const shape =
         objectType === 'StepEnded' && scopedEvents.includes(event)
@@ -937,7 +937,7 @@ export function checkObjectShape(
     if(objectType === undefined || shape === undefined) {
         return { objectType: undefined, problem: fieldProblem('TypeUnknown', 'type') };
     }
-    if(objectType === 'Baseline' && memberOf(object, 'value') !== undefined && textLength > BaselineBound) {
+    if(objectType === 'Baseline' && StrictJson.memberOf(object, 'value') !== undefined && textLength > BaselineBound) {
         // Value is Baseline's only field and holds any JSON, so its bound is the first thing that can fail.
         return { objectType: undefined, problem: fieldProblem('FieldPastBound', 'value') };
     }

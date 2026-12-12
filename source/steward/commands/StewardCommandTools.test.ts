@@ -10,7 +10,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ProjectInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import { StewardCommandToolStopped } from '@nexus/source/steward/commands/StewardCommandToolStopped';
@@ -66,12 +66,12 @@ const exitsAtOnce: ToolRunnerInterface['run'] = function() {
 
 // Whether text holds part, failing with the text when it doesn't.
 function expectContains(text: string, part: string): void {
-    Assert.contains(text, part, `expected to find ${encodeJson(part)} in:\n${text}`);
+    Assert.contains(text, part, `expected to find ${Json.encode(part)} in:\n${text}`);
 }
 
 // Whether text leaves part out, failing with the text when it doesn't.
 function expectLacks(text: string, part: string): void {
-    Assert.true(!text.includes(part), `expected not to find ${encodeJson(part)} in:\n${text}`);
+    Assert.true(!text.includes(part), `expected not to find ${Json.encode(part)} in:\n${text}`);
 }
 
 Test.group('a tool that cannot be run', function() {

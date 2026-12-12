@@ -11,7 +11,7 @@ import {
 } from '@nexus/source/protocols/json-rpc/JsonRpcClient';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/Schema';
@@ -31,7 +31,7 @@ function answering(answers: ((body: { id: number; method: string }) => Response)
         if(typeof init?.body !== 'string') {
             return Promise.reject(new Error("the client sent a body that isn't a string"));
         }
-        const body = decodeJsonOrThrow(init.body, 'JSON-RPC request', requestSchema);
+        const body = Json.decodeOrThrow(init.body, 'JSON-RPC request', requestSchema);
         bodies.push(body);
         const answerOfCall = answers[call++];
         if(answerOfCall === undefined) {
@@ -48,7 +48,7 @@ function answering(answers: ((body: { id: number; method: string }) => Response)
 }
 
 function json(value: unknown, status = 200): Response {
-    return new Response(encodeJson(value), { status, headers: { 'content-type': 'application/json' } });
+    return new Response(Json.encode(value), { status, headers: { 'content-type': 'application/json' } });
 }
 
 Test.case('a call posts a JSON-RPC 2.0 request and returns the checked result', async function() {

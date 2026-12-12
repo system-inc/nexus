@@ -10,7 +10,7 @@
 
 // Dependencies - Nexus
 import { BugError } from '@nexus/source/errors/Bug';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { JsonType } from '@nexus/source/serialization/JsonTypes';
 import { isObjectRecord } from '@nexus/source/validation/Guard';
 
@@ -78,7 +78,7 @@ export const JsonObjectValueTransformer: JsonValueTransformerInterface<Record<st
         if(typeof jsonValue !== 'string') {
             return { outcome: 'Failure', message: 'a JSON-encoded object must be text or an object' };
         }
-        const decoded = decodeJson(jsonValue, 'a JSON-encoded object');
+        const decoded = Json.decode(jsonValue, 'a JSON-encoded object');
         if(decoded.outcome === 'Invalid') {
             return { outcome: 'Failure', message: decoded.message };
         }
@@ -96,6 +96,6 @@ export const JsonObjectValueTransformer: JsonValueTransformerInterface<Record<st
                 `a JSON-encoded object field holds ${Array.isArray(value) ? 'a list' : typeof value}, not an object`,
             );
         }
-        return encodeJson(value);
+        return Json.encode(value);
     },
 };

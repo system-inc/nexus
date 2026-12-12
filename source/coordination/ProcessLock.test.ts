@@ -6,7 +6,7 @@ import { ProcessLock } from '@nexus/source/coordination/ProcessLock';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { ProgramChildInterface } from '@nexus/source/system/ProgramTypes';
@@ -21,7 +21,7 @@ const processLockModule = Path.join(import.meta.dirname, 'ProcessLock.ts');
  * kind. Told Hold, it keeps a lock it took until it is stopped; otherwise it lets go and ends.
  */
 const tryLockScript =
-    `import { ProcessLock } from ${encodeJson(processLockModule)};\n` +
+    `import { ProcessLock } from ${Json.encode(processLockModule)};\n` +
     'const [lockPath, hold] = process.argv.slice(2);\n' +
     'const acquired = ProcessLock.tryAcquire(lockPath);\n' +
     "process.stdout.write((acquired.outcome === 'Success' ? 'Acquired' : acquired.failure) + '\\n');\n" +

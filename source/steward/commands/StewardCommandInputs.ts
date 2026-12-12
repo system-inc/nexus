@@ -5,8 +5,8 @@
 import { base64ToBytes, bytesToBase64 } from '@nexus/source/encoding/ByteEncoding';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
-import { decodeStrictJsonBytes } from '@nexus/source/serialization/StrictJson';
+import { Json } from '@nexus/source/serialization/Json';
+import { StrictJson } from '@nexus/source/serialization/StrictJson';
 import type { StewardRunEventType } from '@nexus/source/steward/report/StewardReportObjects';
 import { StewardRunEvents } from '@nexus/source/steward/report/StewardReportObjects';
 import { isLowercaseHex } from '@nexus/source/validation/StringForm';
@@ -156,7 +156,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableEvent} is ${encodeJson(eventText)}, and an event is Land, Proof, Fill, Cut, Push or Ask`,
+                problem: `${VariableEvent} is ${Json.encode(eventText)}, and an event is Land, Proof, Fill, Cut, Push or Ask`,
             };
         }
         event = known;
@@ -165,7 +165,7 @@ export function readInputs(
     if(candidate !== undefined && !isLowercaseHex(candidate, 40)) {
         return {
             inputs: none,
-            problem: `${VariableCandidate} is ${encodeJson(candidate)}, and a commit is 40 lowercase hex digits`,
+            problem: `${VariableCandidate} is ${Json.encode(candidate)}, and a commit is 40 lowercase hex digits`,
         };
     }
     // A Cut judges one commit a release will be cut from, the base itself, so a candidate beside it would name a second
@@ -180,7 +180,7 @@ export function readInputs(
     if(base !== undefined && !isLowercaseHex(base, 40)) {
         return {
             inputs: none,
-            problem: `${VariableBase} is ${encodeJson(base)}, and a commit is 40 lowercase hex digits`,
+            problem: `${VariableBase} is ${Json.encode(base)}, and a commit is 40 lowercase hex digits`,
         };
     }
     const history = variables.get(VariableHistory);
@@ -202,7 +202,7 @@ export function readInputs(
         if(decoded === undefined) {
             return { inputs: none, problem: `${VariableBaseline} isn't base64` };
         }
-        const parsed = decodeStrictJsonBytes(decoded);
+        const parsed = StrictJson.decodeBytes(decoded);
         if(parsed === undefined) {
             return { inputs: none, problem: `${VariableBaseline} is base64, but what it holds isn't JSON` };
         }
@@ -229,7 +229,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableReplay} is ${encodeJson(replayText)}, and a replay is Kept or None`,
+                problem: `${VariableReplay} is ${Json.encode(replayText)}, and a replay is Kept or None`,
             };
         }
         replay = known;
@@ -241,7 +241,7 @@ export function readInputs(
         if(known === undefined) {
             return {
                 inputs: none,
-                problem: `${VariableBuiltFrom} is ${encodeJson(builtFromText)}, and a build is Candidate or Base`,
+                problem: `${VariableBuiltFrom} is ${Json.encode(builtFromText)}, and a build is Candidate or Base`,
             };
         }
         builtFrom = known;

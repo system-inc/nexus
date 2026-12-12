@@ -2,7 +2,7 @@
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonc } from '@nexus/source/serialization/Jsonc';
+import { Jsonc } from '@nexus/source/serialization/Jsonc';
 import { Process } from '@nexus/source/system/Process';
 
 /**
@@ -53,7 +53,7 @@ export function findNearestTypeScriptConfiguration(startDirectory: string): stri
  * the callers asking this question are asking about the project's own code.
  *
  * Returns an empty array when the file is missing or unparseable, so a caller can fall back rather
- * than branch on an error. Parsing goes through `decodeJsonc`, which reads the file the way the
+ * than branch on an error. Parsing goes through `Jsonc.decode`, which reads the file the way the
  * TypeScript compiler does: a `tsconfig.json` is JSON with Comments (JSONC) in practice, and a hand-rolled comment
  * stripper gets `//` inside a string literal subtly wrong.
  *
@@ -66,7 +66,7 @@ export function readTypeScriptConfigurationPathAliases(typeScriptConfigurationFi
         return [];
     }
 
-    const parseOutcome = decodeJsonc<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
+    const parseOutcome = Jsonc.decode<{ compilerOptions?: { paths?: Record<string, string[]> } }>(
         fileText.text,
         typeScriptConfigurationFile,
     );

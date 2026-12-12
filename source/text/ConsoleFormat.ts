@@ -18,7 +18,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { describeValue } from '@nexus/source/text/ValueDescription';
 
 /*
@@ -151,7 +151,7 @@ function holdsItself(value: unknown): boolean {
  */
 function formattedJson(value: unknown): string {
     try {
-        return String(encodeJson(value));
+        return String(Json.encode(value));
     }
     catch(error) {
         if(error instanceof TypeError && holdsItself(value)) {

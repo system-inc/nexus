@@ -12,6 +12,16 @@ import { asString } from '@nexus/source/text/String';
 // Escape a single cell value for TSV. Tabs and newlines are structural in TSV
 // (field and row delimiters) with no quoting mechanism, so collapse them to
 // spaces rather than corrupting the grid.
-export function escapeTsvValue(value: unknown): string {
+function encodeCell(value: unknown): string {
     return asString(value).replace(/[\t\r\n]/g, ' ');
 }
+
+/**
+ * TSV: Tsv.encodeCell writes one cell, as Csv.encodeCell does for CSV.
+ *
+ * @example
+ * const line = columns.map(Tsv.encodeCell).join('\t');
+ */
+export const Tsv = {
+    encodeCell,
+};

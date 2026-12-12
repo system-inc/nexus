@@ -3,6 +3,7 @@ import type { DictionaryType } from '@nexus/source/collections/Dictionary';
 import type { ErrorDataInterface } from '@nexus/source/errors/ErrorData';
 import { isErrorData } from '@nexus/source/errors/ErrorData';
 import { getHttpStatusMessage, HttpStatusCodeKind, isValidHttpStatus } from '@nexus/source/protocols/http/HttpStatus';
+import type { JsonEncodableInterface } from '@nexus/source/serialization/Json';
 import type { MutableType } from '@nexus/source/types/ObjectTypes';
 
 // Error data holding only a message, as an internal server error.
@@ -176,7 +177,7 @@ function sanitizeErrorMessage(message: string): string {
  * Any thrown value as error data, and the copy of it that is safe to send to a client.
  * Can be used for storage or transmission.
  */
-export class ErrorSerializer {
+export class ErrorSerializer implements JsonEncodableInterface {
     readonly error: ErrorDataInterface;
 
     constructor(error: unknown) {

@@ -30,7 +30,7 @@ import type { HttpClientInterface } from '@nexus/source/protocols/http/HttpReque
 import { getHttpStatusMessage } from '@nexus/source/protocols/http/HttpStatus';
 import { JsonRpcError } from '@nexus/source/protocols/json-rpc/JsonRpcError';
 import { JsonRpcRequestError } from '@nexus/source/protocols/json-rpc/JsonRpcRequestError';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { JsonArrayInterface } from '@nexus/source/serialization/JsonTypes';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 import { Schema } from '@nexus/source/validation/Schema';
@@ -132,7 +132,7 @@ export function createJsonRpcClient(options: JsonRpcClientOptionsInterface): Jso
         const answer = await transport.requestText(options.url, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: encodeJson({
+            body: Json.encode({
                 jsonrpc: '2.0',
                 id: identifier,
                 method,
@@ -154,7 +154,7 @@ export function createJsonRpcClient(options: JsonRpcClientOptionsInterface): Jso
                 }),
             );
         }
-        const parsed = decodeJson(answer.text, `${method} response from ${options.url}`, jsonRpcResponseSchema);
+        const parsed = Json.decode(answer.text, `${method} response from ${options.url}`, jsonRpcResponseSchema);
         if(parsed.outcome === 'Invalid') {
             throw new Error(parsed.message);
         }

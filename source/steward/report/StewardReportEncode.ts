@@ -1,9 +1,9 @@
-// The writer encodes each object itself rather than through encodeJson, so the fields come out in their
+// The writer encodes each object itself rather than through Json.encode, so the fields come out in their
 // table's order and every text is held to its bound on the way, shortened and saying so.
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
-import { compactJson, encodeStrictJsonString } from '@nexus/source/serialization/StrictJson';
+import { Json } from '@nexus/source/serialization/Json';
+import { StrictJson } from '@nexus/source/serialization/StrictJson';
 import { StewardReportEncoder } from '@nexus/source/steward/report/StewardReportEncoder';
 import type { StewardReportObjectType } from '@nexus/source/steward/report/StewardReportObjects';
 import { relativeToRoots } from '@nexus/source/steward/report/StewardReportRoots';
@@ -43,13 +43,13 @@ class ObjectBuilder {
             this.text += ',';
         }
         this.members++;
-        this.text += `${encodeStrictJsonString(name)}:`;
+        this.text += `${StrictJson.encodeString(name)}:`;
     }
 
     // Free text, with the roots taken out and shortened to its bound.
     freeText(name: string, value: string, bound: number): void {
         this.key(name);
-        this.text += encodeStrictJsonString(this.encoder.free(value, bound));
+        this.text += StrictJson.encodeString(this.encoder.free(value, bound));
     }
 
     optionalFreeText(name: string, value: string | undefined, bound: number): void {
@@ -62,7 +62,7 @@ class ObjectBuilder {
     optionalLine(name: string, value: string | undefined, bound: number): void {
         if(value !== undefined) {
             this.key(name);
-            this.text += encodeStrictJsonString(this.encoder.line(value, bound));
+            this.text += StrictJson.encodeString(this.encoder.line(value, bound));
         }
     }
 
@@ -70,7 +70,7 @@ class ObjectBuilder {
     // name something else, so the reader's check refuses it instead when it doesn't fit.
     exact(name: string, value: string): void {
         this.key(name);
-        this.text += encodeStrictJsonString(value);
+        this.text += StrictJson.encodeString(value);
     }
 
     optionalExact(name: string, value: string | undefined): void {
@@ -119,7 +119,7 @@ class ObjectBuilder {
             this.encoder.fail(fieldProblem('ValueNotInSet', path));
             return '0';
         }
-        return encodeJson(value);
+        return Json.encode(value);
     }
 
     child(name: string): ObjectBuilder {
@@ -148,13 +148,13 @@ class ObjectBuilder {
 
     texts(name: string, values: readonly string[], bound: number): void {
         this.key(name);
-        this.text += `[${values.map((value) => encodeStrictJsonString(this.encoder.free(value, bound))).join(',')}]`;
+        this.text += `[${values.map((value) => StrictJson.encodeString(this.encoder.free(value, bound))).join(',')}]`;
     }
 
     // An array of text held to a grammar, each as it was given, as exact writes one.
     exactTexts(name: string, values: readonly string[]): void {
         this.key(name);
-        this.text += `[${values.map((value) => encodeStrictJsonString(value)).join(',')}]`;
+        this.text += `[${values.map((value) => StrictJson.encodeString(value)).join(',')}]`;
     }
 
     // An object of text to text, keys in code point order so the same map is always the same text.
@@ -309,7 +309,7 @@ export function encodeObject(
             }
             // Compacting keeps the value on one line, as a file's one object a line needs, and refuses text that isn't
             // exactly one JSON value, so nothing can ride in beside it.
-            const compact = compactJson(object.value);
+            const compact = StrictJson.compact(object.value);
             if(compact === undefined) {
                 return { text: undefined, problem: plainProblem('NotJson') };
             }
@@ -322,7 +322,7 @@ export function encodeObject(
             for(const field of object.fields) {
                 fields.key(field.name);
                 if(typeof field.value === 'string') {
-                    fields.text += encodeStrictJsonString(encoder.free(field.value, TextBound));
+                    fields.text += StrictJson.encodeString(encoder.free(field.value, TextBound));
                 }
                 else if(typeof field.value === 'number') {
                     fields.text += fields.numberText(field.value, joinPath(fields.path, field.name));

@@ -4,7 +4,7 @@
 // Dependencies - Nexus
 import { bytesToUtf8 } from '@nexus/source/encoding/ByteEncoding';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { failureLines } from '@nexus/source/steward/report/StewardReportText';
 import type { SynchronousByteWriterInterface } from '@nexus/source/streams/SynchronousByteWriter';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
@@ -187,7 +187,7 @@ export function toolVariables(runVariables: ReadonlyMap<string, string>, tool: T
     for(const name of tool.variables?.keys() ?? []) {
         if(name === '' || name.includes('=') || name.includes('\u0000')) {
             throw new Error(
-                `steward: ${tool.name} is given a variable named ${encodeJson(name)}, and a variable's name is not empty and holds no = or NUL`,
+                `steward: ${tool.name} is given a variable named ${Json.encode(name)}, and a variable's name is not empty and holds no = or NUL`,
             );
         }
     }
@@ -232,7 +232,7 @@ export function toolDirectory(workingDirectory: string, tool: ToolInterface): st
     }
     if(!isRelativePath(tool.directory)) {
         throw new Error(
-            `steward: a tool runs in a directory relative to the project's root, with no empty, . or .. segment, and was given ${encodeJson(tool.directory)}`,
+            `steward: a tool runs in a directory relative to the project's root, with no empty, . or .. segment, and was given ${Json.encode(tool.directory)}`,
         );
     }
     return Path.join(workingDirectory, ...tool.directory.split('/'));

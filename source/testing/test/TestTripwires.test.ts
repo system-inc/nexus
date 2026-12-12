@@ -13,7 +13,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test, type TestContext } from '@nexus/source/testing/Test';
@@ -44,7 +44,7 @@ function runChildTestFile(
     source: string,
 ): ChildTestFileRunInterface {
     const testFile = Path.join(testContext.temporaryDirectory(), 'TripsTheWire.test.ts');
-    Assert.succeeded(File.write(testFile, `import { Test } from ${encodeJson(testModule)};\n${source}`));
+    Assert.succeeded(File.write(testFile, `import { Test } from ${Json.encode(testModule)};\n${source}`));
     const result = Program.run(Process.runtimePath(), ['--import', 'tsx', testFile], {
         timeoutInMilliseconds: 30_000,
         environmentChanges: { [TestTripwiresVariable]: mode },

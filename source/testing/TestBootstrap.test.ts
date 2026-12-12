@@ -18,7 +18,7 @@ import { requireSuccessOutcome } from '@nexus/source/errors/Outcome';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 
@@ -71,7 +71,7 @@ async function runTestFile(
     }
     const lines: unknown[] = [];
     for(const line of child.standardOutput.split('\n')) {
-        const parsed = decodeJson(line, `a line ${name}'s reporter wrote`);
+        const parsed = Json.decode(line, `a line ${name}'s reporter wrote`);
         if(line.startsWith('{') && parsed.outcome === 'Decoded') {
             lines.push(parsed.value);
         }

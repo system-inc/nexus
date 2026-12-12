@@ -6,7 +6,7 @@ import type {
     CommandArgumentPositionalDeclarationInterface,
 } from '@nexus/source/command-line/CommandArguments';
 import { readCommandArguments } from '@nexus/source/command-line/CommandArguments';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { declarationOf, describeSteps } from '@nexus/source/steward/commands/StewardCommandExplain';
 import { FirstParentStepName } from '@nexus/source/steward/commands/StewardCommandFirstParent';
 import { checkToolchainVersions } from '@nexus/source/steward/commands/StewardCommandMachine';
@@ -171,14 +171,14 @@ export function parseStewardCommandArguments(
         // person it was taken.
         const beside = argumentsGiven[1];
         if(beside !== undefined) {
-            parsed.commandProblem = `--help with no command takes nothing beside it, and was given ${encodeJson(beside)}; name the command first, as steward <command> --help`;
+            parsed.commandProblem = `--help with no command takes nothing beside it, and was given ${Json.encode(beside)}; name the command first, as steward <command> --help`;
         }
         return parsed;
     }
     parsed.word = first;
     parsed.command = CommandWords.find((known) => known.word === first)?.command;
     if(parsed.command === undefined) {
-        parsed.commandProblem = `${encodeJson(first)} is no command; name one of ${commandList()}`;
+        parsed.commandProblem = `${Json.encode(first)} is no command; name one of ${commandList()}`;
         return parsed;
     }
     if(parsed.command !== 'Explain') {
@@ -276,10 +276,10 @@ export function validateProject(project: ProjectInterface): string | undefined {
                 return `the project's ${known.word} names a step ${step.name}, which is the library's own step's name`;
             }
             if(names.has(step.name)) {
-                return `the project's ${known.word} names two steps ${encodeJson(step.name)}, and a report holds each name once`;
+                return `the project's ${known.word} names two steps ${Json.encode(step.name)}, and a report holds each name once`;
             }
             if(!PhaseOrder.includes(step.phase)) {
-                return `the project's ${known.word} step ${encodeJson(step.name)} has the phase ${encodeJson(step.phase)}, which isn't one of the contract's`;
+                return `the project's ${known.word} step ${Json.encode(step.name)} has the phase ${Json.encode(step.phase)}, which isn't one of the contract's`;
             }
             names.add(step.name);
         }
@@ -293,7 +293,7 @@ export function validateProject(project: ProjectInterface): string | undefined {
         }
         for(const flag of held.flags ?? []) {
             if(!flagNamePattern.test(flag.name)) {
-                return `the project's ${known.word} flag ${encodeJson(
+                return `the project's ${known.word} flag ${Json.encode(
                     flag.name,
                 )} isn't a flag's name: small letters and digits, joined by dashes, given without its leading dashes`;
             }

@@ -2,7 +2,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { builtinImportsReachedFrom, builtinImportText } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
-import { decodeToml, type TomlTableInterface } from '@nexus/source/serialization/Toml';
+import { Toml, type TomlTableInterface } from '@nexus/source/serialization/Toml';
 import { TomlLocalDateTime } from '@nexus/source/serialization/TomlLocalDateTime';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -11,7 +11,7 @@ const nexusRoot = Path.besideModule(import.meta, '..', '..');
 
 // The root table of a document that must decode, so a case reads as the text and the value it means.
 function decoded(text: string): TomlTableInterface {
-    const decodeOutcome = decodeToml(text);
+    const decodeOutcome = Toml.decode(text);
     if(decodeOutcome.outcome === 'Failure') {
         Assert.fail(`expected the text to decode, and it failed at ${decodeOutcome.message}`);
     }
@@ -398,7 +398,7 @@ Test.table(
         { name: 'a column counted in characters past an emoji', text: 'emoji = "😀" junk', line: 1, column: 13 },
     ],
     function(testContext, row) {
-        const decodeOutcome = decodeToml(row.text);
+        const decodeOutcome = Toml.decode(row.text);
         Assert.equal(decodeOutcome.outcome, 'Failure');
         if(decodeOutcome.outcome === 'Failure') {
             Assert.equal(
@@ -412,7 +412,7 @@ Test.table(
 );
 
 Test.case('refuses arrays nested deeper than it reads, rather than overflowing the stack', function() {
-    const decodeOutcome = decodeToml(`deep = ${'['.repeat(100_000)}`);
+    const decodeOutcome = Toml.decode(`deep = ${'['.repeat(100_000)}`);
     Assert.equal(decodeOutcome.outcome, 'Failure');
     if(decodeOutcome.outcome === 'Failure') {
         Assert.contains(decodeOutcome.message, 'nest deeper than');

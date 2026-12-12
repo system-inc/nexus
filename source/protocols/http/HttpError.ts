@@ -4,7 +4,7 @@ import { ErrorSerializer } from '@nexus/source/errors/ErrorSerializer';
 import { HttpHeaderContentType } from '@nexus/source/protocols/http/HttpHeaders';
 import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
 import { isMediaTypeJson, isMediaTypeText } from '@nexus/source/protocols/http/MediaType';
-import { decodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 export class HttpError extends Error {
     // The HTTP headers of the response.
@@ -100,7 +100,7 @@ export async function httpErrorFromResponse(response: Response): Promise<HttpErr
     // still says what failed.
     if(isMediaTypeJson(mediaType)) {
         const responseText = await responseBodyText(response);
-        const parsed = responseText === undefined ? undefined : decodeJson(responseText, 'the error response body');
+        const parsed = responseText === undefined ? undefined : Json.decode(responseText, 'the error response body');
         if(parsed?.outcome === 'Decoded') {
             cause = new ErrorSerializer(parsed.value).error;
             message = messageFromHttpErrorBody(parsed.value);

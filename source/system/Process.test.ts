@@ -13,7 +13,7 @@ import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
 import { runWithLog } from '@nexus/source/log/Log';
 import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, type ProcessAdapterInterface, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { runWithStandardOutput } from '@nexus/source/system/StandardOutput';
@@ -44,8 +44,8 @@ function refusingScript(directory: string): string {
     Assert.succeeded(
         File.write(
             script,
-            `import ${encodeJson(enterNodeEnvironment)};\n` +
-                `import { Process } from ${encodeJson(processModule)};\n` +
+            `import ${Json.encode(enterNodeEnvironment)};\n` +
+                `import { Process } from ${Json.encode(processModule)};\n` +
                 "Process.exitWithError('the command was refused\\nUsage: refuse <name>');\n",
         ),
     );
@@ -87,8 +87,8 @@ function entryPointScripts(directory: string): { readonly answer: string; readon
     Assert.succeeded(
         File.write(
             answer,
-            `import ${encodeJson(enterNodeEnvironment)};\n` +
-                `import { Process } from ${encodeJson(processModule)};\n` +
+            `import ${Json.encode(enterNodeEnvironment)};\n` +
+                `import { Process } from ${Json.encode(processModule)};\n` +
                 "console.log('entry: ' + String(Process.isEntryPoint(import.meta.url)));\n",
         ),
     );
@@ -103,7 +103,7 @@ function processScript(directory: string, body: string): string {
     Assert.succeeded(
         File.write(
             script,
-            `import ${encodeJson(enterNodeEnvironment)};\nimport { Process } from ${encodeJson(processModule)};\n${body}`,
+            `import ${Json.encode(enterNodeEnvironment)};\nimport { Process } from ${Json.encode(processModule)};\n${body}`,
         ),
     );
     return script;
@@ -152,7 +152,7 @@ Test.group('Process.isEntryPoint', function() {
     Test.case('answers false when node was given no script at all', function(testContext) {
         const scripts = entryPointScripts(testContext.temporaryDirectory());
         Assert.equal(
-            runNode(['--input-type=module', '--eval', `await import(${encodeJson(scripts.answer)});`]),
+            runNode(['--input-type=module', '--eval', `await import(${Json.encode(scripts.answer)});`]),
             'entry: false\n',
         );
     });
@@ -164,7 +164,7 @@ Test.group('Process.arguments and Process.scriptPath', function() {
         function(testContext) {
             const script = startedWithScript(testContext.temporaryDirectory());
 
-            Assert.equal(decodeJsonOrThrow(runNode([script, 'one', '--two', '--', 'three'])), {
+            Assert.equal(Json.decodeOrThrow(runNode([script, 'one', '--two', '--', 'three'])), {
                 arguments: ['one', '--two', '--', 'three'],
                 scriptPath: script,
             });
@@ -175,13 +175,13 @@ Test.group('Process.arguments and Process.scriptPath', function() {
         'answer every argument and no script when node was handed code to run in place of one',
         function(testContext) {
             const script = startedWithScript(testContext.temporaryDirectory());
-            const evaluated = `await import(${encodeJson(script)});`;
+            const evaluated = `await import(${Json.encode(script)});`;
 
-            Assert.equal(decodeJsonOrThrow(runNode(['--input-type=module', '--eval', evaluated, 'one', 'two'])), {
+            Assert.equal(Json.decodeOrThrow(runNode(['--input-type=module', '--eval', evaluated, 'one', 'two'])), {
                 arguments: ['one', 'two'],
                 scriptPath: null,
             });
-            Assert.equal(decodeJsonOrThrow(runNode(['--input-type=module', `--eval=${evaluated}`, 'one'])), {
+            Assert.equal(Json.decodeOrThrow(runNode(['--input-type=module', `--eval=${evaluated}`, 'one'])), {
                 arguments: ['one'],
                 scriptPath: null,
             });
@@ -203,7 +203,7 @@ Test.group('Process.replaceWith', function() {
                 'console.log("node " + String(process.pid));\n' +
                     'const replacement = Process.replaceWith(\n' +
                     '    Process.runtimePath(),\n' +
-                    `    ['--eval', ${encodeJson(replacedProgram)}, 'handed'],\n` +
+                    `    ['--eval', ${Json.encode(replacedProgram)}, 'handed'],\n` +
                     "    { GREETING: 'hello', UNSET: undefined },\n" +
                     ');\n' +
                     'console.log("not replaced: " + replacement.message);\n',
@@ -235,7 +235,7 @@ Test.group('Process.replaceWith', function() {
             const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script]);
 
             Assert.succeeded(result);
-            Assert.equal(decodeJsonOrThrow(result.standardOutput), {
+            Assert.equal(Json.decodeOrThrow(result.standardOutput), {
                 outcome: 'Failure',
                 failure: 'Unavailable',
                 message: "this runtime can't replace a process with another program",
@@ -263,7 +263,7 @@ Test.group('Process.replaceWith', function() {
             const result = Program.run(Process.runtimePath(), ['--import', 'tsx', script]);
 
             Assert.succeeded(result);
-            Assert.equal(decodeJsonOrThrow(result.standardOutput), {
+            Assert.equal(Json.decodeOrThrow(result.standardOutput), {
                 outcome: 'Failure',
                 failure: 'NotFound',
                 code: 'ENOENT',

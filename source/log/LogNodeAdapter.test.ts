@@ -4,7 +4,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -15,7 +15,7 @@ const enterNodeEnvironment = Path.join(import.meta.dirname, '..', 'environment',
 // Runs a child that imports Log and runs the statements given, answering what it wrote to each stream.
 function writtenInChild(statements: string): { readonly output: string; readonly error: string } {
     const logModule = Path.join(import.meta.dirname, 'Log.ts');
-    const script = `import { Log } from ${encodeJson(logModule)};\n${statements}\n`;
+    const script = `import { Log } from ${Json.encode(logModule)};\n${statements}\n`;
     const result = Program.run(Process.runtimePath(), [
         '--import',
         'tsx',

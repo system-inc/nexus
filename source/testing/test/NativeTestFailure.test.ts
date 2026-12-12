@@ -3,7 +3,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -13,7 +13,7 @@ const failureModule = Path.join(import.meta.dirname, 'NativeTestFailure.ts');
 Test.case('fails a test by the name given, counted and reported with the rest', function() {
     // A process of its own, outside `--test`, as a runner's shard is, so its failure is its own and not this file's.
     const script = [
-        `import { recordTestFailure } from ${encodeJson(failureModule)};`,
+        `import { recordTestFailure } from ${Json.encode(failureModule)};`,
         "recordTestFailure('/tree/broken.test.ts', new SyntaxError('Unexpected token'));",
     ].join('\n');
     const run = Program.run(

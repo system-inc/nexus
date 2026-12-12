@@ -3,7 +3,7 @@ import { BaseRichContentFormatKind } from '@nexus/source/base/BaseRichContentFor
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonOrThrow } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/Schema';
 
@@ -23,7 +23,7 @@ Test.group('BaseRichContentFormat', function() {
         function(testContext, row) {
             const read = File.readText(Path.besideModule(import.meta, row.schema));
             Assert.succeeded(read);
-            const published = decodeJsonOrThrow(read.text, row.schema, publishedSchemaShape);
+            const published = Json.decodeOrThrow(read.text, row.schema, publishedSchemaShape);
 
             const publishedValues = Object.values(published.types).flatMap(function(section) {
                 const values = section.RichContentFormatKind?.values;

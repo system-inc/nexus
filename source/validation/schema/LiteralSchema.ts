@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { BaseSchema } from '@nexus/source/validation/BaseSchema';
 import type { GuardLiteralType } from '@nexus/source/validation/Guard';
 import { SchemaParseError } from '@nexus/source/validation/SchemaParseError';
@@ -21,7 +21,7 @@ export class LiteralSchema<const TValues extends readonly GuardLiteralType[]> ex
     parse(value: unknown): TValues[number] {
         if(!this.checkStructure(value)) {
             throw new SchemaParseError(
-                `Not one of ${this.values.map((allowedValue) => encodeJson(allowedValue)).join(', ')}`,
+                `Not one of ${this.values.map((allowedValue) => Json.encode(allowedValue)).join(', ')}`,
             );
         }
         // It equals one of the values, so it is that value's type

@@ -7,7 +7,7 @@ import * as NodeStream from 'node:stream';
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { PromptInterface } from '@nexus/source/system/StandardInputPrompt';
@@ -139,18 +139,18 @@ Test.group('Prompt', function() {
              * nothing, so it fires only in a process something else holds.
              */
             const script =
-                `import { Prompt } from ${encodeJson(promptModule)};\n` +
+                `import { Prompt } from ${Json.encode(promptModule)};\n` +
                 "const answered = await Prompt.askQuestion('? ');\n" +
                 'process.stderr.write(JSON.stringify(answered));\n' +
                 "setTimeout(() => { process.stderr.write(' and held'); process.exit(3); }, 2_000).unref();\n";
-            const child = `${encodeJson(Process.runtimePath())} --import tsx --input-type=module --eval "$1"`;
+            const child = `${Json.encode(Process.runtimePath())} --import tsx --input-type=module --eval "$1"`;
             const result = Program.run(
                 '/bin/sh',
                 ['-c', `(echo hello; while sleep 0.2; do echo; done) | ${child}`, 'sh', script],
                 { timeoutInMilliseconds: 30_000 },
             );
 
-            Assert.equal(result.standardError, encodeJson({ outcome: 'Answered', answer: 'hello' }));
+            Assert.equal(result.standardError, Json.encode({ outcome: 'Answered', answer: 'hello' }));
             Assert.succeeded(result);
             Assert.equal(result.standardOutput, '? ');
         });

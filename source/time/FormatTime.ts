@@ -15,7 +15,7 @@
 // Dependencies - Nexus
 import { LanguageCodeUs } from '@nexus/source/localization/LocaleOptions';
 import type { LocaleOptions } from '@nexus/source/localization/LocaleOptions';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 import { parseUtcTimestamp } from '@nexus/source/time/ParseTime';
 import type { TimeFormatType } from '@nexus/source/time/TimeFormatType';
@@ -43,7 +43,7 @@ function getRelativeTimeFormatter(localeCode: string, numeric: 'always' | 'auto'
 const dateTimeFormatterCache = new Map<string, Intl.DateTimeFormat>();
 
 export function getDateTimeFormatter(localeCode: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-    const cacheKey = `${localeCode}:${encodeJson(options)}`;
+    const cacheKey = `${localeCode}:${Json.encode(options)}`;
     let formatter = dateTimeFormatterCache.get(cacheKey);
     if(!formatter) {
         formatter = new Intl.DateTimeFormat(localeCode, options);

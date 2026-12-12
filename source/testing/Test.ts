@@ -59,7 +59,7 @@ import { Random, runWithRandom } from '@nexus/source/security/Random';
 import { RandomNativeAdapter } from '@nexus/source/security/random/RandomNativeAdapter';
 import { hashSeedText } from '@nexus/source/security/random/RandomSeededAdapter';
 import { RandomTestAdapter } from '@nexus/source/security/random/RandomTestAdapter';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Machine } from '@nexus/source/system/Machine';
 import { Process } from '@nexus/source/system/Process';
 import type { SimulationOptionsInterface, SimulationRunType } from '@nexus/source/testing/Simulation';
@@ -166,7 +166,7 @@ export class TestContext {
             );
         }
         const path = this.testFilePath(`${name}.golden`, 'golden');
-        const text = typeof value === 'string' ? value : `${encodeJson(value, undefined, 4)}\n`;
+        const text = typeof value === 'string' ? value : `${Json.encode(value, undefined, 4)}\n`;
         if(EnvironmentVariablesNativeAdapter.get(updateGoldenVariable) === '1') {
             requireSuccessOutcome(File.write(path, text, { createDirectories: true }));
             goldenWrites.add(requireSuccessOutcome(File.realPath(path)).realPath);

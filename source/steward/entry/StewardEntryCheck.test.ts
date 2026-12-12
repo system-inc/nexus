@@ -8,7 +8,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StewardEntryCheckType } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { checkStewardEntry } from '@nexus/source/steward/entry/StewardEntryCheck';
 import { explainReport, LogForm, writeReport } from '@nexus/source/steward/tests/StewardTestReportExamples';
@@ -23,8 +23,8 @@ import { Test } from '@nexus/source/testing/Test';
 function fakeStewardSource(reportText: string, scratchParent: string): string {
     return `'use strict';
 const NodePath = require('node:path');
-const report = ${encodeJson(reportText)};
-const scratchParent = ${encodeJson(scratchParent)};
+const report = ${Json.encode(reportText)};
+const scratchParent = ${Json.encode(scratchParent)};
 const given = process.argv.slice(2);
 function refuse(problem) {
     process.stderr.write('steward: refused: ' + problem + '\\n');

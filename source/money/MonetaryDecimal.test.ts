@@ -3,7 +3,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { MonetaryDecimal } from '@nexus/source/money/MonetaryDecimal';
 import { MonetaryDecimalTransformer } from '@nexus/source/money/MonetaryDecimalTransformer';
 import { Decimal } from '@nexus/source/numbers/Decimal';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 
@@ -310,15 +310,15 @@ Test.group('json serialization', function() {
      * because its internals were plain numbers.
      */
     Test.case('serializes to its string form rather than throwing', function() {
-        Assert.equal(encodeJson({ amount: new MonetaryDecimal(12000) }), '{"amount":"12000"}');
+        Assert.equal(Json.encode({ amount: new MonetaryDecimal(12000) }), '{"amount":"12000"}');
     });
 
     Test.case('serializes a negative amount', function() {
-        Assert.equal(encodeJson(new MonetaryDecimal(-500)), '"-500"');
+        Assert.equal(Json.encode(new MonetaryDecimal(-500)), '"-500"');
     });
 
     Test.case('survives a stringify and parse round trip', function() {
-        const parsed = decodeJsonOrThrow(encodeJson(new MonetaryDecimal(12345)), 'serialized amount', isString);
+        const parsed = Json.decodeOrThrow(Json.encode(new MonetaryDecimal(12345)), 'serialized amount', isString);
         Assert.equal(new MonetaryDecimal(parsed).toString(), '12345');
     });
 });

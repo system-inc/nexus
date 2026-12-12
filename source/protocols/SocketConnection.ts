@@ -25,7 +25,7 @@ import {
     socketFailureOfCode,
     type SocketResultType,
 } from '@nexus/source/protocols/SocketFailure';
-import { decodeJson, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { ByteStreamFailureInterface, ByteStreamFailureKindType } from '@nexus/source/streams/ByteStream';
 import { Clock } from '@nexus/source/time/Clock';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
@@ -600,7 +600,7 @@ export function openSocketConnection(
             if(read.outcome === 'Failure' || read.ended) {
                 return read;
             }
-            const parsed = decodeJson(read.line, `a line from ${addressWords}`);
+            const parsed = Json.decode(read.line, `a line from ${addressWords}`);
             if(parsed.outcome === 'Invalid') {
                 return socketFailure('Invalid', `${addressWords} sent a line that is not JSON`, { text: read.line });
             }
@@ -621,7 +621,7 @@ export function openSocketConnection(
             return writeContent(concatenateBytes([lengthPrefix(bytes.length, options.byteOrder), bytes]));
         },
         writeJsonLine: function(value) {
-            const text: unknown = encodeJson(value);
+            const text: unknown = Json.encode(value);
             if(typeof text !== 'string') {
                 throw new TypeError(`writeJsonLine was given ${typeof value}, which JSON can't hold`);
             }

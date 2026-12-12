@@ -15,7 +15,7 @@
 import { CountingSemaphore } from '@nexus/source/coordination/CountingSemaphore';
 import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import type { ToolResult } from '@nexus/source/steward/commands/StewardCommandTools';
 import type { StewardNodeTestLineInterface } from '@nexus/source/steward/node-test/StewardNodeTestReporter';
@@ -73,7 +73,7 @@ function readLine(text: string): StewardNodeTestLineInterface | undefined {
     if(!text.startsWith(StewardNodeTestLinePrefix)) {
         return undefined;
     }
-    const parsed = decodeJson(text.slice(StewardNodeTestLinePrefix.length), "the steward's node:test reporter line");
+    const parsed = Json.decode(text.slice(StewardNodeTestLinePrefix.length), "the steward's node:test reporter line");
     if(parsed.outcome === 'Invalid') {
         return undefined;
     }

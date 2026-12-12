@@ -6,7 +6,7 @@ import { bytesToUtf8, concatenateBytes, utf8ToBytes } from '@nexus/source/encodi
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StreamLineResultType } from '@nexus/source/streams/StreamLines';
 import { waitForChildProcessOutputToClose } from '@nexus/source/system/ChildProcessOutput';
 import { Process } from '@nexus/source/system/Process';
@@ -337,7 +337,7 @@ async function fileHolds(path: string, text: string): Promise<void> {
             const read = File.readText(path);
             return read.outcome === 'Success' && read.text === text;
         },
-        `${path} holding ${encodeJson(text)}`,
+        `${path} holding ${Json.encode(text)}`,
     );
 }
 
@@ -378,10 +378,10 @@ Test.group('Program.startInBackground', function() {
         const log = Path.join(testContext.temporaryDirectory(), 'outlived.log');
         const programModule = Path.join(import.meta.dirname, '..', 'Program.ts');
         const starter =
-            `import ${encodeJson(enterNodeEnvironment)};\n` +
-            `import { Program } from ${encodeJson(programModule)};\n` +
+            `import ${Json.encode(enterNodeEnvironment)};\n` +
+            `import { Program } from ${Json.encode(programModule)};\n` +
             'const started = await Program.startInBackground(process.execPath, ' +
-            `['--eval', ${encodeJson(backgroundScript)}], { standardOutput: { file: ${encodeJson(log)} } });\n` +
+            `['--eval', ${Json.encode(backgroundScript)}], { standardOutput: { file: ${Json.encode(log)} } });\n` +
             'process.stdout.write(started.outcome);\n';
         const result = Program.run(
             Process.runtimePath(),
@@ -438,13 +438,13 @@ function unheldStarter(log: string, ending: UnheldEndingType): string {
     const programModule = Path.join(import.meta.dirname, '..', 'Program.ts');
     return [
         `import { readFileSync } from 'node:fs';`,
-        `import ${encodeJson(enterNodeEnvironment)};`,
-        `import { Program } from ${encodeJson(programModule)};`,
-        `const started = await Program.startChild(process.execPath, ['--eval', ${encodeJson(unheldChildScript)}], ` +
-            `{ standardOutput: { file: ${encodeJson(log)} }, standardError: 'Ignore', holdsProcess: false, ` +
+        `import ${Json.encode(enterNodeEnvironment)};`,
+        `import { Program } from ${Json.encode(programModule)};`,
+        `const started = await Program.startChild(process.execPath, ['--eval', ${Json.encode(unheldChildScript)}], ` +
+            `{ standardOutput: { file: ${Json.encode(log)} }, standardError: 'Ignore', holdsProcess: false, ` +
             `endsWithProgram: ${String(ending === 'EndsWithProgram')} });`,
         "if(started.outcome === 'Failure') throw new Error(started.message);",
-        `while(!readFileSync(${encodeJson(log)}, 'utf8').includes('ready')) {`,
+        `while(!readFileSync(${Json.encode(log)}, 'utf8').includes('ready')) {`,
         '    await new Promise((resolve) => { setTimeout(resolve, 20); });',
         '}',
         ending === 'StoppedAtExit' ? "process.on('exit', () => { started.child.stop(); });" : '',
@@ -526,9 +526,9 @@ function grandchildSource(goPath: string, answerPath: string): string {
     return [
         `const NodeFileSystem = require('node:fs');`,
         `const timer = setInterval(function() {`,
-        `    if(NodeFileSystem.existsSync(${encodeJson(goPath)})) {`,
-        `        NodeFileSystem.writeFileSync(${encodeJson(`${answerPath}.writing`)}, 'alive');`,
-        `        NodeFileSystem.renameSync(${encodeJson(`${answerPath}.writing`)}, ${encodeJson(answerPath)});`,
+        `    if(NodeFileSystem.existsSync(${Json.encode(goPath)})) {`,
+        `        NodeFileSystem.writeFileSync(${Json.encode(`${answerPath}.writing`)}, 'alive');`,
+        `        NodeFileSystem.renameSync(${Json.encode(`${answerPath}.writing`)}, ${Json.encode(answerPath)});`,
         `        process.exit(0);`,
         `    }`,
         `}, 20);`,
@@ -547,7 +547,7 @@ function childStartingGrandchild(
     const stdio = held === 'stdout' ? ['ignore', 'inherit', 'ignore'] : ['ignore', 'ignore', 'inherit'];
     return [
         `const NodeChildProcess = require('node:child_process');`,
-        `NodeChildProcess.spawn(process.execPath, ['-e', ${encodeJson(grandchildSource(goPath, answerPath))}], { stdio: ${encodeJson(stdio)} }).unref();`,
+        `NodeChildProcess.spawn(process.execPath, ['-e', ${Json.encode(grandchildSource(goPath, answerPath))}], { stdio: ${Json.encode(stdio)} }).unref();`,
         `process.stdout.write('started\\n');`,
         rest,
     ].join('\n');

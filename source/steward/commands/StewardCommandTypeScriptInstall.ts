@@ -10,7 +10,7 @@ import { errorMessage } from '@nexus/source/errors/ThrownValue';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { VariableBase, VariableCandidate, VariableHistory } from '@nexus/source/steward/commands/StewardCommandInputs';
 import type { InstallSourceInterface } from '@nexus/source/steward/commands/StewardCommandProject';
 import type { InstallInterface, InstallModuleInterface } from '@nexus/source/steward/report/StewardReportObjects';
@@ -56,7 +56,7 @@ function checkModuleText(locked: InstallModuleInterface, field: 'name' | 'versio
     const value = locked[field];
     if(value === '' || codePointCount(value) > TextBound) {
         throw new Error(
-            `the ${locked.system} module ${encodeJson(locked.name.slice(0, 80))} has a ${field} that is empty or past ${String(TextBound)} characters`,
+            `the ${locked.system} module ${Json.encode(locked.name.slice(0, 80))} has a ${field} that is empty or past ${String(TextBound)} characters`,
         );
     }
 }
@@ -170,7 +170,7 @@ function gitModules(paths: readonly string[], source: PinSourceInterface): Insta
     for(const path of paths) {
         if(!isInstallPath(path)) {
             throw new Error(
-                `${GitModulesPath} names the submodule ${encodeJson(path.slice(0, 160))}, a path outside the grammar a runner copies a path by`,
+                `${GitModulesPath} names the submodule ${Json.encode(path.slice(0, 160))}, a path outside the grammar a runner copies a path by`,
             );
         }
         let entry: TreeEntryInterface | undefined;

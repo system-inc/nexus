@@ -8,7 +8,7 @@ import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { runCommand, stepOf, verifyProject } from '@nexus/source/steward/tests/StewardTestCommandSupport';
 import { Scratch } from '@nexus/source/system/tests/ScratchDirectory';
@@ -43,7 +43,7 @@ function readSet(tree: string): string[] {
     if(read.outcome === 'Failure') {
         throw new Error(read.message);
     }
-    return decodeJsonOrThrow(read.text, setFile, isNameList);
+    return Json.decodeOrThrow(read.text, setFile, isNameList);
 }
 
 // A checkout at root whose own set file names baseSet, the base's tree, and whose history holds a candidate commit whose
@@ -55,12 +55,12 @@ function layBaseAndCandidate(
     files: readonly string[],
 ): string {
     const gitDirectory = layCheckout(root);
-    Assert.succeeded(File.write(Path.join(root, setFile), encodeJson(baseSet)));
+    Assert.succeeded(File.write(Path.join(root, setFile), Json.encode(baseSet)));
     const entries: TreeEntryFixtureInterface[] = [
         {
             mode: '100644',
             name: setFile,
-            object: writeLoose(gitDirectory, 'Blob', utf8ToBytes(encodeJson(candidateSet))),
+            object: writeLoose(gitDirectory, 'Blob', utf8ToBytes(Json.encode(candidateSet))),
         },
         ...files.map((file) => ({
             mode: '100644',

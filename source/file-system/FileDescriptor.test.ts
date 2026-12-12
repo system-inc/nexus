@@ -14,7 +14,7 @@ import { runWithFileSystem } from '@nexus/source/file-system/FileSystem';
 import { fileSystemMemoryAdapter } from '@nexus/source/file-system/FileSystemMemoryAdapter';
 import { Path } from '@nexus/source/file-system/Path';
 import { succeededIdentity, textAt, writeText } from '@nexus/source/file-system/tests/FileFixtures';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Test } from '@nexus/source/testing/Test';
 
@@ -22,7 +22,7 @@ import { Test } from '@nexus/source/testing/Test';
 function runChildWriting(descriptor: number, text: string): void {
     const child = NodeChildProcess.spawnSync(
         Process.runtimePath(),
-        ['--eval', `process.stdout.write(${encodeJson(text)})`],
+        ['--eval', `process.stdout.write(${Json.encode(text)})`],
         { stdio: ['ignore', descriptor, 'ignore'] },
     );
     Assert.equal(child.status, 0);

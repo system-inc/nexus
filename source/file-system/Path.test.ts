@@ -15,7 +15,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Path, PortablePath, WindowsPath } from '@nexus/source/file-system/Path';
 import type * as PathModule from '@nexus/source/file-system/Path';
 import { pathMatchesGlob } from '@nexus/source/file-system/path/PathGlob';
-import { decodeJsonOrThrow } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { isString } from '@nexus/source/validation/Guard';
 
@@ -1152,7 +1152,7 @@ Test.group('WindowsPath answers as Node answers', function() {
                         Assert.throws(() => WindowsPath.portableRelative(path, root), { name: 'RangeError' });
                         continue;
                     }
-                    const way = decodeJsonOrThrow(expected, 'the way Node answered', isString);
+                    const way = Json.decodeOrThrow(expected, 'the way Node answered', isString);
                     // A way that climbs, or that is a path on another drive or share, leaves the root.
                     const isWithin = !climbsAboveOnWindows(way) && !NodePath.win32.isAbsolute(way);
                     Assert.equal(WindowsPath.isWithin(path, root), isWithin, `${named(path)} within ${named(root)}`);
@@ -1196,7 +1196,7 @@ Test.group('WindowsPath answers as Node answers', function() {
                 const answer = answerOf(() => WindowsPath.toFileUrl(path));
                 Assert.equal(answer, expected ?? 'threw', named(path));
                 if(expected !== undefined && expected !== 'threw') {
-                    const url = decodeJsonOrThrow(expected, 'the file URL Node wrote', isString);
+                    const url = Json.decodeOrThrow(expected, 'the file URL Node wrote', isString);
                     Assert.equal(
                         answerOf(() => WindowsPath.fromFileUrl(url)),
                         answerOf(() => NodeUrl.fileURLToPath(url, { windows: true })),

@@ -16,7 +16,7 @@ import {
     verifyJsonWebToken,
 } from '@nexus/source/security/cryptography/JsonWebToken';
 import type { CryptographyKeyPairInterface } from '@nexus/source/security/cryptography/WebCryptographyTypes';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 
 // Nexus's root, the directory above source/, which `@nexus/*` names.
@@ -85,7 +85,7 @@ function rsaKeys(): Promise<TestKeysInterface> {
 
 // A token's segment for a header or payload written as given, so a test can write one no signer would.
 function segment(value: unknown): string {
-    return bytesToBase64Url(utf8ToBytes(encodeJson(value)));
+    return bytesToBase64Url(utf8ToBytes(Json.encode(value)));
 }
 
 // A token's three segments, to put back together with one of them changed.

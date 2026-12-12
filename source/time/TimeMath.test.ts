@@ -5,7 +5,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
 import { builtinImportsReachedFrom, builtinImportText } from '@nexus/source/file-system/tests/ModulesLoadedAtRuntime';
-import { decodeJsonOrThrow, encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -1102,7 +1102,7 @@ Test.group('TimeMath', function() {
             zones,
             function(testContext, zone) {
                 const script =
-                    `import { utcAnswersInZone } from ${encodeJson(utcBillingSitesModule)};\n` +
+                    `import { utcAnswersInZone } from ${Json.encode(utcBillingSitesModule)};\n` +
                     'process.stdout.write(JSON.stringify(' +
                     `utcAnswersInZone(${String(childFirstYear)}, ${String(childLastYear)})));\n`;
                 const result = Program.run(
@@ -1117,7 +1117,7 @@ Test.group('TimeMath', function() {
                 );
 
                 Assert.succeeded(result);
-                Assert.equal(decodeJsonOrThrow(result.standardOutput, `the answers in ${zone.name}`), {
+                Assert.equal(Json.decodeOrThrow(result.standardOutput, `the answers in ${zone.name}`), {
                     // What this process, in UTC, answers, against which the child's answers are held.
                     ...utcAnswersInZone(childFirstYear, childLastYear),
                     offsetsInMinutes: zone.offsetsInMinutes,

@@ -103,7 +103,7 @@ export interface WebSocketInterface {
      * @example
      * const opened = await WebSocket.connect('ws://localhost/rpc', { socketPath, timeoutInMilliseconds: 5_000 });
      * if(opened.outcome === 'Failure') return opened;
-     * await opened.connection.send(encodeJson(request));
+     * await opened.connection.send(Json.encode(request));
      */
     readonly connect: (url: string, options?: WebSocketConnectOptionsInterface) => Promise<WebSocketConnectResultType>;
     /**

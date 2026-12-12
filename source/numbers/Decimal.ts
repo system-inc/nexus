@@ -29,6 +29,9 @@
  * no business carrying a Taylor series it never evaluates.
  */
 
+// Dependencies - Nexus
+import type { JsonEncodableInterface } from '@nexus/source/serialization/Json';
+
 /**
  * Significant digits carried by an arithmetic result, matching the `decimal.js` default.
  *
@@ -79,7 +82,7 @@ const decimalStringPattern = /^(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
  * const taxRate = new Decimal('0.0825');
  * const total = new Decimal('19.99').times(taxRate).toDecimalPlaces(2).toString(); // '1.65'
  */
-export class Decimal {
+export class Decimal implements JsonEncodableInterface {
     /*
      * The magnitude, as an unsigned integer with no trailing zeros. Zero is represented by a
      * coefficient of `0n` paired with an exponent of `0`, so there is exactly one encoding of zero
@@ -923,7 +926,7 @@ export class Decimal {
      * serialized to JSON.
      *
      * @example
-     * encodeJson({ rate: new Decimal('0.0825') }); // '{"rate":"0.0825"}'
+     * Json.encode({ rate: new Decimal('0.0825') }); // '{"rate":"0.0825"}'
      */
     valueOf(): string {
         return this.toStringInternal(true);

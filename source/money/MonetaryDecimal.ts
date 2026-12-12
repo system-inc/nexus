@@ -25,6 +25,9 @@
  * changed, including the `toString` output format, which is a persistence contract.
  */
 
+// Dependencies - Nexus
+import type { JsonEncodableInterface } from '@nexus/source/serialization/Json';
+
 /*
  * Anything that renders itself as a decimal string. A `decimal.js` `Decimal` satisfies this
  * structurally, which is what lets a caller keep passing one without this file importing the
@@ -169,7 +172,7 @@ function decimalStringFromBigInt(value: bigint): string {
     return isNegative ? `-${text}` : text;
 }
 
-export class MonetaryDecimal {
+export class MonetaryDecimal implements JsonEncodableInterface {
     private readonly cents: bigint;
 
     constructor(cents: number | string | bigint | DecimalStringConvertibleInterface | MonetaryDecimal) {
@@ -357,7 +360,7 @@ export class MonetaryDecimal {
      * throw. Four other classes in the tree spell it this way for the same reason.
      *
      * @example
-     * encodeJson({ amount: new MonetaryDecimal(12000) }) // Returns '{"amount":"12000"}'
+     * Json.encode({ amount: new MonetaryDecimal(12000) }) // Returns '{"amount":"12000"}'
      */
     toJSON(): string {
         return this.toString();

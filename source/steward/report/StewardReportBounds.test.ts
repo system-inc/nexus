@@ -5,7 +5,7 @@
 // Dependencies - Nexus
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type {
     EndInterface,
@@ -256,7 +256,7 @@ Test.group('the room a writer keeps back for End', function() {
             if(encoded.text === undefined) {
                 throw new Error(`the End did not encode: ${encoded.problem.reason}`);
             }
-            Assert.atMost(encodeJson(row.seconds).length, 24, `seconds are written ${encodeJson(row.seconds)}`);
+            Assert.atMost(Json.encode(row.seconds).length, 24, `seconds are written ${Json.encode(row.seconds)}`);
             const framed = frameLines(LargestObjectNumber, utf8ToBytes(encoded.text));
             Assert.atMost(framed?.length ?? Infinity, LargestEndFrameBytes);
         },

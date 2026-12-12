@@ -22,7 +22,7 @@
 import { utf8ToBytes } from '@nexus/source/encoding/ByteEncoding';
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StrictJsonValueType } from '@nexus/source/serialization/StrictJson';
 import { encodeObject } from '@nexus/source/steward/report/StewardReportEncode';
 import type { FieldType, StewardDeclaredEventInterface } from '@nexus/source/steward/report/StewardReportObjects';
@@ -161,7 +161,7 @@ Test.group('the golden reports', function() {
             result = readFile(utf8ToBytes(entry.input), options);
         }
         else {
-            throw new Error(`form ${encodeJson(entry.form ?? null)} is neither Log nor File`);
+            throw new Error(`form ${Json.encode(entry.form ?? null)} is neither Log nor File`);
         }
 
         Assert.equal(answerAsJson(result), entry.expected ?? null);

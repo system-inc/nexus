@@ -6,7 +6,7 @@
  */
 
 // Dependencies - Nexus
-import { decodeYaml, encodeYaml } from '@nexus/source/serialization/Yaml';
+import { Yaml } from '@nexus/source/serialization/Yaml';
 
 // --- Types ---
 
@@ -52,7 +52,7 @@ export function parseMarkdownFrontmatter<TFrontmatter = Record<string, unknown>>
     // Strip a single leading blank line so the body starts cleanly.
     if(bodyLines[0] === '') bodyLines.shift();
 
-    const frontmatter = decodeYaml(frontmatterLines.join('\n')) as TFrontmatter;
+    const frontmatter = Yaml.decode(frontmatterLines.join('\n')) as TFrontmatter;
     return { frontmatter, body: bodyLines.join('\n') };
 }
 
@@ -62,5 +62,5 @@ export function parseMarkdownFrontmatter<TFrontmatter = Record<string, unknown>>
  * command). The serializer handles the same shallow shapes the parser does.
  */
 export function serializeMarkdownFrontmatter(frontmatter: Record<string, unknown>, body: string): string {
-    return `---\n${encodeYaml(frontmatter)}\n---\n\n${body}`;
+    return `---\n${Yaml.encode(frontmatter)}\n---\n\n${body}`;
 }

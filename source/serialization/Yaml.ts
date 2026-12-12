@@ -22,7 +22,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 // --- Internal: serializer ---
 
@@ -31,12 +31,12 @@ import { encodeJson } from '@nexus/source/serialization/Json';
 // readability when safe.
 function serializeScalarString(value: string): string {
     if(value === '') return '""';
-    if(/^(true|false|yes|no|null|~)$/i.test(value)) return encodeJson(value);
+    if(/^(true|false|yes|no|null|~)$/i.test(value)) return Json.encode(value);
     if(/^-?\d+$/.test(value) || /^-?\d*\.\d+$/.test(value) || /^-?\d+\.\d*$/.test(value)) {
-        return encodeJson(value);
+        return Json.encode(value);
     }
-    if(/[:#[\]{},&*!|>'"%@`]/.test(value)) return encodeJson(value);
-    if(value !== value.trim()) return encodeJson(value);
+    if(/[:#[\]{},&*!|>'"%@`]/.test(value)) return Json.encode(value);
+    if(value !== value.trim()) return Json.encode(value);
     return value;
 }
 
@@ -72,7 +72,7 @@ function serializeYamlBlock(value: Record<string, unknown>, indentLevel = 0): st
                     else {
                         // Nested objects inside arrays are out of scope; coerce
                         // to JSON to keep round-trip safe.
-                        lines.push(`${indent}  - ${encodeJson(item)}`);
+                        lines.push(`${indent}  - ${Json.encode(item)}`);
                     }
                 }
             }
@@ -88,7 +88,7 @@ function serializeYamlBlock(value: Record<string, unknown>, indentLevel = 0): st
             }
         }
         else {
-            lines.push(`${indent}${key}: ${encodeJson(fieldValue)}`);
+            lines.push(`${indent}${key}: ${Json.encode(fieldValue)}`);
         }
     }
     return lines;
@@ -299,7 +299,7 @@ function parseYamlBlock(lines: string[]): Record<string, unknown> {
  * and malformed lines are skipped rather than thrown on, and a document with
  * no entries decodes to an empty object.
  */
-export function decodeYaml(text: string): Record<string, unknown> {
+function decode(text: string): Record<string, unknown> {
     return parseYamlBlock(text.split('\n'));
 }
 
@@ -307,6 +307,18 @@ export function decodeYaml(text: string): Record<string, unknown> {
  * Encode a mapping as a YAML document, with no trailing newline. The
  * encoder handles the same shallow shapes the decoder does.
  */
-export function encodeYaml(value: Record<string, unknown>): string {
+function encode(value: Record<string, unknown>): string {
     return serializeYamlBlock(value).join('\n');
 }
+
+/**
+ * Narrow YAML, as this module's comment describes it: Yaml.decode reads a document's top-level mapping, and
+ * Yaml.encode writes one.
+ *
+ * @example
+ * const frontmatter = Yaml.decode('title: A day\ntags: [walk, rain]');
+ */
+export const Yaml = {
+    decode,
+    encode,
+};

@@ -160,7 +160,7 @@ class TomlReader {
     readonly tableOrigins: WeakMap<object, TableOriginType>;
     // The arrays [[header]] made, the only ones a later [[header]] may add to.
     readonly arraysOfTables: WeakSet<TomlValueType[]>;
-    // Where and why reading stopped, set just before fail throws, so decodeToml tells the text's fault from a bug.
+    // Where and why reading stopped, set just before fail throws, so Toml.decode tells the text's fault from a bug.
     failure: { readonly position: number; readonly message: string } | undefined;
 
     constructor(text: string) {
@@ -174,7 +174,7 @@ class TomlReader {
         this.failure = undefined;
     }
 
-    // Stops reading: the throw unwinds however deep the reader is, and decodeToml answers the failure it recorded.
+    // Stops reading: the throw unwinds however deep the reader is, and Toml.decode answers the failure it recorded.
     fail(message: string, position = this.position): never {
         this.failure = { position, message };
         throw new SyntaxError(message);
@@ -889,13 +889,13 @@ class TomlReader {
  * caller's, which knows what a valid document holds.
  *
  * @example
- * const decodeOutcome = decodeToml(requireSuccessOutcome(File.readText(wranglerPath)).text);
+ * const decodeOutcome = Toml.decode(requireSuccessOutcome(File.readText(wranglerPath)).text);
  * if(decodeOutcome.outcome === 'Failure') {
  *     Process.exitWithError(`${wranglerPath}: ${decodeOutcome.message}`);
  * }
  * return decodeOutcome.value;
  */
-export function decodeToml(text: string): TomlDecodeOutcomeType {
+function decode(text: string): TomlDecodeOutcomeType {
     const reader = new TomlReader(text);
     try {
         return { outcome: 'Success', value: reader.readDocument() };
@@ -915,3 +915,13 @@ export function decodeToml(text: string): TomlDecodeOutcomeType {
         };
     }
 }
+
+/**
+ * TOML 1.0.0, read: Toml.decode answers a document's root table, or the line and column where it stopped being TOML.
+ *
+ * @example
+ * const decodeOutcome = Toml.decode(text);
+ */
+export const Toml = {
+    decode,
+};

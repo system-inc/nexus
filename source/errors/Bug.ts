@@ -11,7 +11,7 @@
  *
  * Some builtins throw these kinds for ordinary failures: the platform's fetch says a server it couldn't reach with a
  * TypeError, and JSON.parse says text that isn't JSON with a SyntaxError. Those are read through nexus's own calls,
- * Http.requestText and decodeJson, which answer them as values, so a catch never needs to take them.
+ * Http.requestText and Json.decode, which answer them as values, so a catch never needs to take them.
  *
  * A kind is read by its name and a BugError by its `bug` field, never by instanceof, so an error made in another realm
  * (a vm context, a worker, a test runner's sandbox) is read the same as one made here, as isErrorNumberException reads

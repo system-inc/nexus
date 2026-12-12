@@ -16,7 +16,7 @@
 // Dependencies - Nexus
 import { AsynchronousContext } from '@nexus/source/coordination/AsynchronousContext';
 import { recordIfBug } from '@nexus/source/errors/Bug';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { describeValue } from '@nexus/source/text/ValueDescription';
 import { deepStrictEqual } from '@nexus/source/types/DeepStrictEqual';
 
@@ -366,7 +366,7 @@ function pathText(path: ShapePathType): string {
             text += `[${String(key)}]`;
         }
         else {
-            text += identifierPattern.test(key) ? `.${key}` : `[${encodeJson(key)}]`;
+            text += identifierPattern.test(key) ? `.${key}` : `[${Json.encode(key)}]`;
         }
     }
     return text;

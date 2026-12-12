@@ -1,15 +1,15 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeAuthenticatedObject, encodeCanonicalJson } from '@nexus/source/serialization/CanonicalJson';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { encodeAuthenticatedObject } from '@nexus/source/serialization/CanonicalJson';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 
-Test.group('encodeCanonicalJson', function() {
+Test.group('Json.encodeCanonical', function() {
     Test.case('orders integer-looking keys as text at every depth, and preserves the array order', function() {
         const data = { '9': 2, '10': 1, a: [{ '2': 'two', '11': 'eleven' }, true] };
-        Assert.equal(encodeCanonicalJson(data), '{"10":1,"9":2,"a":[{"11":"eleven","2":"two"},true]}');
+        Assert.equal(Json.encodeCanonical(data), '{"10":1,"9":2,"a":[{"11":"eleven","2":"two"},true]}');
         Assert.equal(
-            encodeCanonicalJson(data, { keyOrder: 'ArrayIndicesFirst' }),
+            Json.encodeCanonical(data, { keyOrder: 'ArrayIndicesFirst' }),
             '{"9":2,"10":1,"a":[{"2":"two","11":"eleven"},true]}',
         );
     });
@@ -18,7 +18,7 @@ Test.group('encodeCanonicalJson', function() {
         const slots = new Array<undefined>(2);
         slots[1] = undefined;
         Assert.equal(
-            encodeCanonicalJson({ date: new Date(0), omitted: undefined, slots }),
+            Json.encodeCanonical({ date: new Date(0), omitted: undefined, slots }),
             '{"date":"1970-01-01T00:00:00.000Z","slots":[null,null]}',
         );
     });
@@ -29,7 +29,7 @@ Test.group('encodeCanonicalJson', function() {
             '"': { toJSON: (key: string) => key },
             list: [{ toJSON: (key: string) => key }],
         };
-        Assert.equal(encodeCanonicalJson(object), encodeJson({ '"': '"', ['__proto__']: 'safe', list: ['0'] }));
+        Assert.equal(Json.encodeCanonical(object), Json.encode({ '"': '"', ['__proto__']: 'safe', list: ['0'] }));
     });
 });
 

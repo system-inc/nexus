@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { breaksLine, isCamelCase, isConstantCase } from '@nexus/source/validation/StringForm';
 
 /**
@@ -416,7 +416,7 @@ export function asString(value: unknown): string {
     if(typeof value === 'boolean' || typeof value === 'bigint') return String(value);
     // A symbol or a function has a toString of its own, which is what String() would call.
     if(typeof value === 'symbol' || typeof value === 'function') return value.toString();
-    return encodeJson(value);
+    return Json.encode(value);
 }
 
 /**

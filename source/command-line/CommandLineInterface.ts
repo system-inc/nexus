@@ -15,7 +15,7 @@ import {
 } from '@nexus/source/command-line/CommandArguments';
 import { EnvironmentVariables } from '@nexus/source/environment/EnvironmentVariables';
 import { Log } from '@nexus/source/log/Log';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { StandardError } from '@nexus/source/system/StandardError';
 import { StandardOutput } from '@nexus/source/system/StandardOutput';
@@ -527,7 +527,7 @@ export abstract class CommandLineInterface {
 
     // Print a value as indented JSON, for the `--json` shape most CLIs grow
     protected printJson(data: unknown): void {
-        this.system.writeOutput(encodeJson(data, null, 2));
+        this.system.writeOutput(Json.encode(data, null, 2));
     }
 }
 

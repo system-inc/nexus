@@ -4,7 +4,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { currentStandardError, runWithStandardError, StandardError } from '@nexus/source/system/StandardError';
@@ -21,8 +21,8 @@ function writtenInChild(statements: string): { readonly output: string; readonly
     const outputModule = Path.join(import.meta.dirname, 'StandardOutput.ts');
     const errorModule = Path.join(import.meta.dirname, 'StandardError.ts');
     const script =
-        `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
-        `import { StandardError } from ${encodeJson(errorModule)};\n` +
+        `import { StandardOutput } from ${Json.encode(outputModule)};\n` +
+        `import { StandardError } from ${Json.encode(errorModule)};\n` +
         `${statements}\n`;
     const result = Program.run(Process.runtimePath(), [
         '--import',
@@ -52,7 +52,7 @@ Test.group('StandardOutput', function() {
         );
         Assert.equal(written, {
             output: 'grüße\nafter',
-            error: encodeJson({ outcome: 'Success', writtenBytes: 8 }),
+            error: Json.encode({ outcome: 'Success', writtenBytes: 8 }),
         });
     });
 
@@ -134,7 +134,7 @@ Test.group('a reader that leaves early', function() {
         // Every line after the reader leaves fails with `EPIPE`; standard error is the same pipe, as `2>&1` makes it.
         const outputModule = Path.join(import.meta.dirname, 'StandardOutput.ts');
         const script =
-            `import { StandardOutput } from ${encodeJson(outputModule)};\n` +
+            `import { StandardOutput } from ${Json.encode(outputModule)};\n` +
             "for(let index = 0; index < 100000; index++) StandardOutput.writeLine('line ' + String(index));\n";
         const child = [
             Process.runtimePath(),

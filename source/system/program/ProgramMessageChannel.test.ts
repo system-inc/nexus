@@ -3,7 +3,7 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { JsonType } from '@nexus/source/serialization/JsonTypes';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
@@ -85,8 +85,8 @@ const processModule = Path.join(import.meta.dirname, '..', 'Process.ts');
  * after twenty seconds, so a case that fails first never leaves it running.
  */
 const echoingScript = [
-    `import ${encodeJson(enterNodeEnvironment)};`,
-    `import { Process } from ${encodeJson(processModule)};`,
+    `import ${Json.encode(enterNodeEnvironment)};`,
+    `import { Process } from ${Json.encode(processModule)};`,
     'setTimeout(() => { process.exit(9); }, 20_000).unref();',
     'const parent = Process.parentMessageChannel();',
     "if(parent === undefined) { process.stdout.write('none'); }",

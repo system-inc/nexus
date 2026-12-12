@@ -5,7 +5,7 @@
 // Dependencies - Nexus
 import type { AssertionError } from '@nexus/source/errors/Assert';
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { testFakeOf } from '@nexus/source/testing/TestFake';
 
@@ -82,7 +82,7 @@ Test.group('fakeOf', function() {
         // Awaiting reads then, JSON.stringify reads toJSON, and every object has constructor; none of them is a method
         // of the interface.
         Assert.equal(await Promise.resolve(claude), claude);
-        Assert.equal(encodeJson(claude), '{}');
+        Assert.equal(Json.encode(claude), '{}');
         Assert.equal(claude.constructor, Object);
     });
 

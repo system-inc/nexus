@@ -3,7 +3,7 @@
 
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import {
     breaksLine,
@@ -52,7 +52,7 @@ Test.group('isRelativePath', function() {
             '.',
             '..',
         ]) {
-            Assert.equal(isRelativePath(path), false, encodeJson(path));
+            Assert.equal(isRelativePath(path), false, Json.encode(path));
         }
     });
 });
@@ -63,7 +63,7 @@ Test.group('isFileName', function() {
             Assert.equal(isFileName(name), true, name);
         }
         for(const name of ['a/b', 'a\\b', '.', '..']) {
-            Assert.equal(isFileName(name), false, encodeJson(name));
+            Assert.equal(isFileName(name), false, Json.encode(name));
         }
     });
 });
@@ -71,10 +71,10 @@ Test.group('isFileName', function() {
 Test.group('breaksLine and isLine', function() {
     Test.case('a character of Cc, Cf, Zl or Zp breaks a line', function() {
         for(const character of ['\n', '\r', '\t', '\u0000', '\u200B', '\u202E', '\u2028', '\u2029']) {
-            Assert.equal(breaksLine(character), true, encodeJson(character));
+            Assert.equal(breaksLine(character), true, Json.encode(character));
         }
         for(const character of [' ', 'a', '\u00A0', '😀']) {
-            Assert.equal(breaksLine(character), false, encodeJson(character));
+            Assert.equal(breaksLine(character), false, Json.encode(character));
         }
     });
 

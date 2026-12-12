@@ -4,7 +4,7 @@
 
 // Dependencies - Nexus
 import type { JsonNodeType, JsonObjectNodeInterface } from '@nexus/source/serialization/StrictJson';
-import { memberOf, numberValue } from '@nexus/source/serialization/StrictJson';
+import { StrictJson } from '@nexus/source/serialization/StrictJson';
 import type {
     BetterType,
     CommandType,
@@ -51,7 +51,7 @@ function eventValue(node: JsonNodeType): string | number | boolean {
         case 'String':
             return node.value;
         case 'Number':
-            return numberValue(node);
+            return StrictJson.numberValue(node);
         case 'Boolean':
             return node.value;
         case 'Null':
@@ -62,12 +62,12 @@ function eventValue(node: JsonNodeType): string | number | boolean {
 }
 
 function numberOf(object: JsonObjectNodeInterface, key: string): number {
-    const node = memberOf(object, key);
-    return node?.kind === 'Number' ? numberValue(node) : 0;
+    const node = StrictJson.memberOf(object, key);
+    return node?.kind === 'Number' ? StrictJson.numberValue(node) : 0;
 }
 
 function decodePart(part: JsonObjectNodeInterface): PartInterface {
-    const beside = memberOf(part, 'beside');
+    const beside = StrictJson.memberOf(part, 'beside');
     return {
         name: textOf(part, 'name'),
         seconds: numberOf(part, 'seconds'),
@@ -76,24 +76,24 @@ function decodePart(part: JsonObjectNodeInterface): PartInterface {
 }
 
 function countOf(object: JsonObjectNodeInterface, key: string): number {
-    const node = memberOf(object, key);
+    const node = StrictJson.memberOf(object, key);
     return node?.kind === 'Number' ? (countValue(node.literal, 0) ?? 0) : 0;
 }
 
 // An optional field's value, or undefined when the object doesn't hold it.
 function optionalText(object: JsonObjectNodeInterface, key: string): string | undefined {
-    const node = memberOf(object, key);
+    const node = StrictJson.memberOf(object, key);
     return node?.kind === 'String' ? node.value : undefined;
 }
 
 function optionalCount(object: JsonObjectNodeInterface, key: string): number | undefined {
-    const node = memberOf(object, key);
+    const node = StrictJson.memberOf(object, key);
     return node?.kind === 'Number' ? (countValue(node.literal, 0) ?? 0) : undefined;
 }
 
 function optionalNumber(object: JsonObjectNodeInterface, key: string): number | undefined {
-    const node = memberOf(object, key);
-    return node?.kind === 'Number' ? numberValue(node) : undefined;
+    const node = StrictJson.memberOf(object, key);
+    return node?.kind === 'Number' ? StrictJson.numberValue(node) : undefined;
 }
 
 function textMap(object: JsonObjectNodeInterface): ReadonlyMap<string, string> {
@@ -119,8 +119,8 @@ function objectsOf(array: JsonNodeType & { readonly kind: 'Array' }): readonly J
 }
 
 function decodeInstall(install: JsonObjectNodeInterface): InstallInterface {
-    const paths = memberOf(install, 'paths');
-    const modules = memberOf(install, 'modules');
+    const paths = StrictJson.memberOf(install, 'paths');
+    const modules = StrictJson.memberOf(install, 'modules');
     const installModules: InstallModuleInterface[] = [];
     if(modules?.kind === 'Array') {
         for(const moduleNode of objectsOf(modules)) {
@@ -136,11 +136,11 @@ function decodeInstall(install: JsonObjectNodeInterface): InstallInterface {
 
 function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObjectType {
     const declaredCommands: DeclaredCommandInterface[] = [];
-    const commandsNode = memberOf(object, 'commands');
+    const commandsNode = StrictJson.memberOf(object, 'commands');
     if(commandsNode?.kind === 'Object') {
         for(const member of commandsNode.members) {
             const steps: DeclaredStepInterface[] = [];
-            const stepsNode = member.value.kind === 'Object' ? memberOf(member.value, 'steps') : undefined;
+            const stepsNode = member.value.kind === 'Object' ? StrictJson.memberOf(member.value, 'steps') : undefined;
             if(stepsNode?.kind === 'Array') {
                 for(const step of objectsOf(stepsNode)) {
                     const description = optionalText(step, 'description');
@@ -155,7 +155,7 @@ function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObject
         }
     }
     const metrics: DeclaredMetricInterface[] = [];
-    const metricsNode = memberOf(object, 'metrics');
+    const metricsNode = StrictJson.memberOf(object, 'metrics');
     if(metricsNode?.kind === 'Array') {
         for(const metric of objectsOf(metricsNode)) {
             metrics.push({
@@ -166,7 +166,7 @@ function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObject
         }
     }
     const events: StewardDeclaredEventInterface[] = [];
-    const eventsNode = memberOf(object, 'events');
+    const eventsNode = StrictJson.memberOf(object, 'events');
     if(eventsNode?.kind === 'Object') {
         for(const member of eventsNode.members) {
             const fields = member.value.kind === 'Object' ? member.value.members : [];
@@ -183,10 +183,10 @@ function decodeDeclaration(object: JsonObjectNodeInterface): StewardReportObject
             });
         }
     }
-    const toolchains = memberOf(object, 'toolchains');
-    const inputs = memberOf(object, 'inputs');
+    const toolchains = StrictJson.memberOf(object, 'toolchains');
+    const inputs = StrictJson.memberOf(object, 'inputs');
     const builtFrom = optionalText(object, 'builtFrom');
-    const install = memberOf(object, 'install');
+    const install = StrictJson.memberOf(object, 'install');
     return {
         type: 'Declaration',
         commands: declaredCommands,
@@ -209,7 +209,7 @@ export function decodeObject(
             const commit = optionalText(object, 'commit');
             const base = optionalText(object, 'base');
             const builtFrom = optionalText(object, 'builtFrom');
-            const steps = memberOf(object, 'steps');
+            const steps = StrictJson.memberOf(object, 'steps');
             const event = optionalText(object, 'event');
             return {
                 type: 'Begin',
@@ -230,7 +230,7 @@ export function decodeObject(
             const operatingSystem = optionalText(object, 'os');
             const operatingSystemVersion = optionalText(object, 'osVersion');
             const load = optionalNumber(object, 'load');
-            const toolchains = memberOf(object, 'toolchains');
+            const toolchains = StrictJson.memberOf(object, 'toolchains');
             return {
                 type: 'Machine',
                 ...(model === undefined ? {} : { model }),
@@ -246,7 +246,7 @@ export function decodeObject(
         case 'StepStarted':
             return { type: 'StepStarted', name: textOf(object, 'name'), phase: phaseOf(textOf(object, 'phase')) };
         case 'StepEnded': {
-            const parts = memberOf(object, 'parts');
+            const parts = StrictJson.memberOf(object, 'parts');
             const reason = optionalText(object, 'reason');
             const scope = optionalText(object, 'scope');
             return {
@@ -262,8 +262,8 @@ export function decodeObject(
         }
         case 'UnitEnded': {
             const why = optionalText(object, 'why');
-            const shard = memberOf(object, 'shard');
-            const slowest = memberOf(object, 'slowest');
+            const shard = StrictJson.memberOf(object, 'shard');
+            const slowest = StrictJson.memberOf(object, 'slowest');
             return {
                 type: 'UnitEnded',
                 step: textOf(object, 'step'),
@@ -303,7 +303,7 @@ export function decodeObject(
             const file = optionalText(object, 'file');
             const line = optionalCount(object, 'line');
             const column = optionalCount(object, 'column');
-            const lines = memberOf(object, 'lines');
+            const lines = StrictJson.memberOf(object, 'lines');
             return {
                 type: 'Finding',
                 step: textOf(object, 'step'),
@@ -320,7 +320,7 @@ export function decodeObject(
             const test = optionalText(object, 'test');
             const file = optionalText(object, 'file');
             const line = optionalCount(object, 'line');
-            const lines = memberOf(object, 'lines');
+            const lines = StrictJson.memberOf(object, 'lines');
             const rerun = optionalText(object, 'rerun');
             return {
                 type: 'Failure',
@@ -346,11 +346,11 @@ export function decodeObject(
             };
         }
         case 'Baseline': {
-            const value = memberOf(object, 'value');
+            const value = StrictJson.memberOf(object, 'value');
             return { type: 'Baseline', value: value === undefined ? 'null' : text.slice(value.start, value.end) };
         }
         case 'Event': {
-            const fields = memberOf(object, 'fields');
+            const fields = StrictJson.memberOf(object, 'fields');
             const eventFields: EventFieldInterface[] = [];
             if(fields?.kind === 'Object') {
                 for(const member of fields.members) {
@@ -362,7 +362,7 @@ export function decodeObject(
         case 'Declaration':
             return decodeDeclaration(object);
         case 'Landing': {
-            const measureSkipped = memberOf(object, 'measureSkipped');
+            const measureSkipped = StrictJson.memberOf(object, 'measureSkipped');
             return {
                 type: 'Landing',
                 tree: textOf(object, 'tree'),

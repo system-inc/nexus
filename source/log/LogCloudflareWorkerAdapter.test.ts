@@ -11,7 +11,7 @@ import {
     logCloudflareWorkerEnvelope,
 } from '@nexus/source/log/LogCloudflareWorkerAdapter';
 import { logRecordingAdapter } from '@nexus/source/log/LogRecordingAdapter';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Process } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import { Test } from '@nexus/source/testing/Test';
@@ -33,7 +33,7 @@ const loggedAt = '2026-12-11T20:18:17.000Z';
 function consoleCallsInChild(options: string, statements: string): string {
     const adapterModule = Path.join(import.meta.dirname, 'LogCloudflareWorkerAdapter.ts');
     const script =
-        `import { logCloudflareWorkerAdapter } from ${encodeJson(adapterModule)};\n` +
+        `import { logCloudflareWorkerAdapter } from ${Json.encode(adapterModule)};\n` +
         "for(const method of ['error', 'warn', 'log', 'info', 'debug']) {\n" +
         '    console[method] = function(line) {\n' +
         '        const envelope = JSON.parse(line);\n' +

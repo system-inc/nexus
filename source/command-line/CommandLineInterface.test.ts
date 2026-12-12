@@ -12,7 +12,7 @@ import { noOperation } from '@nexus/source/coordination/Function';
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { currentProcess, Process, runWithProcess } from '@nexus/source/system/Process';
 import { Program } from '@nexus/source/system/Program';
 import type { TestContext } from '@nexus/source/testing/Test';
@@ -445,10 +445,10 @@ function commandLineScripts(directory: string): { readonly commandLine: string; 
     Assert.succeeded(
         File.write(
             commandLine,
-            `import ${encodeJson(enterNodeEnvironment)};\n` +
-                `import { CommandLineInterface, runCommandLineInterface } from ${encodeJson(commandLineInterfaceModule)};\n` +
-                `import { Process } from ${encodeJson(processModule)};\n` +
-                `import { installProcessStopSignals } from ${encodeJson(processStopSignalsModule)};\n` +
+            `import ${Json.encode(enterNodeEnvironment)};\n` +
+                `import { CommandLineInterface, runCommandLineInterface } from ${Json.encode(commandLineInterfaceModule)};\n` +
+                `import { Process } from ${Json.encode(processModule)};\n` +
+                `import { installProcessStopSignals } from ${Json.encode(processStopSignalsModule)};\n` +
                 'function startStop() {\n' +
                 '    let heard;\n' +
                 '    installProcessStopSignals({\n' +

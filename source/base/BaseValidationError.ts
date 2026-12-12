@@ -4,16 +4,17 @@
 import { BaseErrorIdentifierKeys } from '@nexus/source/base/BaseErrorIdentifiers';
 import { isErrorData } from '@nexus/source/errors/ErrorData';
 import type { ErrorDataInterface } from '@nexus/source/errors/ErrorData';
+import type { JsonObjectInterface, JsonType } from '@nexus/source/serialization/JsonTypes';
 
 // Interface - BaseValidationErrorConstraintInterface
 export interface BaseValidationErrorConstraintInterface {
     isUnique?: boolean;
-    [constraintKey: string]: unknown;
+    [constraintKey: string]: JsonType | undefined;
 }
 
 // Interface - BaseValidationErrorDataInterface
-// A JSON-serializable representation of a validation error
-export interface BaseValidationErrorDataInterface {
+// A validation error as JSON, since it travels inside an error's JSON extensions
+export interface BaseValidationErrorDataInterface extends JsonObjectInterface {
     // Object that was validated (optional).
     target?: string;
 
@@ -21,7 +22,7 @@ export interface BaseValidationErrorDataInterface {
     property: string;
 
     // Value that haven't pass a validation (optional).
-    value?: unknown;
+    value?: JsonType;
 
     // Constraints that failed validation with error messages.
     constraints?: BaseValidationErrorConstraintInterface;
@@ -34,7 +35,7 @@ export interface BaseValidationErrorDataInterface {
 // A JSON-serializable representation of an argument validation error
 export interface BaseArgumentValidationErrorDataInterface extends ErrorDataInterface {
     readonly identifier: 'ArgumentValidationFailed';
-    readonly extensions: Readonly<Record<string, unknown>> & {
+    readonly extensions: JsonObjectInterface & {
         readonly validationErrors: readonly Readonly<BaseValidationErrorDataInterface>[];
     };
 }

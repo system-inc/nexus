@@ -4,14 +4,14 @@
  *
  * `(await response.json()) as X` compiles and checks nothing: the type is gone at runtime, and a body of any
  * other shape walks in as an X until something far from the boundary trips on it. These read the body as text,
- * parse it through decodeJson with the schema, and hand back the schema's type. Define the shape once, as the schema,
+ * parse it through Json.decode with the schema, and hand back the schema's type. Define the shape once, as the schema,
  * and take its type from it (`SchemaOutputType<typeof XSchema>`), so there is no second interface to drift from it.
  */
 
 // Dependencies - Nexus
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import { httpErrorFromResponse } from '@nexus/source/protocols/http/HttpError';
-import { decodeJson, type JsonDecodeOutcomeType } from '@nexus/source/serialization/Json';
+import { Json, type JsonDecodeOutcomeType } from '@nexus/source/serialization/Json';
 import type { CheckableType } from '@nexus/source/validation/Guard';
 
 /**
@@ -32,7 +32,7 @@ export async function readJsonResponse<ValueType>(
     if(!response.ok) {
         throw await httpErrorFromResponse(response);
     }
-    const decodeOutcome = decodeJson(
+    const decodeOutcome = Json.decode(
         await response.text(),
         context ?? `response from ${response.url || 'the server'}`,
         isValue,
@@ -44,7 +44,7 @@ export async function readJsonResponse<ValueType>(
 }
 
 /**
- * A request's JSON body checked against the schema, as decodeJson's outcome, for a route to answer.
+ * A request's JSON body checked against the schema, as Json.decode's outcome, for a route to answer.
  *
  * An outcome rather than a throw, because a malformed body is the client's mistake and the route's answer to it
  * is a 400 it writes itself, beside its other answers, not an exception for something else to translate.
@@ -57,7 +57,7 @@ export async function readJsonRequest<ValueType>(
     request: Request,
     isValue: CheckableType<ValueType>,
 ): Promise<JsonDecodeOutcomeType<ValueType>> {
-    return decodeJson(await request.text(), 'request body', isValue);
+    return Json.decode(await request.text(), 'request body', isValue);
 }
 
 export interface ReadRequestTextOptionsInterface {

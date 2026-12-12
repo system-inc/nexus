@@ -35,7 +35,7 @@ import { bytesToUtf8, concatenateBytes } from '@nexus/source/encoding/ByteEncodi
 import { Utf8StreamDecoder } from '@nexus/source/encoding/Utf8StreamDecoder';
 import type { HttpAdapterInterface } from '@nexus/source/protocols/Http';
 import { parseUrl } from '@nexus/source/protocols/Url';
-import { decodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Clock } from '@nexus/source/time/Clock';
 import { type CheckableType, guardFromCheckable } from '@nexus/source/validation/Guard';
 
@@ -600,7 +600,7 @@ export function httpClientOver(adapter: HttpAdapterInterface): HttpClientInterfa
             if(!answered.ok) {
                 return requestFailure('Status', url, { status: answered.status, text: answered.text });
             }
-            const parsed = decodeJson(answered.text, 'body');
+            const parsed = Json.decode(answered.text, 'body');
             if(parsed.outcome === 'Invalid') {
                 return requestFailure('Invalid', url, {
                     status: answered.status,

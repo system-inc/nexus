@@ -8,7 +8,7 @@ import { isErrorData } from '@nexus/source/errors/ErrorData';
 import type { ErrorDataInterface } from '@nexus/source/errors/ErrorData';
 import type { GraphQlErrorInterface } from '@nexus/source/protocols/graphql/GraphQlError';
 import { responseBodyText } from '@nexus/source/protocols/http/HttpRequest';
-import { decodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 // The identifiers a Base error can carry, and the shape of what each one holds,
 // live in BaseErrorIdentifiers beside this file. A validation error's data
@@ -52,7 +52,8 @@ export class BaseError extends Error {
                 name: 'GraphQlError',
                 statusCode: 500,
                 message: graphQlError.message || 'GraphQL request failed',
-                extensions: graphQlError.extensions,
+                // GraphQL error extensions arrive as JSON; anything else is left off rather than claimed to be.
+                extensions: Json.isObject(graphQlError.extensions) ? graphQlError.extensions : undefined,
             },
             graphQlResponse,
         );
@@ -62,7 +63,7 @@ export class BaseError extends Error {
     static async fromResponse(response: Response): Promise<BaseError> {
         // The error body as error data, when it can be read and is JSON of that shape
         const text = await responseBodyText(response);
-        const parsed = text === undefined ? undefined : decodeJson(text, 'the error response body', isErrorData);
+        const parsed = text === undefined ? undefined : Json.decode(text, 'the error response body', isErrorData);
         if(parsed?.outcome === 'Decoded') {
             return new BaseError(parsed.value);
         }

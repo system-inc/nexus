@@ -11,7 +11,7 @@ import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { fileSystemFailureCause } from '@nexus/source/file-system/FileSystemResult';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { InvocationInterface } from '@nexus/source/steward/commands/StewardCommandArguments';
 import type { InputsInterface } from '@nexus/source/steward/commands/StewardCommandInputs';
 import { VariableArtifacts, VariableReplay } from '@nexus/source/steward/commands/StewardCommandInputs';
@@ -119,13 +119,13 @@ export function checkEventDeclared(
 ): void {
     const match = declared.find((candidate) => candidate.name === event.name);
     if(match === undefined) {
-        throw new Error(`steward: the event ${encodeJson(event.name)} isn't one the project declares`);
+        throw new Error(`steward: the event ${Json.encode(event.name)} isn't one the project declares`);
     }
     for(const field of event.fields) {
         const listed = match.fields.find((candidate) => candidate.name === field.name);
         if(listed === undefined) {
             throw new Error(
-                `steward: the event ${event.name} has a field ${encodeJson(field.name)} its declaration doesn't list`,
+                `steward: the event ${event.name} has a field ${Json.encode(field.name)} its declaration doesn't list`,
             );
         }
         const given =
@@ -332,7 +332,7 @@ export class StewardCommandContext {
     unit(unit: Omit<UnitEndedInterface, 'type' | 'step'>): void {
         if(unit.outcome === 'Replayed' && this.inputs.replay === 'None') {
             throw new Error(
-                `steward: the unit ${encodeJson(unit.name)} says it was replayed, and ${VariableReplay} is None, so every unit runs`,
+                `steward: the unit ${Json.encode(unit.name)} says it was replayed, and ${VariableReplay} is None, so every unit runs`,
             );
         }
         this.write({ ...unit, type: 'UnitEnded', step: this.step.name });
@@ -392,11 +392,11 @@ export class StewardCommandContext {
     metric(metric: Omit<MetricInterface, 'type'>): void {
         const declared = (this.run.project.metrics ?? []).find((candidate) => candidate.name === metric.name);
         if(declared === undefined) {
-            throw new Error(`steward: the metric ${encodeJson(metric.name)} isn't one the project declares`);
+            throw new Error(`steward: the metric ${Json.encode(metric.name)} isn't one the project declares`);
         }
         if(declared.unit !== metric.unit || declared.better !== metric.better) {
             throw new Error(
-                `steward: the metric ${encodeJson(metric.name)} is declared in ${declared.unit}, ${
+                `steward: the metric ${Json.encode(metric.name)} is declared in ${declared.unit}, ${
                     declared.better
                 } is better, and was given in ${metric.unit}, ${metric.better} is better`,
             );
@@ -439,7 +439,7 @@ export class StewardCommandContext {
         }
         if(!isFileName(name)) {
             throw new Error(
-                `steward: an artifact's name is one file name, with no slash and not . or .., and was given ${encodeJson(name)}`,
+                `steward: an artifact's name is one file name, with no slash and not . or .., and was given ${Json.encode(name)}`,
             );
         }
         if(this.run.artifactsKept.has(name)) {
@@ -518,7 +518,7 @@ export class StewardCommandContext {
             throw new Error('steward: a verify of named steps lands nothing, since it judged only part of the change');
         }
         if(!isLowercaseHex(tree, 40)) {
-            throw new Error(`steward: a landing's tree is 40 lowercase hex digits, and was given ${encodeJson(tree)}`);
+            throw new Error(`steward: a landing's tree is 40 lowercase hex digits, and was given ${Json.encode(tree)}`);
         }
         if(this.run.landing !== undefined) {
             throw new Error('steward: a run lands one tree, and a landing was given already');
@@ -633,7 +633,7 @@ export class StewardCommandContext {
     private checkGeneratedPath(path: string): void {
         if(!isRelativePath(path)) {
             throw new Error(
-                `steward: a generated file's path is relative to the project's root, with no empty, . or .. segment, and was given ${encodeJson(path)}`,
+                `steward: a generated file's path is relative to the project's root, with no empty, . or .. segment, and was given ${Json.encode(path)}`,
             );
         }
     }

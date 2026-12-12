@@ -18,7 +18,7 @@ import { Assert } from '@nexus/source/errors/Assert';
 import { Directory } from '@nexus/source/file-system/Directory';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import type { StewardCommandContext } from '@nexus/source/steward/commands/StewardCommandContext';
 import { StewardCommandNotNow } from '@nexus/source/steward/commands/StewardCommandNotNow';
 import type { ProjectInterface, StepInterface } from '@nexus/source/steward/commands/StewardCommandProject';
@@ -402,7 +402,7 @@ Test.group('the work tree', function() {
         Assert.equal(ran.exit, 1, ran.standardError);
         // The report is framed in base64 on a log, so it is read back as the JSON of each object.
         const report = readRunLog(ran)
-            .objects.map((read) => encodeJson(read.object))
+            .objects.map((read) => Json.encode(read.object))
             .join('\n');
         Assert.count(spelled, 2);
         for(const path of spelled) {
@@ -550,7 +550,7 @@ Test.group("the candidate's read-only copy", function() {
         );
         Assert.equal(ran.exit, 1, ran.standardError);
         const report = readRunLog(ran)
-            .objects.map((read) => encodeJson(read.object))
+            .objects.map((read) => Json.encode(read.object))
             .join('\n');
         Assert.count(spelled, 2);
         for(const path of spelled) {

@@ -32,7 +32,7 @@
  */
 
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { editDistance } from '@nexus/source/text/String';
 
 // Reading against declarations
@@ -429,7 +429,7 @@ function commandArgumentsRelationProblem(declaration: CommandArgumentsDeclaratio
         for(const [relation, names] of relations) {
             for(const [index, name] of names.entries()) {
                 if(!flagsByName.has(name)) {
-                    return `${declaration.subject} declares --${flag.name} ${relation} ${encodeJson(name)}, a flag it doesn't take`;
+                    return `${declaration.subject} declares --${flag.name} ${relation} ${Json.encode(name)}, a flag it doesn't take`;
                 }
                 if(name === flag.name) return `${declaration.subject} declares --${flag.name} ${relation} itself`;
                 if(names.indexOf(name) !== index) {
@@ -456,11 +456,11 @@ function commandArgumentsRelationProblem(declaration: CommandArgumentsDeclaratio
         }
     }
     for(const group of declaration.needsOneOf ?? []) {
-        const named = `${declaration.subject} declares needsOneOf ${encodeJson(group)}`;
+        const named = `${declaration.subject} declares needsOneOf ${Json.encode(group)}`;
         if(group.length < 2) return `${named}, and a group holds two flags or more`;
         for(const [index, name] of group.entries()) {
             const flag = flagsByName.get(name);
-            if(flag === undefined) return `${named}, naming ${encodeJson(name)}, a flag it doesn't take`;
+            if(flag === undefined) return `${named}, naming ${Json.encode(name)}, a flag it doesn't take`;
             if(group.indexOf(name) !== index) return `${named}, naming --${name} twice`;
             if(flag.required === true)
                 return `${named}, naming --${name}, which is required, so the group always holds`;
@@ -475,7 +475,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
     const shortNames = new Set<string>();
     for(const flag of declaration.flags) {
         if(!commandArgumentNamePattern.test(flag.name)) {
-            return `${declaration.subject} declares a flag named ${encodeJson(flag.name)}, and a flag's name is small letters and digits joined by dashes, given without its leading dashes`;
+            return `${declaration.subject} declares a flag named ${Json.encode(flag.name)}, and a flag's name is small letters and digits joined by dashes, given without its leading dashes`;
         }
         if(flagNames.has(flag.name)) return `${declaration.subject} declares --${flag.name} twice`;
         flagNames.add(flag.name);
@@ -483,7 +483,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
         if(flagProblem !== undefined) return `${declaration.subject} declares --${flag.name} ${flagProblem}`;
         if(flag.shortName !== undefined) {
             if(!shortNamePattern.test(flag.shortName)) {
-                return `${declaration.subject} declares --${flag.name} the short name ${encodeJson(flag.shortName)}, and a short name is one letter`;
+                return `${declaration.subject} declares --${flag.name} the short name ${Json.encode(flag.shortName)}, and a short name is one letter`;
             }
             if(flag.shortName === 'h') {
                 return `${declaration.subject} declares --${flag.name} the short name "h", which the command line keeps for help`;
@@ -498,7 +498,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
     let optionalSeen = false;
     for(const [index, positional] of (declaration.positionals ?? []).entries()) {
         if(!commandArgumentNamePattern.test(positional.name)) {
-            return `${declaration.subject} declares a positional named ${encodeJson(positional.name)}, and a positional's name is small letters and digits joined by dashes`;
+            return `${declaration.subject} declares a positional named ${Json.encode(positional.name)}, and a positional's name is small letters and digits joined by dashes`;
         }
         if(positionalNames.has(positional.name)) return `${declaration.subject} declares <${positional.name}> twice`;
         positionalNames.add(positional.name);
@@ -513,7 +513,7 @@ function commandArgumentsDeclarationProblem(declaration: CommandArgumentsDeclara
         optionalSeen ||= positional.optional === true;
     }
     if(declaration.passThrough !== undefined && !commandArgumentNamePattern.test(declaration.passThrough.name)) {
-        return `${declaration.subject} declares a pass-through named ${encodeJson(declaration.passThrough.name)}, and its name is small letters and digits joined by dashes`;
+        return `${declaration.subject} declares a pass-through named ${Json.encode(declaration.passThrough.name)}, and its name is small letters and digits joined by dashes`;
     }
     return undefined;
 }
@@ -701,14 +701,14 @@ function flagTextAfter(
     if(next === undefined) return { refusal: `--${flag.name} needs a value` };
     if(next === '--' || isFlag(next)) {
         // A flag by its name alone, since whatever follows its `=` may be anything
-        const named = quotable ? `the flag ${encodeJson(next.split('=')[0])}` : 'a flag';
+        const named = quotable ? `the flag ${Json.encode(next.split('=')[0])}` : 'a flag';
         return {
             refusal: `--${flag.name} needs a value, and the next argument is ${named}; a value spelled like a flag is given as --${flag.name}=<value>`,
         };
     }
     const numberTaken = (flag.takes === 'Number' || flag.takes === 'Integer') && numberPattern.test(next);
     if(next.startsWith('-') && flag.dashAllowed !== true && !numberTaken) {
-        const named = quotable ? ` ${encodeJson(next)}` : '';
+        const named = quotable ? ` ${Json.encode(next)}` : '';
         const form = quotable ? next : '<value>';
         return {
             refusal: `--${flag.name} needs a value, and the next argument${named} starts with a dash; give it as --${flag.name}=${form}`,
@@ -728,7 +728,7 @@ function commandArgumentValue(
     text: string,
     quotable: boolean,
 ): string | number | { refusal: string } {
-    const given = quotable ? `, and was given ${encodeJson(text)}` : '';
+    const given = quotable ? `, and was given ${Json.encode(text)}` : '';
     if(text === '') {
         return declared.emptyAllowed === true ? '' : { refusal: `${term} was given an empty value` };
     }
@@ -785,7 +785,7 @@ function readCommandArgumentsUntyped(
         !declaration.flags.some((flag) => flag.secret === true) &&
         !positionalDeclarations.some((positional) => positional.secret === true);
     const spelled = function(argument: string, index: number): string {
-        return quotable ? `the argument ${encodeJson(argument)}` : `its ${ordinal(index + 1)} argument`;
+        return quotable ? `the argument ${Json.encode(argument)}` : `its ${ordinal(index + 1)} argument`;
     };
     // The flag a short argument, `-e` or `-e=Production`, names, or undefined for an argument naming no declared short.
     const shortFlagOf = function(argument: string): CommandArgumentFlagDeclarationInterface | undefined {
@@ -837,14 +837,14 @@ function readCommandArgumentsUntyped(
             // Only the name is quoted, since whatever follows `=` may be anything, and nothing where a secret is kept
             if(flag === undefined) {
                 const named = quotable
-                    ? `the flag ${encodeJson(`--${name}`)}`
+                    ? `the flag ${Json.encode(`--${name}`)}`
                     : `its ${ordinal(index + 1)} argument, a flag it doesn't declare`;
                 return refuse(`${declaration.subject} doesn't take ${named}`, closestFlagName(declaration, name));
             }
             const values = valuesByName.get(name) ?? [];
             if(flag.takes === 'Nothing') {
                 if(equalsIndex >= 0) {
-                    const given = quotable ? encodeJson(argument.slice(equalsIndex + 1)) : 'one';
+                    const given = quotable ? Json.encode(argument.slice(equalsIndex + 1)) : 'one';
                     return refuse(`--${name} takes no value, and was given ${given}`);
                 }
                 if(values.length > 0) return refuse(`--${name} was given twice`);
@@ -867,7 +867,7 @@ function readCommandArgumentsUntyped(
             if(values.includes(value)) {
                 return refuse(
                     quotable
-                        ? `--${name} ${encodeJson(given.text)} was given twice`
+                        ? `--${name} ${Json.encode(given.text)} was given twice`
                         : `--${name} was given the same value twice`,
                 );
             }

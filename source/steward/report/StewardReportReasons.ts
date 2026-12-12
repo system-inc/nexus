@@ -1,5 +1,5 @@
 // Dependencies - Nexus
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 
 // Why a reader refused a report, one of Report.md's closed set, so every implementation names the same one for
 // the same report. Listed in the order Report.md's reasons table lists them.
@@ -58,7 +58,7 @@ export class Refusal extends Error {
             text += ` at object ${String(object)}`;
         }
         if(field !== undefined) {
-            text += ` in field ${encodeJson(field)}`;
+            text += ` in field ${Json.encode(field)}`;
         }
         super(text);
         this.name = 'Refusal';

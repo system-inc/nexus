@@ -1,6 +1,6 @@
 // Dependencies - Nexus
 import { Assert } from '@nexus/source/errors/Assert';
-import { decodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { Test } from '@nexus/source/testing/Test';
 import { ArraySchema } from '@nexus/source/validation/ArraySchema';
 import type { SchemaOutputType } from '@nexus/source/validation/BaseSchema';
@@ -281,7 +281,7 @@ Test.group('validate, for a form', function() {
 
 Test.group('a schema as a reader takes it', function() {
     Test.case('parses JSON against a schema and types the value from it', function() {
-        const decodeOutcome = decodeJson(
+        const decodeOutcome = Json.decode(
             '{"error":401,"message":"Unauthorized"}',
             'reddit error',
             redditApiErrorResponseSchema,
@@ -292,12 +292,12 @@ Test.group('a schema as a reader takes it', function() {
             Assert.equal(isRedditValue, true);
             Assert.equal(decodeOutcome.value.message, 'Unauthorized');
         }
-        Assert.equal(decodeJson('{"error":true}', 'reddit error', redditApiErrorResponseSchema).outcome, 'Invalid');
+        Assert.equal(Json.decode('{"error":true}', 'reddit error', redditApiErrorResponseSchema).outcome, 'Invalid');
     });
 
     Test.case('keeps a top-level modifier in the type it hands back', function() {
         const nullableRowSchema = Schema.object({ id: Schema.string() }).nullable();
-        const decodeOutcome = decodeJson('null', 'nullable row', nullableRowSchema);
+        const decodeOutcome = Json.decode('null', 'nullable row', nullableRowSchema);
         Assert.equal(decodeOutcome.outcome, 'Decoded');
         if(decodeOutcome.outcome === 'Decoded') {
             const isNullableValue: IsExactlyType<typeof decodeOutcome.value, { id: string } | null> = true;

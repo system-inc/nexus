@@ -2,7 +2,7 @@
 import { Assert } from '@nexus/source/errors/Assert';
 import { File } from '@nexus/source/file-system/File';
 import { Path } from '@nexus/source/file-system/Path';
-import { encodeJson } from '@nexus/source/serialization/Json';
+import { Json } from '@nexus/source/serialization/Json';
 import { readPackageJson } from '@nexus/source/system/PackageJson';
 import { Test } from '@nexus/source/testing/Test';
 import { Schema } from '@nexus/source/validation/Schema';
@@ -23,7 +23,7 @@ Test.group('PackageJson', function() {
 
         const file = writePackageJson(
             rootDirectory,
-            encodeJson({ name: 'example', base: { workersFolder: './workers' } }),
+            Json.encode({ name: 'example', base: { workersFolder: './workers' } }),
         );
 
         const readOutcome = readPackageJson(file, workersFolderSliceSchema);
