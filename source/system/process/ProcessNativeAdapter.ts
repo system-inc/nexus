@@ -61,7 +61,7 @@ export const ProcessNativeAdapter: ProcessAdapterInterface = {
                 code: undefined,
                 message:
                     "this runtime can't replace a process with another program: Node has `process.execve` from 22.15 " +
-                    `and 23.5, and never on Windows, and this is Node ${process.version} on ${process.platform}`,
+                    `and 23.5, and never on Windows, and this is Node ${process.version}`,
             };
         }
         const environment: Record<string, string> = {};
