@@ -96,8 +96,19 @@ export interface CommandArgumentFlagDeclarationInterface {
      * never counts as given, or a defaulted flag would satisfy every need on it.
      */
     readonly needs?: readonly string[];
+    // Why this flag needs the flags in `needs`, said in its refusal after "since", as a reason it is required is.
+    readonly needsBecause?: string;
+    /*
+     * Flags of which this one needs at least one beside it, by name: `['before', 'after']` refuses --ids-from given
+     * without either. A default never counts as given, as with `needs`.
+     */
+    readonly needsOneOf?: readonly string[];
+    // Why this flag needs one of the flags in `needsOneOf`, said in its refusal after "since".
+    readonly needsOneOfBecause?: string;
     // The flags this one can't be given with, by name. Declared on either flag of a pair, it is checked both ways.
     readonly excludes?: readonly string[];
+    // Why this flag can't be given with the flags in `excludes`, said in the refusal of a pair given together.
+    readonly excludesBecause?: string;
 }
 
 // One positional a command declares, in the order the command takes them.
@@ -139,6 +150,15 @@ export interface CommandArgumentPassThroughDeclarationInterface {
     readonly required?: boolean;
 }
 
+// A group of flags, by name, with why the group holds, said in its refusal after "since".
+export interface CommandArgumentFlagGroupInterface {
+    readonly flags: readonly string[];
+    readonly because: string;
+}
+
+// A group of flags a declaration relates: their names alone, or their names with why.
+export type CommandArgumentFlagGroupType = readonly string[] | CommandArgumentFlagGroupInterface;
+
 // Everything a command declares it takes, which is everything it reads and everything its help says.
 export interface CommandArgumentsDeclarationInterface {
     // The command as a person types it, `ahra x post`, which every refusal and usage line begins with.
@@ -149,7 +169,14 @@ export interface CommandArgumentsDeclarationInterface {
      * Groups of flags, by name, of which at least one must be given. With `excludes` between them it says exactly one:
      * `[['env', 'file']]` with --env excluding --file.
      */
-    readonly needsOneOf?: readonly (readonly string[])[];
+    readonly needsOneOf?: readonly CommandArgumentFlagGroupType[];
+    /*
+     * Groups of flags, by name, of which at most one may be given, said once in the help rather than on each row as
+     * `excludes` is. Beside a `needsOneOf` group of the same names it says exactly one. A group of either kind may be
+     * written with why it holds, said in its refusal after "since":
+     * `{ flags: ['liquid', 'semi', 'illiquid'], because: 'each picks one liquidity' }`.
+     */
+    readonly atMostOneOf?: readonly CommandArgumentFlagGroupType[];
     // Absent for a command that hands nothing on, which then refuses a bare `--` unless its last positional is free
     // text, where `--` ends the flags.
     readonly passThrough?: CommandArgumentPassThroughDeclarationInterface;
@@ -402,6 +429,16 @@ function commandArgumentPositionalDeclarationProblem(
     return undefined;
 }
 
+// The names a group of flags holds, whether it was declared bare or with why.
+function flagGroupNames(group: CommandArgumentFlagGroupType): readonly string[] {
+    return 'flags' in group ? group.flags : group;
+}
+
+// Why a group of flags holds, or undefined for a group declared bare.
+function flagGroupReason(group: CommandArgumentFlagGroupType): string | undefined {
+    return 'flags' in group ? group.because : undefined;
+}
+
 // Flag names as a person reads them in a sentence: `--env`, `--env and --file`, `--a, --b or --c`.
 function joinedFlagNames(names: readonly string[], conjunction: 'and' | 'or'): string {
     const terms = names.map((name) => `--${name}`);
@@ -411,19 +448,23 @@ function joinedFlagNames(names: readonly string[], conjunction: 'and' | 'or'): s
 
 /*
  * The first thing wrong with how a declaration's flags relate, said as a whole sentence, or undefined when nothing is:
- * a relation names flags the command takes, never the flag itself, never one twice, and never asks what no person
- * could give, such as a flag that needs one it excludes.
+ * a relation names flags the command takes, never the flag itself, never one twice, gives a reason only for a relation
+ * it declares, never says the same exclusion twice, and never asks what no person could give, such as a flag that needs
+ * one it excludes.
  */
 function commandArgumentsRelationProblem(declaration: CommandArgumentsDeclarationInterface): string | undefined {
     const flagsByName = new Map(declaration.flags.map((flag) => [flag.name, flag]));
     // Each excluded pair, its names in order, so a pair declared from both sides is seen to be declared twice
     const excludedPairs = new Set<string>();
+    // Each pair a group of at most one holds, to that group, so a flag needing another in its own group is seen
+    const groupedPairs = new Map<string, readonly string[]>();
     const pairKey = function(first: string, second: string): string {
         return [first, second].sort().join(' ');
     };
     for(const flag of declaration.flags) {
         const relations = [
             ['needing', flag.needs ?? []],
+            ['needing one of', flag.needsOneOf ?? []],
             ['excluding', flag.excludes ?? []],
         ] as const;
         for(const [relation, names] of relations) {
@@ -437,6 +478,27 @@ function commandArgumentsRelationProblem(declaration: CommandArgumentsDeclaratio
                 }
             }
         }
+        // Each reason, what it would be the reason for, and the relation it explains
+        const reasons = [
+            ['it needs flags beside it', 'it needs none', flag.needsBecause, flag.needs],
+            ['it needs one of several flags beside it', 'it names none', flag.needsOneOfBecause, flag.needsOneOf],
+            ["it can't be given with flags", 'it excludes none', flag.excludesBecause, flag.excludes],
+        ] as const;
+        for(const [reasonFor, relationAbsent, reason, names] of reasons) {
+            if(reason === undefined) continue;
+            if(names === undefined || names.length === 0) {
+                return `${declaration.subject} declares --${flag.name} a reason ${reasonFor}, and ${relationAbsent}`;
+            }
+            if(reason === '') return `${declaration.subject} declares --${flag.name} an empty reason ${reasonFor}`;
+        }
+        if(flag.needsOneOf !== undefined) {
+            const named = `${declaration.subject} declares --${flag.name} needing one of ${Json.encode(flag.needsOneOf)}`;
+            if(flag.needsOneOf.length < 2) return `${named}, and a group holds two flags or more`;
+            const alsoNeeded = flag.needsOneOf.find((name) => flag.needs?.includes(name) === true);
+            if(alsoNeeded !== undefined) {
+                return `${named} and needing --${alsoNeeded}, so the group always holds`;
+            }
+        }
         for(const name of flag.excludes ?? []) {
             const key = pairKey(flag.name, name);
             if(excludedPairs.has(key)) {
@@ -448,22 +510,58 @@ function commandArgumentsRelationProblem(declaration: CommandArgumentsDeclaratio
             }
         }
     }
+    // What is wrong with a group of either kind on its own, said after its name, or undefined when nothing is
+    const groupProblem = function(group: CommandArgumentFlagGroupType, requiredMeans: string): string | undefined {
+        const names = flagGroupNames(group);
+        if(names.length < 2) return 'and a group holds two flags or more';
+        for(const [index, name] of names.entries()) {
+            const flag = flagsByName.get(name);
+            if(flag === undefined) return `naming ${Json.encode(name)}, a flag it doesn't take`;
+            if(names.indexOf(name) !== index) return `naming --${name} twice`;
+            if(flag.required === true) return `naming --${name}, which is required, so ${requiredMeans}`;
+        }
+        if(flagGroupReason(group) === '') return 'and an empty reason the group holds';
+        return undefined;
+    };
+    for(const group of declaration.atMostOneOf ?? []) {
+        const names = flagGroupNames(group);
+        const named = `${declaration.subject} declares atMostOneOf ${Json.encode(names)}`;
+        const problem = groupProblem(group, 'the others could never be given');
+        if(problem !== undefined) return `${named}, ${problem}`;
+        for(const [index, first] of names.entries()) {
+            for(const second of names.slice(index + 1)) {
+                const key = pairKey(first, second);
+                if(excludedPairs.has(key) || groupedPairs.has(key)) {
+                    return `${named}, holding --${first} and --${second}, which already exclude each other`;
+                }
+                groupedPairs.set(key, names);
+            }
+        }
+    }
     for(const flag of declaration.flags) {
         for(const name of flag.needs ?? []) {
             if(excludedPairs.has(pairKey(flag.name, name))) {
                 return `${declaration.subject} declares --${flag.name} needing --${name} and excluding it, so it could never be given`;
             }
+            const group = groupedPairs.get(pairKey(flag.name, name));
+            if(group !== undefined) {
+                return `${declaration.subject} declares --${flag.name} needing --${name}, and atMostOneOf ${Json.encode(group)} holds both, so it could never be given`;
+            }
+        }
+        for(const name of flag.needsOneOf ?? []) {
+            if(excludedPairs.has(pairKey(flag.name, name))) {
+                return `${declaration.subject} declares --${flag.name} needing one of --${name} and excluding it, so --${name} could never be the one beside it`;
+            }
+            const group = groupedPairs.get(pairKey(flag.name, name));
+            if(group !== undefined) {
+                return `${declaration.subject} declares --${flag.name} needing one of --${name}, and atMostOneOf ${Json.encode(group)} holds both, so --${name} could never be the one beside it`;
+            }
         }
     }
     for(const group of declaration.needsOneOf ?? []) {
-        const named = `${declaration.subject} declares needsOneOf ${Json.encode(group)}`;
-        if(group.length < 2) return `${named}, and a group holds two flags or more`;
-        for(const [index, name] of group.entries()) {
-            const flag = flagsByName.get(name);
-            if(flag === undefined) return `${named}, naming ${Json.encode(name)}, a flag it doesn't take`;
-            if(group.indexOf(name) !== index) return `${named}, naming --${name} twice`;
-            if(flag.required === true)
-                return `${named}, naming --${name}, which is required, so the group always holds`;
+        const problem = groupProblem(group, 'the group always holds');
+        if(problem !== undefined) {
+            return `${declaration.subject} declares needsOneOf ${Json.encode(flagGroupNames(group))}, ${problem}`;
         }
     }
     return undefined;
@@ -592,6 +690,7 @@ function commandArgumentFlagHelp(
         notes.push(`(${flag.default === '' ? '""' : String(flag.default)} when left out)`);
     }
     if(flag.needs !== undefined && flag.needs.length > 0) notes.push(`(needs ${joinedFlagNames(flag.needs, 'and')})`);
+    if(flag.needsOneOf !== undefined) notes.push(`(needs ${joinedFlagNames(flag.needsOneOf, 'or')})`);
     const excluded = [
         ...(flag.excludes ?? []),
         ...declaration.flags.filter((other) => other.excludes?.includes(flag.name) === true).map((other) => other.name),
@@ -602,8 +701,8 @@ function commandArgumentFlagHelp(
 
 /*
  * A command's help: its usage line, then each positional, flag and pass-through with what it does, in two columns, then
- * each group of flags it needs one of. Where any flag has a short name, each flag's row begins with it, and a row
- * without one is indented to keep the long names in a column.
+ * each group of flags it needs one of, then each group it takes at most one of. Where any flag has a short name, each
+ * flag's row begins with it, and a row without one is indented to keep the long names in a column.
  */
 export function commandArgumentsHelp(declaration: CommandArgumentsDeclarationInterface): string {
     const shortNamed = declaration.flags.some((flag) => flag.shortName !== undefined);
@@ -628,9 +727,26 @@ export function commandArgumentsHelp(declaration: CommandArgumentsDeclarationInt
     const lines = [`Usage: ${commandArgumentsUsageLine(declaration)}`];
     if(rows.length > 0) lines.push('');
     for(const [term, help] of rows) lines.push(`  ${term.padEnd(width)}${help}`.trimEnd());
-    const groups = declaration.needsOneOf ?? [];
-    if(groups.length > 0) lines.push('');
-    for(const group of groups) lines.push(`Needs ${joinedFlagNames(group, 'or')}.`);
+    /*
+     * A group of at most one and a group needing one, of the same names, say exactly one in a single line. A group's
+     * reason is said in its refusal, as a required flag's is, and not here.
+     */
+    const needsOneOfGroups = (declaration.needsOneOf ?? []).map(flagGroupNames);
+    const atMostOneOfGroups = (declaration.atMostOneOf ?? []).map(flagGroupNames);
+    const sameNames = function(first: readonly string[], second: readonly string[]): boolean {
+        return first.length === second.length && first.every((name) => second.includes(name));
+    };
+    const groupLines = [
+        ...needsOneOfGroups.map((group) =>
+            atMostOneOfGroups.some((other) => sameNames(group, other))
+                ? `Needs exactly one of ${joinedFlagNames(group, 'or')}.`
+                : `Needs ${joinedFlagNames(group, 'or')}.`,
+        ),
+        ...atMostOneOfGroups
+            .filter((group) => !needsOneOfGroups.some((other) => sameNames(group, other)))
+            .map((group) => `At most one of ${joinedFlagNames(group, 'or')}.`),
+    ];
+    if(groupLines.length > 0) lines.push('', ...groupLines);
     return lines.join('\n');
 }
 
@@ -795,7 +911,7 @@ function readCommandArgumentsUntyped(
     const isFlag = function(argument: string): boolean {
         return flagShapedPattern.test(argument) || shortFlagOf(argument) !== undefined;
     };
-    // Why a required argument is required, said after its refusal, or nothing where the declaration gives no reason.
+    // Why an argument is required or a relation holds, said after its refusal, or nothing where none is declared.
     const because = function(reason: string | undefined): string {
         return reason === undefined ? '' : `, since ${reason}`;
     };
@@ -946,12 +1062,34 @@ function readCommandArgumentsUntyped(
     for(const flag of declaration.flags) {
         if(!given(flag.name)) continue;
         const missing = (flag.needs ?? []).find((name) => !given(name));
-        if(missing !== undefined) return refuse(`--${flag.name} needs --${missing} beside it`);
+        if(missing !== undefined) {
+            return refuse(`--${flag.name} needs --${missing} beside it${because(flag.needsBecause)}`);
+        }
+        if(flag.needsOneOf !== undefined && !flag.needsOneOf.some(given)) {
+            return refuse(
+                `--${flag.name} needs ${joinedFlagNames(flag.needsOneOf, 'or')} beside it${because(flag.needsOneOfBecause)}`,
+            );
+        }
         const excluded = (flag.excludes ?? []).find(given);
-        if(excluded !== undefined) return refuse(`--${flag.name} and --${excluded} can't be given together`);
+        if(excluded !== undefined) {
+            return refuse(`--${flag.name} and --${excluded} can't be given together${because(flag.excludesBecause)}`);
+        }
+    }
+    for(const group of declaration.atMostOneOf ?? []) {
+        const givenOfGroup = flagGroupNames(group).filter(given);
+        if(givenOfGroup.length > 1) {
+            return refuse(
+                `${joinedFlagNames(givenOfGroup, 'and')} can't be given together${because(flagGroupReason(group))}`,
+            );
+        }
     }
     for(const group of declaration.needsOneOf ?? []) {
-        if(!group.some(given)) return refuse(`${declaration.subject} needs ${joinedFlagNames(group, 'or')}`);
+        const names = flagGroupNames(group);
+        if(!names.some(given)) {
+            return refuse(
+                `${declaration.subject} needs ${joinedFlagNames(names, 'or')}${because(flagGroupReason(group))}`,
+            );
+        }
     }
     return { outcome: 'Read', flags, positionals, passThrough };
 }
@@ -976,7 +1114,8 @@ function readCommandArgumentsUntyped(
  *   fill isn't free text, and an empty one always is.
  * - A flag left out reads as its default where it declares one.
  * - Once every argument was read on its own, how the flags relate is checked, in declaration order: each given flag's
- *   needs and excludes, then each group it needs one of. A default never counts as given.
+ *   needs, the flags it needs one of and its excludes, then each group of which at most one may be given, then each
+ *   group it needs one of. A default never counts as given. A relation that declares why says so after "since".
  *
  * The first problem in argument order is the refusal, and the read then carries nothing else, so no caller can act on
  * flags read beside a problem. A secret is never quoted: a command that declares one quotes nothing a person typed

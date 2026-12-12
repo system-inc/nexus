@@ -1166,3 +1166,417 @@ Test.group('readCommandArguments relations', function() {
         );
     });
 });
+
+// A command whose relations say why, with a flag needing either of two and switches of which at most one may be given.
+const heardArguments = declareCommandArguments({
+    subject: 'heard',
+    flags: [
+        {
+            name: 'all',
+            help: 'hear every chat',
+            takes: 'Nothing',
+            excludes: ['chat'],
+            excludesBecause: '--all hears every chat',
+        },
+        { name: 'chat', help: 'the chat heard', takes: 'Text', valueName: 'name' },
+        {
+            name: 'thread',
+            help: 'the thread heard',
+            takes: 'Text',
+            needs: ['chat'],
+            needsBecause: 'a thread lives in one chat',
+        },
+        {
+            name: 'ids-from',
+            help: 'read the ids from a file',
+            takes: 'Text',
+            valueName: 'path',
+            needsOneOf: ['before', 'after'],
+            needsOneOfBecause: 'the ids are cut to a window',
+        },
+        { name: 'before', help: 'only before a time', takes: 'Text', valueName: 'time' },
+        { name: 'after', help: 'only after a time', takes: 'Text', valueName: 'time' },
+        { name: 'open', help: 'only the open ones', takes: 'Nothing' },
+        { name: 'settled', help: 'only the settled ones', takes: 'Nothing' },
+        { name: 'every', help: 'every one', takes: 'Nothing' },
+    ],
+    atMostOneOf: [['open', 'settled', 'every']],
+});
+const heardUsage =
+    'Usage: heard [--all] [--chat <name>] [--thread <text>] [--ids-from <path>] [--before <time>] [--after <time>] ' +
+    '[--open] [--settled] [--every]';
+
+// A command that takes exactly one of three flags, its two groups naming them in different orders.
+const sourceArguments = declareCommandArguments({
+    subject: 'source',
+    flags: [
+        { name: 'url', help: 'read from a link', takes: 'Text' },
+        { name: 'path', help: 'read from a file', takes: 'Text' },
+        { name: 'stdin', help: 'read what is piped in', takes: 'Nothing' },
+        { name: 'from', help: 'start here', takes: 'Text', needsOneOf: ['url', 'path'] },
+    ],
+    needsOneOf: [['url', 'path', 'stdin']],
+    atMostOneOf: [['stdin', 'url', 'path']],
+});
+const sourceUsage = 'Usage: source [--url <text>] [--path <text>] [--stdin] [--from <text>]';
+
+Test.group('readCommandArguments relations that say why, need one of, or take at most one', function() {
+    Test.case('reads flags whose relations hold', function() {
+        Assert.same(readCommandArguments(['--chat', 'family', '--thread', 'trip'], heardArguments).outcome, 'Read');
+        Assert.same(readCommandArguments(['--ids-from', 'ids.txt', '--after', 'noon'], heardArguments).outcome, 'Read');
+        Assert.same(
+            readCommandArguments(['--ids-from', 'ids.txt', '--before', 'noon', '--after', 'dawn'], heardArguments)
+                .outcome,
+            'Read',
+        );
+        Assert.same(readCommandArguments(['--all', '--settled'], heardArguments).outcome, 'Read');
+        Assert.same(readCommandArguments([], heardArguments).outcome, 'Read');
+        Assert.same(readCommandArguments(['--stdin'], sourceArguments).outcome, 'Read');
+    });
+
+    Test.case('ends the refusal of a flag needing another with why it needs it', function() {
+        Assert.equal(readCommandArguments(['--thread', 'trip'], heardArguments), {
+            outcome: 'Refused',
+            problem: `--thread needs --chat beside it, since a thread lives in one chat. ${heardUsage}`,
+        });
+    });
+
+    Test.case(
+        'ends the refusal of flags that exclude each other with why, in whichever order they were given',
+        function() {
+            const refused = {
+                outcome: 'Refused' as const,
+                problem: `--all and --chat can't be given together, since --all hears every chat. ${heardUsage}`,
+            };
+            Assert.equal(readCommandArguments(['--all', '--chat', 'family'], heardArguments), refused);
+            Assert.equal(readCommandArguments(['--chat', 'family', '--all'], heardArguments), refused);
+        },
+    );
+
+    Test.case(
+        'refuses a flag given without any of the flags it needs one of, saying why where it declares why',
+        function() {
+            Assert.equal(readCommandArguments(['--ids-from', 'ids.txt'], heardArguments), {
+                outcome: 'Refused',
+                problem: `--ids-from needs --before or --after beside it, since the ids are cut to a window. ${heardUsage}`,
+            });
+            Assert.equal(readCommandArguments(['--stdin', '--from', 'a'], sourceArguments), {
+                outcome: 'Refused',
+                problem: `--from needs --url or --path beside it. ${sourceUsage}`,
+            });
+        },
+    );
+
+    Test.case('refuses more than one of a group of at most one, naming each one given', function() {
+        Assert.equal(readCommandArguments(['--settled', '--open'], heardArguments), {
+            outcome: 'Refused',
+            problem: `--open and --settled can't be given together. ${heardUsage}`,
+        });
+        Assert.equal(readCommandArguments(['--every', '--open', '--settled'], heardArguments), {
+            outcome: 'Refused',
+            problem: `--open, --settled and --every can't be given together. ${heardUsage}`,
+        });
+    });
+
+    Test.case('takes exactly one of a group both needed one of and taken at most one of', function() {
+        Assert.equal(readCommandArguments(['--url', 'a', '--path', 'b'], sourceArguments), {
+            outcome: 'Refused',
+            problem: `--url and --path can't be given together. ${sourceUsage}`,
+        });
+        Assert.equal(readCommandArguments([], sourceArguments), {
+            outcome: 'Refused',
+            problem: `source needs --url, --path or --stdin. ${sourceUsage}`,
+        });
+    });
+
+    Test.case(
+        'says on its row what a flag needs one of, and each group of at most one once after the rows',
+        function() {
+            Assert.equal(
+                commandArgumentsHelp(heardArguments),
+                [
+                    heardUsage,
+                    '',
+                    '  --all                hear every chat (not with --chat)',
+                    '  --chat <name>        the chat heard (not with --all)',
+                    '  --thread <text>      the thread heard (needs --chat)',
+                    '  --ids-from <path>    read the ids from a file (needs --before or --after)',
+                    '  --before <time>      only before a time',
+                    '  --after <time>       only after a time',
+                    '  --open               only the open ones',
+                    '  --settled            only the settled ones',
+                    '  --every              every one',
+                    '',
+                    'At most one of --open, --settled or --every.',
+                ].join('\n'),
+            );
+        },
+    );
+
+    Test.case('says a group both needed one of and taken at most one of as exactly one, in a single line', function() {
+        Assert.equal(
+            commandArgumentsHelp(sourceArguments),
+            [
+                sourceUsage,
+                '',
+                '  --url <text>     read from a link',
+                '  --path <text>    read from a file',
+                '  --stdin          read what is piped in',
+                '  --from <text>    start here (needs --url or --path)',
+                '',
+                'Needs exactly one of --url, --path or --stdin.',
+            ].join('\n'),
+        );
+    });
+
+    Test.case('refuses a reason for a relation the flag does not declare, and an empty reason', function() {
+        const declared = function(flag: CommandArgumentFlagDeclarationInterface): string {
+            return declarationProblem({
+                subject: 'heard',
+                flags: [{ name: 'chat', help: 'the chat', takes: 'Text' }, flag],
+            });
+        };
+        const all = { name: 'all', help: 'every chat', takes: 'Nothing' } as const;
+        Assert.equal(
+            declared({ ...all, needsBecause: 'it matters' }),
+            'heard declares --all a reason it needs flags beside it, and it needs none',
+        );
+        Assert.equal(
+            declared({ ...all, needs: [], needsBecause: 'it matters' }),
+            'heard declares --all a reason it needs flags beside it, and it needs none',
+        );
+        Assert.equal(
+            declared({ ...all, needsOneOfBecause: 'it matters' }),
+            'heard declares --all a reason it needs one of several flags beside it, and it names none',
+        );
+        Assert.equal(
+            declared({ ...all, excludesBecause: 'it matters' }),
+            "heard declares --all a reason it can't be given with flags, and it excludes none",
+        );
+        Assert.equal(
+            declared({ ...all, needs: ['chat'], needsBecause: '' }),
+            'heard declares --all an empty reason it needs flags beside it',
+        );
+        Assert.equal(
+            declared({ ...all, excludes: ['chat'], excludesBecause: '' }),
+            "heard declares --all an empty reason it can't be given with flags",
+        );
+    });
+
+    Test.case(
+        'refuses flags a flag needs one of that are too few, unknown, itself, repeated or always given',
+        function() {
+            const flags = [
+                { name: 'before', help: 'before', takes: 'Text' },
+                { name: 'after', help: 'after', takes: 'Text' },
+            ] as const;
+            const declared = function(flag: CommandArgumentFlagDeclarationInterface): string {
+                return declarationProblem({ subject: 'heard', flags: [...flags, flag] });
+            };
+            const idsFrom = { name: 'ids-from', help: 'the ids', takes: 'Text' } as const;
+            Assert.equal(
+                declared({ ...idsFrom, needsOneOf: ['before'] }),
+                'heard declares --ids-from needing one of ["before"], and a group holds two flags or more',
+            );
+            Assert.equal(
+                declared({ ...idsFrom, needsOneOf: ['before', 'since'] }),
+                'heard declares --ids-from needing one of "since", a flag it doesn\'t take',
+            );
+            Assert.equal(
+                declared({ ...idsFrom, needsOneOf: ['before', 'ids-from'] }),
+                'heard declares --ids-from needing one of itself',
+            );
+            Assert.equal(
+                declared({ ...idsFrom, needsOneOf: ['before', 'before'] }),
+                'heard declares --ids-from needing one of --before twice',
+            );
+            Assert.equal(
+                declared({ ...idsFrom, needs: ['after'], needsOneOf: ['before', 'after'] }),
+                'heard declares --ids-from needing one of ["before","after"] and needing --after, so the group always holds',
+            );
+            Assert.equal(
+                declared({ ...idsFrom, needsOneOf: ['before', 'after'], excludes: ['after'] }),
+                'heard declares --ids-from needing one of --after and excluding it, so --after could never be the one beside it',
+            );
+        },
+    );
+
+    Test.case(
+        'refuses a group of at most one that is too small, unknown, repeated, required or said twice',
+        function() {
+            const flags = [
+                { name: 'open', help: 'open', takes: 'Nothing' },
+                { name: 'settled', help: 'settled', takes: 'Nothing' },
+                { name: 'every', help: 'every', takes: 'Nothing' },
+            ] as const;
+            const grouped = function(
+                atMostOneOf: readonly (readonly string[])[],
+                extraFlags: readonly CommandArgumentFlagDeclarationInterface[] = [],
+            ): string {
+                return declarationProblem({ subject: 'wagers', flags: [...flags, ...extraFlags], atMostOneOf });
+            };
+            Assert.equal(
+                grouped([['open']]),
+                'wagers declares atMostOneOf ["open"], and a group holds two flags or more',
+            );
+            Assert.equal(
+                grouped([['open', 'closed']]),
+                'wagers declares atMostOneOf ["open","closed"], naming "closed", a flag it doesn\'t take',
+            );
+            Assert.equal(
+                grouped([['open', 'open']]),
+                'wagers declares atMostOneOf ["open","open"], naming --open twice',
+            );
+            Assert.equal(
+                grouped([['open', 'status']], [{ name: 'status', help: 'status', takes: 'Text', required: true }]),
+                'wagers declares atMostOneOf ["open","status"], naming --status, which is required, so the others could never be given',
+            );
+            Assert.equal(
+                grouped([['open', 'all']], [{ name: 'all', help: 'all', takes: 'Nothing', excludes: ['open'] }]),
+                'wagers declares atMostOneOf ["open","all"], holding --open and --all, which already exclude each other',
+            );
+            Assert.equal(
+                grouped([
+                    ['open', 'settled'],
+                    ['settled', 'every', 'open'],
+                ]),
+                'wagers declares atMostOneOf ["settled","every","open"], holding --settled and --open, which already exclude each other',
+            );
+        },
+    );
+
+    Test.case('refuses a flag that needs another in its own group of at most one', function() {
+        const flags = [
+            { name: 'open', help: 'open', takes: 'Nothing' },
+            { name: 'settled', help: 'settled', takes: 'Nothing' },
+        ] as const;
+        Assert.equal(
+            declarationProblem({
+                subject: 'wagers',
+                flags: [...flags, { name: 'mine', help: 'mine', takes: 'Nothing', needs: ['open'] }],
+                atMostOneOf: [['open', 'mine']],
+            }),
+            'wagers declares --mine needing --open, and atMostOneOf ["open","mine"] holds both, so it could never be given',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'wagers',
+                flags: [...flags, { name: 'mine', help: 'mine', takes: 'Nothing', needsOneOf: ['open', 'settled'] }],
+                atMostOneOf: [['mine', 'open']],
+            }),
+            'wagers declares --mine needing one of --open, and atMostOneOf ["mine","open"] holds both, so --open could never be the one beside it',
+        );
+    });
+});
+
+// A command whose groups each say why they hold.
+const positionArguments = declareCommandArguments({
+    subject: 'position set',
+    flags: [
+        { name: 'liquid', help: 'readily sold', takes: 'Nothing' },
+        { name: 'semi', help: 'sold in time', takes: 'Nothing' },
+        { name: 'illiquid', help: 'hard to sell', takes: 'Nothing' },
+        { name: 'account', help: 'the account it is in', takes: 'Text' },
+        { name: 'symbol', help: 'the symbol it holds', takes: 'Text' },
+    ],
+    needsOneOf: [{ flags: ['account', 'symbol'], because: 'a position is found by its account or its symbol' }],
+    atMostOneOf: [{ flags: ['liquid', 'semi', 'illiquid'], because: 'each picks one liquidity' }],
+});
+const positionUsage = 'Usage: position set [--liquid] [--semi] [--illiquid] [--account <text>] [--symbol <text>]';
+
+Test.group('readCommandArguments groups that say why', function() {
+    Test.case('reads flags whose groups hold', function() {
+        Assert.same(readCommandArguments(['--symbol', 'VTI', '--semi'], positionArguments).outcome, 'Read');
+    });
+
+    Test.case('ends the refusal of more than one of a group of at most one with why the group holds', function() {
+        Assert.equal(readCommandArguments(['--symbol', 'VTI', '--illiquid', '--liquid'], positionArguments), {
+            outcome: 'Refused',
+            problem: `--liquid and --illiquid can't be given together, since each picks one liquidity. ${positionUsage}`,
+        });
+    });
+
+    Test.case('ends the refusal of a group given none of with why the group holds', function() {
+        Assert.equal(readCommandArguments(['--semi'], positionArguments), {
+            outcome: 'Refused',
+            problem: `position set needs --account or --symbol, since a position is found by its account or its symbol. ${positionUsage}`,
+        });
+    });
+
+    Test.case(
+        'says each group in the help by its names alone, since the reason is said where it is needed',
+        function() {
+            Assert.equal(
+                commandArgumentsHelp(positionArguments),
+                [
+                    positionUsage,
+                    '',
+                    '  --liquid            readily sold',
+                    '  --semi              sold in time',
+                    '  --illiquid          hard to sell',
+                    '  --account <text>    the account it is in',
+                    '  --symbol <text>     the symbol it holds',
+                    '',
+                    'Needs --account or --symbol.',
+                    'At most one of --liquid, --semi or --illiquid.',
+                ].join('\n'),
+            );
+        },
+    );
+
+    Test.case('says exactly one where a group with a reason and a bare group hold the same names', function() {
+        const sourceWithReason = declareCommandArguments({
+            subject: 'source',
+            flags: [
+                { name: 'url', help: 'read from a link', takes: 'Text' },
+                { name: 'path', help: 'read from a file', takes: 'Text' },
+            ],
+            needsOneOf: [['url', 'path']],
+            atMostOneOf: [{ flags: ['path', 'url'], because: 'a source is read from one place' }],
+        });
+        Assert.equal(
+            commandArgumentsHelp(sourceWithReason).split('\n').at(-1),
+            'Needs exactly one of --url or --path.',
+        );
+        Assert.equal(readCommandArguments(['--url', 'a', '--path', 'b'], sourceWithReason), {
+            outcome: 'Refused',
+            problem:
+                "--path and --url can't be given together, since a source is read from one place. Usage: source [--url <text>] [--path <text>]",
+        });
+    });
+
+    Test.case('refuses a group with a reason as it would a bare one, and one whose reason is empty', function() {
+        const flags = [
+            { name: 'liquid', help: 'readily sold', takes: 'Nothing' },
+            { name: 'semi', help: 'sold in time', takes: 'Nothing' },
+        ] as const;
+        Assert.equal(
+            declarationProblem({ subject: 'position', flags, atMostOneOf: [{ flags: ['liquid'], because: 'one' }] }),
+            'position declares atMostOneOf ["liquid"], and a group holds two flags or more',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'position',
+                flags,
+                needsOneOf: [{ flags: ['liquid', 'fluid'], because: 'one' }],
+            }),
+            'position declares needsOneOf ["liquid","fluid"], naming "fluid", a flag it doesn\'t take',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'position',
+                flags,
+                atMostOneOf: [{ flags: ['liquid', 'semi'], because: '' }],
+            }),
+            'position declares atMostOneOf ["liquid","semi"], and an empty reason the group holds',
+        );
+        Assert.equal(
+            declarationProblem({
+                subject: 'position',
+                flags,
+                needsOneOf: [{ flags: ['liquid', 'semi'], because: '' }],
+            }),
+            'position declares needsOneOf ["liquid","semi"], and an empty reason the group holds',
+        );
+    });
+});
