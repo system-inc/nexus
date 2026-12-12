@@ -13,12 +13,21 @@ import { Path } from '@nexus/source/file-system/Path';
 import { Test } from '@nexus/source/testing/Test';
 import { Clock } from '@nexus/source/time/Clock';
 
+/*
+ * How long a watch may take to hear a change before the case fails. macOS tells a watched directory's changes through
+ * `fseventsd`, one process serving every watch on the machine, and while the machine or the suite around this file is
+ * writing hard it hands a change over seconds late, 12 seconds seen beside the whole nexus suite, with nothing reaching
+ * the watch before it, so no earlier sign of readiness can be waited on instead. A watch that hears nothing still
+ * fails, only later.
+ */
+const hearingBoundInMilliseconds = 30_000;
+
 // Waits until check answers true, looking every few milliseconds, or fails once the bound has passed.
 async function eventually(check: () => boolean, what: string): Promise<void> {
-    const deadline = Clock.elapsedInMilliseconds() + 5_000;
+    const deadline = Clock.elapsedInMilliseconds() + hearingBoundInMilliseconds;
     while(!check()) {
         if(Clock.elapsedInMilliseconds() > deadline) {
-            throw new Error(`waited 5 seconds and ${what} never happened`);
+            throw new Error(`waited ${hearingBoundInMilliseconds / 1000} seconds and ${what} never happened`);
         }
         await delay(10);
     }
@@ -64,6 +73,8 @@ Test.group('FileWatch.watch', function() {
         testContext.afterTest(function() {
             watch.watcher.stop();
         });
+        // The system starts listening a moment after the watch answers, and drops what came before, so it writes
+        // until the entry is heard.
         await eventually(function() {
             Assert.succeeded(File.write(Path.join(directory, 'Arrived.txt'), 'new'));
             return names.includes('Arrived.txt');
